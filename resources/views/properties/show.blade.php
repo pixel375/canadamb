@@ -1,7 +1,10 @@
 @php($path = ($review ? '/admin/properties/' : '/account/properties/').$item->id)
+@php($returnFilters = $returnFilters ?? [])
+@php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
+@php($workspacePath = '/account/properties'.($returnFilters ? '?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
 <x-layouts.site :title="$item->title.' | Private property draft'">
     <div class="container page-shell property-private-detail">
-        <a class="text-link mb-4" href="{{ $review ? '/admin/properties' : '/account/properties' }}">Back to {{ $review ? 'private reviews' : 'property drafts' }}</a>
+        <a class="text-link mb-4" href="{{ $review ? '/admin/properties' : $workspacePath }}">Back to {{ $review ? 'private reviews' : 'property drafts' }}</a>
         <article class="panel">
             <p class="section-label">Private draft · {{ $item->location->name }}</p>
             <h1>{{ $item->title }}</h1>
@@ -50,11 +53,12 @@
             </form>
         @elseif(!$review)
             <div class="panel property-private-actions">
-                <a class="button button-outline" href="{{ $path }}/duplicate">Create similar draft</a>
+                <a class="button button-outline" href="{{ $path }}/duplicate{{ $returnQuery }}">Create similar draft</a>
                 @if(in_array($item->status, ['draft', 'changes_requested'], true))
-                    <a class="button button-outline" href="{{ $path }}/edit">Edit draft</a>
+                    <a class="button button-outline" href="{{ $path }}/edit{{ $returnQuery }}">Edit draft</a>
                     <form method="post" action="{{ $path }}/submit" class="form-stack property-attestation">
                         @csrf
+                        @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                         <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                         <h2>Submit for private review</h2>
                         <p class="field-note">Declare your authority to submit the property. This declaration alone does not authorize public advertising.</p>
@@ -72,6 +76,7 @@
                 @if(in_array($item->status, ['submitted', 'reviewed'], true))
                     <details class="seller-remove-listing"><summary>Return to draft for editing</summary>
                         <form method="post" action="{{ $path }}/withdraw-review" class="form-stack mt-2">@csrf
+                            @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <p class="field-note">Withdraw the current review and keep your photos. You must submit a new authority declaration before review resumes.</p>
                             <button class="button button-outline">Return to private draft</button>
@@ -79,7 +84,7 @@
                     </details>
                 @endif
                 <details class="seller-remove-listing"><summary>Archive / withdraw draft</summary><p class="field-note">This removes the draft from your workspace and deletes its stored photos. It cannot be restored here.</p>
-                    <form method="post" action="{{ $path }}">@csrf @method('DELETE')<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
+                    <form method="post" action="{{ $path }}">@csrf @method('DELETE')@foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
                 </details>
             </div>
         @endif

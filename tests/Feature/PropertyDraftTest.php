@@ -163,6 +163,44 @@ class PropertyDraftTest extends TestCase
         $this->assertSame('draft', $items[0]->fresh()->status);
     }
 
+
+    public function test_private_property_navigation_preserves_validated_workspace_context(): void
+    {
+        config(['network.property_drafts' => true]);
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $base = 'https://brandonmb.ca/account/properties';
+        $input = [
+            'title' => 'Private property zero', 'description' => 'A private property draft for workspace navigation.',
+            'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price' => '250000',
+        ];
+        $filters = ['q' => '0', 'sort' => 'price-low', 'min_price' => '0'];
+        $query = '?'.http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986);
+        $back = '/account/properties?q=0&sort=price-low&min_price=0';
+        $this->actingAs($owner)->get($base.'/new'.$query)->assertOk()
+            ->assertViewHas('returnFilters', $filters)
+            ->assertSee('name="return_filters[min_price]" value="0"', false);
+        $this->post($base, $input + ['return_filters' => $filters + ['location' => ['ignored'], 'redirect' => 'https://example.com']])->assertSessionHasNoErrors();
+        $draft = PropertyListing::sole();
+        $path = $base.'/'.$draft->id;
+        $detail = '/account/properties/'.$draft->id.$query;
+        $this->get($path.$query)->assertOk()->assertViewHas('returnFilters', $filters)
+            ->assertSee('href="'.e($back).'"', false);
+        $this->get($path.'/edit'.$query)->assertOk()->assertViewHas('returnFilters', $filters);
+        $this->get($path.'/duplicate'.$query)->assertOk()->assertViewHas('returnFilters', $filters);
+        $this->put($path, $input + ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])->assertRedirect($detail);
+        $this->post($path.'/submit', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1',
+            'return_filters' => ['min_price' => '10', 'max_price' => '1']])->assertSessionHasErrors('return_filters.max_price');
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->post($path.'/submit', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1',
+            'return_filters' => $filters])->assertRedirect($detail);
+        $this->post($path.'/withdraw-review', ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])->assertRedirect($detail);
+        $this->delete($path, ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])->assertRedirect($back);
+        $this->get($base.'/history'.$query)->assertOk()->assertViewHas('returnFilters', $filters)
+            ->assertSee('href="'.e($back).'"', false);
+        $this->actingAs(User::factory()->create())->get($path.$query)->assertNotFound();
+    }
+
     public function test_private_review_can_be_reopened_and_withdrawal_is_audited(): void
     {
         config(['network.property_drafts' => true]);

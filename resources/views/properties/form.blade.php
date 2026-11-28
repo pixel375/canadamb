@@ -1,12 +1,15 @@
 <x-layouts.site :title="$item->exists ? 'Edit private property draft' : 'New private property draft'">
+    @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
+    @php($workspacePath = '/account/properties'.($returnFilters ? '?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="/account/properties">Private property drafts</a><h1>{{ $item->exists ? 'Edit private property draft' : 'New private property draft' }}</h1><p>Only you and authorized reviewers can access a submitted draft.</p></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ $workspacePath }}">Private property drafts</a><h1>{{ $item->exists ? 'Edit private property draft' : 'New private property draft' }}</h1><p>Only you and authorized reviewers can access a submitted draft.</p></div></div>
         @if($duplicating ?? false)<p class="notice">Copied property details only. Private address, legal land description, availability date, photos and review declarations are not copied. Review the information before saving a new private draft.</p>@endif
         <form method="post" enctype="multipart/form-data" action="/account/properties{{ $item->exists ? '/'.$item->id : '' }}" class="form-stack">@csrf
+            @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             @if($item->exists)
                 @method('PUT')
                 <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">
-                @if(old('version') && old('version') !== $item->contentVersion())<p class="notice notice-error">This draft changed. <a href="/account/properties/{{ $item->id }}/edit">Reload the editor</a> before saving.</p>@endif
+                @if(old('version') && old('version') !== $item->contentVersion())<p class="notice notice-error">This draft changed. <a href="/account/properties/{{ $item->id }}/edit{{ $returnQuery }}">Reload the editor</a> before saving.</p>@endif
             @endif
             <section class="panel form-stack listing-editor-section"><h2>1. Property overview</h2>
             <label>Title<input name="title" required maxlength="140" value="{{ old('title', $item->title) }}"></label>

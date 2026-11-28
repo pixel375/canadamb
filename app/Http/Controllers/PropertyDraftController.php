@@ -50,19 +50,22 @@ class PropertyDraftController extends Controller
         abort_unless(config('network.property_drafts'), 404);
         $site = $request->attributes->get('site');
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1']);
+        $returnFilters = $this->ownerReturnFilters($request);
         $items = PropertyListing::where('owner_id', $request->user()->id)->where('status', 'archived')
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title']))
             ->with('location:id,name')->latest('updated_at')->latest('id')
-            ->paginate(20, ['id', 'title', 'location_id', 'transaction', 'property_type', 'updated_at'])->appends($filters);
+            ->paginate(20, ['id', 'title', 'location_id', 'transaction', 'property_type', 'updated_at'])->appends($filters + ($returnFilters ? ['return_filters' => $returnFilters] : []));
 
-        return view('properties.history', compact('items', 'filters'));
+        return view('properties.history', compact('items', 'filters', 'returnFilters'));
     }
 
     public function show(Request $request, int $property)
     {
-        return view('properties.show', ['item' => $this->owned($request)->with('photos')->findOrFail($property), 'review' => false]);
+        $item = $this->owned($request)->with('photos')->findOrFail($property);
+
+        return view('properties.show', ['item' => $item, 'review' => false, 'returnFilters' => $this->ownerReturnFilters($request)]);
     }
 
     public function create(Request $request)
@@ -84,6 +87,7 @@ class PropertyDraftController extends Controller
     public function store(Request $request, ListingPhotos $photos)
     {
         abort_unless(config('network.property_drafts'), 404);
+        $returnFilters = $this->ownerReturnFilters($request);
         $data = $this->draftData($request);
         $paths = $photos->store($request->file('photos', []), 'property-drafts', 'local');
         try {
@@ -99,7 +103,7 @@ class PropertyDraftController extends Controller
             throw $exception;
         }
 
-        return redirect('/account/properties/'.$item->id)->with('status', 'Private property draft saved.');
+        return redirect($this->ownerDetailPath($item->id, $returnFilters))->with('status', 'Private property draft saved.');
     }
 
     public function edit(Request $request, int $property)
@@ -116,6 +120,7 @@ class PropertyDraftController extends Controller
         abort_unless(in_array($editable->status, ['draft', 'changes_requested'], true), 409);
         $version = $request->validate(['version' => 'required|string|size:64'])['version'];
         abort_unless(hash_equals($editable->contentVersion(), $version), 409, 'Draft changed. Reload the editor.');
+        $returnFilters = $this->ownerReturnFilters($request);
         $data = $this->draftData($request);
         $selection = $request->validate([
             'version' => 'required|string|size:64',
@@ -174,7 +179,7 @@ class PropertyDraftController extends Controller
         }
         $photos->delete($replaced, 'local', 'property-drafts');
 
-        return redirect('/account/properties/'.$property)->with('status', 'Private property draft updated.');
+        return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Private property draft updated.');
     }
 
     private function saveRevision(PropertyListing $item, int $member, bool $changed): void
@@ -188,7 +193,7 @@ class PropertyDraftController extends Controller
     public function submit(Request $request, int $property)
     {
         abort_unless(config('network.property_drafts'), 404);
-        DB::transaction(function () use ($request, $property) {
+        $returnFilters = DB::transaction(function () use ($request, $property) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($property);
             abort_unless(in_array($item->status, ['draft', 'changes_requested'], true), 409);
             $data = $request->validate([
@@ -197,14 +202,17 @@ class PropertyDraftController extends Controller
                 'advertising_consent' => 'required|accepted',
             ]);
             abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before submitting.');
+            $filters = $this->ownerReturnFilters($request);
             $item->forceFill(['status' => 'submitted', 'review_note' => null])->save();
             // Store declaration in the existing append-only audit log, without
             // placing consent details on any public property record.
             Audit::record('property-draft.authority-declared', $request->user()->id,
                 context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentVersion()]);
+
+            return $filters;
         });
 
-        return redirect('/account/properties/'.$property)->with('status', 'Authority declaration recorded. Submitted for private review only.');
+        return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Authority declaration recorded. Submitted for private review only.');
     }
 
     public function submitSelected(Request $request)
@@ -237,16 +245,19 @@ class PropertyDraftController extends Controller
 
     public function withdraw(Request $request, int $property)
     {
-        DB::transaction(function () use ($request, $property) {
+        $returnFilters = DB::transaction(function () use ($request, $property) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($property);
             abort_unless(in_array($item->status, ['submitted', 'reviewed'], true), 409);
             $data = $request->validate(['version' => 'required|string|size:64']);
             abort_unless(hash_equals($item->contentVersion(), $data['version']), 409);
+            $filters = $this->ownerReturnFilters($request);
             $item->forceFill(['status' => 'draft', 'review_note' => null])->save();
             Audit::record('property-draft.review-withdrawn', $request->user()->id, context: ['property' => $item->id]);
+
+            return $filters;
         });
 
-        return redirect('/account/properties/'.$property)->with('status', 'Returned to private draft. Photos retained.');
+        return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Returned to private draft. Photos retained.');
     }
 
     public function withdrawSelected(Request $request)
@@ -278,21 +289,22 @@ class PropertyDraftController extends Controller
 
     public function archive(Request $request, int $property, ListingPhotos $photos)
     {
-        $paths = DB::transaction(function () use ($request, $property) {
+        [$paths, $returnFilters] = DB::transaction(function () use ($request, $property) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($property);
             $data = $request->validate(['version' => 'required|string|size:64']);
             abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before archiving.');
             abort_unless(in_array($item->status, ['draft', 'changes_requested', 'submitted', 'reviewed'], true), 409);
+            $filters = $this->ownerReturnFilters($request);
             $old = $item->photos()->get(['image_path', 'thumbnail_path'])->toArray();
             $item->photos()->delete();
             $item->forceFill(['status' => 'archived'])->save();
             Audit::record('property-draft.withdrawn', $request->user()->id, context: ['property' => $item->id]);
 
-            return $old;
+            return [$old, $filters];
         });
         $photos->delete($paths, 'local', 'property-drafts');
 
-        return redirect('/account/properties')->with('status', 'Private property draft archived.');
+        return redirect($this->ownerReturnPath($returnFilters))->with('status', 'Private property draft archived.');
     }
 
     public function media(Request $request, int $property, int $photo)
@@ -348,6 +360,13 @@ class PropertyDraftController extends Controller
         return '/account/properties'.($query === '' ? '' : '?'.$query);
     }
 
+    private function ownerDetailPath(int $property, array $filters): string
+    {
+        $query = $filters ? '?'.http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986) : '';
+
+        return '/account/properties/'.$property.$query;
+    }
+
     private function owned(Request $request): Builder
     {
         abort_unless(config('network.property_drafts'), 404);
@@ -363,6 +382,7 @@ class PropertyDraftController extends Controller
 
         return view('properties.form', [
             'item' => $item, 'duplicating' => $duplicating,
+            'returnFilters' => $this->ownerReturnFilters($request),
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
             'suggestedLocation' => $item->exists ? null : LocationScope::currentBrowsing($site),
             'suggestedTransaction' => in_array($request->query('transaction'), ['sale', 'rent'], true) ? $request->query('transaction') : null,

@@ -1,7 +1,8 @@
 <x-layouts.site title="Private property drafts">
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
+    @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="/account/properties/history">Archived history</a><a class="button button-primary" href="/account/properties/new"><x-icon name="plus" size="17"/> New property draft</a></div></div>
+        <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="/account/properties/history{{ $returnQuery }}">Archived history</a><a class="button button-primary" href="/account/properties/new{{ $returnQuery }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
         <div class="property-private-notice"><strong>Private workspace</strong><p>Drafts, submitted properties and reviewed properties are not public advertisements. Review does not authorize publication.</p></div>
         <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
             @foreach(array_merge(['all'], $statuses) as $status)
@@ -57,7 +58,7 @@
                         <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}"> Select for private review</label>
                         <input form="property-batch-submit" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
-                    <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="/account/properties/{{ $item->id }}">Open draft</a><a class="text-link" href="/account/properties/{{ $item->id }}/duplicate">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="/account/properties/{{ $item->id }}/edit">Edit draft</a>@endif</div>
+                    <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="/account/properties/{{ $item->id }}{{ $returnQuery }}">Open draft</a><a class="text-link" href="/account/properties/{{ $item->id }}/duplicate{{ $returnQuery }}">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="/account/properties/{{ $item->id }}/edit{{ $returnQuery }}">Edit draft</a>@endif</div>
                 </article>
             @empty<div class="panel market-results-empty"><x-icon name="house" size="30"/><h2>No draft property listings match these filters.</h2><a class="button button-outline" href="/account/properties">View all drafts</a></div>@endforelse
         </section>
