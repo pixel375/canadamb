@@ -201,6 +201,37 @@ class PropertyDraftTest extends TestCase
         $this->actingAs(User::factory()->create())->get($path.$query)->assertNotFound();
     }
 
+
+    public function test_private_reviewer_retains_queue_filters_and_rejects_stale_incomplete_decisions(): void
+    {
+        config(['network.property_drafts' => true]);
+        $owner = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $place = Location::where('slug', 'brandon')->sole();
+        $draft = PropertyListing::create([
+            'owner_id' => $owner->id, 'location_id' => $place->id, 'title' => 'Property 0',
+            'description' => 'Private property for review queue regression testing.',
+            'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner',
+            'price_cents' => 20000000, 'status' => 'submitted',
+        ]);
+        $base = 'https://canadamb.ca/admin/properties';
+        $path = $base.'/'.$draft->id;
+        $filters = ['status' => 'submitted', 'q' => '0', 'location' => (string) $place->id];
+        $query = http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986);
+        $back = '/admin/properties?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+        $this->actingAs($admin)->get($base.'?'.http_build_query($filters))->assertOk()
+            ->assertSee('href="/admin/properties/'.$draft->id.'?'.e($query).'"', false);
+        $this->get($path.'?'.$query)->assertOk()->assertSee('href="'.e($back).'"', false)
+            ->assertSee('name="return_filters[q]" value="0"', false);
+        $this->post($path, ['version' => str_repeat('0', 64)])->assertConflict();
+        $input = ['version' => $draft->fresh()->contentVersion(), 'action' => 'request-changes', 'note' => 'Please verify the property details.'];
+        $this->post($path, $input + ['return_filters' => ['status' => 'published']])->assertSessionHasErrors('return_filters.status');
+        $this->assertSame('submitted', $draft->fresh()->status);
+        $this->post($path, $input + ['return_filters' => $filters + ['redirect' => 'https://example.com']])->assertRedirect($back);
+        $this->assertSame('changes_requested', $draft->fresh()->status);
+        $this->get($path)->assertNotFound();
+    }
+
     public function test_private_review_can_be_reopened_and_withdrawal_is_audited(): void
     {
         config(['network.property_drafts' => true]);

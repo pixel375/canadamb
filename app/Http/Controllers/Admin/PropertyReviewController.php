@@ -17,7 +17,8 @@ class PropertyReviewController extends Controller
 {
     public function index(Request $request)
     {
-        $filters = $request->validate(['status' => 'nullable|in:submitted,reviewed', 'q' => 'nullable|string|max:100', 'location' => 'nullable|integer|exists:locations,id']);
+        abort_unless(config('network.property_drafts'), 404);
+        $filters = $request->validate($this->filterRules());
         $matching = $this->reviewable($request)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
@@ -32,7 +33,9 @@ class PropertyReviewController extends Controller
 
     public function show(Request $request, int $property)
     {
-        return view('properties.show', ['item' => $this->reviewable($request)->with('photos')->findOrFail($property), 'review' => true]);
+        $item = $this->reviewable($request)->with('photos')->findOrFail($property);
+
+        return view('properties.show', ['item' => $item, 'review' => true, 'reviewReturnFilters' => $this->returnFilters($request)]);
     }
 
     public function media(Request $request, int $property, int $photo)
@@ -43,9 +46,12 @@ class PropertyReviewController extends Controller
     public function update(Request $request, int $property)
     {
         abort_unless(config('network.property_drafts'), 404);
-        DB::transaction(function () use ($request, $property) {
+        $filters = DB::transaction(function () use ($request, $property) {
             $item = $this->reviewable($request)->lockForUpdate()->findOrFail($property);
-            $data = $request->validate(['version' => 'required|string|size:64', 'action' => 'required|in:review,request-changes', 'note' => 'required|string|min:10|max:1200']);
+            $version = $request->validate(['version' => 'required|string|size:64'])['version'];
+            abort_unless(hash_equals($item->contentVersion(), $version), 409, 'Draft changed. Reload before reviewing.');
+            $data = $request->validate(['action' => 'required|in:review,request-changes', 'note' => 'required|string|min:10|max:1200']);
+            $filters = $this->returnFilters($request);
             if ($data['action'] === 'review') {
                 $request->validate([
                     'owner_authority_checked' => 'required|accepted',
@@ -54,7 +60,6 @@ class PropertyReviewController extends Controller
                     'media_checked' => 'required|accepted',
                 ]);
             }
-            abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before reviewing.');
             abort_if($item->status === 'reviewed' && $data['action'] !== 'request-changes', 409);
             $item->forceFill([
                 'status' => $data['action'] === 'review' ? 'reviewed' : 'changes_requested',
@@ -66,11 +71,27 @@ class PropertyReviewController extends Controller
                 'property' => $item->id,
                 'checklist_completed' => $data['action'] === 'review',
                 'review_version' => 1,
-                'content_sha256' => $data['version'],
+                'content_sha256' => $version,
             ]);
-        });
 
-        return redirect('/admin/properties')->with('status', 'Private review decision saved.');
+            return $filters;
+        });
+        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('/admin/properties'.($query === '' ? '' : '?'.$query))->with('status', 'Private review decision saved.');
+    }
+
+    private function filterRules(string $prefix = ''): array
+    {
+        return [$prefix.'status' => 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+    }
+
+    private function returnFilters(Request $request): array
+    {
+        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.'));
+        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules());
+
+        return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
     }
 
     private function reviewable(Request $request): Builder

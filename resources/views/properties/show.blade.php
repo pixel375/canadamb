@@ -1,10 +1,12 @@
 @php($path = ($review ? '/admin/properties/' : '/account/properties/').$item->id)
 @php($returnFilters = $returnFilters ?? [])
+@php($reviewReturnFilters = $reviewReturnFilters ?? [])
+@php($reviewPath = '/admin/properties'.($reviewReturnFilters ? '?'.http_build_query($reviewReturnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
 @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
 @php($workspacePath = '/account/properties'.($returnFilters ? '?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
 <x-layouts.site :title="$item->title.' | Private property draft'">
     <div class="container page-shell property-private-detail">
-        <a class="text-link mb-4" href="{{ $review ? '/admin/properties' : $workspacePath }}">Back to {{ $review ? 'private reviews' : 'property drafts' }}</a>
+        <a class="text-link mb-4" href="{{ $review ? $reviewPath : $workspacePath }}">Back to {{ $review ? 'private reviews' : 'property drafts' }}</a>
         <article class="panel">
             <p class="section-label">Private draft · {{ $item->location->name }}</p>
             <h1>{{ $item->title }}</h1>
@@ -31,6 +33,7 @@
         @if($review && in_array($item->status, ['submitted', 'reviewed'], true))
             <form method="post" action="{{ $path }}" class="panel form-stack">
                 @csrf
+                @foreach($reviewReturnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                 <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                 <h2>{{ $item->status === 'submitted' ? 'Private review checklist' : 'Reopen a reviewed draft' }}</h2>
                 <p class="field-note">Review is internal only. No action on this page authorizes or publishes an advertisement.</p>
