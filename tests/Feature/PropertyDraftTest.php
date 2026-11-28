@@ -210,8 +210,12 @@ class PropertyDraftTest extends TestCase
             'owner_id' => $owner->id, 'location_id' => $place->id, 'title' => 'Property 0',
             'description' => 'Private property for review queue regression testing.',
             'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner',
-            'price_cents' => 20000000, 'status' => 'submitted',
+            'price_cents' => 20000000,
         ]);
+        $this->actingAs($owner)->post('https://canadamb.ca/account/properties/'.$draft->id.'/submit', [
+            'version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('submitted', $draft->fresh()->status);
         $base = 'https://canadamb.ca/admin/properties';
         $path = $base.'/'.$draft->id;
         $filters = ['status' => 'submitted', 'q' => '0', 'location' => (string) $place->id];

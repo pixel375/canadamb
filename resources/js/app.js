@@ -487,6 +487,9 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         render();
         if (!input.validity.valid) input.reportValidity();
     });
+    // Hydrate a selection made before the deferred module finished loading.
+    render();
+    input.dataset.photoReady = 'true';
 }
 
 
