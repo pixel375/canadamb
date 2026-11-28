@@ -196,12 +196,12 @@ class PropertyDraftController extends Controller
         $returnFilters = DB::transaction(function () use ($request, $property) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($property);
             abort_unless(in_array($item->status, ['draft', 'changes_requested'], true), 409);
+            $version = $request->validate(['version' => 'required|string|size:64'])['version'];
+            abort_unless(hash_equals($item->contentVersion(), $version), 409, 'Draft changed. Reload before submitting.');
             $data = $request->validate([
-                'version' => 'required|string|size:64',
                 'authorization_capacity' => 'required|in:owner,authorized-agent',
                 'advertising_consent' => 'required|accepted',
             ]);
-            abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before submitting.');
             $filters = $this->ownerReturnFilters($request);
             $item->forceFill(['status' => 'submitted', 'review_note' => null])->save();
             // Store declaration in the existing append-only audit log, without

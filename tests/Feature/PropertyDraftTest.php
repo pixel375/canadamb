@@ -69,6 +69,7 @@ class PropertyDraftTest extends TestCase
         $this->actingAs($author)->get($path)->assertOk()
             ->assertSee('name="authorization_capacity"', false)
             ->assertSee('name="advertising_consent"', false);
+        $this->post("$path/submit", ['version' => str_repeat('0', 64)])->assertConflict();
         $this->post("$path/submit", ['version' => $draft->contentVersion()])->assertSessionHasErrors(['authorization_capacity', 'advertising_consent']);
         $this->post("$path/submit", [
             'version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner',

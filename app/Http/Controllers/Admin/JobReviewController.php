@@ -18,7 +18,7 @@ class JobReviewController extends Controller
 {
     public function index(Request $request, JobBoard $board)
     {
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,expired,withdrawn', 'q' => 'nullable|string|max:100', 'location' => 'nullable|integer|exists:locations,id']);
+        $filters = $request->validate($this->filterRules());
         $matching = $board->scope(isset($filters['location']) ? (int) $filters['location'] : null)->whereIn('status', ['pending', 'approved', 'rejected', 'expired', 'withdrawn'])
             ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
             ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
@@ -43,6 +43,7 @@ class JobReviewController extends Controller
             'versions.*' => 'required|string|size:64|alpha_num',
             'confirm_review' => 'accepted',
         ]);
+        $filters = $this->returnFilters($request);
         $reviewer = $request->user()->id;
         DB::transaction(function () use ($data, $board, $reviewer) {
             $initial = JobPosting::with('branch')->whereIn('id', $data['jobs'])->get();
@@ -77,21 +78,20 @@ class JobReviewController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/admin/jobs')->with('status', count($data['jobs']).' selected job postings moderated.');
+        return redirect($this->returnPath($filters))->with('status', count($data['jobs']).' selected job postings moderated.');
     }
 
     public function update(Request $request, int $job, JobBoard $board)
     {
-        DB::transaction(function () use ($request, $job, $board) {
+        $filters = DB::transaction(function () use ($request, $job, $board) {
             $initial = JobPosting::with('branch')->findOrFail($job);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = JobPosting::with('branch.business')->lockForUpdate()->findOrFail($job);
             abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
-            $data = $request->validate([
-                'action' => 'required|in:approve,reject', 'reason' => 'required_if:action,reject|nullable|string|max:300',
-                'version' => 'required|string|size:64|alpha_num',
-            ]);
-            abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'The posting changed. Reload it before reviewing.');
+            $version = $request->validate(['version' => 'required|string|size:64|alpha_num'])['version'];
+            abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'The posting changed. Reload it before reviewing.');
+            $data = $request->validate(['action' => 'required|in:approve,reject', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
+            $filters = $this->returnFilters($request);
             if ($data['action'] === 'approve') {
                 abort_unless($item->status === 'pending' && $item->branch->isOpen() && $item->branch->business->status === 'active'
                     && $item->closing_on->toDateString() >= $board->closingToday(), 409);
@@ -102,8 +102,30 @@ class JobReviewController extends Controller
             }
             OwnerNotifications::record($item->author_id, 'job', $item->id, $item->status);
             Audit::record('jobs.'.$data['action'], $request->user()->id, context: ['job' => $job, 'reason' => $data['reason'] ?? null]);
+
+            return $filters;
         });
 
-        return redirect('/admin/jobs')->with('status', 'Job moderation saved.');
+        return redirect($this->returnPath($filters))->with('status', 'Job moderation saved.');
+    }
+
+    private function filterRules(string $prefix = ''): array
+    {
+        return [$prefix.'status' => 'nullable|in:pending,approved,rejected,expired,withdrawn', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+    }
+
+    private function returnFilters(Request $request): array
+    {
+        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.'));
+        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules());
+
+        return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
+    }
+
+    private function returnPath(array $filters): string
+    {
+        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+
+        return '/admin/jobs'.($query === '' ? '' : '?'.$query);
     }
 }

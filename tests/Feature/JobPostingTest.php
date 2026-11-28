@@ -173,12 +173,21 @@ class JobPostingTest extends TestCase
         $this->assertSame('pending', $items[0]->fresh()->status);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
         $versions[$items[1]->id] = $items[1]->fresh()->reviewVersion();
-        $this->post($url, array_replace($input, ['versions' => $versions]))->assertRedirect()->assertSessionHasNoErrors();
+        $filters = ['status' => 'pending', 'q' => '0', 'location' => (string) $branch->location_id];
+        $back = '/admin/jobs?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+        $this->get('https://canadamb.ca'.$back)->assertOk()->assertSee('name="return_filters[q]" value="0"', false);
+        $this->post($url, array_replace($input, ['versions' => $versions, 'return_filters' => ['status' => 'invalid']]))->assertSessionHasErrors('return_filters.status');
+        $this->assertSame('pending', $items[0]->fresh()->status);
+        $this->post($url, array_replace($input, ['versions' => $versions, 'return_filters' => $filters + ['redirect' => 'https://example.com']]))->assertRedirect($back)->assertSessionHasNoErrors();
         $this->assertSame('approved', $items[0]->fresh()->status);
         $this->assertSame('approved', $items[1]->fresh()->status);
         $this->assertSame('pending', $items[2]->fresh()->status);
         $this->assertNotNull($items[0]->fresh()->published_at);
         $this->assertDatabaseHas('audit_logs', ['action' => 'jobs.approve', 'actor_id' => $reviewer->id]);
+        $single = 'https://canadamb.ca/admin/jobs/'.$items[0]->id;
+        $this->post($single, ['version' => str_repeat('0', 64)])->assertConflict();
+        $this->post($single, ['version' => $items[0]->fresh()->reviewVersion(), 'action' => 'reject', 'reason' => 'Independent review correction.', 'return_filters' => $filters])->assertRedirect($back);
+        $this->assertSame('rejected', $items[0]->fresh()->status);
     }
 
     public function test_business_jobs_are_authorized_moderated_scoped_and_expired(): void

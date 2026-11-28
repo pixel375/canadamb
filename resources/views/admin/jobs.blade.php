@@ -1,11 +1,13 @@
 <x-layouts.admin title="Job moderation">
     <div class="page-intro"><div><h1>Job moderation</h1><p>Review employer submissions and published jobs.</p></div></div>
     <x-admin-queue-filters path="/admin/jobs" :filters="$filters" :counts="$counts" :statuses="['pending','approved','rejected','expired','withdrawn']" :places="$places" search-label="Search job title or description"/>
+    @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
     @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
         <details class="panel form-stack mb-4">
             <summary>Review selected job postings</summary>
             <form method="post" action="/admin/jobs/selected" id="job-batch-review" class="form-stack mt-3">
                 @csrf
+                @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                 <p class="field-note">Independently review each posting first, then select up to ten eligible postings. A stale, conflicted, closed or otherwise ineligible selection prevents the entire action.</p>
                 <label>Review action<select name="action"><option value="approve">Approve pending postings</option><option value="reject">Reject or remove from public view</option></select></label>
                 <label>Shared reason (required for rejection or removal)<input name="reason" maxlength="300"></label>
@@ -26,6 +28,7 @@
                 <label class="checkbox"><input form="job-batch-review" type="checkbox" name="jobs[]" value="{{ $item->id }}"> Select this posting for review</label>
                 <input form="job-batch-review" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
                 <form method="post" action="/admin/jobs/{{ $item->id }}" class="form-stack">@csrf
+                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <input type="hidden" name="version" value="{{ $item->reviewVersion() }}">
                     <label>Reason for rejection<input name="reason" maxlength="300"></label>
                     <div class="inline-actions">
