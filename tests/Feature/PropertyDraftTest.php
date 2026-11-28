@@ -163,7 +163,6 @@ class PropertyDraftTest extends TestCase
         $this->assertSame('draft', $items[0]->fresh()->status);
     }
 
-
     public function test_private_property_navigation_preserves_validated_workspace_context(): void
     {
         config(['network.property_drafts' => true]);
@@ -200,7 +199,6 @@ class PropertyDraftTest extends TestCase
             ->assertSee('href="'.e($back).'"', false);
         $this->actingAs(User::factory()->create())->get($path.$query)->assertNotFound();
     }
-
 
     public function test_private_reviewer_retains_queue_filters_and_rejects_stale_incomplete_decisions(): void
     {
