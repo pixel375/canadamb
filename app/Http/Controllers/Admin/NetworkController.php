@@ -26,6 +26,7 @@ use App\Support\NetworkUrl;
 use App\Support\PrivacyRequests;
 use App\Support\PropertyMediaInventory;
 use App\Support\QueueInventory;
+use App\Support\SignupLocations;
 use App\Support\StagedFeatures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -141,14 +142,22 @@ class NetworkController extends Controller
     public function members(Request $request)
     {
         $roles = ['member' => 'Member', 'news_editor' => 'News editor', 'network_admin' => 'Network administrator', 'super_admin' => 'Super administrator'];
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
-            'role' => ['nullable', Rule::in(array_keys($roles))], 'verification' => 'nullable|in:verified,unverified', 'sort' => 'nullable|in:newest,oldest,name']);
+        $signupLocationsEnabled = SignupLocations::enabled();
+        $rules = ['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
+            'role' => ['nullable', Rule::in(array_keys($roles))], 'verification' => 'nullable|in:verified,unverified', 'sort' => 'nullable|in:newest,oldest,name'];
+        if ($signupLocationsEnabled) {
+            $rules['signup_location'] = ['bail', 'nullable', 'integer', 'min:1',
+                Rule::exists(Location::class, 'id')->where('province', 'MB')->where('selectable', true)];
+        }
+        $filters = array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
         $members = User::query()->select(['id', 'name', 'role', 'email_verified_at', 'created_at'])
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name']))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['role'] ?? null, fn ($query, $role) => $query->where('role', $role))
             ->when(($filters['verification'] ?? null) === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
-            ->when(($filters['verification'] ?? null) === 'unverified', fn ($query) => $query->whereNull('email_verified_at'));
+            ->when(($filters['verification'] ?? null) === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
+            ->when($filters['signup_location'] ?? null, fn ($query, $id) => $query->whereExists(fn ($locations) => $locations->selectRaw('1')
+                ->from('user_signup_locations')->whereColumn('user_signup_locations.user_id', 'users.id')->where('location_id', $id)));
         match ($filters['sort'] ?? 'newest') {
             'oldest' => $members->oldest('id'),
             'name' => $members->orderBy('name')->orderBy('id'),
@@ -156,8 +165,15 @@ class NetworkController extends Controller
         };
         $members = $members->paginate(25)->appends($filters);
         $reportsEnabled = ContentReports::enabled();
+        $signupChoices = $signupLocationsEnabled ? SignupLocations::choices() : collect();
+        // Only query public signup-community labels for the current page.
+        $signupNames = $signupLocationsEnabled ? DB::table('user_signup_locations')
+            ->join('locations', 'locations.id', '=', 'user_signup_locations.location_id')
+            ->whereIn('user_signup_locations.user_id', $members->getCollection()->modelKeys())
+            ->where('locations.province', 'MB')->where('locations.selectable', true)
+            ->pluck('locations.name', 'user_signup_locations.user_id') : collect();
 
-        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled'))
+        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

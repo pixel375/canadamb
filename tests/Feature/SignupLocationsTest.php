@@ -8,6 +8,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -74,6 +75,34 @@ class SignupLocationsTest extends TestCase
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         $this->get('https://canadamb.ca/users/'.$user->id)->assertOk()->assertSee('Signup community');
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_admin_members_can_filter_public_signup_communities_without_exposing_private_fields(): void
+    {
+        config(['network.signup_locations' => true]);
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $local = User::factory()->create(['name' => 'Local signup fixture']);
+        $rural = User::factory()->create(['name' => 'Rural signup fixture']);
+        $legacy = User::factory()->create(['name' => 'Legacy signup fixture']);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $elkhorn = Location::where('slug', 'elkhorn')->sole();
+        DB::table('user_signup_locations')->insert([
+            ['user_id' => $local->id, 'location_id' => $brandon->id, 'created_at' => now()],
+            ['user_id' => $rural->id, 'location_id' => $elkhorn->id, 'created_at' => now()],
+        ]);
+        $url = 'https://canadamb.ca/admin/members';
+        $this->actingAs($local)->get($url.'?signup_location='.$brandon->id)->assertForbidden();
+        $this->actingAs($admin)->get($url.'?signup_location='.$brandon->id)->assertOk()
+            ->assertSee($local->name)->assertSee('Signup community: Brandon')
+            ->assertDontSee($rural->name)->assertDontSee($legacy->name)->assertDontSee($local->email);
+        $this->get($url.'?reference='.$legacy->id)->assertOk()->assertSee('Not recorded or unavailable');
+        $this->getJson($url.'?signup_location=99999999')->assertUnprocessable()->assertJsonValidationErrors('signup_location');
+        $this->get('https://brandonmb.ca/admin/members?signup_location='.$brandon->id)->assertNotFound();
+
+        config(['network.signup_locations' => false]);
+        $this->get($url.'?signup_location='.$brandon->id)->assertOk()
+            ->assertSee($local->name)->assertSee($rural->name)->assertDontSee('name="signup_location"', false)
+            ->assertDontSee('Signup community: Brandon');
     }
 
     public function test_prelaunch_gate_and_legacy_profile_remain_safe(): void
