@@ -151,7 +151,7 @@ class NetworkController extends Controller
                 Rule::exists(Location::class, 'id')->where('province', 'MB')->where('selectable', true)];
         }
         $filters = array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
-        $members = User::query()->select(['id', 'name', 'role', 'email_verified_at', 'created_at'])
+        $members = User::query()->select(['id', 'name', 'role', 'email_verified_at', 'created_at', 'session_version'])
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name']))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['role'] ?? null, fn ($query, $role) => $query->where('role', $role))

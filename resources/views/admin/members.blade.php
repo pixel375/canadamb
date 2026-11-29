@@ -25,7 +25,7 @@
                     @php($restriction = $restrictions->get($member->id))
                     <details class="form-stack"><summary>Account access · {{ ucfirst($restriction->status ?? 'active') }}</summary>
                         <form method="post" action="/admin/members/{{ $member->id }}/access" class="form-stack mt-2">@csrf
-                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::version($restriction) }}">
+                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::version($restriction, (int) $member->session_version) }}">
                             <label>Access<select name="status"><option value="active" @selected(($restriction->status ?? 'active') === 'active')>Active</option><option value="suspended" @selected(($restriction->status ?? '') === 'suspended')>Suspended</option><option value="banned" @selected(($restriction->status ?? '') === 'banned')>Banned</option></select></label>
                             <label>Reason<select name="reason">@foreach(['spam' => 'Spam', 'abuse' => 'Abuse', 'fraud' => 'Fraud', 'security' => 'Security', 'review' => 'Review'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
                             <p class="field-note">Suspension and bans block sign-in on all communities. Existing public posts remain until separately moderated.</p>

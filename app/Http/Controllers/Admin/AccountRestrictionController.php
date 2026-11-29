@@ -33,7 +33,7 @@ class AccountRestrictionController extends Controller
             $target = User::lockForUpdate()->findOrFail($member);
             abort_unless($target->role === 'member', 403);
             $record = DB::table('account_restrictions')->where('user_id', $member)->lockForUpdate()->first();
-            if (! hash_equals(AccountRestrictions::version($record), $data['version'])) {
+            if (! hash_equals(AccountRestrictions::version($record, (int) $target->session_version), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'Account status changed. Reload the member page.']);
             }
             if (($record->status ?? 'active') === $data['status']) {

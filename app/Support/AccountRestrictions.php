@@ -24,8 +24,8 @@ final class AccountRestrictions
         return DB::table('account_restrictions')->where('user_id', $member)->whereIn('status', ['suspended', 'banned'])->exists();
     }
 
-    public static function version(?object $record): string
+    public static function version(?object $record, int $sessionVersion): string
     {
-        return hash('sha256', json_encode($record ? [$record->user_id, $record->status, $record->reason, $record->updated_by, $record->updated_at] : [], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$sessionVersion, $record ? [$record->user_id, $record->status, $record->reason, $record->updated_by, $record->updated_at] : []], JSON_THROW_ON_ERROR));
     }
 }

@@ -110,7 +110,7 @@ class IdentityController extends Controller
         }
 
         $id = $validated->getAttribute('oauth_access_token_id');
-        $user = DB::transaction(function () use ($validated, $site, $id) {
+        DB::transaction(function () use ($validated, $site, $id) {
             abort_unless($validated->getAttribute('oauth_client_id') === $site->domain->oauth_client_id
                 && $validated->getAttribute('oauth_scopes') === ['community-sign-in'], 403);
             $user = User::whereKey($validated->getAttribute('oauth_user_id'))->lockForUpdate()->firstOrFail();
@@ -118,9 +118,9 @@ class IdentityController extends Controller
             abort_unless(DB::table('oauth_access_tokens')->where('id', $id)->where('revoked', false)->update(['revoked' => true]), 403);
             DB::table('oauth_refresh_tokens')->where('access_token_id', $id)->update(['revoked' => true]);
 
-            return $user;
+            // Establish the local identity under the same user lock used by revocation.
+            Auth::login($user, remember: true);
         });
-        Auth::login($user, remember: true);
         $request->session()->regenerate();
 
         return redirect()->away(NetworkUrl::to($site, $flow['path']))->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');

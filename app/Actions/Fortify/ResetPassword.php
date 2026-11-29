@@ -3,9 +3,11 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Identity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
 class ResetPassword implements ResetsUserPasswords
@@ -17,8 +19,12 @@ class ResetPassword implements ResetsUserPasswords
         ])->validate();
 
         DB::transaction(function () use ($user, $input) {
-            $user->forceFill(['password' => $input['password']])->save();
-            Identity::revoke($user);
+            $current = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if (AccountRestrictions::blocked($current->id)) {
+                throw ValidationException::withMessages(['email' => 'Unable to reset this account. Contact support if you need help.']);
+            }
+            $current->forceFill(['password' => $input['password']])->save();
+            Identity::revoke($current);
         });
     }
 }

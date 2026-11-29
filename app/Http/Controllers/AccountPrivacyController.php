@@ -90,6 +90,7 @@ class AccountPrivacyController extends Controller
         abort_unless(PrivacyRequests::enabled(), 404);
         DB::transaction(function () use ($request, $privacy) {
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail(), 403);
             $item = DB::table('account_privacy_requests')->where('id', $privacy)->lockForUpdate()->firstOrFail();
             abort_if((int) $item->user_id === $request->user()->id, 403);
             abort_unless($item->user_id && in_array($item->status, ['pending', 'in-review'], true), 409);
