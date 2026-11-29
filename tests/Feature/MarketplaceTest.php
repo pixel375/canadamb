@@ -168,7 +168,7 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/account/listings?status=sold&q=oak')->assertOk()->assertSee('No listings match these filters.');
         $sold = Listing::where('title', 'Sold patio set')->sole();
         $rural = Listing::where('title', 'Rural bookshelf')->sole();
-        $this->get(self::CITY.'/account/listings/'.$sold->id.'/duplicate')->assertOk()->assertSee('Copied text and item details only.')->assertSee('Sold patio set');
+        $this->get(self::CITY.'/account/listings/'.$sold->id.'/duplicate')->assertOk()->assertSee('A new listing using your previous details. Add photos before submitting.')->assertSee('Sold patio set');
         $this->assertDatabaseCount('listings', 4);
         $this->get(self::CITY.'/account/listings/'.$sold->id.'/history')->assertOk()->assertSee('Status history');
         $this->get(self::CITY.'/account/listings/'.$rural->id.'/duplicate')->assertNotFound();

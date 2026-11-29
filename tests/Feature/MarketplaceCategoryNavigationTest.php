@@ -166,7 +166,7 @@ class MarketplaceCategoryNavigationTest extends TestCase
             ->assertSee('value="cars"', false)
             ->assertSee('value="rvs"', false)
             ->assertDontSee('value="real-estate"', false)
-            ->assertSee('Public real estate listings are not yet available.');
+            ->assertDontSee('Public real estate listings are not yet available.');
     }
 
     public function test_posting_from_all_manitoba_does_not_preselect_remembered_location(): void

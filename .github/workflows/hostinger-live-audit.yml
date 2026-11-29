@@ -1,5 +1,8 @@
 name: CanadaMB one-time preflight audit (read only)
 
+# Recheck the active release after the 2026-11-29 external HTTP 503 incident.
+# Read-only: never change maintenance state, access rules, backups or releases.
+
 on:
   push:
     branches: [main]
@@ -104,7 +107,7 @@ jobs:
             echo 'crontab command unavailable; inspect Hostinger hPanel cron separately'
           fi
           echo 'Read-only failed preparation diagnostics (classification only)'
-          target=8851bdd89340fabdec55cceab36f417ce067b7c2
+          target=883b06c5643705daf7e1fdd394c83eeb663c7869
           log="$app/shared/storage/logs/release-$target.log"
           failed_release="$app/releases/$target"
           if [[ -f "$log" && ! -L "$log" ]]; then
@@ -158,6 +161,16 @@ jobs:
             fi
             if [[ -e "$app/shared/backups/$target" ]]; then echo 'Retained exception backup directory present'; else echo 'Retained exception backup directory absent'; fi
           fi
+          echo 'Recent application log error classification (counts only; no private content)'
+          log="$app/shared/storage/logs/laravel.log"
+          if [[ -f "$log" && ! -L "$log" ]]; then
+            for pattern in 'SQLSTATE' 'Permission denied' 'No space left on device' 'Disk quota exceeded' 'Cannot allocate memory' 'Too many connections' 'MaintenanceModeException' 'ViewException' 'PHP Fatal error'; do
+              count=$(tail -n 500 "$log" | grep -Eic -- "$pattern" || true)
+              printf 'Recent log category %s: %s\n' "$pattern" "$count"
+            done
+          else
+            echo 'Single-file application log not present'
+          fi
           echo 'Checking active Laravel production configuration and database read-only'
           /usr/bin/php "$old/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
           echo 'LIVE PREDEPLOY AUDIT OK'
@@ -166,13 +179,18 @@ jobs:
           for host in canadamb.ca brandonmb.ca; do
             for path in / "/?prelaunch_audit=${GITHUB_RUN_ID}" "/robots.txt?prelaunch_audit=${GITHUB_RUN_ID}"; do
               code=$(curl --silent --show-error --max-time 15 --header 'Cache-Control: no-cache' \
-                --dump-header "$dir/headers" -o /dev/null -w '%{http_code}' "https://$host$path") || code=000
+                --dump-header "$dir/headers" -o "$dir/body" -w '%{http_code}' "https://$host$path") || code=000
               printf '%s%s returned HTTP %s\n' "$host" "$path" "$code"
               grep -Ei '^(server|age|cache-control|retry-after|x-litespeed-cache|x-cache|via):' "$dir/headers" || true
               expected=403
               [[ "$path" == /robots.txt* ]] && expected=200
               if [[ "$code" != "$expected" ]]; then
                 failed=1
+              elif [[ "$expected" == 403 ]] && ! grep -Fq 'name="preview_password"' "$dir/body"; then
+                echo 'Expected password form missing from denied response'
+                failed=1
+              elif [[ "$expected" == 403 ]]; then
+                echo 'Application password form confirmed'
               fi
             done
           done

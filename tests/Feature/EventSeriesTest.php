@@ -70,7 +70,7 @@ class EventSeriesTest extends TestCase
         $this->get($file)->assertNotFound();
         $this->get($url.'/calendar?month=2026-03')->assertOk()->assertDontSee('BEGIN:VEVENT');
         $this->get('https://brandonmb.ca/events/new?reuse='.$events[1]->id)->assertRedirect('/community/new?type=event&reuse='.$events[1]->id);
-        $this->get('https://brandonmb.ca/community/new?type=event&reuse='.$events[1]->id)->assertOk()->assertSee('Weekly club, meeting')->assertSee('choose new dates');
+        $this->get('https://brandonmb.ca/community/new?type=event&reuse='.$events[1]->id)->assertOk()->assertSee('Weekly club, meeting')->assertSee('Choose new dates. Your original event stays unchanged.');
         $this->post($url, array_replace($input, ['title' => 'Invalid DST series', 'starts_at' => '2026-03-01T02:30', 'ends_at' => '2026-03-01T04:00']))->assertSessionHasErrors('starts_at');
         $this->assertDatabaseCount('community_events', 3);
         $other = User::factory()->create();

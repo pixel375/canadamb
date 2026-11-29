@@ -67,7 +67,7 @@ class HomeDiscoveryNavigationTest extends TestCase
         foreach (['https://canadamb.ca/', 'https://brandonmb.ca/'] as $url) {
             $this->get($url)
                 ->assertOk()
-                ->assertSee('Community activity')
+                ->assertDontSee('Community activity')
                 ->assertSee($url === 'https://canadamb.ca/' ? 'Around Manitoba' : 'Around Brandon')
                 ->assertSee('class="community-activity home-community-grid"', false)
                 ->assertSee('Start a local conversation')
