@@ -33,6 +33,20 @@
             <a class="text-link" href="{{ $sources['office']['url'] }}" rel="noreferrer">Check the current IRCC visa-office directory</a>
             <p>Use IRCC's contact channels for inquiries; contact a visa office directly only when instructed by IRCC.</p>
         </section>
+        <section class="panel form-stack">
+            <h2>Visa application centres</h2>
+            <p>These contracted service centres are separate from the visa processing office. They do not decide applications or provide immigration advice. Book biometrics if instructed and confirm services with the current IRCC directory before travelling.</p>
+            @if($officeCurrent && !empty($country['vac_cities']))
+                <p class="field-note">City listings checked {{ $checkedOn }}; this is not a confirmation of current opening hours or availability.</p>
+                <ul class="form-grid">
+                    @foreach($country['vac_cities'] as $city)<li>{{ $city }}</li>@endforeach
+                </ul>
+                @if(!empty($country['vac_notice']))<p><strong>Service restriction:</strong> {{ $country['vac_notice'] }}</p>@endif
+            @else
+                <p>Stored centre information is unavailable or due for review. Check the current directory for locations and service restrictions.</p>
+            @endif
+            <a class="text-link" href="{{ $sources['vac']['url'] }}" rel="noreferrer">Find current visa application centres and service notices</a>
+        </section>
         @if(!empty($country['police']))
             <section class="panel form-stack">
                 <h2>Police certificate from {{ $country['name'] }}</h2>

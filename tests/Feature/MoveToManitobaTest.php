@@ -44,13 +44,17 @@ class MoveToManitobaTest extends TestCase
         $base = 'https://canadamb.ca/move-to-manitoba/countries/';
         foreach (array_keys(config('newcomers.countries')) as $slug) {
             $this->get($base.$slug)->assertOk()->assertSee('police-certificates/how/'.$slug.'.html', false)
-                ->assertSee(config('newcomers.countries.'.$slug.'.office'));
+                ->assertSee(config('newcomers.countries.'.$slug.'.office'))
+                ->assertSee(config('newcomers.countries.'.$slug.'.vac_cities.0'));
         }
         $this->get($base.'nigeria')->assertOk()->assertSee('Temporary residents: Nairobi, Kenya; permanent residents: Accra, Ghana');
         $this->get('https://canadamb.ca/move-to-manitoba?q=UK')->assertOk()->assertSee('href="/move-to-manitoba/countries/united-kingdom"', false);
+        $this->get($base.'russia')->assertOk()->assertSee('Service restriction:')->assertSee('do not accept passports or documents');
         $this->travelTo('2026-12-05 18:00:00 UTC');
         $this->get($base.'germany')->assertOk()->assertDontSee('Vienna, Austria')
-            ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory');
+            ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory')
+            ->assertDontSee('Düsseldorf')->assertSee('Stored centre information is unavailable or due for review');
+        $this->get($base.'russia')->assertOk()->assertDontSee('Service restriction:')->assertSee('Find current visa application centres and service notices');
     }
 
     public function test_preparation_and_settlement_journeys_link_to_authorities(): void
