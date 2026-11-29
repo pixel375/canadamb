@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -47,11 +48,11 @@ class JobPostingTest extends TestCase
         $business = Business::create(['name' => 'Deadline metadata employer', 'slug' => 'deadline-metadata-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Deadline Road']);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-29 12:00:00', 'America/Winnipeg'));
+        $this->travelTo(Carbon::parse('2026-11-29 12:00:00', 'America/Winnipeg'));
         $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Deadline metadata fixture',
             'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
             'apply_url' => 'https://example.test/apply', 'closing_on' => '2026-12-01']);
-        $job->forceFill(['status' => 'approved', 'published_at' => \Illuminate\Support\Carbon::parse('2026-11-29 03:00:00', 'UTC')])->save();
+        $job->forceFill(['status' => 'approved', 'published_at' => Carbon::parse('2026-11-29 03:00:00', 'UTC')])->save();
         $url = 'https://brandonmb.ca/jobs/'.$job->id;
         $dashboard = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
         $this->get($url)->assertOk()->assertSee('2026-12-01T23:59:59-06:00')->assertSee('2026-11-28');
