@@ -110,3 +110,7 @@ Browser acceptance added for the private newcomer hub on both test hosts at mobi
 ### Contact snapshot lifecycle and contextual conversations
 
 A country contact review may set both contact_checked_on and contact_review_due; use strict ISO dates, no future review date, maximum seven-day validity, and expiry at the beginning of the due date in Manitoba. Incomplete or invalid pairs suppress copied office/VAC/service restrictions while retaining official directory links. Existing shared date pair is a batch snapshot only; do not update it for a single country. Country/pathway keyword links search approved member discussions by title/body and do not imply verified nationality, country tagging or personal status. This pass did not renew any source verification dates.
+
+### O09 community resource integration
+
+The hub and settlement page expose existing same-host public discovery routes for communities, jobs, Marketplace, businesses and housing only when the appropriate current site module is enabled. Real estate requires the separate public listings flag. Links preserve ordinary browsing preference via LocationScope; no immigration sponsorship or eligibility is inferred from job listings or directory inclusion. No private records or feature activation.

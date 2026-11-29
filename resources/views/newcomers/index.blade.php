@@ -32,8 +32,8 @@
                 @foreach($sections as $slug => $section)
                     <a class="button button-outline" href="/move-to-manitoba/{{ $slug }}">{{ $section['title'] }}</a>
                 @endforeach
-                <a class="button button-outline" href="/communities">Explore Manitoba communities</a>
             </div>
         </section>
+        @include('newcomers.local-resources')
     </div>
 </x-layouts.site>

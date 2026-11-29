@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CommunityThread;
 use App\Models\Location;
+use App\Models\Site;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -148,6 +149,33 @@ class MoveToManitobaTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_settlement_links_follow_portal_module_and_housing_rollout_rules(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null, 'network.real_estate_public_listings' => false]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $base = '/move-to-manitoba';
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach ([$base, $base.'/settle'] as $path) {
+                $this->get('https://'.$host.$path)->assertOk()->assertSee('id="newcomer-local-resources"', false)
+                    ->assertSee('data-newcomer-resource="/jobs"', false)
+                    ->assertSee('data-newcomer-resource="/marketplace"', false)
+                    ->assertSee('data-newcomer-resource="/businesses"', false)
+                    ->assertDontSee('data-newcomer-resource="/real-estate"', false);
+            }
+        }
+        config(['network.real_estate_public_listings' => true]);
+        $this->get('https://canadamb.ca'.$base.'/settle')->assertOk()->assertSee('data-newcomer-resource="/real-estate"', false);
+        $site = Site::where('code', 'brandon')->sole();
+        $site->update(['overrides' => array_replace($site->overrides ?? [], ['modules' => ['jobs' => false, 'marketplace' => false, 'businesses' => false]])]);
+        $this->get('https://brandonmb.ca'.$base.'/settle')->assertOk()
+            ->assertDontSee('data-newcomer-resource="/jobs"', false)
+            ->assertDontSee('data-newcomer-resource="/marketplace"', false)
+            ->assertDontSee('data-newcomer-resource="/real-estate"', false)
+            ->assertDontSee('data-newcomer-resource="/businesses"', false)
+            ->assertSee('data-newcomer-resource="/communities"', false);
+        $this->get('https://canadamb.ca'.$base.'/settle')->assertOk()->assertSee('data-newcomer-resource="/jobs"', false);
     }
 
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void

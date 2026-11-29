@@ -19,6 +19,9 @@
                 @endforeach
             </section>
         @endforeach
+        @if(!empty($localResources))
+            @include('newcomers.local-resources')
+        @endif
         @include('newcomers.sources')
     </div>
 </x-layouts.site>

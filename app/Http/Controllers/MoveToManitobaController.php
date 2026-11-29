@@ -3,9 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Support\BusinessDirectory;
 use App\Support\Community;
+use App\Support\JobBoard;
 use App\Support\KeywordSearch;
+use App\Support\LocationScope;
+use App\Support\Marketplace;
 use App\Support\NetworkUrl;
+use App\Support\PublicProperties;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -25,6 +30,7 @@ class MoveToManitobaController extends Controller
 
         return $this->page('newcomers.index', '/move-to-manitoba', [
             'countries' => $countries, 'term' => $term, 'pathways' => config('newcomers.pathways'), 'sections' => config('newcomers.sections'),
+            'localResources' => $this->localResources($request),
         ]);
     }
 
@@ -106,10 +112,35 @@ class MoveToManitobaController extends Controller
 
         return $this->page('newcomers.resources', '/move-to-manitoba/'.$section, [
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
+            'localResources' => $section === 'settle' ? $this->localResources(request()) : [],
             'journey' => collect(config('newcomers.journeys.'.$section, []))->map(fn ($step) => [
                 'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
             ]),
         ]);
+    }
+
+    private function localResources(Request $request): array
+    {
+        $site = $request->attributes->get('site');
+        $place = LocationScope::currentBrowsing($site);
+        $url = fn (string $path) => LocationScope::browseUrl($site, $path, $place);
+        $resources = [
+            ['title' => 'Explore Manitoba communities', 'description' => 'Learn about Manitoba cities and towns.', 'url' => '/communities', 'icon' => 'map'],
+        ];
+        if (app(JobBoard::class)->enabled($site)) {
+            $resources[] = ['title' => 'Browse jobs', 'description' => 'Explore local employment opportunities. Check your own work authorization and the employer’s requirements.', 'url' => $url('/jobs'), 'icon' => 'briefcase'];
+        }
+        if (app(Marketplace::class)->enabled($site)) {
+            $resources[] = ['title' => 'Browse Marketplace', 'description' => 'Find household goods, furniture and other essentials.', 'url' => $url('/marketplace'), 'icon' => 'marketplace'];
+        }
+        if (PublicProperties::moduleEnabled($site) && config('network.real_estate_public_listings')) {
+            $resources[] = ['title' => 'Browse real estate', 'description' => 'Explore available homes and rentals. Verify listings before paying or signing anything.', 'url' => $url('/real-estate'), 'icon' => 'house'];
+        }
+        if (app(BusinessDirectory::class)->enabled($site)) {
+            $resources[] = ['title' => 'Find local businesses', 'description' => 'Explore local shops and services. Directory inclusion is not an endorsement.', 'url' => $url('/businesses'), 'icon' => 'building'];
+        }
+
+        return $resources;
     }
 
     private function contactSnapshotCurrent(array $record): bool
