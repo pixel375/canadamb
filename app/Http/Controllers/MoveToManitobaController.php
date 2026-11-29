@@ -34,6 +34,28 @@ class MoveToManitobaController extends Controller
         ]);
     }
 
+    public function directory(Request $request)
+    {
+        $this->ensurePreview();
+        $names = config('newcomer_countries');
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'country' => ['nullable', 'string', Rule::in(array_keys($names))]]);
+        $guides = collect(config('newcomers.countries'))->mapWithKeys(fn ($record, $slug) => [$record['code'] => $record + ['slug' => $slug]]);
+        $term = Str::lower(Str::ascii(trim($filters['q'] ?? '')));
+        $aliases = ['TR' => 'Turkey Turkiye', 'CZ' => 'Czech Republic', 'MM' => 'Burma', 'CI' => 'Ivory Coast', 'GB' => 'UK Britain', 'VA' => 'Vatican City', 'KP' => 'DPRK', 'KR' => 'Republic of Korea ROK', 'US' => 'USA America', 'PS' => 'Palestinian territories'];
+        $matches = collect($names)->map(fn ($name, $code) => ['name' => $name, 'code' => $code, 'guide' => $guides->get($code)])
+            ->filter(fn ($entry) => $term === '' || Str::contains(Str::lower(Str::ascii($entry['name'].' '.$entry['code'].' '.($aliases[$entry['code']] ?? '').' '.($entry['guide']['aliases'] ?? ''))), $term))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+        $selected = $filters['country'] ?? null;
+        if ($selected && $guides->has($selected)) {
+            return redirect('/move-to-manitoba/countries/'.$guides->get($selected)['slug']);
+        }
+
+        return $this->page('newcomers.directory', '/move-to-manitoba/country-directory', [
+            'matches' => $matches, 'filters' => $filters, 'selected' => $selected ? $names[$selected] : null,
+            'sources' => $this->sources(['worldwide', 'office', 'vac', 'police', 'programs']),
+        ]);
+    }
+
     public function discussions(Request $request, Community $community)
     {
         $this->ensurePreview();

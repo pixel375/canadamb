@@ -229,6 +229,29 @@ class MoveToManitobaTest extends TestCase
         $this->post($base, ['status' => 'current'])->assertStatus(405);
     }
 
+    public function test_worldwide_selector_distinguishes_researched_guides_from_generic_directory(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->assertCount(249, config('newcomer_countries'));
+        foreach (config('newcomers.countries') as $record) {
+            $this->assertArrayHasKey($record['code'], config('newcomer_countries'));
+        }
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $base = 'https://'.$host.'/move-to-manitoba/country-directory';
+            $this->get($base.'?q=Thailand')->assertOk()->assertSee('Thailand')->assertSee('Guide not yet researched')
+                ->assertSee('country=TH', false)->assertDontSee('data-country-code="JP"', false);
+            $this->get($base.'?country=TH')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('Thailand')->assertSee('No country-specific guide has been reviewed')
+                ->assertSee(config('newcomers.sources.worldwide.url'), false);
+            $this->get($base.'?country=IN')->assertRedirect('/move-to-manitoba/countries/india');
+            $this->getJson($base.'?country=XX')->assertUnprocessable();
+            $this->getJson($base.'?q%5B%5D=bad')->assertUnprocessable();
+        }
+        config(['network.prelaunch' => false]);
+        $this->get('https://canadamb.ca/move-to-manitoba/country-directory')->assertNotFound();
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

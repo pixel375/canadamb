@@ -17,6 +17,7 @@
                     <p>No matching pilot country. Use the worldwide official directories below.</p>
                 @endforelse
             </div>
+            <p><a class="button button-outline" href="/move-to-manitoba/country-directory">Search all countries and territories</a></p>
             <p>Other countries: <a class="text-link" href="/move-to-manitoba/contacts">Find official immigration and consular directories</a> or <a class="text-link" href="{{ config('newcomers.sources.worldwide.url') }}" rel="noreferrer">browse the official worldwide country and territory directory</a>. More country resource previews will be added as research is completed.</p>
         </section>
         <section class="panel form-stack" aria-labelledby="pathway-title">

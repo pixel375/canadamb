@@ -78,6 +78,7 @@ Route::get('/communities', [PublicController::class, 'communities']);
 Route::prefix('move-to-manitoba')->group(function () {
     Route::get('/', [MoveToManitobaController::class, 'index']);
     Route::get('/discussions', [MoveToManitobaController::class, 'discussions']);
+    Route::get('/country-directory', [MoveToManitobaController::class, 'directory']);
     Route::get('/countries/{country}', [MoveToManitobaController::class, 'country'])->where('country', '[a-z-]+');
     Route::get('/pathways/{pathway}', [MoveToManitobaController::class, 'pathway'])->where('pathway', '[a-z-]+');
     Route::get('/{section}', [MoveToManitobaController::class, 'section'])->whereIn('section', ['pathways', 'contacts', 'prepare', 'settle']);

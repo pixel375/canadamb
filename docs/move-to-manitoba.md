@@ -126,3 +126,7 @@ Official mission and police-certificate pages verified individually for Brazil, 
 ### Editorial inventory
 
 Network and super administrators can inspect /admin/newcomers on the provincial portal. This read-only inventory uses the same contact snapshot validity calculation as the preview pages, displays current/expired/invalid status, filters by status/country and lists configured official sources/pathways. No dates are automatically renewed; all content is still repository-managed and editorial approval remains outstanding. No web requests or publishing occur from the admin page.
+
+### Worldwide selection
+
+249 ISO 3166-1 alpha-2 entries in config/newcomer_countries.php (common English names; geographic discovery only). Government reference standard https://www.canada.ca/en/government/system/digital-government/digital-government-innovations/enabling-interoperability/gc-enterprise-data-reference-standards/current-past-official-names-countries-territories-geographic-areas.html and GAC directory https://www.international.gc.ca/world-monde/country-pays/index.aspx?lang=eng checked 2026-11-28. Non-ISO geographic areas remain accessible in the official directory. Detailed guides remain separate; generic selected-country fallback is noindex and makes no case-specific claims. No country choice persisted.
