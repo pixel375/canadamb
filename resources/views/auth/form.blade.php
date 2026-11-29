@@ -32,7 +32,10 @@
             @if($mode === 'register' && config('network.prelaunch'))
                 <p>Prelaunch does not send verification email. Your testing administrator will review your account before you can post or use verified features.</p>
             @endif
-            @if($mode === 'register')<label>Public display name<input name="name" value="{{ is_string($name) ? $name : '' }}" required maxlength="80" autocomplete="name"></label>@endif
+            @if($mode === 'register')
+                <label>Public display name<input name="name" value="{{ is_string($name) ? $name : '' }}" required maxlength="80" autocomplete="name"></label>
+                <div hidden aria-hidden="true"><label>Leave this field empty<input type="text" name="contact_confirmation" value="" tabindex="-1" autocomplete="off"></label></div>
+            @endif
             @if($mode === 'register' && ($signupLocationsEnabled ?? false))
                 @if($site->isNetwork())
                     <label>Signup community<select name="location_id" required><option value="">Select a Manitoba community</option>@foreach($signupChoices as $choice)<option value="{{ $choice->id }}" @selected(is_scalar(old('location_id')) && (string) old('location_id') === (string) $choice->id)>{{ $choice->name }}</option>@endforeach</select></label>

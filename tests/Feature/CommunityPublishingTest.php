@@ -17,6 +17,26 @@ class CommunityPublishingTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_duplicate_discussion_submissions_are_blocked_across_portals_without_blocking_other_members(): void
+    {
+        $author = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole()->id;
+        $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
+        $input = ['title' => 'Community duplicate fixture', 'body' => 'A useful local discussion fixture.', 'category' => 'general'];
+        $local = 'https://brandonmb.ca/community';
+        $main = 'https://canadamb.ca/community';
+
+        $this->actingAs($author)->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($main, $input + ['location_id' => $brandon])->assertUnprocessable()->assertJsonValidationErrors('title');
+        $this->assertDatabaseCount('community_threads', 1);
+        $this->post($main, $input + ['location_id' => $winnipeg])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->create())->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->travel(61)->seconds();
+        $this->actingAs($author)->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('community_threads', 4);
+        $this->travelBack();
+    }
+
     public function test_brandon_discussions_and_replies_share_moderated_visibility(): void
     {
         $input = ['title' => 'Neighbourhood garden planning', 'body' => 'We are planning a shared neighbourhood garden.', 'category' => 'general'];

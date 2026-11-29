@@ -27,6 +27,25 @@ class SignupLocationsTest extends TestCase
         });
     }
 
+    public function test_registration_bot_trap_rejects_filled_or_malformed_values_on_both_portals(): void
+    {
+        Notification::fake();
+        config(['network.signup_locations' => true]);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $data = ['name' => 'New member', 'email' => 'trap-test@example.test', 'password' => 'Test4567',
+            'password_confirmation' => 'Test4567', 'location_id' => $brandon->id, 'location_public' => '1'];
+        foreach (['https://canadamb.ca/register', 'https://brandonmb.ca/register'] as $url) {
+            $this->get($url)->assertOk()->assertSee('name="contact_confirmation"', false);
+            $this->postJson($url, $data + ['contact_confirmation' => 'filled'])->assertUnprocessable()->assertJsonValidationErrors('name');
+            $this->postJson($url, $data + ['contact_confirmation' => ['']])->assertUnprocessable()->assertJsonValidationErrors('name');
+        }
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('user_signup_locations', 0);
+        Notification::assertNothingSent();
+        $this->post('https://canadamb.ca/register', $data + ['contact_confirmation' => ''])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('users', 1);
+    }
+
     public function test_provincial_signup_requires_selectable_community_and_public_acknowledgment(): void
     {
         Notification::fake();

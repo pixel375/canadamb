@@ -6,6 +6,7 @@ use App\Models\CommunityEvent;
 use App\Models\CommunityReply;
 use App\Models\CommunityThread;
 use App\Models\Location;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\Community;
 use App\Support\EventDiscussions;
@@ -374,7 +375,16 @@ class CommunityForumController extends Controller
         $requested = isset($data['location_id']) ? (int) $data['location_id'] : null;
         $data['location_id'] = $site->isNetwork() && $requested === null ? null : LocationScope::forPublication($site, $requested);
         $item = DB::transaction(function () use ($request, $data) {
-            $item = CommunityThread::create($data + ['author_id' => $request->user()->id]);
+            $author = $request->user()->id;
+            // Serialize submissions by the same member across network portals.
+            User::lockForUpdate()->findOrFail($author);
+            $duplicate = CommunityThread::where('author_id', $author)->where('location_id', $data['location_id'])
+                ->where('category', $data['category'])->where('title', $data['title'])->where('body', $data['body'])
+                ->whereIn('status', ['pending', 'approved'])->where('created_at', '>=', now()->subMinute())->exists();
+            if ($duplicate) {
+                throw ValidationException::withMessages(['title' => 'You recently submitted this same discussion. Check My discussions before trying again.']);
+            }
+            $item = CommunityThread::create($data + ['author_id' => $author]);
             if (PublicationPolicy::allows('discussions', $request->user(), $item->location_id)) {
                 $item->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
                 OwnerNotifications::record($item->author_id, 'discussion', $item->id, 'approved');

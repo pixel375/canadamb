@@ -17,6 +17,10 @@ class CreateUser implements CreatesNewUsers
 {
     public function create(array $input): User
     {
+        // Optional trap for indiscriminate form-filling bots; never store its value.
+        if (array_key_exists('contact_confirmation', $input) && ! in_array($input['contact_confirmation'], [null, ''], true)) {
+            throw ValidationException::withMessages(['name' => 'Unable to submit this registration. Reload the form and try again.']);
+        }
         if (is_string($input['email'] ?? null)) {
             $input['email'] = Str::lower(trim($input['email']));
         }
