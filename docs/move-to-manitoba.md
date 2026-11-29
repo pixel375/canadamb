@@ -138,3 +138,7 @@ The `Newcomer official source reachability` workflow runs daily in GitHub Action
 ### Printable planning sheets
 
 Preparation and settlement resource pages link separate printable sheets. Native checkboxes are transient, not submitted or persisted; official reference URLs appear in print. Prompts are personal research and practical planning, not a legally complete application checklist, eligibility scoring or case-specific instructions. No personal records collected. Existing reviewed-directory references reused without renewing dates.
+
+### Structured pathway research steps
+
+All 12 existing pathway previews now provide three ordered research prompts apiece. They reuse the source registry and distinguish provincial and federal stages, temporary authorization and permanent residence, sponsorship categories, and resettlement versus asylum. These are navigation prompts only, not approved mandatory application stages; no new factual thresholds, copied fees or availability claims and no source review dates renewed. Actual detailed eligibility and independent editorial review remain outstanding.

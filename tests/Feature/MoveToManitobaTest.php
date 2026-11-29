@@ -252,6 +252,30 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/country-directory')->assertNotFound();
     }
 
+    public function test_all_pathway_research_guides_have_ordered_steps_and_registered_sources(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $guides = config('newcomer_pathway_steps');
+        $this->assertSame(array_keys(config('newcomers.pathways')), array_keys($guides));
+        foreach ($guides as $slug => $steps) {
+            $this->assertCount(3, $steps);
+            foreach ($steps as $step) {
+                $this->assertNotEmpty($step['sources']);
+                foreach ($step['sources'] as $id) {
+                    $this->assertArrayHasKey($id, config('newcomers.sources'));
+                }
+            }
+            foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+                $this->get('https://'.$host.'/move-to-manitoba/pathways/'.$slug)->assertOk()
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->assertSee('Research this pathway')->assertSee('not mandatory application stages')
+                    ->assertSeeInOrder(array_column($steps, 'title'))
+                    ->assertSee(config('newcomers.sources.'.$steps[0]['sources'][0].'.url'), false);
+            }
+        }
+    }
+
     public function test_printable_newcomer_checklists_are_private_and_do_not_submit_personal_progress(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

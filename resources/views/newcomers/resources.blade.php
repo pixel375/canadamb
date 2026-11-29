@@ -13,9 +13,12 @@
                 @endforeach
             </section>
         @endif
+        @if(!empty($pathwayGuide))
+            <section class="panel form-stack"><h2>Research this pathway</h2><p>These are suggested research steps, not mandatory application stages or a determination of eligibility. Confirm current program availability and follow the authority’s actual instructions.</p><a class="text-link" href="/move-to-manitoba/pathways">Compare all pathways</a></section>
+        @endif
         @foreach(($journey ?? []) as $step)
             <section class="panel form-stack">
-                <h2>{{ $step['title'] }}</h2>
+                <h2>@if(!empty($pathwayGuide)){{ $loop->iteration }}. @endif{{ $step['title'] }}</h2>
                 <p>{{ $step['summary'] }}</p>
                 @foreach($step['sources'] as $source)
                     <div><a class="text-link" href="{{ $source['url'] }}" rel="noreferrer">{{ $source['title'] }}</a><p class="field-note">{{ $source['authority'] }}</p></div>

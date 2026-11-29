@@ -119,6 +119,8 @@ class MoveToManitobaController extends Controller
         return $this->page('newcomers.resources', '/move-to-manitoba/pathways/'.$pathway, [
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
             'discussionTerm' => $record['title'],
+            'journey' => $this->journey(config('newcomer_pathway_steps.'.$pathway, [])),
+            'pathwayGuide' => true,
         ]);
     }
 
@@ -153,9 +155,14 @@ class MoveToManitobaController extends Controller
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
             'localResources' => $section === 'settle' ? $this->localResources(request()) : [],
             'checklistStage' => in_array($section, ['prepare', 'settle'], true) ? $section : null,
-            'journey' => collect(config('newcomers.journeys.'.$section, []))->map(fn ($step) => [
-                'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
-            ]),
+            'journey' => $this->journey(config('newcomers.journeys.'.$section, [])),
+        ]);
+    }
+
+    private function journey(array $steps)
+    {
+        return collect($steps)->map(fn ($step) => [
+            'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
         ]);
     }
 
