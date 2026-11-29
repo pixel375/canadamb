@@ -49,8 +49,10 @@
                         @if(request()->attributes->get('site')->isNetwork())
                             <label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $place)<option value="{{ $place->slug }}" @selected(($filters['location'] ?? null) === $place->slug)>{{ $place->name }}</option>@endforeach</select></label>
                         @endif
-                        <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
+                        <x-more-filters :filters="$filters" :fields="['topics', 'activity']">
+<label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
+                        </x-more-filters>
                         <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <button class="button button-primary" type="submit">Search</button>
                         @if($threads->isNotEmpty() && array_filter(array_diff_key($filters, ['location' => true]), fn ($value) => $value !== null && $value !== ''))

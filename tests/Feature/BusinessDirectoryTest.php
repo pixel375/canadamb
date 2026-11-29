@@ -276,7 +276,8 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://canadamb.ca/businesses/multi-repair')->assertOk()->assertSee('1 Brandon Fixture Road')->assertSee('2 Elkhorn Fixture Road');
         $this->get('https://canadamb.ca/sitemap.xml')->assertSee('https://canadamb.ca/businesses/multi-repair');
         $this->get('https://brandonmb.ca/sitemap.xml')->assertDontSee('businesses/multi-repair');
-        $this->get('https://brandonmb.ca/businesses?contact=phone')->assertOk()->assertSee('Multi Repair')->assertDontSee('Other Repair');
+        $this->get('https://brandonmb.ca/businesses')->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
+        $this->get('https://brandonmb.ca/businesses?contact=phone')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Multi Repair')->assertDontSee('Other Repair');
         $this->get('https://canadamb.ca/businesses?location=brandon&sort=name-desc')->assertOk()->assertSeeInOrder(['Other Repair', 'Multi Repair']);
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca/account/businesses/new?location=elkhorn')->assertOk()
             ->assertSee('value="'.$rural->id.'" selected', false);

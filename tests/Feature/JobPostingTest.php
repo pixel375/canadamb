@@ -35,7 +35,8 @@ class JobPostingTest extends TestCase
             $items->push($job);
         }
         $base = 'https://brandonmb.ca/jobs';
-        $this->get($base.'?employer=fixture%20repair&pay_unit=hour&sort=pay-high')->assertOk()
+        $this->get($base)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
+        $this->get($base.'?employer=fixture%20repair&pay_unit=hour&sort=pay-high')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)
             ->assertSeeInOrder(['Second local mechanic', 'First local mechanic'])->assertDontSee('Annual salary mechanic')
             ->assertDontSee('Private mechanic fixture')->assertDontSee('Remote community mechanic');
         $this->getJson($base.'?sort=pay-high')->assertUnprocessable()->assertJsonValidationErrors('pay_unit');

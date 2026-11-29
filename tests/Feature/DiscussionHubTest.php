@@ -146,7 +146,8 @@ class DiscussionHubTest extends TestCase
             DB::table('community_thread_follows')->insert(['user_id' => $member->id, 'thread_id' => $threads[$index]->id, 'created_at' => now()]);
         }
         $base = 'https://brandonmb.ca/community';
-        $this->get($base.'?topics=unanswered')->assertOk()->assertSee('Open unanswered fixture')->assertDontSee('Answered fixture')->assertDontSee('Locked fixture');
+        $this->get($base)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false)->assertSee('More filters');
+        $this->get($base.'?topics=unanswered')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Open unanswered fixture')->assertDontSee('Answered fixture')->assertDontSee('Locked fixture');
         $this->get($base.'?topics=open&activity=7')->assertOk()->assertSee('Open unanswered fixture')->assertDontSee('Answered fixture');
         $this->get($base.'?topics=following')->assertForbidden();
         $this->actingAs($member)->get($base.'?topics=following')->assertOk()->assertSee('Open unanswered fixture')->assertDontSee('Private followed fixture')->assertDontSee('Remote followed fixture');

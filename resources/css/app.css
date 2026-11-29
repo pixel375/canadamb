@@ -2015,3 +2015,9 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 /* Error summary navigation does not depend on colour or a fragment URL. */
 .validation-field-jump { font: inherit; color: inherit; background: transparent; border: 0; padding: 4px 6px; margin-inline-start: 3px; text-decoration: underline; cursor: pointer; border-radius: 4px; }
 .validation-field-jump:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Keep common search fields visible and optional filters secondary. */
+.more-filters { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--border); padding-top: 10px; }
+.more-filters > summary { cursor: pointer; color: var(--link); font-weight: 650; font-size: .88rem; padding: 6px 0; }
+.more-filters > .more-filters-fields { margin-top: 10px; }
+.browse-sidebar .more-filters-fields { grid-template-columns: minmax(0, 1fr); }
