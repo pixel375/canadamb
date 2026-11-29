@@ -305,6 +305,22 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_practical_settlement_and_travel_resources_are_available_on_both_portals(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $base = 'https://'.$host.'/move-to-manitoba';
+            $this->get($base.'/settle')->assertOk()
+                ->assertSee('Manitoba Child Care Search')->assertSee('Opening a bank account in Canada')
+                ->assertSee('Getting around and preparing for winter')->assertSee('Family Doctor Finder')
+                ->assertSee('Brandon Transit routes and schedules')->assertSee('Winnipeg Transit trip planning');
+            $this->get($base.'/prepare')->assertOk()->assertSee('Travelling with a pet')->assertSee('Moving or returning to Canada');
+            $this->get($base.'/checklists/settle')->assertOk()->assertSee('Research licensed childcare')->assertSee('Compare account-opening requirements');
+            $this->get($base.'/checklists/prepare')->assertOk()->assertSee('animal import and travel instructions');
+        }
+    }
+
     public function test_all_pathway_research_guides_have_ordered_steps_and_registered_sources(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

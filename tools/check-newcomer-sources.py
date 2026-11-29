@@ -16,6 +16,7 @@ HOSTS = {
     "www.ircc.canada.ca", "immigratemanitoba.com", "www.immigratemanitoba.com",
     "travel.gc.ca", "www.gov.mb.ca", "www.mpi.mb.ca",
     "w05.international.gc.ca", "register.college-ic.ca", "lawsociety.mb.ca",
+    "www.brandon.ca", "www.winnipeg.ca", "www.cbsa-asfc.gc.ca", "inspection.canada.ca",
 }
 BUCKETS = 7
 MAX_REQUESTS = 24
