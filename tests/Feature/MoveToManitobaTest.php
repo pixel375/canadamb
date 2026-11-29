@@ -447,6 +447,28 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/languages')->assertNotFound();
     }
 
+    public function test_newcomer_country_code_search_and_metadata_are_precise_on_both_hosts(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $base = 'https://'.$host.'/move-to-manitoba';
+            $this->get($base.'?q=IN')->assertOk()->assertSee('href="/move-to-manitoba/countries/india"', false)
+                ->assertDontSee('href="/move-to-manitoba/countries/china"', false);
+            $this->get($base.'/country-directory?q=in')->assertOk()->assertSee('data-country-code="IN"', false)
+                ->assertDontSee('data-country-code="CN"', false);
+            $this->get($base.'/country-directory?q=Cote%20d')->assertOk()->assertSee('data-country-code="CI"', false);
+            $this->get($base.'/countries/india')->assertOk()
+                ->assertSee('Official research references for moving from India to Manitoba:', false)
+                ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+                ->assertSee('<link rel="canonical" href="https://canadamb.ca/move-to-manitoba/countries/india">', false);
+            $this->get($base.'/checklists/prepare')->assertOk()->assertSee('<meta name="description" content="Printable personal planning prompts', false);
+            $this->get($base.'/pathways/express-entry')->assertOk()->assertSee('<meta name="description" content="Research federal skilled-worker programs', false);
+            $this->get($base.'/country-directory?q=IN')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('<link rel="canonical" href="https://canadamb.ca/move-to-manitoba/country-directory">', false);
+        }
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

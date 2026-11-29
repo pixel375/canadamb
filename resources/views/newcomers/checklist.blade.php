@@ -1,4 +1,4 @@
-<x-layouts.site :title="$record['title'].' — Move to Manitoba'" :canonical="$canonical">
+<x-layouts.site :title="$record['title'].' — Move to Manitoba'" description="Printable personal planning prompts and official references for moving to Manitoba. Not a legal or application checklist." :canonical="$canonical">
     <div class="container page-shell newcomer-shell newcomer-checklist narrow">
         <div class="page-intro"><div><a class="text-link checklist-screen-only" href="/move-to-manitoba/{{ $stage }}">Back to resource guide</a><p class="section-label">CanadaMB · personal planning</p><h1>{{ $record['title'] }}</h1><p>Use these prompts to organize your own research. They are not an application checklist or an assessment of eligibility.</p></div></div>
         @include('newcomers.notice')

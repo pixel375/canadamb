@@ -1,4 +1,4 @@
-<x-layouts.site title="Worldwide country directory — Move to Manitoba" :canonical="$canonical">
+<x-layouts.site title="Worldwide country directory — Move to Manitoba" description="Search countries and territories for official immigration and consular resources when researching a move to Manitoba." :canonical="$canonical">
     <div class="container page-shell newcomer-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>Worldwide country directory</h1><p>Search countries and territories by name or two-letter code. This is a geographic discovery tool, not a citizenship or eligibility assessment.</p></div></div>
         @include('newcomers.notice')

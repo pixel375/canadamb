@@ -27,8 +27,10 @@ class MoveToManitobaController extends Controller
         $query = $request->query('q');
         abort_if($query !== null && (! is_string($query) || mb_strlen($query) > 100), 400);
         $term = trim($query ?? '');
-        $countries = collect(NewcomerEditorialState::previewRecords('countries'))->filter(fn ($country) => $term === '' || Str::contains(
-            Str::lower($country['name'].' '.$country['code'].' '.$country['aliases']), Str::lower($term),
+        $all = collect(NewcomerEditorialState::previewRecords('countries'));
+        $exact = $all->filter(fn ($country) => strcasecmp($country['code'], $term) === 0);
+        $countries = $exact->isNotEmpty() ? $exact : $all->filter(fn ($country) => $term === '' || Str::contains(
+            Str::lower(Str::ascii($country['name'].' '.$country['aliases'])), Str::lower(Str::ascii($term)),
         ));
 
         return $this->page('newcomers.index', '/move-to-manitoba', [
@@ -54,8 +56,9 @@ class MoveToManitobaController extends Controller
         $guides = collect(NewcomerEditorialState::previewRecords('countries'))->mapWithKeys(fn ($record, $slug) => [$record['code'] => $record + ['slug' => $slug]]);
         $term = Str::lower(Str::ascii(trim($filters['q'] ?? '')));
         $aliases = ['TR' => 'Turkey Turkiye', 'CZ' => 'Czech Republic', 'MM' => 'Burma', 'CI' => 'Ivory Coast', 'GB' => 'UK Britain', 'VA' => 'Vatican City', 'KP' => 'DPRK', 'KR' => 'Republic of Korea ROK', 'US' => 'USA America', 'PS' => 'Palestinian territories'];
+        $exactCode = array_key_exists(strtoupper($term), $names) ? strtoupper($term) : null;
         $matches = collect($names)->map(fn ($name, $code) => ['name' => $name, 'code' => $code, 'guide' => $guides->get($code)])
-            ->filter(fn ($entry) => $term === '' || Str::contains(Str::lower(Str::ascii($entry['name'].' '.$entry['code'].' '.($aliases[$entry['code']] ?? '').' '.($entry['guide']['aliases'] ?? ''))), $term))
+            ->filter(fn ($entry) => $exactCode !== null ? $entry['code'] === $exactCode : ($term === '' || Str::contains(Str::lower(Str::ascii($entry['name'].' '.($aliases[$entry['code']] ?? '').' '.($entry['guide']['aliases'] ?? ''))), $term)))
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
         $selected = $filters['country'] ?? null;
         if ($selected && $guides->has($selected)) {

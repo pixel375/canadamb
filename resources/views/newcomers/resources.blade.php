@@ -1,4 +1,4 @@
-<x-layouts.site :title="$heading.' — Move to Manitoba'" :canonical="$canonical">
+<x-layouts.site :title="$heading.' — Move to Manitoba'" :description="$summary" :canonical="$canonical">
     <div class="container page-shell newcomer-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>{{ $heading }}</h1><p>{{ $summary }}</p></div></div>
         @include('newcomers.notice')
