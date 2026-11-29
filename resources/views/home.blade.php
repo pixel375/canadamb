@@ -101,6 +101,9 @@
             </div>
             @if($hero)<a class="hero-credit" href="/photo-credits">{{ $hero === 'brandon' ? 'Brandon from North Hill' : 'Canola fields in Manitoba' }}</a>@endif
         </section>
+        @if(config('network.prelaunch') && !($preview ?? false))
+            <section class="panel homepage-section" aria-labelledby="move-home-title"><div class="section-heading"><div><p class="section-label">Newcomer resources</p><h2 id="move-home-title">Move to Manitoba</h2><p>Explore official immigration resources, country directories and settlement support.</p></div><a class="button button-outline" href="/move-to-manitoba">Explore newcomer resources</a></div></section>
+        @endif
         <aside class="home-explore-panel" aria-labelledby="home-explore-title">
             <div class="home-explore-heading">
                 <p class="section-label">Your local hub</p>

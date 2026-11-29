@@ -255,6 +255,7 @@
         @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="20"/> Events</a>@endif
         <hr>
         <a href="/communities"><x-icon name="map" size="20"/> Communities</a>
+        @if(config('network.prelaunch'))<a href="/move-to-manitoba" @if(request()->is('move-to-manitoba*')) aria-current="page" @endif><x-icon name="map" size="20"/> Move to Manitoba</a>@endif
         @auth
             <a href="/account/profile"><x-icon name="person" size="20"/> My Profile</a>
             <a href="/account/settings"><x-icon name="settings" size="20"/> Settings</a>
@@ -369,6 +370,7 @@
             @if($site->contact_email)<a href="mailto:{{ $site->contact_email }}">Contact</a>@endif
             <a href="/about">About us</a>
         <a href="/faq">FAQ</a>
+        @if(config('network.prelaunch'))<a href="/move-to-manitoba">Move to Manitoba</a>@endif
             <a href="/contact">Contact us</a>
             <a href="/safety">Safety and help</a>
             <a href="/privacy-overview">Privacy overview</a>

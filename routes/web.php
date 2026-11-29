@@ -39,6 +39,7 @@ use App\Http\Controllers\LocalWeatherController;
 use App\Http\Controllers\MarketplaceController;
 use App\Http\Controllers\MarketplaceSearchController;
 use App\Http\Controllers\MessagesController;
+use App\Http\Controllers\MoveToManitobaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PropertyDraftController;
 use App\Http\Controllers\PublicController;
@@ -73,6 +74,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/account/settings/password', [UserProfileController::class, 'changePassword'])->middleware('throttle:5,1')->block(8, 8);
 });
 Route::get('/communities', [PublicController::class, 'communities']);
+Route::prefix('move-to-manitoba')->group(function () {
+    Route::get('/', [MoveToManitobaController::class, 'index']);
+    Route::get('/countries/{country}', [MoveToManitobaController::class, 'country'])->where('country', '[a-z-]+');
+    Route::get('/pathways/{pathway}', [MoveToManitobaController::class, 'pathway'])->where('pathway', '[a-z-]+');
+    Route::get('/{section}', [MoveToManitobaController::class, 'section'])->whereIn('section', ['pathways', 'contacts', 'prepare', 'settle']);
+});
 Route::post('/communities/preference', [PublicController::class, 'rememberCommunity'])->middleware('throttle:12,1');
 Route::get('/sitemap.xml', [PublicController::class, 'sitemap']);
 Route::get('/robots.txt', [PublicController::class, 'robots']);
