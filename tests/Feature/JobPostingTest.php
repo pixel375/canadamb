@@ -7,6 +7,8 @@ use App\Models\JobPosting;
 use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -52,10 +54,19 @@ class JobPostingTest extends TestCase
         $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Deadline metadata fixture',
             'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
             'apply_url' => 'https://example.test/apply', 'closing_on' => '2026-12-01']);
-        $job->forceFill(['status' => 'approved', 'published_at' => Carbon::parse('2026-11-29 03:00:00', 'UTC')])->save();
+        // Database datetime columns store wall time in the configured application timezone.
+        $published = new DateTimeImmutable('2026-11-29 03:00:00', new DateTimeZone('UTC'));
+        $job->forceFill(['status' => 'approved', 'published_at' => $published->setTimezone(new DateTimeZone(config('app.timezone')))->format('Y-m-d H:i:s')])->save();
         $url = 'https://brandonmb.ca/jobs/'.$job->id;
         $dashboard = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
-        $this->get($url)->assertOk()->assertSee('2026-12-01T23:59:59-06:00')->assertSee('2026-11-28');
+        $manitoba = new DateTimeZone('America/Winnipeg');
+        $winterDeadline = new DateTimeImmutable('2026-12-01 23:59:59', $manitoba);
+        $this->get($url)->assertOk()
+            ->assertSee('"validThrough":"'.$winterDeadline->format(DATE_ATOM).'"', false)
+            ->assertSee('"datePosted":"'.$published->setTimezone($manitoba)->format('Y-m-d').'"', false);
+        $job->update(['closing_on' => '2027-07-01']);
+        $summerDeadline = new DateTimeImmutable('2027-07-01 23:59:59', $manitoba);
+        $this->get($url)->assertOk()->assertSee('"validThrough":"'.$summerDeadline->format(DATE_ATOM).'"', false);
         $this->actingAs($owner)->get($dashboard)->assertOk()->assertSee('Published and accepting applications.')->assertSee('href="/jobs/'.$job->id.'"', false);
         $branch->update(['location_status' => 'closed']);
         $this->get($dashboard)->assertOk()->assertSee('Hidden from the job board because this branch is closed.')
