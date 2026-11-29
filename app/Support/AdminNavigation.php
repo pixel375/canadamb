@@ -17,11 +17,11 @@ final class AdminNavigation
             $groups['Workspace'] = [
                 ['/admin', 'Network overview', 'home'],
                 ['/admin/communities', 'Community websites', 'map'],
+                ['/admin/members', 'Members', 'person'],
             ];
             $groups['Content & safety'] = array_values(array_filter([
                 ['/admin/moderation', 'Marketplace review', 'marketplace'],
                 ['/admin/community', 'Discussions & events', 'discussions'],
-                ['/admin/newcomers', 'Newcomer source review', 'globe'],
                 ['/admin/jobs', 'Job moderation', 'briefcase'],
                 config('network.property_drafts') ? ['/admin/properties', 'Private property review', 'house'] : null,
                 ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,
@@ -65,6 +65,10 @@ final class AdminNavigation
                 $settings && PrivacyRequests::enabled() ? ['/admin/privacy-requests', 'Privacy requests', 'shield'] : null,
                 $settings && config('network.prelaunch') ? ['/admin/test-accounts', 'Prelaunch test accounts', 'person'] : null,
             ]));
+        }
+
+        if ($network && config('network.prelaunch')) {
+            $groups['Deferred work'] = [['/admin/newcomers', 'Newcomer source review (standby)', 'globe']];
         }
 
         return $groups;

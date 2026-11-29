@@ -138,11 +138,33 @@ class NetworkController extends Controller
         return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue'));
     }
 
+    public function members(Request $request)
+    {
+        $roles = ['member' => 'Member', 'news_editor' => 'News editor', 'network_admin' => 'Network administrator', 'super_admin' => 'Super administrator'];
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
+            'role' => ['nullable', Rule::in(array_keys($roles))], 'verification' => 'nullable|in:verified,unverified', 'sort' => 'nullable|in:newest,oldest,name']);
+        $members = User::query()->select(['id', 'name', 'role', 'email_verified_at', 'created_at'])
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name']))
+            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
+            ->when($filters['role'] ?? null, fn ($query, $role) => $query->where('role', $role))
+            ->when(($filters['verification'] ?? null) === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
+            ->when(($filters['verification'] ?? null) === 'unverified', fn ($query) => $query->whereNull('email_verified_at'));
+        match ($filters['sort'] ?? 'newest') {
+            'oldest' => $members->oldest('id'),
+            'name' => $members->orderBy('name')->orderBy('id'),
+            default => $members->latest('id'),
+        };
+        $members = $members->paginate(25)->appends($filters);
+
+        return response()->view('admin.members', compact('members', 'filters', 'roles'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+    }
+
     public function audit(Request $request)
     {
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'period' => 'nullable|in:7,30,90',
             'site' => ['nullable', Rule::in(array_merge(['network'], Site::pluck('id')->map(fn ($id) => (string) $id)->all()))],
-            'actor' => 'nullable|in:system,member', 'reference' => 'nullable|integer|min:1']);
+            'actor' => 'nullable|in:system,member', 'actor_id' => 'nullable|integer|min:1|prohibits:actor', 'reference' => 'nullable|integer|min:1']);
         $sites = Site::orderBy('name')->get(['id', 'name']);
         $entries = DB::table('audit_logs')->select('audit_logs.id', 'audit_logs.action', 'audit_logs.site_id', 'audit_logs.actor_id', 'audit_logs.created_at', 'users.name', 'sites.name as site_name')
             ->leftJoin('sites', 'sites.id', '=', 'audit_logs.site_id')
@@ -157,11 +179,13 @@ class NetworkController extends Controller
             ->when(isset($filters['site']) && $filters['site'] !== 'network', fn ($query) => $query->where('audit_logs.site_id', (int) $filters['site']))
             ->when(($filters['actor'] ?? null) === 'system', fn ($query) => $query->whereNull('audit_logs.actor_id'))
             ->when(($filters['actor'] ?? null) === 'member', fn ($query) => $query->whereNotNull('audit_logs.actor_id'))
+            ->when($filters['actor_id'] ?? null, fn ($query, $id) => $query->where('audit_logs.actor_id', $id))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('audit_logs.id', $id))
             ->when($filters['period'] ?? null, fn ($query, $days) => $query->where('audit_logs.created_at', '>=', now()->subDays((int) $days)))
-            ->latest('audit_logs.id')->paginate(25)->withQueryString();
+            ->latest('audit_logs.id')->paginate(25)->appends($filters);
 
-        return view('admin.audit', compact('entries', 'filters', 'sites'));
+        return response()->view('admin.audit', compact('entries', 'filters', 'sites'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function moderation(Request $request)
