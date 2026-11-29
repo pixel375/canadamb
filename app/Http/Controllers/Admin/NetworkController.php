@@ -155,8 +155,9 @@ class NetworkController extends Controller
             default => $members->latest('id'),
         };
         $members = $members->paginate(25)->appends($filters);
+        $reportsEnabled = ContentReports::enabled();
 
-        return response()->view('admin.members', compact('members', 'filters', 'roles'))
+        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

@@ -17,21 +17,32 @@ class ContentReportReviewController extends Controller
     public function index(Request $request)
     {
         abort_unless(ContentReports::enabled(), 404);
-        $filters = $request->validate(['status' => 'nullable|in:pending,resolved', 'type' => ['nullable', Rule::in(array_keys(ContentReports::TYPES))], 'reference' => 'nullable|integer|min:1']);
+        $filters = array_filter($request->validate([
+            'status' => 'nullable|in:pending,resolved',
+            'type' => ['required_with:target_reference', 'nullable', Rule::in(array_keys(ContentReports::TYPES))],
+            'reference' => 'nullable|integer|min:1',
+            'target_reference' => 'nullable|integer|min:1',
+            'reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
+            'sort' => 'nullable|in:newest,oldest',
+        ]), fn ($value) => $value !== null && $value !== '');
         $reviewer = $request->user()->id;
         $matching = ContentReports::reviewQueue($reviewer)
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('target_type', $type))
-            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference));
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
+            ->when($filters['target_reference'] ?? null, fn ($query, $reference) => $query->where('target_id', $reference))
+            ->when($filters['reason'] ?? null, fn ($query, $reason) => $query->where('reason', $reason));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->latest('id')->paginate(20)->appends($filters);
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')
+            ->paginate(20)->appends($filters);
         // The queue must not fetch or display private message bodies. Evidence
         // is available only through an explicit, audited pending-report action.
         $targets = $items->getCollection()->mapWithKeys(fn ($item) => [$item->id => ContentReports::privateType($item->target_type)
             ? null : ContentReports::forReview($item->target_type, $item->target_id)]);
 
         return response()->view('admin.content-reports', compact('items', 'filters', 'targets', 'counts'))
-            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function evidence(Request $request, int $report)
@@ -98,10 +109,13 @@ class ContentReportReviewController extends Controller
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
             $data = $request->validate([
                 'note' => 'required|string|min:8|max:1000',
-                'return_filters' => 'sometimes|array:status,type,reference',
+                'return_filters' => 'sometimes|array:status,type,reference,target_reference,reason,sort',
                 'return_filters.status' => 'nullable|in:pending,resolved',
-                'return_filters.type' => ['nullable', Rule::in(array_keys(ContentReports::TYPES))],
+                'return_filters.type' => ['required_with:return_filters.target_reference', 'nullable', Rule::in(array_keys(ContentReports::TYPES))],
                 'return_filters.reference' => 'nullable|integer|min:1',
+                'return_filters.target_reference' => 'nullable|integer|min:1',
+                'return_filters.reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
+                'return_filters.sort' => 'nullable|in:newest,oldest',
             ]);
             DB::table('content_reports')->where('id', $report)->update([
                 'status' => 'resolved', 'review_note' => $data['note'], 'reviewer_id' => $request->user()->id,

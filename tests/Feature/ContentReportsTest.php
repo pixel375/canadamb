@@ -82,6 +82,17 @@ class ContentReportsTest extends TestCase
         $this->assertDatabaseCount('content_reports', 2);
         $this->actingAs($sender)->get($admin)->assertDontSee($data['explanation']);
         $this->actingAs($reviewer)->get($admin)->assertSee($sender->name)->assertDontSee($sender->email);
+        $this->get('https://canadamb.ca/admin/members?reference='.$sender->id)->assertOk()
+            ->assertSee('href="/admin/content-reports?type=profile&amp;target_reference='.$sender->id.'"', false);
+        $this->get($admin.'?type=profile&target_reference='.$sender->id.'&reason=harassment&sort=oldest')
+            ->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee($sender->name)->assertDontSee('Restricted reported evidence')
+            ->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 1);
+        $this->get($admin.'?type=profile&target_reference='.$sender->id.'&reason=spam')
+            ->assertOk()->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 0);
+        $this->getJson($admin.'?target_reference='.$sender->id)->assertUnprocessable()->assertJsonValidationErrors('type');
+        $this->actingAs($sender)->get($admin.'?type=profile&target_reference='.$sender->id)
+            ->assertOk()->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 0);
     }
 
     public function test_event_links_respect_independent_approval_and_cancellation(): void
@@ -161,9 +172,12 @@ class ContentReportsTest extends TestCase
             ->assertSee('name="return_filters[type]" value="business"', false);
         $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['url' => 'https://example.test']])->assertUnprocessable();
         $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['type' => 'invalid']])->assertUnprocessable();
+        $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['target_reference' => $business->id]])->assertUnprocessable();
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'pending']);
-        $this->post($review, ['note' => 'Independent review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report]])
-            ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report);
+        $this->get('https://canadamb.ca/admin/content-reports?sort=oldest')->assertOk()->assertSeeInOrder(['Report #'.$report.' ·', 'Reported job']);
+        $this->post($review, ['note' => 'Independent review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report,
+            'target_reference' => $business->id, 'reason' => 'misleading', 'sort' => 'oldest']])
+            ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report.'&target_reference='.$business->id.'&reason=misleading&sort=oldest');
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'resolved']);
     }
 
