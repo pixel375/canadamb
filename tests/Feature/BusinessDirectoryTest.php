@@ -196,8 +196,14 @@ class BusinessDirectoryTest extends TestCase
         $decision = ['decision' => 'approved', 'notes' => 'Independent profile review completed.'];
         $this->post($url.'/'.$business->id, $decision)->assertSessionHasErrors('version');
         $this->post($url.'/'.$business->id, $decision + ['version' => $version])->assertConflict();
+        $this->post($url.'/'.$business->id, ['version' => $version])->assertConflict();
         $this->assertSame('pending', $business->fresh()->status);
-        $this->post($url.'/'.$business->id, $decision + ['version' => $business->fresh()->profileVersion()])->assertRedirect();
+        $input = $decision + ['version' => $business->fresh()->profileVersion()];
+        $this->post($url.'/'.$business->id, $input + ['return_filters' => ['location' => 'invalid']])->assertSessionHasErrors('return_filters.location');
+        $this->assertSame('pending', $business->fresh()->status);
+        $this->get($url.'?q=Repair&claims_page=2')->assertOk()->assertSee('name="return_filters[claims_page]" value="2"', false);
+        $this->post($url.'/'.$business->id, $input + ['return_filters' => ['q' => '0', 'page' => '2', 'claims_page' => '2', 'redirect' => 'https://example.com']])
+            ->assertRedirect('/admin/business-review?q=0&claims_page=2#profiles');
         $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Historical record')->assertDontSee('action="/admin/business-review/'.$business->id.'"', false);
     }
 
@@ -321,7 +327,8 @@ class BusinessDirectoryTest extends TestCase
         $this->put("https://brandonmb.ca/account/businesses/$business->id", ['description' => 'Repairs bicycles.'])->assertNotFound();
         $this->actingAs($admin)->post("https://canadamb.ca/admin/business-claims/$claimId", [
             'decision' => 'approved', 'notes' => 'Matched the registration and confirmed control of contact email.',
-        ])->assertSessionHasNoErrors()->assertRedirect();
+            'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'updates_page' => '3'],
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&updates_page=3#claims');
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $claimant->id, 'role' => 'owner']);
         $this->assertDatabaseHas('business_claims', ['user_id' => $competitor->id, 'status' => 'superseded']);
         $this->actingAs($claimant)->put("https://brandonmb.ca/account/businesses/$business->id", [
@@ -370,7 +377,9 @@ class BusinessDirectoryTest extends TestCase
         $this->put($manage.'/'.$update, $revision)->assertRedirect()->assertSessionHasNoErrors();
         $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Sunday')->assertDontSee('Workshop opens Saturday');
         $this->actingAs($admin)->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Old approval attempt.', 'version' => $version])->assertConflict();
-        $this->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Reviewed revised content.', 'version' => $record->fresh()->reviewVersion()])->assertRedirect();
+        $this->post("https://canadamb.ca/admin/business-updates/$update", ['version' => $version])->assertConflict();
+        $this->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Reviewed revised content.', 'version' => $record->fresh()->reviewVersion(),
+            'return_filters' => ['q' => 'Workshop', 'updates_page' => '2', 'imports_page' => '3']])->assertRedirect('/admin/business-review?q=Workshop&imports_page=3#updates');
         $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Sunday');
         $this->actingAs($claimant)->post($manage.'/'.$update.'/withdraw', ['version' => $record->fresh()->reviewVersion()])->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Sunday');

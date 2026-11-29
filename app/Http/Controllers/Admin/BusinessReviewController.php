@@ -20,8 +20,7 @@ class BusinessReviewController extends Controller
 {
     public function index(Request $request)
     {
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'location' => 'nullable|integer|exists:locations,id',
-            'history' => 'nullable|in:pending,completed']);
+        $filters = $request->validate($this->filterRules());
         $history = ($filters['history'] ?? 'pending') === 'completed';
         $pages = [];
         foreach (['page', 'claims_page', 'updates_page', 'imports_page'] as $name) {
@@ -32,7 +31,7 @@ class BusinessReviewController extends Controller
         }
 
         return view('admin.business-review', [
-            'filters' => $filters, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'history' => $history,
+            'filters' => $filters, 'pages' => $pages, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'history' => $history,
             'businesses' => Business::with('locations.location')->whereIn('status', $history ? ['active', 'rejected'] : ['pending'])
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('locations', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
@@ -84,12 +83,14 @@ class BusinessReviewController extends Controller
 
     public function profile(Request $request, int $business)
     {
-        DB::transaction(function () use ($business, $request) {
+        $filters = DB::transaction(function () use ($business, $request) {
             $item = Business::lockForUpdate()->findOrFail($business);
             abort_if($item->members()->whereKey($request->user()->id)->exists(), 403);
             abort_unless($item->status === 'pending', 409);
-            $data = $this->decision($request) + $request->validate(['version' => 'required|string|size:64']);
-            abort_unless(hash_equals($item->profileVersion(), $data['version']), 409, 'This profile changed. Reload before reviewing.');
+            $version = $request->validate(['version' => 'required|string|size:64'])['version'];
+            abort_unless(hash_equals($item->profileVersion(), $version), 409, 'This profile changed. Reload before reviewing.');
+            $data = $this->decision($request);
+            $filters = $this->returnFilters($request, 'page');
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
             if (OwnerNotifications::enabled()) {
                 DB::table('business_memberships')->where('business_id', $item->id)->where('role', 'owner')
@@ -100,20 +101,23 @@ class BusinessReviewController extends Controller
                     }, 'user_id');
             }
             Audit::record('business.'.$data['decision'], $request->user()->id, context: ['business' => $business, 'notes' => $data['notes']]);
+
+            return $filters;
         });
 
-        return $this->success();
+        return $this->success($filters, 'profiles');
     }
 
     public function claim(Request $request, int $claim)
     {
-        DB::transaction(function () use ($claim, $request) {
+        $filters = DB::transaction(function () use ($claim, $request) {
             $row = DB::table('business_claims')->where('id', $claim)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($row->business_id);
             $row = DB::table('business_claims')->where('id', $claim)->lockForUpdate()->firstOrFail();
             abort_unless($row->status === 'pending', 409);
             abort_if((int) $row->user_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
             $data = $this->decision($request);
+            $filters = $this->returnFilters($request, 'claims_page');
             if ($data['decision'] === 'approved') {
                 if ($business->status !== 'active' || $business->members()->wherePivot('role', 'owner')->exists()
                     || ! User::whereKey($row->user_id)->whereNotNull('email_verified_at')->exists()) {
@@ -142,28 +146,34 @@ class BusinessReviewController extends Controller
             ]);
             OwnerNotifications::record($row->user_id, 'business-claim', $claim, $data['decision']);
             Audit::record('business.claim-'.$data['decision'], $request->user()->id, context: ['claim' => $claim, 'business' => $business->id]);
+
+            return $filters;
         });
 
-        return $this->success();
+        return $this->success($filters, 'claims');
     }
 
     public function update(Request $request, int $update)
     {
-        DB::transaction(function () use ($update, $request) {
+        $filters = DB::transaction(function () use ($update, $request) {
             $initial = BusinessUpdate::with('branch')->findOrFail($update);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = BusinessUpdate::with('branch')->lockForUpdate()->findOrFail($update);
             abort_unless($item->status === 'pending', 409);
             abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
-            $data = $this->decision($request) + $request->validate(['version' => 'required|string|size:64']);
-            abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'This update changed. Reload before reviewing.');
+            $version = $request->validate(['version' => 'required|string|size:64'])['version'];
+            abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'This update changed. Reload before reviewing.');
+            $data = $this->decision($request);
+            $filters = $this->returnFilters($request, 'updates_page');
             abort_if($data['decision'] === 'approved' && (! $item->branch->isOpen() || $business->status !== 'active'), 409);
             $item->update(['status' => $data['decision'], 'published_at' => $data['decision'] === 'approved' ? now() : null]);
             OwnerNotifications::record($item->author_id, 'business-update', $update, $data['decision']);
             Audit::record('business.update-'.$data['decision'], $request->user()->id, context: ['update' => $update, 'notes' => $data['notes']]);
+
+            return $filters;
         });
 
-        return $this->success();
+        return $this->success($filters, 'updates');
     }
 
     private function decision(Request $request): array
@@ -171,8 +181,33 @@ class BusinessReviewController extends Controller
         return $request->validate(['decision' => 'required|in:approved,rejected', 'notes' => 'required|string|min:8|max:1200']);
     }
 
-    private function success()
+    private function filterRules(string $prefix = ''): array
     {
-        return redirect('/admin/business-review')->with('status', 'Review decision saved.');
+        return [$prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id',
+            $prefix.'history' => 'nullable|in:pending,completed'];
+    }
+
+    private function returnFilters(Request $request, string $resetPage): array
+    {
+        $rules = $this->filterRules();
+        foreach (['page', 'claims_page', 'updates_page', 'imports_page'] as $name) {
+            $rules[$name] = 'nullable|integer|min:1|max:1000000';
+        }
+        $nested = ['return_filters' => 'nullable|array'];
+        foreach ($rules as $key => $rule) {
+            $nested['return_filters.'.$key] = $rule;
+        }
+        $data = $request->validate($nested);
+        $allowed = array_intersect_key($data['return_filters'] ?? [], $rules);
+        unset($allowed[$resetPage]);
+
+        return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
+    }
+
+    private function success(array $filters, string $section)
+    {
+        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+
+        return redirect('/admin/business-review'.($query === '' ? '' : '?'.$query).'#'.$section)->with('status', 'Review decision saved.');
     }
 }
