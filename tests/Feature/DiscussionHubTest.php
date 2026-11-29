@@ -187,6 +187,11 @@ class DiscussionHubTest extends TestCase
             ->assertDontSee('Remote fixture topic')->assertSee('sort=trending&amp;location=brandon', false)
             ->assertSee('href="/community?location=brandon"', false);
         $this->get('https://canadamb.ca/community?sort=trending')->assertOk()->assertSee('Remote fixture topic');
+        foreach (['q=nonexistent&location=brandon', 'q=fixture&location=brandon'] as $query) {
+            $response = $this->get('https://canadamb.ca/community?'.$query)->assertOk()
+                ->assertSee('href="/community?location=brandon"', false);
+            $this->assertSame(1, substr_count($response->getContent(), '>Clear search filters</a>'));
+        }
     }
 
     public function test_shared_post_composer_uses_existing_moderated_discussion_and_event_endpoints(): void

@@ -118,8 +118,11 @@ class CommunityForumController extends Controller
 
         $event = EventDiscussions::publicEvent($site, $item);
         $eventReviewPending = ! $event && EventDiscussions::pendingReview($site, $item);
+        $ownsDiscussion = $request->user()?->hasVerifiedEmail() && (int) $item->author_id === $request->user()->id;
+        $hasManagedEventLink = $ownsDiscussion && EventDiscussions::eventIdsForThreads([$item->id]) !== [];
+        $canManageEvents = $hasManagedEventLink && $this->community->enabled($site, 'events');
 
-        return view('community.thread', compact('item', 'canonical', 'replies', 'following', 'related', 'event', 'eventReviewPending', 'replyLinksEnabled', 'parents', 'replyTo'));
+        return view('community.thread', compact('item', 'canonical', 'replies', 'following', 'related', 'event', 'eventReviewPending', 'replyLinksEnabled', 'parents', 'replyTo', 'ownsDiscussion', 'hasManagedEventLink', 'canManageEvents'));
     }
 
     public function owned(Request $request)

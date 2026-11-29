@@ -68,7 +68,8 @@ class DiscussionThreadExperienceTest extends TestCase
             ->assertSee('Follow discussion')
             ->assertSee('5–3,000 characters');
 
-        $this->post($url.'/follow')->assertRedirect('/community/'.$thread->id);
+        $this->actingAs($author)->get($url)->assertOk()->assertSee('Edit my discussion')->assertDontSee('Manage linked event');
+        $this->actingAs($member)->post($url.'/follow')->assertRedirect('/community/'.$thread->id);
         $this->assertTrue(DB::table('community_thread_follows')->where([
             'user_id' => $member->id,
             'thread_id' => $thread->id,

@@ -118,6 +118,11 @@ class ContentReportsTest extends TestCase
         $this->get($eventUrl)->assertSee('Join event discussion');
         $this->get($threadUrl)->assertOk()->assertSee('Go to event');
         $this->get('https://brandonmb.ca/events')->assertSee('href="/community/'.$thread->id.'"', false);
+        $this->actingAs($owner)->get($threadUrl)->assertOk()->assertSee('Manage linked event')->assertDontSee('Edit my discussion');
+        config(['network.event_discussions' => false]);
+        $this->get($threadUrl)->assertOk()->assertSee('Manage linked event')->assertDontSee('Edit my discussion');
+        config(['network.event_discussions' => true]);
+        $this->actingAs($admin)->get($threadUrl)->assertOk()->assertDontSee('Manage linked event')->assertDontSee('Edit my discussion');
         $this->actingAs($owner);
         $edit = 'https://brandonmb.ca/account/events/'.$event->id;
         $this->get($edit.'/edit')->assertOk()->assertSee('linked discussion');
