@@ -1,0 +1,72 @@
+# Move to Manitoba — research and implementation foundation
+
+Status: internal research only, not an approved public immigration guide. Initial official source discovery: 2026-11-28. Re-open and verify individual pages before publishing any claim; search-index retrieval alone is not sufficient for full country instructions. Master workstream O01–O13 in TODO.md. The following is a research map, not legal advice or an eligibility decision.
+
+## Product structure
+
+Proposed route /move-to-manitoba, /move-to-manitoba/countries/{slug}, /move-to-manitoba/pathways/{slug}, /move-to-manitoba/contacts, /move-to-manitoba/prepare, /move-to-manitoba/settle. Shared provincial resources with current-host navigation and provincial canonical metadata. Free access; no new user accounts, passport scans, contact forms for visa applications, or payments. Build initial content as reviewed versioned files if practical; do not introduce a migration simply for informational pages.
+
+Country selection is not immigration eligibility. Distinguish nationality/passport, current legal residence, location of application, immigration class, and prior countries of residence (e.g. police certificates). Ask only non-sensitive navigation choices if needed; no storage or profiling of these choices. Never imply that all citizens of a country qualify for a program. Manitoba nomination is not federal permanent residence approval or automatic work authorization.
+
+## Initial official source inventory
+
+| ID | Official authority / topic | URL | Research scope |
+|---|---|---|---|
+| MB-01 | Manitoba Immigration, MPNP overview | https://immigratemanitoba.com/mpnp/ | Stream classification and official status |
+| MB-02 | Manitoba skilled workers | https://immigratemanitoba.com/mpnp/skilled-worker/ | Overseas and in-province pathways |
+| MB-03 | Skilled Worker Overseas | https://immigratemanitoba.com/mpnp/skilled-worker/swo/ | Established connection and pathway conditions; verify each condition |
+| MB-04 | MPNP application | https://immigratemanitoba.com/mpnp/apply/ | EOI, invitations and nomination; program-specific exceptions |
+| MB-05 | International Education Stream | https://immigratemanitoba.com/mpnp/ies/ | Manitoba graduate pathways |
+| MB-06 | Business Investor Stream | https://immigratemanitoba.com/mpnp/bis/ | Entrepreneur and farm investor routes |
+| MB-07 | Manitoba Immigration contacts | https://immigratemanitoba.com/contact/ | Appropriate official inquiry channel |
+| MB-08 | Before arrival | https://immigratemanitoba.com/life/pre-arrival/ | Preparation and pre-arrival support |
+| MB-09 | After arrival | https://immigratemanitoba.com/settle/post-arrival/ | Manitoba settlement services and orientation |
+| MB-10 | Working in Manitoba | https://immigratemanitoba.com/life/work/ | Work authorization and job-search resources |
+| CA-01 | IRCC permanent immigration | https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada.html | Federal pathway index and status |
+| CA-02 | IRCC provincial nominees | https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees.html | Federal PR process after nomination |
+| CA-03 | IRCC Express Entry | https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html | Federal skilled immigration |
+| CA-04 | IRCC program explorer | https://ircc.canada.ca/explore-programs/ | Official program discovery incl. work and study |
+| CA-05 | IRCC family sponsorship | https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/family-sponsorship.html | Family eligibility and process |
+| CA-06 | IRCC visa offices | https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/offices/international-visa-offices.html | Processing jurisdiction, not walk-in service |
+| CA-07 | IRCC VAC directory | https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/offices/find-visa-application-centre.html | Official contracted service points; biometrics/passport handling as directed |
+| CA-08 | Global Affairs Canada missions | https://travel.gc.ca/assistance/embassies-consulates | Consular directory, primarily assistance for Canadians abroad |
+| CA-09 | IRCC contact | https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc.html | Webform and appropriate immigration inquiries |
+| CA-10 | IRCC police certificates | https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates.html | Country-specific procedures |
+| CA-11 | IRCC biometrics | https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics/how-to-give.html | Follow official instructions |
+| CA-12 | IRCC pre-arrival services | https://www.canada.ca/en/immigration-refugees-citizenship/services/settle-canada/pre-arrival-services.html | Eligibility and registration |
+| CA-13 | IRCC settlement service directory | https://www.ircc.canada.ca/english/newcomers/services/index.asp | Provider locations and languages |
+| CA-14 | IRCC immigration fraud | https://www.canada.ca/en/immigration-refugees-citizenship/services/protect-fraud.html | Job, consultant and application scam safety |
+| CA-15 | IRCC authorized representatives | https://www.canada.ca/en/immigration-refugees-citizenship/services/immigration-citizenship-representative/choose/authorized.html | Verify authorization before paying for advice |
+| CA-16 | IRCC Manitoba settlement introduction | https://www.canada.ca/en/immigration-refugees-citizenship/services/settle-canada/provinces-territories/manitoba.html | Provincial context |
+| CA-17 | Global Affairs Canada foreign mission directory | https://w05.international.gc.ca/protocol-protocole/Heads-Chefs.aspx | Foreign diplomatic contacts in Canada; verify actual consular jurisdiction with mission |
+
+Research next: locate official IRCC fee, processing time, document checklist, panel physician, language testing, ECA, work/study permits, refugee/humanitarian and regional program pages, CBSA border/goods, CFIA pets, Manitoba Health, MPI, Service Canada SIN, CRA, RTB, employment standards and Manitoba credential regulators; check every claim before publishing.
+
+## Pilot country research queue
+
+The following official mission country pages were located on 2026-11-28. They are source starting points, not verified end-to-end immigration instructions. Each country needs separate research into the IRCC processing office, actual VAC/biometric facilities, police certificates, applicable application guides, passport/translation authorities, special measures if open, and foreign mission contacts for newcomers. Use the IRCC directory first for immigration questions; a nearby embassy does not necessarily handle visas.
+
+| Country | Official Canadian mission directory | Initial review note |
+|---|---|---|
+| India | https://www.international.gc.ca/country-pays/india-inde/index.aspx?lang=eng | High Commission New Delhi; confirm separate VACs and applicable visa office. |
+| Philippines | https://www.international.gc.ca/country-pays/philippines/index.aspx?lang=eng | Embassy Manila; distinguish immigration inquiries from consular section; review official exit requirements separately. |
+| Germany | https://www.international.gc.ca/country-pays/germany-allemagne/index.aspx?lang=eng | Embassy Berlin; verify passport/residence distinctions and official application routes. |
+| Ukraine | https://www.international.gc.ca/country-pays/ukraine/index.aspx?lang=eng | Official page reports in-person embassy services suspended; do not direct visitors to an unverified office. Recheck special measures and service availability before publication. |
+| Russia | https://www.international.gc.ca/country-pays/russia-russie/index.aspx?lang=eng | Embassy Moscow; https://www.international.gc.ca/country-pays/russia-russie/moscow-moscou-info.aspx?lang=eng flags changes to immigration services. Verify current instructions, not historical assumptions. |
+| United States | https://www.international.gc.ca/country-pays/us-eu/index.aspx?lang=eng | Multiple missions; verify applicable IRCC/VAC/biometric service rather than assigning a single office. |
+
+Candidate additional countries: prioritize latest Manitoba arrival statistics, then user demand, rather than inventing a ranking. Provide generic official-directory fallback for countries not yet researched; do not generate near-identical indexed pages.
+
+## Guide specification and publication gate
+
+Country record: ISO code, localized names, slug, editorial status, applicability (citizenship/residence/application location), official mission links, IRCC office and VAC references, documents and translation resources, relevant pathway crosslinks, consular service restrictions, source identifiers per claim, effective dates/expiry where applicable, last checked and next review, editor/reviewer, revision and correction notes. Contact records: office type, geographic coverage, purpose, address/email/phone only if sourced, official web link, appointment and service constraints, checked date. Prefer official URLs over duplicated contact details.
+
+Pathway record: authority, purpose, official availability (open/paused/closed/unknown), eligibility summary with conditions and official link, ordered stages, document requirements and their applicability, fees and processing time official links, effective date, last review. No estimates, guarantees, or definitive eligibility result from nationality or a short questionnaire. Distinguish immigration/temporary entry/authorization to work. Refugee and humanitarian information links to official resources and authorized help, not unsafe or personalized application tactics.
+
+All text is original editorial explanation, not copied government pages. Show explicit independent-resource disclaimer, dates and references near high-stakes claims. Separate factual editorial content from user discussions and advertising. No paid visa advice, applicant representation, recruitment fee, guaranteed jobs, sponsorship or housing. Link corrections without collecting personal documents. Review proposed policy with owner/legal reviewer before publication.
+
+## Maintenance and acceptance
+
+Start with repository data and tests, then consider admin editing if justified. Review open/paused/closed programs, temporary measures, office closures and deadlines more frequently (proposed 7-day deadline); review other procedural claims monthly and stable settlement contacts quarterly, subject to editor capacity. A source checker detects link failure/change and creates review tasks only; it does not decide legal meaning or republish automatically. Suppress obsolete/expired instructions, mark overdue high-stakes content and link official fallback. Preserve last reviewed revision for audit, avoid public exposure of drafts. Review translations separately. Do not add external dependencies, production schema or scheduled jobs without established deployment and activation gates.
+
+Engineering acceptance: no public access change, both hosts respect same-host links and canonical metadata, no private content leaks, mobile/keyboard/no-JS usable, all unreviewed/disabled pages noindex or inaccessible as appropriate, official URLs validated and scoped, link checks bounded and safe, no third-party tracking or personal migration data collection. Test wrong country slug, missing/expired source, paused pathway, unavailable contacts, feature disabled, and sitemap rules. Publish only after owner/editorial acceptance and exact CI/live checks.
