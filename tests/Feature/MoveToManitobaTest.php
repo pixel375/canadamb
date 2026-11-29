@@ -422,6 +422,31 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/checklists/prepare')->assertNotFound();
     }
 
+    public function test_newcomer_language_directory_preserves_original_sources_and_private_gate(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $base = 'https://'.$host.'/move-to-manitoba';
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.11'])->get($base.'/languages')->assertForbidden();
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+            $this->get($base)->assertOk()->assertSee('href="/move-to-manitoba/languages"', false);
+            $this->get($base.'/languages')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('lang="fr"', false)->assertSee('hreflang="fr"', false)
+                ->assertSee('https://immigratemanitoba.com/fr/', false)
+                ->assertSee('CanadaMB guides are currently in English')
+                ->assertSee('href="/move-to-manitoba"', false);
+            $this->post($base.'/languages')->assertStatus(405);
+        }
+        foreach (config('newcomer_languages') as $language => $group) {
+            foreach ($group['sources'] as $id) {
+                $this->assertArrayHasKey($id, config('newcomers.sources'));
+                $this->assertSame($language, config('newcomers.sources.'.$id.'.language', 'en'));
+            }
+        }
+        config(['network.prelaunch' => false]);
+        $this->get('https://canadamb.ca/move-to-manitoba/languages')->assertNotFound();
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

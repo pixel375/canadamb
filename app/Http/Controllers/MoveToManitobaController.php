@@ -37,6 +37,15 @@ class MoveToManitobaController extends Controller
         ]);
     }
 
+    public function languages()
+    {
+        $this->ensurePreview();
+
+        return $this->page('newcomers.languages', '/move-to-manitoba/languages', [
+            'languageGroups' => collect(config('newcomer_languages'))->map(fn ($group) => $group + ['resources' => $this->sources($group['sources'])]),
+        ]);
+    }
+
     public function directory(Request $request)
     {
         $this->ensurePreview();

@@ -79,6 +79,7 @@ Route::prefix('move-to-manitoba')->group(function () {
     Route::get('/', [MoveToManitobaController::class, 'index']);
     Route::get('/discussions', [MoveToManitobaController::class, 'discussions']);
     Route::get('/country-directory', [MoveToManitobaController::class, 'directory']);
+    Route::get('/languages', [MoveToManitobaController::class, 'languages']);
     Route::get('/checklists/{stage}', [MoveToManitobaController::class, 'checklist'])->whereIn('stage', ['prepare', 'settle']);
     Route::get('/countries/{country}', [MoveToManitobaController::class, 'country'])->where('country', '[a-z-]+');
     Route::get('/pathways/{pathway}', [MoveToManitobaController::class, 'pathway'])->where('pathway', '[a-z-]+');

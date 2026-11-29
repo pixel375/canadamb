@@ -104,6 +104,11 @@ return [
         'medical-permanent' => ['title' => 'Medical examinations for permanent residence applicants', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/medical-exams/requirements-permanent-residents.html'],
         'panel-physician' => ['title' => 'Find an approved panel physician', 'authority' => 'IRCC', 'url' => 'https://ircc.canada.ca/appsurl.asp?id=4&lang=eng'],
         'ircc-webform' => ['title' => 'IRCC web form', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/web-form.html'],
+        'fr-ircc' => ['title' => 'Immigration, Réfugiés et Citoyenneté Canada', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/fr/immigration-refugies-citoyennete.html', 'language' => 'fr'],
+        'fr-programs' => ['title' => 'Vivre au Canada de façon permanente', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/fr/immigration-refugies-citoyennete/services/immigrer-canada.html?lang=fr', 'language' => 'fr'],
+        'fr-mpnp' => ['title' => 'Immigration Manitoba', 'authority' => 'Manitoba Immigration', 'url' => 'https://immigratemanitoba.com/fr/', 'language' => 'fr'],
+        'fr-settlement' => ['title' => 'Services offerts aux nouveaux arrivants', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/fr/immigration-refugies-citoyennete/campagnes/nouveaux-arrivants.html', 'language' => 'fr'],
+        'fr-status' => ['title' => 'Comment vérifier l’état de votre demande à IRCC', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/fr/immigration-refugies-citoyennete/services/demande/verifier-etat.html', 'language' => 'fr'],
     ],
     'pathways' => [
         'skilled-worker-overseas' => ['title' => 'Skilled Worker Overseas', 'summary' => 'Explore Manitoba’s overseas skilled worker pathway.', 'sources' => ['overseas', 'apply', 'nominee']],
