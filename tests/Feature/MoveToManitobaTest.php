@@ -87,6 +87,40 @@ class MoveToManitobaTest extends TestCase
         $this->get($main.$path)->assertNotFound();
     }
 
+    public function test_newcomer_search_shortcuts_never_expand_public_or_portal_scope(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $member = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        foreach ([
+            [null, 'Province India housing', 'newcomers', 'approved'],
+            [$brandon->id, 'Brandon India rent', 'newcomers', 'approved'],
+            [$winnipeg->id, 'Winnipeg India apartment', 'newcomers', 'approved'],
+            [$brandon->id, 'Hidden India housing', 'newcomers', 'pending'],
+            [$brandon->id, 'Unrelated India housing', 'general', 'approved'],
+            [$brandon->id, 'Brandon India employment', 'newcomers', 'approved'],
+            [$brandon->id, 'Brandon Japan rent', 'newcomers', 'approved'],
+        ] as [$location, $title, $category, $status]) {
+            CommunityThread::create(['author_id' => $member->id, 'location_id' => $location, 'title' => $title, 'body' => 'Question for other members about moving.', 'category' => $category])->forceFill(['status' => $status])->save();
+        }
+        $path = '/move-to-manitoba/discussions?country=IN&subject=housing';
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertSee('Province India housing')->assertSee('Brandon India rent')->assertSee('Winnipeg India apartment')
+            ->assertDontSee('Hidden India housing')->assertDontSee('Unrelated India housing')->assertDontSee('Brandon India employment')->assertDontSee('Brandon Japan rent');
+        $this->get('https://brandonmb.ca'.$path.'&scope=province&location=winnipeg')->assertOk()
+            ->assertSee('Brandon India rent')->assertDontSee('Province India housing')->assertDontSee('Winnipeg India apartment');
+        $this->get('https://canadamb.ca'.$path.'&scope=province')->assertOk()->assertSee('Province India housing')->assertDontSee('Brandon India rent');
+        $this->getJson('https://canadamb.ca'.$path.'&scope=province&location=brandon')->assertUnprocessable();
+        $this->getJson('https://canadamb.ca/move-to-manitoba/discussions?country=XX')->assertUnprocessable();
+        $this->getJson('https://canadamb.ca/move-to-manitoba/discussions?subject=unknown')->assertUnprocessable();
+        $this->get('https://canadamb.ca/move-to-manitoba/discussions?topics=following')->assertForbidden();
+        $this->actingAs($member)->get('https://canadamb.ca'.$path.'&topics=following')->assertOk()->assertDontSee('Brandon India rent');
+        $thread = CommunityThread::where('title', 'Brandon India rent')->sole();
+        \Illuminate\Support\Facades\DB::table('community_thread_follows')->insert(['thread_id' => $thread->id, 'user_id' => $member->id, 'created_at' => now()]);
+        $this->get('https://canadamb.ca'.$path.'&topics=following&activity=7')->assertOk()->assertSee('Brandon India rent')->assertDontSee('Province India housing');
+    }
+
     public function test_country_specific_sources_and_expired_office_snapshots(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

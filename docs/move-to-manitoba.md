@@ -146,3 +146,7 @@ All 12 existing pathway previews now provide three ordered research prompts apie
 ### Source fingerprint comparison
 
 Daily reachability reports may now include SHA-256 for complete uncompressed bodies of at most 512 KiB. Optional independently reviewed URL-to-digest map in `docs/newcomer-source-fingerprints.json` starts empty. Do not populate it from unreviewed reports. A different digest is a manual-review signal only (including harmless formatting or dynamic content); equal bytes are not proof of legal validity. Oversized or encoded bodies produce an unavailable comparison and require review. No page bodies are retained, no approval dates renewed. Offline tests run in CI and the source workflow before network checks.
+
+### Newcomer discovery and tagging design
+
+Country and subject filters are explicitly keyword shortcuts over approved title/body text, never member nationality or persisted classification. The provincial feed also offers province-wide-only, verified following and 7/30-day activity. Country/topic shortcuts use nested query conditions, so alternative keywords cannot bypass public or local visibility. Permanent optional classifications would require a reviewed schema (thread-associated nullable country code and topic key, or separate tags; index by tag and thread, validate allowlists, include in content-version/moderation/audit, clear when leaving newcomer category). Do not implement migrations or broaden local authorization without K01 review. No inferred tags from profile or immigration status.

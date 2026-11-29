@@ -12,7 +12,9 @@ use App\Support\Marketplace;
 use App\Support\NetworkUrl;
 use App\Support\NewcomerContactReview;
 use App\Support\PublicProperties;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -62,18 +64,44 @@ class MoveToManitobaController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($community->enabled($site, 'community'), 404);
 
-        $rules = ['q' => 'nullable|string|max:100', 'topics' => 'nullable|in:open,unanswered', 'sort' => 'nullable|in:recent,newest,replies'];
+        $countries = config('newcomer_countries');
+        $subjects = config('newcomer_discussion_subjects');
+        $rules = ['q' => 'nullable|string|max:100', 'topics' => 'nullable|in:open,unanswered,following', 'sort' => 'nullable|in:recent,newest,replies',
+            'activity' => 'nullable|in:7,30', 'country' => ['nullable', 'string', Rule::in(array_keys($countries))],
+            'subject' => ['nullable', 'string', Rule::in(array_keys($subjects))]];
         if ($site->isNetwork()) {
             $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+            $rules['scope'] = 'nullable|in:province|prohibits:location';
         }
         $filters = $request->validate($rules);
         $threads = $community->threads($site->location_id)->where('category', Community::NEWCOMER_CATEGORY)
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->when($filters['location'] ?? null, fn ($query, $slug) => $query->whereHas('location', fn ($place) => $place->where('slug', $slug)));
+        if (($filters['scope'] ?? null) === 'province') {
+            $threads->whereNull('location_id');
+        }
+        if (isset($filters['country'])) {
+            $code = $filters['country'];
+            $countryTerms = [$countries[$code]];
+            $aliases = ['DE' => ['Deutschland'], 'IN' => ['Bharat'], 'PH' => ['Pilipinas'], 'KR' => ['Republic of Korea'], 'GB' => ['United Kingdom', 'Britain'], 'TR' => ['Turkey'], 'US' => ['United States', 'USA'], 'RU' => ['Russian Federation']];
+            $this->matchDiscussionTerms($threads, array_merge($countryTerms, $aliases[$code] ?? []));
+        }
+        if (isset($filters['subject'])) {
+            $this->matchDiscussionTerms($threads, $subjects[$filters['subject']]['terms']);
+        }
+        if (isset($filters['activity'])) {
+            $since = now()->subDays((int) $filters['activity']);
+            $threads->where(fn (Builder $query) => $query->where('last_activity_at', '>=', $since)
+                ->orWhere(fn (Builder $query) => $query->whereNull('last_activity_at')->where('created_at', '>=', $since)));
+        }
         if (($filters['topics'] ?? null) === 'open') {
             $threads->where('locked', false);
         } elseif (($filters['topics'] ?? null) === 'unanswered') {
             $threads->where('locked', false)->whereDoesntHave('replies', fn ($query) => $query->where('status', 'approved'));
+        } elseif (($filters['topics'] ?? null) === 'following') {
+            abort_unless($request->user()?->hasVerifiedEmail(), 403);
+            $threads->whereExists(DB::table('community_thread_follows')->selectRaw('1')
+                ->whereColumn('thread_id', 'community_threads.id')->where('user_id', $request->user()->id));
         }
         $threads->orderByDesc('pinned');
         match ($filters['sort'] ?? 'recent') {
@@ -91,8 +119,19 @@ class MoveToManitobaController extends Controller
         return $this->page('newcomers.discussions', '/move-to-manitoba/discussions', [
             'threads' => $threads->orderByDesc('id')->paginate(18)->appends($filters),
             'filters' => $filters, 'places' => $places, 'postUrl' => '/community/new?'.http_build_query($postParams),
+            'countries' => collect($countries)->sort(SORT_NATURAL | SORT_FLAG_CASE), 'subjects' => $subjects,
             'canonical' => NetworkUrl::to($site, '/move-to-manitoba/discussions'),
         ]);
+    }
+
+    private function matchDiscussionTerms(Builder $threads, array $terms): void
+    {
+        // Each alternative is grouped inside the existing approved, local and newcomer scope.
+        $threads->where(function (Builder $alternatives) use ($terms) {
+            foreach ($terms as $term) {
+                $alternatives->orWhere(fn (Builder $match) => KeywordSearch::apply($match, $term, ['title', 'body']));
+            }
+        });
     }
 
     public function country(string $country)
