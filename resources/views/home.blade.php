@@ -19,9 +19,9 @@
         @if($enabled || $businessesEnabled || ($homeModules['community'] ?? false) || ($homeModules['jobs'] ?? false) || $newsEnabled || $eventsEnabled)
             <section class="home-unified-search" aria-label="Search your community">
                 <div class="home-search-heading">
-                    <p class="section-label"><x-icon name="search" size="16"/> Find it locally</p>
+                    
                     <h2>Search {{ $place }}</h2>
-                    <p>Find listings, businesses, conversations, jobs, news and events.</p>
+                    
                 </div>
                 <div class="home-search-tools">
                     <fieldset class="home-search-modes">
@@ -103,9 +103,9 @@
         </section>
         <aside class="home-explore-panel" aria-labelledby="home-explore-title">
             <div class="home-explore-heading">
-                <p class="section-label">Your local hub</p>
+                
                 <h2 id="home-explore-title">Explore {{ $place }}</h2>
-                <p>Find people, places and opportunities near you.</p>
+                
             </div>
             <div class="home-explore-links">
                 @if($enabled)
@@ -198,7 +198,7 @@
             @if($latest->isEmpty())
                 <div class="empty-state">
                     <span class="empty-icon"><x-icon name="tag" size="25"/></span>
-                    <div><h3>No active listings yet</h3><p>New listings will appear here after review.</p>@unless($preview ?? false)<a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories <x-icon name="arrow" size="15"/></a>@endunless</div>
+                    <div><h3>No active listings yet</h3>@unless($preview ?? false)<a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories <x-icon name="arrow" size="15"/></a>@endunless</div>
                     @unless($preview ?? false)<a class="button button-outline" href="{{ $homeBrowseLink('/marketplace/new') }}"><x-icon name="plus" size="16"/> Post a listing</a>@endunless
                 </div>
             @else
@@ -224,7 +224,7 @@
                             <span class="home-business-empty-icon" aria-hidden="true"><x-icon name="building" size="23"/></span>
                             <div>
                                 <h3>Discover local businesses</h3>
-                                <p>There are no published updates yet. Explore shops and services serving {{ $place }}.</p>
+                                <p>Find shops and services near you.</p>
                                 @unless($preview ?? false)<a class="text-link home-empty-link" href="{{ $homeBrowseLink('/businesses') }}">Browse the directory <x-icon name="arrow" size="15"/></a>@endunless
                             </div>
                         </div>
@@ -239,9 +239,9 @@
             <section class="home-community-section" aria-labelledby="home-community-title">
                 <div class="home-community-heading">
                     <div>
-                        <p class="section-label">Community activity</p>
+                        
                         <h2 id="home-community-title">Around {{ $place }}</h2>
-                        <p>Conversations, local happenings, and opportunities in your community.</p>
+                        
                     </div>
                     @unless($preview ?? false)
                         @if($homeModules['community'] ?? false)<a class="text-link" href="{{ $homeBrowseLink('/community') }}">Explore discussions <x-icon name="arrow" size="16"/></a>@endif
@@ -252,7 +252,7 @@
                         <section class="home-community-card" aria-labelledby="home-discussions-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="discussions" size="22"/></span>
-                                <div><p class="section-label">Local conversations</p><h3 id="home-discussions-title">Discussions</h3></div>
+                                <div><h3 id="home-discussions-title">Discussions</h3></div>
                             </header>
                             <div class="home-community-card-content">
                                 @forelse($recentDiscussions as $thread)
@@ -277,7 +277,7 @@
                         <section class="home-community-card" aria-labelledby="home-events-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="calendar" size="22"/></span>
-                                <div><p class="section-label">What's happening</p><h3 id="home-events-title">Upcoming events</h3></div>
+                                <div><h3 id="home-events-title">Upcoming events</h3></div>
                             </header>
                             <div class="home-community-card-content">
                                 @forelse($upcomingEvents as $event)
@@ -293,7 +293,7 @@
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Have an event to share?</h4>
-                                        <p>Local events appear in the community calendar after review.</p>
+                                        <p>Share what’s happening nearby.</p>
                                     </div>
                                 @endforelse
                             </div>
@@ -306,7 +306,7 @@
                         <section class="home-community-card" aria-labelledby="home-jobs-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="briefcase" size="22"/></span>
-                                <div><p class="section-label">Local opportunities</p><h3 id="home-jobs-title">Jobs</h3></div>
+                                <div><h3 id="home-jobs-title">Jobs</h3></div>
                             </header>
                             <div class="home-community-card-content">
                                 @forelse($latestJobs as $job)
@@ -318,7 +318,7 @@
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Find work nearby</h4>
-                                        <p>Browse local opportunities and discover employers in {{ $place }}.</p>
+                                        
                                     </div>
                                 @endforelse
                             </div>

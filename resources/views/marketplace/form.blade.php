@@ -1,14 +1,14 @@
 @php($site = request()->attributes->get('site'))
 <x-layouts.site :title="$item->exists ? 'Edit listing' : 'Post a listing'">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1><p>Basic listings are free. Publication follows the network’s moderation policy.</p></div></div>
-        @if($duplicating ?? false)<p class="notice">Copied text and item details only. Review the information and upload new photos. This will create a new listing requiring approval; messages, saves and reports stay with the original.</p>@endif
+        <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1><p>Free local listings.</p></div></div>
+        @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Add photos before submitting.</p>@endif
         <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? '/account/listings/'.$item->id : '/marketplace' }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @foreach($returnFilters as $key => $value)
                 <input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">
             @endforeach
-            @unless($item->exists)<x-shared-publication-note/><p class="field-note">Listings are active for 30 days; expired listings can be renewed for 7 days after review.</p>@endunless
+            @unless($item->exists)<x-shared-publication-note/><p class="field-note">Listings last 30 days. Renewals last 7 days.</p>@endunless
             @if($item->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $item->reviewVersion()) }}">@endif
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-details-heading">
                 <h2 id="listing-details-heading">1. Item details</h2>
@@ -21,7 +21,7 @@
                             @foreach($group['available'] as $key => $label)<option value="{{ $key }}" @selected(old('category', $item->category) === $key)>{{ $label }}</option>@endforeach
                         </optgroup>
                     @endforeach
-                </select><small class="field-note">Choose the closest subcategory. Public real estate listings are not yet available.</small></label>
+                </select></label>
                 <label>Condition<select name="condition" required><option value="">Choose a condition</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
             </div>
             @foreach($fields as $category => $attributes)
@@ -49,7 +49,7 @@
                 @endif
                 <div data-existing-photos>
                     <h3>Existing photos</h3>
-                    <p class="field-note">Keep, remove or reorder existing photos. The first retained photo is the cover. New uploads are appended after retained photos. Changes only take effect when you submit.</p>
+                    <p class="field-note">The first kept photo is the cover. Save to apply changes.</p>
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->media, old('manage_photos') && old('photo_version') === $photoVersion, old('keep_photos'));
                     ?>
@@ -70,7 +70,7 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small class="field-note">Up to five photos in total, JPEG, PNG or WebP, 4 MB each. Uncheck existing photos to make room for new ones.</small></label>
+            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small class="field-note">Up to 5 photos · JPG, PNG or WebP · 4 MB each.</small></label>
             <p class="field-note" data-photo-feedback role="status" aria-live="polite"></p>
             <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
@@ -86,7 +86,7 @@
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="/account/listings/{{ $item->id }}/edit{{ $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '' }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit"><p>New listings may be approved automatically under the published moderation policy. Edited listings require review. Check your details before submitting.</p><button class="button button-primary">Submit for review</button></div>
+            <div class="panel listing-editor-submit"><p>Edited listings need review before going public.</p><button class="button button-primary">Submit for review</button></div>
         </form>
     </div>
 </x-layouts.site>

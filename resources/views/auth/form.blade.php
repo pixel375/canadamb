@@ -14,7 +14,7 @@
 @endphp
 <x-layouts.site :title="$title">
     <div class="container page-shell auth-shell">
-        <div class="auth-intro"><span class="member-profile-avatar"><x-icon name="person" size="27"/></span><div><p class="section-label">One CanadaMB account</p><h1>{{ $title }}</h1><p>{{ match($mode) { 'register' => 'Use one account across participating Manitoba communities.', 'login' => 'Sign in to access your listings, messages and community activity.', 'verify' => 'Verify your account before posting or messaging.', default => 'Manage access to your CanadaMB account.' } }}</p></div></div>
+        <div class="auth-intro"><span class="member-profile-avatar"><x-icon name="person" size="27"/></span><div><p class="section-label">One CanadaMB account</p><h1>{{ $title }}</h1><p>{{ match($mode) { 'register' => 'One account for all Manitoba communities.', 'login' => 'Welcome back.', 'verify' => 'Verify your account before posting or messaging.', default => 'Manage access to your CanadaMB account.' } }}</p></div></div>
         @if(config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true))
             <div class="panel form-stack">
                 @if($mode === 'verify')
@@ -43,7 +43,7 @@
                     <label>Signup community<input value="{{ $site->location->name }}" readonly></label>
                     <p class="field-note">This signup is for {{ $site->location->name }}. Live elsewhere? <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register') }}">Register at CanadaMB.ca</a>.</p>
                 @endif
-                <p class="field-note">Your signup community will be shown on your public profile. It does not restrict where you can browse or post across the network.</p>
+                <p class="field-note">Your signup community will be shown on your public profile.</p>
                 <label class="checkbox-line"><input type="checkbox" name="location_public" value="1" required @checked(old('location_public'))> I understand my signup community is public.</label>
             @endif
             @if($mode !== 'verify')<label>Email<input type="email" name="email" value="{{ is_string($email) ? $email : '' }}" required maxlength="254" autocomplete="email"></label>@endif

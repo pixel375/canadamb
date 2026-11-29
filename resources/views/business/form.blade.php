@@ -14,7 +14,7 @@
                     @php($inquiryPreferences = \App\Support\BusinessInquirySettings::preferences($business, auth()->id()))
                     <form class="form-stack" method="post" action="/account/businesses/{{ $business->id }}/inquiry-settings">@csrf
                         <input type="hidden" name="version" value="{{ \App\Support\BusinessInquirySettings::version($business, auth()->id(), $inquiryPreferences) }}">
-                        <h2>Private inquiries</h2><p class="field-note">New inquiries go to your personal account. Turning them off does not delete existing conversations. A new owner must opt in separately.</p>
+                        <h2>Private inquiries</h2><p class="field-note">New inquiries go to your account. Existing conversations stay available.</p>
                         <label>Business inquiries<select name="business_inquiries"><option value="0">Off</option><option value="1" @selected($inquiryPreferences['business_inquiries'])>On</option></select></label>
                         <label>Job inquiries<select name="job_inquiries"><option value="0">Off</option><option value="1" @selected($inquiryPreferences['job_inquiries'])>On</option></select></label>
                         <button class="button button-outline">Save inquiry preferences</button>
@@ -37,13 +37,13 @@
                 @if($site->isNetwork())<label>Location<select name="location_id" required><option value="">Choose a Manitoba community</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) old('location_id', $suggestedLocation?->id ?? null) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>
                 @else
                     <label>Location<input value="{{ $site->location->name }}" readonly></label>
-                    <p class="field-note">Posting for another Manitoba location? <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/businesses/new') }}">Visit CanadaMB.ca to choose your community.</a></p>
+                    <p class="field-note">Outside this community? <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/businesses/new') }}">Choose your community on CanadaMB.ca.</a></p>
                 @endif
             @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <label>Hours<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
             <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>
-            <p class="field-note">The following contact details will appear on the public directory profile. Do not enter private contact information.</p>
+            <p class="field-note">Only enter contact details you want to share publicly.</p>
             <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
             <div><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>

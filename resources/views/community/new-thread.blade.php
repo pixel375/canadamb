@@ -13,7 +13,7 @@
         <div class="page-intro">
             <div>
                 <h1>{{ $postType === 'event' ? 'Submit an event' : 'Start a discussion' }}</h1>
-                <p>{{ $postType === 'event' ? 'Share an upcoming local event. Event and discussion publication follows the current moderation policies.' : 'Create a conversation for your community. Posts appear after moderation.' }}</p>
+                <p>{{ $postType === 'event' ? 'Share what’s happening nearby.' : 'Ask a question or share something with your neighbours.' }}</p>
             </div>
         </div>
         <nav class="discussion-composer-switch" aria-label="Choose post type">
@@ -21,7 +21,7 @@
             @if($eventsEnabled)<a href="/community/new?{{ http_build_query(['type' => 'event'] + $locationParams) }}" @if($postType === 'event') aria-current="page" @endif><x-icon name="calendar" size="19"/> Event request</a>@endif
         </nav>
         @if($postType === 'event')
-            @if($source)<p class="notice">Reusing your event details; choose new dates. The original event and discussion are unchanged.</p>@endif
+            @if($source)<p class="notice">Choose new dates. Your original event stays unchanged.</p>@endif
             <form method="post" action="/events" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
@@ -36,7 +36,7 @@
                 <x-event-repeat-fields/>
                 <label>Event or tickets link (optional)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer"><p>Calendar approval follows the event policy. @if(\App\Support\EventDiscussions::enabled()) A companion discussion follows the separate discussion policy.@endif</p><button class="button button-primary" type="submit">Submit for review</button></div>
+                <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit for review</button></div>
             </form>
         @else
             <form method="post" action="/community" class="panel form-stack">
@@ -50,7 +50,7 @@
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-network="true"/>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer"><p>Discussions are reviewed before appearing publicly.</p><button class="button button-primary" type="submit">Submit discussion for review</button></div>
+                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit discussion for review</button></div>
             </form>
         @endif
     </div>
