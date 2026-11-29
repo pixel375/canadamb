@@ -11,6 +11,18 @@ const fs = require('node:fs');
                 const context = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: false });
                 try {
                     const page = await context.newPage();
+                    // A real user can scroll a visible target away from the fixed tab bar.
+                    // Use centered scrolling, then verify the target actually receives the click.
+                    const tap = async (target, label) => {
+                        await target.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+                        const hit = await target.evaluate(el => {
+                            const r = el.getBoundingClientRect();
+                            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                            return { reachable: !!hit && (hit === el || el.contains(hit)), interceptedBy: hit?.outerHTML.slice(0, 180), bottom: r.bottom };
+                        });
+                        check(hit.reachable, label + ' obstructed at ' + width + ' on ' + host + ': ' + JSON.stringify(hit));
+                        await target.click();
+                    };
                     const assertLayout = async (label) => {
                         const layout = await page.evaluate(() => ({
                             viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth,
@@ -29,19 +41,19 @@ const fs = require('node:fs');
                     const card = page.locator('.home-explore-link[href="/move-to-manitoba"]');
                     check(await card.count() === 1 && await card.isVisible(), 'Missing newcomer homepage card');
                     await assertLayout('Homepage');
-                    await card.click();
+                    await tap(card, 'Homepage card');
                     check(await page.getByRole('heading', { name: 'Move to Manitoba', exact: true }).isVisible(), 'Missing newcomer hub');
                     await assertLayout('Newcomer hub');
                     const search = page.locator('form[action="/move-to-manitoba"]');
                     await search.locator('input[name="q"]').fill('India');
-                    await search.getByRole('button', { name: 'Search countries' }).click();
+                    await tap(search.getByRole('button', { name: 'Search countries' }), 'Country search');
                     check(await page.locator('a[href="/move-to-manitoba/countries/india"]').isVisible(), 'Country search did not return India');
                     check(await page.locator('a[href="/move-to-manitoba/countries/germany"]').count() === 0, 'Country search failed to filter results');
-                    await page.locator('a[href="/move-to-manitoba/countries/india"]').click();
+                    await tap(page.locator('a[href="/move-to-manitoba/countries/india"]'), 'Country link');
                     check(await page.getByRole('heading', { name: 'Moving from India', exact: true }).isVisible(), 'Country page missing');
                     check(await page.getByRole('heading', { name: 'Canadian mission directory' }).isVisible(), 'Missing official contacts');
                     await assertLayout('Country guide');
-                    await page.getByRole('link', { name: 'Browse newcomer discussions' }).click();
+                    await tap(page.getByRole('link', { name: 'Browse newcomer discussions' }), 'Discussion link');
                     check(await page.getByRole('heading', { name: 'Newcomer discussions', exact: true }).isVisible(), 'Dedicated discussions missing');
                     check(await page.getByText('Community experiences, not official immigration advice.').isVisible(), 'Community safety notice missing');
                     const composer = page.locator('.discussion-intro-actions a[href^="/community/new?"]').first();
@@ -50,7 +62,7 @@ const fs = require('node:fs');
                     const discussionSearch = page.locator('form[action="/move-to-manitoba/discussions"]');
                     await discussionSearch.locator('input[name="q"]').fill('newcomer fixture not present');
                     await discussionSearch.locator('select[name="topics"]').selectOption('unanswered');
-                    await discussionSearch.getByRole('button', { name: 'Search', exact: true }).click();
+                    await tap(discussionSearch.getByRole('button', { name: 'Search', exact: true }), 'Discussion search');
                     check(new URL(page.url()).searchParams.get('topics') === 'unanswered', 'Topic filter not submitted');
                     check(await page.getByRole('heading', { name: 'No matching newcomer discussions yet' }).isVisible(), 'Missing filtered empty state');
                     await assertLayout('Newcomer discussions');

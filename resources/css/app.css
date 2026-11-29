@@ -311,6 +311,7 @@ textarea { max-width: 100%; overflow-wrap: break-word; }
 .prose-text, .item-row, .listing-content { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
+    html { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
     .navigation-wrap { display: none; }
     .site-menu-trigger { display: inline-flex; }
