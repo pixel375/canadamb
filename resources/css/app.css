@@ -2011,3 +2011,7 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
     .newcomer-checklist a, .newcomer-checklist p, .newcomer-checklist .field-note { color: black !important; }
     .newcomer-checklist .checklist-print-url { display: block; font-size: 8pt; overflow-wrap: anywhere; }
 }
+
+/* Error summary navigation does not depend on colour or a fragment URL. */
+.validation-field-jump { font: inherit; color: inherit; background: transparent; border: 0; padding: 4px 6px; margin-inline-start: 3px; text-decoration: underline; cursor: pointer; border-radius: 4px; }
+.validation-field-jump:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

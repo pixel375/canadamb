@@ -1025,6 +1025,30 @@ for (const error of document.querySelectorAll('[data-validation-field]')) {
     // errors in the visible summary instead of marking an unrelated form.
     if (new Set(matches.map(control => control.form)).size === 1) {
         for (const control of matches) showInvalidField(control, error.id);
+        // Only link to a field if the error belongs to one unambiguous form.
+        // Never move focus on load or change any field value.
+        const focusable = matches.filter(control => !control.closest('[hidden], [inert]'));
+        if (focusable.length) {
+            const jump = document.createElement('button');
+            jump.type = 'button';
+            jump.className = 'validation-field-jump';
+            jump.textContent = 'Go to field';
+            jump.setAttribute('aria-label', 'Go to field: ' + error.textContent.trim());
+            jump.addEventListener('click', () => {
+                for (const control of focusable) {
+                    if (control.matches(':disabled') || control.closest('[hidden], [inert]')) continue;
+                    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+                        if (parent.tagName === 'DETAILS') parent.open = true;
+                    }
+                    if (!control.getClientRects().length) continue;
+                    control.focus({ preventScroll: true });
+                    if (document.activeElement !== control) continue;
+                    control.scrollIntoView({ block: 'center', inline: 'nearest' });
+                    break;
+                }
+            });
+            error.append(' ', jump);
+        }
     }
 }
 const clearFieldError = control => {
