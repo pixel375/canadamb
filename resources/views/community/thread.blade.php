@@ -8,6 +8,11 @@
             <a class="text-link" href="/community?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter(['category' => $item->category, 'location' => $currentSite->isNetwork() ? \App\Support\LocationScope::currentBrowsing($currentSite)?->slug : null]))) }}">{{ \App\Support\Community::FORUMS[$item->category] }}</a>
         </nav>
 
+        @if($item->category === \App\Support\Community::NEWCOMER_CATEGORY)
+            @include('newcomers.discussion-safety')
+            @if(config('network.prelaunch'))<p><a class="text-link" href="/move-to-manitoba/discussions">Back to newcomer discussions</a> · <a class="text-link" href="/move-to-manitoba">Official newcomer resources</a></p>@endif
+        @endif
+
         <div class="discussion-thread-layout">
             <article class="panel discussion-original" aria-labelledby="discussion-title">
                 <div class="discussion-thread-labels">

@@ -12,8 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class Community
 {
+    public const NEWCOMER_CATEGORY = 'newcomers';
+
     public const FORUMS = ['general' => 'General discussion', 'recommendations' => 'Recommendations', 'help' => 'Questions and help',
-        'lost-and-found' => 'Lost and found', 'local-issues' => 'Local issues', 'interests' => 'Hobbies and interests'];
+        'lost-and-found' => 'Lost and found', 'local-issues' => 'Local issues', 'interests' => 'Hobbies and interests', self::NEWCOMER_CATEGORY => 'Moving to Manitoba'];
 
     public const EVENTS = ['community' => 'Community', 'arts' => 'Arts and culture', 'sports' => 'Sports and recreation',
         'markets' => 'Markets and festivals', 'learning' => 'Learning', 'family' => 'Family'];

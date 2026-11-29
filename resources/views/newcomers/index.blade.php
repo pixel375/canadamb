@@ -2,6 +2,7 @@
     <div class="container page-shell">
         <div class="page-intro"><div><p class="section-label">Newcomer resources</p><h1>Move to Manitoba</h1><p>Start exploring your journey to Manitoba, Canada.</p></div></div>
         @include('newcomers.notice')
+        @include('newcomers.discussion-link')
         <section class="panel form-stack" aria-labelledby="country-title">
             <h2 id="country-title">Where are you moving from?</h2>
             <p>Choose your country of residence or application location. Citizenship and residence can have different requirements.</p>

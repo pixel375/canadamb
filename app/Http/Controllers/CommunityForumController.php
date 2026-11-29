@@ -376,7 +376,10 @@ class CommunityForumController extends Controller
             return $item;
         }, attempts: 3);
 
-        return redirect('/community')->with('status', $item->status === 'approved' ? 'Discussion published.' : 'Discussion submitted for review.');
+        $destination = config('network.prelaunch') && $item->category === Community::NEWCOMER_CATEGORY
+            ? '/move-to-manitoba/discussions' : '/community';
+
+        return redirect($destination)->with('status', $item->status === 'approved' ? 'Discussion published.' : 'Discussion submitted for review.');
     }
 
     public function reply(Request $request, int $thread)

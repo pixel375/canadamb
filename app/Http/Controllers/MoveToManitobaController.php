@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Location;
+use App\Support\Community;
+use App\Support\KeywordSearch;
 use App\Support\NetworkUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class MoveToManitobaController extends Controller
 {
@@ -20,6 +24,45 @@ class MoveToManitobaController extends Controller
 
         return $this->page('newcomers.index', '/move-to-manitoba', [
             'countries' => $countries, 'term' => $term, 'pathways' => config('newcomers.pathways'), 'sections' => config('newcomers.sections'),
+        ]);
+    }
+
+    public function discussions(Request $request, Community $community)
+    {
+        $this->ensurePreview();
+        $site = $request->attributes->get('site');
+        abort_unless($community->enabled($site, 'community'), 404);
+
+        $rules = ['q' => 'nullable|string|max:100', 'topics' => 'nullable|in:open,unanswered', 'sort' => 'nullable|in:recent,newest,replies'];
+        if ($site->isNetwork()) {
+            $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+        }
+        $filters = $request->validate($rules);
+        $threads = $community->threads($site->location_id)->where('category', Community::NEWCOMER_CATEGORY)
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
+            ->when($filters['location'] ?? null, fn ($query, $slug) => $query->whereHas('location', fn ($place) => $place->where('slug', $slug)));
+        if (($filters['topics'] ?? null) === 'open') {
+            $threads->where('locked', false);
+        } elseif (($filters['topics'] ?? null) === 'unanswered') {
+            $threads->where('locked', false)->whereDoesntHave('replies', fn ($query) => $query->where('status', 'approved'));
+        }
+        $threads->orderByDesc('pinned');
+        match ($filters['sort'] ?? 'recent') {
+            'newest' => $threads->latest('created_at'),
+            'replies' => $threads->orderByDesc('replies_count')->orderByDesc('last_activity_at'),
+            default => $threads->orderByDesc('last_activity_at'),
+        };
+
+        $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
+        $postParams = ['category' => Community::NEWCOMER_CATEGORY];
+        if ($site->isNetwork()) {
+            $postParams['location'] = $filters['location'] ?? '';
+        }
+
+        return $this->page('newcomers.discussions', '/move-to-manitoba/discussions', [
+            'threads' => $threads->orderByDesc('id')->paginate(18)->appends($filters),
+            'filters' => $filters, 'places' => $places, 'postUrl' => '/community/new?'.http_build_query($postParams),
+            'canonical' => NetworkUrl::to($site, '/move-to-manitoba/discussions'),
         ]);
     }
 

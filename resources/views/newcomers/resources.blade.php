@@ -2,6 +2,7 @@
     <div class="container page-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>{{ $heading }}</h1><p>{{ $summary }}</p></div></div>
         @include('newcomers.notice')
+        @include('newcomers.discussion-link')
         @if($pathways)
             <section class="panel form-stack"><h2>Pathway resources</h2>
                 @foreach($pathways as $slug => $pathway)

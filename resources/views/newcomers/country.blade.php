@@ -2,6 +2,7 @@
     <div class="container page-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>Moving from {{ $country['name'] }}</h1><p>Official starting points for people researching a move to Manitoba.</p></div></div>
         @include('newcomers.notice')
+        @include('newcomers.discussion-link')
         <section class="panel form-stack">
             <h2>Start your research</h2>
             <ol class="form-stack">

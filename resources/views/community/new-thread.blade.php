@@ -1,10 +1,15 @@
 <?php
     $composerSite = request()->attributes->get('site');
+    $newcomerComposer = config('network.prelaunch') && $postType === 'discussion' && $suggestedCategory === \App\Support\Community::NEWCOMER_CATEGORY;
     $locationParams = $composerSite->isNetwork() && $suggestedLocation ? ['location' => $suggestedLocation->slug] : \App\Support\LocationScope::preserveAll([]);
 ?>
 <x-layouts.site :title="$postType === 'event' ? 'Submit an event' : 'Start a discussion'">
     <div class="container page-shell narrow">
-        <a class="text-link mb-4" href="/community{{ $locationParams ? '?'.http_build_query($locationParams) : '' }}"><x-icon name="arrow" size="16"/> Back to Discussions</a>
+        @if($newcomerComposer)
+            <a class="text-link mb-4" href="/move-to-manitoba/discussions"><x-icon name="arrow-left" size="16"/> Back to newcomer discussions</a>
+        @else
+            <a class="text-link mb-4" href="/community{{ $locationParams ? '?'.http_build_query($locationParams) : '' }}"><x-icon name="arrow" size="16"/> Back to Discussions</a>
+        @endif
         <div class="page-intro">
             <div>
                 <h1>{{ $postType === 'event' ? 'Submit an event' : 'Start a discussion' }}</h1>
@@ -37,6 +42,10 @@
             <form method="post" action="/community" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
+                @if($newcomerComposer)
+                    @include('newcomers.discussion-safety')
+                    @if($composerSite->isNetwork())<p class="field-note">Choose Province-wide discussion if you have not decided where in Manitoba to live.</p>@endif
+                @endif
                 <label>Discussion title<input name="title" required maxlength="140" value="{{ old('title') }}"></label>
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-network="true"/>
