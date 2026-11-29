@@ -16,7 +16,7 @@ class AccountPrivacyController extends Controller
     public function index(Request $request)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
-        $filters = $request->validate(['status' => 'nullable|in:pending,in-review,withdrawn', 'kind' => 'nullable|in:deletion,data-review']);
+        $filters = $request->validate(['status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review']);
         $owned = DB::table('account_privacy_requests')->where('user_id', $request->user()->id);
         $openCount = (clone $owned)->whereIn('status', ['pending', 'in-review'])->count();
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
@@ -65,7 +65,7 @@ class AccountPrivacyController extends Controller
     {
         abort_unless(PrivacyRequests::enabled(), 404);
         $filters = $request->validate([
-            'status' => 'nullable|in:pending,in-review,withdrawn', 'kind' => 'nullable|in:deletion,data-review',
+            'status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review',
             'reference' => 'nullable|integer|min:1', 'inspect' => 'nullable|integer|min:1',
         ]);
         $eligible = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $request->user()->id);
@@ -93,19 +93,23 @@ class AccountPrivacyController extends Controller
             $item = DB::table('account_privacy_requests')->where('id', $privacy)->lockForUpdate()->firstOrFail();
             abort_if((int) $item->user_id === $request->user()->id, 403);
             abort_unless($item->user_id && in_array($item->status, ['pending', 'in-review'], true), 409);
-            $data = $request->validate(['note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72', 'version' => 'required|string|size:64']);
+            $data = $request->validate(['note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72', 'version' => 'required|string|size:64', 'decision' => 'nullable|in:review,responded', 'confirm_response' => 'accepted_if:decision,responded']);
             $this->confirmPassword($reviewer, $data['current_password']);
             if (! hash_equals(PrivacyRequests::reviewVersion($item), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This request changed. Reload the review queue before saving.']);
             }
-            if ($item->status === 'in-review' && (int) $item->reviewer_id === $reviewer->id && $item->review_note === $data['note']) {
+            $responded = ($data['decision'] ?? 'review') === 'responded';
+            if ($responded && ($item->kind !== 'data-review' || $item->status !== 'in-review')) {
+                throw ValidationException::withMessages(['decision' => 'Only a data-review request already in review can be closed after a verified response.']);
+            }
+            if (! $responded && $item->status === 'in-review' && (int) $item->reviewer_id === $reviewer->id && $item->review_note === $data['note']) {
                 return;
             }
             DB::table('account_privacy_requests')->where('id', $privacy)->update([
-                'status' => 'in-review', 'reviewer_id' => $request->user()->id, 'review_note' => $data['note'],
+                'status' => $responded ? 'responded' : 'in-review', 'reviewer_id' => $request->user()->id, 'review_note' => $data['note'],
                 'reviewed_at' => now(), 'updated_at' => now(),
             ]);
-            Audit::record('user.privacy-review-started', $request->user()->id, context: ['request' => $privacy]);
+            Audit::record($responded ? 'user.privacy-response-recorded' : 'user.privacy-review-started', $request->user()->id, context: ['request' => $privacy]);
         }, attempts: 3);
 
         return redirect('/admin/privacy-requests')->with('status', 'Review recorded. No account data has been deleted.');

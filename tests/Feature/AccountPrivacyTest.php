@@ -26,6 +26,32 @@ class AccountPrivacyTest extends TestCase
         });
     }
 
+    public function test_data_review_response_requires_explicit_confirmation_and_never_closes_deletion(): void
+    {
+        config(['network.privacy_requests' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $data = ['kind' => 'data-review', 'confirm_request' => '1', 'current_password' => 'password'];
+        $this->actingAs($member)->post('https://canadamb.ca/account/privacy-requests', $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('https://canadamb.ca/account/privacy-requests', array_replace($data, ['kind' => 'deletion']))->assertRedirect()->assertSessionHasNoErrors();
+        $review = DB::table('account_privacy_requests')->where('kind', 'data-review')->first();
+        $deletion = DB::table('account_privacy_requests')->where('kind', 'deletion')->first();
+        $base = 'https://canadamb.ca/admin/privacy-requests/';
+        $input = ['note' => 'Verified private response recorded.', 'current_password' => 'password', 'version' => PrivacyRequests::reviewVersion($review)];
+        $this->actingAs($admin)->post($base.$review->id, $input + ['decision' => 'responded', 'confirm_response' => '1'])->assertSessionHasErrors('decision');
+        $this->post($base.$review->id, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $input['version'] = PrivacyRequests::reviewVersion(DB::table('account_privacy_requests')->where('id', $review->id)->first());
+        $this->post($base.$review->id, $input + ['decision' => 'responded'])->assertSessionHasErrors('confirm_response');
+        $this->post($base.$deletion->id, array_replace($input, ['version' => PrivacyRequests::reviewVersion($deletion)]) + ['decision' => 'responded', 'confirm_response' => '1'])->assertSessionHasErrors('decision');
+        $this->post($base.$review->id, $input + ['decision' => 'responded', 'confirm_response' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('account_privacy_requests', ['id' => $review->id, 'status' => 'responded']);
+        $this->assertDatabaseHas('account_privacy_requests', ['id' => $deletion->id, 'status' => 'pending']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-response-recorded', 'actor_id' => $admin->id]);
+        $this->actingAs($member)->get('https://brandonmb.ca/account/privacy-requests?status=responded')->assertOk()
+            ->assertSee('Responded')->assertDontSee($input['note']);
+        $this->assertDatabaseHas('users', ['id' => $member->id]);
+    }
+
     public function test_privacy_intake_is_password_confirmed_private_and_never_deletes(): void
     {
         $member = User::factory()->create();

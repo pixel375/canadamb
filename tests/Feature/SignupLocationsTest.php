@@ -61,6 +61,9 @@ class SignupLocationsTest extends TestCase
         $user = User::where('email', 'new@example.test')->sole();
         $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $brandon->id]);
         $user->forceFill(['email_verified_at' => now()])->save();
+        $this->actingAs($user)->get('https://canadamb.ca/account/settings')->assertOk()->assertSee('Signup community')->assertSee('Brandon')->assertSee('Request a privacy review');
+        $this->post('https://canadamb.ca/communities/preference', ['location' => 'winnipeg'])->assertRedirect();
+        $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $brandon->id]);
         $this->actingAs($user)->post('https://canadamb.ca/account/data-export', ['section' => 'profile', 'current_password' => 'Test4567'])
             ->assertOk()->assertJsonPath('records.0.signup_location_id', $brandon->id);
         $this->post('https://canadamb.ca/account/logout')->assertRedirect();

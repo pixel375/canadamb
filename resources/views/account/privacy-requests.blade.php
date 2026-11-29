@@ -1,7 +1,7 @@
 <x-layouts.site title="Privacy requests">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>Privacy requests</h1><p>Submit or withdraw a private request for account deletion or a more complete data review.</p></div></div>
-        <section class="panel form-stack"><h2>New privacy request</h2><p>This records your request for review. It does not immediately delete or disable your account. Review must consider shared conversations, business ownership and necessary retained records.</p>
+        <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>Privacy requests</h1></div></div>
+        <section class="panel form-stack"><h2>New privacy request</h2><p>Requests are reviewed privately. Submitting a request does not delete or disable your account.</p>
             <a class="text-link" href="/account/data-export">Download your available data first</a>
             <form class="form-stack" method="post" action="/account/privacy-requests">@csrf
                 <label>Request type<select name="kind"><option value="deletion">Account deletion</option><option value="data-review">More complete access to my data</option></select></label>
@@ -12,7 +12,7 @@
         </section>
         <section class="panel form-stack"><h2>Request history</h2><p>{{ $openCount }} open {{ \Illuminate\Support\Str::plural('request', $openCount) }} across your account.</p>
             <form method="get" action="/account/privacy-requests" class="form-stack">
-                <div class="form-grid"><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending', 'in-review', 'withdrawn'] as $state)<option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ ucfirst(str_replace('-', ' ', $state)) }}</option>@endforeach</select></label>
+                <div class="form-grid"><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending', 'in-review', 'withdrawn', 'responded'] as $state)<option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ ucfirst(str_replace('-', ' ', $state)) }}</option>@endforeach</select></label>
                 <label>Request type<select name="kind"><option value="">All types</option><option value="deletion" @selected(($filters['kind'] ?? '') === 'deletion')>Account deletion</option><option value="data-review" @selected(($filters['kind'] ?? '') === 'data-review')>Data review</option></select></label></div>
                 <div class="inline-actions"><button class="button button-primary">Filter history</button><a class="button button-outline" href="/account/privacy-requests">Reset filters</a></div>
             </form>
