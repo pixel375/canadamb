@@ -40,6 +40,16 @@ final class Identity
         return $attempt && $attempt['expires'] >= now()->timestamp ? NetworkUrl::to(NetworkUrl::main(), $attempt['path']) : null;
     }
 
+    public static function displayNameRules(): array
+    {
+        return ['required', 'string', 'max:80', function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_string($value) && (preg_match('/[\p{Cc}\p{Zl}\p{Zp}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $value) !== 0
+                || preg_match('/[\p{L}\p{N}]/u', $value) !== 1)) {
+                $fail('Enter a display name with at least one letter or number, without hidden control characters.');
+            }
+        }];
+    }
+
     public static function passwordRules(): array
     {
         return ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers(),

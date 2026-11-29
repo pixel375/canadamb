@@ -25,7 +25,7 @@ class CreateUser implements CreatesNewUsers
             $input['email'] = Str::lower(trim($input['email']));
         }
         $data = Validator::make($input, [
-            'name' => ['required', 'string', 'max:80'],
+            'name' => Identity::displayNameRules(),
             'email' => ['required', 'string', 'email', 'max:254'],
             'password' => Identity::passwordRules(),
         ])->validate();

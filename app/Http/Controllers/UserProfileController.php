@@ -115,7 +115,7 @@ class UserProfileController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:80'], 'version' => 'required|string|size:64']);
+        $data = $request->validate(['name' => Identity::displayNameRules(), 'version' => 'required|string|size:64']);
         DB::transaction(function () use ($request, $data) {
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             if (! hash_equals($user->profileVersion(), $data['version'])) {

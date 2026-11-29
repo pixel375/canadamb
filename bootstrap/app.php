@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['weather_api_key']);
+        $exceptions->dontFlash(['weather_api_key', 'contact_confirmation']);
         $exceptions->render(function (AuthenticationException $error, Request $request) {
             if ($request->routeIs('passport.authorizations.authorize') && ! $request->expectsJson()
                 && ($ticket = Identity::rememberCentralAuthorization($request))) {

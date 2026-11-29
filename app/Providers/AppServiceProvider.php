@@ -125,6 +125,6 @@ class AppServiceProvider extends ServiceProvider
                 'id' => $user->id, 'hash' => sha1($user->getEmailForVerification()),
             ]);
         });
-        ResetNotification::createUrlUsing(fn (User $user, string $token) => rtrim(config('app.url'), '/').'/reset-password/'.$token.'?'.http_build_query(['email' => $user->email]));
+        ResetNotification::createUrlUsing(fn (User $user, string $token) => NetworkUrl::to(NetworkUrl::main(), '/reset-password/'.rawurlencode($token).'?'.http_build_query(['email' => $user->email], '', '&', PHP_QUERY_RFC3986)));
     }
 }

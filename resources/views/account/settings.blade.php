@@ -5,7 +5,7 @@
             @csrf
             <input type="hidden" name="version" value="{{ old('version', $member->profileVersion()) }}">
             <h2>Public display name</h2>
-            <label>Name<input name="name" value="{{ old('name', $member->name) }}" maxlength="80" minlength="2" autocomplete="name" required></label>
+            <label>Name<input name="name" value="{{ old('name', $member->name) }}" maxlength="80" autocomplete="name" required></label>
             
             @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
@@ -33,6 +33,10 @@
             <h2>Account and privacy</h2>
             <div><strong>Email verification</strong><p>{{ $member->hasVerifiedEmail() ? 'Verified' : 'Not verified' }}</p>@unless($member->hasVerifiedEmail())<a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/email/verify') }}">Complete email verification</a>@endunless</div>
             <div><strong>Email address</strong><p>{{ $member->email }} (visible only to you)</p></div>
+            @if(\App\Support\SignupLocations::enabled())
+                @php($signupCommunity = \App\Support\SignupLocations::publicName($member->id))
+                <div><strong>Signup community</strong><p>{{ $signupCommunity ?? 'Not recorded' }}</p>@if($signupCommunity)<a class="text-link" href="{{ \App\Support\PrivacyRequests::enabled() ? '/account/privacy-requests' : '/contact?topic=privacy' }}">Request a privacy review</a>@endif</div>
+            @endif
             
             <a class="text-link" href="/account/profile">View my public profile</a>
             <a class="text-link" href="/account/notifications">Notifications and preferences</a>

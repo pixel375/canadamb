@@ -61,6 +61,14 @@ class IdentityTest extends TestCase
         $this->assertSame(2, $user->fresh()->session_version);
     }
 
+    public function test_display_names_use_consistent_validation_in_signup_and_settings(): void
+    {
+        $member = User::factory()->create();
+        $this->actingAs($member)->post('https://canadamb.ca/account/settings', ['name' => "A\u{202E}B", 'version' => $member->profileVersion()])->assertSessionHasErrors('name');
+        $this->post('https://canadamb.ca/account/settings', ['name' => '李', 'version' => $member->profileVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('李', $member->fresh()->name);
+    }
+
     public function test_local_login_starts_pkce_at_central_host_and_rejects_a_forged_state(): void
     {
         Identity::provision(Site::with('domain')->where('code', 'brandon')->sole());
