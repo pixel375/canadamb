@@ -34,8 +34,9 @@ class SellerInventoryFiltersTest extends TestCase
         }
 
         $url = 'https://canadamb.ca/users/'.$seller->id;
+        $this->get($url)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
         $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good&max_price=0')
-            ->assertOk()->assertSee('Elkhorn free table')->assertDontSee('Brandon free table')
+            ->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Elkhorn free table')->assertDontSee('Brandon free table')
             ->assertDontSee('Elkhorn priced table')->assertDontSee('Elkhorn worn table')
             ->assertDontSee('Hidden pending table')->assertDontSee('Hidden expired table')
             ->assertSee('4 active listings across Manitoba')

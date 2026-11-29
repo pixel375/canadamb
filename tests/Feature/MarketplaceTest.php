@@ -194,9 +194,10 @@ class MarketplaceTest extends TestCase
             $items->push($item);
         }
         $base = self::MAIN.'/account/listings';
-        $this->actingAs($seller)->get($base.'?location='.$city->id.'&category=furniture&sort=price-high')->assertOk()
-            ->assertSee('2 listings found')->assertSeeInOrder(['Later desk', 'Soon desk'])->assertDontSee('Other private desk')->assertDontSee('Ended computer');
-        $filtered = $this->get($base.'?expiry=soon&extra=discard')->assertOk()->assertSee('1 listing found')->assertSee('Soon desk')->assertDontSee('Later desk');
+        $this->actingAs($seller)->get($base)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
+        $this->get($base.'?location='.$city->id.'&category=furniture&sort=price-high')->assertOk()
+            ->assertSee('class="more-filters" data-expanded="false"', false)->assertSee('2 listings found')->assertSeeInOrder(['Later desk', 'Soon desk'])->assertDontSee('Other private desk')->assertDontSee('Ended computer');
+        $filtered = $this->get($base.'?expiry=soon&extra=discard')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('1 listing found')->assertSee('Soon desk')->assertDontSee('Later desk');
         $this->assertStringContainsString('expiry=soon', $filtered->viewData('items')->url(2));
         $this->assertStringNotContainsString('extra=', $filtered->viewData('items')->url(2));
         $this->get($base.'?expiry=ended&category=computers')->assertOk()->assertSee('Ended computer')->assertDontSee('Soon desk');

@@ -5,7 +5,7 @@
     @php($canRenew = $items->contains(fn ($item) => $item->allowsSellerStatus('pending')))
     <div class="container page-shell">
         <div class="page-intro">
-            <div><a class="text-link" href="/account/profile">My account</a><h1>My listings</h1><p>Manage your Marketplace posts, publication status and renewals.</p></div>
+            <div><a class="text-link" href="/account/profile">My account</a><h1>My listings</h1></div>
             <div class="inline-actions"><a class="button button-outline" href="/account/saved">Saved listings</a><a class="button button-primary" href="/marketplace/new{{ $returnQuery }}"><x-icon name="plus" size="18"/> Post a listing</a></div>
         </div>
         <nav class="seller-status-grid" aria-label="Filter listings by status">
@@ -23,9 +23,11 @@
                 <label>Search my listings<input id="seller-listing-q" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search your listings"></label>
                 @if($places->isNotEmpty())<label>Community<select name="location"><option value="">All my communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>@endif
                 <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $key => $name)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $name }}</option>@endforeach</select></label>
-                <label>Publication period<select name="expiry"><option value="">Any publication period</option><option value="soon" @selected(($filters['expiry'] ?? '') === 'soon')>Expires within 7 days</option><option value="ended" @selected(($filters['expiry'] ?? '') === 'ended')>Publication ended</option></select></label>
-                <label>Listing reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
                 <label>Sort by<select name="sort">@foreach(['newest' => 'Newest first', 'oldest' => 'Oldest first', 'price-low' => 'Lowest price', 'price-high' => 'Highest price', 'expiry' => 'Earliest expiry'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
+                <x-more-filters :filters="$filters" :fields="['expiry', 'reference']">
+                    <label>Publication period<select name="expiry"><option value="">Any publication period</option><option value="soon" @selected(($filters['expiry'] ?? '') === 'soon')>Expires within 7 days</option><option value="ended" @selected(($filters['expiry'] ?? '') === 'ended')>Publication ended</option></select></label>
+                <label>Listing reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
+                </x-more-filters>
             </div>
             <div class="inline-actions"><button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="/account/listings">Clear filters</a></div>
         </form>
