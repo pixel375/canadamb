@@ -84,7 +84,7 @@ class MoveToManitobaTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $base = 'https://canadamb.ca/move-to-manitoba';
         $this->get($base.'?q=Deutschland')->assertOk()->assertSee('href="/move-to-manitoba/countries/germany"', false)->assertDontSee('href="/move-to-manitoba/countries/india"', false);
-        $this->get($base.'?q=0')->assertOk()->assertSee('No matching pilot country');
+        $this->get($base.'?q=0')->assertOk()->assertSee('No matching pilot country')->assertSee('browse the official worldwide country and territory directory');
         $this->get($base.'?q%5B%5D=bad')->assertStatus(400);
         $this->get($base.'/countries/united-states')->assertOk()->assertSee('Government of Canada offices in United States')
             ->assertSee('police-certificates/how/united-states.html', false);

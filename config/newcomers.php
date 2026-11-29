@@ -31,6 +31,7 @@ return [
         'contact' => ['title' => 'Contact IRCC about immigration', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc.html'],
         'office' => ['title' => 'Find the responsible visa office', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/offices/international-visa-offices.html'],
         'vac' => ['title' => 'Find a visa application centre', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/offices/find-visa-application-centre.html'],
+        'worldwide' => ['title' => 'Government of Canada information by country and territory', 'authority' => 'Global Affairs Canada', 'url' => 'https://www.international.gc.ca/world-monde/country-pays/index.aspx?lang=eng'],
         'missions' => ['title' => 'Embassies and consulates by destination', 'authority' => 'Global Affairs Canada', 'url' => 'https://travel.gc.ca/assistance/embassies-consulates'],
         'police' => ['title' => 'Country-specific police certificate instructions', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how.html'],
         'documents' => ['title' => 'Supporting documents and application guidance', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/common-supporting-documents.html'],
@@ -68,7 +69,7 @@ return [
         'work-and-study' => ['title' => 'Work and study in Canada', 'summary' => 'Explore official temporary residence and permit resources.', 'sources' => ['programs', 'documents', 'processing']],
     ],
     'sections' => [
-        'contacts' => ['title' => 'Official contacts', 'summary' => 'Use IRCC for immigration questions, its visa-office directory for processing jurisdiction and the consular directory for Canadian consular services abroad. Confirm services and appointments before visiting.', 'sources' => ['contact', 'office', 'vac', 'missions', 'representative', 'fraud']],
+        'contacts' => ['title' => 'Official contacts', 'summary' => 'Use IRCC for immigration questions, its visa-office directory for processing jurisdiction and the consular directory for Canadian consular services abroad. Confirm services and appointments before visiting.', 'sources' => ['contact', 'office', 'vac', 'missions', 'worldwide', 'representative', 'fraud']],
         'prepare' => ['title' => 'Prepare for your move', 'summary' => 'Read the guide and document checklist for your application category. Follow instructions from the responsible authority and check travel authorization before making travel plans.', 'sources' => ['documents', 'police', 'biometrics', 'processing', 'pre-arrival']],
         'settle' => ['title' => 'Settle in Manitoba', 'summary' => 'Explore arrival resources, housing, employment, education and community support. Eligibility for settlement services can depend on your status.', 'sources' => ['pre-arrival', 'post-arrival']],
     ],
