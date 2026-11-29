@@ -68,7 +68,10 @@ class AccountRestrictionsTest extends TestCase
         $this->actingAs($admin)->post($url, array_replace($data, ['status' => 'active', 'reason' => 'review', 'version' => $version]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(2, $member->fresh()->session_version);
         $this->assertFalse(Password::broker()->tokenExists($member->fresh(), $token));
+        // Earlier negative cases intentionally consume the real six-per-minute limit.
+        $this->travel(61)->seconds();
         $this->post($url, array_replace($data, ['status' => 'banned', 'version' => $version]))->assertSessionHasErrors('version');
+        $this->travelBack();
         $this->post('https://canadamb.ca/account/logout')->assertRedirect();
         $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertAuthenticatedAs($member->fresh());

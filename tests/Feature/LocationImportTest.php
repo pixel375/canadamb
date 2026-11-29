@@ -13,6 +13,24 @@ class LocationImportTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_conflicting_identifiers_and_slug_collisions_do_not_change_locations(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $header = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n";
+        try {
+            file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\nTST01,Second place,Locality,50.2,-99.2,Manitoba\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            $existing = Location::create(['name' => 'Different place', 'slug' => 'first-place-tst01', 'type' => 'locality', 'province' => 'MB', 'selectable' => true]);
+            file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
+            $this->assertSame('Different place', $existing->fresh()->name);
+            $this->assertNull($existing->fresh()->source_key);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_import_is_explicit_and_keeps_the_existing_brandon_id(): void
     {
         $brandon = Location::where('slug', 'brandon')->sole();

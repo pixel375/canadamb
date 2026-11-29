@@ -64,7 +64,13 @@ class ImportManitobaPlaces extends Command
 
             return self::SUCCESS;
         }
-        DB::transaction(fn () => $this->persist($rows));
+        try {
+            DB::transaction(fn () => $this->persist($rows));
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info('Imported selected places and preserved existing starter location IDs.');
 
         return self::SUCCESS;
@@ -77,7 +83,7 @@ class ImportManitobaPlaces extends Command
             $header[0] = Str::replaceStart("\xEF\xBB\xBF", '', $header[0]);
         }
         $required = ['CGNDB ID', 'Geographical Name', 'Generic Term', 'Latitude', 'Longitude', 'Province - Territory'];
-        if (! $header || array_diff($required, $header)) {
+        if (! $header || count(array_unique($header)) !== count($header) || array_diff($required, $header)) {
             throw new RuntimeException('The CSV does not have the expected CGNDB columns.');
         }
         $places = [];
@@ -102,7 +108,11 @@ class ImportManitobaPlaces extends Command
                 || $latitude < 48.9 || $latitude > 60.1 || $longitude < -102.1 || $longitude > -88.8) {
                 throw new RuntimeException('A Manitoba row had an invalid identifier, name or coordinate.');
             }
-            $places[$key] = ['name' => $name, 'type' => $type, 'latitude' => $latitude, 'longitude' => $longitude];
+            $record = ['name' => $name, 'type' => $type, 'latitude' => $latitude, 'longitude' => $longitude];
+            if (isset($places[$key]) && $places[$key] !== $record) {
+                throw new RuntimeException('Conflicting eligible rows share a CGNDB identifier.');
+            }
+            $places[$key] = $record;
         }
 
         return $places;
@@ -124,10 +134,16 @@ class ImportManitobaPlaces extends Command
                 'source_id' => $source->id, 'source_key' => $key, 'parent_id' => $province->id,
                 'province' => 'MB', 'selectable' => true, 'created_at' => now(), 'updated_at' => now(),
             ];
-            if (isset(self::STARTERS[$key])) {
-                Location::where('slug', $record['slug'])->whereNull('source_key')->update([
-                    'source_id' => $source->id, 'source_key' => $key,
-                ]);
+            // MariaDB upsert also matches other unique indexes, including slug.
+            // Never allow a collision to update a different canonical location.
+            $existing = Location::where('slug', $record['slug'])->lockForUpdate()->first();
+            $sourced = Location::where('source_id', $source->id)->where('source_key', $key)->lockForUpdate()->first();
+            if ($existing && (! $sourced || ! $existing->is($sourced))) {
+                if (! isset(self::STARTERS[$key]) || $existing->source_key !== null || $existing->province !== 'MB'
+                    || strcasecmp($existing->name, $record['name']) !== 0 || $sourced) {
+                    throw new RuntimeException('A location slug conflicts with a different source record. Review the import before applying.');
+                }
+                $existing->update(['source_id' => $source->id, 'source_key' => $key]);
             }
             $records[] = $record;
         }

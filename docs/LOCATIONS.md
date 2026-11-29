@@ -10,3 +10,12 @@ To expand selectable geography, download the Manitoba English CSV from the Canad
 Source keys and imported coordinates are attributed to the Canadian Geographical Names Database under the Open Government Licence – Canada. The importer preserves seeded location IDs when matching known CGNDB identifiers. Coordinates identify named places. Boundary data, municipality relationships below province level and physical-address verification require separate reviewed data. Coverage of all valid Manitoba locations remains to be verified.
 
 [Download geographical names data](https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-canada/download-geographical-names-data) · [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada)
+
+## B10 source inventory (reviewed 2026-11-29)
+
+- [NRCan Manitoba official English CSV archive](https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip): official names, refreshed weekly; Open Government Licence – Canada. Download and inspect extracted CSV privately before applying. NRCan warns that some official records retain offensive historical terminology; review names and aliases before public inclusion.
+- [Manitoba municipal boundaries](https://open.canada.ca/data/en/dataset/ca91c981-d6ed-edbc-1a03-00808f3d46a7): authoritative polygon and municipality identifier source; use reviewed spatial containment and resolve boundary overlaps/ambiguities, not nearest-centroid guesses.
+- [Manitoba Northern Affairs community profiles](https://www.gov.mb.ca/mr/northern/community_profiles.html): cross-check named northern communities and service areas.
+- [Indigenous Services Canada First Nation Profiles](https://services.sac-isc.gc.ca/fnp/main/Index.aspx?lang=eng): check community identity and reserve relationships; distinguish Nation/governance, reserve and inhabited place. This source is not a complete Indigenous community inventory.
+
+Import validation rejects conflicting source identifiers, duplicate headers and unique-slug collisions before they can overwrite unrelated canonical records (including MariaDB's alternate unique-key upsert behavior). Existing IDs, user content, names and slugs are not renamed or merged automatically. Coordinate rectangles are plausibility checks, not boundary verification. Real snapshot coverage and address/municipality crosswalk review are still outstanding; no production import or unverified parent relationships.
