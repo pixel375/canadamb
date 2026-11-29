@@ -61,7 +61,10 @@ class CommercialRecordsTest extends TestCase
         $this->assertDatabaseHas('advertising_campaigns', ['id' => $campaign->id, 'title' => 'Pending revised', 'weeks' => 3, 'status' => 'pending']);
         $this->put($path, $updated)->assertSessionHasErrors('version');
         $this->get('https://brandonmb.ca/')->assertDontSee('Pending revised');
-        $this->actingAs($admin)->post('https://canadamb.ca/admin/advertising/'.$campaign->id, ['decision' => 'approved', 'note' => 'Independently reviewed.'])->assertRedirect();
+        $review = 'https://canadamb.ca/admin/advertising/'.$campaign->id;
+        $this->actingAs($admin)->post($review, ['decision' => 'approved', 'note' => 'Independently reviewed.'])->assertSessionHasErrors('version');
+        $this->post($review, ['version' => $version])->assertConflict();
+        $this->post($review, ['decision' => 'approved', 'note' => 'Independently reviewed.', 'version' => $campaign->fresh()->reviewVersion()])->assertRedirect();
         $this->actingAs($owner)->get($path.'/edit')->assertNotFound();
         $this->put($path, array_replace($updated, ['version' => $campaign->fresh()->reviewVersion()]))->assertConflict();
         $this->assertDatabaseCount('commercial_payment_attempts', 0);
@@ -104,7 +107,11 @@ class CommercialRecordsTest extends TestCase
         $this->post($review, ['decision' => 'approved', 'note' => 'Verified request.'])->assertForbidden();
         $this->actingAs($admin)->get('https://canadamb.ca/admin/advertising?placement=home-banner')->assertOk()->assertSee($campaign->reviewVersion());
         $this->post($review, ['decision' => 'approved', 'note' => 'Verified request.', 'version' => str_repeat('0', 64)])->assertConflict();
-        $this->post($review, ['decision' => 'approved', 'note' => 'Verified request.', 'version' => $campaign->reviewVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $decision = ['decision' => 'approved', 'note' => 'Verified request.', 'version' => $campaign->reviewVersion()];
+        $this->post($review, $decision + ['return_filters' => ['placement' => 'invalid']])->assertSessionHasErrors('return_filters.placement');
+        $this->assertSame('pending', $campaign->fresh()->status);
+        $this->get('https://canadamb.ca/admin/advertising?placement=home-banner&status=pending')->assertOk()->assertSee('name="return_filters[status]" value="pending"', false);
+        $this->post($review, $decision + ['return_filters' => ['q' => '0', 'placement' => 'home-banner', 'redirect' => 'https://example.com']])->assertRedirect('/admin/advertising?q=0&placement=home-banner')->assertSessionHasNoErrors();
         $campaign->refresh();
         // Model a reviewed stored price for this isolated test. The adapter
         // must not accept caller-supplied payment amounts.
