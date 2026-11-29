@@ -18,8 +18,10 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-      - name: Validate repository inventory
-        run: python3 tools/check-newcomer-sources.py --inventory-only
+      - name: Validate repository inventory and offline monitor tests
+        run: |
+          python3 tests/Tools/test_newcomer_sources.py
+          python3 tools/check-newcomer-sources.py --inventory-only
       - name: Check bounded daily source batch
         run: python3 tools/check-newcomer-sources.py
       - name: Preserve review report

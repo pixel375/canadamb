@@ -2,7 +2,9 @@
 """Bounded, read-only official source reachability report; not a content review."""
 import argparse
 import datetime as dt
+import hashlib
 import json
+import re
 import subprocess
 import urllib.error
 import urllib.parse
@@ -16,6 +18,8 @@ HOSTS = {
 }
 BUCKETS = 7
 MAX_REQUESTS = 24
+MAX_BODY_BYTES = 512 * 1024
+BASELINE = Path('docs/newcomer-source-fingerprints.json')
 
 
 def allowed(url):
@@ -54,15 +58,52 @@ def inventory():
     return sorted(entries.items())
 
 
-def check(url, refs):
+def load_baseline(path=BASELINE):
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or any(
+        not isinstance(url, str) or not allowed(url)
+        or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        for url, digest in data.items()
+    ):
+        raise ValueError("invalid reviewed source fingerprint baseline")
+    return data
+
+
+def fingerprint(response):
+    # Never save a page body or hash a truncated document as a complete page.
+    # Avoid accepting compressed representations as comparable HTML bytes.
+    if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+        return None
+    body = response.read(MAX_BODY_BYTES + 1)
+    if len(body) > MAX_BODY_BYTES:
+        return None
+    return hashlib.sha256(body).hexdigest()
+
+
+def check(url, refs, baseline):
     result = {"url": url, "references": refs, "status": "review_required"}
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), BoundedRedirect())
-        request = urllib.request.Request(url, headers={"User-Agent": "CanadaMB-source-review/1.0"})
+        request = urllib.request.Request(url, headers={"User-Agent": "CanadaMB-source-review/1.0", "Accept-Encoding": "identity"})
         with opener.open(request, timeout=8) as response:
             result.update(http_status=response.status, final_url=response.geturl())
-            result["status"] = ("reachable" if response.status == 200 and response.geturl() == url
-                                else "review_required")
+            if response.status == 200 and response.geturl() == url:
+                result["status"] = "reachable"
+                digest = fingerprint(response)
+                result["fingerprint_sha256"] = digest
+                expected = baseline.get(url)
+                if digest is None:
+                    result["comparison"] = "unavailable"
+                    result["status"] = "review_required"
+                elif expected is None:
+                    result["comparison"] = "no_reviewed_baseline"
+                elif digest == expected:
+                    result["comparison"] = "unchanged_bytes"
+                else:
+                    result["comparison"] = "changed_bytes"
+                    result["status"] = "review_required"
     except urllib.error.HTTPError as exc:
         result["http_status"] = exc.code
         result["error"] = "HTTP error; manual review needed"
@@ -78,6 +119,7 @@ def main():
     parser.add_argument("--inventory-only", action="store_true")
     args = parser.parse_args()
     entries = inventory()
+    baseline = load_baseline()
     bucket = args.bucket if args.bucket is not None else dt.datetime.now(dt.timezone.utc).date().toordinal() % BUCKETS
     selected = entries[bucket::BUCKETS]
     if len(selected) > MAX_REQUESTS:
@@ -85,11 +127,12 @@ def main():
     if args.inventory_only:
         print(f"Validated {len(entries)} unique official URLs; {len(selected)} in bucket {bucket}.")
         return
-    results = [check(url, refs) for url, refs in selected]
+    results = [check(url, refs, baseline) for url, refs in selected]
     report = {
         "checked_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "bucket": bucket, "buckets": BUCKETS, "inventory_size": len(entries),
-        "meaning": "Reachability only; not verification of legal facts, page content, or review dates.",
+        "meaning": "Reachability and optional reviewed byte-fingerprint comparison only; not verification of legal facts, semantic content, or review dates.",
+        "reviewed_baselines": sum(url in baseline for url, _ in entries),
         "results": results,
     }
     Path(args.output).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -97,7 +140,7 @@ def main():
           f"{sum(row['status'] != 'reachable' for row in results)}.")
     for row in results:
         if row["status"] != "reachable":
-            print("Review:", ", ".join(row["references"]), row.get("http_status", row.get("error", "redirect")))
+            print("Review:", ", ".join(row["references"]), row.get("comparison", row.get("error", "redirect or HTTP error")), row.get("http_status", ""))
 
 
 if __name__ == "__main__":

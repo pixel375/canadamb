@@ -50,6 +50,10 @@ jobs:
             if [ "$result" -ne 100 ] || [ "$attempt" -eq 3 ]; then exit "$result"; fi
             sleep $((attempt * 5))
           done
+      - name: Verify newcomer source monitor without network access
+        run: |
+          python3 tests/Tools/test_newcomer_sources.py
+          python3 tools/check-newcomer-sources.py --inventory-only
       - run: vendor/bin/pint --test
       - run: vendor/bin/phpunit
       - run: vendor/bin/phpunit
