@@ -174,3 +174,7 @@ Added official IRCC reference pages located on 2026-11-29: Find IRCC application
 ### Discovery and metadata QA
 
 Exact recognized geographic codes take precedence over name substring matches (e.g. IN does not match China). Name search is accent-insensitive. Country, pathway, resource, checklist and worldwide-directory pages have their own descriptive metadata, while canonical and private noindex behavior remain unchanged. French directory is included in both-host no-JS browser coverage. No search indexing authorized.
+
+### Owner scope update — 2026-11-29
+
+Workstream O is on standby; see [deferred roadmap](deferred-newcomer-roadmap.md). Prior descriptions of the general French-language directory are historical: it was removed, along with its five registry entries and route. Source monitoring is manual-only while paused. No further newcomer expansion or translation work until explicitly resumed. Keep the existing protected preview and regression tests, with all previous source claims subject to fresh independent review. Manitoba-specific core platform work takes priority.

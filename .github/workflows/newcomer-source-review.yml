@@ -1,7 +1,6 @@
 name: Newcomer official source reachability
 on:
-  schedule:
-    - cron: '37 11 * * *'
+  # Standby by owner direction; manual checks remain available for future research.
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +21,7 @@ jobs:
         run: |
           python3 tests/Tools/test_newcomer_sources.py
           python3 tools/check-newcomer-sources.py --inventory-only
-      - name: Check bounded daily source batch
+      - name: Check bounded source batch
         run: python3 tools/check-newcomer-sources.py
       - name: Preserve review report
         if: always()

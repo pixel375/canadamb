@@ -28,7 +28,13 @@ const fs = require('node:fs');
                         });
                         check(hit.reachable, label + ' obstructed at ' + width + ' on ' + host + ': ' + JSON.stringify(hit));
                         check(await target.isVisible() && await target.isEnabled(), label + ' is not actionable');
-                        await page.mouse.click(hit.x, hit.y);
+                        const navigates = await target.evaluate(el => el.matches('a[href]') ||
+                            (el.form && (el.type === 'submit' || el.type === 'image')));
+                        if (navigates) {
+                            await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.mouse.click(hit.x, hit.y)]);
+                        } else {
+                            await page.mouse.click(hit.x, hit.y);
+                        }
                     };
                     const assertLayout = async (label) => {
                         const layout = await page.evaluate(() => ({
@@ -87,10 +93,6 @@ const fs = require('node:fs');
                     await tap(page.locator('[data-country-code="TH"] a'), 'Worldwide directory result');
                     check(await page.getByText('No country-specific guide has been reviewed', { exact: false }).isVisible(), 'Unresearched country warning missing');
                     await assertLayout('Worldwide directory fallback');
-                    await tap(page.getByRole('link', { name: /Official resources by language/ }), 'Language resource directory');
-                    check(await page.getByRole('heading', { name: 'Official resources by language' }).isVisible(), 'Language directory missing');
-                    check(await page.locator('section[lang="fr"] a[hreflang="fr"]').count() === 5, 'French source-language links missing');
-                    await assertLayout('Language resource directory');
                     await page.goto(host + '/move-to-manitoba/prepare');
                     await tap(page.getByRole('link', { name: 'Open planning checklist' }), 'Preparation checklist');
                     await assertLayout('Preparation checklist');
