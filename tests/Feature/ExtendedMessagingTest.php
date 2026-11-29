@@ -28,6 +28,32 @@ class ExtendedMessagingTest extends TestCase
         });
     }
 
+    public function test_inquiry_retains_explicit_browsing_scope_without_relaxing_local_visibility(): void
+    {
+        config(['network.extended_messaging' => true]);
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $business = Business::create(['slug' => 'scope-inquiry', 'name' => 'Scoped Inquiry', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Inquiry Road']);
+        $base = 'https://canadamb.ca';
+        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg');
+        $this->get($base.'/businesses/'.$business->slug.'?browse=')->assertOk()
+            ->assertSee('action="/businesses/'.$business->id.'/message?browse="', false);
+        $this->post($base.'/businesses/'.$business->id.'/message?browse=', ['body' => 'Scope question'])->assertRedirect();
+        $thread = Conversation::sole();
+        $path = '/account/messages/'.$thread->id;
+        $this->get($base.$path.'?browse=')->assertOk()
+            ->assertSee('href="/businesses/'.$business->slug.'?browse="', false)
+            ->assertSee('href="/marketplace?location="', false);
+        $this->post($base.$path.'?browse=', ['body' => 'Scope reply'])->assertRedirect($path.'?browse=');
+        $this->get($base.'/community')->assertRedirect('/community?location=winnipeg');
+        $this->get('https://brandonmb.ca'.$path.'?browse=winnipeg')->assertOk()
+            ->assertSee('href="/businesses/'.$business->slug.'"', false)
+            ->assertDontSee('href="/marketplace?location=winnipeg"', false);
+        $this->actingAs(User::factory()->create())->get($base.$path.'?browse=')->assertNotFound();
+    }
+
     public function test_inquiries_archive_privately_and_preserve_participant_boundaries(): void
     {
         $owner = User::factory()->create();

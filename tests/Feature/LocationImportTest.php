@@ -21,7 +21,7 @@ class LocationImportTest extends TestCase
             file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\nTST01,Second place,Locality,50.2,-99.2,Manitoba\n");
             $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
-            $existing = Location::create(['name' => 'Different place', 'slug' => 'first-place-tst01', 'type' => 'locality', 'province' => 'MB', 'selectable' => true]);
+            $existing = Location::create(['name' => 'Different place', 'slug' => 'first-place-tst01', 'type' => 'locality', 'province' => 'MB', 'selectable' => true, 'source_id' => Location::where('slug', 'manitoba')->sole()->source_id]);
             file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\n");
             $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
             $this->assertSame('Different place', $existing->fresh()->name);
