@@ -101,9 +101,6 @@
             </div>
             @if($hero)<a class="hero-credit" href="/photo-credits">{{ $hero === 'brandon' ? 'Brandon from North Hill' : 'Canola fields in Manitoba' }}</a>@endif
         </section>
-        @if(config('network.prelaunch') && !($preview ?? false))
-            <section class="panel homepage-section" aria-labelledby="move-home-title"><div class="section-heading"><div><p class="section-label">Newcomer resources</p><h2 id="move-home-title">Move to Manitoba</h2><p>Explore official immigration resources, country directories and settlement support.</p></div><a class="button button-outline" href="/move-to-manitoba">Explore newcomer resources</a></div></section>
-        @endif
         <aside class="home-explore-panel" aria-labelledby="home-explore-title">
             <div class="home-explore-heading">
                 <p class="section-label">Your local hub</p>
@@ -157,6 +154,13 @@
                     <a href="/communities" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="map" size="23"/></span>
                         <span><strong>Communities</strong><small>Explore cities and towns</small></span>
+                        <x-icon name="arrow" size="17"/>
+                    </a>
+                @endif
+                @if(config('network.prelaunch') && !($preview ?? false))
+                    <a href="/move-to-manitoba" class="home-explore-link">
+                        <span class="home-explore-icon"><x-icon name="globe" size="23"/></span>
+                        <span><strong>Move to Manitoba</strong><small>Immigration and newcomer resources</small></span>
                         <x-icon name="arrow" size="17"/>
                     </a>
                 @endif

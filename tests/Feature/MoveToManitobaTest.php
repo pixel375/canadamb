@@ -17,7 +17,9 @@ class MoveToManitobaTest extends TestCase
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.11'])->get('https://'.$host.'/move-to-manitoba')->assertForbidden();
             $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
-            $this->get('https://'.$host.'/')->assertOk()->assertSee('href="/move-to-manitoba"', false);
+            $this->get('https://'.$host.'/')->assertOk()
+                ->assertSee('href="/move-to-manitoba" class="home-explore-link"', false)
+                ->assertSee('Immigration and newcomer resources')->assertDontSee('id="move-home-title"', false);
             $this->get('https://'.$host.'/move-to-manitoba')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertSee('Move to Manitoba')->assertSee('href="/move-to-manitoba/countries/india"', false);
             $this->get('https://'.$host.'/move-to-manitoba/countries/india')->assertOk()->assertSee('Moving from India')
