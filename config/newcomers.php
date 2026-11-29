@@ -78,6 +78,12 @@ return [
         'rural-franco' => ['title' => 'Rural and Francophone immigration pathways', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/rural-franco-pilots.html'],
         'refugee-resettle' => ['title' => 'Refugee resettlement eligibility', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/resettle-refugee/eligibility.html'],
         'asylum' => ['title' => 'Claiming asylum in Canada', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/refugees/asylum.html'],
+        'mpnp-contact' => ['title' => 'Manitoba Provincial Nominee Program contact forms', 'authority' => 'Manitoba Immigration', 'url' => 'https://immigratemanitoba.com/contact/'],
+        'mpnp-contact-update' => ['title' => 'Changes to MPNP inquiry channels', 'authority' => 'Manitoba Immigration', 'url' => 'https://immigratemanitoba.com/2026/03/changes-on-how-to-contact-the-mpnp/'],
+        'foreign-missions' => ['title' => 'Foreign representatives accredited to Canada', 'authority' => 'Global Affairs Canada', 'url' => 'https://www.international.gc.ca/protocol-protocole/reps.aspx?lang=eng'],
+        'foreign-mission-search' => ['title' => 'Search diplomatic and consular representatives in Canada', 'authority' => 'Global Affairs Canada', 'url' => 'https://w05.international.gc.ca/Protocol-Protocole/Detail.aspx?lang=eng'],
+        'consultant-register' => ['title' => 'Public register of immigration consultants and international student immigration advisors', 'authority' => 'College of Immigration and Citizenship Consultants', 'url' => 'https://register.college-ic.ca/'],
+        'manitoba-lawyer-register' => ['title' => 'Manitoba lawyer lookup', 'authority' => 'Law Society of Manitoba', 'url' => 'https://lawsociety.mb.ca/for-the-public/finding-a-lawyer/lawyer-lookup/'],
     ],
     'pathways' => [
         'skilled-worker-overseas' => ['title' => 'Skilled Worker Overseas', 'summary' => 'Explore Manitoba’s overseas skilled worker pathway.', 'sources' => ['overseas', 'apply', 'nominee']],
@@ -94,7 +100,7 @@ return [
         'refugee-protection' => ['title' => 'Refugee protection and resettlement', 'summary' => 'Use official resources for refugee resettlement and asylum. These are distinct legal processes, not interchangeable with economic immigration; seek qualified help for individual circumstances.', 'sources' => ['refugee-resettle', 'asylum', 'representative', 'contact']],
     ],
     'sections' => [
-        'contacts' => ['title' => 'Official contacts', 'summary' => 'Use IRCC for immigration questions, its visa-office directory for processing jurisdiction and the consular directory for Canadian consular services abroad. Confirm services and appointments before visiting.', 'sources' => ['contact', 'office', 'vac', 'missions', 'worldwide', 'representative', 'fraud']],
+        'contacts' => ['title' => 'Official contacts', 'summary' => 'Use IRCC for immigration questions, its visa-office directory for processing jurisdiction and the consular directory for Canadian consular services abroad. Confirm services and appointments before visiting.', 'sources' => ['contact', 'office', 'vac', 'missions', 'worldwide', 'representative', 'fraud', 'mpnp-contact', 'mpnp-contact-update', 'foreign-missions', 'foreign-mission-search', 'consultant-register', 'manitoba-lawyer-register', 'settlement-finder', 'provincial-support']],
         'prepare' => ['title' => 'Prepare for your move', 'summary' => 'Read the guide and document checklist for your application category. Follow instructions from the responsible authority and check travel authorization before making travel plans.', 'sources' => ['documents', 'police', 'biometrics', 'processing', 'pre-arrival']],
         'settle' => ['title' => 'Settle in Manitoba', 'summary' => 'Explore arrival resources, housing, employment, education and community support. Eligibility for settlement services can depend on your status.', 'sources' => ['pre-arrival', 'post-arrival']],
     ],

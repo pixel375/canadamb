@@ -1,0 +1,10 @@
+<?php
+
+return [
+    ['title' => 'Federal immigration and application questions', 'summary' => 'IRCC handles federal immigration applications and permits. Use the current contact instructions for your case. Visa offices and contracted application centres have different functions; confirm instructions before travelling.', 'sources' => ['contact', 'office', 'vac']],
+    ['title' => 'Manitoba provincial nomination questions', 'summary' => 'Use the Manitoba Immigration contact page to choose the appropriate current provincial inquiry form. Federal application questions belong with IRCC. Submit file numbers only through the responsible official service, never in CanadaMB discussions.', 'sources' => ['mpnp-contact', 'mpnp-contact-update']],
+    ['title' => 'Canadian missions abroad', 'summary' => 'Find Canadian embassies, high commissions and consulates by destination. Check the services and jurisdiction of a particular mission; a mission is not necessarily a visa processing office.', 'sources' => ['missions', 'worldwide']],
+    ['title' => 'Foreign consular services in Canada', 'summary' => 'Use Global Affairs Canada’s directory to identify the foreign mission or consular office serving your area. Confirm jurisdiction, appointment rules and available services directly before visiting.', 'sources' => ['foreign-missions', 'foreign-mission-search']],
+    ['title' => 'Settlement support', 'summary' => 'Find organizations serving your area through federal and provincial directories. Confirm service eligibility, language availability and appointments with the provider.', 'sources' => ['settlement-finder', 'settlement-eligibility', 'provincial-support']],
+    ['title' => 'Verify immigration representatives', 'summary' => 'Check IRCC’s instructions on authorized representatives and the relevant regulator’s current register. Verify authorization and any restrictions for the work you need; a register listing alone does not guarantee an outcome or constitute a CanadaMB endorsement.', 'sources' => ['representative', 'consultant-register', 'manitoba-lawyer-register', 'fraud']],
+];

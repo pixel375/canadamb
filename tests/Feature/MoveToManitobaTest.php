@@ -286,6 +286,24 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/country-directory')->assertNotFound();
     }
 
+    public function test_contact_directory_separates_authorities_and_links_to_regulators(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->get('https://'.$host.'/move-to-manitoba/contacts')->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('Manitoba provincial nomination questions')->assertSee('Foreign consular services in Canada')
+                ->assertSee('Verify immigration representatives')->assertSee('https://register.college-ic.ca/', false)
+                ->assertSee('https://immigratemanitoba.com/contact/', false);
+        }
+        foreach (config('newcomer_contact_groups') as $group) {
+            foreach ($group['sources'] as $id) {
+                $this->assertArrayHasKey($id, config('newcomers.sources'));
+            }
+        }
+    }
+
     public function test_all_pathway_research_guides_have_ordered_steps_and_registered_sources(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

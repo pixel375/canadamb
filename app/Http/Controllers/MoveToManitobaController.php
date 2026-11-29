@@ -193,6 +193,7 @@ class MoveToManitobaController extends Controller
         return $this->page('newcomers.resources', '/move-to-manitoba/'.$section, [
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
             'localResources' => $section === 'settle' ? $this->localResources(request()) : [],
+            'contactGroups' => $section === 'contacts' ? $this->journey(config('newcomer_contact_groups')) : collect(),
             'checklistStage' => in_array($section, ['prepare', 'settle'], true) ? $section : null,
             'journey' => $this->journey(config('newcomers.journeys.'.$section, [])),
         ]);
