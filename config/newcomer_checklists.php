@@ -1,0 +1,48 @@
+<?php
+
+// Personal planning prompts only, not a legal or application checklist.
+return [
+    'prepare' => [
+        'title' => 'Before you move — planning checklist',
+        'groups' => [
+            ['title' => 'Research and application planning', 'items' => [
+                ['Compare current immigration programs and official eligibility instructions.', 'programs'],
+                ['Read the Manitoba program guidance if considering a provincial pathway.', 'mpnp'],
+                ['Identify the application-specific document checklist and any translation instructions.', 'documents'],
+                ['Check whether language testing or credential assessment applies to the selected program.', 'eca'],
+                ['Review the current fees and plan a budget, including possible third-party costs.', 'fees'],
+                ['Check whether settlement funds requirements apply to the selected program.', 'funds'],
+            ]],
+            ['title' => 'Documents and travel', 'items' => [
+                ['Review police certificate instructions for relevant countries, if required.', 'police'],
+                ['Check medical examination requirements applicable to your circumstances.', 'medical-temporary'],
+                ['Follow official biometrics instructions if requested.', 'biometrics'],
+                ['Check current processing times; avoid relying on a promised decision date.', 'processing'],
+                ['Confirm travel authorization and documents before booking non-refundable travel.', 'border'],
+                ['Research temporary accommodation, transportation, winter clothing and arrival support.', 'pre-arrival'],
+            ]],
+        ],
+    ],
+    'settle' => [
+        'title' => 'After you arrive — settlement checklist',
+        'groups' => [
+            ['title' => 'Arrival and first days', 'items' => [
+                ['Arrange safe accommodation, transportation and essential supplies.', 'post-arrival'],
+                ['Find a settlement organization serving your area and check eligibility for its services.', 'settlement-finder'],
+                ['Review Manitoba newcomer support options.', 'provincial-support'],
+            ]],
+            ['title' => 'Identification, health and housing', 'items' => [
+                ['Check SIN eligibility and apply using the official service if eligible.', 'sin'],
+                ['Check Manitoba health coverage eligibility and registration instructions.', 'health-registration'],
+                ['Read tenancy guidance before paying a deposit or signing an agreement.', 'tenancies'],
+                ['Check driver licensing and insurance requirements for your situation.', 'licence'],
+            ]],
+            ['title' => 'Work, education and finances', 'items' => [
+                ['Check work authorization and explore employment support.', 'work'],
+                ['Contact the local school division about enrolment and required documents, if applicable.', 'school'],
+                ['Review tax residency, filing and newcomer benefit information.', 'tax'],
+                ['Plan recurring expenses, banking and emergency savings for your household.', 'post-arrival'],
+            ]],
+        ],
+    ],
+];

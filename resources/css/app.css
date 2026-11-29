@@ -1992,3 +1992,22 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
     .newcomer-shell .inline-actions { align-items: stretch; flex-wrap: wrap; }
     .newcomer-shell .discussion-intro-actions { flex-wrap: wrap; }
 }
+
+/* Print the standalone newcomer planning sheet, not the surrounding portal. */
+.newcomer-checklist label { display: flex; align-items: flex-start; gap: 10px; font-size: .95rem; font-weight: 500; }
+.newcomer-checklist input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 3px; }
+.newcomer-checklist li { list-style: none; margin: 0 0 12px; }
+.newcomer-checklist ul { padding: 0; }
+.newcomer-checklist .checklist-reference { display: block; margin: 3px 0 0 28px; }
+.checklist-print-url { display: none; }
+@media print {
+    body:has(.newcomer-checklist) { padding: 0 !important; background: white !important; color: black !important; }
+    body:has(.newcomer-checklist) > :not(main), body:has(.newcomer-checklist) main > :not(.newcomer-checklist) { display: none !important; }
+    .newcomer-checklist { width: 100%; max-width: none; margin: 0; padding: 0; font-size: 10pt; }
+    .newcomer-checklist .panel { color: black; background: white; border: 0; box-shadow: none; padding: 0; margin: 12pt 0; }
+    .newcomer-checklist .checklist-screen-only { display: none !important; }
+    .newcomer-checklist h1, .newcomer-checklist h2 { color: black; break-after: avoid; }
+    .newcomer-checklist li { break-inside: avoid; }
+    .newcomer-checklist a, .newcomer-checklist p, .newcomer-checklist .field-note { color: black !important; }
+    .newcomer-checklist .checklist-print-url { display: block; font-size: 8pt; overflow-wrap: anywhere; }
+}

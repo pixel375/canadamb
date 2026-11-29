@@ -252,6 +252,31 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/country-directory')->assertNotFound();
     }
 
+    public function test_printable_newcomer_checklists_are_private_and_do_not_submit_personal_progress(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['prepare', 'settle'] as $stage) {
+                $base = 'https://'.$host.'/move-to-manitoba';
+                $this->get($base.'/'.$stage)->assertOk()->assertSee('href="/move-to-manitoba/checklists/'.$stage.'"', false);
+                $this->get($base.'/checklists/'.$stage)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->assertSee('type="checkbox"', false)->assertSee('This page does not submit or save your choices')
+                    ->assertSee('not an application checklist');
+                $this->post($base.'/checklists/'.$stage)->assertStatus(405);
+            }
+        }
+        foreach (config('newcomer_checklists') as $checklist) {
+            foreach ($checklist['groups'] as $group) {
+                foreach ($group['items'] as $item) {
+                    $this->assertArrayHasKey($item[1], config('newcomers.sources'));
+                }
+            }
+        }
+        config(['network.prelaunch' => false]);
+        $this->get('https://canadamb.ca/move-to-manitoba/checklists/prepare')->assertNotFound();
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

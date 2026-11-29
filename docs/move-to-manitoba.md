@@ -134,3 +134,7 @@ Network and super administrators can inspect /admin/newcomers on the provincial 
 ### Scheduled reachability report
 
 The `Newcomer official source reachability` workflow runs daily in GitHub Actions and can be dispatched manually. It reads versioned source and country mission/police URLs, deduplicates and sorts them, checks one of seven rotating batches with bounded HTTPS allowlisted redirects and eight-second request timeout, then saves a 14-day JSON report. It does not fetch via the production app, retain bodies, write data, publish or change review dates. Redirects/errors require manual source review; reachable only means HTTP 200 without a URL change. Content-change checks and editorial review queue ingestion remain separate TODOs.
+
+### Printable planning sheets
+
+Preparation and settlement resource pages link separate printable sheets. Native checkboxes are transient, not submitted or persisted; official reference URLs appear in print. Prompts are personal research and practical planning, not a legally complete application checklist, eligibility scoring or case-specific instructions. No personal records collected. Existing reviewed-directory references reused without renewing dates.

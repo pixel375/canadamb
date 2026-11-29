@@ -67,7 +67,20 @@ const fs = require('node:fs');
                     check(await page.getByRole('heading', { name: 'No matching newcomer discussions yet' }).isVisible(), 'Missing filtered empty state');
                     await assertLayout('Newcomer discussions');
                     await page.screenshot({ path: 'test-results/newcomers-' + (host.includes('brandon') ? 'brandon' : 'province') + '-' + width + '.png', fullPage: true, animations: 'disabled' });
-                    console.log('PASS: private newcomer navigation, filters and no-JS layout: ' + host + ' ' + width);
+                    await page.goto(host + '/move-to-manitoba/prepare');
+                    await tap(page.getByRole('link', { name: 'Open planning checklist' }), 'Preparation checklist');
+                    await assertLayout('Preparation checklist');
+                    const boxes = page.locator('.newcomer-checklist input[type="checkbox"]');
+                    check(await boxes.count() >= 10, 'Planning checklist missing tasks');
+                    await tap(boxes.first(), 'Planning checkbox');
+                    check(await boxes.first().isChecked(), 'Native planning checkbox did not toggle');
+                    await page.emulateMedia({ media: 'print' });
+                    check(!await page.locator('.site-header').isVisible() && !await page.locator('.site-footer').isVisible(), 'Print layout includes portal chrome');
+                    check(await page.locator('.checklist-print-url').first().isVisible(), 'Printed checklist missing official URL');
+                    await page.emulateMedia({ media: 'screen' });
+                    await page.goto(host + '/move-to-manitoba/checklists/settle');
+                    await assertLayout('Settlement checklist');
+                    console.log('PASS: private newcomer navigation, filters, checklists and no-JS layout: ' + host + ' ' + width);
                 } finally {
                     await context.close();
                 }

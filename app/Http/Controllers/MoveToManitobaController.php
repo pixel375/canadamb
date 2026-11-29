@@ -122,6 +122,21 @@ class MoveToManitobaController extends Controller
         ]);
     }
 
+    public function checklist(string $stage)
+    {
+        $this->ensurePreview();
+        $record = config('newcomer_checklists')[$stage] ?? null;
+        abort_unless($record, 404);
+
+        return $this->page('newcomers.checklist', '/move-to-manitoba/checklists/'.$stage, [
+            'stage' => $stage, 'record' => $record, 'groups' => collect($record['groups'])->map(fn ($group) => [
+                'title' => $group['title'], 'items' => collect($group['items'])->map(fn ($item) => [
+                    'text' => $item[0], 'source' => config('newcomers.sources')[$item[1]],
+                ]),
+            ]),
+        ]);
+    }
+
     public function section(string $section)
     {
         $this->ensurePreview();
@@ -137,6 +152,7 @@ class MoveToManitobaController extends Controller
         return $this->page('newcomers.resources', '/move-to-manitoba/'.$section, [
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
             'localResources' => $section === 'settle' ? $this->localResources(request()) : [],
+            'checklistStage' => in_array($section, ['prepare', 'settle'], true) ? $section : null,
             'journey' => collect(config('newcomers.journeys.'.$section, []))->map(fn ($step) => [
                 'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
             ]),
