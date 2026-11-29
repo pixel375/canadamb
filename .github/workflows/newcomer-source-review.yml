@@ -1,0 +1,32 @@
+name: Newcomer official source reachability
+on:
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: newcomer-source-review
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Validate repository inventory
+        run: python3 tools/check-newcomer-sources.py --inventory-only
+      - name: Check bounded daily source batch
+        run: python3 tools/check-newcomer-sources.py
+      - name: Preserve review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newcomer-source-review
+          path: newcomer-source-review.json
+          retention-days: 14
+          if-no-files-found: warn

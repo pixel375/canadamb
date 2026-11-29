@@ -130,3 +130,7 @@ Network and super administrators can inspect /admin/newcomers on the provincial 
 ### Worldwide selection
 
 249 ISO 3166-1 alpha-2 entries in config/newcomer_countries.php (common English names; geographic discovery only). Government reference standard https://www.canada.ca/en/government/system/digital-government/digital-government-innovations/enabling-interoperability/gc-enterprise-data-reference-standards/current-past-official-names-countries-territories-geographic-areas.html and GAC directory https://www.international.gc.ca/world-monde/country-pays/index.aspx?lang=eng checked 2026-11-28. Non-ISO geographic areas remain accessible in the official directory. Detailed guides remain separate; generic selected-country fallback is noindex and makes no case-specific claims. No country choice persisted.
+
+### Scheduled reachability report
+
+The `Newcomer official source reachability` workflow runs daily in GitHub Actions and can be dispatched manually. It reads versioned source and country mission/police URLs, deduplicates and sorts them, checks one of seven rotating batches with bounded HTTPS allowlisted redirects and eight-second request timeout, then saves a 14-day JSON report. It does not fetch via the production app, retain bodies, write data, publish or change review dates. Redirects/errors require manual source review; reachable only means HTTP 200 without a URL change. Content-change checks and editorial review queue ingestion remain separate TODOs.
