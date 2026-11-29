@@ -42,10 +42,12 @@ class MoveToManitobaTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $this->travelTo('2026-11-28 18:00:00 UTC');
         $base = 'https://canadamb.ca/move-to-manitoba/countries/';
-        foreach (['germany', 'india', 'philippines', 'russia', 'ukraine', 'united-states'] as $slug) {
+        foreach (array_keys(config('newcomers.countries')) as $slug) {
             $this->get($base.$slug)->assertOk()->assertSee('police-certificates/how/'.$slug.'.html', false)
                 ->assertSee(config('newcomers.countries.'.$slug.'.office'));
         }
+        $this->get($base.'nigeria')->assertOk()->assertSee('Temporary residents: Nairobi, Kenya; permanent residents: Accra, Ghana');
+        $this->get('https://canadamb.ca/move-to-manitoba?q=UK')->assertOk()->assertSee('href="/move-to-manitoba/countries/united-kingdom"', false);
         $this->travelTo('2026-12-05 18:00:00 UTC');
         $this->get($base.'germany')->assertOk()->assertDontSee('Vienna, Austria')
             ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory');

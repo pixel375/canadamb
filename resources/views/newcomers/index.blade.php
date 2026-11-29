@@ -6,7 +6,7 @@
             <h2 id="country-title">Where are you moving from?</h2>
             <p>Choose your country of residence or application location. Citizenship and residence can have different requirements.</p>
             <form method="get" action="/move-to-manitoba" class="form-grid" role="search">
-                <label>Search pilot countries<input type="search" name="q" maxlength="100" value="{{ $term }}" placeholder="Country name or code"></label>
+                <label>Search country resources<input type="search" name="q" maxlength="100" value="{{ $term }}" placeholder="Country name or code"></label>
                 <div class="inline-actions"><button class="button button-primary">Search countries</button><a class="text-link" href="/move-to-manitoba">Reset</a></div>
             </form>
             <div class="form-grid">
