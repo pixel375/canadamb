@@ -16,12 +16,19 @@ const fs = require('node:fs');
                     const tap = async (target, label) => {
                         await target.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
                         const hit = await target.evaluate(el => {
-                            const r = el.getBoundingClientRect();
-                            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-                            return { reachable: !!hit && (hit === el || el.contains(hit)), interceptedBy: hit?.outerHTML.slice(0, 180), bottom: r.bottom };
+                            // A wrapped inline link has several real line rectangles.
+                            // Its union bounding box can include whitespace outside the link.
+                            const candidates = [...el.getClientRects()].filter(r => r.width > 0 && r.height > 0).map(r => {
+                                const x = r.left + r.width / 2;
+                                const y = r.top + r.height / 2;
+                                const node = document.elementFromPoint(x, y);
+                                return { x, y, reachable: !!node && (node === el || el.contains(node)), interceptedBy: node?.outerHTML.slice(0, 180) };
+                            });
+                            return candidates.find(point => point.reachable) || { reachable: false, candidates };
                         });
                         check(hit.reachable, label + ' obstructed at ' + width + ' on ' + host + ': ' + JSON.stringify(hit));
-                        await target.click();
+                        check(await target.isVisible() && await target.isEnabled(), label + ' is not actionable');
+                        await page.mouse.click(hit.x, hit.y);
                     };
                     const assertLayout = async (label) => {
                         const layout = await page.evaluate(() => ({
