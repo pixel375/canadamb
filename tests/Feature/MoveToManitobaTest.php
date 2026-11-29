@@ -6,6 +6,7 @@ use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\NewcomerEditorialState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -255,6 +256,36 @@ class MoveToManitobaTest extends TestCase
                 $this->assertArrayHasKey($id, config('newcomers.sources'));
             }
         }
+    }
+
+    public function test_repository_editorial_review_is_version_bound_and_withdrawal_removes_all_preview_links(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->assertSame('draft', NewcomerEditorialState::inspect('countries', 'india')['status']);
+        $digest = NewcomerEditorialState::inspect('countries', 'india')['fingerprint'];
+        config(['newcomer_editorial.countries.india' => ['state' => 'reviewed', 'fingerprint' => $digest, 'reference' => 'test review only']]);
+        $this->assertSame('review-recorded', NewcomerEditorialState::inspect('countries', 'india')['status']);
+        config(['newcomers.countries.india.aliases' => 'changed']);
+        $this->assertSame('changed', NewcomerEditorialState::inspect('countries', 'india')['status']);
+        config(['newcomer_editorial.countries.india' => ['state' => 'withdrawn', 'reference' => 'test correction'],
+            'newcomer_editorial.pathways.express-entry' => ['state' => 'withdrawn', 'reference' => 'test correction'],
+            'newcomer_editorial.countries.germany' => ['state' => 'unknown']]);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $base = 'https://'.$host.'/move-to-manitoba';
+            $this->get($base)->assertOk()->assertDontSee('href="/move-to-manitoba/countries/india"', false)
+                ->assertDontSee('href="/move-to-manitoba/pathways/express-entry"', false);
+            $this->get($base.'/countries/india')->assertNotFound();
+            $this->get($base.'/countries/germany')->assertNotFound();
+            $this->get($base.'/pathways/express-entry')->assertNotFound();
+            $this->get($base.'/pathways')->assertOk()->assertDontSee('href="/move-to-manitoba/pathways/express-entry"', false);
+            $this->get($base.'/country-directory?country=IN')->assertOk()->assertSee('No country-specific guide has been reviewed');
+        }
+        $this->actingAs(User::factory()->create(['role' => 'network_admin']))
+            ->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Withdrawn from preview')->assertSee('test correction')
+            ->assertSee('Invalid editorial record');
+        config(['network.prelaunch' => false]);
+        $this->get('https://canadamb.ca/move-to-manitoba')->assertNotFound();
     }
 
     public function test_newcomer_editorial_inventory_is_private_read_only_and_matches_public_expiry(): void

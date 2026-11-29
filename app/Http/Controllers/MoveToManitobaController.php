@@ -11,6 +11,7 @@ use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\NetworkUrl;
 use App\Support\NewcomerContactReview;
+use App\Support\NewcomerEditorialState;
 use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -26,12 +27,12 @@ class MoveToManitobaController extends Controller
         $query = $request->query('q');
         abort_if($query !== null && (! is_string($query) || mb_strlen($query) > 100), 400);
         $term = trim($query ?? '');
-        $countries = collect(config('newcomers.countries'))->filter(fn ($country) => $term === '' || Str::contains(
+        $countries = collect(NewcomerEditorialState::previewRecords('countries'))->filter(fn ($country) => $term === '' || Str::contains(
             Str::lower($country['name'].' '.$country['code'].' '.$country['aliases']), Str::lower($term),
         ));
 
         return $this->page('newcomers.index', '/move-to-manitoba', [
-            'countries' => $countries, 'term' => $term, 'pathways' => config('newcomers.pathways'), 'sections' => config('newcomers.sections'),
+            'countries' => $countries, 'term' => $term, 'pathways' => NewcomerEditorialState::previewRecords('pathways'), 'sections' => config('newcomers.sections'),
             'localResources' => $this->localResources($request),
         ]);
     }
@@ -41,7 +42,7 @@ class MoveToManitobaController extends Controller
         $this->ensurePreview();
         $names = config('newcomer_countries');
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'country' => ['nullable', 'string', Rule::in(array_keys($names))]]);
-        $guides = collect(config('newcomers.countries'))->mapWithKeys(fn ($record, $slug) => [$record['code'] => $record + ['slug' => $slug]]);
+        $guides = collect(NewcomerEditorialState::previewRecords('countries'))->mapWithKeys(fn ($record, $slug) => [$record['code'] => $record + ['slug' => $slug]]);
         $term = Str::lower(Str::ascii(trim($filters['q'] ?? '')));
         $aliases = ['TR' => 'Turkey Turkiye', 'CZ' => 'Czech Republic', 'MM' => 'Burma', 'CI' => 'Ivory Coast', 'GB' => 'UK Britain', 'VA' => 'Vatican City', 'KP' => 'DPRK', 'KR' => 'Republic of Korea ROK', 'US' => 'USA America', 'PS' => 'Palestinian territories'];
         $matches = collect($names)->map(fn ($name, $code) => ['name' => $name, 'code' => $code, 'guide' => $guides->get($code)])
@@ -137,7 +138,7 @@ class MoveToManitobaController extends Controller
     public function country(string $country)
     {
         $this->ensurePreview();
-        $record = config('newcomers.countries')[$country] ?? null;
+        $record = NewcomerEditorialState::previewRecords('countries')[$country] ?? null;
         abort_unless($record, 404);
 
         $review = NewcomerContactReview::inspect($record);
@@ -153,7 +154,7 @@ class MoveToManitobaController extends Controller
     public function pathway(string $pathway)
     {
         $this->ensurePreview();
-        $record = config('newcomers.pathways')[$pathway] ?? null;
+        $record = NewcomerEditorialState::previewRecords('pathways')[$pathway] ?? null;
         abort_unless($record, 404);
 
         return $this->page('newcomers.resources', '/move-to-manitoba/pathways/'.$pathway, [
@@ -185,7 +186,7 @@ class MoveToManitobaController extends Controller
         if ($section === 'pathways') {
             return $this->page('newcomers.resources', '/move-to-manitoba/pathways', [
                 'heading' => 'Immigration pathways', 'summary' => 'Compare official program resources. Country of citizenship alone does not determine eligibility.',
-                'sources' => $this->sources(['programs', 'mpnp', 'nominee']), 'pathways' => config('newcomers.pathways'),
+                'sources' => $this->sources(['programs', 'mpnp', 'nominee']), 'pathways' => NewcomerEditorialState::previewRecords('pathways'),
             ]);
         }
         $record = config('newcomers.sections')[$section] ?? null;
