@@ -1981,6 +1981,8 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .newcomer-shell .form-grid, .newcomer-shell .filter-bar { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
 .newcomer-shell .panel, .newcomer-shell .page-intro > *, .newcomer-shell .inline-actions, .newcomer-shell .discussion-intro-actions { min-width: 0; max-width: 100%; }
 .newcomer-shell p, .newcomer-shell li, .newcomer-shell a, .newcomer-shell h1, .newcomer-shell h2, .newcomer-shell h3 { overflow-wrap: anywhere; }
+.newcomer-shell .text-link { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.newcomer-shell p .text-link, .newcomer-shell li .text-link { display: inline; }
 .newcomer-shell .button { min-width: 0; max-width: 100%; white-space: normal; text-align: center; }
 .newcomer-shell .button svg { flex-shrink: 0; }
 .newcomer-shell ol, .newcomer-shell ul { padding-inline-start: 1.25rem; }

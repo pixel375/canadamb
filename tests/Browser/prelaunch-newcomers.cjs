@@ -16,7 +16,7 @@ const fs = require('node:fs');
                             viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth,
                             offenders: [...document.querySelectorAll('main *')]
                                 .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
-                                .slice(0, 12).map(el => ({ tag: el.tagName, class: String(el.className).slice(0, 120), right: el.getBoundingClientRect().right }))
+                                .slice(0, 12).map(el => ({ tag: el.tagName, class: String(el.className).slice(0, 120), text: (el.textContent || '').trim().slice(0, 100), right: el.getBoundingClientRect().right, whiteSpace: getComputedStyle(el).whiteSpace }))
                         }));
                         if (layout.scrollWidth > layout.viewport + 1) {
                             await page.screenshot({ path: 'test-results/newcomer-overflow-' + (host.includes('brandon') ? 'brandon' : 'province') + '-' + width + '.png', fullPage: true });
