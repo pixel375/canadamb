@@ -21,6 +21,7 @@ final class AdminNavigation
             $groups['Content & safety'] = array_values(array_filter([
                 ['/admin/moderation', 'Marketplace review', 'marketplace'],
                 ['/admin/community', 'Discussions & events', 'discussions'],
+                ['/admin/newcomers', 'Newcomer source review', 'globe'],
                 ['/admin/jobs', 'Job moderation', 'briefcase'],
                 config('network.property_drafts') ? ['/admin/properties', 'Private property review', 'house'] : null,
                 ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,

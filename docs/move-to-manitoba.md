@@ -122,3 +122,7 @@ IRCC source retrieval 2026-11-28: Express Entry overview — https://www.canada.
 ### Third country batch — 2026-11-28
 
 Official mission and police-certificate pages verified individually for Brazil, Japan, South Africa, Republic of Korea and Vietnam; exact links in config/newcomers.php. IRCC visa-office and VAC directories checked on 2026-11-28: Brazil Sao Paulo, Japan and Republic of Korea Manila, South Africa Pretoria, Vietnam Ho Chi Minh City. Listed VACs: Brazil Brasilia, Porto Alegre, Recife, Rio de Janeiro, Sao Paulo; Japan Tokyo; South Africa Cape Town, Pretoria; Korea Seoul; Vietnam Hanoi and Ho Chi Minh. No case assignment or appointment advice. Independent contact snapshot dates, expiry 2026-12-05. Existing country dates unchanged; directory previews are not reviewed migration instructions.
+
+### Editorial inventory
+
+Network and super administrators can inspect /admin/newcomers on the provincial portal. This read-only inventory uses the same contact snapshot validity calculation as the preview pages, displays current/expired/invalid status, filters by status/country and lists configured official sources/pathways. No dates are automatically renewed; all content is still repository-managed and editorial approval remains outstanding. No web requests or publishing occur from the admin page.

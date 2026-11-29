@@ -201,6 +201,34 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_newcomer_editorial_inventory_is_private_read_only_and_matches_public_expiry(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $base = 'https://canadamb.ca/admin/newcomers';
+        $this->get($base)->assertRedirect();
+        $this->actingAs(User::factory()->create())->get($base)->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get($base)->assertForbidden();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $this->actingAs($admin);
+        $this->travelTo('2026-11-28 18:00:00 UTC');
+        $this->get($base)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('Newcomer source review')->assertSee('Read-only repository inventory')
+            ->assertSee('Brazil')->assertSee('Current snapshot');
+        $this->get('https://brandonmb.ca/admin/newcomers')->assertNotFound();
+        $this->getJson($base.'?status=unknown')->assertUnprocessable();
+        $this->travelTo('2026-12-06 18:00:00 UTC');
+        config(['newcomers.countries.germany.contact_checked_on' => '2026-12-06', 'newcomers.countries.germany.contact_review_due' => '2026-12-13']);
+        config(['newcomers.countries.russia.contact_checked_on' => 'invalid']);
+        $this->get($base.'?status=expired')->assertOk()->assertSee('data-review-country="brazil"', false)
+            ->assertDontSee('data-review-country="germany"', false)->assertDontSee('data-review-country="russia"', false);
+        $this->get($base.'?status=invalid')->assertOk()->assertSee('data-review-country="russia"', false);
+        $this->get($base.'?status=current&q=Germany')->assertOk()->assertSee('data-review-country="germany"', false)
+            ->assertDontSee('data-review-country="brazil"', false);
+        $this->get('https://canadamb.ca/move-to-manitoba/countries/russia')->assertOk()->assertDontSee('Warsaw, Poland');
+        $this->post($base, ['status' => 'current'])->assertStatus(405);
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\EditorialController;
 use App\Http\Controllers\Admin\JobReviewController;
 use App\Http\Controllers\Admin\LocalContextController;
 use App\Http\Controllers\Admin\NetworkController;
+use App\Http\Controllers\Admin\NewcomerEditorialController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\PropertyReviewController;
 use App\Http\Controllers\Admin\PublicationPolicyController;
@@ -275,6 +276,7 @@ Route::prefix('api/v1')->middleware('throttle:api-network')->group(function () {
 });
 
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->group(function () {
+    Route::get('/newcomers', [NewcomerEditorialController::class, 'index']);
     Route::get('/privacy-requests', [AccountPrivacyController::class, 'queue'])->middleware('can:manage-theme');
     Route::post('/privacy-requests/{privacy}', [AccountPrivacyController::class, 'review'])->whereNumber('privacy')->middleware(['can:manage-theme', 'throttle:6,1,privacy-review']);
     Route::get('/properties', [PropertyReviewController::class, 'index']);

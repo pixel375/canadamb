@@ -11,7 +11,7 @@ use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\NetworkUrl;
 use App\Support\PublicProperties;
-use DateTimeImmutable;
+use App\Support\NewcomerContactReview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -79,9 +79,11 @@ class MoveToManitobaController extends Controller
         $record = config('newcomers.countries')[$country] ?? null;
         abort_unless($record, 404);
 
+        $review = NewcomerContactReview::inspect($record);
+
         return $this->page('newcomers.country', '/move-to-manitoba/countries/'.$country, [
-            'country' => $record, 'officeCurrent' => $this->contactSnapshotCurrent($record),
-            'contactCheckedOn' => $record['contact_checked_on'] ?? config('newcomers.checked_on'),
+            'country' => $record, 'officeCurrent' => $review['status'] === 'current',
+            'contactCheckedOn' => $review['checked_on'],
             'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
         ]);
     }
@@ -141,30 +143,6 @@ class MoveToManitobaController extends Controller
         }
 
         return $resources;
-    }
-
-    private function contactSnapshotCurrent(array $record): bool
-    {
-        // A country-specific review must supply both dates; never extend another
-        // country's snapshot by updating the shared directory metadata.
-        $overridden = array_key_exists('contact_checked_on', $record) || array_key_exists('contact_review_due', $record);
-        $checked = $this->strictDate($overridden ? ($record['contact_checked_on'] ?? null) : config('newcomers.checked_on'));
-        $due = $this->strictDate($overridden ? ($record['contact_review_due'] ?? null) : config('newcomers.office_review_due'));
-        $today = today('America/Winnipeg')->toDateString();
-
-        return $checked !== null && $due !== null && $checked->format('Y-m-d') <= $today
-            && $today < $due->format('Y-m-d') && $due > $checked
-            && $due <= $checked->modify('+7 days');
-    }
-
-    private function strictDate(mixed $value): ?DateTimeImmutable
-    {
-        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1) {
-            return null;
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $date !== false && $date->format('Y-m-d') === $value ? $date : null;
     }
 
     private function sources(array $ids): array
