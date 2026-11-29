@@ -16,6 +16,7 @@ use App\Support\DirectMessaging;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
+use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
@@ -172,7 +173,7 @@ class MessagesController extends Controller
             return $thread;
         }, attempts: 3);
 
-        return redirect('/account/messages/'.$thread->id);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
     public function start(Request $request, int $listing, Marketplace $marketplace)
@@ -192,7 +193,7 @@ class MessagesController extends Controller
             return $thread;
         }, attempts: 3);
 
-        return redirect('/account/messages/'.$thread->id);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
     public function startBusiness(Request $request, int $business)
@@ -207,7 +208,7 @@ class MessagesController extends Controller
             return $this->startInquiry($request, $item, null, $request->user()->id);
         }, attempts: 3);
 
-        return redirect('/account/messages/'.$thread->id);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
     public function startJob(Request $request, int $job)
@@ -225,7 +226,7 @@ class MessagesController extends Controller
             return $this->startInquiry($request, $business, $item, $request->user()->id);
         }, attempts: 3);
 
-        return redirect('/account/messages/'.$thread->id);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
     private function startInquiry(Request $request, Business $business, ?JobPosting $job, int $id): Conversation
@@ -340,7 +341,7 @@ class MessagesController extends Controller
         $messages = $thread->messages()->with('sender:id,name')
             ->when(MessageAttachments::enabled(), fn ($query) => $query->withExists('attachment'))
             ->when(MessageDocuments::enabled(), fn ($query) => $query->withExists('document'))
-            ->latest('id')->cursorPaginate(30, ['*'], 'history', $cursor);
+            ->latest('id')->cursorPaginate(30, ['*'], 'history', $cursor)->appends(LocationScope::detailParams());
         $latestPage = $cursor === null;
         if ($latestPage && $latest = $messages->first()?->id) {
             $marker = $thread->marker($id);
@@ -364,7 +365,7 @@ class MessagesController extends Controller
             if ($item) {
                 $photo = $item->media->first();
 
-                return ['url' => '/marketplace/'.$item->id, 'title' => $item->title, 'thumbnail' => $photo ? '/marketplace/'.$item->id.'/thumbnail/'.$photo->id : null];
+                return ['url' => LocationScope::detailUrl('/marketplace/'.$item->id), 'title' => $item->title, 'thumbnail' => $photo ? '/marketplace/'.$item->id.'/thumbnail/'.$photo->id : null];
             }
 
             return null;
@@ -373,13 +374,13 @@ class MessagesController extends Controller
             $jobs = app(JobBoard::class);
             $item = $jobs->enabled($site) ? $jobs->visible($site->location_id)->find($thread->inquiry_job_id) : null;
 
-            return $item ? ['url' => '/jobs/'.$item->id, 'title' => $item->title, 'thumbnail' => null] : null;
+            return $item ? ['url' => LocationScope::detailUrl('/jobs/'.$item->id), 'title' => $item->title, 'thumbnail' => null] : null;
         }
         if ($thread->inquiry_business_id) {
             $directory = app(BusinessDirectory::class);
             $item = $directory->enabled($site) ? $directory->visible($site)->find($thread->inquiry_business_id) : null;
 
-            return $item ? ['url' => '/businesses/'.$item->slug, 'title' => $item->name, 'thumbnail' => null] : null;
+            return $item ? ['url' => LocationScope::detailUrl('/businesses/'.$item->slug), 'title' => $item->name, 'thumbnail' => null] : null;
         }
 
         return null;
@@ -482,7 +483,7 @@ class MessagesController extends Controller
             throw $exception;
         }
 
-        return redirect('/account/messages/'.$conversation);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation));
     }
 
     public function attachment(Request $request, int $conversation, int $message)
@@ -561,7 +562,7 @@ class MessagesController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/messages/'.$conversation);
+        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation));
     }
 
     private function lockParticipants(int $id, int $other): void

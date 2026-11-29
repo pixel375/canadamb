@@ -180,6 +180,10 @@ class NetworkTest extends TestCase
         $this->assertDatabaseHas('sites', ['id' => $id, 'status' => 'draft']);
         $this->assertNotNull($draft->fresh()->domain->dns_confirmed_at);
         $this->assertNull($draft->fresh()->domain->tls_confirmed_at);
+        $draft->domain->update(['dns_confirmed_at' => now(), 'tls_confirmed_at' => now()]);
+        Location::whereKey($location)->update(['selectable' => false]);
+        $this->post("$base/$id/status", ['status' => 'active'])->assertSessionHasErrors('status');
+        $this->assertDatabaseHas('sites', ['id' => $id, 'status' => 'draft']);
     }
 
     public function test_community_directory_filters_and_effective_configuration_are_read_only(): void

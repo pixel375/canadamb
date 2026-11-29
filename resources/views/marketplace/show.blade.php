@@ -71,11 +71,11 @@
                             </form>
                         @else
                             @if($conversation)
-                                <a class="button button-primary seller-action" href="/account/messages/{{ $conversation->id }}"><x-icon name="messages" size="18"/> Continue conversation</a>
+                                <a class="button button-primary seller-action" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$conversation->id) }}"><x-icon name="messages" size="18"/> Continue conversation</a>
                             @elseif($messagingBlocked)
                                 <p class="field-note">New messages are unavailable between these accounts.</p>
                             @else
-                            <form class="form-stack seller-contact" method="post" action="/marketplace/{{ $item->id }}/message">
+                            <form class="form-stack seller-contact" method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/message') }}">
                                 @csrf
                                 <label>Message the seller<textarea name="body" maxlength="2000" rows="3" required placeholder="Hi, is this still available?">{{ old('body') }}</textarea></label>
                                 <button class="button button-primary">Send message</button>

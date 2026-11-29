@@ -14,11 +14,12 @@
         @if(!$editing)
             <div class="form-grid">
                 <label>Domain<input name="domain" value="{{ old('domain') }}" required maxlength="253" placeholder="example.ca"></label>
-                <label>Manitoba location<select name="location_id" required><option value="">Choose a location</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) old('location_id') === $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                <label>Manitoba location<select name="location_id" required><option value="">Choose a location</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) old('location_id') === $place->id)>{{ $place->name }} · {{ $place->type }}</option>@endforeach</select></label>
             </div>
         @else<p>Location · {{ $managed->location?->name ?? 'Province-wide' }}</p>@endif
         <label>Homepage headline<input name="tagline" value="{{ old('tagline', $managed->tagline) }}" maxlength="120"></label>
         <label>Site description<textarea name="description" required maxlength="500" rows="3">{{ old('description', $managed->description) }}</textarea></label>
+        <details class="form-stack" @if($errors->any()) open @endif><summary>Optional branding and module settings</summary>
         <div class="form-grid">
             <label>SEO title<input name="seo_title" value="{{ old('seo_title', $managed->seo_title) }}" maxlength="120"></label>
             <label>Contact email<input type="email" name="contact_email" value="{{ old('contact_email', $managed->contact_email) }}" maxlength="120"></label>
@@ -56,6 +57,7 @@
                 </select></label>
             @endforeach
         @endunless
+        </details>
         <div><button class="button button-primary">{{ $editing ? 'Save community' : 'Create draft' }}</button></div>
     </form>
 

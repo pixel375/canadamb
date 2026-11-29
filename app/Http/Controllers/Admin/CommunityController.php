@@ -207,6 +207,10 @@ class CommunityController extends Controller
                 && (! $locked->domain->dns_confirmed_at || ! $locked->domain->tls_confirmed_at)) {
                 throw ValidationException::withMessages(['status' => 'Confirm DNS routing and HTTPS before setting this status.']);
             }
+            if (in_array($data['status'], ['active', 'ready'], true)
+                && ! Location::selectable()->whereKey($locked->location_id)->exists()) {
+                throw ValidationException::withMessages(['status' => 'Select a valid Manitoba community before activating this portal.']);
+            }
             $from = $locked->status;
             if ($from === $data['status']) {
                 if ($from === 'active' && config('network.sso_enabled')) {
