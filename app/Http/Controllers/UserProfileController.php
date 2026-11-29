@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ListingCategory;
+use App\Models\Location;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Identity;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class UserProfileController extends Controller
@@ -24,18 +26,43 @@ class UserProfileController extends Controller
     {
         $site = $request->attributes->get('site');
         $marketEnabled = $marketplace->enabled($site);
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'category' => 'nullable|string|max:64|exists:listing_categories,slug',
-            'sort' => 'nullable|in:recent,price-low,price-high']);
+        $priceRules = ['bail', 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999.99'];
+        $rules = [
+            'q' => 'nullable|string|max:100',
+            'category' => 'bail|nullable|string|max:64|exists:listing_categories,slug',
+            'condition' => ['nullable', 'string', Rule::in(array_keys(Marketplace::CONDITIONS))],
+            'min_price' => $priceRules,
+            'max_price' => [...$priceRules, Rule::when($request->filled('min_price'), 'gte:min_price')],
+            'sort' => 'nullable|in:recent,price-low,price-high',
+        ];
+        // Inventory filters are independent from the visitor's browsing preference.
+        if ($site->isNetwork()) {
+            $rules['inventory_location'] = ['bail', 'nullable', 'string', 'max:100',
+                Rule::exists(Location::class, 'slug')->where('province', 'MB')->where('selectable', true)];
+        }
+        $filters = array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
+        if (($filters['sort'] ?? null) === 'recent') {
+            unset($filters['sort']);
+        }
         $listings = null;
         $categories = collect();
+        $inventoryLocations = collect();
         $listingCount = 0;
         if ($marketEnabled) {
             $inventory = $marketplace->visible($site)->where('user_id', $user->id);
             $listingCount = (clone $inventory)->count();
             $categoryIds = (clone $inventory)->reorder()->select('category')->distinct()->pluck('category');
             $categories = ListingCategory::whereIn('slug', $categoryIds)->orderBy('name')->pluck('name', 'slug');
+            if ($site->isNetwork()) {
+                $locationIds = (clone $inventory)->reorder()->select('location_id')->distinct();
+                $inventoryLocations = Location::selectable()->whereIn('id', $locationIds)->orderBy('name')->pluck('name', 'slug');
+            }
             $matching = $inventory->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
-                ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
+                ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
+                ->when($filters['inventory_location'] ?? null, fn ($query, $slug) => $query->whereHas('location', fn ($location) => $location->selectable()->where('slug', $slug)))
+                ->when($filters['condition'] ?? null, fn ($query, $condition) => $query->where('condition', $condition))
+                ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
+                ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)));
             match ($filters['sort'] ?? 'recent') {
                 'price-low' => $matching->orderBy('price_cents'),
                 'price-high' => $matching->orderByDesc('price_cents'),
@@ -48,7 +75,7 @@ class UserProfileController extends Controller
             'member' => $user,
             'signupLocation' => SignupLocations::publicName($user->id),
             'isOwn' => $request->user()?->is($user) ?? false,
-            'listings' => $listings, 'categories' => $categories, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled,
+            'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled,
         ]);
     }
 

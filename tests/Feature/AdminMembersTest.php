@@ -26,7 +26,8 @@ class AdminMembersTest extends TestCase
         $this->actingAs($admin)->get($url.'?q=Brandon&verification=verified&role=member')->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertSee($verified->name)->assertDontSee($verified->email)->assertDontSee($unverified->name)
-            ->assertSee('href="/admin/audit?actor_id='.$verified->id.'"', false);
+            ->assertSee('href="/admin/audit?actor_id='.$verified->id.'"', false)
+            ->assertSee('href="/users/'.$verified->id.'"', false);
         $this->get($url.'?reference='.$unverified->id)->assertOk()->assertSee($unverified->name)->assertDontSee($verified->name);
         $this->get('https://brandonmb.ca/admin/members')->assertNotFound();
         $this->getJson($url.'?role=unknown')->assertUnprocessable();

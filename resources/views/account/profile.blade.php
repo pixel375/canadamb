@@ -27,7 +27,7 @@
         @endif
         @if($marketEnabled)
         <section class="homepage-section" id="member-listings" aria-labelledby="member-listings-heading">
-            <div class="section-heading"><h2 id="member-listings-heading">Public Marketplace listings</h2><span class="field-note">{{ $listingCount }} active {{ \Illuminate\Support\Str::plural('listing', $listingCount) }}</span></div>
+            <div class="section-heading"><h2 id="member-listings-heading">Public Marketplace listings</h2><span class="field-note">{{ $listingCount }} active {{ \Illuminate\Support\Str::plural('listing', $listingCount) }} {{ $currentSite->isNetwork() ? 'across Manitoba' : 'in this community' }}</span></div>
             @if($listingCount || array_filter($filters, fn ($value) => $value !== null && $value !== ''))
                 <form method="get" action="{{ $isOwn ? '/account/profile' : '/users/'.$member->id }}#member-listings" class="panel filter-bar mb-3">
                     @foreach(\App\Support\LocationScope::detailParams() as $key => $value)
@@ -35,6 +35,14 @@
                     @endforeach
                     <label>Search listings<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
                     <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $slug => $label)<option value="{{ $slug }}" @selected(($filters['category'] ?? '') === $slug)>{{ $label }}</option>@endforeach</select></label>
+                    @if($currentSite->isNetwork())
+                        <label>Listing community<select name="inventory_location"><option value="">All Manitoba communities</option>@foreach($inventoryLocations as $slug => $label)<option value="{{ $slug }}" @selected(($filters['inventory_location'] ?? '') === $slug)>{{ $label }}</option>@endforeach
+                            @if(isset($filters['inventory_location']) && !$inventoryLocations->has($filters['inventory_location']))<option value="{{ $filters['inventory_location'] }}" selected>Selected community (no active listings)</option>@endif
+                        </select></label>
+                    @endif
+                    <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
+                    <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="9999999.99" step="0.01" value="{{ $filters['min_price'] ?? '' }}"></label>
+                    <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="9999999.99" step="0.01" value="{{ $filters['max_price'] ?? '' }}"></label>
                     <label>Sort<select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Newest</option><option value="price-low" @selected(($filters['sort'] ?? '') === 'price-low')>Price: low to high</option><option value="price-high" @selected(($filters['sort'] ?? '') === 'price-high')>Price: high to low</option></select></label>
                     <div class="inline-actions"><button class="button button-primary">Filter listings</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl($isOwn ? '/account/profile' : '/users/'.$member->id, [], '#member-listings') }}">Reset</a></div>
                 </form>

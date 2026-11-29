@@ -15,7 +15,7 @@
         @forelse($members as $member)
             <article class="item-row">
                 <div><h3>{{ $member->name }} <small>#{{ $member->id }}</small></h3><p>{{ $roles[$member->role] ?? 'Other role' }} · {{ $member->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}</p><p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}</p></div>
-                <div class="inline-actions"><a class="text-link" href="/admin/audit?actor_id={{ $member->id }}">Audit activity</a></div>
+                <div class="inline-actions"><a class="text-link" href="/users/{{ $member->id }}">Public profile</a><a class="text-link" href="/admin/audit?actor_id={{ $member->id }}">Audit activity</a></div>
             </article>
         @empty
             <p>No members match these filters.</p>
