@@ -36,6 +36,21 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_country_specific_sources_and_expired_office_snapshots(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-11-28 18:00:00 UTC');
+        $base = 'https://canadamb.ca/move-to-manitoba/countries/';
+        foreach (['germany', 'india', 'philippines', 'russia', 'ukraine', 'united-states'] as $slug) {
+            $this->get($base.$slug)->assertOk()->assertSee('police-certificates/how/'.$slug.'.html', false)
+                ->assertSee(config('newcomers.countries.'.$slug.'.office'));
+        }
+        $this->travelTo('2026-12-05 18:00:00 UTC');
+        $this->get($base.'germany')->assertOk()->assertDontSee('Vienna, Austria')
+            ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory');
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
@@ -44,6 +59,9 @@ class MoveToManitobaTest extends TestCase
         $this->get($base.'?q=Deutschland')->assertOk()->assertSee('href="/move-to-manitoba/countries/germany"', false)->assertDontSee('href="/move-to-manitoba/countries/india"', false);
         $this->get($base.'?q=0')->assertOk()->assertSee('No matching pilot country');
         $this->get($base.'?q%5B%5D=bad')->assertStatus(400);
+        $this->get($base.'/countries/united-states')->assertOk()->assertSee('Government of Canada offices in United States')
+            ->assertSee('police-certificates/how/united-states.html', false);
+        config(['newcomers.countries.united-states.mission' => null]);
         $this->get($base.'/countries/united-states')->assertOk()->assertSee('A country-specific mission link has not been verified yet');
         $this->get($base.'/countries/unknown')->assertNotFound();
         $this->get($base.'/pathways/unknown')->assertNotFound();

@@ -30,7 +30,8 @@ class MoveToManitobaController extends Controller
         abort_unless($record, 404);
 
         return $this->page('newcomers.country', '/move-to-manitoba/countries/'.$country, [
-            'country' => $record, 'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
+            'country' => $record, 'officeCurrent' => today('America/Winnipeg')->toDateString() < config('newcomers.office_review_due'),
+            'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
         ]);
     }
 

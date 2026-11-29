@@ -2,14 +2,15 @@
 
 return [
     'checked_on' => '2026-11-28',
+    'office_review_due' => '2026-12-05',
     // Official directory references, not reviewed immigration instructions.
     'countries' => [
-        'germany' => ['name' => 'Germany', 'code' => 'DE', 'aliases' => 'Deutschland', 'mission' => 'https://www.international.gc.ca/country-pays/germany-allemagne/index.aspx?lang=eng'],
-        'india' => ['name' => 'India', 'code' => 'IN', 'aliases' => 'Bharat', 'mission' => 'https://www.international.gc.ca/country-pays/india-inde/index.aspx?lang=eng'],
-        'philippines' => ['name' => 'Philippines', 'code' => 'PH', 'aliases' => 'Pilipinas', 'mission' => 'https://www.international.gc.ca/country-pays/philippines/index.aspx?lang=eng'],
-        'russia' => ['name' => 'Russia', 'code' => 'RU', 'aliases' => 'Russian Federation', 'mission' => 'https://www.international.gc.ca/country-pays/russia-russie/index.aspx?lang=eng'],
-        'ukraine' => ['name' => 'Ukraine', 'code' => 'UA', 'aliases' => '', 'mission' => 'https://www.international.gc.ca/country-pays/ukraine/index.aspx?lang=eng'],
-        'united-states' => ['name' => 'United States', 'code' => 'US', 'aliases' => 'USA America United States of America', 'mission' => null],
+        'germany' => ['name' => 'Germany', 'code' => 'DE', 'aliases' => 'Deutschland', 'mission' => 'https://www.international.gc.ca/country-pays/germany-allemagne/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/germany.html', 'office' => 'Vienna, Austria'],
+        'india' => ['name' => 'India', 'code' => 'IN', 'aliases' => 'Bharat', 'mission' => 'https://www.international.gc.ca/country-pays/india-inde/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/india.html', 'office' => 'New Delhi, India'],
+        'philippines' => ['name' => 'Philippines', 'code' => 'PH', 'aliases' => 'Pilipinas', 'mission' => 'https://www.international.gc.ca/country-pays/philippines/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/philippines.html', 'office' => 'Manila, Philippines'],
+        'russia' => ['name' => 'Russia', 'code' => 'RU', 'aliases' => 'Russian Federation', 'mission' => 'https://www.international.gc.ca/country-pays/russia-russie/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/russia.html', 'office' => 'Warsaw, Poland'],
+        'ukraine' => ['name' => 'Ukraine', 'code' => 'UA', 'aliases' => '', 'mission' => 'https://www.international.gc.ca/country-pays/ukraine/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/ukraine.html', 'office' => 'Warsaw, Poland'],
+        'united-states' => ['name' => 'United States', 'code' => 'US', 'aliases' => 'USA America United States of America', 'mission' => 'https://www.international.gc.ca/country-pays/us-eu/index.aspx?lang=eng', 'police' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/police-certificates/how/united-states.html', 'office' => 'Los Angeles or New York, United States'],
     ],
     'sources' => [
         'programs' => ['title' => 'Explore Canadian immigration programs', 'authority' => 'IRCC', 'url' => 'https://ircc.canada.ca/explore-programs/'],

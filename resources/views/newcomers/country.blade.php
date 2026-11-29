@@ -22,6 +22,24 @@
             @endif
             <p>Consular services are distinct from immigration processing. Check the listed services before contacting or visiting a mission.</p>
         </section>
+        <section class="panel form-stack">
+            <h2>Immigration processing office</h2>
+            @if($officeCurrent && !empty($country['office']))
+                <p>{{ $country['office'] }}</p>
+                <p class="field-note">Listed in IRCC's country-of-application directory when checked {{ $checkedOn }}. This is not a case assignment, appointment location or instruction to travel. Follow your own application's directions.</p>
+            @else
+                <p>The stored office listing is due for review. Use the current IRCC directory instead.</p>
+            @endif
+            <a class="text-link" href="{{ $sources['office']['url'] }}" rel="noreferrer">Check the current IRCC visa-office directory</a>
+            <p>Use IRCC's contact channels for inquiries; contact a visa office directly only when instructed by IRCC.</p>
+        </section>
+        @if(!empty($country['police']))
+            <section class="panel form-stack">
+                <h2>Police certificate from {{ $country['name'] }}</h2>
+                <p>Check whether your application requires a certificate from this country, including any residence-history requirements. Follow the current official document and translation instructions, not a generic checklist.</p>
+                <a class="text-link" href="{{ $country['police'] }}" rel="noreferrer">IRCC: police certificate instructions for {{ $country['name'] }}</a>
+            </section>
+        @endif
         @include('newcomers.sources')
         <p><a class="text-link" href="/move-to-manitoba/prepare">Prepare for your move</a> · <a class="text-link" href="/move-to-manitoba/settle">Settlement resources</a></p>
     </div>
