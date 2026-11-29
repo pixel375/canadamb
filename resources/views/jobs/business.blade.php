@@ -69,7 +69,12 @@
                     </div>
                     <p class="seller-lifecycle-note">
                         @switch($item->status)
-                            @case('approved') {{ $item->closing_on->toDateString() >= today('America/Winnipeg')->toDateString() ? 'Published and accepting applications.' : 'Closing date passed. Awaiting automatic expiry.' }} @break
+                            @case('approved')
+                                @if(!$item->branch->isOpen()) Hidden from the job board because this branch is closed.
+                                @elseif($item->closing_on->toDateString() < today('America/Winnipeg')->toDateString()) Closing date passed. Awaiting automatic expiry.
+                                @else Published and accepting applications.
+                                @endif
+                                @break
                             @case('pending') Awaiting moderator approval. @break
                             @case('rejected') Not approved. Edit and submit again for review. @break
                             @case('expired') This posting has closed and is no longer public. @break

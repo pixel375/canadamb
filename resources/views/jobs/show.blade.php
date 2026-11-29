@@ -5,8 +5,9 @@
     };
     $jobData = [
         '@context' => 'https://schema.org', '@type' => 'JobPosting', 'title' => $item->title,
-        'description' => $item->description, 'url' => $canonical, 'datePosted' => $item->published_at->toDateString(),
-        'validThrough' => $item->closing_on->endOfDay()->toAtomString(), 'employmentType' => $type,
+        'description' => $item->description, 'url' => $canonical, 'datePosted' => $item->published_at->copy()->timezone('America/Winnipeg')->toDateString(),
+        'validThrough' => \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $item->closing_on->toDateString(), 'America/Winnipeg')->endOfDay()->toAtomString(),
+        'employmentType' => $type,
         'hiringOrganization' => ['@type' => 'Organization', 'name' => $item->branch->business->name],
         'jobLocation' => ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $item->branch->location->name, 'addressRegion' => 'MB', 'addressCountry' => 'CA']],
     ];

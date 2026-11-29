@@ -41,6 +41,29 @@ class JobPostingTest extends TestCase
         $this->get($base.'?employer=nonexistent')->assertOk()->assertDontSee('First local mechanic');
     }
 
+    public function test_approved_job_visibility_and_deadline_metadata_follow_branch_status_and_manitoba_time(): void
+    {
+        $owner = User::factory()->create();
+        $business = Business::create(['name' => 'Deadline metadata employer', 'slug' => 'deadline-metadata-employer', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Deadline Road']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-29 12:00:00', 'America/Winnipeg'));
+        $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Deadline metadata fixture',
+            'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
+            'apply_url' => 'https://example.test/apply', 'closing_on' => '2026-12-01']);
+        $job->forceFill(['status' => 'approved', 'published_at' => \Illuminate\Support\Carbon::parse('2026-11-29 03:00:00', 'UTC')])->save();
+        $url = 'https://brandonmb.ca/jobs/'.$job->id;
+        $dashboard = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
+        $this->get($url)->assertOk()->assertSee('2026-12-01T23:59:59-06:00')->assertSee('2026-11-28');
+        $this->actingAs($owner)->get($dashboard)->assertOk()->assertSee('Published and accepting applications.')->assertSee('href="/jobs/'.$job->id.'"', false);
+        $branch->update(['location_status' => 'closed']);
+        $this->get($dashboard)->assertOk()->assertSee('Hidden from the job board because this branch is closed.')
+            ->assertDontSee('Published and accepting applications.')->assertDontSee('href="/jobs/'.$job->id.'"', false);
+        $this->get($url)->assertNotFound();
+        $this->get('https://canadamb.ca/jobs/'.$job->id)->assertNotFound();
+        $this->travelBack();
+    }
+
     public function test_bulk_job_bookmark_cleanup_preserves_open_and_other_portal_items(): void
     {
         $member = User::factory()->create();
