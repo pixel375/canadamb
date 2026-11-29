@@ -9,6 +9,15 @@
                 @endforeach
             </section>
         @endif
+        @foreach(($journey ?? []) as $step)
+            <section class="panel form-stack">
+                <h2>{{ $step['title'] }}</h2>
+                <p>{{ $step['summary'] }}</p>
+                @foreach($step['sources'] as $source)
+                    <div><a class="text-link" href="{{ $source['url'] }}" rel="noreferrer">{{ $source['title'] }}</a><p class="field-note">{{ $source['authority'] }}</p></div>
+                @endforeach
+            </section>
+        @endforeach
         @include('newcomers.sources')
     </div>
 </x-layouts.site>

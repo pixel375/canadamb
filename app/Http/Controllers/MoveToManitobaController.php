@@ -60,6 +60,9 @@ class MoveToManitobaController extends Controller
 
         return $this->page('newcomers.resources', '/move-to-manitoba/'.$section, [
             'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
+            'journey' => collect(config('newcomers.journeys.'.$section, []))->map(fn ($step) => [
+                'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
+            ]),
         ]);
     }
 

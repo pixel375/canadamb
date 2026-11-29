@@ -53,6 +53,27 @@ class MoveToManitobaTest extends TestCase
             ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory');
     }
 
+    public function test_preparation_and_settlement_journeys_link_to_authorities(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->get('https://'.$host.'/move-to-manitoba/prepare')->assertOk()
+                ->assertSee('Research your options')->assertSee('Official immigration application fees')
+                ->assertSee('Prepare to cross the border as a newcomer');
+            $this->get('https://'.$host.'/move-to-manitoba/settle')->assertOk()
+                ->assertSee('Apply for a Social Insurance Number')->assertSee('Register for a Manitoba Health Card')
+                ->assertSee('Residential Tenancies Branch')->assertSee('Taxes and benefits for newcomers');
+        }
+        foreach (config('newcomers.journeys') as $journey) {
+            foreach ($journey as $step) {
+                foreach ($step['sources'] as $id) {
+                    $this->assertArrayHasKey($id, config('newcomers.sources'));
+                }
+            }
+        }
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
