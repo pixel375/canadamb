@@ -156,7 +156,14 @@ class ContentReportsTest extends TestCase
         $this->actingAs($owner)->get('https://canadamb.ca/admin/content-reports')->assertDontSee($data['explanation'])->assertDontSee('Reported job');
         $this->post($review, ['note' => 'Conflicted review attempt.'])->assertForbidden();
         $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports?reference='.$report)->assertSee($data['explanation'])->assertDontSee('Reported job');
-        $this->actingAs($admin)->post($review, ['note' => 'Independent review completed.'])->assertRedirect();
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports?status=pending&type=business&reference='.$report)
+            ->assertOk()->assertSee('name="return_filters[status]" value="pending"', false)
+            ->assertSee('name="return_filters[type]" value="business"', false);
+        $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['url' => 'https://example.test']])->assertUnprocessable();
+        $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['type' => 'invalid']])->assertUnprocessable();
+        $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'pending']);
+        $this->post($review, ['note' => 'Independent review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report]])
+            ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report);
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'resolved']);
     }
 

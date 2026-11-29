@@ -89,21 +89,29 @@ class ContentReportReviewController extends Controller
     public function resolve(Request $request, int $report)
     {
         abort_unless(ContentReports::enabled(), 404);
-        DB::transaction(function () use ($request, $report) {
+        $return = DB::transaction(function () use ($request, $report) {
             $item = DB::table('content_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             abort_unless($item->status === 'pending', 409);
             abort_if((int) $item->reporter_id === $request->user()->id, 403);
             $target = ContentReports::forReview($item->target_type, $item->target_id);
             abort_if($target && ContentReports::conflicts($target, $request->user()->id), 403);
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
-            $data = $request->validate(['note' => 'required|string|min:8|max:1000']);
+            $data = $request->validate([
+                'note' => 'required|string|min:8|max:1000',
+                'return_filters' => 'sometimes|array:status,type,reference',
+                'return_filters.status' => 'nullable|in:pending,resolved',
+                'return_filters.type' => ['nullable', Rule::in(array_keys(ContentReports::TYPES))],
+                'return_filters.reference' => 'nullable|integer|min:1',
+            ]);
             DB::table('content_reports')->where('id', $report)->update([
                 'status' => 'resolved', 'review_note' => $data['note'], 'reviewer_id' => $request->user()->id,
                 'resolved_at' => now(), 'updated_at' => now(),
             ]);
             Audit::record('content.report-resolved', $request->user()->id, $item->site_id, ['report' => $report]);
+
+            return array_filter($data['return_filters'] ?? [], fn ($value) => $value !== null && $value !== '');
         }, attempts: 3);
 
-        return redirect('/admin/content-reports')->with('status', 'Report review recorded. Content visibility has not been changed.');
+        return redirect('/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', 'Report review recorded. Content visibility has not been changed.');
     }
 }

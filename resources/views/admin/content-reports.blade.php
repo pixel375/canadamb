@@ -22,7 +22,7 @@
                     @else<p>Evidence access closed after resolution.</p>@endif
                 </div>
             @elseif($target)<div class="panel"><p class="section-label">Current target @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>{{ \App\Support\ContentReports::label($target) }}</h3><p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>Target no longer exists.</p>@endif
-            @if($item->status === 'pending')<form method="post" action="/admin/content-reports/{{ $item->id }}" class="form-stack">@csrf<label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
+            @if($item->status === 'pending')<form method="post" action="/admin/content-reports/{{ $item->id }}" class="form-stack">@csrf @foreach(['status', 'type', 'reference'] as $key) @if(isset($filters[$key]))<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $filters[$key] }}">@endif @endforeach<label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
         </article>
     @empty<p>No reports match these filters.</p>@endforelse{{ $items->links() }}</section>
 </x-layouts.admin>
