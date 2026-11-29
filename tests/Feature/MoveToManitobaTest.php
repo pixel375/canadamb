@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MoveToManitobaTest extends TestCase
@@ -117,7 +118,7 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/discussions?topics=following')->assertForbidden();
         $this->actingAs($member)->get('https://canadamb.ca'.$path.'&topics=following')->assertOk()->assertDontSee('Brandon India rent');
         $thread = CommunityThread::where('title', 'Brandon India rent')->sole();
-        \Illuminate\Support\Facades\DB::table('community_thread_follows')->insert(['thread_id' => $thread->id, 'user_id' => $member->id, 'created_at' => now()]);
+        DB::table('community_thread_follows')->insert(['thread_id' => $thread->id, 'user_id' => $member->id, 'created_at' => now()]);
         $this->get('https://canadamb.ca'.$path.'&topics=following&activity=7')->assertOk()->assertSee('Brandon India rent')->assertDontSee('Province India housing');
     }
 
