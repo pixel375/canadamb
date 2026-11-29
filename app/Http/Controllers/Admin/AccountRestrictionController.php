@@ -10,6 +10,7 @@ use App\Support\Identity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 class AccountRestrictionController extends Controller
@@ -26,7 +27,7 @@ class AccountRestrictionController extends Controller
         ]);
         DB::transaction(function () use ($request, $member, $data) {
             $actor = User::lockForUpdate()->findOrFail($request->user()->id);
-            abort_unless($actor->role === 'super_admin' && $actor->id !== $member && ! AccountRestrictions::blocked($actor->id), 403);
+            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && $actor->id !== $member && ! AccountRestrictions::blocked($actor->id), 403);
             if (strlen($data['current_password']) > 72 || ! Hash::check($data['current_password'], $actor->password)) {
                 throw ValidationException::withMessages(['current_password' => 'The current password is incorrect.']);
             }
@@ -43,6 +44,7 @@ class AccountRestrictionController extends Controller
                 'status' => $data['status'], 'reason' => $data['reason'], 'updated_by' => $actor->id, 'updated_at' => now(),
             ]);
             Identity::revoke($target);
+            Password::broker()->deleteToken($target);
             Audit::record('user.access-changed', $actor->id, context: ['member' => $member, 'status' => $data['status'], 'reason' => $data['reason']]);
         }, attempts: 3);
 

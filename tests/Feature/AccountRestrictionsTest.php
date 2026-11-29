@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
@@ -39,7 +40,9 @@ class AccountRestrictionsTest extends TestCase
         config(['network.account_restrictions' => true]);
         $this->actingAs($operator)->post($url, $data)->assertForbidden();
         $this->actingAs($admin)->post($url, array_replace($data, ['current_password' => 'wrong']))->assertSessionHasErrors('current_password');
+        $oldToken = Password::broker()->createToken($member->fresh());
         $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse(Password::broker()->tokenExists($member->fresh(), $oldToken));
         $this->assertSame(1, $member->fresh()->session_version);
         $this->assertDatabaseHas('account_restrictions', ['user_id' => $member->id, 'status' => 'suspended']);
         $this->assertDatabaseHas('audit_logs', ['actor_id' => $admin->id, 'action' => 'user.access-changed']);
@@ -53,6 +56,9 @@ class AccountRestrictionsTest extends TestCase
         config(['network.account_restrictions' => false]);
         $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
         $this->assertGuest();
+        Notification::fake();
+        $this->post('https://canadamb.ca/forgot-password', ['email' => $member->email])->assertRedirect();
+        Notification::assertNothingSent();
         $token = Password::broker()->createToken($member->fresh());
         $this->post('https://canadamb.ca/reset-password', ['email' => $member->email, 'token' => $token, 'password' => 'Reset567', 'password_confirmation' => 'Reset567'])->assertSessionHasErrors('email');
         $this->assertTrue(Hash::check('password', $member->fresh()->password));
@@ -61,6 +67,7 @@ class AccountRestrictionsTest extends TestCase
         $version = AccountRestrictions::version(DB::table('account_restrictions')->where('user_id', $member->id)->first(), (int) $member->fresh()->session_version);
         $this->actingAs($admin)->post($url, array_replace($data, ['status' => 'active', 'reason' => 'review', 'version' => $version]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(2, $member->fresh()->session_version);
+        $this->assertFalse(Password::broker()->tokenExists($member->fresh(), $token));
         $this->post($url, array_replace($data, ['status' => 'banned', 'version' => $version]))->assertSessionHasErrors('version');
         $this->post('https://canadamb.ca/account/logout')->assertRedirect();
         $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();

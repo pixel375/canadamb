@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AccountRestrictions;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,6 +24,13 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     {
         if (! config('network.prelaunch')) {
             parent::sendEmailVerificationNotification();
+        }
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        if (! config('network.prelaunch') && ! AccountRestrictions::blocked($this->id)) {
+            parent::sendPasswordResetNotification($token);
         }
     }
 
