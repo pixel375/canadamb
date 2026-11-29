@@ -27,7 +27,9 @@ class MoveToManitobaTest extends TestCase
                 ->assertHeader('Referrer-Policy', 'no-referrer')->assertSee('Move to Manitoba')->assertSee('href="/move-to-manitoba/countries/india"', false);
             $this->get('https://'.$host.'/move-to-manitoba/countries/india')->assertOk()->assertSee('Moving from India')
                 ->assertSee('href="https://canadamb.ca/move-to-manitoba/countries/india"', false)
-                ->assertSee('Country-specific police certificate instructions');
+                ->assertSee('Country-specific police certificate instructions')
+                ->assertSee('href="/move-to-manitoba/discussions?q=India"', false)
+                ->assertSee('Search conversations mentioning India');
             foreach (['pathways', 'pathways/skilled-worker-overseas', 'contacts', 'prepare', 'settle'] as $path) {
                 $this->get('https://'.$host.'/move-to-manitoba/'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
@@ -78,6 +80,8 @@ class MoveToManitobaTest extends TestCase
         $this->get($main.$path.'?location=brandon')->assertOk()->assertSee('Brandon newcomer question')->assertDontSee($input['title']);
         $this->get($main.'/community/'.$thread->id)->assertOk()->assertSee('Community experiences, not official immigration advice.');
         $this->get($local.'/community/'.$thread->id)->assertNotFound();
+        $this->get($main.'/move-to-manitoba/pathways/skilled-worker-overseas')->assertOk()
+            ->assertSee('href="/move-to-manitoba/discussions?q=Skilled%20Worker%20Overseas"', false);
         config(['network.prelaunch' => false]);
         $this->get($main.$path)->assertNotFound();
     }
@@ -101,6 +105,28 @@ class MoveToManitobaTest extends TestCase
             ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory')
             ->assertDontSee('Düsseldorf')->assertSee('Stored centre information is unavailable or due for review');
         $this->get($base.'russia')->assertOk()->assertDontSee('Service restriction:')->assertSee('Find current visa application centres and service notices');
+    }
+
+    public function test_contact_snapshots_require_valid_recent_review_dates_for_each_country(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-12-06 18:00:00 UTC');
+        $base = 'https://canadamb.ca/move-to-manitoba/countries/';
+        foreach ([
+            ['2026-12-07', '2026-12-14'],
+            ['2026-12-01', '2026-12-31'],
+            ['2026-12-01', '2026-12-01'],
+            ['2026-11-31', '2026-12-07'],
+            ['2026-12-06', null],
+        ] as [$checked, $due]) {
+            config(['newcomers.countries.germany.contact_checked_on' => $checked, 'newcomers.countries.germany.contact_review_due' => $due]);
+            $this->get($base.'germany')->assertOk()->assertDontSee('Vienna, Austria')->assertDontSee('Düsseldorf')
+                ->assertSee('Check the current IRCC visa-office directory');
+        }
+        config(['newcomers.countries.germany.contact_checked_on' => '2026-12-06', 'newcomers.countries.germany.contact_review_due' => '2026-12-13']);
+        $this->get($base.'germany')->assertOk()->assertSee('Vienna, Austria')->assertSee('City listings checked 2026-12-06');
+        $this->get($base.'russia')->assertOk()->assertDontSee('Warsaw, Poland')->assertDontSee('Service restriction:');
     }
 
     public function test_preparation_and_settlement_journeys_link_to_authorities(): void

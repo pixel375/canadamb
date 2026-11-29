@@ -2,7 +2,7 @@
     <div class="container page-shell newcomer-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>Moving from {{ $country['name'] }}</h1><p>Official starting points for people researching a move to Manitoba.</p></div></div>
         @include('newcomers.notice')
-        @include('newcomers.discussion-link')
+        @include('newcomers.discussion-link', ['discussionTerm' => $country['name']])
         <section class="panel form-stack">
             <h2>Start your research</h2>
             <ol class="form-stack">
@@ -27,7 +27,7 @@
             <h2>Immigration processing office</h2>
             @if($officeCurrent && !empty($country['office']))
                 <p>{{ $country['office'] }}</p>
-                <p class="field-note">Listed in IRCC's country-of-application directory when checked {{ $checkedOn }}. This is not a case assignment, appointment location or instruction to travel. Follow your own application's directions.</p>
+                <p class="field-note">Listed in IRCC's country-of-application directory when checked {{ $contactCheckedOn }}. This is not a case assignment, appointment location or instruction to travel. Follow your own application's directions.</p>
             @else
                 <p>The stored office listing is due for review. Use the current IRCC directory instead.</p>
             @endif
@@ -38,7 +38,7 @@
             <h2>Visa application centres</h2>
             <p>These contracted service centres are separate from the visa processing office. They do not decide applications or provide immigration advice. Book biometrics if instructed and confirm services with the current IRCC directory before travelling.</p>
             @if($officeCurrent && !empty($country['vac_cities']))
-                <p class="field-note">City listings checked {{ $checkedOn }}; this is not a confirmation of current opening hours or availability.</p>
+                <p class="field-note">City listings checked {{ $contactCheckedOn }}; this is not a confirmation of current opening hours or availability.</p>
                 <ul class="form-grid">
                     @foreach($country['vac_cities'] as $city)<li>{{ $city }}</li>@endforeach
                 </ul>
