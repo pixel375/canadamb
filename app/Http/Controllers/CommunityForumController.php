@@ -32,7 +32,7 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
-        $rules = ['q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:recent,newest,replies',
+        $rules = ['q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:recent,newest,replies,trending',
             'topics' => 'nullable|in:open,unanswered,following', 'activity' => 'nullable|in:7,30'];
         if ($site->isNetwork()) {
             $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
@@ -58,9 +58,14 @@ class CommunityForumController extends Controller
         $categoryCounts = (clone $matching)->toBase()->select('category')->selectRaw('COUNT(*) as total')->groupBy('category')->pluck('total', 'category');
         $threads = $matching->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->orderByDesc('pinned');
+        if (($filters['sort'] ?? null) === 'trending') {
+            $threads->withCount(['replies as recent_replies_count' => fn ($query) => $query->where('status', 'approved')
+                ->where('created_at', '>=', now()->subDays(7))->where('created_at', '<=', now())]);
+        }
         match ($filters['sort'] ?? 'recent') {
             'newest' => $threads->latest('created_at'),
             'replies' => $threads->orderByDesc('replies_count')->orderByDesc('last_activity_at'),
+            'trending' => $threads->orderByDesc('recent_replies_count')->orderByDesc('last_activity_at'),
             default => $threads->orderByDesc('last_activity_at'),
         };
         $threads = $threads->orderByDesc('id')->paginate(18)->appends(LocationScope::preserveAll($filters));

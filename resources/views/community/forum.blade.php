@@ -51,8 +51,9 @@
                         @endif
                         <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
-                        <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
+                        <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <button class="button button-primary" type="submit">Search</button>
+                        <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($forumSite, '/community', $forumPlace) }}">Clear search filters</a>
                     </form>
                 </details>
                 <div class="panel discussion-topics">
@@ -99,6 +100,7 @@
                                         @endif
                                     </span>
                                     <span><x-icon name="messages" size="15"/> {{ $thread->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $thread->replies_count) }}</span>
+                                    @if(($filters['sort'] ?? '') === 'trending')<span>{{ $thread->recent_replies_count }} {{ \Illuminate\Support\Str::plural('reply', $thread->recent_replies_count) }} in the past 7 days</span>@endif
                                     <span><x-icon name="clock" size="15"/> Active {{ $thread->last_activity_at?->diffForHumans() ?? 'recently' }}</span>
                                     @if($thread->locked)<span class="discussion-topic-locked">Locked</span>@endif
                                 </div>

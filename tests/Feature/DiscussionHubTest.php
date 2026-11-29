@@ -153,6 +153,42 @@ class DiscussionHubTest extends TestCase
         $this->actingAs($other)->get($base.'?topics=following')->assertOk()->assertDontSee('Open unanswered fixture');
     }
 
+    public function test_trending_discussions_rank_recent_public_replies_and_preserve_pins_and_portal_scope(): void
+    {
+        $author = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole()->id;
+        $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
+        $threads = collect();
+        foreach ([
+            ['Pinned fixture topic', $brandon, 'approved', true],
+            ['Recent active fixture', $brandon, 'approved', false],
+            ['Older active fixture', $brandon, 'approved', false],
+            ['Hidden fixture topic', $brandon, 'pending', false],
+            ['Remote fixture topic', $winnipeg, 'approved', false],
+        ] as [$title, $location, $status, $pinned]) {
+            $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => $location,
+                'title' => $title, 'category' => 'general', 'body' => 'A public community discussion fixture.']);
+            $thread->forceFill(['status' => $status, 'pinned' => $pinned, 'last_activity_at' => now()])->save();
+            $threads->push($thread);
+        }
+        foreach ([[1, 'approved', 2], [1, 'approved', 3], [2, 'approved', 8], [2, 'approved', 9],
+            [2, 'approved', 10], [2, 'pending', 1], [2, 'rejected', 1], [2, 'approved', -1], [3, 'approved', 1], [4, 'approved', 1]] as [$index, $status, $age]) {
+            $reply = $threads[$index]->replies()->create(['author_id' => $author->id, 'body' => 'Discussion response fixture.']);
+            $reply->forceFill(['status' => $status, 'created_at' => now()->subDays($age)])->save();
+        }
+        $url = 'https://brandonmb.ca/community?sort=trending';
+        $this->get($url)->assertOk()
+            ->assertSeeInOrder(['Pinned fixture topic', 'Recent active fixture', 'Older active fixture'])
+            ->assertSee('2 replies in the past 7 days')
+            ->assertDontSee('Hidden fixture topic')->assertDontSee('Remote fixture topic')
+            ->assertViewHas('threads', fn ($items) => (int) $items->firstWhere('id', $threads[1]->id)->recent_replies_count === 2
+                && (int) $items->firstWhere('id', $threads[2]->id)->recent_replies_count === 0);
+        $this->get('https://canadamb.ca/community?location=brandon&sort=trending')->assertOk()
+            ->assertDontSee('Remote fixture topic')->assertSee('sort=trending&amp;location=brandon', false)
+            ->assertSee('href="/community?location=brandon"', false);
+        $this->get('https://canadamb.ca/community?sort=trending')->assertOk()->assertSee('Remote fixture topic');
+    }
+
     public function test_shared_post_composer_uses_existing_moderated_discussion_and_event_endpoints(): void
     {
         $this->get('https://canadamb.ca/community/new?type=event')->assertRedirect();
