@@ -104,3 +104,5 @@ Worldwide fallback: https://www.international.gc.ca/world-monde/country-pays/ind
 ### O14 first implementation
 
 Dedicated newcomer discussion preview route uses the ordinary existing Moving to Manitoba (newcomers) category, approved-only Community::threads scope, search/open/unanswered/sort and shared composer, follow, moderation and reporting paths. No new storage. Province-wide posts default to no location on CanadaMB; BrandonMB retains existing fixed-location restrictions. Newcomer content in the ordinary forum is governed by the existing community module and publication policy (not editorial-guide publication); the dedicated resource route stays prelaunch-only. Avoid automatic cross-domain navigation. Country/pathway topic metadata, cross-portal province-wide participation and full browser tests remain open.
+
+Browser acceptance added for the private newcomer hub on both test hosts at mobile/desktop sizes, with JavaScript disabled. The separate disposable prelaunch server uses only loopback access; no production credentials or settings are changed.

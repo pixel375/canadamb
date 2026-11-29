@@ -105,6 +105,24 @@ jobs:
           done
           cat staged-server.log
           exit 1
+      - name: Exercise private newcomer hub and discussion navigation
+        env:
+          APP_URL: http://canadamb.localhost:8002
+          CANADAMB_PRELAUNCH: 'true'
+          CANADAMB_PRELAUNCH_IPS: '127.0.0.1,::1'
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8002 --no-reload > newcomer-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8002/ >/dev/null; then
+              node tests/Browser/prelaunch-newcomers.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat newcomer-server.log
+          exit 1
       - name: Preserve screenshots and local logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -114,6 +132,7 @@ jobs:
             test-results/
             navigation-server.log
             staged-server.log
+            newcomer-server.log
             storage/logs/laravel.log
           if-no-files-found: ignore
       - name: Stop disposable server
