@@ -17,6 +17,22 @@ class AccountActivityNavigationTest extends TestCase
 
     protected $seed = true;
 
+    public function test_account_shortcuts_keep_core_actions_without_redundant_descriptions(): void
+    {
+        $member = User::factory()->create();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->actingAs($member)->get($host.'/account/profile')->assertOk()
+                ->assertSee('class="account-shortcut-grid"', false)
+                ->assertSee('href="/account/listings"', false)
+                ->assertSee('href="/account/messages"', false)
+                ->assertSee('href="/account/saved-jobs"', false)
+                ->assertSee('href="/account/notifications"', false)
+                ->assertSee('href="/account/settings"', false)
+                ->assertDontSee('Manage your Marketplace posts')
+                ->assertDontSee('Items you bookmarked');
+        }
+    }
+
     public function test_notifications_hub_requires_login_and_shows_empty_state_for_member(): void
     {
         $this->get('https://canadamb.ca/account/notifications')->assertRedirect();

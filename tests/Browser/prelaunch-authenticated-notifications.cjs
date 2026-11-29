@@ -292,8 +292,19 @@ const fs = require('node:fs');
                         'Desktop browse filters are not beside a usable results column: ' + route);
                 } else {
                     check(!(await sidebar.evaluate(el => el.open)), 'Unfiltered mobile sidebar should start collapsed: ' + route);
-                    await sidebar.locator('summary').click();
+                    await sidebar.locator(':scope > summary').click();
                     check(await sidebar.locator('form').isVisible(), 'Mobile filter disclosure failed: ' + route);
+                }
+                if (route === '/jobs' || route === '/businesses') {
+                    const advanced = sidebar.locator('.more-filters');
+                    const field = advanced.locator(route === '/jobs' ? 'input[name="employer"]' : 'select[name="contact"]');
+                    check(await advanced.count() === 1 && !(await advanced.evaluate(el => el.open)),
+                        'Advanced filters should start closed: ' + route);
+                    check(!(await field.isVisible()), 'Advanced field visible while collapsed: ' + route);
+                    await advanced.locator(':scope > summary').click();
+                    check(await field.isVisible(), 'More filters failed to reveal field: ' + route);
+                    await advanced.locator(':scope > summary').click();
+                    check(!(await field.isVisible()), 'More filters failed to collapse: ' + route);
                 }
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
                     'Browse workspace overflow: ' + route + ' at ' + width);
@@ -376,6 +387,7 @@ const fs = require('node:fs');
             check(await dashboard.getByRole('link', { name: /My listings/ }).isVisible(), 'Dashboard missing listings');
             check(await dashboard.getByRole('link', { name: /Saved jobs/ }).isVisible(), 'Dashboard missing saved jobs');
             check(await dashboard.getByRole('link', { name: /Notifications/ }).isVisible(), 'Dashboard missing notifications');
+            check(await dashboard.locator('.account-shortcut-copy small').count() === 0, 'Dashboard repeats shortcut labels in descriptions');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Account dashboard overflow');
             const editorResponse = await page.goto(host + '/marketplace/new?location=brandon');
             check(editorResponse?.ok(), 'Listing editor request failed');
