@@ -1974,3 +1974,18 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .discussion-parent-reference[hidden] { display: none; }
 .discussion-comment-action { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; }
 .discussion-parent-reference [data-reply-cancel] { justify-self: start; min-height: 36px; display: inline-flex; align-items: center; }
+
+/* Newcomer pages contain long resource labels and no-JS forms. Keep their
+   grid tracks shrinkable rather than clipping overflow on narrow screens. */
+.newcomer-shell .form-stack { grid-template-columns: minmax(0, 1fr); }
+.newcomer-shell .form-grid, .newcomer-shell .filter-bar { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.newcomer-shell .panel, .newcomer-shell .page-intro > *, .newcomer-shell .inline-actions, .newcomer-shell .discussion-intro-actions { min-width: 0; max-width: 100%; }
+.newcomer-shell p, .newcomer-shell li, .newcomer-shell a, .newcomer-shell h1, .newcomer-shell h2, .newcomer-shell h3 { overflow-wrap: anywhere; }
+.newcomer-shell .button { min-width: 0; max-width: 100%; white-space: normal; text-align: center; }
+.newcomer-shell .button svg { flex-shrink: 0; }
+.newcomer-shell ol, .newcomer-shell ul { padding-inline-start: 1.25rem; }
+@media (max-width: 480px) {
+    .newcomer-shell .form-grid, .newcomer-shell .filter-bar { grid-template-columns: minmax(0, 1fr); }
+    .newcomer-shell .inline-actions { align-items: stretch; flex-wrap: wrap; }
+    .newcomer-shell .discussion-intro-actions { flex-wrap: wrap; }
+}

@@ -1,6 +1,6 @@
 @php($site = request()->attributes->get('site'))
 <x-layouts.site title="Newcomer discussions" description="Questions and community experiences about moving to Manitoba." :canonical="$canonical">
-    <div class="container page-shell">
+    <div class="container page-shell newcomer-shell">
         <div class="page-intro discussion-intro">
             <div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><p class="section-label">Community experiences</p><h1>Newcomer discussions</h1><p>Ask questions about moving, share your experiences and connect with other newcomers.</p></div>
             <div class="discussion-intro-actions"><a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="17"/> Start a discussion</a>@if(auth()->user()?->hasVerifiedEmail())<a class="button button-outline" href="/account/discussions?category=newcomers">My discussions</a><a class="button button-outline" href="/account/followed-discussions?category=newcomers">Following</a>@endif</div>

@@ -12,8 +12,17 @@ const fs = require('node:fs');
                 try {
                     const page = await context.newPage();
                     const assertLayout = async (label) => {
-                        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-                            label + ' overflows at ' + width + ' on ' + host);
+                        const layout = await page.evaluate(() => ({
+                            viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+                            offenders: [...document.querySelectorAll('main *')]
+                                .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+                                .slice(0, 12).map(el => ({ tag: el.tagName, class: String(el.className).slice(0, 120), right: el.getBoundingClientRect().right }))
+                        }));
+                        if (layout.scrollWidth > layout.viewport + 1) {
+                            await page.screenshot({ path: 'test-results/newcomer-overflow-' + (host.includes('brandon') ? 'brandon' : 'province') + '-' + width + '.png', fullPage: true });
+                        }
+                        check(layout.scrollWidth <= layout.viewport + 1,
+                            label + ' overflows at ' + width + ' on ' + host + ': ' + JSON.stringify(layout));
                         check(new URL(page.url()).origin === host, label + ' unexpectedly switched domains');
                     };
                     await page.goto(host);

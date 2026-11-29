@@ -1,5 +1,5 @@
 <x-layouts.site title="Move to Manitoba" description="Official immigration and newcomer resource directory for Manitoba." :canonical="$canonical">
-    <div class="container page-shell">
+    <div class="container page-shell newcomer-shell">
         <div class="page-intro"><div><p class="section-label">Newcomer resources</p><h1>Move to Manitoba</h1><p>Start exploring your journey to Manitoba, Canada.</p></div></div>
         @include('newcomers.notice')
         @include('newcomers.discussion-link')
