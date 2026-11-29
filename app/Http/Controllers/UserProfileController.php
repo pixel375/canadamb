@@ -75,7 +75,7 @@ class UserProfileController extends Controller
             'member' => $user,
             'signupLocation' => SignupLocations::publicName($user->id),
             'isOwn' => $request->user()?->is($user) ?? false,
-            'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled,
+            'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled, 'networkInventory' => $site->isNetwork(),
         ]);
     }
 
