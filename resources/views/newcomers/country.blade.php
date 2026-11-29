@@ -55,6 +55,19 @@
                 <a class="text-link" href="{{ $country['police'] }}" rel="noreferrer">IRCC: police certificate instructions for {{ $country['name'] }}</a>
             </section>
         @endif
+        <section class="panel form-stack">
+            <h2>Citizenship, residence and application location</h2>
+            <p>These may be three different places. This page provides geographic references for {{ $country['name'] }}, not a determination of your citizenship, residence, processing office or eligibility. Select the applicable place in the official instructions for each task.</p>
+            <a class="text-link" href="/move-to-manitoba/country-directory">Search for another country or territory</a>
+        </section>
+        @foreach($researchGroups as $group)
+            <section class="panel form-stack">
+                <h2>{{ $group['title'] }}</h2><p>{{ $group['summary'] }}</p>
+                @foreach($group['sources'] as $source)
+                    <div><a class="text-link" href="{{ $source['url'] }}" rel="noreferrer">{{ $source['title'] }}</a><p class="field-note">{{ $source['authority'] }}</p></div>
+                @endforeach
+            </section>
+        @endforeach
         @include('newcomers.sources')
         <p><a class="text-link" href="/move-to-manitoba/prepare">Prepare for your move</a> · <a class="text-link" href="/move-to-manitoba/settle">Settlement resources</a></p>
     </div>

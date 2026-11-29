@@ -122,6 +122,27 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca'.$path.'&topics=following&activity=7')->assertOk()->assertSee('Brandon India rent')->assertDontSee('Province India housing');
     }
 
+    public function test_country_guides_distinguish_geography_and_link_to_current_application_instructions(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['india', 'germany', 'russia', 'united-states'] as $country) {
+                $this->get('https://'.$host.'/move-to-manitoba/countries/'.$country)->assertOk()
+                    ->assertSee('Citizenship, residence and application location')
+                    ->assertSee('Application forms and supporting documents')
+                    ->assertSee('Find an approved panel physician')
+                    ->assertSee('Check if you need a visa or eTA')
+                    ->assertSee('IRCC web form');
+            }
+        }
+        foreach (config('newcomer_country_research') as $group) {
+            foreach ($group['sources'] as $id) {
+                $this->assertArrayHasKey($id, config('newcomers.sources'));
+            }
+        }
+    }
+
     public function test_country_specific_sources_and_expired_office_snapshots(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

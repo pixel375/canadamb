@@ -146,6 +146,7 @@ class MoveToManitobaController extends Controller
             'country' => $record, 'officeCurrent' => $review['status'] === 'current',
             'contactCheckedOn' => $review['checked_on'],
             'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
+            'researchGroups' => $this->journey(config('newcomer_country_research')),
         ]);
     }
 

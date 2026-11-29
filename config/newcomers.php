@@ -97,6 +97,13 @@ return [
         'winnipeg-transit' => ['title' => 'Winnipeg Transit trip planning', 'authority' => 'City of Winnipeg', 'url' => 'https://www.winnipeg.ca/services-programs/transportation-roads-parking/transit/trips-schedules/winnipeg-transit-app'],
         'household-goods' => ['title' => 'Moving or returning to Canada — household goods', 'authority' => 'CBSA', 'url' => 'https://www.cbsa-asfc.gc.ca/travel-voyage/mrc-drc-eng.html'],
         'pets' => ['title' => 'Travelling with a pet', 'authority' => 'Canadian Food Inspection Agency', 'url' => 'https://inspection.canada.ca/en/travelling-pets-food-plants/travelling-pets?wbdisable=true'],
+        'forms' => ['title' => 'Find IRCC application forms and instructions', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides.html'],
+        'translation' => ['title' => 'IRCC supporting-document language and translation instructions', 'authority' => 'IRCC', 'url' => 'https://www.ircc.canada.ca/english/helpcentre/answer.asp?qnum=18'],
+        'entry-country' => ['title' => 'Entry requirements by citizenship and travel document', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/entry-requirements-country.html'],
+        'visa-eta' => ['title' => 'Check if you need a visa or eTA', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/check-visa-eta.html'],
+        'medical-permanent' => ['title' => 'Medical examinations for permanent residence applicants', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/services/application/medical-police/medical-exams/requirements-permanent-residents.html'],
+        'panel-physician' => ['title' => 'Find an approved panel physician', 'authority' => 'IRCC', 'url' => 'https://ircc.canada.ca/appsurl.asp?id=4&lang=eng'],
+        'ircc-webform' => ['title' => 'IRCC web form', 'authority' => 'IRCC', 'url' => 'https://www.canada.ca/en/immigration-refugees-citizenship/corporate/contact-ircc/web-form.html'],
     ],
     'pathways' => [
         'skilled-worker-overseas' => ['title' => 'Skilled Worker Overseas', 'summary' => 'Explore Manitoba’s overseas skilled worker pathway.', 'sources' => ['overseas', 'apply', 'nominee']],
