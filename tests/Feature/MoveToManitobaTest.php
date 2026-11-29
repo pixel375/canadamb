@@ -94,10 +94,14 @@ class MoveToManitobaTest extends TestCase
         $this->travelTo('2026-11-28 18:00:00 UTC');
         $base = 'https://canadamb.ca/move-to-manitoba/countries/';
         foreach (array_keys(config('newcomers.countries')) as $slug) {
-            $this->get($base.$slug)->assertOk()->assertSee('police-certificates/how/'.$slug.'.html', false)
+            $this->get($base.$slug)->assertOk()->assertSee(config('newcomers.countries.'.$slug.'.police'), false)
                 ->assertSee(config('newcomers.countries.'.$slug.'.office'))
                 ->assertSee(config('newcomers.countries.'.$slug.'.vac_cities.0'));
         }
+        $this->get($base.'south-korea')->assertOk()->assertSee('police-certificates/how/korea-south.html', false)
+            ->assertSee('Manila, Philippines')->assertSee('Seoul');
+        $this->get('https://canadamb.ca/move-to-manitoba?q=Republic%20of%20Korea')->assertOk()
+            ->assertSee('href="/move-to-manitoba/countries/south-korea"', false);
         $this->get($base.'nigeria')->assertOk()->assertSee('Temporary residents: Nairobi, Kenya; permanent residents: Accra, Ghana');
         $this->get('https://canadamb.ca/move-to-manitoba?q=UK')->assertOk()->assertSee('href="/move-to-manitoba/countries/united-kingdom"', false);
         $this->get($base.'russia')->assertOk()->assertSee('Service restriction:')->assertSee('do not accept passports or documents');
