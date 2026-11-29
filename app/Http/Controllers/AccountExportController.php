@@ -172,6 +172,9 @@ class AccountExportController extends Controller
             if (Schema::hasTable('user_signup_locations')) {
                 $profile['signup_location_id'] = DB::table('user_signup_locations')->where('user_id', $user->id)->value('location_id');
             }
+            if (Schema::hasTable('account_restrictions')) {
+                $profile['account_access'] = DB::table('account_restrictions')->where('user_id', $user->id)->first(['status', 'reason', 'updated_at']);
+            }
             $records = $user->id > $after ? collect([$profile]) : collect();
         } elseif ($section === 'notification-preferences') {
             $records = DB::table('notification_preferences')->where('user_id', $user->id)->where('user_id', '>', $after)

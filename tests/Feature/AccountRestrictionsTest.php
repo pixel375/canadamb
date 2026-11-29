@@ -1,0 +1,62 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\AccountRestrictions;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class AccountRestrictionsTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function runDatabaseMigrations()
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            DB::table('account_restrictions')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
+
+    public function test_account_access_is_super_admin_only_revokes_sessions_and_survives_flag_off(): void
+    {
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $operator = User::factory()->create(['role' => 'network_admin']);
+        $url = 'https://canadamb.ca/admin/members/'.$member->id.'/access';
+        $data = ['status' => 'suspended', 'reason' => 'spam', 'version' => AccountRestrictions::version(null), 'current_password' => 'password', 'confirm_change' => '1'];
+        $this->actingAs($admin)->post($url, $data)->assertNotFound();
+        config(['network.account_restrictions' => true]);
+        $this->actingAs($operator)->post($url, $data)->assertForbidden();
+        $this->actingAs($admin)->post($url, array_replace($data, ['current_password' => 'wrong']))->assertSessionHasErrors('current_password');
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, $member->fresh()->session_version);
+        $this->assertDatabaseHas('account_restrictions', ['user_id' => $member->id, 'status' => 'suspended']);
+        $this->assertDatabaseHas('audit_logs', ['actor_id' => $admin->id, 'action' => 'user.access-changed']);
+        $this->post($url, $data)->assertSessionHasErrors('version');
+        $this->post('https://canadamb.ca/admin/members/'.$operator->id.'/access', $data)->assertForbidden();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->actingAs($member->fresh())->withSession(['session_version' => 1, 'session_host' => parse_url($host, PHP_URL_HOST)])
+                ->get($host.'/account/settings')->assertRedirect();
+            $this->assertGuest();
+        }
+        config(['network.account_restrictions' => false]);
+        $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+        config(['network.account_restrictions' => true]);
+        $version = AccountRestrictions::version(DB::table('account_restrictions')->where('user_id', $member->id)->first());
+        $this->actingAs($admin)->post($url, array_replace($data, ['status' => 'active', 'reason' => 'review', 'version' => $version]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(2, $member->fresh()->session_version);
+        $this->post('https://canadamb.ca/account/logout')->assertRedirect();
+        $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($member->fresh());
+    }
+}

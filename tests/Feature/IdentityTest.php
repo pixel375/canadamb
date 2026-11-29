@@ -63,6 +63,9 @@ class IdentityTest extends TestCase
 
     public function test_display_names_use_consistent_validation_in_signup_and_settings(): void
     {
+        $this->post('https://canadamb.ca/register', ['name' => "\u{200B}", 'email' => 'invisible@example.test',
+            'password' => 'Test4567', 'password_confirmation' => 'Test4567'])->assertSessionHasErrors('name');
+        $this->assertDatabaseCount('users', 0);
         $member = User::factory()->create();
         $this->actingAs($member)->post('https://canadamb.ca/account/settings', ['name' => "A\u{202E}B", 'version' => $member->profileVersion()])->assertSessionHasErrors('name');
         $this->post('https://canadamb.ca/account/settings', ['name' => '李', 'version' => $member->profileVersion()])->assertRedirect()->assertSessionHasNoErrors();
