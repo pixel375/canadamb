@@ -12,6 +12,7 @@ use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
@@ -173,7 +174,10 @@ class NetworkController extends Controller
             ->where('locations.province', 'MB')->where('locations.selectable', true)
             ->pluck('locations.name', 'user_signup_locations.user_id') : collect();
 
-        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames'))
+        $restrictionsEnabled = AccountRestrictions::enabled() && $request->user()->role === 'super_admin';
+        $restrictions = $restrictionsEnabled ? DB::table('account_restrictions')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
+
+        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateUser;
 use App\Actions\Fortify\ResetPassword;
+use App\Auth\MemberUserProvider;
 use App\Http\Responses\LoginResponse as CentralLoginResponse;
 use App\Http\Responses\PasswordResetFailed;
 use App\Http\Responses\PasswordResetRequested;
@@ -22,6 +23,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         Passport::useClientModel(CommunityOAuthClient::class);
+        Auth::provider('canadamb-members', fn ($app, array $config) => new MemberUserProvider($app['hash'], $config['model']));
     }
 
     public function boot(): void

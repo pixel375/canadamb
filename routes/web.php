@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountExportController;
 use App\Http\Controllers\AccountNotificationsController;
 use App\Http\Controllers\AccountPrivacyController;
+use App\Http\Controllers\Admin\AccountRestrictionController;
 use App\Http\Controllers\Admin\AdvertisingReviewController;
 use App\Http\Controllers\Admin\BusinessEntitlementController;
 use App\Http\Controllers\Admin\BusinessReviewController;
@@ -300,6 +301,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/audit', [NetworkController::class, 'audit']);
     Route::get('/readiness', [NetworkController::class, 'readiness']);
     Route::get('/members', [NetworkController::class, 'members'])->middleware('throttle:30,1,admin-members');
+    Route::post('/members/{member}/access', [AccountRestrictionController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-access']);
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);

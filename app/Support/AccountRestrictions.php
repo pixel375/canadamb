@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+final class AccountRestrictions
+{
+    public static function enabled(): bool
+    {
+        return (bool) config('network.account_restrictions') && Schema::hasTable('account_restrictions');
+    }
+
+    public static function blocked(int $member): bool
+    {
+        // Turning off new moderation actions must never silently restore restricted accounts.
+        if (! Schema::hasTable('account_restrictions')) {
+            abort_if(config('network.account_restrictions'), 503);
+
+            return false;
+        }
+
+        return DB::table('account_restrictions')->where('user_id', $member)->whereIn('status', ['suspended', 'banned'])->exists();
+    }
+
+    public static function version(?object $record): string
+    {
+        return hash('sha256', json_encode($record ? [$record->user_id, $record->status, $record->reason, $record->updated_by, $record->updated_at] : [], JSON_THROW_ON_ERROR));
+    }
+}

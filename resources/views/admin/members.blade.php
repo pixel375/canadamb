@@ -1,5 +1,5 @@
 <x-layouts.admin title="Members">
-    <div class="page-intro"><div><p class="section-label">Manitoba network</p><h1>Members</h1><p>Find an account by display name or exact member reference. The directory is read-only; it does not expose email addresses, credentials or private conversations.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
+    <div class="page-intro"><div><p class="section-label">Manitoba network</p><h1>Members</h1><p>Find an account by display name or exact member reference. Email addresses, credentials and private conversations are not displayed.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
     <form method="get" action="/admin/members" class="panel form-stack">
         <div class="form-grid">
             <label>Display name<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
@@ -21,6 +21,20 @@
                     @if($signupLocationsEnabled)<p class="field-note">Signup community: {{ $signupNames->get($member->id, 'Not recorded or unavailable') }}</p>@endif
                 </div>
                 <div class="inline-actions"><a class="text-link" href="/users/{{ $member->id }}">Public profile</a><a class="text-link" href="/admin/audit?actor_id={{ $member->id }}">Audit activity</a>@if($reportsEnabled)<a class="text-link" href="/admin/content-reports?type=profile&amp;target_reference={{ $member->id }}">Profile reports</a>@endif</div>
+                @if($restrictionsEnabled && $member->role === 'member')
+                    @php($restriction = $restrictions->get($member->id))
+                    <details class="form-stack"><summary>Account access · {{ ucfirst($restriction->status ?? 'active') }}</summary>
+                        <form method="post" action="/admin/members/{{ $member->id }}/access" class="form-stack mt-2">@csrf
+                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::version($restriction) }}">
+                            <label>Access<select name="status"><option value="active" @selected(($restriction->status ?? 'active') === 'active')>Active</option><option value="suspended" @selected(($restriction->status ?? '') === 'suspended')>Suspended</option><option value="banned" @selected(($restriction->status ?? '') === 'banned')>Banned</option></select></label>
+                            <label>Reason<select name="reason">@foreach(['spam' => 'Spam', 'abuse' => 'Abuse', 'fraud' => 'Fraud', 'security' => 'Security', 'review' => 'Review'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                            <p class="field-note">Suspension and bans block sign-in on all communities. Existing public posts remain until separately moderated.</p>
+                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'member-access-password-'.$member->id"/>
+                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm account access change</label>
+                            <button class="button button-outline">Save access</button>
+                        </form>
+                    </details>
+                @endif
             </article>
         @empty
             <p>No members match these filters.</p>

@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\AccountRestrictions;
+use App\Support\Audit;
+use App\Support\Identity;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class AccountRestrictionController extends Controller
+{
+    public function update(Request $request, int $member)
+    {
+        abort_unless(AccountRestrictions::enabled(), 404);
+        $data = $request->validate([
+            'status' => 'required|in:active,suspended,banned',
+            'reason' => 'required|in:spam,abuse,fraud,security,review',
+            'version' => 'required|string|size:64',
+            'current_password' => 'required|string|max:72',
+            'confirm_change' => 'accepted',
+        ]);
+        DB::transaction(function () use ($request, $member, $data) {
+            $actor = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($actor->role === 'super_admin' && $actor->id !== $member && ! AccountRestrictions::blocked($actor->id), 403);
+            if (strlen($data['current_password']) > 72 || ! Hash::check($data['current_password'], $actor->password)) {
+                throw ValidationException::withMessages(['current_password' => 'The current password is incorrect.']);
+            }
+            $target = User::lockForUpdate()->findOrFail($member);
+            abort_unless($target->role === 'member', 403);
+            $record = DB::table('account_restrictions')->where('user_id', $member)->lockForUpdate()->first();
+            if (! hash_equals(AccountRestrictions::version($record), $data['version'])) {
+                throw ValidationException::withMessages(['version' => 'Account status changed. Reload the member page.']);
+            }
+            if (($record->status ?? 'active') === $data['status']) {
+                return;
+            }
+            DB::table('account_restrictions')->updateOrInsert(['user_id' => $member], [
+                'status' => $data['status'], 'reason' => $data['reason'], 'updated_by' => $actor->id, 'updated_at' => now(),
+            ]);
+            Identity::revoke($target);
+            Audit::record('user.access-changed', $actor->id, context: ['member' => $member, 'status' => $data['status'], 'reason' => $data['reason']]);
+        }, attempts: 3);
+
+        return redirect('/admin/members?reference='.$member)->with('status', 'Account access updated.');
+    }
+}

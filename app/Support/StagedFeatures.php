@@ -17,6 +17,7 @@ final class StagedFeatures
         'community_event_discussions' => ['event_id', 'thread_id'],
         'event_series_occurrences' => ['event_id', 'series_key', 'position', 'original_count', 'frequency'],
         'user_signup_locations' => ['user_id', 'location_id', 'created_at'],
+        'account_restrictions' => ['user_id', 'status', 'reason', 'updated_by', 'updated_at'],
         'community_reply_links' => ['reply_id', 'parent_reply_id'],
         'owner_notifications' => ['id', 'user_id', 'kind', 'target_id', 'decision', 'read_at', 'created_at'],
         'push_devices' => ['id', 'user_id', 'site_id', 'endpoint_hash', 'subscription', 'created_at', 'updated_at'],
@@ -47,6 +48,7 @@ final class StagedFeatures
         'community_event_discussions' => [['event_id'], ['thread_id']],
         'event_series_occurrences' => [['event_id'], ['series_key', 'position']],
         'user_signup_locations' => [['user_id']],
+        'account_restrictions' => [['user_id']],
         'community_reply_links' => [['reply_id']],
         'owner_notifications' => [['id']],
         'push_devices' => [['id'], ['endpoint_hash']],
@@ -70,6 +72,7 @@ final class StagedFeatures
     ];
 
     public const DEFINITIONS = [
+        ['2026_11_29_000026_create_account_restrictions', 'Member access restrictions', 'account_restrictions', ['account_restrictions'], [], [], 'Reversible member-only restrictions, session revocation and independent review; no content deletion.'],
         ['2026_11_27_000025_create_event_series_occurrences', 'Persistent recurring event series', 'event_series_identity', ['event_series_occurrences'], [], [], 'New repeated submissions only; historical occurrences are never inferred or grouped by title.'],
         ['2026_11_27_000024_create_push_delivery_states', 'Generic Web Push activity delivery', 'push_delivery', ['push_delivery_states'], [], ['push_devices'], 'Separate default-off sender; empty payload, provider allowlist, bounded retries and no sends during prelaunch.'],
         ['2026_11_27_000023_add_event_date_only', 'Date-only event schedule', 'event_date_only', [], ['community_events' => ['date_only']], [], 'Existing timed events preserved; date-only bounds use local calendar days and exclusive end.'],

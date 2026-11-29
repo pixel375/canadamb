@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Identity;
 use App\Support\NetworkUrl;
 use Illuminate\Http\Request;
@@ -113,6 +114,7 @@ class IdentityController extends Controller
             abort_unless($validated->getAttribute('oauth_client_id') === $site->domain->oauth_client_id
                 && $validated->getAttribute('oauth_scopes') === ['community-sign-in'], 403);
             $user = User::whereKey($validated->getAttribute('oauth_user_id'))->lockForUpdate()->firstOrFail();
+            abort_if(AccountRestrictions::blocked($user->id), 403);
             abort_unless(DB::table('oauth_access_tokens')->where('id', $id)->where('revoked', false)->update(['revoked' => true]), 403);
             DB::table('oauth_refresh_tokens')->where('access_token_id', $id)->update(['revoked' => true]);
 

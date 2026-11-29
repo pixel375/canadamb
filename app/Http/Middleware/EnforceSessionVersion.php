@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AccountRestrictions;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +15,7 @@ class EnforceSessionVersion
         Auth::guard('web')->setRememberDuration(30 * 24 * 60);
         $host = $request->session()->get('session_host');
         $user = $request->user();
-        if ($user && (($host && $host !== $request->getHost())
+        if ($user && (AccountRestrictions::blocked($user->id) || ($host && $host !== $request->getHost())
             || (int) $request->session()->get('session_version', 0) !== (int) $user->session_version)) {
             Auth::logoutCurrentDevice();
             $request->session()->invalidate();
