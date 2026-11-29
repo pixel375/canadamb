@@ -22,6 +22,7 @@
             @forelse($updates as $update)
                 <article class="admin-review-card form-stack">
                     <h2>{{ $update->title }}</h2><p class="field-note">Reference #{{ $update->id }}</p><p>{{ $update->branch->location->name }} · {{ ucfirst($update->type) }} · {{ ucfirst($update->status) }}</p><p class="prose-text">{{ $update->body }}</p>
+                    <x-business-update-visibility :update="$update" :business="$item" :directory-enabled="$directoryEnabled"/>
                     @if(($canManageAll || $update->author_id === auth()->id()) && in_array($update->status, ['pending','approved','rejected'], true))
                         <label class="checkbox-line"><input form="update-batch" type="checkbox" name="updates[]" value="{{ $update->id }}"> Select for withdrawal</label>
                         <input form="update-batch" type="hidden" name="versions[{{ $update->id }}]" value="{{ $update->reviewVersion() }}">

@@ -99,6 +99,33 @@ class BusinessDirectoryTest extends TestCase
         $this->assertSame('approved', $records[2]->fresh()->status);
     }
 
+    public function test_approved_business_updates_explain_closed_branch_visibility_in_both_management_views(): void
+    {
+        $owner = User::factory()->create();
+        $business = Business::create(['slug' => 'visibility-fixture', 'name' => 'Visibility Fixture', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '10 Visibility Road']);
+        $update = BusinessUpdate::create(['business_location_id' => $branch->id, 'author_id' => $owner->id,
+            'title' => 'Visibility fixture announcement', 'body' => 'A public business announcement.', 'type' => 'announcement', 'status' => 'approved', 'published_at' => now()]);
+        $base = 'https://brandonmb.ca';
+        $dashboard = $base.'/account/businesses/'.$business->id;
+        $manage = $dashboard.'/updates?reference='.$update->id;
+        $this->actingAs($owner)->get($dashboard)->assertOk()->assertSee('Your profile is public on this portal.')
+            ->assertSee('Published on this portal.')->assertSee('href="/account/businesses/'.$business->id.'/updates?reference='.$update->id.'"', false);
+        $this->get($manage)->assertOk()->assertSee('Published on this portal.')->assertSee('View public business profile');
+        $this->get($base.'/business-updates')->assertOk()->assertSee($update->title);
+
+        $branch->update(['location_status' => 'closed']);
+        $this->get($dashboard)->assertOk()->assertSee('Your profile is approved but has no open branches on this portal.')
+            ->assertSee('Hidden because this branch is closed.')->assertDontSee('Published on this portal.');
+        $this->get($manage)->assertOk()->assertSee('Hidden because this branch is closed.')
+            ->assertDontSee('View public business profile')->assertDontSee('Edit and submit for review')->assertSee('Withdraw update');
+        $this->get($base.'/business-updates')->assertOk()->assertDontSee($update->title);
+        $this->get('https://canadamb.ca/business-updates')->assertOk()->assertDontSee($update->title);
+        $this->assertSame('approved', $update->fresh()->status);
+        $this->actingAs(User::factory()->create())->get($manage)->assertNotFound();
+    }
+
     public function test_business_team_permissions_are_owner_controlled_and_revocable(): void
     {
         $owner = User::factory()->create();

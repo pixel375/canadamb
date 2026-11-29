@@ -211,10 +211,11 @@ class BusinessController extends Controller
         $site = $request->attributes->get('site');
         $branches = $item->locations()->with('location')->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->get();
 
-        $recentUpdates = DB::table('business_updates')->whereIn('business_location_id', $branches->pluck('id'))
-            ->latest('id')->limit(10)->get(['id', 'title', 'type', 'status', 'created_at']);
+        $recentUpdates = BusinessUpdate::with('branch.location')->whereIn('business_location_id', $branches->pluck('id'))
+            ->latest('id')->limit(10)->get();
+        $directoryEnabled = $this->directory->enabled($site);
 
-        return view('business.form', ['business' => $item, 'branches' => $branches, 'recentUpdates' => $recentUpdates]);
+        return view('business.form', ['business' => $item, 'branches' => $branches, 'recentUpdates' => $recentUpdates, 'directoryEnabled' => $directoryEnabled]);
     }
 
     public function update(Request $request, int $business)
@@ -285,7 +286,9 @@ class BusinessController extends Controller
             ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters);
         $canManageAll = $item->members()->whereKey($request->user()->id)->wherePivotIn('role', ['owner', 'manager'])->exists();
 
-        return view('business.manage-updates', compact('item', 'updates', 'filters', 'canManageAll', 'branches', 'counts'));
+        $directoryEnabled = $this->directory->enabled($site);
+
+        return view('business.manage-updates', compact('item', 'updates', 'filters', 'canManageAll', 'branches', 'counts', 'directoryEnabled'));
     }
 
     public function reviseUpdate(Request $request, int $business, int $update)
