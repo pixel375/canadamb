@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Models\JobPosting;
+use App\Models\Location;
 use App\Support\Audit;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
@@ -34,7 +35,9 @@ class JobController extends Controller
         }
         $items = $query->latest('published_at')->latest('id')->paginate(18)->appends(LocationScope::preserveAll($filters));
 
-        return view('jobs.index', compact('items', 'filters'));
+        $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->pluck('name')->unique()->values() : collect();
+
+        return view('jobs.index', compact('items', 'filters', 'places'));
     }
 
     public function show(Request $request, int $job)

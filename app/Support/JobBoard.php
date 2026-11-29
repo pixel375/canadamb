@@ -59,8 +59,14 @@ class JobBoard
             ->when($filters['workplace'] ?? null, fn ($query, $workplace) => $query->where('workplace', $workplace))
             ->when($filters['pay_unit'] ?? null, fn ($query, $unit) => $query->where('pay_unit', $unit))
             ->when(isset($filters['minimum_pay']), fn ($query) => $query->where('pay_max', '>=', (int) round($filters['minimum_pay'] * 100)))
-            ->when($site->isNetwork() && filled($filters['location'] ?? null), function ($query) use ($filters) {
-                $query->whereHas('branch.location', fn ($location) => KeywordSearch::apply($location, $filters['location'], ['name']));
+            ->when($site->isNetwork() && filled($filters['location'] ?? null), function ($query) use ($filters, $site) {
+                $place = LocationScope::forBrowsing($site, $filters['location'], byName: true);
+                if ($place) {
+                    $query->whereHas('branch', fn ($branch) => $branch->where('location_id', $place->id));
+                } else {
+                    // Retain legacy free-text saved searches, limited to selectable Manitoba communities.
+                    $query->whereHas('branch.location', fn ($location) => KeywordSearch::apply($location->selectable(), $filters['location'], ['name']));
+                }
             });
     }
 

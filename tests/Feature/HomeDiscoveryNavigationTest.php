@@ -238,7 +238,7 @@ class HomeDiscoveryNavigationTest extends TestCase
         $this->get('https://canadamb.ca/jobs?location=Brandon&q=mechanic')
             ->assertOk()->assertSee('class="header-search" action="/jobs"', false)
             ->assertSee('class="site-drawer-search" action="/jobs"', false)
-            ->assertSee('name="location" value="Brandon"', false)->assertSee('value="mechanic"', false);
+            ->assertSee('select name="location"', false)->assertSee('value="Brandon" selected', false)->assertSee('value="mechanic"', false);
         $this->get('https://canadamb.ca/news?location=brandon&q=council')
             ->assertOk()->assertSee('class="header-search" action="/news"', false)
             ->assertSee('class="site-drawer-search" action="/news"', false)

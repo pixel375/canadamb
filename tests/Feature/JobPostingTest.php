@@ -263,7 +263,12 @@ class JobPostingTest extends TestCase
         $this->post("https://canadamb.ca/admin/jobs/$job->id", ['action' => 'approve', 'version' => $job->reviewVersion()])->assertRedirect();
         $this->get('https://brandonmb.ca/jobs?pay_unit=hour&minimum_pay=27')->assertOk()->assertSee($input['title']);
         $this->get('https://brandonmb.ca/jobs?pay_unit=hour&minimum_pay=31')->assertDontSee($input['title']);
-        $this->get('https://canadamb.ca/jobs?location=Brandon')->assertOk()->assertSee($input['title']);
+        $this->get('https://canadamb.ca/jobs?location=Brandon')->assertOk()->assertSee($input['title'])
+            ->assertSee('select name="location"', false)->assertSee('value="Brandon" selected', false);
+        $this->get('https://canadamb.ca/jobs?location=Bran')->assertOk()->assertSee($input['title'])
+            ->assertSee('value="Bran" selected', false)->assertSee('Bran (text search)');
+        $this->get('https://brandonmb.ca/jobs?location=Winnipeg')->assertOk()->assertSee($input['title'])
+            ->assertDontSee('select name="location"', false);
         $this->get('https://canadamb.ca/jobs?location=%25')->assertOk()->assertDontSee($input['title']);
         $this->get('https://canadamb.ca/jobs?q=0')->assertOk()->assertDontSee($input['title']);
         $this->get("https://canadamb.ca/jobs/$job->id")->assertOk()->assertSee($input['title'])->assertSee('About the employer');

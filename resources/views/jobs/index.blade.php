@@ -1,6 +1,6 @@
 <x-layouts.site title="Manitoba jobs">
     <div class="container page-shell browse-page">
-        <div class="page-intro"><div><h1>Jobs</h1><p>Browse active job postings in {{ request()->attributes->get('site')->location?->name ?? 'Manitoba' }}.</p></div>
+        <div class="page-intro"><div><h1>Jobs</h1></div>
             @auth <a href="/account/saved-jobs" class="button button-outline">Saved jobs</a> @endauth
         </div>
         <div class="browse-workspace">
@@ -8,7 +8,12 @@
             <summary><x-icon name="search" size="18"/> Search jobs <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
-            @if(request()->attributes->get('site')->isNetwork())<label>Location<input type="search" name="location" maxlength="150" value="{{ $filters['location'] ?? '' }}"></label>@endif
+            @if(request()->attributes->get('site')->isNetwork())
+                <label>Location<select name="location"><option value="">All Manitoba</option>
+                    @if(filled($filters['location'] ?? null) && !$places->contains($filters['location']))<option value="{{ $filters['location'] }}" selected>{{ $filters['location'] }} (text search)</option>@endif
+                    @foreach($places as $place)<option value="{{ $place }}" @selected(($filters['location'] ?? '') === $place)>{{ $place }}</option>@endforeach
+                </select></label>
+            @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? '') === 'pay-high' || $errors->has('pay_unit')">
             <label>Employer<input type="search" name="employer" maxlength="140" value="{{ $filters['employer'] ?? '' }}" placeholder="Business name"></label>
