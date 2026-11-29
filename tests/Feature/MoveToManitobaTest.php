@@ -178,6 +178,25 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca'.$base.'/settle')->assertOk()->assertSee('data-newcomer-resource="/jobs"', false);
     }
 
+    public function test_federal_pathway_directory_includes_transition_and_distinct_legal_processes(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['express-entry', 'family-sponsorship', 'work-permits', 'study-permits', 'rural-immigration', 'refugee-protection'] as $slug) {
+                $this->get('https://'.$host.'/move-to-manitoba/pathways/'.$slug)->assertOk()
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            }
+            $this->get('https://'.$host.'/move-to-manitoba/pathways/rural-immigration')->assertOk()
+                ->assertSee('Rural Community Immigration Pilot')->assertSee('Permanent Rural Community Immigration Program');
+        }
+        foreach (config('newcomers.pathways') as $pathway) {
+            foreach ($pathway['sources'] as $id) {
+                $this->assertArrayHasKey($id, config('newcomers.sources'));
+            }
+        }
+    }
+
     public function test_country_search_and_unverified_directory_fallback_are_explicit(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
