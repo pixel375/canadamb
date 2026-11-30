@@ -269,6 +269,13 @@ class JobPostingTest extends TestCase
             ->assertSee('value="Bran" selected', false)->assertSee('Bran (text search)');
         $this->get('https://brandonmb.ca/jobs?location=Winnipeg')->assertOk()->assertSee($input['title'])
             ->assertDontSee('select name="location"', false);
+        $originalPlace = Location::where('slug', 'brandon')->sole();
+        Location::create(['name' => 'Brandon', 'slug' => 'brandon-other-fixture', 'type' => 'locality', 'province' => 'MB', 'selectable' => true, 'source_id' => $originalPlace->source_id]);
+        $this->get('https://canadamb.ca/jobs?location=place%3Abrandon')->assertOk()->assertSee($input['title'])
+            ->assertSee('value="place:brandon" selected', false)->assertSee('value="place:brandon-other-fixture"', false);
+        $this->get('https://canadamb.ca/jobs?location=place%3Abrandon-other-fixture')->assertOk()->assertDontSee($input['title']);
+        $this->get('https://canadamb.ca/jobs?location=place%3Amissing')->assertOk()->assertDontSee($input['title']);
+        $this->get('https://canadamb.ca/jobs?location=Brandon')->assertOk()->assertSee($input['title']);
         $this->get('https://canadamb.ca/jobs?location=%25')->assertOk()->assertDontSee($input['title']);
         $this->get('https://canadamb.ca/jobs?q=0')->assertOk()->assertDontSee($input['title']);
         $this->get("https://canadamb.ca/jobs/$job->id")->assertOk()->assertSee($input['title'])->assertSee('About the employer');

@@ -63,9 +63,15 @@ class JobBoard
                 $place = LocationScope::forBrowsing($site, $filters['location'], byName: true);
                 if ($place) {
                     $query->whereHas('branch', fn ($branch) => $branch->where('location_id', $place->id));
+                } elseif (str_starts_with($filters['location'], 'place:')) {
+                    $query->whereRaw('1 = 0');
                 } else {
-                    // Retain legacy free-text saved searches, limited to selectable Manitoba communities.
-                    $query->whereHas('branch.location', fn ($location) => KeywordSearch::apply($location->selectable(), $filters['location'], ['name']));
+                    // Legacy name/text URLs remain compatible; an ambiguous exact
+                    // name matches all selectable records with that name.
+                    $exact = \App\Models\Location::selectable()->where('name', $filters['location'])->exists();
+                    $query->whereHas('branch.location', fn ($location) => $exact
+                        ? $location->selectable()->where('name', $filters['location'])
+                        : KeywordSearch::apply($location->selectable(), $filters['location'], ['name']));
                 }
             });
     }

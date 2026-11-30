@@ -10,8 +10,8 @@
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())
                 <label>Location<select name="location"><option value="">All Manitoba</option>
-                    @if(filled($filters['location'] ?? null) && !$places->contains($filters['location']))<option value="{{ $filters['location'] }}" selected>{{ $filters['location'] }} (text search)</option>@endif
-                    @foreach($places as $place)<option value="{{ $place }}" @selected(($filters['location'] ?? '') === $place)>{{ $place }}</option>@endforeach
+                    @if(filled($filters['location'] ?? null) && !$places->has($filters['location']))<option value="{{ $filters['location'] }}" selected>{{ $filters['location'] }} (text search)</option>@endif
+                    @foreach($places as $value => $label)<option value="{{ $value }}" @selected(($filters['location'] ?? '') === (string) $value)>{{ $label }}</option>@endforeach
                 </select></label>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
@@ -51,7 +51,7 @@
             <div class="market-results-heading">
                 <div>
                     <p class="section-label">Employment opportunities</p>
-                    <h2 id="jobs-results-title">Jobs in {{ $localSite?->name ?? (($scope['location'] ?? '') ?: 'Manitoba') }}</h2>
+                    <h2 id="jobs-results-title">Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }}</h2>
                 </div>
                 <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
             </div>

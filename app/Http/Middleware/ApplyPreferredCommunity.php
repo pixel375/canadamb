@@ -29,7 +29,7 @@ class ApplyPreferredCommunity
             && ! $request->query->has('location')
             && ($place = LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)))) {
             $query = $request->query->all();
-            $query['location'] = $request->is('jobs') ? $place->name : $place->slug;
+            $query['location'] = $request->is('jobs') ? LocationScope::jobValue($place) : $place->slug;
 
             return redirect('/'.ltrim($request->path(), '/').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986))
                 ->header('Cache-Control', 'private, no-store');

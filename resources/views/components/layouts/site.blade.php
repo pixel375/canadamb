@@ -87,7 +87,7 @@
     ]);
     $quickSection = array_key_exists(request()->segment(1) ?? '', $searchSections) ? request()->segment(1) : array_key_first($searchSections);
     $quickLabel = $quickSection ? $searchSections[$quickSection] : null;
-    $quickLocation = $site->isNetwork() && ($browsePlace || \App\Support\LocationScope::explicitAll($site)) ? ($quickSection === 'jobs' ? ($browsePlace?->name ?? '') : ($browsePlace?->slug ?? '')) : null;
+    $quickLocation = $site->isNetwork() && ($browsePlace || \App\Support\LocationScope::explicitAll($site)) ? ($quickSection === 'jobs' ? \App\Support\LocationScope::jobValue($browsePlace) : ($browsePlace?->slug ?? '')) : null;
     $quickTerm = request()->query('q');
     $quickTerm = request()->path() === $quickSection && is_string($quickTerm) ? \Illuminate\Support\Str::limit($quickTerm, 100, '') : '';
 ?>
@@ -333,7 +333,7 @@
                                 <?php
                                     $searchParams = ['q' => $searchTerm];
                                     if ($searchPlace) {
-                                        $searchParams['location'] = $section === 'jobs' ? $searchPlace->name : $searchPlace->slug;
+                                        $searchParams['location'] = $section === 'jobs' ? \App\Support\LocationScope::jobValue($searchPlace) : $searchPlace->slug;
                                     }
                                 ?>
                                 <a class="button button-outline" href="{{ '/'.$section.'?'.http_build_query(\App\Support\LocationScope::preserveAll($searchParams), '', '&', PHP_QUERY_RFC3986) }}">{{ $label }}</a>

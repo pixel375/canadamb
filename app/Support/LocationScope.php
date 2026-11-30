@@ -24,7 +24,24 @@ final class LocationScope
             return null;
         }
 
-        return Location::selectable()->where($byName ? 'name' : 'slug', $value)->first();
+        if ($byName && str_starts_with($value, 'place:')) {
+            return Location::selectable()->where('slug', substr($value, 6))->first();
+        }
+        $matches = Location::selectable()->where($byName ? 'name' : 'slug', $value)->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
+    // Preserve existing name-based job URLs for unique names, but identify
+    // same-named communities by canonical slug rather than an arbitrary row.
+    public static function jobValue(?Location $place): string
+    {
+        if (! $place) {
+            return '';
+        }
+
+        return Location::selectable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
+            ? 'place:'.$place->slug : $place->name;
     }
 
     public static function preferred(Site $site, mixed $value): ?Location
@@ -68,7 +85,7 @@ final class LocationScope
     public static function browseUrl(Site $site, string $path, ?Location $place, array $params = []): string
     {
         if ($site->isNetwork() && ($place || self::explicitAll($site))) {
-            $params['location'] = $path === '/jobs' ? ($place?->name ?? '') : ($place?->slug ?? '');
+            $params['location'] = $path === '/jobs' ? self::jobValue($place) : ($place?->slug ?? '');
         }
 
         return $path.($params ? '?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');

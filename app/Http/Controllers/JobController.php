@@ -35,7 +35,14 @@ class JobController extends Controller
         }
         $items = $query->latest('published_at')->latest('id')->paginate(18)->appends(LocationScope::preserveAll($filters));
 
-        $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->pluck('name')->unique()->values() : collect();
+        $places = collect();
+        if ($site->isNetwork()) {
+            $groups = Location::selectable()->orderBy('name')->orderBy('id')->get(['id', 'name', 'slug', 'type'])->groupBy(fn ($place) => mb_strtolower($place->name));
+            $places = $groups->flatMap(fn ($group) => $group->mapWithKeys(fn ($place) => [
+                $group->count() > 1 ? 'place:'.$place->slug : $place->name => $group->count() > 1
+                    ? $place->name.' · '.$place->type.' ('.$place->slug.')' : $place->name,
+            ]));
+        }
 
         return view('jobs.index', compact('items', 'filters', 'places'));
     }

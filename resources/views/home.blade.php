@@ -66,7 +66,7 @@
                                 <x-icon name="search" size="19"/>
                                 <label class="sr-only" for="home-search-jobs">Search jobs</label>
                                 <input id="home-search-jobs" type="search" name="q" maxlength="100" placeholder="Search local jobs and opportunities...">
-                                @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ $location?->name ?? '' }}">@endif
+                                @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ \App\Support\LocationScope::jobValue($location) }}">@endif
                                 <button class="button button-primary" type="submit">Find jobs</button>
                             </form>
                         @endif
