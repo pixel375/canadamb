@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MarketplaceTest extends TestCase
@@ -146,12 +147,12 @@ class MarketplaceTest extends TestCase
         $this->actingAs($seller);
         $page = $this->get(self::CITY.'/marketplace/new')->assertOk();
         $this->assertMatchesRegularExpression('/name="submission_token" value="[a-f0-9-]{36}"/', $page->getContent());
-        $token = (string) \Illuminate\Support\Str::uuid();
+        $token = (string) Str::uuid();
         $input = $this->listing('One browser form') + ['submission_token' => $token];
         $this->post(self::CITY.'/marketplace', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->post(self::CITY.'/marketplace', $input)->assertRedirect()->assertSessionHas('status', 'This form was already submitted. Check My listings.');
         $this->assertDatabaseCount('listings', 1);
-        $this->post(self::CITY.'/marketplace', array_replace($input, ['submission_token' => (string) \Illuminate\Support\Str::uuid()]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(self::CITY.'/marketplace', array_replace($input, ['submission_token' => (string) Str::uuid()]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('listings', 2);
         $this->postJson(self::MAIN.'/api/v1/marketplace', $this->listing('Missing provincial location'))->assertUnprocessable()->assertJsonValidationErrors('location_id');
     }
