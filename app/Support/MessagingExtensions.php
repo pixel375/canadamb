@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Business;
 use App\Models\Conversation;
 use App\Models\JobPosting;
+use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
 final class MessagingExtensions
@@ -40,6 +41,11 @@ final class MessagingExtensions
         }
         $owners = $business->members()->wherePivot('role', 'owner')->get(['users.id', 'users.email_verified_at']);
 
-        return $owners->count() === 1 && $owners->first()->id === $thread->seller_id && $owners->first()->hasVerifiedEmail();
+        if ($owners->count() !== 1 || $owners->first()->id !== $thread->seller_id) {
+            return false;
+        }
+        $owner = $lock ? User::lockForUpdate()->find($thread->seller_id) : $owners->first();
+
+        return $owner && $owner->hasVerifiedEmail();
     }
 }

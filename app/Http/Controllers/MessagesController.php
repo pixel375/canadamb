@@ -238,7 +238,7 @@ class MessagesController extends Controller
         abort_unless(BusinessInquirySettings::accepts($business, $job !== null), 404);
         abort_if($business->members()->whereKey($id)->exists(), 403);
         $this->lockParticipants($id, $recipient);
-        abort_unless(User::whereKey($recipient)->whereNotNull('email_verified_at')->exists(), 404);
+        abort_unless(User::lockForUpdate()->findOrFail($recipient)->hasVerifiedEmail(), 404);
         abort_if($this->isBlocked($id, $recipient, lock: true), 403, 'Messaging is blocked for this conversation.');
         $data = $request->validate(['body' => 'required|string|max:2000']);
         $key = hash('sha256', implode(':', [$job ? 'job' : 'business', $job?->id ?? $business->id, $id, $recipient]));
@@ -246,7 +246,7 @@ class MessagesController extends Controller
             'buyer_id' => $id, 'seller_id' => $recipient, 'inquiry_business_id' => $business->id,
             'inquiry_job_id' => $job?->id, 'inquiry_title' => $job?->title ?? $business->name,
         ]);
-        abort_unless(MessagingExtensions::canReply($thread), 403);
+        abort_unless(MessagingExtensions::canReply($thread, lock: true), 403);
         $this->write($thread, $id, $data['body']);
 
         return $thread;

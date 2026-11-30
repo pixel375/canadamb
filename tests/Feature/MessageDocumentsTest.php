@@ -22,6 +22,7 @@ class MessageDocumentsTest extends TestCase
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('account_restrictions')->delete();
             DB::table('message_documents')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
@@ -81,6 +82,14 @@ class MessageDocumentsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-document-accessed', 'actor_id' => $admin->id]);
         $this->post($review, ['note' => 'Independent document review complete.'])->assertRedirect();
         $this->post($review.'/evidence')->assertNotFound();
+        DB::table('account_restrictions')->insert(['user_id' => $seller->id, 'status' => 'banned', 'reason' => 'review', 'updated_by' => $admin->id, 'updated_at' => now()]);
+        $this->actingAs($buyer)->get($download)->assertOk();
+        $this->postJson($url.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
+        $this->post($url, $upload('notes.txt', $body))->assertForbidden();
+        $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        $this->post($base.'/marketplace/'.$listing->id.'/message', ['body' => 'Restricted seller fixture'])->assertForbidden();
+        $this->assertDatabaseCount('messages', 1);
+        DB::table('account_restrictions')->where('user_id', $seller->id)->delete();
         $this->actingAs($seller)->post($url.'/block')->assertRedirect();
         $this->actingAs($buyer)->post($url, $upload('notes.txt', $body))->assertForbidden();
         $this->assertDatabaseCount('message_documents', 1);
