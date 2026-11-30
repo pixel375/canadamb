@@ -27,6 +27,9 @@ class CommunityModerationController extends Controller
         $scope = LocalModeration::scope($reviewer);
         abort_if($scope !== null && $location !== null && (int) $location !== $scope, 403);
         $location = $scope ?? $location;
+        if ($scope !== null) {
+            $filters['location'] = $scope;
+        }
         $threads = CommunityThread::where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']));
@@ -54,7 +57,7 @@ class CommunityModerationController extends Controller
         }
 
         return view('admin.community', [
-            'filters' => $filters, 'counts' => $counts, 'places' => Location::selectable()->when($scope !== null, fn ($query) => $query->whereKey($scope))->orderBy('name')->get(['id', 'name']),
+            'filters' => $filters, 'counts' => $counts, 'localScope' => $scope, 'pages' => $pages, 'places' => Location::selectable()->when($scope !== null, fn ($query) => $query->whereKey($scope))->orderBy('name')->get(['id', 'name']),
             'threads' => $threads->when($status, fn ($query) => $query->where('status', $status))->with(['location', 'author'])
                 ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'threads')->appends($filters + array_diff_key($pages, ['threads' => true]))->fragment('threads'),
             'replies' => $replies->when($status, fn ($query) => $query->where('status', $status))->with(['thread', 'author'])->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'replies')->appends($filters + array_diff_key($pages, ['replies' => true]))->fragment('replies'),
@@ -65,7 +68,7 @@ class CommunityModerationController extends Controller
 
     public function threads(Request $request, int $thread)
     {
-        DB::transaction(function () use ($request, $thread) {
+        $return = DB::transaction(function () use ($request, $thread) {
             $item = CommunityThread::lockForUpdate()->findOrFail($thread);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
             $data = $request->validate([
@@ -73,6 +76,7 @@ class CommunityModerationController extends Controller
                 'version' => 'required|string|size:64',
                 'reason' => 'required_if:action,reject|nullable|string|max:300',
             ]);
+            $return = $this->returnFilters($request, 'threads');
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The discussion changed. Reload the moderation queue before reviewing it.']);
             }
@@ -90,26 +94,29 @@ class CommunityModerationController extends Controller
             }, 409);
             $item->forceFill($changes);
             if (! $item->isDirty()) {
-                return;
+                return $return;
             }
             $item->save();
             if (in_array($action, ['approve', 'reject'], true)) {
                 OwnerNotifications::record($item->author_id, 'discussion', $item->id, $action === 'approve' ? 'approved' : 'rejected');
             }
             Audit::record('community.thread.'.$action, $request->user()->id, context: ['thread' => $thread, 'reason' => $data['reason'] ?? null]);
+
+            return $return;
         }, attempts: 3);
 
-        return $this->done();
+        return $this->done($return, 'threads');
     }
 
     public function replies(Request $request, int $reply)
     {
-        DB::transaction(function () use ($request, $reply) {
+        $return = DB::transaction(function () use ($request, $reply) {
             $initial = CommunityReply::findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $thread->replies()->lockForUpdate()->findOrFail($reply);
             LocalModeration::authorize($request->user()->id, $thread->location_id, $item->author_id);
             $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
+            $return = $this->returnFilters($request, 'replies');
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The reply changed. Reload the moderation queue before reviewing it.']);
             }
@@ -124,17 +131,20 @@ class CommunityModerationController extends Controller
             }
             OwnerNotifications::record($item->author_id, 'reply', $item->id, $approval ? 'approved' : 'rejected');
             Audit::record('community.reply.'.$data['action'], $request->user()->id, context: ['reply' => $reply, 'reason' => $data['reason'] ?? null]);
+
+            return $return;
         }, attempts: 3);
 
-        return $this->done();
+        return $this->done($return, 'replies');
     }
 
     public function events(Request $request, int $event)
     {
-        DB::transaction(function () use ($request, $event) {
+        $return = DB::transaction(function () use ($request, $event) {
             $item = CommunityEvent::lockForUpdate()->findOrFail($event);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
             $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
+            $return = $this->returnFilters($request, 'events');
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The event changed. Reload the moderation queue before reviewing it.']);
             }
@@ -147,13 +157,38 @@ class CommunityModerationController extends Controller
             $item->forceFill(['status' => $data['action'] === 'approve' ? 'approved' : 'rejected'])->save();
             OwnerNotifications::record($item->author_id, 'event', $item->id, $data['action'] === 'approve' ? 'approved' : 'rejected');
             Audit::record('community.event.'.$data['action'], $request->user()->id, context: ['event' => $event, 'reason' => $data['reason'] ?? null]);
+
+            return $return;
         }, attempts: 3);
 
-        return $this->done();
+        return $this->done($return, 'events');
     }
 
-    private function done()
+    private function returnFilters(Request $request, string $section): array
     {
-        return redirect('/admin/community')->with('status', 'Moderation decision saved.');
+        $data = $request->validate([
+            'return_filters' => 'sometimes|array:status,q,location,threads,replies,events',
+            'return_filters.status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn',
+            'return_filters.q' => 'nullable|string|max:100',
+            'return_filters.location' => 'nullable|integer|exists:locations,id',
+            'return_filters.threads' => 'nullable|integer|min:2',
+            'return_filters.replies' => 'nullable|integer|min:2',
+            'return_filters.events' => 'nullable|integer|min:2',
+        ]);
+        $filters = array_filter($data['return_filters'] ?? [], fn ($value) => $value !== null && $value !== '');
+        $scope = LocalModeration::scope($request->user());
+        abort_if($scope !== null && isset($filters['location']) && (int) $filters['location'] !== $scope, 403);
+        if ($scope !== null) {
+            $filters['location'] = $scope;
+        }
+        unset($filters[$section]);
+
+        return $filters;
+    }
+
+    private function done(array $filters, string $section)
+    {
+        // Preserve existing plain POST clients while returning filtered forms to their queue section.
+        return redirect('/admin/community'.($filters ? '?'.http_build_query($filters).'#'.$section : ''))->with('status', 'Moderation decision saved.');
     }
 }

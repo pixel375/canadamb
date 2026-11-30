@@ -61,6 +61,8 @@ final class LocalModeration
     {
         $revision = DB::table('audit_logs')->where('action', 'user.local-moderator-changed')->where('context->member', $member)->max('id');
 
-        return hash('sha256', json_encode([$member, $row?->location_id, $revision], JSON_THROW_ON_ERROR));
+        $session = User::whereKey($member)->value('session_version');
+
+        return hash('sha256', json_encode([$member, $row?->location_id, $revision, $session], JSON_THROW_ON_ERROR));
     }
 }

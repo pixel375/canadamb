@@ -1,6 +1,7 @@
-@props(['path', 'approved' => false, 'threadControls' => false, 'pinned' => false, 'locked' => false, 'version' => null])
+@props(['path', 'approved' => false, 'threadControls' => false, 'pinned' => false, 'locked' => false, 'version' => null, 'returnFilters' => []])
 <form method="post" action="{{ $path }}" class="form-stack">@csrf
     @if($version)<input type="hidden" name="version" value="{{ $version }}">@endif
+    @foreach($returnFilters as $key => $value)@if($value !== null && $value !== '')<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endif @endforeach
     <label>Reason for rejection<input name="reason" maxlength="300"></label>
     <div class="inline-actions">
         @if($approved && $threadControls)

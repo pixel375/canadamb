@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\CommunityEvent;
 use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\LocalModeration;
+use App\Support\NetworkSettings;
 use App\Support\PublicationPolicy;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -62,11 +64,46 @@ class SectionJModerationTest extends TestCase
             $this->post($base.'/community/threads/'.$thread->id, [])->assertForbidden();
             $this->post($base.'/community/threads/'.$thread->id, ['action' => 'approve', 'version' => $thread->fresh()->contentVersion()])->assertForbidden();
         }
-        $this->post($base.'/community/threads/'.$allowed->id, ['action' => 'approve', 'version' => $allowed->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($base.'/community/threads/'.$allowed->id, ['action' => 'approve', 'version' => $allowed->fresh()->contentVersion(), 'return_filters' => ['url' => 'https://example.test']])->assertUnprocessable();
+        $this->assertSame('pending', $allowed->fresh()->status);
+        $this->post($base.'/community/threads/'.$allowed->id, ['action' => 'approve', 'version' => $allowed->fresh()->contentVersion(), 'return_filters' => ['status' => 'pending', 'q' => '0', 'location' => $brandon, 'threads' => 2, 'replies' => 3]])->assertRedirect('/admin/community?status=pending&q=0&location='.$brandon.'&replies=3#threads')->assertSessionHasNoErrors();
         $this->assertSame('approved', $allowed->fresh()->status);
+        $reply = $allowed->replies()->create(['author_id' => $author->id, 'body' => 'Allowed local reply.']);
+        $ownReply = $allowed->replies()->create(['author_id' => $local->id, 'body' => 'Own local reply.']);
+        $foreignReply = $foreign->replies()->create(['author_id' => $author->id, 'body' => 'Foreign reply.']);
+        foreach ([$ownReply, $foreignReply] as $item) {
+            $this->post($base.'/community/replies/'.$item->id, [])->assertForbidden();
+        }
+        $this->post($base.'/community/replies/'.$reply->id, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $eventData = ['author_id' => $author->id, 'title' => 'Scoped event fixture', 'body' => 'Event details for local review.', 'category' => 'community', 'organizer' => 'Fixture organizer', 'venue' => 'Community hall', 'starts_at' => now()->addDays(3)];
+        $localEvent = CommunityEvent::create($eventData + ['location_id' => $brandon]);
+        $foreignEvent = CommunityEvent::create($eventData + ['location_id' => $other]);
+        $this->post($base.'/community/events/'.$foreignEvent->id, [])->assertForbidden();
+        $this->post($base.'/community/events/'.$localEvent->id, ['action' => 'approve', 'version' => $localEvent->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('approved', $localEvent->fresh()->status);
         $current = DB::table('local_moderators')->where('user_id', $local->id)->first();
         $this->actingAs($admin)->post($assign, array_replace($payload, ['location_id' => null, 'version' => LocalModeration::version($local->id, $current)]))->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($local->fresh())->get($base.'/community')->assertForbidden();
+    }
+
+    public function test_suspension_revokes_delegated_authority_even_with_feature_disabled(): void
+    {
+        config(['network.local_moderation' => true, 'network.account_restrictions' => true, 'network.owner_notifications' => true]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $local = User::factory()->create();
+        $place = Location::where('slug', 'brandon')->sole()->id;
+        $base = 'https://canadamb.ca/admin/members/'.$local->id;
+        $this->actingAs($admin)->post($base.'/local-moderator', ['location_id' => $place, 'version' => LocalModeration::version($local->id, null), 'current_password' => 'password', 'confirm_change' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $warningVersion = AccountRestrictions::warningVersion($local->id);
+        config(['network.local_moderation' => false]);
+        $access = ['status' => 'suspended', 'reason' => 'review', 'version' => AccountRestrictions::version(null, 0), 'current_password' => 'password', 'confirm_change' => '1'];
+        $this->post($base.'/access', $access)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('local_moderators', ['user_id' => $local->id]);
+        $row = DB::table('account_restrictions')->where('user_id', $local->id)->first();
+        $this->post($base.'/access', array_replace($access, ['status' => 'active', 'version' => AccountRestrictions::version($row, (int) $local->fresh()->session_version)]))->assertRedirect()->assertSessionHasNoErrors();
+        config(['network.local_moderation' => true]);
+        $this->post($base.'/warning', ['reason' => 'review', 'version' => $warningVersion, 'current_password' => 'password', 'confirm_change' => '1'])->assertSessionHasErrors('version');
+        $this->actingAs($local->fresh())->withSession(['session_version' => $local->fresh()->session_version, 'session_host' => 'canadamb.ca'])->get('https://canadamb.ca/admin/community')->assertForbidden();
     }
 
     public function test_warning_and_retention_inspection_are_audited_without_restricting_or_deleting(): void
@@ -92,6 +129,10 @@ class SectionJModerationTest extends TestCase
         $this->get($base.'/retention-inventory')->assertStatus(405);
         $this->actingAs($member->fresh())->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('A moderator issued a warning');
         DB::table('account_restrictions')->insert(['user_id' => $member->id, 'status' => 'suspended', 'reason' => 'spam', 'updated_by' => $admin->id, 'updated_at' => now()]);
+        $settings = app(NetworkSettings::class);
+        $settings->saveDraft($admin->id, fn (array $current) => array_replace($current, ['publication_policy' => ['discussions' => 'verified']]));
+        $settings->publish($admin->id);
+        $this->assertTrue(PublicationPolicy::allows('discussions', $operator->fresh(), null));
         $this->assertFalse(PublicationPolicy::allows('discussions', $member->fresh(), null));
     }
 }

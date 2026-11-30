@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -30,7 +31,9 @@ final class AccountRestrictions
     {
         $last = DB::table('audit_logs')->where('action', 'user.warning-issued')->where('context->member', $member)->max('id');
 
-        return hash('sha256', json_encode([$member, $last], JSON_THROW_ON_ERROR));
+        $session = User::whereKey($member)->value('session_version');
+
+        return hash('sha256', json_encode([$member, $last, $session], JSON_THROW_ON_ERROR));
     }
 
     public static function version(?object $record, int $sessionVersion): string
