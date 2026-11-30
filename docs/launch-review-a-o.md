@@ -1,0 +1,42 @@
+# Consolidated A–O launch review — 2026-11-30
+
+Scope: reconciliation of the current master requirements and Section O source QC; not a new exhaustive code audit, migration approval, launch authorization or claim of public readiness. All changes on main. Preserve the historical TODO and individual acceptance documents.
+
+## Verified baseline
+- Exact `cb591fa33ab7412dd2140ee61e8d430e5927f5a3`: backend [46475062468](https://github.com/pixel375/canadamb/actions/runs/46475062468) (310 tests / 7,928 assertions on both SQLite and MariaDB, offline newcomer checks and populated migration/restore rehearsals); Chromium [46475062466](https://github.com/pixel375/canadamb/actions/runs/46475062466).
+- Deployment [46476004589](https://github.com/pixel375/canadamb/actions/runs/46476004589): independent live 142050838395, external access/PWA 142050838434, retention 142050988399 all succeeded. Both hosts anonymous HTTP 403, registration private-test only, public registration/indexing off, property advertising/checkout/weather off. No migration-plan blockers; 29 core and 2 commercial proposals all unapplied. Queue ready/delayed/reserved/failed all zero; sampled Marketplace 2 rows/4 files, no missing/invalid. Support address not configured. Retained two releases and backup sets (22,277 release entries). These are bounded observations, not proof of capacity or activated feature acceptance.
+- Section O monitor correction in this review requires fresh exact CI/deploy verification. Do not use an older green receipt as proof of a newer commit.
+
+## Requirement reconciliation
+| Section | Independent work still applicable | Owner/configuration/acceptance gate |
+| --- | --- | --- |
+| A | A08 safe deletion/anonymization execution design; no destructive automation without retention decisions | A01–03, A07–09 schema/privacy/restrictions/physical auth; A06 SMTP, DNS/TLS, monitored support and real inbox |
+| B | B10 repeat import on disposable populated data and authoritative geographic source/relationship review; B12–13 targeted cross-module navigation regression/owner-reported scope | Approved source import and boundaries; B11 portal DNS/TLS/SSO; real browser navigation |
+| C | C10 genuine dated organizer-source candidate refresh near launch; no fabricated events | C03–04/C08–09 staged reply/event/series features, moderator/reminder decisions and real-device acceptance |
+| D | D05 optional scheduled event reminders and email digest/frequency only if selected; existing in-site alerts are not scheduled external delivery | D01/D03–05 staged migrations, consent, VAPID, controlled push, cron and acceptance |
+| E | No additional arbitrary attachment formats or shared inbox in current scope | E02–04/E07/E11 schema, media retention/restore, evidence policy and real keyboard tests |
+| F | F01–02/F05/F07 targeted site-wide simplicity, accessible form/layout and real navigation checks; F04 radius deferred | Saved searches/alerts activation, gallery/edit/sold, owner visual acceptance |
+| G | G02 remaining actual publication/renewal/removal workflow after policy decisions; do not advertise on flags alone | G01–03 Manitoba regulatory/authority, privacy, disclosure, retention and schema approval; map deferred |
+| H | H01 source rights/curation/deduplication and real import candidate preparation; H04 legitimate current job candidates | H02–04 transfers, media, saved jobs, retention and activation/acceptance |
+| I | I01–03 current Manitoba source rights/curation, launch news drafts; monitor actual source failures | Editorial responsibility, approved RSS polling/source config, AI provider only if chosen |
+| J | J04 safe erasure/retention design linked to A08; no destructive action | J01–04 moderator/appeal, report/evidence retention, privacy and staged role/flag approval |
+| K | Maintain exact manifest and evidence when code changes; no unapproved schema promotion | K01 approve selected core subset, fresh backup, promotion plan and dependency-aware individual activation; K02 commercial separate |
+| L | No additional provider/device work without actual configured access | L01 real Android WebAPK/iOS and both hosts; L02 weather key/terms/outbound acceptance |
+| M | M03 candidate/runbook checks, realistic bounded load/restore planning; M04 genuine launch content; M05 exact final freeze | Legal policies/operator/support, hosting resource and restore acceptance, device checks, DNS/SEO/optional analytics; separate opening, registration, indexing |
+| N | N01/N02 optional future ad delivery, paid entitlements, provider routes, invoices/refunds/cancellation/tax/fraud and measurement; no real payment | Separate post-free-launch decision, schema, sandbox and explicit live authorization |
+| O | O01/O03–05 full current primary-source pathway/country research; O10–11 maintain source/claim review, editorial correction workflow, actual scheduled report; O12 translations only if requested; O14 tags optional | O10/O13 independent legal/editorial review, reviewed claims/baselines, physical acceptance and dedicated public release design. Hub currently private; no automatic publication |
+
+## Next independent priorities before owner work
+1. Verify exact QC commit and consolidate latest evidence; B10 repeat populated import rehearsal; B12–13 broad same-host and persistent-scope tests; F site-wide targeted regression/simplicity audit.
+2. Prepare lawful source-backed Manitoba location/business/jobs/news/events candidate datasets and explicit import previews; content freshness at launch.
+3. A08/J04 design-only retention/erasure impact and safe execution options; M03 realistic capacity and restoration acceptance plan.
+4. O deep country/pathway research in batches, conservative verified facts only, no translations or publication without approval. Keep G public property workflow and N commercial delivery deferred behind their decision gates.
+
+## Consolidated owner-last sequence (not executed)
+1. Set operator/legal/support and policy decisions, retention, appeals and staffing. Agree enabled launch scope; real estate, commercial and newcomer editorial public release remain separate.
+2. Confirm private SMTP/DNS/monitored support, approved VAPID/weather/source settings where needed; no secrets in repository.
+3. Freeze green candidate, verify exact live staged plan, backup and isolated restore; approve selected migrations and individual flags in dependency order, with controlled acceptance.
+4. Test real Android/iOS/desktop, account/mail, cross-host scope, uploads, moderation, notifications, capacity and restore; prepare genuine launch content and remove controlled fixtures by reviewed IDs.
+5. Approve public access, registration and indexing separately; verify both hosts externally, monitor errors and resources. Optional promotion/analytics only with consent. Reassess separately gated modules later.
+
+No checklist item dependent on manual action is marked complete. Historical checkpoint statements of pending verification are superseded only for the verified baseline above; this review does not assert that every individual historical test or feature was separately re-audited.

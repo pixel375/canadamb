@@ -3,6 +3,7 @@
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import json
 import re
 import subprocess
@@ -78,8 +79,16 @@ def fingerprint(response):
     # Avoid accepting compressed representations as comparable HTML bytes.
     if response.headers.get("Content-Encoding", "identity").lower() != "identity":
         return None
+    # A bounded read may return EOF without raising on a truncated fixed-length
+    # response. Never compare that partial representation against a baseline.
+    declared = response.headers.get("Content-Length")
+    if declared is not None:
+        if not re.fullmatch(r"[0-9]{1,10}", declared):
+            return None
+        if int(declared) > MAX_BODY_BYTES:
+            return None
     body = response.read(MAX_BODY_BYTES + 1)
-    if len(body) > MAX_BODY_BYTES:
+    if len(body) > MAX_BODY_BYTES or (declared is not None and len(body) != int(declared)):
         return None
     return hashlib.sha256(body).hexdigest()
 
@@ -110,7 +119,7 @@ def check(url, refs, baseline):
     except urllib.error.HTTPError as exc:
         result["http_status"] = exc.code
         result["error"] = "HTTP error; manual review needed"
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
         result["error"] = type(exc).__name__
     return result
 
@@ -124,9 +133,10 @@ def main():
     entries = inventory()
     baseline = load_baseline()
     bucket = args.bucket if args.bucket is not None else dt.datetime.now(dt.timezone.utc).date().toordinal() % BUCKETS
-    selected = entries[bucket::BUCKETS]
-    if len(selected) > MAX_REQUESTS:
+    # Inventory validation must cover every rotation, not only today's bucket.
+    if any(len(entries[index::BUCKETS]) > MAX_REQUESTS for index in range(BUCKETS)):
         raise ValueError("source inventory exceeds per-run budget; revise bucket configuration")
+    selected = entries[bucket::BUCKETS]
     if args.inventory_only:
         print(f"Validated {len(entries)} unique official URLs; {len(selected)} in bucket {bucket}.")
         return

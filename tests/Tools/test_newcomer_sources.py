@@ -1,5 +1,6 @@
 """Offline regression tests: no source requests leave the runner."""
 import hashlib
+import http.client
 import importlib.util
 import io
 import json
@@ -48,6 +49,28 @@ class SourceMonitorTest(unittest.TestCase):
         self.assertEqual(monitor.fingerprint(Response()), hashlib.sha256(b"official page").hexdigest())
         self.assertIsNone(monitor.fingerprint(Response(b"x" * (monitor.MAX_BODY_BYTES + 1))))
         self.assertIsNone(monitor.fingerprint(Response(encoding="gzip")))
+
+    def test_fixed_length_response_must_be_complete(self):
+        for declared in ("999", "1", "-1", "bad", "999999999999999"):
+            response = Response()
+            response.headers["Content-Length"] = declared
+            self.assertIsNone(monitor.fingerprint(response))
+        response = Response()
+        response.headers["Content-Length"] = str(len(b"official page"))
+        self.assertEqual(monitor.fingerprint(response), hashlib.sha256(b"official page").hexdigest())
+
+    def test_protocol_failure_is_review_required_not_a_batch_crash(self):
+        with patch.object(monitor.urllib.request, "build_opener") as build:
+            build.return_value.open.side_effect = http.client.IncompleteRead(b"partial", 8)
+            result = monitor.check(URL, ["fixture"], {})
+        self.assertEqual(result["status"], "review_required")
+        self.assertEqual(result["error"], "IncompleteRead")
+
+    def test_inventory_only_checks_all_rotation_buckets(self):
+        entries = [(URL + str(i), []) for i in range(monitor.BUCKETS * monitor.MAX_REQUESTS + 1)]
+        with patch.object(monitor, "inventory", return_value=entries), patch.object(monitor, "load_baseline", return_value={}), patch("sys.argv", ["monitor", "--inventory-only", "--bucket", "6"]):
+            with self.assertRaisesRegex(ValueError, "per-run budget"):
+                monitor.main()
 
     def result(self, response, baseline):
         with patch.object(monitor.urllib.request, "build_opener") as build:

@@ -145,6 +145,10 @@ Owner feedback set 1: 2026-11-26. This file supersedes conflicting earlier roadm
 
 O01–O14 roadmap in [docs/deferred-newcomer-roadmap.md](docs/deferred-newcomer-roadmap.md) resumed explicitly 2026-11-30. Existing private preview preserved; added source-backed claim notes and expiry, Colombia expansion, admin review queue and bounded daily source monitor. Independent review and public activation remain manual-last; no translations unless requested. Standalone French-language resource catalog removed; optional country-specific translations may be considered later. No legal/editorial approval is implied.
 
+## Consolidated A–O review — 2026-11-30
+
+See [launch review and remaining requirements](docs/launch-review-a-o.md) for the current independent-work and owner-last queues. Exact prior Section O `cb591fa3` green on both databases (310 tests / 7,928 assertions each), Chromium and deployment 46476004589, independent live 142050838395, external access 142050838434 and retention 142050988399. All 31 proposals unapplied, both gates intact; support remains unconfigured. Section O monitor QC and regression added; new exact CI/live receipt pending. This supersedes older general pending-verification statements for that baseline only; no owner-dependent checkbox closed.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.
