@@ -24,6 +24,13 @@ final class Marketplace
         'cars' => ['make' => 'Make', 'model' => 'Model', 'year' => 'Year', 'mileage' => 'Mileage (km)', 'fuel' => 'Fuel', 'transmission' => 'Transmission'],
         'rvs' => ['make' => 'Manufacturer', 'model' => 'Model', 'year' => 'Year', 'length' => 'Length (ft)', 'slides' => 'Slides', 'type' => 'Type'],
         'electronics' => ['brand' => 'Brand', 'model' => 'Model', 'specifications' => 'Specifications'],
+        'computers' => ['brand' => 'Brand', 'model' => 'Model', 'specifications' => 'Specifications'],
+        'phones' => ['brand' => 'Brand', 'model' => 'Model', 'specifications' => 'Specifications'],
+        'gaming' => ['brand' => 'Brand', 'model' => 'Model', 'platform' => 'Platform'],
+        'powersports' => ['make' => 'Make', 'model' => 'Model', 'year' => 'Year', 'mileage' => 'Mileage (km)'],
+        'trailers' => ['make' => 'Manufacturer', 'model' => 'Model', 'year' => 'Year', 'length' => 'Length (ft)', 'type' => 'Type'],
+        'appliances' => ['brand' => 'Brand', 'model' => 'Model', 'type' => 'Appliance type'],
+        'tools' => ['brand' => 'Brand', 'model' => 'Model', 'type' => 'Tool type'],
         'farm' => ['make' => 'Make', 'model' => 'Model', 'year' => 'Year', 'hours' => 'Operating hours', 'attachments' => 'Attachments'],
     ];
 
@@ -34,7 +41,9 @@ final class Marketplace
             'cars' => ['year', 'make', 'model', 'mileage'],
             'rvs' => ['year', 'make', 'model', 'length'],
             'farm' => ['year', 'make', 'model', 'hours'],
-            'electronics' => ['brand', 'model'],
+            'electronics', 'computers', 'phones', 'gaming', 'appliances', 'tools' => ['brand', 'model'],
+            'powersports' => ['year', 'make', 'model', 'mileage'],
+            'trailers' => ['year', 'make', 'model', 'length'],
             default => [],
         };
         $details = [];

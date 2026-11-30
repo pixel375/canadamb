@@ -8,7 +8,6 @@
         </nav>
         <div class="listing-detail-layout">
             <article class="panel listing-detail">
-                <p class="section-label"><a href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter(['category' => $item->category, 'location' => $currentSite->isNetwork() ? \App\Support\LocationScope::currentBrowsing($currentSite)?->slug : null]))) }}">{{ $item->categoryRecord->name }}</a></p>
                 <h1>{{ $item->title }}</h1>
                 <p class="listing-price">{{ $item->priceLabel() }} <small>{{ $item->negotiable ? 'Negotiable' : '' }}</small></p>
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
@@ -60,7 +59,6 @@
                     <a class="text-link seller-inventory-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id, [], '#member-listings') }}">View seller profile · {{ $sellerListingCount }} active {{ \Illuminate\Support\Str::plural('listing', $sellerListingCount) }} <x-icon name="arrow" size="16"/></a>
                     @auth
                         @if($item->user_id === auth()->id())
-                            <p class="field-note">This is your listing.</p>
                             <a class="button button-primary seller-action" href="/account/listings/{{ $item->id }}/edit">Edit listing</a>
                             <a class="button button-outline seller-action" href="/account/listings">Manage my listings</a>
                             <form method="post" action="/account/listings/{{ $item->id }}/status">
@@ -97,7 +95,7 @@
                             </details>@endif
                         @endif
                     @else
-                        <p class="field-note">To contact the seller, sign in to your CanadaMB account. Your email address is not displayed publicly.</p>
+                        <p class="field-note">Message privately with your CanadaMB account.</p>
                         <a class="button button-primary seller-action" href="{{ $currentSite->isNetwork() ? '/login' : '/auth/start' }}">Sign in to message</a>
                     @endauth
                 </section>

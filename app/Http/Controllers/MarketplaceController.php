@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Listing;
 use App\Models\ListingCategory;
 use App\Models\Location;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
@@ -82,7 +83,8 @@ class MarketplaceController extends Controller
             ? Conversation::where(['buyer_id' => $member->id, 'listing_id' => $item->id])->first()
             : null;
         $reported = $member && DB::table('listing_reports')->where(['listing_id' => $item->id, 'reporter_id' => $member->id])->exists();
-        $messagingBlocked = $member && DB::table('user_blocks')->where(fn ($query) => $query->where(['user_id' => $member->id, 'blocked_id' => $item->user_id])->orWhere(['user_id' => $item->user_id, 'blocked_id' => $member->id]))->exists();
+        $messagingBlocked = $member && (AccountRestrictions::blocked($item->user_id)
+            || DB::table('user_blocks')->where(fn ($query) => $query->where(['user_id' => $member->id, 'blocked_id' => $item->user_id])->orWhere(['user_id' => $item->user_id, 'blocked_id' => $member->id]))->exists());
         $sellerListingCount = $this->marketplace->visible($site)->where('user_id', $item->user_id)->count();
 
         return view('marketplace.show', compact('item', 'canonical', 'related', 'recent', 'saved', 'conversation', 'sellerListingCount', 'reported', 'messagingBlocked'));

@@ -232,6 +232,18 @@ const fs = require('node:fs');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('category') === 'furniture');
                     check(!new URL(page.url()).searchParams.has('mileage_max'), 'Unrelated vehicle filter was submitted');
+                    await categoryForm.locator('select[name="category"]').selectOption('gaming');
+                    const platform = categoryForm.locator('input[name="platform"]');
+                    await platform.waitFor({ state: 'visible' });
+                    await platform.fill('PlayStation');
+                    const advanced = categoryForm.locator('.more-filters');
+                    check(!(await advanced.evaluate(el => el.open)), 'Marketplace advanced filters should be secondary');
+                    await advanced.locator('summary').click();
+                    await categoryForm.locator('select[name="condition"]').selectOption('good');
+                    await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
+                    await page.waitForURL(url => url.searchParams.get('platform') === 'PlayStation' && url.searchParams.get('condition') === 'good');
+                    check(await advanced.evaluate(el => el.open), 'Active advanced filter must reopen');
+                    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Gaming filters overflow mobile');
                 }
                 // Discussion hub and its vertical, expandable events calendar
                 // must remain usable at the same six responsive widths.

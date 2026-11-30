@@ -2026,3 +2026,13 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .more-filters > summary { cursor: pointer; color: var(--link); font-weight: 650; font-size: .88rem; padding: 6px 0; }
 .more-filters > .more-filters-fields { margin-top: 10px; }
 .browse-sidebar .more-filters-fields { grid-template-columns: minmax(0, 1fr); }
+
+/* F: consistent accessible focus and compact, theme-token-based search controls. */
+:where(input,select,textarea,button,a,summary):focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.market-detail-fields { min-width: 0; }
+.market-detail-fields legend { font-size: .88rem; }
+.market-detail-fields .field-note { font-size: .78rem; }
+.browse-page .filter-bar > .more-filters { grid-column: 1 / -1; min-width: 0; }
+.browse-page .filter-bar > .more-filters .form-grid { grid-template-columns: minmax(0, 1fr); }
+.listing-card .listing-content, .listing-editor-section, .listing-detail-aside { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .listing-editor .page-intro, .browse-page .page-intro { gap: 10px; } .browse-page .page-intro .inline-actions { flex-wrap: wrap; } }

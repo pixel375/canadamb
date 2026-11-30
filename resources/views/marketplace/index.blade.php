@@ -29,9 +29,7 @@
             <section class="market-discovery" aria-labelledby="market-discovery-heading">
                 <div class="market-discovery-head">
                     <div>
-                        <p class="section-label">Browse classifieds</p>
                         <h2 id="market-discovery-heading">{{ $selectedGroup ? $categoryGroups[$selectedGroup]['name'] : 'What are you looking for?' }}</h2>
-                        <p>{{ $selectedGroup ? 'Choose a subcategory, or browse everything in this section.' : 'Start with a category to see listings that interest you.' }}</p>
                     </div>
                     <div class="inline-actions">
                         @if($selectedGroup)
@@ -56,7 +54,7 @@
                         @foreach($categoryGroups[$selectedGroup]['available'] as $slug => $name)
                             <a class="market-category-card market-subcategory-card" href="{{ $marketLink(['category' => $slug]) }}">
                                 <span class="market-category-name">{{ $name }}</span>
-                                <span class="market-category-link">Explore listings <span aria-hidden="true">→</span></span>
+                                <span class="market-category-link" aria-hidden="true">→</span>
                             </a>
                         @endforeach
                     </div>
@@ -141,9 +139,10 @@
                 @endif
                 @if($locations->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($locations as $place)<option value="{{ $place->slug }}" @selected(($filters['location'] ?? '') === $place->slug)>{{ $place->name }}</option>@endforeach</select></label>@endif
                 <x-marketplace-detail-filters :filters="$filters"/>
-                <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
+                <x-more-filters :filters="$filters" :fields="['condition', 'sort']">
+                <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label>Sort by
                     <select name="sort">
                         @foreach($sortOptions as $key => $label)
@@ -151,9 +150,10 @@
                         @endforeach
                     </select>
                 </label>
+                </x-more-filters>
                 <div class="inline-actions">
                     <button class="button button-primary" type="submit"><x-icon name="search" size="16"/> Search</button>
-                    @if($filters)<a class="text-link" href="{{ $marketLink(['view' => 'all']) }}">Clear filters</a>@endif
+                    @if(array_diff_key($filters, ['view' => true, 'location' => true]))<a class="text-link" href="{{ $marketLink(['view' => 'all']) }}">Clear filters</a>@endif
                 </div>
             </form>
         </details>
@@ -174,7 +174,6 @@
             <section class="market-results" aria-labelledby="market-results-title">
                 <div class="market-results-heading">
                     <div>
-                        <p class="section-label">Marketplace listings</p>
                         <h2 id="market-results-title">
                             {{ isset($filters['category']) ? $categories[$filters['category']] : ($selectedGroup ? $categoryGroups[$selectedGroup]['name'] : 'All current listings') }}
                         </h2>

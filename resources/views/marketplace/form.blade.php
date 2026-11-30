@@ -1,7 +1,7 @@
 @php($site = request()->attributes->get('site'))
 <x-layouts.site :title="$item->exists ? 'Edit listing' : 'Post a listing'">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1><p>Free local listings.</p></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Add photos before submitting.</p>@endif
         <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? '/account/listings/'.$item->id : '/marketplace' }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
@@ -25,7 +25,7 @@
                 <label>Condition<select name="condition" required><option value="">Choose a condition</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
             </div>
             @foreach($fields as $category => $attributes)
-                <fieldset class="form-grid" x-show="category === @js($category)" x-bind:disabled="category !== @js($category)" style="{{ old('category', $item->category) !== $category ? 'display:none' : '' }}">
+                <fieldset class="form-grid" x-show="category === @js($category)" x-bind:disabled="category !== @js($category)" @disabled(old('category', $item->category) !== $category) style="{{ old('category', $item->category) !== $category ? 'display:none' : '' }}">
                     <legend class="mb-2 font-bold">{{ $categories[$category] }} details</legend>
                     @foreach($attributes as $key => $label)
                         @php($limits = match($key) { 'year' => [1880, now()->year + 2, '1'], 'mileage', 'hours' => [0, 9999999, '1'], 'slides' => [0, 30, '1'], 'length' => [1, 200, 'any'], default => null })
@@ -86,7 +86,7 @@
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="/account/listings/{{ $item->id }}/edit{{ $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '' }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit"><p>Edited listings need review before going public.</p><button class="button button-primary">Submit for review</button></div>
+            <div class="panel listing-editor-submit"><p>{{ $item->exists ? 'Changes may require review.' : 'Listings may require approval before publication.' }}</p><button class="button button-primary">Submit for review</button></div>
         </form>
     </div>
 </x-layouts.site>

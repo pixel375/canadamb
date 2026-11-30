@@ -935,7 +935,8 @@ const syncRequiredMarkers = () => {
     const labels = new Map();
     for (const control of fieldsOnPage()) {
         for (const label of control.labels || []) {
-            labels.set(label, labels.get(label) || (control.required && !control.matches(':disabled')));
+            const radioRequired = control.type === 'radio' && control.name && [...control.form.elements].some(field => field.type === 'radio' && field.name === control.name && field.required && !field.matches(':disabled'));
+            labels.set(label, labels.get(label) || ((control.required || radioRequired) && !control.matches(':disabled') && !control.readOnly));
         }
     }
     for (const [label, required] of labels) {
@@ -989,11 +990,13 @@ syncEventBatchField();
 syncRequiredMarkers();
 document.addEventListener('change', syncRequiredMarkers);
 let markerFrame;
-const formStateObserver = new MutationObserver(() => {
+const formStateObserver = new MutationObserver(records => {
+    // Ignore marker/error text mutations; observe newly rendered form controls.
+    if (!records.some(record => record.type === 'attributes' || [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE && (node.matches('input,select,textarea,label,form,fieldset') || node.querySelector('input,select,textarea,label,form,fieldset'))))) return;
     cancelAnimationFrame(markerFrame);
     markerFrame = requestAnimationFrame(syncRequiredMarkers);
 });
-formStateObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['required', 'disabled', 'form'] });
+formStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['required', 'disabled', 'readonly', 'form'] });
 // Native errors also have persistent visible text, not just a coloured border.
 const nativeErrors = new WeakMap();
 let nativeErrorSequence = 0;

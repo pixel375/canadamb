@@ -140,6 +140,26 @@ class MarketplaceTest extends TestCase
         $this->getJson(self::CITY.'/api/v1/marketplace?category=cars&mileage_max=-1')->assertUnprocessable();
     }
 
+    public function test_expanded_category_details_are_persisted_and_filtered_with_portal_scope(): void
+    {
+        $seller = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $rural = Location::where('slug', 'elkhorn')->sole();
+        $input = ['title' => 'Gaming console fixture', 'description' => 'A gaming console.', 'category' => 'gaming', 'condition' => 'good', 'price' => '200', 'details' => ['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation', 'mileage' => '100']];
+        $this->actingAs($seller)->postJson(self::CITY.'/api/v1/marketplace', $input)->assertCreated();
+        $item = Listing::sole();
+        $this->assertSame(['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation'], $item->getAttribute('attributes'));
+        $item->forceFill(['status' => 'active', 'published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        foreach ([[$brandon, 'Different platform fixture', 'Xbox', 'active'], [$rural, 'Rural console fixture', 'PlayStation', 'active'], [$brandon, 'Pending console fixture', 'PlayStation', 'pending']] as [$place, $title, $platform, $status]) {
+            $other = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id, 'title' => $title, 'description' => 'Game fixture.', 'category' => 'gaming', 'condition' => 'good', 'price_cents' => 20000, 'status' => $status, 'attributes' => ['brand' => 'Sony', 'platform' => $platform]]);
+            $other->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        }
+        $this->getJson(self::CITY.'/api/v1/marketplace?category=gaming&platform=playstation')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', $item->title);
+        $this->get(self::MAIN.'/marketplace?category=gaming&platform=PlayStation')->assertOk()->assertSee($item->title)->assertSee('Rural console fixture')->assertDontSee('Pending console fixture')->assertDontSee('Different platform fixture');
+        $this->getJson(self::CITY.'/api/v1/marketplace?category=phones&platform=PlayStation')->assertUnprocessable()->assertJsonValidationErrors('platform');
+        $this->get(self::CITY.'/marketplace/'.$item->id)->assertOk()->assertSee('Platform')->assertSee('PlayStation');
+    }
+
     public function test_seller_dashboard_filters_own_listings_with_portal_scope(): void
     {
         $seller = User::factory()->create();

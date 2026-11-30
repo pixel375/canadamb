@@ -9,16 +9,18 @@ final class MarketplaceDetailFilters
 {
     // Scalar filter names keep URLs, the API and saved searches compatible.
     public const FIELDS = [
-        'make' => ['label' => 'Make / manufacturer', 'attribute' => 'make', 'categories' => ['cars', 'rvs', 'farm'], 'type' => 'text'],
-        'model' => ['label' => 'Model', 'attribute' => 'model', 'categories' => ['cars', 'rvs', 'farm', 'electronics'], 'type' => 'text'],
-        'brand' => ['label' => 'Brand', 'attribute' => 'brand', 'categories' => ['electronics'], 'type' => 'text'],
+        'make' => ['label' => 'Make / manufacturer', 'attribute' => 'make', 'categories' => ['cars', 'rvs', 'farm', 'powersports', 'trailers'], 'type' => 'text'],
+        'model' => ['label' => 'Model', 'attribute' => 'model', 'categories' => ['cars', 'rvs', 'farm', 'electronics', 'computers', 'phones', 'gaming', 'powersports', 'trailers', 'appliances', 'tools'], 'type' => 'text'],
+        'brand' => ['label' => 'Brand', 'attribute' => 'brand', 'categories' => ['electronics', 'computers', 'phones', 'gaming', 'appliances', 'tools'], 'type' => 'text'],
+        'platform' => ['label' => 'Gaming platform', 'attribute' => 'platform', 'categories' => ['gaming'], 'type' => 'text'],
+        'item_type' => ['label' => 'Item type', 'attribute' => 'type', 'categories' => ['rvs', 'trailers', 'appliances', 'tools'], 'type' => 'text'],
         'fuel' => ['label' => 'Fuel', 'attribute' => 'fuel', 'categories' => ['cars'], 'type' => 'text'],
         'transmission' => ['label' => 'Transmission', 'attribute' => 'transmission', 'categories' => ['cars'], 'type' => 'text'],
-        'year_min' => ['label' => 'Earliest model year', 'attribute' => 'year', 'categories' => ['cars', 'rvs', 'farm'], 'type' => 'integer', 'min' => 1880, 'max' => 2100, 'operator' => '>='],
-        'year_max' => ['label' => 'Latest model year', 'attribute' => 'year', 'categories' => ['cars', 'rvs', 'farm'], 'type' => 'integer', 'min' => 1880, 'max' => 2100, 'operator' => '<='],
-        'mileage_max' => ['label' => 'Maximum mileage (km)', 'attribute' => 'mileage', 'categories' => ['cars'], 'type' => 'integer', 'min' => 0, 'max' => 9999999, 'operator' => '<='],
+        'year_min' => ['label' => 'Earliest model year', 'attribute' => 'year', 'categories' => ['cars', 'rvs', 'farm', 'powersports', 'trailers'], 'type' => 'integer', 'min' => 1880, 'max' => 2100, 'operator' => '>='],
+        'year_max' => ['label' => 'Latest model year', 'attribute' => 'year', 'categories' => ['cars', 'rvs', 'farm', 'powersports', 'trailers'], 'type' => 'integer', 'min' => 1880, 'max' => 2100, 'operator' => '<='],
+        'mileage_max' => ['label' => 'Maximum mileage (km)', 'attribute' => 'mileage', 'categories' => ['cars', 'powersports'], 'type' => 'integer', 'min' => 0, 'max' => 9999999, 'operator' => '<='],
         'hours_max' => ['label' => 'Maximum operating hours', 'attribute' => 'hours', 'categories' => ['farm'], 'type' => 'integer', 'min' => 0, 'max' => 9999999, 'operator' => '<='],
-        'length_max' => ['label' => 'Maximum length (ft)', 'attribute' => 'length', 'categories' => ['rvs'], 'type' => 'numeric', 'min' => 1, 'max' => 200, 'operator' => '<='],
+        'length_max' => ['label' => 'Maximum length (ft)', 'attribute' => 'length', 'categories' => ['rvs', 'trailers'], 'type' => 'numeric', 'min' => 1, 'max' => 200, 'operator' => '<='],
     ];
 
     public static function rules(): array
