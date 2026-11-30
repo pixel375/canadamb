@@ -10,7 +10,7 @@ Section E staged implementation must remain gated until owner approval and the e
 
 ## E03/E11 — conversations
 - Review migration 000009/000021 and consent settings. Verify Marketplace, job, business, direct member and separately labeled official administrator threads. Direct and official preferences default off. Business inquiry preference and owner transfer must not authorize unrelated inbox access.
-- Verify active verified member and official initiator identity, rate limits, opt-in, block, account suspension/ban (including management flag off), restore, participant-only sync/download, read markers, stale archive versions, new arrivals reopening archives, and both portals. Historical private messages remain available only to authorized active participants. Do not reveal the restriction reason in chat.
+- Verify active verified member and official initiator identity, rate limits, opt-in, block, account suspension/ban (including management flag off), restore, participant-only sync/download, read markers, stale archive versions, new arrivals reopening archives (including Marketplace replies during a temporary extended-messaging feature pause), and both portals. Historical private messages remain available only to authorized active participants. Do not reveal the restriction reason in chat.
 - Verify settings and flag-off behavior. Shared business inbox and arbitrary document formats are outside the core scope.
 
 ## E04 — reports and privacy

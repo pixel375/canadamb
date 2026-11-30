@@ -587,7 +587,10 @@ class MessagesController extends Controller
         $message = $thread->messages()->create(['sender_id' => $id, 'body' => $body]);
         $marker = $thread->marker($id);
         $changes = [$marker => $message->id];
-        if (MessagingExtensions::enabled()) {
+        // A temporary feature pause must not leave an arriving Marketplace
+        // message hidden in an old archive when the feature is enabled again.
+        $attributes = $thread->getAttributes();
+        if (array_key_exists('buyer_archived_at', $attributes) && array_key_exists('seller_archived_at', $attributes)) {
             $changes += ['buyer_archived_at' => null, 'seller_archived_at' => null];
         }
         Conversation::whereKey($thread->id)->where($marker, '<', $message->id)->update($changes);

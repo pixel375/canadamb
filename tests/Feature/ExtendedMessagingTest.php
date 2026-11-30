@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Business;
 use App\Models\Conversation;
 use App\Models\JobPosting;
+use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -28,6 +29,33 @@ class ExtendedMessagingTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_marketplace_messages_reopen_archives_even_during_a_feature_pause(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Archive pause fixture', 'description' => 'Private conversation archive fixture.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $first = $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'First question.']);
+        $url = 'https://brandonmb.ca/account/messages/'.$thread->id;
+        config(['network.extended_messaging' => true]);
+        foreach ([$buyer, $seller] as $member) {
+            $version = $thread->fresh()->archiveVersion($member->id, $first->id);
+            $this->actingAs($member)->post($url.'/archive', ['version' => $version])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->assertNotNull($thread->fresh()->buyer_archived_at);
+        $this->assertNotNull($thread->fresh()->seller_archived_at);
+        config(['network.extended_messaging' => false]);
+        $this->actingAs($buyer)->post($url, ['body' => 'New question during feature pause.'])->assertRedirect();
+        $this->assertNull($thread->fresh()->buyer_archived_at);
+        $this->assertNull($thread->fresh()->seller_archived_at);
+        config(['network.extended_messaging' => true]);
+        $this->actingAs($seller)->get('https://brandonmb.ca/account/messages?view=unread')->assertOk()->assertSee('New question during feature pause.');
+        $this->get('https://brandonmb.ca/account/messages?view=archived')->assertOk()->assertDontSee('Archive pause fixture');
+        $this->assertEquals($first->id, $thread->fresh()->seller_last_read_id);
     }
 
     public function test_inquiry_retains_explicit_browsing_scope_without_relaxing_local_visibility(): void
