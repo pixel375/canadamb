@@ -2036,3 +2036,8 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .browse-page .filter-bar > .more-filters .form-grid { grid-template-columns: minmax(0, 1fr); }
 .listing-card .listing-content, .listing-editor-section, .listing-detail-aside { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .listing-editor .page-intro, .browse-page .page-intro { gap: 10px; } .browse-page .page-intro .inline-actions { flex-wrap: wrap; } }
+
+/* Business profile media is optional and uses the same responsive gallery as property listings. */
+.business-profile-cover { width: 100%; max-height: 260px; object-fit: cover; border-radius: var(--radius-lg, 12px); margin-bottom: 12px; }
+.public-business-avatar img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.business-media-preview { width: 100%; max-width: 320px; max-height: 210px; object-fit: contain; }

@@ -33,7 +33,7 @@ class JobBoard
 
     public function visible(?int $location): Builder
     {
-        return $this->scope($location)->where('status', 'approved')->where('closing_on', '>=', $this->closingToday())
+        return $this->scope($location)->where('status', 'approved')->whereNotNull('published_at')->where('published_at', '<=', now())->where('closing_on', '>=', $this->closingToday())
             ->whereHas('branch', fn (Builder $branch) => $branch->open()->whereHas('business', fn (Builder $business) => $business->where('status', 'active')));
     }
 

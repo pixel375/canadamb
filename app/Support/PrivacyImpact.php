@@ -14,6 +14,8 @@ final class PrivacyImpact
         'Property publication approvals as reviewer' => ['property_publications', 'reviewer_id'],
         'Business memberships' => ['business_memberships', 'user_id'],
         'Business claims' => ['business_claims', 'user_id'],
+        'Business profile media' => ['business_profile_media', 'author_id'],
+        'Business media reviewed' => ['business_profile_media', 'reviewer_id'],
         'Business updates' => ['business_updates', 'author_id'],
         'Jobs authored' => ['job_postings', 'author_id'],
         'Discussions authored' => ['community_threads', 'author_id'],

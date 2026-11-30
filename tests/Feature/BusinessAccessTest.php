@@ -42,6 +42,11 @@ class BusinessAccessTest extends TestCase
         $this->actingAs($reviewer)->post($path, $decision)->assertConflict();
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $owner->forceFill(['email_verified_at' => now()])->save();
+        $dispute = DB::table('business_disputes')->insertGetId(['business_id' => $business->id, 'claimant_id' => User::factory()->create()->id,
+            'site_id' => DB::table('sites')->where('code', 'network')->value('id'), 'contact_email' => 'dispute@example.test', 'explanation' => 'Outstanding ownership dispute fixture.',
+            'status' => 'escalated', 'created_at' => now(), 'updated_at' => now()]);
+        $this->post($path, $decision)->assertConflict();
+        DB::table('business_disputes')->where('id', $dispute)->update(['status' => 'closed']);
         $this->post($path, $decision)->assertRedirect();
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $recipient->id, 'role' => 'owner']);
     }

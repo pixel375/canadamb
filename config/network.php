@@ -38,6 +38,7 @@ return [
     'marketplace_searches' => env('CANADAMB_MARKETPLACE_SEARCHES', false),
     'marketplace_search_alerts' => env('CANADAMB_MARKETPLACE_SEARCH_ALERTS', false),
     'job_searches' => env('CANADAMB_JOB_SEARCHES', false),
+    'business_profile_media' => env('CANADAMB_BUSINESS_PROFILE_MEDIA', false),
     'business_changes' => env('CANADAMB_BUSINESS_CHANGES', false),
     'business_disputes' => env('CANADAMB_BUSINESS_DISPUTES', false),
     'business_access_requests' => env('CANADAMB_BUSINESS_ACCESS_REQUESTS', false),

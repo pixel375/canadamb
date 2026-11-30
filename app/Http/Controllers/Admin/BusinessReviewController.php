@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\BusinessUpdate;
 use App\Models\Location;
-use App\Models\User;
 use App\Support\Audit;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
@@ -123,7 +122,7 @@ class BusinessReviewController extends Controller
             $filters = $this->returnFilters($request, 'claims_page');
             if ($data['decision'] === 'approved') {
                 if ($business->status !== 'active' || $business->members()->wherePivot('role', 'owner')->exists()
-                    || ! User::whereKey($row->user_id)->whereNotNull('email_verified_at')->exists()) {
+                    || ! BusinessActors::eligible((int) $row->user_id)) {
                     throw ValidationException::withMessages(['decision' => 'An independent reviewer can approve only unclaimed active profiles.']);
                 }
 

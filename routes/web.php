@@ -27,6 +27,7 @@ use App\Http\Controllers\AdvertisingController;
 use App\Http\Controllers\BusinessAccessController;
 use App\Http\Controllers\BusinessChangeController;
 use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\BusinessMediaController;
 use App\Http\Controllers\BusinessDisputeController;
 use App\Http\Controllers\BusinessInquirySettingsController;
 use App\Http\Controllers\BusinessTeamController;
@@ -95,6 +96,7 @@ Route::get('/real-estate/{property}/photo/{photo}', [RealEstateController::class
 Route::get('/businesses', [BusinessController::class, 'index']);
 Route::get('/business-updates', [BusinessController::class, 'updates']);
 Route::get('/businesses/{slug}', [BusinessController::class, 'show']);
+Route::get('/businesses/{slug}/media/{media}', [BusinessMediaController::class, 'publicMedia'])->whereNumber('media');
 Route::get('/news', [NewsController::class, 'index']);
 Route::get('/news/{article}', [NewsController::class, 'show'])->whereNumber('article');
 Route::get('/community', [CommunityForumController::class, 'index']);
@@ -267,6 +269,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/businesses/{business}/changes', [BusinessChangeController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,business-change');
     Route::post('/account/businesses/{business}/changes/{change}/withdraw', [BusinessChangeController::class, 'withdraw'])->whereNumber(['business', 'change'])->middleware('throttle:8,1,business-change-withdraw');
     Route::post('/account/businesses/{business}/team/leave', [BusinessTeamController::class, 'leave'])->whereNumber('business')->middleware('throttle:5,1,team-leave');
+    Route::get('/account/businesses/{business}/media', [BusinessMediaController::class, 'index'])->whereNumber('business');
+    Route::post('/account/businesses/{business}/media', [BusinessMediaController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,business-media');
+    Route::get('/account/businesses/{business}/media/{media}', [BusinessMediaController::class, 'privateMedia'])->whereNumber(['business', 'media']);
+    Route::post('/account/businesses/{business}/media/{media}/withdraw', [BusinessMediaController::class, 'withdraw'])->whereNumber(['business', 'media']);
     Route::get('/account/businesses/{business}/team', [BusinessTeamController::class, 'index'])->whereNumber('business');
     Route::post('/account/businesses/{business}/team', [BusinessTeamController::class, 'store'])->whereNumber('business')->middleware('throttle:8,1');
     Route::put('/account/businesses/{business}/team/{member}', [BusinessTeamController::class, 'update'])->whereNumber(['business', 'member'])->middleware('throttle:12,1');
@@ -314,6 +320,9 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);
+    Route::get('/business-media', [BusinessMediaController::class, 'queue']);
+    Route::get('/business-media/{media}', [BusinessMediaController::class, 'reviewMedia'])->whereNumber('media');
+    Route::post('/business-media/{media}', [BusinessMediaController::class, 'review'])->whereNumber('media')->middleware('throttle:12,1,business-media-review');
     Route::get('/business-ownership', [BusinessReviewController::class, 'ownership']);
     Route::get('/business-changes', [BusinessChangeController::class, 'queue']);
     Route::post('/business-changes/{change}', [BusinessChangeController::class, 'review'])->whereNumber('change')->middleware('throttle:10,1,business-change-review');

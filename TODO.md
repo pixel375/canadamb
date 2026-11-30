@@ -104,8 +104,8 @@ Owner feedback set 1: 2026-11-26. This file supersedes conflicting earlier roadm
 ## H — Business and jobs (P1)
 - [ ] H01 Legitimately reusable business datasets, populate Brandon/province, improve dedupe/category/multi-branch mapping. **Pass:** rollback-only import preview, pending profiles, explicit same-source branch groups and strict conflict detection; existing format retained. Real source curation/import remains manual-last.
 - [ ] H02 Activate invitations, consensual transfers, disputes, moderated branch/address/contact changes; ownership evidence, independent adjudication, contact verification. **Pass:** fresh verified/unrestricted transfer participants and reviewer authorization, outstanding-dispute hold even while dispute intake paused, private transfer cache/referrer policy; existing gates retained. Exact CI pending.
-- [ ] H03 Business dashboard/profile polish, logos/cover/gallery, hours/service area where appropriate, direct inquiries/reporting.
-- [ ] H04 Activate saved job searches and new-match alerts, direct employer inquiries, expiry scheduler, employer dashboard and discovery/anti-fraud/reporting; populate legitimate jobs, test end-to-end. **Pass:** fresh reviewer authorization for single/batch job moderation. Further discovery work follows.
+- [ ] H03 Business dashboard/profile polish, logos/cover/gallery, hours/service area where appropriate, direct inquiries/reporting. **Pass:** staged 000030 independent media review for logo/cover/gallery, private WebP with hash-bound reads, member withdrawal, public scope, dashboard links and existing business-wide hours/service-area copy. No new activation; retention/physical acceptance pending.
+- [ ] H04 Activate saved job searches and new-match alerts, direct employer inquiries, expiry scheduler, employer dashboard and discovery/anti-fraud/reporting; populate legitimate jobs, test end-to-end. **Pass:** fresh reviewer authorization for single/batch job moderation. Approved job visibility now requires an actual nonfuture publication timestamp; reject application URL embedded credentials. Existing expiry and saved-search rules retained; exact CI pending.
 - H05 — Deferred (P2): native applications/resumes/applicant tracking and proactive delivery; not core launch scope.
 
 ## I — News and content (P1)
@@ -854,3 +854,5 @@ Keep this queue updated; do not interrupt independent implementation for these a
 - G wrap-up checkpoint: exact 92d06295 both database suites, formatting, build, audit, release rehearsal and Chromium green. Confirmed previous live 3650b3a6 and two retained release/backup sets. Checked independently completed core G01a/G02a/G03a; parent legal/activation and actual-device acceptance remain open. b0dee72f adds test-only coverage/docs; backend 46407570077 SQLite step passed at checkpoint, MariaDB and Chromium 46407570338 not yet complete. Next session: verify latest exact CI/deployment and then move to H01–H04. No production migration/flag activation or new Section H changes.
 
 - H implementation checkpoint: no live schema, flags or data imports; pending exact CI. G final 244a5cac CI/deploy still being reconciled. H05 deferred.
+
+- H second pass: staged business profile media, no migration or flags applied. H04 valid publication timestamp and application link safety; transfer dispute fixture expanded. Exact CI pending.

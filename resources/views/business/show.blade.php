@@ -2,8 +2,10 @@
 <x-layouts.site :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured">
     <div class="container page-shell">
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>
+        @php($profileMedia = \App\Support\BusinessMedia::approved($business->id))
+        @if($cover = $profileMedia->firstWhere('kind', 'cover'))<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif
         <header class="panel public-business-hero">
-            <span class="public-business-avatar"><x-icon name="building" size="40"/></span>
+            <span class="public-business-avatar">@if($logo = $profileMedia->firstWhere('kind', 'logo'))<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="">@else<x-icon name="building" size="40"/>@endif</span>
             <div class="public-business-heading">
                 <p class="section-label">{{ \App\Support\BusinessDirectory::CATEGORIES[$business->category] }}</p>
                 <h1>{{ $business->name }}</h1>
@@ -18,6 +20,7 @@
                     <h2>About this business</h2>
                     @if($business->description)<p class="prose-text">{{ $business->description }}</p>@else<p class="field-note">No description has been provided.</p>@endif
                 </section>
+                @if($profileMedia->where('kind', 'gallery')->isNotEmpty())<section class="panel"><h2>Photos</h2><x-property-gallery :photos="$profileMedia->where('kind', 'gallery')->values()" :title="$business->name" :base="'/businesses/'.$business->slug.'/media'"/></section>@endif
                 @if($openJobs->isNotEmpty())
                     <section class="panel"><h2>Current job opportunities</h2>
                         @foreach($openJobs as $item)<x-job-result :item="$item" :show-description="true"/>@endforeach

@@ -5,7 +5,8 @@
         @if($business->exists)
             <section class="panel form-stack" aria-label="Business overview">
                 <div class="inline-actions"><span class="member-listing-status" data-status="{{ $business->status }}">{{ ucfirst($business->status) }}</span><span class="field-note">{{ $business->status !== 'active' ? 'This profile is not currently public.' : (!$directoryEnabled ? 'The business directory is disabled on this portal.' : ($branches->contains(fn ($branch) => $branch->isOpen()) ? 'Your profile is public on this portal.' : 'Your profile is approved but has no open branches on this portal.')) }}</span></div>
-                <a class="button button-outline" href="/account/businesses/{{ $business->id }}/team">Business team and permissions</a>
+                <div class="inline-actions"><a class="button button-outline" href="/account/businesses/{{ $business->id }}/team">Business team and permissions</a>
+                @if(\App\Support\BusinessMedia::enabled())<a class="button button-outline" href="/account/businesses/{{ $business->id }}/media">Logo, cover and photos</a>@endif</div>
                 @if(\App\Support\CommercialRecords::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists())<a class="button button-outline" href="/account/businesses/{{ $business->id }}/advertising">Advertising requests</a>@endif
                 @if(\App\Support\BusinessChanges::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
                     <a class="button button-outline" href="/account/businesses/{{ $business->id }}/changes">Manage branches and contact verification</a>
@@ -41,7 +42,7 @@
                 @endif
             @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
-            <label>Hours<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
+            <label>Business-wide hours and service area<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
             <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>
             <p class="field-note">Only enter contact details you want to share publicly.</p>
             <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>

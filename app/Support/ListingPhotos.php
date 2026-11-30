@@ -20,7 +20,7 @@ class ListingPhotos
         if ($directory === 'attachments') {
             return $diskName === MessageAttachments::DISK && MessageAttachments::safeDirectory();
         }
-        if (! in_array($directory, ['listings', 'property-drafts'], true) || ($directory === 'property-drafts' && $diskName !== 'local')) {
+        if (! in_array($directory, ['listings', 'property-drafts', 'business-media'], true) || (in_array($directory, ['property-drafts', 'business-media'], true) && $diskName !== 'local')) {
             return false;
         }
         $disk = Storage::disk($diskName);

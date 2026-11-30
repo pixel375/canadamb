@@ -441,6 +441,9 @@ class JobController extends Controller
             $rules['business_location_id'] = 'required|integer';
         }
         $data = $request->validate($rules);
+        if (parse_url($data['apply_url'], PHP_URL_USER) !== null || parse_url($data['apply_url'], PHP_URL_PASS) !== null) {
+            throw ValidationException::withMessages(['apply_url' => 'Use a direct employer application URL without embedded credentials.']);
+        }
         $data['pay_unit'] ??= null;
         foreach (['pay_min', 'pay_max'] as $field) {
             $data[$field] = isset($data[$field]) ? (int) round($data[$field] * 100) : null;
