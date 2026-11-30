@@ -135,7 +135,7 @@ class ExtendedMessagingTest extends TestCase
         $this->actingAs($owner)->delete($url.'/block')->assertRedirect();
         $moderator = User::factory()->create(['role' => 'super_admin']);
         DB::table('account_restrictions')->insert(['user_id' => $owner->id, 'status' => 'banned', 'reason' => 'review', 'updated_by' => $moderator->id, 'updated_at' => now()]);
-        $this->postJson($url.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
+        $this->actingAs($member)->postJson($url.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
         $this->post($url, ['body' => 'Restricted owner question'])->assertForbidden();
         $this->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Restricted business owner'])->assertForbidden();
         $this->post($base.'/jobs/'.$job->id.'/message', ['body' => 'Restricted job owner'])->assertForbidden();
