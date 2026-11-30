@@ -24,6 +24,14 @@ final class RetentionInventory
                 : null;
         }
 
+        // Missing evidence remains a preservation/reconciliation concern, not a deletion candidate.
+        $counts['Pending private reports with missing participant evidence (all ages)'] = Schema::hasColumns('content_reports', ['target_type', 'target_id', 'reporter_id', 'status'])
+            ? DB::table('content_reports')->where('status', 'pending')->whereIn('target_type', ['message', 'message-photo', 'message-document'])
+                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('messages')->join('conversations', 'conversations.id', '=', 'messages.conversation_id')
+                    ->whereColumn('messages.id', 'content_reports.target_id')->whereColumn('messages.sender_id', '!=', 'content_reports.reporter_id')
+                    ->where(fn ($participants) => $participants->whereColumn('conversations.buyer_id', 'content_reports.reporter_id')->orWhereColumn('conversations.seller_id', 'content_reports.reporter_id')))->count()
+            : null;
+
         return $counts;
     }
 }

@@ -304,6 +304,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:moderate-community'
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->group(function () {
     Route::get('/newcomers', [NewcomerEditorialController::class, 'index']);
     Route::get('/privacy-requests', [AccountPrivacyController::class, 'queue'])->middleware('can:manage-theme');
+    Route::post('/privacy-requests/{privacy}/inspect', [AccountPrivacyController::class, 'inspect'])->whereNumber('privacy')->middleware(['can:manage-theme', 'throttle:6,1,privacy-inspect']);
     Route::post('/privacy-requests/{privacy}', [AccountPrivacyController::class, 'review'])->whereNumber('privacy')->middleware(['can:manage-theme', 'throttle:6,1,privacy-review']);
     Route::get('/properties', [PropertyReviewController::class, 'index']);
     Route::get('/properties/{property}', [PropertyReviewController::class, 'show'])->whereNumber('property');

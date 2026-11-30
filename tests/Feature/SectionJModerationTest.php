@@ -123,7 +123,7 @@ class SectionJModerationTest extends TestCase
         $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'account', 'decision' => 'warned']);
         $this->assertFalse(AccountRestrictions::blocked($member->id));
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.warning-issued']);
-        $this->post($base.'/retention-inventory', ['days' => 30])->assertOk()->assertSee('Age is not eligibility for deletion')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->post($base.'/retention-inventory', ['days' => 30])->assertOk()->assertSee('Pending private reports with missing participant evidence')->assertSee('Age is not eligibility for deletion')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->assertDatabaseHas('audit_logs', ['action' => 'privacy.retention-inspected']);
         $this->assertDatabaseCount('owner_notifications', 1);
         $this->get($base.'/retention-inventory')->assertStatus(405);

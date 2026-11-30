@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
@@ -66,7 +67,7 @@ class AccountPrivacyController extends Controller
         abort_unless(PrivacyRequests::enabled(), 404);
         $filters = $request->validate([
             'status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review',
-            'reference' => 'nullable|integer|min:1', 'inspect' => 'nullable|integer|min:1',
+            'reference' => 'nullable|integer|min:1',
         ]);
         $eligible = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $request->user()->id);
         $matching = (clone $eligible)->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
@@ -75,14 +76,24 @@ class AccountPrivacyController extends Controller
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status),
             fn ($query) => $query->whereIn('status', ['pending', 'in-review']))
             ->orderBy('id')->paginate(20)->appends($filters);
-        $inspection = null;
-        if (isset($filters['inspect'])) {
-            $target = (clone $eligible)->whereIn('status', ['pending', 'in-review'])->where('id', $filters['inspect'])->firstOrFail();
-            $inspection = ['reference' => $target->id, 'counts' => PrivacyImpact::counts((int) $target->user_id)];
-            Audit::record('user.privacy-impact-inspected', $request->user()->id, context: ['request' => $target->id]);
-        }
+        return view('admin.privacy-requests', compact('items', 'filters', 'counts'));
+    }
 
-        return view('admin.privacy-requests', compact('items', 'filters', 'inspection', 'counts'));
+    public function inspect(Request $request, int $privacy)
+    {
+        abort_unless(PrivacyRequests::enabled(), 404);
+        $inspection = DB::transaction(function () use ($request, $privacy) {
+            $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
+            $target = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $reviewer->id)
+                ->whereIn('status', ['pending', 'in-review'])->where('id', $privacy)->lockForUpdate()->firstOrFail();
+            $counts = PrivacyImpact::counts((int) $target->user_id);
+            Audit::record('user.privacy-impact-inspected', $reviewer->id, context: ['request' => $target->id]);
+
+            return ['reference' => $target->id, 'counts' => $counts];
+        }, attempts: 3);
+
+        return response()->view('admin.privacy-impact', compact('inspection'))->header('Cache-Control', 'private, no-store');
     }
 
     public function review(Request $request, int $privacy)
@@ -90,7 +101,7 @@ class AccountPrivacyController extends Controller
         abort_unless(PrivacyRequests::enabled(), 404);
         DB::transaction(function () use ($request, $privacy) {
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
-            abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail(), 403);
+            abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
             $item = DB::table('account_privacy_requests')->where('id', $privacy)->lockForUpdate()->firstOrFail();
             abort_if((int) $item->user_id === $request->user()->id, 403);
             abort_unless($item->user_id && in_array($item->status, ['pending', 'in-review'], true), 409);

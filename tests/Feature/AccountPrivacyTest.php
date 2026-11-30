@@ -72,6 +72,7 @@ class AccountPrivacyTest extends TestCase
         $this->post($url.'/'.$id.'/withdraw')->assertNotFound();
         $this->post($url.'/'.$id.'/withdraw', ['current_password' => 'password'])->assertNotFound();
         $this->get($queue)->assertForbidden();
+        $this->post($queue.'/'.$id.'/inspect')->assertForbidden();
         $this->actingAs($admin)->get($queue)->assertSee('Reference #'.$id)->assertSee('aria-label="Privacy request status"', false)
             ->assertSee('href="/admin/privacy-requests?status=withdrawn"', false);
         $filtered = $this->get($queue.'?kind=data-review')->assertOk();
@@ -79,7 +80,10 @@ class AccountPrivacyTest extends TestCase
         $filtered = $this->get($queue.'?reference='.($id + 1))->assertOk();
         $this->assertSame(0, $filtered->viewData('counts')->sum());
         $this->get($queue.'?reference='.$id)->assertOk()->assertSee('href="/admin/privacy-requests?status=withdrawn&amp;reference='.$id.'"', false);
-        $this->get($queue.'?inspect='.$id)->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertDontSee($member->email);
+        $this->get($queue.'?inspect='.$id)->assertOk()->assertDontSee('Record impact · request');
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-impact-inspected']);
+        $this->get($queue.'/'.$id.'/inspect')->assertStatus(405);
+        $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertDontSee($member->email);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-impact-inspected', 'actor_id' => $admin->id]);
         $note = 'Check shared records before arranging a response.';
         $version = PrivacyRequests::reviewVersion(DB::table('account_privacy_requests')->where('id', $id)->first());
@@ -94,7 +98,7 @@ class AccountPrivacyTest extends TestCase
         $this->post($url.'/'.$id.'/withdraw', ['current_password' => 'password'])->assertRedirect();
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'withdrawn']);
         $this->post($url.'/'.$id.'/withdraw')->assertConflict();
-        $this->actingAs($admin)->get($queue.'?inspect='.$id)->assertNotFound();
+        $this->actingAs($admin)->post($queue.'/'.$id.'/inspect')->assertNotFound();
         $this->get($queue.'?status=withdrawn&reference='.$id)->assertOk()->assertSee('Withdrawn by the member');
         $this->post($queue.'/'.$id, ['note' => $note, 'current_password' => 'password'])->assertConflict();
     }
