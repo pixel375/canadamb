@@ -12,6 +12,10 @@ return [
                 ['Check whether language testing or credential assessment applies to the selected program.', 'eca'],
                 ['Review the current fees and plan a budget, including possible third-party costs.', 'fees'],
                 ['Check whether settlement funds requirements apply to the selected program.', 'funds'],
+                ['Check professional registration separately from any immigration credential assessment.', 'credential-recognition'],
+                ['Check certification requirements if planning to work in a regulated trade.', 'trade-certification'],
+                ['Plan one-time travel and setup costs separately from recurring rent, utilities, food, transport, clothing and emergency savings.', 'financial-preparation'],
+                ['Estimate take-home income and expenses using actual local quotes; do not assume immediate employment.', 'budget-planning'],
             ]],
             ['title' => 'Documents and travel', 'items' => [
                 ['Review police certificate instructions for relevant countries, if required.', 'police'],
@@ -42,6 +46,8 @@ return [
             ]],
             ['title' => 'Work, education and finances', 'items' => [
                 ['Check work authorization and explore employment support.', 'work'],
+                ['Confirm employment rights, recruiter requirements and whether a requested fee is lawful before paying anyone.', 'worker-protection'],
+                ['Find the regulator or apprenticeship authority for your occupation before assuming overseas credentials transfer.', 'credential-recognition'],
                 ['Contact the local school division about enrolment and required documents, if applicable.', 'school'],
                 ['Review tax residency, filing and newcomer benefit information.', 'tax'],
                 ['Compare account-opening requirements, fees and banking options.', 'bank-account'],

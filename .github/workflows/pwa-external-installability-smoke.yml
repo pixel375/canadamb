@@ -60,7 +60,7 @@ jobs:
           print('Public PWA icon verified:', expected)
           PY
             done
-            for sensitive in / /marketplace /account/messages /admin /sw.js /register /policies /sitemap.xml; do
+            for sensitive in / /marketplace /account/messages /admin /sw.js /register /policies /sitemap.xml /move-to-manitoba /move-to-manitoba/countries/colombia; do
               code=$(curl -sSL --max-time 20 -o /dev/null -w '%{http_code}' \
                 "https://$host$sensitive")
               [[ "$code" == 403 ]] || {

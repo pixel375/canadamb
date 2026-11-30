@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CommunityReply;
 use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\Site;
@@ -83,6 +84,16 @@ class MoveToManitobaTest extends TestCase
         $this->get($main.$path.'?location=brandon')->assertOk()->assertSee('Brandon newcomer question')->assertDontSee($input['title']);
         $this->get($main.'/community/'.$thread->id)->assertOk()->assertSee('Community experiences, not official immigration advice.');
         $this->get($local.'/community/'.$thread->id)->assertNotFound();
+        $reader = User::factory()->create();
+        $this->actingAs($reader)->post($local.'/community/'.$thread->id.'/follow')->assertNotFound();
+        $this->post($main.'/community/'.$thread->id.'/follow')->assertRedirect();
+        $this->post($local.'/community/'.$thread->id.'/replies', ['body' => 'Cross-portal reply must be blocked.'])->assertNotFound();
+        $this->post($main.'/community/'.$thread->id.'/replies', ['body' => 'An independent newcomer reply for review.'])->assertRedirect()->assertSessionHasNoErrors();
+        $reply = CommunityReply::where('thread_id', $thread->id)->sole();
+        $this->assertSame('pending', $reply->status);
+        $this->actingAs($admin)->post($main.'/admin/community/replies/'.$reply->id, ['action' => 'approve', 'version' => $reply->contentVersion()])->assertRedirect();
+        $this->actingAs($reader)->get($main.'/community/'.$thread->id)->assertSee('An independent newcomer reply for review.');
+        $this->get($main.$path.'?topics=following')->assertOk()->assertSee($input['title']);
         $this->get($main.'/move-to-manitoba/pathways/skilled-worker-overseas')->assertOk()
             ->assertSee('href="/move-to-manitoba/discussions?q=Skilled%20Worker%20Overseas"', false);
         config(['network.prelaunch' => false]);
@@ -151,10 +162,12 @@ class MoveToManitobaTest extends TestCase
         $this->travelTo('2026-11-28 18:00:00 UTC');
         $base = 'https://canadamb.ca/move-to-manitoba/countries/';
         foreach (array_keys(config('newcomers.countries')) as $slug) {
-            $this->get($base.$slug)->assertOk()->assertSee(config('newcomers.countries.'.$slug.'.police'), false)
-                ->assertSee(config('newcomers.countries.'.$slug.'.office'))
-                ->assertSee(config('newcomers.countries.'.$slug.'.vac_cities.0'));
+            $record = config('newcomers.countries.'.$slug);
+            $this->travelTo(($record['contact_checked_on'] ?? config('newcomers.checked_on')).' 18:00:00 UTC');
+            $this->get($base.$slug)->assertOk()->assertSee($record['police'], false)
+                ->assertSee($record['office'])->assertSee($record['vac_cities'][0]);
         }
+        $this->travelTo('2026-11-28 18:00:00 UTC');
         $this->get($base.'south-korea')->assertOk()->assertSee('police-certificates/how/korea-south.html', false)
             ->assertSee('Manila, Philippines')->assertSee('Seoul');
         $this->get('https://canadamb.ca/move-to-manitoba?q=Republic%20of%20Korea')->assertOk()
@@ -269,6 +282,9 @@ class MoveToManitobaTest extends TestCase
             $this->get($base.'/pathways/rural-immigration')->assertOk()->assertSee('Altona/Rhineland');
             $this->get($base.'/settle')->assertOk()->assertSee('six-year period');
         }
+        config(['newcomer_research_notes.countries.colombia.0.source' => 'bad-source', 'newcomers.sources.bad-source' => ['title' => 'Untrusted', 'url' => 'https://example.invalid/']]);
+        $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertDontSee('example.invalid');
+        config(['newcomer_research_notes.countries.colombia.0.source' => 'country-police']);
         $this->travelTo('2026-12-07 18:00:00 UTC');
         $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertSee('Stored research note withheld')->assertSee('IRCC country police certificate instructions');
         $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
