@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\LocalWeather;
 use App\Support\NetworkSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,7 +61,7 @@ class LocalContextTest extends TestCase
     public function test_provider_rejection_cools_down_all_locations_and_corrupt_keys_do_not_consume_budget(): void
     {
         Http::preventStrayRequests();
-        $weather = app(\App\Support\LocalWeather::class);
+        $weather = app(LocalWeather::class);
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $brandon->update(['latitude' => 49.84, 'longitude' => -99.95]);
@@ -78,7 +79,7 @@ class LocalContextTest extends TestCase
         $this->assertSame(-7.0, $weather->current($winnipeg, $settings)['temperature_c']);
         Http::assertSentCount(2);
         $winnipeg->province = 'SK';
-        $this->assertFalse(\App\Support\LocalWeather::supported($winnipeg));
+        $this->assertFalse(LocalWeather::supported($winnipeg));
     }
 
     public function test_weather_cache_is_coordinate_bound_and_expires_with_observation_age(): void

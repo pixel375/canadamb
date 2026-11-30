@@ -29,6 +29,23 @@ const fs = require('node:fs');
             check(await page.locator('link[rel="manifest"]').count() === 1, 'Online recovery failed');
             check(await page.evaluate(async () => (await caches.keys()).length === 0), 'Offline navigation wrote cache');
         }
+        await page.goto(network + '/login');
+        await page.locator('input[name="email"]').fill('browser-notifications@example.test');
+        await page.locator('input[name="password"]').fill('browser-qa-password-only');
+        await page.getByRole('button', {name:'Sign in'}).click();
+        await page.waitForURL(url => !url.pathname.startsWith('/login'));
+        await page.goto(network + '/account/messages');
+        check(new URL(page.url()).pathname === '/account/messages', 'Sign-in with active worker failed');
+        await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+        check((await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Expected private conversation fixture missing');
+        await context.setOffline(true);
+        try {
+            const response = await page.reload();
+            check(response.status() === 503, 'Previously visited account page was replayed offline');
+            check(!(await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Offline page exposed prior conversation');
+        } finally { await context.setOffline(false); }
+        await page.goto(network + '/account/messages');
+        check((await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Online private session failed after recovery');
         await context.close();
 
         // Intercept the same-origin utility endpoint only. No real provider request.

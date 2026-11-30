@@ -946,8 +946,10 @@ if (weatherWidgets.length) {
         if (lastAttempt && now - lastAttempt < 45 * 60 * 1000) { schedule(); return; }
         pending = true;
         lastAttempt = now;
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 10000);
         try {
-            const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+            const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
             if (!response.ok || response.redirected) throw new Error('Weather unavailable');
             const { weather } = await response.json();
             if (!weather || !Number.isFinite(weather.temperature_c) || Math.abs(weather.temperature_c) > 80 ||
@@ -964,7 +966,7 @@ if (weatherWidgets.length) {
         } catch {
             observedAt = 0;
             hideWeather();
-        } finally { pending = false; schedule(); }
+        } finally { clearTimeout(deadline); pending = false; schedule(); }
     };
     desktop.addEventListener('change', loadWeather);
     document.addEventListener('visibilitychange', loadWeather);
