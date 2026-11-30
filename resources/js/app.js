@@ -555,7 +555,10 @@ if (replyComposer?.querySelector('[data-reply-selection]')) {
 // Keep the composer above the mobile keyboard without scrolling the document.
 if (document.body.classList.contains('chat-page') && window.visualViewport) {
     const fitChat = () => {
-        if (window.visualViewport.scale === 1) document.body.style.setProperty('--chat-viewport-height', Math.floor(Math.min(window.innerHeight, window.visualViewport.height)) + 'px');
+        const unzoomed = Math.abs(window.visualViewport.scale - 1) < 0.01;
+        const height = Math.floor(Math.min(window.innerHeight, window.visualViewport.height));
+        document.body.classList.toggle('chat-short-viewport', unzoomed && height <= 430);
+        if (unzoomed) document.body.style.setProperty('--chat-viewport-height', height + 'px');
         else document.body.style.removeProperty('--chat-viewport-height');
     };
     window.visualViewport.addEventListener('resize', fitChat);
@@ -684,7 +687,10 @@ if (chatPanel) {
             attachment.className = 'text-link';
             attachment.href = '/account/messages/' + conversation + '/attachments/' + item.id;
             attachment.textContent = 'Download photo attachment';
-            article.append(attachment);
+            const warning = document.createElement('small');
+            warning.className = 'field-note';
+            warning.textContent = 'Only download photos you expect.';
+            article.append(attachment, warning);
         }
         if (item.has_document && Number.isSafeInteger(item.id) && Number.isSafeInteger(conversation) && conversation > 0) {
             const documentLink = document.createElement('a');

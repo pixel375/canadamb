@@ -117,6 +117,13 @@ const password = 'New-browser-qa-42';
         check(!(await page.locator('input[name="photo"]').isVisible()), 'Photo picker should begin collapsed');
         await page.locator('.chat-attachment-picker summary').click();
         await page.locator('input[name="photo"]').waitFor();
+        await page.setViewportSize({ width: 320, height: 360 });
+        await page.waitForFunction(() => document.body.classList.contains('chat-short-viewport'));
+        check(await page.locator('[data-chat-send]').evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return r.bottom <= innerHeight + 1 && r.top >= 0 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }), 'Send button obstructed with attachment picker in keyboard-sized viewport');
+        await page.setViewportSize({ width: 390, height: 844 });
         await page.locator('.chat-attachment-picker summary').click();
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });

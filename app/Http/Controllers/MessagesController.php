@@ -8,6 +8,7 @@ use App\Models\JobPosting;
 use App\Models\Message;
 use App\Models\User;
 use App\Support\AccountActivity;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessInquirySettings;
@@ -158,7 +159,7 @@ class MessagesController extends Controller
             if ($existing) {
                 return $existing;
             }
-            abort_unless(DirectMessaging::allows($sender, $recipient, $kind) && ! $this->isBlocked($id, $member), 404);
+            abort_unless(DirectMessaging::allows($sender, $recipient, $kind, lock: true) && ! $this->isBlocked($id, $member, lock: true), 404);
             $data = $request->validate(['body' => 'required|string|max:2000']);
             abort_if(Conversation::where('buyer_id', $id)->whereNotNull('direct_kind')->where('created_at', '>=', now()->subDay())->count() >= 10, 429, 'New conversation limit reached.');
             $thread = Conversation::create([
@@ -185,7 +186,7 @@ class MessagesController extends Controller
             $item = $marketplace->visible($site)->lockForUpdate()->findOrFail($listing);
             abort_if($item->user_id === $id, 403);
             $this->lockParticipants($id, $item->user_id);
-            abort_if($this->isBlocked($id, $item->user_id), 403, 'Messaging is blocked for this conversation.');
+            abort_if($this->isBlocked($id, $item->user_id, lock: true), 403, 'Messaging is blocked for this conversation.');
             $data = $request->validate(['body' => 'required|string|max:2000']);
             $thread = Conversation::firstOrCreate(['buyer_id' => $id, 'listing_id' => $item->id], ['seller_id' => $item->user_id]);
             $this->write($thread, $id, $data['body']);
@@ -238,7 +239,7 @@ class MessagesController extends Controller
         abort_if($business->members()->whereKey($id)->exists(), 403);
         $this->lockParticipants($id, $recipient);
         abort_unless(User::whereKey($recipient)->whereNotNull('email_verified_at')->exists(), 404);
-        abort_if($this->isBlocked($id, $recipient), 403, 'Messaging is blocked for this conversation.');
+        abort_if($this->isBlocked($id, $recipient, lock: true), 403, 'Messaging is blocked for this conversation.');
         $data = $request->validate(['body' => 'required|string|max:2000']);
         $key = hash('sha256', implode(':', [$job ? 'job' : 'business', $job?->id ?? $business->id, $id, $recipient]));
         $thread = Conversation::firstOrCreate(['inquiry_key' => $key], [
@@ -460,7 +461,7 @@ class MessagesController extends Controller
                     Business::lockForUpdate()->findOrFail($thread->inquiry_business_id);
                 }
                 $this->lockParticipants($id, $thread->other($id));
-                abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403, 'Messaging is blocked for this conversation.');
+                abort_if($this->isBlocked($id, $thread->other($id), lock: true) || ! MessagingExtensions::canReply($thread, lock: true), 403, 'Messaging is blocked for this conversation.');
                 if ($media && (! MessageAttachments::enabled() || MessageAttachments::quotaExceeded($id, $conversation, lock: true))) {
                     throw ValidationException::withMessages(['photo' => 'Photo attachments are unavailable or the limit has been reached.']);
                 }
@@ -510,7 +511,7 @@ class MessagesController extends Controller
         return response($document->content, 200, [
             'Content-Type' => 'text/plain; charset=utf-8', 'Content-Disposition' => 'attachment; filename="canadamb-document.txt"',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);
     }
 
@@ -569,10 +570,15 @@ class MessagesController extends Controller
         User::whereIn('id', [$id, $other])->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
-    private function isBlocked(int $id, int $other): bool
+    private function isBlocked(int $id, int $other, bool $lock = false): bool
     {
-        return DB::table('user_blocks')->where(fn ($query) => $query
-            ->where(['user_id' => $id, 'blocked_id' => $other])->orWhere(['user_id' => $other, 'blocked_id' => $id]))->exists();
+        if (AccountRestrictions::blocked($id, $lock) || AccountRestrictions::blocked($other, $lock)) {
+            return true;
+        }
+        $query = DB::table('user_blocks')->where(fn ($query) => $query
+            ->where(['user_id' => $id, 'blocked_id' => $other])->orWhere(['user_id' => $other, 'blocked_id' => $id]));
+
+        return $lock ? $query->lockForUpdate()->first() !== null : $query->exists();
     }
 
     private function write(Conversation $thread, int $id, string $body): Message

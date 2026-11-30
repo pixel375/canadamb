@@ -15,14 +15,14 @@ final class MessagingExtensions
             && Schema::hasColumn('conversations', 'buyer_archived_at') && Schema::hasColumn('conversations', 'seller_archived_at');
     }
 
-    public static function canReply(Conversation $thread): bool
+    public static function canReply(Conversation $thread, bool $lock = false): bool
     {
         if ($thread->listing_id) {
             return true;
         }
 
         if ($thread->direct_kind !== null) {
-            return DirectMessaging::canReply($thread);
+            return DirectMessaging::canReply($thread, $lock);
         }
 
         if (! self::enabled() || ! $thread->inquiry_business_id) {

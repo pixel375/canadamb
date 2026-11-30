@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\ContentReports;
 use App\Support\MessageAttachments;
@@ -45,12 +47,19 @@ class ContentReportReviewController extends Controller
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
+    private function authorizeReviewer(int $reviewer): void
+    {
+        $actor = User::lockForUpdate()->findOrFail($reviewer);
+        abort_unless($actor->hasVerifiedEmail() && $actor->can('manage-network') && ! AccountRestrictions::blocked($reviewer, lock: true), 403);
+    }
+
     public function evidence(Request $request, int $report)
     {
         abort_unless(ContentReports::enabled(), 404);
         $reviewer = $request->user()->id;
 
         return DB::transaction(function () use ($report, $reviewer) {
+            $this->authorizeReviewer($reviewer);
             $item = ContentReports::reviewQueue($reviewer)->where('id', $report)
                 ->where('status', 'pending')->whereIn('target_type', ['message', 'message-document'])->lockForUpdate()->firstOrFail();
             $target = ContentReports::forReview($item->target_type, $item->target_id);
@@ -64,13 +73,13 @@ class ContentReportReviewController extends Controller
                 return response($document->content, 200, [
                     'Content-Type' => 'text/plain; charset=utf-8', 'Content-Disposition' => 'attachment; filename="reported-document.txt"',
                     'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
-                    'Content-Security-Policy' => "default-src 'none'; sandbox",
+                    'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
                 ]);
             }
             Audit::record('content.report-message-accessed', $reviewer, $item->site_id, ['report' => $report]);
 
             return response()->view('admin.reported-message-evidence', ['report' => $item->id, 'body' => $target->body])
-                ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+                ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
         }, attempts: 3);
     }
 
@@ -80,6 +89,7 @@ class ContentReportReviewController extends Controller
         $reviewer = $request->user()->id;
 
         return DB::transaction(function () use ($report, $reviewer) {
+            $this->authorizeReviewer($reviewer);
             $item = ContentReports::reviewQueue($reviewer)->where('id', $report)
                 ->where('target_type', 'message-photo')->where('status', 'pending')->lockForUpdate()->firstOrFail();
             $target = ContentReports::forReview('message-photo', $item->target_id);
@@ -101,6 +111,7 @@ class ContentReportReviewController extends Controller
     {
         abort_unless(ContentReports::enabled(), 404);
         $return = DB::transaction(function () use ($request, $report) {
+            $this->authorizeReviewer($request->user()->id);
             $item = DB::table('content_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             abort_unless($item->status === 'pending', 409);
             abort_if((int) $item->reporter_id === $request->user()->id, 403);

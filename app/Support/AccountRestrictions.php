@@ -12,7 +12,7 @@ final class AccountRestrictions
         return (bool) config('network.account_restrictions') && Schema::hasTable('account_restrictions');
     }
 
-    public static function blocked(int $member): bool
+    public static function blocked(int $member, bool $lock = false): bool
     {
         // Turning off new moderation actions must never silently restore restricted accounts.
         if (! Schema::hasTable('account_restrictions')) {
@@ -21,7 +21,9 @@ final class AccountRestrictions
             return false;
         }
 
-        return DB::table('account_restrictions')->where('user_id', $member)->whereIn('status', ['suspended', 'banned'])->exists();
+        $query = DB::table('account_restrictions')->where('user_id', $member)->whereIn('status', ['suspended', 'banned']);
+
+        return $lock ? $query->lockForUpdate()->first() !== null : $query->exists();
     }
 
     public static function version(?object $record, int $sessionVersion): string

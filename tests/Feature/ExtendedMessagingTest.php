@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ExtendedMessagingTest extends TestCase
@@ -21,6 +22,7 @@ class ExtendedMessagingTest extends TestCase
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('account_restrictions')->delete();
             Conversation::whereNull('listing_id')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
@@ -131,6 +133,13 @@ class ExtendedMessagingTest extends TestCase
         $this->post($url.'/block')->assertRedirect();
         $this->actingAs($member)->post($url, ['body' => 'Blocked question'])->assertForbidden();
         $this->actingAs($owner)->delete($url.'/block')->assertRedirect();
+        $moderator = User::factory()->create(['role' => 'super_admin']);
+        DB::table('account_restrictions')->insert(['user_id' => $owner->id, 'status' => 'banned', 'reason' => 'review', 'updated_by' => $moderator->id, 'updated_at' => now()]);
+        $this->postJson($url.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
+        $this->post($url, ['body' => 'Restricted owner question'])->assertForbidden();
+        $this->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Restricted business owner'])->assertForbidden();
+        $this->post($base.'/jobs/'.$job->id.'/message', ['body' => 'Restricted job owner'])->assertForbidden();
+        DB::table('account_restrictions')->where('user_id', $owner->id)->delete();
         $job->forceFill(['status' => 'withdrawn'])->save();
         $this->actingAs($member)->post($url, ['body' => 'Withdrawn job question'])->assertForbidden();
         $job->forceFill(['status' => 'expired'])->save();

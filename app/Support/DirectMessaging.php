@@ -15,9 +15,9 @@ final class DirectMessaging
             && Schema::hasTable('direct_message_preferences') && Schema::hasColumn('conversations', 'direct_kind');
     }
 
-    public static function preferences(int $member): array
+    public static function preferences(int $member, bool $lock = false): array
     {
-        $row = self::enabled() ? DB::table('direct_message_preferences')->where('user_id', $member)->first() : null;
+        $row = self::enabled() ? DB::table('direct_message_preferences')->where('user_id', $member)->when($lock, fn ($query) => $query->lockForUpdate())->first() : null;
 
         return ['member_messages' => (bool) ($row->member_messages ?? false), 'official_messages' => (bool) ($row->official_messages ?? false)];
     }
@@ -27,9 +27,12 @@ final class DirectMessaging
         return hash('sha256', json_encode($preferences, JSON_THROW_ON_ERROR));
     }
 
-    public static function allows(User $sender, User $recipient, string $kind): bool
+    public static function allows(User $sender, User $recipient, string $kind, bool $lock = false): bool
     {
         if (! self::enabled() || $sender->id === $recipient->id || ! $sender->hasVerifiedEmail() || ! $recipient->hasVerifiedEmail()) {
+            return false;
+        }
+        if (AccountRestrictions::blocked($sender->id, $lock) || AccountRestrictions::blocked($recipient->id, $lock)) {
             return false;
         }
         if ($kind === 'official' && $sender->role !== 'super_admin') {
@@ -39,18 +42,18 @@ final class DirectMessaging
             return false;
         }
 
-        return self::preferences($recipient->id)[$kind === 'official' ? 'official_messages' : 'member_messages'];
+        return self::preferences($recipient->id, $lock)[$kind === 'official' ? 'official_messages' : 'member_messages'];
     }
 
-    public static function canReply(Conversation $thread): bool
+    public static function canReply(Conversation $thread, bool $lock = false): bool
     {
         if (! self::enabled() || $thread->listing_id || $thread->inquiry_business_id || $thread->inquiry_job_id) {
             return false;
         }
-        $sender = User::find($thread->buyer_id);
-        $recipient = User::find($thread->seller_id);
+        $sender = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->buyer_id);
+        $recipient = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->seller_id);
 
-        return $sender && $recipient && self::allows($sender, $recipient, $thread->direct_kind);
+        return $sender && $recipient && self::allows($sender, $recipient, $thread->direct_kind, $lock);
     }
 
     public static function key(int $sender, int $recipient, string $kind): string

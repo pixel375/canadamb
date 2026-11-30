@@ -24,7 +24,8 @@ class ContentReportController extends Controller
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->latest('id')->paginate(20, ['id', 'target_type', 'target_id', 'reason', 'explanation', 'status', 'created_at', 'resolved_at'])->appends($filters);
 
-        return view('account.content-reports', compact('items', 'filters', 'counts'));
+        return response()->view('account.content-reports', compact('items', 'filters', 'counts'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function create(Request $request, string $type, int $target)
@@ -32,7 +33,8 @@ class ContentReportController extends Controller
         $item = ContentReports::visible($request->attributes->get('site'), $type, $target, $request->user()->id);
         $reported = DB::table('content_reports')->where(['reporter_id' => $request->user()->id, 'target_type' => $type, 'target_id' => $target])->exists();
 
-        return view('account.report-content', compact('item', 'type', 'target', 'reported'));
+        return response()->view('account.report-content', compact('item', 'type', 'target', 'reported'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, string $type, int $target)

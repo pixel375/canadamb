@@ -1962,7 +1962,13 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .chat-attachment-picker summary { cursor:pointer; color:var(--primary); padding-block:3px; }
 .chat-attachment-picker[open] label { margin-top:4px; }
 .chat-page .chat-history { overflow-anchor:none; }
-.chat-page .chat-composer { max-height:60%; overflow-y:auto; overscroll-behavior:contain; }
+.chat-page .chat-composer { display:flex; flex-direction:column; max-height:60%; min-height:0; overflow:hidden; }
+.chat-page .chat-composer-fields { min-height:0; overflow-y:auto; overscroll-behavior:contain; gap:6px; }
+.chat-page .chat-composer-footer { flex-shrink:0; }
+.chat-page .chat-composer-fields input[type=file] { max-width:100%; }
+.chat-page.chat-short-viewport > .site-header { display:none; }
+.chat-page.chat-short-viewport .chat-composer { max-height:68%; }
+.chat-page.chat-short-viewport .chat-composer textarea { max-height:58px; }
 @media(max-height:430px) { .chat-page .chat-heading { padding-block:5px; } .chat-page .chat-composer { max-height:68%; } }
 
 /* This label is derived from server-owned conversation type, never member text. */

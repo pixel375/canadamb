@@ -8,6 +8,7 @@ use App\Support\DirectMessaging;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DirectMessagingTest extends TestCase
@@ -19,6 +20,7 @@ class DirectMessagingTest extends TestCase
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('account_restrictions')->delete();
             Conversation::whereNotNull('direct_kind')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
@@ -64,6 +66,11 @@ class DirectMessagingTest extends TestCase
         $this->get($base.$path)->assertNotFound();
         $this->actingAs($recipient)->get($base.'/account/messages?kind=official')->assertOk()->assertSee('Official administrator')->assertDontSee('Direct member conversation');
         $this->get($base.$officialPath)->assertOk()->assertSee('Started by a CanadaMB administrator');
+        DB::table('account_restrictions')->insert(['user_id' => $sender->id, 'status' => 'suspended', 'reason' => 'review', 'updated_by' => $admin->id, 'updated_at' => now()]);
+        $this->postJson($base.$path.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
+        $this->post($base.$path, $message)->assertForbidden();
+        $this->get($base.$path)->assertOk()->assertSee('New messages are blocked for this conversation.');
+        DB::table('account_restrictions')->where('user_id', $sender->id)->delete();
         $this->post($base.$path.'/block')->assertRedirect();
         $this->actingAs($sender)->post($base.$path, $message)->assertForbidden();
         $this->actingAs($recipient)->delete($base.$path.'/block')->assertRedirect();

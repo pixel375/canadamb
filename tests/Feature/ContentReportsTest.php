@@ -52,7 +52,7 @@ class ContentReportsTest extends TestCase
         $this->actingAs($recipient)->get($url)->assertNotFound();
         config(['network.content_reports' => true]);
         $this->get($chat)->assertOk()->assertSee('href="/account/report/message/'.$message->id.'"', false);
-        $this->get($url)->assertOk()->assertSee($message->body)->assertDontSee($other->body);
+        $this->get($url)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($message->body)->assertDontSee($other->body);
         $this->post($url, $data)->assertRedirect('/account/content-reports')->assertSessionHasNoErrors();
         $this->post($url, $data)->assertRedirect();
         $report = DB::table('content_reports')->where('target_type', 'message')->sole();
@@ -67,7 +67,7 @@ class ContentReportsTest extends TestCase
         $this->actingAs($reviewer)->get($chat)->assertNotFound();
         $this->get($admin)->assertOk()->assertSee('View reported message')->assertDontSee($message->body)->assertDontSee($other->body)
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('pending') === 1);
-        $this->post($admin.'/'.$report->id.'/evidence')->assertOk()->assertSee($message->body)->assertDontSee($other->body);
+        $this->post($admin.'/'.$report->id.'/evidence')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($message->body)->assertDontSee($other->body);
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-message-accessed']);
         $this->post($admin.'/'.$report->id, ['note' => 'Independent review completed.'])->assertRedirect();
         $this->post($admin.'/'.$report->id.'/evidence')->assertNotFound();

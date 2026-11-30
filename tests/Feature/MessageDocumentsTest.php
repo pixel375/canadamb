@@ -59,7 +59,7 @@ class MessageDocumentsTest extends TestCase
         }
         $this->assertDatabaseCount('message_documents', 1);
         $download = $url.'/documents/'.$document->message_id;
-        $this->get($download)->assertOk()->assertHeader('Content-Type', 'text/plain; charset=utf-8')->assertHeader('Content-Disposition', 'attachment; filename="canadamb-document.txt"')->assertSee($body);
+        $this->get($download)->assertOk()->assertHeader('Content-Type', 'text/plain; charset=utf-8')->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Content-Disposition', 'attachment; filename="canadamb-document.txt"')->assertSee($body);
         $export = $base.'/account/data-export';
         $input = ['current_password' => 'password', 'section' => 'sent-text-attachment-metadata'];
         $this->post($export, $input)->assertOk()->assertJsonCount(1, 'records')
@@ -77,7 +77,7 @@ class MessageDocumentsTest extends TestCase
         $report = DB::table('content_reports')->sole();
         $review = 'https://canadamb.ca/admin/content-reports/'.$report->id;
         $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports')->assertOk()->assertSee('Download reported text attachment')->assertDontSee($body);
-        $this->post($review.'/evidence')->assertOk()->assertSee($body);
+        $this->post($review.'/evidence')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertSee($body);
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-document-accessed', 'actor_id' => $admin->id]);
         $this->post($review, ['note' => 'Independent document review complete.'])->assertRedirect();
         $this->post($review.'/evidence')->assertNotFound();
