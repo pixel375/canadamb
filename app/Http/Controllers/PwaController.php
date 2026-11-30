@@ -68,7 +68,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(fetch(event.request));
         return;
     }
-    event.respondWith(fetch(event.request).catch(() => new Response(
+    event.respondWith(fetch(event.request, {cache: 'no-store'}).catch(() => new Response(
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Connection unavailable</title><body style="font:1rem system-ui;margin:2rem;max-width:34rem"><main><h1>Connection unavailable</h1><p>Connect to the internet to use this community. Account information and messages are not stored for offline access.</p><p><a href="/">Open community again</a></p></main></body></html>',
         {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'", 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow'}}
     )));

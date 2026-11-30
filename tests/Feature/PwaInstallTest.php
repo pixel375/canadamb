@@ -70,6 +70,7 @@ class PwaInstallTest extends TestCase
                 ->assertDontSee('cache.put(', false)
                 ->assertSee('Connection unavailable', false)
                 ->assertSee('event.request.mode', false)
+                ->assertSee("fetch(event.request, {cache: 'no-store'})", false)
                 ->assertSee('// Release:', false);
         }
     }
