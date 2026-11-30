@@ -17,7 +17,7 @@
     @endphp
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    @if($preview || config('network.prelaunch') || config('network.staging') || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
+    @if($preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
         <meta name="robots" content="noindex, nofollow">
     @endif
     @if(!$preview && $seoCanonical)
@@ -96,7 +96,7 @@
     $quickTerm = request()->query('q');
     $quickTerm = request()->path() === $quickSection && is_string($quickTerm) ? \Illuminate\Support\Str::limit($quickTerm, 100, '') : '';
 ?>
-<?php $registerLink = !config('network.prelaunch') || ($networkSettings['prelaunch_test_registration_enabled'] ?? false) === true ? ($site->isNetwork() || \App\Support\SignupLocations::enabled() ? '/register' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register?community='.$site->id)) : null; ?>
+<?php $registerLink = app(\App\Support\NetworkSettings::class)->registrationAllowed() ? ($site->isNetwork() || \App\Support\SignupLocations::enabled() ? '/register' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register?community='.$site->id)) : null; ?>
 @if($isPreview)<aside class="preview-notice">Preview of {{ $site->name }} <a href="/admin/communities/{{ $site->id }}">Return to community settings</a></aside>@endif
 <header class="site-header">
     @unless($isPreview)

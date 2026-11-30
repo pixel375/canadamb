@@ -27,7 +27,7 @@ class SecurityHeaders
         if (str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }
-        if (config('network.staging') || $request->is('admin', 'admin/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'account', 'account/*', 'policies', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {
+        if (config('network.staging') || ! config('network.public_indexing_enabled') || $request->is('admin', 'admin/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'account', 'account/*', 'policies', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }

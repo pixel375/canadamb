@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\NetworkSettings;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -11,6 +12,10 @@ class ProtectIdentityRequests
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->is('register') && ! app(NetworkSettings::class)->registrationAllowed()) {
+            abort(404);
+        }
+
         if (config('network.prelaunch') && $request->is('reset-password', 'reset-password/*', 'email/verification-notification')) {
             return redirect($request->is('email/*') ? '/email/verify' : '/forgot-password');
         }

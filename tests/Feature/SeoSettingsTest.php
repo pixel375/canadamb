@@ -50,6 +50,24 @@ class SeoSettingsTest extends TestCase
         $this->get('https://canadamb.ca/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
     }
 
+    public function test_public_registration_and_indexing_are_independent_of_preview_access(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/')->assertOk()->assertDontSee('header-register')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($host.'/register')->assertNotFound();
+            $this->post($host.'/register', [])->assertNotFound();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        }
+        config(['network.public_registration_enabled' => true]);
+        $this->get('https://canadamb.ca/register')->assertOk();
+        $this->get('https://canadamb.ca/robots.txt')->assertDontSee('Sitemap:');
+        config(['network.public_registration_enabled' => false, 'network.public_indexing_enabled' => true]);
+        $this->get('https://canadamb.ca/register')->assertNotFound();
+        $this->get('https://canadamb.ca/robots.txt')->assertSee('Sitemap:');
+        $this->get('https://canadamb.ca/')->assertDontSee('<meta name="robots" content="noindex, nofollow">', false);
+    }
+
     public function test_metadata_is_audited_and_does_not_change_indexing_or_other_portals(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1']]);

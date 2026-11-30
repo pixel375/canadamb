@@ -214,7 +214,7 @@ class PublicController extends Controller
     {
         $site = $request->attributes->get('site');
 
-        if (config('network.prelaunch') || config('network.staging')) {
+        if (config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled')) {
             return response("User-agent: *\nDisallow: /\n")->header('Content-Type', 'text/plain; charset=UTF-8')
                 ->header('X-Robots-Tag', 'noindex, nofollow');
         }

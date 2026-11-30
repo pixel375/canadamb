@@ -142,7 +142,7 @@ class NetworkController extends Controller
         $checks = [
             ['label' => 'Prelaunch access configuration', 'value' => $prelaunch ? 'Enabled' : 'Disabled', 'note' => 'Configuration only; use external HTTP checks to verify enforcement.'],
             ['label' => 'Prelaunch password gate', 'value' => RestrictPrelaunch::validHash(config('network.prelaunch_password_hash')) ? 'Configured' : 'Not configured', 'note' => 'Password remains separate from member and administrator sign-in.'],
-            ['label' => 'Registration', 'value' => $settings->registrationAllowed() ? 'Available' : 'Disabled', 'note' => 'During private testing, registration should remain intentionally controlled.'],
+            ['label' => 'Registration', 'value' => $settings->registrationAllowed() ? ($prelaunch ? 'Protected testing only' : 'Publicly available') : 'Disabled', 'note' => 'Public registration has a separate deployment switch.'],
             ['label' => 'Community sign-in', 'value' => config('network.sso_enabled') ? 'Enabled' : 'Disabled', 'note' => 'Verify a real HTTPS round trip on participating domains.'],
             ['label' => 'Scheduled queue draining', 'value' => config('network.cron_queue_drain') ? 'Configured' : 'Disabled', 'note' => 'Does not establish that the host scheduler is running.'],
             ['label' => 'News polling', 'value' => $prelaunch ? 'Suppressed during prelaunch' : (config('network.news_polling') ? 'Configured' : 'Disabled'), 'note' => 'Verify real publisher feed access before enabling scheduled ingestion.'],

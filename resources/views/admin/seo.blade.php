@@ -2,7 +2,7 @@
     <div class="page-intro"><div><p class="section-label">Experience &amp; configuration</p><h1>SEO &amp; search visibility</h1><p>Manage homepage metadata and review canonical website addresses.</p></div></div>
     <section class="panel form-stack">
         <h2>Indexing safeguards</h2>
-        <p>{{ config('network.prelaunch') ? 'Private prelaunch — indexing is blocked.' : 'Public mode — check each portal and its published content.' }}</p>
+        <p>{{ config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') ? 'Indexing blocked by deployment configuration.' : 'Public indexing permitted — check each portal and its published content.' }}</p>
         <p>Content detail pages use record-specific titles and canonical URLs. Canonical metadata does not redirect visitors. Private account and admin pages are not intended for indexing.</p>
         <p class="field-note">Saving metadata does not open a website, enable registration, change indexing protection or submit anything to search engines.</p>
     </section>

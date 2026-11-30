@@ -3,6 +3,7 @@
     <p class="notice">Configuration is not proof of service health or authorization to launch. This page cannot change operational settings.</p>
     <section class="panel form-stack"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
         @foreach($launch['checks'] as $label => $passed)<article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $passed ? 'Expected' : 'Review required' }}</strong></article>@endforeach
+        <p>Registration: {{ $launch['registration_mode'] }} · Indexing: {{ $launch['indexing_mode'] }}</p>
         <p class="field-note">Manual approval, physical-device acceptance, legal policy and live service evidence remain separate. <a class="text-link" href="/policies">Review draft community policies</a>.</p>
     </section>
     <section class="panel admin-overview-section"><h2>Current configuration</h2>

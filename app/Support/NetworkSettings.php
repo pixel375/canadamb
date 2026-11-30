@@ -44,7 +44,9 @@ final class NetworkSettings
 
     public function registrationAllowed(): bool
     {
-        return ! config('network.prelaunch') || ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true;
+        return config('network.prelaunch')
+            ? ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true
+            : (bool) config('network.public_registration_enabled');
     }
 
     public function forSite(Site $site): array

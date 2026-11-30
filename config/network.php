@@ -3,6 +3,9 @@
 return [
     'staging' => env('CANADAMB_STAGING', false),
     'prelaunch' => env('CANADAMB_PRELAUNCH', false),
+    // Independent public launch decisions. Production defaults closed even if the preview gate is removed.
+    'public_registration_enabled' => env('CANADAMB_PUBLIC_REGISTRATION_ENABLED', env('APP_ENV') !== 'production'),
+    'public_indexing_enabled' => env('CANADAMB_PUBLIC_INDEXING_ENABLED', env('APP_ENV') !== 'production'),
     // Password-only production preview; local/CI fixtures may still exercise the legacy IP gate.
     // A deployment operator can rotate the bcrypt hash through the private environment.
     'prelaunch_password_hash' => env('CANADAMB_PRELAUNCH_PASSWORD_HASH', env('APP_ENV') === 'production'
