@@ -116,7 +116,7 @@ class JobSearchController extends Controller
         DB::transaction(function () use ($request, $search) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($search);
             abort_unless($item->alerts, 409);
-            $data = $request->validate(['version' => 'required|string|size:64', 'cutoff' => 'required|integer|min:0|max:'.now()->timestamp]);
+            $data = $request->validate(['version' => 'required|string|size:64', 'cutoff' => 'required|integer|min:0|max:'.now()->subSecond()->timestamp]);
             if (! hash_equals($item->editVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This saved search changed. Reload before continuing.']);
             }
@@ -135,7 +135,7 @@ class JobSearchController extends Controller
         $data = $request->validate([
             'searches' => 'required|array|list|min:1|max:10', 'searches.*' => 'required|integer|distinct|min:1',
             'versions' => 'required|array|max:10', 'versions.*' => 'required|string|size:64',
-            'cutoff' => 'required|integer|min:0|max:'.now()->timestamp, 'confirm_read' => 'accepted',
+            'cutoff' => 'required|integer|min:0|max:'.now()->subSecond()->timestamp, 'confirm_read' => 'accepted',
         ]);
         $cutoff = Carbon::createFromTimestamp((int) $data['cutoff'], config('app.timezone'));
         DB::transaction(function () use ($request, $data, $cutoff) {

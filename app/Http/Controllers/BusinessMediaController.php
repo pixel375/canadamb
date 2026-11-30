@@ -47,7 +47,7 @@ class BusinessMediaController extends Controller
                     'thumbnail_sha256' => hash_file('sha256', Storage::disk('local')->path($path['thumbnail_path'])),
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-                Audit::record('business.media-submitted', $id, context: ['business' => $business, 'media' => $media]);
+                Audit::record('business.media-submitted', $id, context: ['business' => $business, 'media' => $media, 'rights_declaration_version' => 1]);
             }, attempts: 3);
         } catch (Throwable $e) {
             $photos->delete($paths, 'local', 'business-media');
@@ -76,18 +76,20 @@ class BusinessMediaController extends Controller
     public function queue(Request $request)
     {
         abort_unless(BusinessMedia::enabled(), 404);
+        $filters = $request->validate(['status' => 'nullable|in:pending,approved']);
+        $status = $filters['status'] ?? 'pending';
         $items = DB::table('business_profile_media')->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
-            ->where('business_profile_media.status', 'pending')->where('author_id', '!=', $request->user()->id)
+            ->where('business_profile_media.status', $status)->where('author_id', '!=', $request->user()->id)
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_profile_media.business_id')->where('user_id', $request->user()->id))
-            ->select('business_profile_media.*', 'businesses.name')->orderBy('business_profile_media.id')->paginate(20);
+            ->select('business_profile_media.*', 'businesses.name')->orderBy('business_profile_media.id')->paginate(20)->appends($filters);
 
-        return response()->view('admin.business-media', compact('items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('admin.business-media', compact('items', 'status'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $media)
     {
         abort_unless(BusinessMedia::enabled(), 404);
-        $data = $request->validate(['decision' => 'required|in:approved,rejected', 'version' => 'required|string|size:64', 'note' => 'required|string|min:10|max:1000', 'confirm' => 'accepted']);
+        $data = $request->validate(['decision' => 'required|in:approved,rejected,withdrawn', 'version' => 'required|string|size:64', 'note' => 'required|string|min:10|max:1000', 'confirm' => 'accepted']);
         DB::transaction(function () use ($request, $media, $data) {
             $initial = DB::table('business_profile_media')->where('id', $media)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($initial->business_id);
@@ -95,7 +97,8 @@ class BusinessMediaController extends Controller
             $reviewer = $request->user()->id;
             BusinessActors::reviewer($reviewer);
             $this->independent($business, $row, $reviewer);
-            abort_unless($row->status === 'pending' && hash_equals(BusinessMedia::version($row), $data['version']), 409);
+            $expected = $data['decision'] === 'withdrawn' ? 'approved' : 'pending';
+            abort_unless($row->status === $expected && hash_equals(BusinessMedia::version($row), $data['version']), 409);
             if ($data['decision'] === 'approved') {
                 abort_unless($business->status === 'active' && $row->author_id && BusinessActors::eligible((int) $row->author_id)
                     && $business->members()->whereKey($row->author_id)->wherePivotIn('role', ['owner', 'manager'])->exists(), 409);
@@ -126,7 +129,7 @@ class BusinessMediaController extends Controller
     public function reviewMedia(Request $request, int $media)
     {
         abort_unless(BusinessMedia::enabled(), 404);
-        $row = DB::table('business_profile_media')->where('status', 'pending')->where('id', $media)->firstOrFail();
+        $row = DB::table('business_profile_media')->whereIn('status', ['pending', 'approved'])->where('id', $media)->firstOrFail();
         $this->independent(Business::findOrFail($row->business_id), $row, $request->user()->id);
 
         return $this->image($row, $request->query('size') === 'full');

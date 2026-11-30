@@ -455,6 +455,7 @@ const fs = require('node:fs');
             const firstSrc = await firstPhoto.getAttribute('href');
             const secondSrc = await secondPhoto.getAttribute('href');
             check(firstSrc.endsWith('?size=full') && secondSrc.endsWith('?size=full'), 'Property gallery full-resolution fallback missing');
+            await gallery.and(page.locator('[data-gallery-ready="true"]')).waitFor({ state: 'attached' });
             await firstPhoto.click();
             await dialog.waitFor({ state: 'visible' });
             check(await counter.textContent() === '1 of 2', 'Gallery initial counter incorrect');

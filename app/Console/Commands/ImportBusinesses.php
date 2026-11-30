@@ -73,6 +73,7 @@ class ImportBusinesses extends Command
                 DB::table('business_sources')->where('id', $source->id)->lockForUpdate()->first();
                 $created = $skipped = 0;
                 $groups = [];
+                $businessGroups = [];
                 while (($record = fgetcsv($stream, separator: ',', enclosure: '"', escape: '')) !== false) {
                     $line++;
                     if ($record === [null]) {
@@ -104,7 +105,11 @@ class ImportBusinesses extends Command
                             if (isset($groups[$key]) && $groups[$key] !== $business->id) {
                                 throw new RuntimeException('Grouped branches refer to different existing businesses.');
                             }
+                            if (isset($businessGroups[$business->id]) && $businessGroups[$business->id] !== $key) {
+                                throw new RuntimeException('An existing business cannot anchor two distinct group keys.');
+                            }
                             $groups[$key] = $business->id;
+                            $businessGroups[$business->id] = $key;
                         }
                         $skipped++;
 
@@ -120,6 +125,7 @@ class ImportBusinesses extends Command
                         ]);
                         if ($key !== null) {
                             $groups[$key] = $business->id;
+                            $businessGroups[$business->id] = $key;
                         }
                     }
                     $business->locations()->create([

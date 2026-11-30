@@ -166,6 +166,7 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
         touchStart = null;
         if (Math.abs(change) >= 50 && links.length > 1) display(active + (change < 0 ? 1 : -1));
     }, { passive: true });
+    gallery.dataset.galleryReady = 'true';
 }
 
 

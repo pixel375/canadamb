@@ -92,6 +92,7 @@ class JobSearchesTest extends TestCase
         $this->get($url)->assertSee('Later clerk')->assertSee('Same-second clerk');
         $this->post($url.'/preferences', ['name' => 'Retail search', 'alerts' => '0'])->assertSessionHasErrors('version');
         $this->post($url.'/read', ['version' => $search->fresh()->editVersion()])->assertSessionHasErrors('cutoff');
+        $this->post($url.'/read', ['cutoff' => now()->timestamp, 'version' => $search->fresh()->editVersion()])->assertSessionHasErrors('cutoff');
         $this->post($url.'/read', ['cutoff' => $cutoff])->assertSessionHasErrors('version');
         $this->post($url.'/preferences', ['name' => 'Retail search', 'alerts' => '0', 'version' => $search->fresh()->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($base)->assertSee('Alerts paused');

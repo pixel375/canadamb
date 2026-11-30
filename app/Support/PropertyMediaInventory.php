@@ -16,6 +16,7 @@ final class PropertyMediaInventory
         return [
             'marketplace' => $this->scan('listing_media', 'listings', config('network.media_disk'), $limit),
             'private_properties' => $this->scan('property_photos', 'property-drafts', 'local', $limit),
+            'business_media' => $this->scan('business_profile_media', 'business-media', 'local', $limit),
         ];
     }
 
@@ -30,12 +31,12 @@ final class PropertyMediaInventory
         }
         $disk = Storage::disk($diskName);
         $directory = $disk->path($folder);
-        if (is_link($directory)) {
+        if (is_link(rtrim($disk->path(''), DIRECTORY_SEPARATOR)) || is_link($directory)) {
             $result['directory_symlink'] = true;
 
             return $result;
         }
-        $pattern = '~^'.preg_quote($folder, '~').'/[a-f0-9-]{36}(-preview)?\\.webp$~D';
+        $pattern = '~^'.preg_quote($folder, '~').'/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(-preview)?\\.webp$~D';
         $rows = DB::table($table)->orderBy('id')->limit($limit + 1)->get(['image_path', 'thumbnail_path']);
         $result['rows_truncated'] = $rows->count() > $limit;
         foreach ($rows->take($limit) as $row) {

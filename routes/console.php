@@ -102,7 +102,7 @@ Artisan::command('media:inventory {--limit=500}', function (PropertyMediaInvento
         return 1;
     }
     $this->line(json_encode($inventory->inspect($limit), JSON_THROW_ON_ERROR));
-})->purpose('Read-only bounded Marketplace and private property photo inventory');
+})->purpose('Read-only bounded Marketplace, property and business photo inventory');
 
 Artisan::command('network:queue-inventory', function (QueueInventory $inventory) {
     $this->line(json_encode($inventory->inspect(), JSON_THROW_ON_ERROR));

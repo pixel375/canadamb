@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\BusinessMedia;
+use App\Support\PropertyMediaInventory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -70,5 +71,19 @@ class BusinessMediaTest extends TestCase
         $this->actingAs($owner)->post($base.'/'.$row->id.'/withdraw', ['version' => BusinessMedia::version($row)])->assertRedirect();
         $this->get($url.'?size=full')->assertNotFound();
         Storage::disk('local')->assertExists($row->image_path);
+        $this->post($base, ['kind' => 'cover', 'rights' => '1', 'photo' => UploadedFile::fake()->image('cover.jpg', 400, 200)])->assertRedirect()->assertSessionHasNoErrors();
+        $cover = DB::table('business_profile_media')->where('kind', 'cover')->sole();
+        $coverAdmin = 'https://canadamb.ca/admin/business-media/'.$cover->id;
+        $this->actingAs($reviewer)->post($coverAdmin, array_replace($input, ['version' => BusinessMedia::version($cover)]))->assertRedirect();
+        $cover = DB::table('business_profile_media')->where('id', $cover->id)->sole();
+        $this->get('https://canadamb.ca/admin/business-media?status=approved')->assertOk()->assertSee('Remove from public view');
+        $this->post($coverAdmin, array_replace($input, ['decision' => 'withdrawn', 'version' => BusinessMedia::version($cover)]))->assertRedirect();
+        $this->get($public.'/media/'.$cover->id.'?size=full')->assertNotFound();
+        $this->post($coverAdmin, array_replace($input, ['decision' => 'withdrawn', 'version' => BusinessMedia::version($cover)]))->assertConflict();
+        $inventory = app(PropertyMediaInventory::class)->inspect(50)['business_media'];
+        $this->assertSame(2, $inventory['rows_examined']);
+        $this->assertSame(4, $inventory['files_examined']);
+        $this->assertSame(0, $inventory['missing_files']);
+        Storage::disk('local')->assertExists($cover->image_path);
     }
 }

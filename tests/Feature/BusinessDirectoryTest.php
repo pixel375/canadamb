@@ -251,9 +251,17 @@ class BusinessDirectoryTest extends TestCase
             $this->assertSame(1, Business::has('locations', '=', 2)->count());
             $this->get('https://canadamb.ca/businesses')->assertOk()->assertDontSee('Example Repair');
             $business = Business::has('locations', '=', 2)->sole();
-            $business->members()->attach(User::factory()->create()->id, ['role' => 'owner']);
+            $version = $business->profileVersion();
+            file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-2,Example Repair,services,elkhorn,456 Test Road,https://example.test,g-2\n");
             $this->artisan('businesses:import', $options)->assertFailed();
             $this->assertDatabaseCount('business_locations', 3);
+            file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-4,Example Repair,services,elkhorn,555 New Road,https://example.test,g-1\n");
+            $this->artisan('businesses:import', $options)->assertSuccessful();
+            $this->assertNotSame($version, $business->fresh()->profileVersion());
+            $this->actingAs(User::factory()->create(['role' => 'network_admin']))->post('https://canadamb.ca/admin/business-review/'.$business->id, ['version' => $version, 'decision' => 'approved', 'notes' => 'Independent source review.'])->assertConflict();
+            $business->members()->attach(User::factory()->create()->id, ['role' => 'owner']);
+            $this->artisan('businesses:import', $options)->assertFailed();
+            $this->assertDatabaseCount('business_locations', 4);
         } finally {
             unlink($file);
         }
