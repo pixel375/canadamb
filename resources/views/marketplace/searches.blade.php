@@ -4,6 +4,21 @@
         <x-saved-navigation current="marketplace-searches" :total="$items->count()"/>
         <section class="seller-listing-grid">@forelse($items as $item)
             <article class="panel seller-listing-card form-stack"><h2>{{ $item->name }}</h2><p>{{ $counts[$item->id] }} {{ \Illuminate\Support\Str::plural('matching listing', $counts[$item->id]) }}</p>
+                @if($alertsAvailable)
+                    @if($item->alerts)
+                        <p><strong>{{ $newCounts[$item->id] }}</strong> new {{ \Illuminate\Support\Str::plural('listing', $newCounts[$item->id]) }} since last check</p>
+                        @if($newCounts[$item->id])
+                            <form method="post" action="/account/marketplace-searches/{{ $item->id }}/checked">@csrf
+                                <input type="hidden" name="version" value="{{ $item->editVersion() }}"><input type="hidden" name="cutoff" value="{{ $cutoff }}">
+                                <button class="button button-outline">Mark checked</button>
+                            </form>
+                        @endif
+                    @endif
+                    <form method="post" action="/account/marketplace-searches/{{ $item->id }}/alerts">@csrf
+                        <input type="hidden" name="version" value="{{ $item->editVersion() }}"><input type="hidden" name="alerts" value="{{ $item->alerts ? 0 : 1 }}">
+                        <button class="button button-outline">{{ $item->alerts ? 'Pause new-match alerts' : 'Enable new-match alerts' }}</button>
+                    </form>
+                @endif
                 <x-saved-filter-summary :filters="$item->filters" kind="marketplace" :categories="$categories" :groups="$groups" :places="$places"/>
                 <a class="button button-primary" href="/marketplace?{{ http_build_query($item->filters + ['view' => 'all'] + (request()->attributes->get('site')->isNetwork() ? ['location' => ''] : [])) }}">Run search</a>
                 <a class="button button-outline" href="/account/marketplace-searches/{{ $item->id }}/edit">Edit filters</a>
@@ -11,6 +26,6 @@
                 <details><summary>Remove search</summary><form method="post" class="mt-2" action="/account/marketplace-searches/{{ $item->id }}">@csrf<input type="hidden" name="version" value="{{ $item->editVersion() }}"> @method('DELETE')<button class="button button-outline">Confirm removal</button></form></details>
             </article>
         @empty<div class="panel"><h2>No saved searches on this portal.</h2><p>Browse Marketplace results and select Save this Marketplace search.</p></div>@endforelse</section>
-        <p class="field-note">15 searches across the network. These are reusable filters, not email or push alerts.</p>
+        <p class="field-note">15 searches across the network. {{ $alertsAvailable ? 'New matches are checked when you open your account. No email or push alerts.' : 'These are reusable filters, not email or push alerts.' }}</p>
     </div>
 </x-layouts.site>

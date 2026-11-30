@@ -23,3 +23,5 @@ Review batches in dependency order:
 For each approved batch: freeze the reviewed commit, rehearse schema changes on disposable SQLite and MariaDB, inspect rollback and populated-data preservation, capture verified production database and private storage backups, review the exact migration diff, and use the existing guarded release process only with explicit database approval. Preserve prelaunch allowlist, suppressed outbound mail and polling, and registration controls. Keep feature flags off until the exact recorded schema, postdeployment checks and operational acceptance are confirmed. Test all active portals and real devices separately.
 
 Do not use migrate:fresh, direct cascades, destructive rollback, or unreviewed seeders on production. See PRIVACY_RETENTION.md and COMMERCIAL_SCHEMA_REVIEW.md for special considerations. Recurring event submissions use a separate default-off switch and existing event schema.
+
+| 000027 | Marketplace saved-search alerts | Optional per-search in-site match tracking, existing searches opt out; no email/push or scheduled delivery |

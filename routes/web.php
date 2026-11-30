@@ -208,6 +208,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/marketplace-searches/{search}/edit', [MarketplaceSearchController::class, 'edit'])->whereNumber('search');
     Route::put('/account/marketplace-searches/{search}', [MarketplaceSearchController::class, 'revise'])->whereNumber('search')->middleware('throttle:12,1,market-search-revise');
     Route::post('/account/marketplace-searches/{search}/rename', [MarketplaceSearchController::class, 'rename'])->whereNumber('search')->middleware('throttle:10,1,market-search-rename');
+    Route::post('/account/marketplace-searches/{search}/alerts', [MarketplaceSearchController::class, 'alerts'])->whereNumber('search')->middleware('throttle:12,1,marketplace-alerts');
+    Route::post('/account/marketplace-searches/{search}/checked', [MarketplaceSearchController::class, 'checked'])->whereNumber('search')->middleware('throttle:12,1,marketplace-alert-check');
     Route::delete('/account/marketplace-searches/{search}', [MarketplaceSearchController::class, 'destroy'])->whereNumber('search')->middleware('throttle:10,1,market-search-delete');
     Route::get('/account/saved', [ListingEngagementController::class, 'saved']);
     Route::post('/account/saved/clear-unavailable', [ListingEngagementController::class, 'clearUnavailable'])->middleware('throttle:5,1,clear-listing-bookmarks');

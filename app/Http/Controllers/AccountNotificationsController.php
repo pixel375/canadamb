@@ -10,6 +10,7 @@ use App\Support\BroadcastConsent;
 use App\Support\Community;
 use App\Support\EventDiscussions;
 use App\Support\JobSearches;
+use App\Support\MarketplaceSearches;
 use App\Support\NotificationPreferences;
 use App\Support\OwnerNotifications;
 use App\Support\PushDelivery;
@@ -195,8 +196,10 @@ final class AccountNotificationsController extends Controller
         $preferences = NotificationPreferences::forMember($user->id);
         $jobAlertsEnabled = JobSearches::enabled($site) && $preferences['job_summary'];
         $matchingSearches = $jobAlertsEnabled ? JobSearches::alertingSearchCount($user->id, $site) : 0;
+        $marketplaceAlertsAvailable = MarketplaceSearches::alertsAvailable($site);
+        $marketplaceMatches = $marketplaceAlertsAvailable ? MarketplaceSearches::alertingSearchCount($user->id, $site) : 0;
 
-        return response()->view('account.notifications', compact('filters', 'counts', 'discussionsEnabled', 'recent', 'preferencesEnabled', 'preferences', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerEnabled', 'ownerAlerts', 'ownerDestinations', 'ownerUnread', 'replyUnread', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn', 'announcements', 'announcementUnread'))
+        return response()->view('account.notifications', compact('filters', 'counts', 'discussionsEnabled', 'recent', 'preferencesEnabled', 'preferences', 'jobAlertsEnabled', 'matchingSearches', 'marketplaceAlertsAvailable', 'marketplaceMatches', 'directReplies', 'eventThreads', 'ownerEnabled', 'ownerAlerts', 'ownerDestinations', 'ownerUnread', 'replyUnread', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn', 'announcements', 'announcementUnread'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

@@ -130,6 +130,12 @@
                 <a class="button button-outline" href="/account/job-searches">Open job alerts</a>
             </section>
         @endif
+        @if($marketplaceAlertsAvailable)
+            <section class="panel form-stack"><h2>Marketplace alerts</h2>
+                <p>{{ $marketplaceMatches ? $marketplaceMatches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.' }}</p>
+                <a class="button button-outline" href="/account/marketplace-searches">Open Marketplace alerts</a>
+            </section>
+        @endif
         @if($preferencesEnabled)
             <section class="panel form-stack"><h2>Notification preferences</h2><p>These settings apply across CanadaMB communities. Existing notification history and private messages are preserved.</p>
                 <form class="form-stack" method="post" action="/account/notifications/preferences">@csrf

@@ -10,6 +10,8 @@ use App\Support\MarketplaceCategories;
 use App\Support\MarketplaceSearch;
 use App\Support\MarketplaceSearches;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,10 +24,16 @@ class MarketplaceSearchController extends Controller
         $categories = ListingCategory::pluck('name', 'slug')->all();
         $counts = $items->mapWithKeys(fn (SavedSearch $item) => [$item->id => MarketplaceSearch::matching($site, $item->filters, $categories)->count()]);
 
+        $alertsAvailable = MarketplaceSearches::alertsAvailable($site);
+        $cutoff = now()->startOfSecond()->timestamp;
+        $newCounts = $alertsAvailable ? $items->mapWithKeys(fn (SavedSearch $item) => [
+            $item->id => $item->alerts && $item->checked_at ? MarketplaceSearches::newMatches($item, $site, $categories)->count() : 0,
+        ]) : collect();
+
         $groups = MarketplaceCategories::grouped($categories);
         $places = $site->isNetwork() ? Location::selectable()->pluck('name', 'slug')->all() : [];
 
-        return view('marketplace.searches', compact('items', 'counts', 'categories', 'groups', 'places'));
+        return view('marketplace.searches', compact('items', 'counts', 'categories', 'groups', 'places', 'alertsAvailable', 'cutoff', 'newCounts'));
     }
 
     public function store(Request $request)
@@ -78,7 +86,46 @@ class MarketplaceSearchController extends Controller
             if ($this->owned($request)->where('id', '!=', $search)->where('filter_key', $key)->exists()) {
                 throw ValidationException::withMessages(['name' => 'You already saved these filters on this portal.']);
             }
-            $item->update(['name' => $data['name'], 'filters' => $filters, 'filter_key' => $key]);
+            if ($item->filter_key !== $key && Schema::hasColumns('marketplace_searches', ['alerts', 'checked_at'])) {
+                $item->checked_at = $item->alerts ? now()->startOfSecond() : null;
+            }
+            $item->fill(['name' => $data['name'], 'filters' => $filters, 'filter_key' => $key])->save();
+        }, attempts: 3);
+
+        return $this->done();
+    }
+
+    public function alerts(Request $request, int $search)
+    {
+        abort_unless(MarketplaceSearches::alertsAvailable($request->attributes->get('site')), 404);
+        DB::transaction(function () use ($request, $search) {
+            $item = $this->owned($request)->lockForUpdate()->findOrFail($search);
+            $data = $request->validate(['alerts' => 'required|boolean', 'version' => 'required|string|size:64']);
+            if (! hash_equals($item->editVersion(), $data['version'])) {
+                throw ValidationException::withMessages(['version' => 'This saved search changed. Reload before continuing.']);
+            }
+            if ($item->alerts !== (bool) $data['alerts']) {
+                $item->forceFill(['alerts' => (bool) $data['alerts'], 'checked_at' => $data['alerts'] ? now()->startOfSecond() : null])->save();
+            }
+        }, attempts: 3);
+
+        return $this->done();
+    }
+
+    public function checked(Request $request, int $search)
+    {
+        abort_unless(MarketplaceSearches::alertsAvailable($request->attributes->get('site')), 404);
+        DB::transaction(function () use ($request, $search) {
+            $item = $this->owned($request)->lockForUpdate()->findOrFail($search);
+            abort_unless($item->alerts && $item->checked_at, 409);
+            $data = $request->validate(['version' => 'required|string|size:64', 'cutoff' => 'required|integer|min:0|max:'.now()->timestamp]);
+            if (! hash_equals($item->editVersion(), $data['version'])) {
+                throw ValidationException::withMessages(['version' => 'This saved search changed. Reload before continuing.']);
+            }
+            $cutoff = Carbon::createFromTimestamp((int) $data['cutoff'], config('app.timezone'));
+            if ($cutoff->greaterThan($item->checked_at)) {
+                $item->forceFill(['checked_at' => $cutoff])->save();
+            }
         }, attempts: 3);
 
         return $this->done();

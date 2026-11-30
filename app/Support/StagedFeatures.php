@@ -72,6 +72,7 @@ final class StagedFeatures
     ];
 
     public const DEFINITIONS = [
+        ['2026_11_29_000027_add_marketplace_search_alerts', 'Marketplace saved-search alerts', 'marketplace_search_alerts', [], ['marketplace_searches' => ['alerts', 'checked_at']], ['marketplace_searches'], 'Optional on-demand match counts; no scheduled email or push. Existing searches remain opted out.'],
         ['2026_11_29_000026_create_account_restrictions', 'Member access restrictions', 'account_restrictions', ['account_restrictions'], [], [], 'Reversible member-only restrictions, session revocation and independent review; no content deletion.'],
         ['2026_11_27_000025_create_event_series_occurrences', 'Persistent recurring event series', 'event_series_identity', ['event_series_occurrences'], [], [], 'New repeated submissions only; historical occurrences are never inferred or grouped by title.'],
         ['2026_11_27_000024_create_push_delivery_states', 'Generic Web Push activity delivery', 'push_delivery', ['push_delivery_states'], [], ['push_devices'], 'Separate default-off sender; empty payload, provider allowlist, bounded retries and no sends during prelaunch.'],

@@ -10,11 +10,11 @@ class MarketplaceSearch extends Model
 {
     public function editVersion(): string
     {
-        return hash('sha256', json_encode([$this->name, $this->filter_key], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$this->name, $this->filter_key, $this->alerts, $this->checked_at?->toIso8601String()], JSON_THROW_ON_ERROR));
     }
 
     protected function casts(): array
     {
-        return ['filters' => 'array'];
+        return ['filters' => 'array', 'alerts' => 'boolean', 'checked_at' => 'datetime'];
     }
 }
