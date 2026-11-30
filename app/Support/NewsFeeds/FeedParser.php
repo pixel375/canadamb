@@ -51,6 +51,10 @@ class FeedParser
             $results[$key] ??= ['source_hash' => $key, 'source_url' => $url, 'title' => $title, 'source_date' => $this->date($date)];
         }
 
+        if ($entries->length > 0 && $results === []) {
+            throw new FeedFailure('Feed entries have no usable same-host HTTPS links and titles.');
+        }
+
         return array_values($results);
     }
 

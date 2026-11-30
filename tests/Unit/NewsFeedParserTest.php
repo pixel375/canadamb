@@ -38,6 +38,25 @@ class NewsFeedParserTest extends TestCase
         (new FeedParser)->candidates('<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE rss><rss><channel/></rss>', 'https://example.test/feed');
     }
 
+    public function test_a_valid_empty_feed_is_distinguished_from_unusable_entries(): void
+    {
+        $parser = new FeedParser;
+        $this->assertSame([], $parser->candidates('<rss><channel/></rss>', 'https://example.test/feed'));
+        $this->expectException(FeedFailure::class);
+        $this->expectExceptionMessage('no usable same-host HTTPS links and titles');
+        $parser->candidates('<rss><channel><item><title>Other publisher</title><link>https://other.test/story</link></item></channel></rss>', 'https://example.test/feed');
+    }
+
+    public function test_windows_1252_and_utf8_bom_are_decoded(): void
+    {
+        $parser = new FeedParser;
+        $xml = '<?xml version="1.0" encoding="windows-1252"?><rss><channel><item><title>Manitoba’s café</title><link>https://example.test/local</link></item></channel></rss>';
+        $items = $parser->candidates(mb_convert_encoding($xml, 'Windows-1252', 'UTF-8'), 'https://example.test/feed');
+        $this->assertSame('Manitoba’s café', $items[0]['title']);
+        $utf8 = str_replace('windows-1252', 'UTF-8', $xml);
+        $this->assertSame($items, $parser->candidates("\xEF\xBB\xBF".$utf8, 'https://example.test/feed'));
+    }
+
     public function test_direct_address_urls_are_rejected_before_fetch(): void
     {
         $this->expectException(FeedFailure::class);

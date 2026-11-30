@@ -32,6 +32,10 @@ class NewsCandidateReviewTest extends TestCase
         $id = DB::table('news_feed_candidates')->insertGetId([
             'source_id' => $source->id, 'source_hash' => hash('sha256', $url), 'source_url' => $url, 'title' => 'Candidate fixture', 'source_date' => today()->toDateString(),
         ]);
+        $duplicateSource = NewsSource::create(['name' => 'Duplicate source', 'url' => 'https://example.test/', 'reuse' => 'summary-permitted', 'enabled' => true, 'feed_url' => 'https://example.test/other-rss']);
+        $duplicate = DB::table('news_feed_candidates')->insertGetId([
+            'source_id' => $duplicateSource->id, 'source_hash' => hash('sha256', $url), 'source_url' => $url, 'title' => 'Duplicate candidate fixture', 'source_date' => today()->toDateString(),
+        ]);
         $editor = User::factory()->create(['role' => 'news_editor']);
         $base = 'https://canadamb.ca/admin/news';
         $review = $base.'/candidate/'.$id.'/review';
@@ -39,12 +43,15 @@ class NewsCandidateReviewTest extends TestCase
         $this->actingAs($editor)->post($review, $decision)->assertNotFound();
         config(['network.news_candidate_review' => true]);
         $this->post($review, $decision)->assertRedirect();
-        $this->get($base)->assertDontSee('Candidate fixture');
+        $this->get($base)->assertDontSee('Candidate fixture')->assertDontSee('Duplicate candidate fixture');
+        $this->get($base.'?candidate='.$duplicate)->assertNotFound();
+        $this->post($base.'/draft', ['candidate_id' => $duplicate])->assertNotFound();
         $this->get($base.'?feed_view=dismissed')->assertOk()->assertSee('Candidate fixture');
         $this->get($base.'?candidate='.$id)->assertNotFound();
         $this->post($base.'/draft', ['candidate_id' => $id])->assertNotFound();
         $manual = ['source_id' => $source->id, 'source_url' => $url, 'external_key' => 'manual-fixture', 'source_date' => today()->toDateString(), 'title' => 'Manually entered fixture', 'body' => 'A source-attributed summary of a local public notice.', 'category' => 'municipal'];
         $this->post($base.'/draft', $manual)->assertSessionHasErrors('source_url');
+        $this->post($base.'/draft', array_replace($manual, ['source_id' => $duplicateSource->id]))->assertSessionHasErrors('source_url');
         config(['network.news_candidate_review' => false]);
         $this->post($base.'/draft', $manual)->assertSessionHasErrors('source_url');
         $this->get($base.'?candidate='.$id)->assertNotFound();
@@ -52,6 +59,7 @@ class NewsCandidateReviewTest extends TestCase
         $this->post($review, array_replace($decision, ['decision' => 'restore']))->assertRedirect();
         $this->get($base.'?candidate='.$id)->assertOk()->assertSee('Candidate fixture');
         $this->assertDatabaseCount('news_articles', 0);
-        $this->assertDatabaseCount('news_feed_candidates', 1);
+        $this->get($base.'?candidate='.$duplicate)->assertOk()->assertSee('Duplicate candidate fixture');
+        $this->assertDatabaseCount('news_feed_candidates', 2);
     }
 }

@@ -81,12 +81,18 @@ class News
                     || ! hash_equals($sourceVersion, $locked->configurationVersion())) {
                     throw ValidationException::withMessages(['source_id' => 'Source settings changed. Review the source before submitting again.']);
                 }
-                if (NewsReview::schemaAvailable() && DB::table('news_feed_candidates')->join('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id')
-                    ->where('news_feed_candidates.source_hash', $data['source_hash'])->where('news_candidate_reviews.dismissed', true)->exists()) {
-                    throw ValidationException::withMessages(['source_url' => 'This source item was dismissed. Restore it in the editorial queue before intake.']);
+                if (NewsReview::schemaAvailable()) {
+                    // A URL can occur under multiple configured sources. Serialize against
+                    // dismiss/restore on every matching candidate, not only this source.
+                    $candidateIds = DB::table('news_feed_candidates')->where('source_hash', $data['source_hash'])
+                        ->orderBy('id')->lockForUpdate()->pluck('id');
+                    if ($candidateIds->isNotEmpty() && DB::table('news_candidate_reviews')->whereIn('candidate_id', $candidateIds)
+                        ->where('dismissed', true)->lockForUpdate()->first()) {
+                        throw ValidationException::withMessages(['source_url' => 'This source item was dismissed. Restore it in the editorial queue before intake.']);
+                    }
                 }
-                $existing = NewsArticle::where(['source_id' => $source->id, 'external_key' => $data['external_key']])->first()
-                    ?? NewsArticle::where('source_hash', $data['source_hash'])->first();
+                $existing = NewsArticle::where(['source_id' => $source->id, 'external_key' => $data['external_key']])->lockForUpdate()->first()
+                    ?? NewsArticle::where('source_hash', $data['source_hash'])->lockForUpdate()->first();
                 if ($existing) {
                     abort_unless(hash_equals($existing->input_hash, $data['input_hash']), 409, 'A different submission already exists for this source item.');
 
@@ -94,7 +100,7 @@ class News
                 }
 
                 return NewsArticle::create($data + ['status' => 'draft']);
-            });
+            }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'That source item already exists.');
         }

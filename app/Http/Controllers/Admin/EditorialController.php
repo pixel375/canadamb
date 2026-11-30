@@ -192,8 +192,8 @@ class EditorialController extends Controller
             $initial = DB::table('news_feed_candidates')->where('id', $candidate)->firstOrFail();
             NewsSource::lockForUpdate()->findOrFail($initial->source_id);
             $row = DB::table('news_feed_candidates')->where('id', $candidate)->lockForUpdate()->firstOrFail();
-            abort_if(DB::table('news_articles')->where('source_hash', $row->source_hash)->exists(), 409);
-            $existing = DB::table('news_candidate_reviews')->where('candidate_id', $candidate)->first();
+            abort_if(DB::table('news_articles')->where('source_hash', $row->source_hash)->lockForUpdate()->first() !== null, 409);
+            $existing = DB::table('news_candidate_reviews')->where('candidate_id', $candidate)->lockForUpdate()->first();
             $dismissed = $data['decision'] === 'dismiss';
             abort_if($dismissed === (bool) ($existing->dismissed ?? false), 409);
             DB::table('news_candidate_reviews')->updateOrInsert(['candidate_id' => $candidate], [
@@ -216,7 +216,11 @@ class EditorialController extends Controller
                 if ($dismissed) {
                     $query->where('news_candidate_reviews.dismissed', true);
                 } else {
-                    $query->where(fn ($state) => $state->whereNull('news_candidate_reviews.dismissed')->orWhere('news_candidate_reviews.dismissed', false));
+                    $query->whereNotExists(fn (Builder $duplicates) => $duplicates->selectRaw('1')
+                        ->from('news_feed_candidates as duplicate_candidate')
+                        ->join('news_candidate_reviews as duplicate_review', 'duplicate_review.candidate_id', '=', 'duplicate_candidate.id')
+                        ->whereColumn('duplicate_candidate.source_hash', 'news_feed_candidates.source_hash')
+                        ->where('duplicate_review.dismissed', true));
                 }
             })
             ->select(['news_feed_candidates.*', 'news_sources.name as source_name'])
