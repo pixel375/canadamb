@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\JobPosting;
+use App\Models\Location;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -68,7 +69,7 @@ class JobBoard
                 } else {
                     // Legacy name/text URLs remain compatible; an ambiguous exact
                     // name matches all selectable records with that name.
-                    $exact = \App\Models\Location::selectable()->where('name', $filters['location'])->exists();
+                    $exact = Location::selectable()->where('name', $filters['location'])->exists();
                     $query->whereHas('branch.location', fn ($location) => $exact
                         ? $location->selectable()->where('name', $filters['location'])
                         : KeywordSearch::apply($location->selectable(), $filters['location'], ['name']));
