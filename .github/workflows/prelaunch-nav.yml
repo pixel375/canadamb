@@ -68,6 +68,8 @@ jobs:
           cat navigation-server.log
           tail -n 100 storage/logs/laravel.log 2>/dev/null || true
           exit 1
+      - name: Bounded concurrent discovery smoke (disposable server only)
+        run: python3 tests/Tools/loopback-discovery-load.py
       - name: Verify desktop menus and tablet drawer in Chromium
         run: node tests/Browser/prelaunch-navigation.cjs
       - name: Seed only the disposable QA notification account

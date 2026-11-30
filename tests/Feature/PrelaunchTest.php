@@ -25,7 +25,7 @@ class PrelaunchTest extends TestCase
             foreach (['/safety', '/privacy-overview', '/contact', '/policies', '/admin/readiness', '/sitemap.xml'] as $path) {
                 $this->get("https://$host".$path)->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
-            $this->head("https://$host/app.webmanifest")->assertOk();
+            $this->call('HEAD', "https://$host/app.webmanifest")->assertOk();
             $this->call('OPTIONS', "https://$host/app.webmanifest")->assertForbidden();
             $this->get("https://$host/robots.txt")
                 ->assertOk()->assertSee('Disallow: /', false)->assertDontSee('Sitemap:', false);
