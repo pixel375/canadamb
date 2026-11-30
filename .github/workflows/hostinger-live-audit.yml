@@ -183,6 +183,14 @@ jobs:
           foreach ($sources as $name => $url) {
               try {
                   $body = (new App\Support\NewsFeeds\FeedTransport)->fetch($url, $deadline);
+                  $encoding = preg_match('/^\s*(?:\xEF\xBB\xBF)?\s*<\?xml[^?]*encoding\s*=\s*["\']([a-z0-9_-]+)["\']/i', $body, $match) ? strtolower($match[1]) : 'undeclared';
+                  if (! in_array($encoding, ['utf-8', 'iso-8859-1', 'windows-1252', 'undeclared'], true)) $encoding = 'other';
+                  printf("NEWS PROBE %s: encoding=%s, doctype=%s, UTF-8=%s\n", $name, $encoding, stripos($body, '<!DOCTYPE') === false ? 'no' : 'yes', mb_check_encoding($body, 'UTF-8') ? 'yes' : 'no');
+                  if (in_array($encoding, ['iso-8859-1', 'windows-1252'], true) && stripos($body, '<!DOCTYPE') === false && ! str_contains($body, "\0")) {
+                      $body = mb_convert_encoding($body, 'UTF-8', $encoding);
+                      $body = preg_replace('/^(\s*<\?xml[^?]*encoding\s*=\s*["\'])'.preg_quote($encoding, '/').'(["\'])/i', '$1UTF-8$2', $body, 1);
+                      echo "NEWS PROBE $name: diagnostic legacy encoding conversion (not deployed parser)\n";
+                  }
                   $items = (new App\Support\NewsFeeds\FeedParser)->candidates($body, $url);
                   printf("NEWS PROBE %s: parsed %d same-host candidate(s), %d bytes\n", $name, count($items), strlen($body));
               } catch (Throwable $e) {

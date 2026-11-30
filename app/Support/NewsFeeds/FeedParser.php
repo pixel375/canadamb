@@ -7,6 +7,7 @@ use DateTimeZone;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use Exception;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Support\Str;
@@ -16,11 +17,7 @@ class FeedParser
 {
     public function candidates(string $xml, string $feedUrl): array
     {
-        if ($xml === '' || strlen($xml) > FeedTransport::MAX_BYTES || ! mb_check_encoding($xml, 'UTF-8')
-            || str_contains($xml, "\0") || stripos($xml, '<!DOCTYPE') !== false
-            || preg_match('/^\s*(?:\xEF\xBB\xBF)?\s*<\?xml[^?]*encoding\s*=\s*["\'](?!utf-8["\'])/i', $xml)) {
-            throw new FeedFailure('Only UTF-8 feeds without a doctype are supported.');
-        }
+        $xml = $this->utf8($xml);
         $document = new DOMDocument;
         if (! @$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
             throw new FeedFailure('The feed could not be parsed as XML.');
@@ -57,6 +54,28 @@ class FeedParser
         return array_values($results);
     }
 
+    private function utf8(string $xml): string
+    {
+        if ($xml === '' || strlen($xml) > FeedTransport::MAX_BYTES || str_contains($xml, "\0") || stripos($xml, '<!DOCTYPE') !== false) {
+            throw new FeedFailure('Only bounded XML feeds without a doctype are supported.');
+        }
+        if (preg_match('/^\s*(?:\xEF\xBB\xBF)?\s*<\?xml[^?]*encoding\s*=\s*(["\'])([a-z0-9_-]+)\1/i', $xml, $match)) {
+            $encoding = strtolower($match[2]);
+            if (in_array($encoding, ['iso-8859-1', 'windows-1252'], true)) {
+                $xml = mb_convert_encoding($xml, 'UTF-8', $encoding);
+                $xml = preg_replace('/^(\s*<\?xml[^?]*encoding\s*=\s*["\'])'.preg_quote($encoding, '/').'(["\'])/i', '$1UTF-8$2', $xml, 1);
+            } elseif ($encoding !== 'utf-8') {
+                throw new FeedFailure('Unsupported declared feed encoding.');
+            }
+        }
+        if (! is_string($xml) || strlen($xml) > FeedTransport::MAX_BYTES || ! mb_check_encoding($xml, 'UTF-8')
+            || str_contains($xml, "\0") || stripos($xml, '<!DOCTYPE') !== false) {
+            throw new FeedFailure('Feed text cannot be safely decoded.');
+        }
+
+        return $xml;
+    }
+
     private function link(DOMElement $link, bool $atom, string $feedUrl, string $host): ?string
     {
         $value = trim($atom ? $link->getAttribute('href') : $link->textContent);
@@ -89,8 +108,8 @@ class FeedParser
         }
 
         try {
-            return (new DateTimeImmutable($value, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Winnipeg'))->format('Y-m-d');
-        } catch (\Exception) {
+            return (new DateTimeImmutable($value, new DateTimeZone('UTC')))->format('Y-m-d');
+        } catch (Exception) {
             return null;
         }
     }

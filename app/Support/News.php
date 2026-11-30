@@ -73,11 +73,12 @@ class News
         $data['location_id'] = $location;
         ksort($data);
         $data['input_hash'] = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
+        $sourceVersion = $source->configurationVersion();
         try {
-            return DB::transaction(function () use ($source, $data) {
+            return DB::transaction(function () use ($source, $sourceVersion, $data) {
                 $locked = NewsSource::lockForUpdate()->findOrFail($source->id);
                 if (! $locked->enabled || $locked->reuse !== 'summary-permitted'
-                    || ! hash_equals($source->configurationVersion(), $locked->configurationVersion())) {
+                    || ! hash_equals($sourceVersion, $locked->configurationVersion())) {
                     throw ValidationException::withMessages(['source_id' => 'Source settings changed. Review the source before submitting again.']);
                 }
                 if (NewsReview::schemaAvailable() && DB::table('news_feed_candidates')->join('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id')

@@ -29,6 +29,7 @@ class FeedPoller
                 continue;
             }
 
+            $version = $source->configurationVersion();
             $error = null;
             $candidates = [];
             try {
@@ -42,7 +43,7 @@ class FeedPoller
                 $error = $exception->getMessage();
             }
 
-            if ($this->finish($source, $claim, $candidates, $error)) {
+            if ($this->finish($source, $version, $claim, $candidates, $error)) {
                 $counts['checked']++;
                 $counts['failed'] += (int) ($error !== null);
             }
@@ -67,12 +68,12 @@ class FeedPoller
         });
     }
 
-    private function finish(NewsSource $source, string $claim, array $candidates, ?string $error): bool
+    private function finish(NewsSource $source, string $version, string $claim, array $candidates, ?string $error): bool
     {
-        return DB::transaction(function () use ($source, $claim, $candidates, $error) {
+        return DB::transaction(function () use ($source, $version, $claim, $candidates, $error) {
             $current = NewsSource::whereKey($source->id)->where('poll_claim', $claim)->where('enabled', true)
                 ->where('reuse', 'summary-permitted')->lockForUpdate()->first();
-            if (! $current || ! hash_equals($current->configurationVersion(), $source->configurationVersion())) {
+            if (! $current || ! hash_equals($current->configurationVersion(), $version)) {
                 return false;
             }
             $timestamp = now();

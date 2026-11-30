@@ -23,3 +23,5 @@ Verified original government releases on 2026-11-30. These are AI-assisted edito
 ## Hosting verification
 
 The existing one-time live audit performs a read-only bounded transport check against the two fixed official feed endpoints. It uses the deployed transport/parser, records only bytes and candidate counts or a sanitized error, never creates source/candidate/article rows, and does not enable polling. A successful response is not a reuse licence; zero accepted candidates may indicate hostname mismatch or feed format. Check actual Hostinger audit receipt, then configure approved sources through the admin panel. Validate DNS deadline and parser output before enabling scheduled polling. Do not enable any source solely on this register.
+
+Initial live audit 46417584229: active release 3650b3a6 and both password gates verified; RCMP Atom 20 candidates / 15,199 bytes; province RSS retrieved but parser rejected its encoding/doctype. Repeat diagnostic pending. No source activation or production article inserts.

@@ -29,6 +29,15 @@ class NewsFeedParserTest extends TestCase
         (new FeedParser)->candidates('<html><body>Service unavailable</body></html>', 'https://example.test/feed');
     }
 
+    public function test_explicit_legacy_encoding_is_decoded_without_enabling_external_entities(): void
+    {
+        $xml = '<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><item><title>Café Manitoba</title><link>https://example.test/local</link></item></channel></rss>';
+        $items = (new FeedParser)->candidates(mb_convert_encoding($xml, 'ISO-8859-1', 'UTF-8'), 'https://example.test/feed');
+        $this->assertSame('Café Manitoba', $items[0]['title']);
+        $this->expectException(FeedFailure::class);
+        (new FeedParser)->candidates('<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE rss><rss><channel/></rss>', 'https://example.test/feed');
+    }
+
     public function test_direct_address_urls_are_rejected_before_fetch(): void
     {
         $this->expectException(FeedFailure::class);

@@ -364,7 +364,7 @@ class EditorialController extends Controller
                 'status' => 'published', 'editor_id' => $request->user()->id, 'published_at' => $publishedAt,
             ]);
             Audit::record('news.published', $request->user()->id, context: ['article' => $item->id]);
-        });
+        }, attempts: 3);
 
         return redirect('/admin/news')->with('status', 'Article publication recorded. Scheduled articles remain hidden until their release time.');
     }
