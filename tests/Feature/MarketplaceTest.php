@@ -147,6 +147,9 @@ class MarketplaceTest extends TestCase
         $this->actingAs($seller);
         $page = $this->get(self::CITY.'/marketplace/new')->assertOk();
         $this->assertMatchesRegularExpression('/name="submission_token" value="[a-f0-9-]{36}"/', $page->getContent());
+        $this->from(self::CITY.'/marketplace/new')->post(self::CITY.'/marketplace', $this->listing('Invalid token fixture') + ['submission_token' => ['invalid']])->assertSessionHasErrors('submission_token');
+        $this->get(self::CITY.'/marketplace/new')->assertOk()->assertSee('name="submission_token"', false);
+        $this->assertDatabaseCount('listings', 0);
         $token = (string) Str::uuid();
         $input = $this->listing('One browser form') + ['submission_token' => $token];
         $this->post(self::CITY.'/marketplace', $input)->assertRedirect()->assertSessionHasNoErrors();

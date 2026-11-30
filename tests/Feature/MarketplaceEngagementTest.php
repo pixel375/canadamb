@@ -179,6 +179,30 @@ class MarketplaceEngagementTest extends TestCase
         $this->assertSame('pending', $item->status);
     }
 
+    public function test_jpeg_exif_orientation_is_applied_before_webp_resize(): void
+    {
+        if (! function_exists('exif_read_data')) {
+            $this->markTestSkipped('EXIF extension is unavailable.');
+        }
+        Storage::fake('local');
+        $seller = User::factory()->create();
+        $original = UploadedFile::fake()->image('camera.jpg', 1200, 800);
+        $jpeg = file_get_contents($original->getRealPath());
+        // Minimal little-endian TIFF IFD with Orientation=6 (90 degrees clockwise).
+        $exif = "Exif\0\0II".pack('vVv', 42, 8, 1).pack('vvVvvV', 0x0112, 3, 1, 6, 0, 0);
+        $jpeg = substr($jpeg, 0, 2)."\xff\xe1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
+        $upload = UploadedFile::fake()->createWithContent('camera.jpg', $jpeg);
+        $this->actingAs($seller)->post('https://brandonmb.ca/marketplace', [
+            'title' => 'Camera orientation fixture', 'description' => 'A portrait photo from a camera.', 'category' => 'furniture',
+            'condition' => 'good', 'price' => '80', 'photos' => [$upload],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $photo = Listing::sole()->media()->sole();
+        $full = getimagesizefromstring(Storage::disk('local')->get($photo->image_path));
+        $thumbnail = getimagesizefromstring(Storage::disk('local')->get($photo->thumbnail_path));
+        $this->assertSame([800, 1200], array_slice($full, 0, 2));
+        $this->assertSame([320, 480], array_slice($thumbnail, 0, 2));
+    }
+
     public function test_existing_photo_edits_preserve_selected_files_and_reject_foreign_or_stale_ids(): void
     {
         Storage::fake('local');

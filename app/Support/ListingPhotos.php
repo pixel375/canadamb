@@ -115,6 +115,29 @@ class ListingPhotos
             throw ValidationException::withMessages(['photos' => 'Upload a readable JPEG, PNG or WebP photo.']);
         }
 
+        // Re-encoding strips metadata, so apply JPEG orientation before resizing.
+        // EXIF is optional on shared hosting; ordinary JPEG decoding still works.
+        if ($dimensions[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $metadata = @exif_read_data($path, 'IFD0', true, false);
+            $orientation = (int) ($metadata['IFD0']['Orientation'] ?? 1);
+            if (in_array($orientation, [2, 4, 5, 7], true)) {
+                imageflip($image, $orientation === 4 ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL);
+            }
+            $angle = match ($orientation) {
+                3 => 180,
+                5, 8 => 90,
+                6, 7 => -90,
+                default => 0,
+            };
+            if ($angle !== 0) {
+                $rotated = imagerotate($image, $angle, 0);
+                if (! $rotated) {
+                    throw ValidationException::withMessages(['photos' => 'Could not orient the uploaded photo.']);
+                }
+                $image = $rotated;
+            }
+        }
+
         return $image;
     }
 
