@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use App\Models\NewsArticle;
 use App\Models\NewsSource;
+use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\KeywordSearch;
 use App\Support\News;
@@ -13,6 +15,7 @@ use App\Support\NewsFeeds\FeedUrl;
 use App\Support\NewsReview;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -29,7 +32,7 @@ class EditorialController extends Controller
             'location' => 'nullable|integer|exists:locations,id',
         ]);
 
-        return view('admin.editorial', [
+        return response()->view('admin.editorial', [
             'articles' => NewsArticle::with(['source', 'location'])
                 ->when($input['status'] ?? null, fn ($query, $status) => $query->where('status', $status), fn ($query) => $query->whereIn('status', ['draft', 'published']))
                 ->when($input['source_id'] ?? null, fn ($query, $source) => $query->where('source_id', $source))
@@ -51,7 +54,7 @@ class EditorialController extends Controller
                 : null,
             'feedChecks' => DB::table('news_feed_checks')->join('news_sources', 'news_sources.id', '=', 'news_feed_checks.source_id')
                 ->latest('news_feed_checks.id')->limit(20)->get(['news_feed_checks.*', 'news_sources.name']),
-        ]);
+        ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function feedHealth(Request $request)
@@ -69,8 +72,9 @@ class EditorialController extends Controller
         $checks = $query->when($filters['status'] ?? null, fn ($query, $status) => $query->where('news_feed_checks.status', $status))
             ->latest('news_feed_checks.id')->paginate(25, ['news_feed_checks.id', 'news_feed_checks.status', 'news_feed_checks.new_candidates', 'news_feed_checks.created_at', 'news_sources.name'])->appends($filters);
         $polling = (bool) config('network.news_polling') && ! config('network.prelaunch');
+        $lastSuccess = DB::table('news_feed_checks')->where('status', 'success')->selectRaw('source_id, MAX(created_at) AS last_success')->groupBy('source_id')->pluck('last_success', 'source_id');
 
-        return response()->view('admin.feed-health', compact('sources', 'checks', 'counts', 'filters', 'period', 'polling'))->header('Cache-Control', 'private, no-store');
+        return response()->view('admin.feed-health', compact('sources', 'checks', 'counts', 'filters', 'period', 'polling', 'lastSuccess'))->header('Cache-Control', 'private, no-store');
     }
 
     public function source(Request $request)
@@ -166,7 +170,12 @@ class EditorialController extends Controller
                 ]);
             }
 
-            return $news->intake($request->validate($news->rules()));
+            $item = $news->intake($request->validate($news->rules()));
+            if ($item->wasRecentlyCreated) {
+                Audit::record('news.draft-created', $request->user()->id, context: ['article' => $item->id]);
+            }
+
+            return $item;
         }, attempts: 3);
 
         return redirect('/admin/news')->with('status', 'Article '.$draft->id.' is available for review.');
@@ -199,7 +208,7 @@ class EditorialController extends Controller
         abort_if($dismissed && ! NewsReview::enabled(), 404);
 
         return DB::table('news_feed_candidates')->join('news_sources', 'news_sources.id', '=', 'news_feed_candidates.source_id')
-            ->when(NewsReview::enabled(), function ($query) use ($dismissed) {
+            ->when(NewsReview::schemaAvailable(), function ($query) use ($dismissed) {
                 $query->leftJoin('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id');
                 if ($dismissed) {
                     $query->where('news_candidate_reviews.dismissed', true);
@@ -218,7 +227,7 @@ class EditorialController extends Controller
     {
         $item = NewsArticle::with(['source', 'location'])->where('status', 'draft')->findOrFail($article);
 
-        return view('admin.news-draft', compact('item'));
+        return response()->view('admin.news-draft', compact('item'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function reviseDraft(Request $request, int $article)
@@ -265,34 +274,95 @@ class EditorialController extends Controller
         return response()->view('admin.news-history', compact('item', 'revisions'))->header('Cache-Control', 'private, no-store');
     }
 
+    private function editorialActor(int $id): void
+    {
+        $user = User::lockForUpdate()->find($id);
+        abort_unless($user && $user->hasVerifiedEmail() && $user->can('manage-news') && ! AccountRestrictions::blocked($id, lock: true), 403);
+    }
+
+    public function sensitiveReview(Request $request, int $article)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'verification' => 'required|string|min:20|max:3000', 'corroboration_url' => 'required|url:https|max:1024']);
+        DB::transaction(function () use ($request, $article, $data) {
+            $initial = NewsArticle::findOrFail($article);
+            $source = NewsSource::lockForUpdate()->findOrFail($initial->source_id);
+            $item = NewsArticle::lockForUpdate()->findOrFail($article);
+            $actor = $request->user()->id;
+            $this->editorialActor($actor);
+            abort_unless($item->sensitive && in_array($item->status, ['draft', 'published'], true) && hash_equals($item->reviewVersion(), $data['version']), 409);
+            abort_unless($source->enabled && $source->reuse === 'summary-permitted', 409);
+            $lastAuthor = DB::table('audit_logs')->whereIn('action', ['news.draft-created', 'news.draft-revised', 'news.published'])->where('context->article', $article)->latest('id')->value('actor_id');
+            abort_if((int) $lastAuthor === $actor, 403, 'A different editor must independently review this revision.');
+            $url = $this->corroboration($item, $data['corroboration_url']);
+            Audit::record('news.sensitive-reviewed', $actor, context: ['article' => $article, 'version' => $item->reviewVersion(), 'source_version' => $source->configurationVersion(), 'corroboration_url' => $url, 'verification' => $data['verification']]);
+        }, attempts: 3);
+
+        return redirect('/admin/news')->with('status', 'Independent sensitive review recorded. Another authorized editor must publish this exact revision.');
+    }
+
+    private function corroboration(NewsArticle $item, ?string $value): string
+    {
+        $url = is_string($value) ? FeedUrl::normalize($value) : null;
+        if ($url === null || strcasecmp(parse_url($url, PHP_URL_HOST), parse_url($item->source_url, PHP_URL_HOST)) === 0) {
+            throw ValidationException::withMessages(['corroboration_url' => 'Sensitive coverage needs an HTTPS corroborating source on another hostname.']);
+        }
+
+        return $url;
+    }
+
     public function publish(Request $request, int $article)
     {
         $data = $request->validate([
             'version' => 'required|string|size:64',
             'verification' => 'required|string|min:20|max:3000', 'corroboration_url' => 'nullable|url:https|max:1024',
             'title' => 'nullable|string|max:140', 'body' => 'nullable|string|min:20|max:2500',
+            'publish_at' => 'nullable|date_format:Y-m-d\\TH:i',
         ]);
         DB::transaction(function () use ($article, $request, $data) {
             $initial = NewsArticle::findOrFail($article);
             $source = NewsSource::lockForUpdate()->findOrFail($initial->source_id);
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
+            $this->editorialActor($request->user()->id);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Article changed. Reload before reviewing.');
             abort_unless(in_array($item->status, ['draft', 'published'], true), 409);
             if (! $source->enabled || $source->reuse !== 'summary-permitted') {
                 throw ValidationException::withMessages(['verification' => 'Publication requires an enabled source approved for summary reuse.']);
             }
-            if ($item->sensitive && (empty($data['corroboration_url'])
-                || strcasecmp(parse_url($data['corroboration_url'], PHP_URL_HOST), parse_url($item->source_url, PHP_URL_HOST)) === 0)) {
-                throw ValidationException::withMessages(['corroboration_url' => 'Sensitive coverage needs corroboration from another source hostname.']);
+            if ($item->location_id && ! Location::selectable()->whereKey($item->location_id)->exists()) {
+                throw ValidationException::withMessages(['verification' => 'The article must belong to a selectable Manitoba community.']);
+            }
+            if ($item->sensitive) {
+                $url = $this->corroboration($item, $data['corroboration_url'] ?? null);
+                if (($data['title'] ?? $item->title) !== $item->title || ($data['body'] ?? $item->body) !== $item->body) {
+                    throw ValidationException::withMessages(['verification' => 'Revise sensitive drafts before independent review; reviewed wording cannot change at publication.']);
+                }
+                $approval = DB::table('audit_logs')->where('action', 'news.sensitive-reviewed')->where('context->article', $article)
+                    ->where('context->version', $item->reviewVersion())->where('context->source_version', $source->configurationVersion())->latest('id')->first();
+                $context = $approval ? json_decode($approval->context, true) : [];
+                if (! $approval || ! $approval->actor_id || (int) $approval->actor_id === $request->user()->id || ($context['corroboration_url'] ?? null) !== $url) {
+                    throw ValidationException::withMessages(['verification' => 'A different authorized editor must review this exact revision and corroborating link first.']);
+                }
+                $this->editorialActor((int) $approval->actor_id);
+                $data['corroboration_url'] = $url;
+            } elseif (! empty($data['corroboration_url'])) {
+                $data['corroboration_url'] = $this->corroboration($item, $data['corroboration_url']);
+            }
+            $publishedAt = $item->published_at ?? now();
+            if (! empty($data['publish_at'])) {
+                $scheduled = Carbon::createFromFormat('!Y-m-d\\TH:i', $data['publish_at'], 'America/Winnipeg');
+                if ($item->sensitive || $item->status !== 'draft' || ! $scheduled || $scheduled->format('Y-m-d\\TH:i') !== $data['publish_at'] || $scheduled->lte(now()) || $scheduled->gt(now()->addDays(30))) {
+                    throw ValidationException::withMessages(['publish_at' => 'Only non-sensitive drafts may be scheduled, up to 30 days ahead in Manitoba time.']);
+                }
+                $publishedAt = $scheduled->timezone(config('app.timezone'));
             }
             $this->revision($item, $request->user()->id);
-            $item->update(array_filter(collect($data)->except('version')->all(), fn ($value) => $value !== null) + [
-                'status' => 'published', 'editor_id' => $request->user()->id, 'published_at' => $item->published_at ?? now(),
+            $item->update(array_filter(collect($data)->except(['version', 'publish_at'])->all(), fn ($value) => $value !== null) + [
+                'status' => 'published', 'editor_id' => $request->user()->id, 'published_at' => $publishedAt,
             ]);
             Audit::record('news.published', $request->user()->id, context: ['article' => $item->id]);
         });
 
-        return redirect('/admin/news')->with('status', 'Article published.');
+        return redirect('/admin/news')->with('status', 'Article publication recorded. Scheduled articles remain hidden until their release time.');
     }
 
     public function withdraw(Request $request, int $article)

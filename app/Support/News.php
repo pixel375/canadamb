@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Models\NewsArticle;
 use App\Models\NewsSource;
 use App\Models\Site;
+use App\Support\NewsFeeds\FeedUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,8 @@ class News
     public function visible(?int $location): Builder
     {
         return NewsArticle::where('status', 'published')->where('published_at', '<=', now())
+            ->whereHas('source', fn ($query) => $query->where('enabled', true)->where('reuse', 'summary-permitted'))
+            ->where(fn ($query) => $query->whereNull('location_id')->orWhereHas('location', fn ($place) => $place->selectable()))
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->with(['source', 'location'])->latest('published_at')->orderByDesc('id');
     }
@@ -54,10 +57,9 @@ class News
         if (! $source || $source->reuse !== 'summary-permitted') {
             throw ValidationException::withMessages(['source_id' => 'Choose an enabled source authorized for summary reuse.']);
         }
-        $url = parse_url($data['source_url']);
         $host = parse_url($source->url, PHP_URL_HOST);
-        if (strcasecmp($url['host'] ?? '', (string) $host) !== 0 || isset($url['user']) || isset($url['pass'])
-            || (isset($url['port']) && $url['port'] !== 443)) {
+        $sourceUrl = is_string($host) ? FeedUrl::normalize($data['source_url'], $host) : null;
+        if ($sourceUrl === null) {
             throw ValidationException::withMessages(['source_url' => 'The URL must identify the configured source hostname.']);
         }
         $location = isset($data['location_id']) ? (int) $data['location_id'] : $source->coverage_location_id;
@@ -65,7 +67,6 @@ class News
             || ($location && ! Location::selectable()->whereKey($location)->exists())) {
             throw ValidationException::withMessages(['location_id' => 'The location is outside the source coverage.']);
         }
-        $sourceUrl = 'https://'.strtolower($url['host']).($url['path'] ?? '/').(isset($url['query']) ? '?'.$url['query'] : '');
         $data['source_url'] = $sourceUrl;
         $data['source_hash'] = hash('sha256', $sourceUrl);
         $data['sensitive'] = (bool) ($data['sensitive'] ?? false) || in_array($data['category'], ['safety', 'weather'], true);
@@ -78,6 +79,10 @@ class News
                 if (! $locked->enabled || $locked->reuse !== 'summary-permitted'
                     || ! hash_equals($source->configurationVersion(), $locked->configurationVersion())) {
                     throw ValidationException::withMessages(['source_id' => 'Source settings changed. Review the source before submitting again.']);
+                }
+                if (NewsReview::schemaAvailable() && DB::table('news_feed_candidates')->join('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id')
+                    ->where('news_feed_candidates.source_hash', $data['source_hash'])->where('news_candidate_reviews.dismissed', true)->exists()) {
+                    throw ValidationException::withMessages(['source_url' => 'This source item was dismissed. Restore it in the editorial queue before intake.']);
                 }
                 $existing = NewsArticle::where(['source_id' => $source->id, 'external_key' => $data['external_key']])->first()
                     ?? NewsArticle::where('source_hash', $data['source_hash'])->first();

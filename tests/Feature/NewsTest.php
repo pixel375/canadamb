@@ -16,6 +16,38 @@ class NewsTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_scheduled_news_and_sensitive_two_editor_review_are_fail_closed(): void
+    {
+        $this->freezeSecond();
+        $author = User::factory()->create(['role' => 'news_editor']);
+        $reviewer = User::factory()->create(['role' => 'news_editor']);
+        $source = NewsSource::create(['name' => 'Scheduling source', 'url' => 'https://source.example.test/', 'reuse' => 'summary-permitted', 'enabled' => true]);
+        $base = 'https://canadamb.ca/admin/news';
+        $payload = ['source_id' => $source->id, 'external_key' => 'scheduled', 'source_url' => 'https://source.example.test/scheduled', 'source_date' => today()->toDateString(), 'title' => 'Scheduled Manitoba fixture', 'body' => 'An original summary of a Manitoba public notice.', 'category' => 'municipal'];
+        $this->actingAs($author)->post($base.'/draft', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $item = NewsArticle::sole();
+        $input = ['version' => $item->reviewVersion(), 'verification' => 'Checked source date and Manitoba relevance.', 'publish_at' => now()->addHours(2)->timezone('America/Winnipeg')->format('Y-m-d\\TH:i')];
+        $this->post($base.'/'.$item->id.'/publish', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('https://canadamb.ca/news/'.$item->id)->assertNotFound();
+        $this->get('https://canadamb.ca/sitemap.xml')->assertDontSee('/news/'.$item->id);
+        $this->travel(3)->hours();
+        $this->get('https://canadamb.ca/news/'.$item->id)->assertOk();
+        $source->update(['reuse' => 'link-only']);
+        $this->get('https://canadamb.ca/news/'.$item->id)->assertNotFound();
+        $source->update(['reuse' => 'summary-permitted']);
+        $this->post($base.'/draft', array_replace($payload, ['external_key' => 'sensitive', 'source_url' => 'https://source.example.test/sensitive', 'category' => 'safety', 'title' => 'Sensitive Manitoba fixture']))->assertRedirect()->assertSessionHasNoErrors();
+        $sensitive = NewsArticle::where('external_key', 'sensitive')->sole();
+        $input = ['version' => $sensitive->reviewVersion(), 'verification' => 'Checked source date and Manitoba relevance.', 'corroboration_url' => 'https://independent.example.test/notice'];
+        $path = $base.'/'.$sensitive->id;
+        $this->post($path.'/publish', $input)->assertSessionHasErrors('verification');
+        $this->post($path.'/sensitive-review', $input)->assertForbidden();
+        $this->actingAs($reviewer)->post($path.'/sensitive-review', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($path.'/publish', $input)->assertSessionHasErrors('verification');
+        $this->actingAs($author)->post($path.'/publish', $input + ['title' => 'Changed headline'])->assertSessionHasErrors('verification');
+        $this->post($path.'/publish', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('https://canadamb.ca/news/'.$sensitive->id)->assertOk();
+    }
+
     public function test_news_pagination_keeps_explicit_province_scope_and_validated_filters(): void
     {
         $source = NewsSource::create(['name' => 'Pagination source', 'url' => 'https://source.example.test/', 'reuse' => 'summary-permitted', 'enabled' => true]);

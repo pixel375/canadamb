@@ -4,7 +4,7 @@
     <section class="panel form-stack"><h2>Source configuration</h2>
         @foreach($sources as $source)
             <article class="item-row"><div><h3>{{ $source->name }}</h3><p>{{ !$source->enabled ? 'Disabled' : ($source->reuse !== 'summary-permitted' ? 'Reuse not approved' : ($source->feed_url ? 'Feed configured' : 'No feed configured')) }}</p>
-                @if($source->feed_url)<p class="field-note">{{ $source->poll_failures }} consecutive failures (capped at 4) · Next eligible check: {{ $source->next_poll_at?->timezone('America/Winnipeg')->format('M j, Y · g:i a') ?? 'Not scheduled' }}</p>@endif</div><a class="text-link" href="/admin/news/feed-health?source_id={{ $source->id }}">View checks</a></article>
+                @if($source->feed_url)<p class="field-note">Last successful poll: {{ isset($lastSuccess[$source->id]) ? \Illuminate\Support\Carbon::parse($lastSuccess[$source->id])->timezone('America/Winnipeg')->format('M j, Y g:i a T') : 'Never recorded' }}.</p>@if($polling && $source->enabled && $source->reuse === 'summary-permitted' && (!$source->next_poll_at || $source->next_poll_at->lt(now()->subMinutes(15))))<p class="field-note">Eligible check overdue; inspect scheduler and hosting connectivity.</p>@endif<p class="field-note">{{ $source->poll_failures }} consecutive failures (capped at 4) · Next eligible check: {{ $source->next_poll_at?->timezone('America/Winnipeg')->format('M j, Y · g:i a') ?? 'Not scheduled' }}</p>@endif</div><a class="text-link" href="/admin/news/feed-health?source_id={{ $source->id }}">View checks</a></article>
         @endforeach
     </section>
     <section class="panel form-stack"><h2>Recorded checks</h2>

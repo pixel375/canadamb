@@ -393,6 +393,7 @@ Route::prefix('admin/news')->middleware(['auth', 'verified', 'can:manage-news'])
     Route::get('/{article}/edit', [EditorialController::class, 'editDraft'])->whereNumber('article');
     Route::put('/{article}/draft', [EditorialController::class, 'reviseDraft'])->whereNumber('article')->middleware('throttle:12,1,news-draft-revise');
     Route::get('/{article}/history', [EditorialController::class, 'history'])->whereNumber('article');
+    Route::post('/{article}/sensitive-review', [EditorialController::class, 'sensitiveReview'])->whereNumber('article')->middleware('throttle:12,1,news-sensitive-review');
     Route::post('/{article}/publish', [EditorialController::class, 'publish'])->whereNumber('article');
     Route::post('/{article}/withdraw', [EditorialController::class, 'withdraw'])->whereNumber('article');
 });

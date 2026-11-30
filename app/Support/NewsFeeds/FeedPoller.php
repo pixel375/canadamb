@@ -72,7 +72,7 @@ class FeedPoller
         return DB::transaction(function () use ($source, $claim, $candidates, $error) {
             $current = NewsSource::whereKey($source->id)->where('poll_claim', $claim)->where('enabled', true)
                 ->where('reuse', 'summary-permitted')->lockForUpdate()->first();
-            if (! $current || $current->feed_url !== $source->feed_url || $current->url !== $source->url) {
+            if (! $current || ! hash_equals($current->configurationVersion(), $source->configurationVersion())) {
                 return false;
             }
             $timestamp = now();

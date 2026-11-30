@@ -14,7 +14,7 @@
                     <form class="form-stack mt-2" method="post" action="/admin/news/source/{{ $source->id }}/rights">@csrf<input type="hidden" name="version" value="{{ $source->configurationVersion() }}">
                         <label>Reuse rights<select name="reuse">@foreach(['unreviewed','link-only','summary-permitted'] as $right)<option value="{{ $right }}" @selected($source->reuse === $right)>{{ ucfirst(str_replace('-', ' ', $right)) }}</option>@endforeach</select></label>
                         <label>Permission notes<textarea name="reuse_notes" maxlength="2000" required>{{ $source->reuse_notes }}</textarea></label>
-                        <p class="field-note">Changes affect new intake and publication. Review already published articles separately.</p><button class="button button-outline">Save rights</button>
+                        <p class="field-note">Disabling a source or revoking reuse rights hides its public articles. Review rights and existing articles before restoring.</p><button class="button button-outline">Save rights</button>
                     </form>
                 </details>
                 <details><summary>Configure feed</summary>
@@ -110,16 +110,18 @@
         </form>
         @forelse($articles as $article)
             <article class="admin-review-card form-stack">
-                <div><h3>{{ $article->title }}</h3><p>{{ ucfirst($article->status) }} · {{ $article->location?->name ?? 'Manitoba' }} · {{ $article->source_date->format('M j, Y') }}{{ $article->sensitive ? ' · Sensitive coverage' : '' }}</p></div>
+                <div><h3>{{ $article->title }}</h3><p>{{ $article->status === 'published' && $article->published_at?->isFuture() ? 'Scheduled for '.$article->published_at->timezone('America/Winnipeg')->format('M j, Y g:i a T') : ucfirst($article->status) }} · {{ $article->location?->name ?? 'Manitoba' }} · {{ $article->source_date->format('M j, Y') }}{{ $article->sensitive ? ' · Sensitive coverage' : '' }}</p></div>
                 <a class="text-link" href="{{ $article->source_url }}" rel="noreferrer">{{ $article->source->name }} <x-icon name="arrow" size="16"/></a>
                 <div class="inline-actions"><a class="button button-outline" href="/admin/news/{{ $article->id }}/history">Revision history</a>@if($article->status === 'draft')<a class="button button-outline" href="/admin/news/{{ $article->id }}/edit">Edit without publishing</a>@endif</div>
                 @if($article->status !== 'withdrawn')
+                @if($article->sensitive)<details><summary>Independent sensitive review</summary><form method="post" class="form-stack mt-2" action="/admin/news/{{ $article->id }}/sensitive-review">@csrf<input type="hidden" name="version" value="{{ $article->reviewVersion() }}"><label>Independent fact-check notes<textarea name="verification" required minlength="20" maxlength="3000"></textarea></label><label>Corroborating link<input name="corroboration_url" type="url" required maxlength="1024"></label><button class="button button-outline">Record independent review</button></form><p class="field-note">Another authorized editor must publish the exact reviewed wording and link. A different hostname alone does not establish independent evidence.</p></details>@endif
                 <form class="form-stack" method="post" action="/admin/news/{{ $article->id }}/publish">@csrf
                     <input type="hidden" name="version" value="{{ $article->reviewVersion() }}">
                     <label>Headline<input name="title" value="{{ $article->title }}" maxlength="140" required></label>
                     <label>Summary<textarea name="body" maxlength="2500" rows="4" required>{{ $article->body }}</textarea></label>
                     <label>Fact-check and correction notes<textarea name="verification" rows="2" minlength="20" maxlength="3000" required></textarea></label>
                     <label>Corroborating link<input name="corroboration_url" type="url" value="{{ $article->corroboration_url }}" maxlength="1024" @required($article->sensitive)></label>
+                    @if($article->status === 'draft' && !$article->sensitive)<label>Schedule (optional, Manitoba time)<input type="datetime-local" name="publish_at"></label><p class="field-note">Leave blank to publish now. Scheduled articles remain hidden until the selected time.</p>@endif
                     <div><button class="button button-primary">{{ $article->status === 'draft' ? 'Publish article' : 'Publish update' }}</button></div>
                 </form>
                 <details><summary>Withdraw</summary>

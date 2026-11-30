@@ -43,6 +43,12 @@ class NewsCandidateReviewTest extends TestCase
         $this->get($base.'?feed_view=dismissed')->assertOk()->assertSee('Candidate fixture');
         $this->get($base.'?candidate='.$id)->assertNotFound();
         $this->post($base.'/draft', ['candidate_id' => $id])->assertNotFound();
+        $manual = ['source_id' => $source->id, 'source_url' => $url, 'external_key' => 'manual-fixture', 'source_date' => today()->toDateString(), 'title' => 'Manually entered fixture', 'body' => 'A source-attributed summary of a local public notice.', 'category' => 'municipal'];
+        $this->post($base.'/draft', $manual)->assertSessionHasErrors('source_url');
+        config(['network.news_candidate_review' => false]);
+        $this->post($base.'/draft', $manual)->assertSessionHasErrors('source_url');
+        $this->get($base.'?candidate='.$id)->assertNotFound();
+        config(['network.news_candidate_review' => true]);
         $this->post($review, array_replace($decision, ['decision' => 'restore']))->assertRedirect();
         $this->get($base.'?candidate='.$id)->assertOk()->assertSee('Candidate fixture');
         $this->assertDatabaseCount('news_articles', 0);
