@@ -20,6 +20,7 @@ use App\Support\BusinessDisputes;
 use App\Support\CommercialRecords;
 use App\Support\ContentReports;
 use App\Support\KeywordSearch;
+use App\Support\LaunchAssessment;
 use App\Support\LocalModeration;
 use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
@@ -156,7 +157,9 @@ class NetworkController extends Controller
 
         $queue = app(QueueInventory::class)->inspect();
 
-        return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue'));
+        $launch = app(LaunchAssessment::class)->configuration();
+
+        return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch'));
     }
 
     public function members(Request $request)

@@ -32,10 +32,10 @@ class RestrictPrelaunch
         // external server. Expose only public PWA installation metadata; never
         // exempt HTML, login, messages, admin, APIs, or the service worker.
         $publicInstallMetadata = $request->is('app.webmanifest', 'pwa/icon/180.png', 'pwa/icon/192.png', 'pwa/icon/512.png')
-            && $request->isMethodSafe();
+            && in_array($request->method(), ['GET', 'HEAD'], true);
         if ($publicInstallMetadata) {
             $response = $next($request);
-            $response->headers->set('Cache-Control', 'public, max-age=300');
+            $response->headers->set('Cache-Control', $response->isSuccessful() ? 'public, max-age=300' : 'private, no-store');
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 
             return $response;

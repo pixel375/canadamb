@@ -1,6 +1,10 @@
 <x-layouts.admin title="Launch readiness">
     <div class="page-intro"><div><p class="section-label">Operations</p><h1>Launch readiness</h1><p>Read-only configuration indicators and outstanding acceptance checks.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
     <p class="notice">Configuration is not proof of service health or authorization to launch. This page cannot change operational settings.</p>
+    <section class="panel form-stack"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
+        @foreach($launch['checks'] as $label => $passed)<article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $passed ? 'Expected' : 'Review required' }}</strong></article>@endforeach
+        <p class="field-note">Manual approval, physical-device acceptance, legal policy and live service evidence remain separate. <a class="text-link" href="/policies">Review draft community policies</a>.</p>
+    </section>
     <section class="panel admin-overview-section"><h2>Current configuration</h2>
         @foreach($checks as $check)<article class="item-row readiness-row"><div><h3>{{ $check['label'] }}</h3><p class="field-note">{{ $check['note'] }}</p></div><strong>{{ $check['value'] }}</strong></article>@endforeach
         <article class="item-row readiness-row"><div><h3>Unverified accounts</h3><p class="field-note">Accounts still requiring verification.</p></div><strong>{{ $unverified }}</strong></article>

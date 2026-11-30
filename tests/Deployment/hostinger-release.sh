@@ -175,6 +175,11 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     printf '%s\n' "$next" > "$site/.builds/$next/source-commit"
     old_inode=$(stat -c '%i' "$site/public_html")
     old_key_hash=$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)
+    # Disposable files representing both public and private storage; verify byte
+    # restoration into a separate directory, never overwrite the active tree.
+    mkdir -p "$app/shared/storage/app/public/listings" "$app/shared/storage/app/private/property-drafts"
+    printf 'public media fixture\n' > "$app/shared/storage/app/public/listings/ci-restore-probe.webp"
+    printf 'private media fixture\n' > "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp"
     export CANADAMB_PRODUCTION_DB="$database"
     export CANADAMB_PHP_BIN="$(command -v php)"
     export CANADAMB_COMPOSER_BIN="$(command -v composer)"
@@ -193,6 +198,13 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root canadamb_ci_update_restore < "$app/shared/backups/$next/$database.sql"
     test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
     test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='canadamb_ci_update_restore' AND table_name IN ('advertising_campaigns','business_entitlements','commercial_payment_attempts','commercial_payment_events')")" = 0
+    restore="$site/media-restore"
+    mkdir -p "$restore"
+    tar -xzf "$app/shared/backups/$next/storage.tar.gz" -C "$restore" --no-same-owner --no-same-permissions
+    cmp "$app/shared/storage/app/public/listings/ci-restore-probe.webp" "$restore/storage/app/public/listings/ci-restore-probe.webp"
+    cmp "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp" "$restore/storage/app/private/property-drafts/ci-restore-probe.webp"
+    test "$(sha256sum "$restore/storage/oauth-private.key" | cut -d' ' -f1)" = "$old_key_hash"
+    echo 'Verified isolated public/private file restoration and OAuth key integrity.'
     echo 'Verified update backup checksum and restored populated data into isolated MariaDB; commercial schema absent.'
     echo 'Production-update rehearsal preserved user data, private keys and the public_html inode.'
 fi

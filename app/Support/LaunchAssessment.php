@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Support;
+
+use App\Http\Middleware\RestrictPrelaunch;
+use App\Models\Site;
+
+final class LaunchAssessment
+{
+    public function configuration(): array
+    {
+        $settings = app(NetworkSettings::class);
+        $published = $settings->published();
+
+        return [
+            'checks' => [
+                'Prelaunch access enabled' => (bool) config('network.prelaunch'),
+                'Password gate configured' => RestrictPrelaunch::validHash(config('network.prelaunch_password_hash')),
+                'Registration closed' => ! $settings->registrationAllowed(),
+                'Debug disabled' => ! config('app.debug'),
+                'Host-only sessions' => ! filled(config('session.domain')),
+                'Secure session cookies' => config('session.secure') === true && config('session.http_only') === true,
+                'Commercial checkout disabled' => ! config('network.commercial_test_checkout'),
+                'Public property advertising disabled' => ! config('network.real_estate_public_listings'),
+                'Weather disabled' => ! ($published['weather_enabled'] ?? false),
+            ],
+            'active_portals' => Site::where('status', 'active')->count(),
+            'support_configured' => filled(NetworkUrl::main()->contact_email),
+            'manual_acceptance' => 'Required; this report does not authorize launch.',
+        ];
+    }
+
+    public function inspect(): array
+    {
+        $plan = StagedActivationPlan::inspect();
+
+        return [
+            'mode' => 'read-only; no approval or activation',
+            'configuration' => $this->configuration(),
+            'staged' => ['core_count' => $plan['core_count'], 'commercial_count' => $plan['commercial_count'], 'blockers' => $plan['blockers']],
+            'queue' => app(QueueInventory::class)->inspect(),
+            'media' => app(PropertyMediaInventory::class)->inspect(100),
+            'attachments' => app(MessageFileInventory::class)->inspect(100),
+        ];
+    }
+}

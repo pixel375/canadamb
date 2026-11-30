@@ -6,6 +6,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Identity;
+use App\Support\LaunchAssessment;
 use App\Support\JobBoard;
 use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
@@ -111,6 +112,13 @@ Artisan::command('media:inventory {--limit=500}', function (PropertyMediaInvento
     }
     $this->line(json_encode($inventory->inspect($limit), JSON_THROW_ON_ERROR));
 })->purpose('Read-only bounded Marketplace, property and business photo inventory');
+
+Artisan::command('network:launch-assessment', function (LaunchAssessment $assessment) {
+    $this->line(json_encode($assessment->inspect(), JSON_THROW_ON_ERROR));
+
+    // An assessment never grants launch permission, even when all observations pass.
+    return 0;
+})->purpose('Read-only launch configuration, schema, queue and bounded media observations; no activation');
 
 Artisan::command('network:queue-inventory', function (QueueInventory $inventory) {
     $this->line(json_encode($inventory->inspect(), JSON_THROW_ON_ERROR));

@@ -22,9 +22,11 @@ class PrelaunchTest extends TestCase
             $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.11'])
                 ->get("https://$host/", ['X-Forwarded-For' => '192.0.2.10'])
                 ->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
-            foreach (['/safety', '/privacy-overview', '/contact', '/admin/readiness'] as $path) {
+            foreach (['/safety', '/privacy-overview', '/contact', '/policies', '/admin/readiness', '/sitemap.xml'] as $path) {
                 $this->get("https://$host".$path)->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
+            $this->head("https://$host/app.webmanifest")->assertOk();
+            $this->call('OPTIONS', "https://$host/app.webmanifest")->assertForbidden();
             $this->get("https://$host/robots.txt")
                 ->assertOk()->assertSee('Disallow: /', false)->assertDontSee('Sitemap:', false);
             $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])

@@ -78,6 +78,18 @@ jobs:
           tar -tzf "$backup/storage.tar.gz" >/dev/null
           /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
           /usr/bin/php "$actual/artisan" network:staged-plan
+          /usr/bin/php "$actual/artisan" network:launch-assessment
+          # Timestamp observation only; do not read or print private scheduler output.
+          log="$app/shared/storage/logs/scheduler.log"
+          if [[ -f "$log" && ! -L "$log" ]]; then
+            echo "Scheduler log age seconds: $(($(date +%s) - $(stat -c %Y "$log")))"
+          else
+            echo "Scheduler log age: unavailable"
+          fi
+          echo "Shared filesystem capacity observation (KiB):"
+          df -Pk "$app" | awk 'NR==2 {print "total=" $2 ", used=" $3 ", available=" $4}'
+          echo "Shared filesystem inode observation:"
+          df -Pi "$app" | awk 'NR==2 {print "total=" $2 ", used=" $3 ", available=" $4}'
           echo "LIVE POSTDEPLOY VERIFIED $sha"
           echo "Private backup and stable cron wrapper verified; original public_html inode preserved"
           REMOTE
