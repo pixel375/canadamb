@@ -147,7 +147,8 @@ run_release_step preflight "$site" "$sha"
     echo "Missing migration preflight receipt." >&2
     exit 1
 }
-echo "Read-only migration preflight passed."
+"$php" "$release/artisan" network:staged-plan
+echo "Read-only migration and staged-plan preflight passed."
 
 # Failure after this point may have performed schema mutations. NEVER
 # auto-rollback or resume a potentially incompatible release after errors.
@@ -161,6 +162,7 @@ run_release_step activate "$site" "$sha"
 state=verifying
 "$php" "$release/artisan" network:deployment-check --hostinger "--production-database=$database" --database
 "$php" "$release/artisan" migrate:status --no-ansi >/dev/null
+"$php" "$release/artisan" network:staged-plan
 "$php" "$release/artisan" up
 [[ ! -f "$release/storage/framework/down" ]] || {
     echo "Release remained in maintenance." >&2; exit 1;

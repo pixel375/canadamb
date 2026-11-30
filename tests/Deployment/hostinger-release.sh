@@ -176,5 +176,11 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test -s "$app/shared/backups/$next/$database.sql"
     tar -tzf "$app/shared/backups/$next/storage.tar.gz" >/dev/null
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
+    (cd "$app/shared/backups/$next" && sha256sum -c --status checksums.sha256)
+    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root -e 'CREATE DATABASE canadamb_ci_update_restore'
+    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root canadamb_ci_update_restore < "$app/shared/backups/$next/$database.sql"
+    test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
+    test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='canadamb_ci_update_restore' AND table_name IN ('advertising_campaigns','business_entitlements','commercial_payment_attempts','commercial_payment_events')")" = 0
+    echo 'Verified update backup checksum and restored populated data into isolated MariaDB; commercial schema absent.'
     echo 'Production-update rehearsal preserved user data, private keys and the public_html inode.'
 fi

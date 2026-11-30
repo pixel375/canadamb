@@ -34,3 +34,5 @@ Core contains exactly 29 files (000003–000031); commercial 000001–000002 sta
 5. Physical device and provider acceptance, support and retention procedure, registration and launch are separate owner decisions. Record receipts with exact SHA and approved flags; no credential values or private records in logs.
 
 See PRIVACY_RETENTION.md, NOTIFICATION_ACCEPTANCE.md and COMMERCIAL_SCHEMA_REVIEW.md. Marketplace alerts remain on-demand, scoped to saved portal, opt-in per search, same-second-safe cutoff, no external delivery.
+
+The ordinary private Hostinger update now runs the read-only staged plan after the exact database/backup preflight, before activation, and again before leaving maintenance. The independent live audit repeats it. CI also restores the checksummed populated update backup into a separate disposable MariaDB schema and checks the preserved member fixture and commercial absence. No production dump is exported by this new rehearsal.
