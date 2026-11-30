@@ -117,6 +117,22 @@ class NetworkController extends Controller
         return response()->view('admin.media-inventory', compact('results', 'limit'))->header('Cache-Control', 'private, no-store');
     }
 
+    public function retention(Request $request)
+    {
+        $data = $request->validate(['days' => 'required|integer|in:30,90,180,365']);
+        $days = (int) $data['days'];
+        $counts = DB::transaction(function () use ($request, $days) {
+            $actor = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id, lock: true), 403);
+            $counts = \App\Support\RetentionInventory::inspect($days);
+            Audit::record('privacy.retention-inspected', $actor->id, context: ['days' => $days]);
+
+            return $counts;
+        }, attempts: 3);
+
+        return response()->view('admin.retention', compact('counts', 'days'))->header('Cache-Control', 'private, no-store');
+    }
+
     public function readiness(NetworkSettings $settings)
     {
         $prelaunch = (bool) config('network.prelaunch');

@@ -149,6 +149,8 @@
                             @endif
                             @can('manage-network')
                                 <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="17"/> Administration</a>
+                            @elsecan('moderate-community')
+                                <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="17"/> Local moderation</a>
                             @endcan
                             <form method="post" action="/account/logout">
                                 @csrf
@@ -259,7 +261,7 @@
         @auth
             <a href="/account/profile"><x-icon name="person" size="20"/> My Profile</a>
             <a href="/account/settings"><x-icon name="settings" size="20"/> Settings</a>
-            @can('manage-network')<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@endcan
+            @can('manage-network')<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@elsecan('moderate-community')<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="20"/> Local moderation</a>@endcan
         @else
             <a href="{{ $site->isNetwork() ? '/login' : '/auth/start' }}"><x-icon name="person" size="20"/> Sign in</a>
             @if($registerLink)<a href="{{ $registerLink }}"><x-icon name="plus" size="20"/> Create account</a>@endif
