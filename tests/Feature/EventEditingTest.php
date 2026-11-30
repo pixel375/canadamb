@@ -39,6 +39,27 @@ class EventEditingTest extends TestCase
         $this->get('https://brandonmb.ca/events?location=winnipeg&q=Pagination')->assertOk()->assertDontSee('Pagination event 25');
     }
 
+    public function test_selected_day_opens_its_own_calendar_month_and_local_scope_ignores_foreign_filters(): void
+    {
+        $this->travelTo('2026-11-26 12:00:00');
+        $owner = User::factory()->create();
+        foreach (['brandon', 'winnipeg'] as $slug) {
+            CommunityEvent::create(['author_id' => $owner->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
+                'title' => ucfirst($slug).' future calendar fixture', 'body' => 'A local event on a future date.',
+                'category' => 'community', 'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-12-15 16:00:00'])
+                ->forceFill(['status' => 'approved'])->save();
+        }
+        $local = 'https://brandonmb.ca/events';
+        $this->get($local.'?day=2026-12-15&location%5B%5D=invalid')->assertOk()
+            ->assertSee('href="/events?day=2026-12-15&amp;month=2026-12"', false)
+            ->assertSee('Brandon future calendar fixture')->assertDontSee('Winnipeg future calendar fixture');
+        $this->get($local.'?day=2026-12-15&month=2026-12')->assertOk()
+            ->assertSee('December 2026')->assertSee('Brandon future calendar fixture')->assertDontSee('Winnipeg future calendar fixture');
+        $this->get($local.'/calendar?day=2026-12-15&location=invalid')->assertOk()
+            ->assertSee('Brandon future calendar fixture')->assertDontSee('Winnipeg future calendar fixture');
+        $this->getJson('https://canadamb.ca/events?location=invalid')->assertUnprocessable()->assertJsonValidationErrors('location');
+    }
+
     public function test_event_corrections_preserve_identity_and_require_fresh_moderation(): void
     {
         $this->travelTo('2026-02-25 12:00:00');

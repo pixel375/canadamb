@@ -70,16 +70,19 @@ class CommunityEventController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'events'), 404);
-        $filters = $request->validate([
+        $rules = [
             'month' => 'nullable|date_format:Y-m',
-            'location' => ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)],
             'day' => 'nullable|date_format:Y-m-d',
             'period' => 'nullable|in:today,week,weekend,month',
             'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::EVENTS))],
-        ]);
-        $place = $request->query->has('location')
+        ];
+        if ($site->isNetwork()) {
+            $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+        }
+        $filters = $request->validate($rules);
+        $place = ! $site->isNetwork() ? $site->location : ($request->query->has('location')
             ? LocationScope::forBrowsing($site, $filters['location'] ?? null)
-            : ($site->isNetwork() ? LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)) : $site->location);
+            : LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)));
         $query = $this->community->upcoming($this->community->events($place?->id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body', 'venue', 'organizer']))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
