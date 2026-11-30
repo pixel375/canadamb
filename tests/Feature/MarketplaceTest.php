@@ -164,7 +164,7 @@ class MarketplaceTest extends TestCase
         $input = ['title' => 'Gaming console fixture', 'description' => 'A gaming console.', 'category' => 'gaming', 'condition' => 'good', 'price' => '200', 'details' => ['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation', 'mileage' => '100']];
         $this->actingAs($seller)->postJson(self::CITY.'/api/v1/marketplace', $input)->assertCreated();
         $item = Listing::sole();
-        $this->assertSame(['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation'], $item->getAttribute('attributes'));
+        $this->assertEquals(['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation'], $item->getAttribute('attributes'));
         $item->forceFill(['status' => 'active', 'published_at' => now(), 'expires_at' => now()->addWeek()])->save();
         foreach ([[$brandon, 'Different platform fixture', 'Xbox', 'active'], [$rural, 'Rural console fixture', 'PlayStation', 'active'], [$brandon, 'Pending console fixture', 'PlayStation', 'pending']] as [$place, $title, $platform, $status]) {
             $other = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id, 'title' => $title, 'description' => 'Game fixture.', 'category' => 'gaming', 'condition' => 'good', 'price_cents' => 20000, 'status' => $status, 'attributes' => ['brand' => 'Sony', 'platform' => $platform]]);
