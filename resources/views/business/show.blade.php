@@ -1,4 +1,10 @@
-@php($structured = ['@context' => 'https://schema.org', '@type' => 'LocalBusiness', 'name' => $business->name, 'url' => $canonical, 'address' => ['@type' => 'PostalAddress', 'streetAddress' => $branches->first()->address, 'addressLocality' => $branches->first()->location->name, 'addressRegion' => 'MB', 'addressCountry' => 'CA']])
+@php
+    // A multi-community profile identifies an organization, not one storefront.
+    $structured = ['@context' => 'https://schema.org', '@type' => $multiCommunity ? 'Organization' : 'LocalBusiness', 'name' => $business->name, 'url' => $canonical];
+    if (!$multiCommunity) {
+        $structured['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $branches->first()->address, 'addressLocality' => $branches->first()->location->name, 'addressRegion' => 'MB', 'addressCountry' => 'CA'];
+    }
+@endphp
 <x-layouts.site :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured">
     <div class="container page-shell">
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>

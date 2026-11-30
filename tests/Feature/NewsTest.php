@@ -146,6 +146,14 @@ class NewsTest extends TestCase
         $this->get("https://brandonmb.ca/news/$id")->assertOk()->assertSee($payload['source_url'])->assertSee($source->name)->assertSee('Sources and dates')->assertSee('Read original source');
         $this->get("https://canadamb.ca/news/$id")->assertOk()->assertSee($payload['title'])->assertSee($source->name);
         $this->get('https://brandonmb.ca/sitemap.xml')->assertSee("https://brandonmb.ca/news/$id");
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $html = $this->get($host.'/news/'.$id)->assertOk()->getContent();
+            $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
+            $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('Article', $schema['@type']);
+            $this->assertSame("https://brandonmb.ca/news/$id", $schema['url']);
+            $this->assertSame($payload['source_url'], $schema['citation']);
+        }
         $this->get('https://canadamb.ca/sitemap.xml')->assertDontSee("/news/$id");
     }
 }

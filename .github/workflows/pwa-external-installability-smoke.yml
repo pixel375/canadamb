@@ -20,7 +20,7 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
 
           for host in canadamb.ca brandonmb.ca; do
-            echo "Inspecting https://$host from outside the approved IP list"
+            echo "Inspecting https://$host without prelaunch access credentials"
             manifest_status=$(curl -sSL --max-time 20 -D "$tmp/headers" -o "$tmp/manifest.json" \
               -w '%{http_code}' "https://$host/app.webmanifest")
             [[ "$manifest_status" == 200 ]] || { echo "::error::$host manifest returned HTTP $manifest_status"; exit 1; }
@@ -60,13 +60,16 @@ jobs:
           print('Public PWA icon verified:', expected)
           PY
             done
-            for sensitive in / /marketplace /account/messages /admin /sw.js; do
+            for sensitive in / /marketplace /account/messages /admin /sw.js /register /policies /sitemap.xml; do
               code=$(curl -sSL --max-time 20 -o /dev/null -w '%{http_code}' \
                 "https://$host$sensitive")
               [[ "$code" == 403 ]] || {
                 echo "::error::$host$sensitive unexpectedly returned HTTP $code"; exit 1;
               }
             done
-            echo "$host install metadata publicly fetchable, private site and worker still HTTP 403"
+            robots_status=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/robots" -w '%{http_code}' "https://$host/robots.txt")
+            [[ "$robots_status" == 200 ]] && grep -qi '^x-robots-tag:.*noindex' "$tmp/headers" && grep -Fxq 'Disallow: /' "$tmp/robots" || exit 1
+            if grep -qi '^Sitemap:' "$tmp/robots"; then echo '::error::Private robots file advertises sitemap'; exit 1; fi
+            echo "$host install metadata publicly fetchable, private site and worker still HTTP 403; registration/policy/sitemap gated and robots disallowed"
           done
           echo "PWA PUBLIC METADATA / PRELAUNCH PRIVATE ACCESS AUDIT PASSED"

@@ -309,6 +309,14 @@ class BusinessDirectoryTest extends TestCase
             ->assertSee('Showing only branches in this community.')->assertDontSee('<a class="text-link" href="https://canadamb.ca/businesses/multi-repair">', false)
             ->assertSee('<link rel="canonical" href="https://canadamb.ca/businesses/multi-repair">', false);
         $this->get('https://canadamb.ca/businesses/multi-repair')->assertOk()->assertSee('1 Brandon Fixture Road')->assertSee('2 Elkhorn Fixture Road');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $html = $this->get($host.'/businesses/multi-repair')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
+            $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('Organization', $schema['@type']);
+            $this->assertSame('https://canadamb.ca/businesses/multi-repair', $schema['url']);
+            $this->assertArrayNotHasKey('address', $schema);
+        }
         $this->get('https://canadamb.ca/sitemap.xml')->assertSee('https://canadamb.ca/businesses/multi-repair');
         $this->get('https://brandonmb.ca/sitemap.xml')->assertDontSee('businesses/multi-repair');
         $this->get('https://brandonmb.ca/businesses')->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);

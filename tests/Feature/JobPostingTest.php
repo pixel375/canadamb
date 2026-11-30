@@ -305,6 +305,16 @@ class JobPostingTest extends TestCase
         $this->get("https://brandonmb.ca/jobs/$job->id")->assertSee('https://example.test/careers')->assertSee('JobPosting')->assertSee('Job overview')->assertSee('About the employer');
         $this->get('https://brandonmb.ca/businesses/manitoba-co-op')->assertOk()->assertSee('Current job opportunities')->assertSee($input['title']);
         $this->get('https://brandonmb.ca/sitemap.xml')->assertOk()->assertSee("https://brandonmb.ca/jobs/$job->id");
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $html = $this->get($host.'/jobs/'.$job->id)->assertOk()->getContent();
+            $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
+            $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('JobPosting', $schema['@type']);
+            $this->assertSame("https://brandonmb.ca/jobs/$job->id", $schema['url']);
+            $this->assertSame('MB', $schema['jobLocation']['address']['addressRegion']);
+            $this->assertSame('CA', $schema['jobLocation']['address']['addressCountry']);
+            $this->assertSame($input['title'], $schema['title']);
+        }
 
         $this->actingAs($stranger)->post("https://brandonmb.ca/jobs/$job->id/save", ['return_to' => 'job'])->assertRedirect('/jobs/'.$job->id);
         $this->get("https://brandonmb.ca/jobs/$job->id")->assertOk()->assertSee('Remove saved job');

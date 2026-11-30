@@ -94,6 +94,9 @@ class DeploymentCheck extends Command
             if (! RestrictPrelaunch::validHash(config('network.prelaunch_password_hash'))) {
                 $issues[] = 'Configure a valid prelaunch password hash.';
             }
+            if (config('network.public_registration_enabled') || config('network.public_indexing_enabled')) {
+                $issues[] = 'Private release requires public registration and indexing switches off.';
+            }
             if (! app()->isProduction() || config('app.url') !== 'https://canadamb.ca' || ! config('network.sso_enabled')
                 || config('network.news_polling') || config('mail.default') !== 'array') {
                 $issues[] = 'Prelaunch requires the production origin, shared sign-in, disabled news polling and the non-delivering array mailer.';

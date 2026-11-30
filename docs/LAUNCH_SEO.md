@@ -12,3 +12,5 @@ Before launch, prepare original welcome posts for Manitoba and Brandon, verified
 > CanadaMB is a new Manitoba community website where neighbours can discover local discussions, events, Marketplace listings, jobs and businesses. Start with your community, or explore Manitoba as a whole. Visit canadamb.ca — Brandon residents can also use brandonmb.ca. We welcome feedback as the community grows.
 
 Adjust feature claims to actual approved enabled modules and check links before posting. Use only authorized pages/groups and respect their promotion rules. No automatic post, advertising spend or external tracking.
+
+QC: indexing is separately controlled by `CANADAMB_PUBLIC_INDEXING_ENABLED` (production default false), independent of password protection; robots disallows all when off and HTTP responses/HTML carry noindex. Multi-community business profiles use Organization rather than presenting the same canonical URL as a different storefront on each host. Parsed JSON-LD regression tests verify canonical business, job and news identity and location/source data. External private audit also tests robots, draft policies and sitemap access.
