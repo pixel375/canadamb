@@ -30,7 +30,7 @@ final class StagedActivationPlan
             }
         }
         ksort($migrations);
-        $ids = array_map(fn ($name) => explode('_', $name)[1] ?? '', array_keys($migrations));
+        $ids = array_map(fn ($name) => explode('_', $name)[3] ?? '', array_keys($migrations));
         $expected = array_merge(StagedFeatures::CORE_IDS, StagedFeatures::COMMERCIAL_IDS);
         sort($ids);
         sort($expected);

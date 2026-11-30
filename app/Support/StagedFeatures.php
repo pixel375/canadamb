@@ -150,7 +150,7 @@ final class StagedFeatures
 
     public static function group(string $migration): string
     {
-        $id = explode('_', $migration)[1] ?? '';
+        $id = explode('_', $migration)[3] ?? '';
 
         return match (true) {
             in_array($id, self::CORE_IDS, true) => 'core',
