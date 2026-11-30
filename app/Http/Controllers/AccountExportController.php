@@ -29,6 +29,7 @@ class AccountExportController extends Controller
 
     private const OPTIONAL = [
         'advertising-requests' => ['advertising_campaigns', 'author_id', ['id', 'business_id', 'site_id', 'placement', 'title', 'body', 'starts_on', 'weeks', 'estimated_cents', 'status', 'created_at', 'updated_at']],
+        'property-saved-items' => ['property_saved_items', 'user_id', ['id', 'site_id', 'kind', 'property_listing_id', 'name', 'filters', 'created_at']],
         'marketplace-searches' => ['marketplace_searches', 'user_id', ['id', 'site_id', 'name', 'filters', 'created_at', 'updated_at']],
         'job-searches' => ['job_searches', 'user_id', ['id', 'site_id', 'name', 'filters', 'alerts', 'checked_at', 'created_at', 'updated_at']],
         'content-reports' => ['content_reports', 'reporter_id', ['id', 'site_id', 'target_type', 'target_id', 'reason', 'explanation', 'status', 'resolved_at', 'created_at', 'updated_at']],

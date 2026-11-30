@@ -48,6 +48,7 @@ return [
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.
     'real_estate_public_listings' => env('CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS', false),
+    'property_saves' => env('CANADAMB_PROPERTY_SAVES', false),
     'media_disk' => env('CANADAMB_MEDIA_DISK', 'local'),
     'cron_queue_drain' => env('CANADAMB_CRON_QUEUE_DRAIN', false),
     'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('CANADAMB_TRUSTED_PROXIES', ''))))),

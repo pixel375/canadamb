@@ -54,6 +54,15 @@ final class PublicProperties
             ->when($site->location_id !== null, fn (Builder $query) => $query->where('location_id', $site->location_id));
     }
 
+    public static function relations(Site $site): array
+    {
+        return ['location', 'photos' => function ($query) use ($site) {
+            if (self::enabled($site)) {
+                self::approvedPhotos($query);
+            }
+        }];
+    }
+
     public static function approvedPhotos($query): void
     {
         // Match the exact reviewed file paths as well as the property/photo

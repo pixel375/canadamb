@@ -86,6 +86,7 @@
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
+                <x-more-filters :filters="$filters" :fields="['bedrooms', 'bathrooms', 'min_floor_area', 'min_acreage', 'year_min', 'available_by', 'pets', 'sort']">
                 <label>Minimum bedrooms<input type="number" name="bedrooms" min="0" max="100" value="{{ $filters['bedrooms'] ?? '' }}" placeholder="Any"></label>
                 <label>Minimum bathrooms<input type="number" name="bathrooms" min="0" max="100" step="0.5" value="{{ $filters['bathrooms'] ?? '' }}"></label>
                 <label>Minimum floor area (sq ft)<input type="number" name="min_floor_area" min="0" max="10000000" value="{{ $filters['min_floor_area'] ?? '' }}"></label>
@@ -95,6 +96,7 @@
                 <label>Rental pet policy<select name="pets"><option value="">Any / unspecified</option><option value="allowed" @selected(($filters['pets'] ?? '') === 'allowed')>Pet-friendly rentals only</option></select></label>
                 <p class="field-note">Properties with unspecified features are excluded when a corresponding feature filter is selected.</p>
                 <label>Sort by<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Lowest price</option><option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Highest price</option><option value="largest" @selected(($filters['sort'] ?? '') === 'largest')>Largest floor area</option></select></label>
+                </x-more-filters>
                 <div class="inline-actions">
                     <button type="submit" class="button button-primary"><x-icon name="search" size="17"/> Apply filters</button>
                     <a class="text-link" href="{{ $browseLink() }}">Clear filters</a>
@@ -103,6 +105,18 @@
         </details>
         <div class="browse-results-column">
 
+        @auth
+            @if(auth()->user()->hasVerifiedEmail() && \App\Support\PropertySaves::enabled($site))
+                <details class="panel mb-4" @if($errors->has('name')) open @endif><summary>Save this property search</summary>
+                    <form method="post" action="/account/saved-properties/searches" class="form-stack mt-2">@csrf
+                        @foreach($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                        <label>Search name<input name="name" required maxlength="80" placeholder="My property search" value="{{ old('name') }}"></label>
+                        <button class="button button-primary">Save search</button>
+                    </form>
+                    <a class="text-link" href="/account/saved-properties">Saved properties and searches</a>
+                </details>
+            @endif
+        @endauth
         <section aria-labelledby="property-results-heading">
             <div class="property-section-heading">
                 <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2></div>
@@ -127,25 +141,7 @@
             @else
                 <div class="property-result-grid">
                     @foreach($items as $item)
-                        <article class="property-result-card">
-                            <a href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}" aria-label="View {{ $item->title }}" class="property-result-image">
-                                @if($item->photos->isNotEmpty())
-                                    <img src="/real-estate/{{ $item->id }}/photo/{{ $item->photos->first()->id }}" alt="" loading="lazy">
-                                @else
-                                    <x-icon name="house" size="43"/>
-                                @endif
-                            </a>
-                            <div class="property-result-body">
-                                <p class="section-label">{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ $item->location->name }}</p>
-                                <h3><a href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}">{{ $item->title }}</a></h3>
-                                <strong class="property-result-price">${{ number_format($item->price_cents / 100, $item->price_cents % 100 === 0 ? 0 : 2) }}{{ $item->transaction === 'rent' ? ' / month' : '' }}</strong>
-                                <p class="property-result-meta">
-                                    {{ \App\Models\PropertyListing::TYPES[$item->property_type] }}
-                                    {{ $item->bedrooms === null ? '' : ' · '.$item->bedrooms.' bed' }}
-                                    {{ $item->bathrooms === null ? '' : ' · '.$item->bathrooms.' bath' }}
-                                </p>
-                            </div>
-                        </article>
+                        <x-property-card :item="$item"/>
                     @endforeach
                 </div>
                 {{ $items->links() }}

@@ -18,9 +18,7 @@
             </div>
             @if($item->review_note)<p class="notice">{{ $item->review_note }}</p>@endif
             <p class="prose-text">{{ $item->description }}</p>
-            @if($item->photos->isNotEmpty())
-                <div class="listing-grid">@foreach($item->photos as $photo)<a href="{{ $path }}/media/{{ $photo->id }}?size=full" aria-label="View full-size property photo {{ $loop->iteration }}"><img src="{{ $path }}/media/{{ $photo->id }}" alt="Property photo {{ $loop->iteration }}" loading="lazy"></a>@endforeach</div>
-            @endif
+            <x-property-gallery :photos="$item->photos" :title="$item->title" :base="$path.'/media'"/>
             <dl class="job-detail-facts mt-3">
                 @foreach(['bedrooms' => 'Bedrooms', 'bathrooms' => 'Bathrooms', 'floor_area' => 'Floor area (sq ft)', 'acreage' => 'Acreage', 'year_built' => 'Year built', 'private_address' => 'Street address', 'legal_land_description' => 'Legal land description'] as $field => $label)
                     @if($item->{$field} !== null)<div><dt>{{ $label }}</dt><dd>{{ $item->{$field} }}</dd></div>@endif

@@ -20,7 +20,10 @@ class RealEstateBrowsingTest extends TestCase
     {
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000029_create_property_saved_items.php'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('property_saved_items')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_30_000029_create_property_saved_items.php'])->assertSuccessful();
             DB::table('property_publication_photos')->delete();
             DB::table('property_publications')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
@@ -174,6 +177,35 @@ class RealEstateBrowsingTest extends TestCase
         $this->get($items->nextPageUrl())->assertOk()->assertSee('Scope property 0');
         $this->get('https://brandonmb.ca/real-estate?location=elkhorn')->assertOk()
             ->assertViewHas('items', fn ($items) => $items->total() === 18);
+    }
+
+    public function test_saved_properties_and_searches_are_private_portal_scoped_and_expiry_safe(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $listed = $this->property('brandon', 'Saved property fixture', 'published');
+        $this->approve($listed);
+        $remote = $this->property('elkhorn', 'Remote property fixture', 'published');
+        $this->approve($remote);
+        $base = 'https://brandonmb.ca/account/saved-properties';
+        $this->actingAs($member)->post($base.'/properties/'.$listed->id)->assertNotFound();
+        config(['network.real_estate_public_listings' => true, 'network.property_saves' => true]);
+        $this->post($base.'/properties/'.$remote->id)->assertNotFound();
+        $this->post($base.'/properties/'.$listed->id)->assertRedirect();
+        $this->post($base.'/properties/'.$listed->id)->assertRedirect();
+        $this->post($base.'/searches', ['name' => 'Brandon homes', 'property_type' => 'house', 'location' => 'elkhorn', 'max_price' => '350000'])->assertRedirect();
+        $this->post($base.'/searches', ['name' => 'Duplicate', 'property_type' => 'house', 'max_price' => '350000.00'])->assertSessionHasErrors('name');
+        $search = DB::table('property_saved_items')->where('kind', 'search')->sole();
+        $this->assertArrayNotHasKey('location', json_decode($search->filters, true));
+        $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Brandon homes')->assertDontSee('Remote property fixture');
+        $this->get('https://canadamb.ca/account/saved-properties')->assertOk()->assertDontSee('Brandon homes')->assertDontSee('Saved property fixture');
+        $this->actingAs($other)->delete($base.'/searches/'.$search->id)->assertNotFound();
+        $this->get($base)->assertOk()->assertDontSee('Brandon homes');
+        DB::table('property_publications')->where('property_listing_id', $listed->id)->update(['expires_at' => now()->subSecond()]);
+        $this->actingAs($member)->get($base)->assertOk()->assertSee('Property no longer available')->assertDontSee('Saved property fixture');
+        $this->delete($base.'/properties/'.$listed->id)->assertRedirect();
+        $this->delete($base.'/searches/'.$search->id)->assertRedirect();
+        $this->assertDatabaseCount('property_saved_items', 0);
     }
 
     public function test_filters_are_validated_and_only_supported_cities_are_allowed(): void
