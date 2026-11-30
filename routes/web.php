@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ContentReportReviewController;
 use App\Http\Controllers\Admin\EditorialController;
 use App\Http\Controllers\Admin\JobReviewController;
 use App\Http\Controllers\Admin\LocalContextController;
+use App\Http\Controllers\Admin\LocalModeratorController;
 use App\Http\Controllers\Admin\NetworkController;
 use App\Http\Controllers\Admin\NewcomerEditorialController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -320,7 +321,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/readiness', [NetworkController::class, 'readiness']);
     Route::get('/members', [NetworkController::class, 'members'])->middleware('throttle:30,1,admin-members');
     Route::post('/members/{member}/access', [AccountRestrictionController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-access']);
-    Route::post('/members/{member}/local-moderator', [\App\Http\Controllers\Admin\LocalModeratorController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,local-moderator']);
+    Route::post('/members/{member}/local-moderator', [LocalModeratorController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,local-moderator']);
     Route::post('/members/{member}/warning', [AccountRestrictionController::class, 'warn'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-warning']);
     Route::post('/retention-inventory', [NetworkController::class, 'retention'])->middleware(['can:manage-theme', 'throttle:6,1,retention-inventory']);
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);

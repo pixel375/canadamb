@@ -13,6 +13,7 @@ use App\Models\CommunityOAuthClient;
 use App\Models\User;
 use App\Support\AccountActivity;
 use App\Support\Identity;
+use App\Support\LocalModeration;
 use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
 use App\Support\SignupLocations;
@@ -56,7 +57,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::define('manage-network', fn (User $user) => in_array($user->role, ['network_admin', 'super_admin'], true));
-        Gate::define('moderate-community', fn (User $user) => \App\Support\LocalModeration::allowed($user));
+        Gate::define('moderate-community', fn (User $user) => LocalModeration::allowed($user));
         Gate::define('manage-theme', fn (User $user) => $user->role === 'super_admin');
         Gate::define('manage-news', fn (User $user) => in_array($user->role, ['news_editor', 'network_admin', 'super_admin'], true));
         Paginator::defaultView('components.pagination');

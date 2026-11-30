@@ -25,9 +25,11 @@ use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
 use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
+use App\Support\OwnerNotifications;
 use App\Support\PrivacyRequests;
 use App\Support\PropertyMediaInventory;
 use App\Support\QueueInventory;
+use App\Support\RetentionInventory;
 use App\Support\SignupLocations;
 use App\Support\StagedFeatures;
 use Illuminate\Http\Request;
@@ -124,7 +126,7 @@ class NetworkController extends Controller
         $counts = DB::transaction(function () use ($request, $days) {
             $actor = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id, lock: true), 403);
-            $counts = \App\Support\RetentionInventory::inspect($days);
+            $counts = RetentionInventory::inspect($days);
             Audit::record('privacy.retention-inspected', $actor->id, context: ['days' => $days]);
 
             return $counts;
@@ -197,7 +199,7 @@ class NetworkController extends Controller
         $localModerationEnabled = LocalModeration::enabled() && $request->user()->role === 'super_admin';
         $localAssignments = $localModerationEnabled ? DB::table('local_moderators')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
         $localChoices = $localModerationEnabled ? Location::selectable()->orderBy('name')->get(['id', 'name']) : collect();
-        $warningsEnabled = $restrictionsEnabled && \App\Support\OwnerNotifications::enabled();
+        $warningsEnabled = $restrictionsEnabled && OwnerNotifications::enabled();
         return response()->view('admin.members', compact('warningsEnabled', 'localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
