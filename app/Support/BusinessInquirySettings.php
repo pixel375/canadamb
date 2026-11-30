@@ -34,9 +34,7 @@ final class BusinessInquirySettings
 
     public static function accepts(Business $business, bool $job): bool
     {
-        if (! config('network.business_inquiry_controls')) {
-            return true;
-        }
+        // A paused or absent consent control cannot authorize new inquiries.
         if (! self::enabled()) {
             return false;
         }

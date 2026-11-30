@@ -58,7 +58,10 @@ class MessageAttachmentsTest extends TestCase
         $this->post($settings, ['business_inquiries' => '0', 'job_inquiries' => '0', 'version' => $current])->assertRedirect()->assertSessionHasNoErrors();
         $this->post($settings, $preferences + ['version' => $current])->assertSessionHasErrors('version');
         $this->assertFalse(BusinessInquirySettings::accepts($business, false));
-        $this->post($settings, $preferences + ['version' => $initial])->assertRedirect()->assertSessionHasNoErrors();
+        config(['network.business_inquiry_controls' => false]);
+        $this->actingAs($member)->post($start, ['body' => 'No consent during pause'])->assertNotFound();
+        config(['network.business_inquiry_controls' => true]);
+        $this->actingAs($owner)->post($settings, $preferences + ['version' => $initial])->assertRedirect()->assertSessionHasNoErrors();
         $export = $base.'/account/data-export';
         $input = ['current_password' => 'password', 'section' => 'business-inquiry-preferences'];
         $this->get($export)->assertOk()->assertSee('Business inquiry preferences (1)');

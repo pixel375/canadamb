@@ -67,6 +67,8 @@ class ExtendedMessagingTest extends TestCase
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Inquiry Road']);
         $base = 'https://canadamb.ca';
+        config(['network.business_inquiry_controls' => true]);
+        DB::table('business_inquiry_settings')->insert(['business_id' => $business->id, 'owner_id' => $owner->id, 'business_inquiries' => true, 'job_inquiries' => true, 'updated_at' => now()]);
         $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg');
         $this->get($base.'/businesses/'.$business->slug.'?browse=')->assertOk()
             ->assertSee('action="/businesses/'.$business->id.'/message?browse="', false);
@@ -103,6 +105,10 @@ class ExtendedMessagingTest extends TestCase
         $base = 'https://brandonmb.ca';
         $this->actingAs($member)->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Business question'])->assertNotFound();
         config(['network.extended_messaging' => true]);
+        $this->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Paused controls'])->assertNotFound();
+        config(['network.business_inquiry_controls' => true]);
+        $this->post($base.'/jobs/'.$job->id.'/message', ['body' => 'No consent'])->assertNotFound();
+        DB::table('business_inquiry_settings')->insert(['business_id' => $business->id, 'owner_id' => $owner->id, 'business_inquiries' => true, 'job_inquiries' => true, 'updated_at' => now()]);
         $this->actingAs($owner)->post($base.'/businesses/'.$business->id.'/message', [])->assertForbidden();
         $this->post($base.'/jobs/'.$job->id.'/message', [])->assertForbidden();
         $this->actingAs($member)->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Business question'])->assertRedirect();
