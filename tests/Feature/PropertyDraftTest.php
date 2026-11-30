@@ -109,6 +109,24 @@ class PropertyDraftTest extends TestCase
         $this->get("https://brandonmb.ca/real-estate/$draft->id")->assertNotFound();
     }
 
+    public function test_public_property_flag_fails_closed_without_approved_schema(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_saves' => true]);
+        $owner = User::factory()->create();
+        $draft = PropertyListing::create(['owner_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Schema missing private fixture', 'description' => 'A private property never approved for advertising.', 'transaction' => 'sale',
+            'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000]);
+        $draft->forceFill(['status' => 'published'])->save();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $base) {
+            $this->get($base.'/real-estate')->assertOk()->assertDontSee($draft->title);
+            $this->get($base.'/real-estate/'.$draft->id)->assertNotFound();
+            $this->get($base.'/real-estate/'.$draft->id.'/photo/1')->assertNotFound();
+            $this->get($base.'/sitemap.xml')->assertOk()->assertDontSee('/real-estate/'.$draft->id);
+        }
+        $this->actingAs($owner)->get('https://canadamb.ca/account/saved-properties')->assertNotFound();
+        $this->post('https://canadamb.ca/account/saved-properties/searches', ['name' => 'Unavailable'])->assertNotFound();
+    }
+
     public function test_same_second_withdrawal_and_resubmission_invalidates_old_review_version(): void
     {
         config(['network.property_drafts' => true]);

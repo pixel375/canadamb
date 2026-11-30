@@ -12,6 +12,7 @@ use App\Models\Conversation;
 use App\Models\JobPosting;
 use App\Models\Listing;
 use App\Models\Location;
+use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\ListingPhotos;
 use App\Support\Marketplace;
@@ -115,6 +116,16 @@ $ownedListing->media()->createMany(app(ListingPhotos::class)->store([
     UploadedFile::fake()->image('first.jpg', 200, 200),
     UploadedFile::fake()->image('second.jpg', 200, 200),
 ]));
+
+$property = PropertyListing::create([
+    'owner_id' => $member->id, 'location_id' => $brandon->id,
+    'title' => 'Browser QA private property gallery', 'description' => 'A disposable private property with two photos.',
+    'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000,
+]);
+$property->photos()->createMany(app(ListingPhotos::class)->store([
+    UploadedFile::fake()->image('property-first.jpg', 320, 200),
+    UploadedFile::fake()->image('property-second.jpg', 200, 320),
+], 'property-drafts', 'local'));
 
 foreach (['One', 'Two'] as $suffix) {
     Listing::create([

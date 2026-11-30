@@ -442,11 +442,42 @@ const fs = require('node:fs');
             check(response.ok(), 'Private property dashboard failed');
             check(await page.locator('.seller-status-tile').count() === 5, 'Private property statuses missing');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Property dashboard overflow at ' + width);
+            const draftCard = page.locator('.seller-listing-card').filter({ hasText: 'Browser QA private property gallery' });
+            await draftCard.getByRole('link', { name: 'Open draft', exact: true }).click();
+            const propertyId = new URL(page.url()).pathname.split('/').at(-1);
+            const gallery = page.locator('[data-listing-gallery]');
+            const firstPhoto = gallery.locator('[data-gallery-item]').first();
+            const secondPhoto = gallery.locator('[data-gallery-item]').nth(1);
+            check(await gallery.locator('[data-gallery-item]').count() === 2, 'Private property gallery is incomplete');
+            const dialog = gallery.locator('[data-gallery-dialog]');
+            const counter = dialog.locator('[data-gallery-counter]');
+            const preview = dialog.locator('[data-gallery-preview]');
+            const firstSrc = await firstPhoto.getAttribute('href');
+            const secondSrc = await secondPhoto.getAttribute('href');
+            check(firstSrc.endsWith('?size=full') && secondSrc.endsWith('?size=full'), 'Property gallery full-resolution fallback missing');
+            await firstPhoto.click();
+            await dialog.waitFor({ state: 'visible' });
+            check(await counter.textContent() === '1 of 2', 'Gallery initial counter incorrect');
+            await page.waitForFunction(() => { const img = document.querySelector('[data-gallery-preview]'); return img.complete && img.naturalWidth === 320; });
+            await page.keyboard.press('ArrowRight');
+            check(await counter.textContent() === '2 of 2', 'Gallery keyboard next failed');
+            await page.waitForFunction(() => { const img = document.querySelector('[data-gallery-preview]'); return img.complete && img.naturalWidth === 200; });
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Private gallery overflows at ' + width);
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({ state: 'hidden' });
+            check(await firstPhoto.evaluate(el => el === document.activeElement), 'Gallery did not restore focus');
+            const photoId = firstSrc.split('/').at(-1).split('?')[0];
+            const privateResponse = await page.request.get(host + firstSrc);
+            check(privateResponse.ok() && privateResponse.headers()['content-type'].includes('image/webp')
+                && privateResponse.headers()['cache-control'].includes('no-store'), 'Private full property photo response is invalid');
+            check((await page.request.get(host + '/real-estate/' + propertyId)).status() === 404, 'Private draft reachable on public detail route');
+            check((await page.request.get(host + '/real-estate/' + propertyId + '/photo/' + photoId + '?size=full')).status() === 404, 'Private draft photo reachable on public route');
+            await page.goto(host + '/account/properties');
             await page.getByRole('link', { name: 'Archived history' }).click();
             await page.getByRole('heading', { name: 'Archived property history' }).waitFor();
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Property archive overflow at ' + width);
         }
-        console.log('PASS: real estate discovery, private property workspace and upload limits at four widths');
+        console.log('PASS: real estate discovery, private property workspace, private gallery keyboard/focus/media gates and upload limits at four widths');
 
 
         await page.goto(host + '/account/settings');

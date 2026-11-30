@@ -205,6 +205,8 @@ class RealEstateBrowsingTest extends TestCase
         $search = DB::table('property_saved_items')->where('kind', 'search')->sole();
         $this->assertArrayNotHasKey('location', json_decode($search->filters, true));
         $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Brandon homes')->assertSee('Property type: Detached house')->assertDontSee('Remote property fixture');
+        $this->post('https://brandonmb.ca/account/data-export', ['current_password' => 'password', 'section' => 'property-saved-items'])
+            ->assertOk()->assertJsonCount(2, 'records');
         $this->get('https://canadamb.ca/account/saved-properties')->assertOk()->assertDontSee('Brandon homes')->assertDontSee('Saved property fixture');
         $this->actingAs($other)->delete($base.'/searches/'.$search->id)->assertNotFound();
         $this->get($base)->assertOk()->assertDontSee('Brandon homes');
