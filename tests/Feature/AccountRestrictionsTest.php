@@ -63,7 +63,7 @@ class AccountRestrictionsTest extends TestCase
         $this->post('https://canadamb.ca/reset-password', ['email' => $member->email, 'token' => $token, 'password' => 'Reset567', 'password_confirmation' => 'Reset567'])->assertSessionHasErrors('email');
         $this->assertTrue(Hash::check('password', $member->fresh()->password));
         $this->assertGuest();
-        config(['network.account_restrictions' => true]);
+        config(['network.account_restrictions' => true, 'network.owner_notifications' => true]);
         $version = AccountRestrictions::version(DB::table('account_restrictions')->where('user_id', $member->id)->first(), (int) $member->fresh()->session_version);
         $this->actingAs($admin)->post($url, array_replace($data, ['status' => 'active', 'reason' => 'review', 'version' => $version]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(2, $member->fresh()->session_version);
@@ -75,5 +75,12 @@ class AccountRestrictionsTest extends TestCase
         $this->post('https://canadamb.ca/account/logout')->assertRedirect();
         $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertAuthenticatedAs($member->fresh());
+        $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'account', 'decision' => 'restored']);
+        $this->assertDatabaseCount('owner_notifications', 1);
+        $alert = DB::table('owner_notifications')->sole();
+        $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertSee('Your account access was restored.');
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Your account access was restored.');
+        $this->post('https://canadamb.ca/account/notifications/updates/'.$alert->id.'/open')->assertStatus(303)->assertRedirect('/account/settings');
+        $this->actingAs($operator)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your account access was restored.');
     }
 }

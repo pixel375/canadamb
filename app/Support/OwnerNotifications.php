@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 final class OwnerNotifications
 {
     private const TARGETS = [
+        'account' => ['users', 'id', null, '/account/settings'],
         'listing' => ['listings', 'user_id', 'marketplace', '/account/listings'],
         'discussion' => ['community_threads', 'author_id', 'community', '/account/discussions'],
         'reply' => ['community_replies', 'author_id', 'community', '/account/replies'],
@@ -34,7 +35,8 @@ final class OwnerNotifications
         if (! $member || ! self::enabled()) {
             return;
         }
-        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded'], true)) {
+        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored'], true)
+            || ($kind === 'account') !== ($decision === 'restored') || ($kind === 'account' && $member !== $target)) {
             throw new \InvalidArgumentException('Unsupported owner notification.');
         }
         DB::table('owner_notifications')->insert([
@@ -50,7 +52,7 @@ final class OwnerNotifications
             ->where(function (Builder $query) use ($site, $modules) {
                 $query->whereRaw('1 = 0');
                 foreach (self::TARGETS as $kind => [$table, $owner, $module]) {
-                    if ($kind === 'property' ? ! config('network.property_drafts') : ! ($modules[$module] ?? false)) {
+                    if ($kind !== 'account' && ($kind === 'property' ? ! config('network.property_drafts') : ! ($modules[$module] ?? false))) {
                         continue;
                     }
                     $query->orWhere(function (Builder $type) use ($site, $kind, $table, $owner) {
@@ -80,7 +82,7 @@ final class OwnerNotifications
                                     $target->whereExists(fn (Builder $branch) => $branch->selectRaw('1')->from('business_locations')
                                         ->whereColumn('business_locations.business_id', $kind === 'business-profile' ? 'target.id' : 'target.business_id')->where('location_id', $site->location_id));
                                 }
-                            } elseif ($site->location_id !== null) {
+                            } elseif ($kind !== 'account' && $site->location_id !== null) {
                                 $locationTable = match ($kind) {
                                     'reply' => 'parent', 'job', 'business-update' => 'branch', default => 'target',
                                 };
@@ -146,6 +148,7 @@ final class OwnerNotifications
     public static function description(string $kind, string $decision): string
     {
         $subject = match ($kind) {
+            'account' => 'account access',
             'listing' => 'Marketplace listing',
             'discussion' => 'discussion',
             'reply' => 'comment',
@@ -158,6 +161,7 @@ final class OwnerNotifications
         };
 
         return match ($decision) {
+            'restored' => 'Your account access was restored.',
             'approved' => 'Your '.$subject.' was approved.',
             'rejected' => 'Your '.$subject.' was not approved.',
             'removed' => 'Your '.$subject.' was removed.',

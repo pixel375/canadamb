@@ -101,12 +101,12 @@
                         <article class="item-row">
                             <div>
                                 <h3>{{ \App\Support\OwnerNotifications::description($alert->kind, $alert->decision) }}</h3>
-                                <p>Reference #{{ $alert->target_id }} · {{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
+                                <p>@if($alert->kind !== 'account')Reference #{{ $alert->target_id }} · @endif{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
                                 @if($alert->read_at)
-                                    <a class="text-link" href="{{ $ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id) }}">View submission status</a>
+                                    <a class="text-link" href="{{ $ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</a>
                                 @else
                                     <form method="post" action="/account/notifications/updates/{{ $alert->id }}/open">@csrf
-                                        <button class="button button-outline" type="submit">View submission status</button>
+                                        <button class="button button-outline" type="submit">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</button>
                                     </form>
                                 @endif
                                 @if(in_array($alert->decision, ['rejected', 'removed', 'changes_requested', 'superseded'], true))<a class="text-link" href="/contact">Contact support about this decision</a>@endif

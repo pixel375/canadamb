@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\Identity;
+use App\Support\OwnerNotifications;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -45,6 +46,9 @@ class AccountRestrictionController extends Controller
             ]);
             Identity::revoke($target);
             Password::broker()->deleteToken($target);
+            if ($data['status'] === 'active') {
+                OwnerNotifications::record($target->id, 'account', $target->id, 'restored');
+            }
             Audit::record('user.access-changed', $actor->id, context: ['member' => $member, 'status' => $data['status'], 'reason' => $data['reason']]);
         }, attempts: 3);
 
