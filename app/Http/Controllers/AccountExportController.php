@@ -58,6 +58,9 @@ class AccountExportController extends Controller
         if (Schema::hasColumn('community_events', 'date_only')) {
             $sections['events'][2][] = 'date_only';
         }
+        if (isset($sections['marketplace-searches']) && Schema::hasColumns('marketplace_searches', ['alerts', 'checked_at'])) {
+            $sections['marketplace-searches'][2] = array_merge($sections['marketplace-searches'][2], ['alerts', 'checked_at']);
+        }
 
         return $sections;
     }

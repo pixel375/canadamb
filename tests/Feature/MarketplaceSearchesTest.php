@@ -27,6 +27,58 @@ class MarketplaceSearchesTest extends TestCase
         });
     }
 
+    public function test_optional_marketplace_alerts_are_private_scoped_and_keep_later_matches(): void
+    {
+        config(['network.marketplace_searches' => true]);
+        $member = User::factory()->create();
+        $seller = User::factory()->create();
+        $base = 'https://brandonmb.ca/account/marketplace-searches';
+        $location = Location::where('slug', 'brandon')->sole()->id;
+        $makeListing = function (User $owner, int $place, string $title, string $status = 'active') {
+            $listing = Listing::create(['user_id' => $owner->id, 'location_id' => $place, 'category' => 'furniture',
+                'title' => $title, 'description' => 'Furniture fixture', 'status' => $status, 'condition' => 'good', 'price_cents' => 2000]);
+            $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+
+            return $listing;
+        };
+        $makeListing($seller, $location, 'Oak old');
+        $this->actingAs($member)->post($base, ['name' => 'Oak search', 'q' => 'Oak'])->assertRedirect()->assertSessionHasNoErrors();
+        $search = MarketplaceSearch::sole();
+        $path = $base.'/'.$search->id;
+        $this->post($path.'/alerts', ['alerts' => 1, 'version' => $search->editVersion()])->assertNotFound();
+        config(['network.marketplace_search_alerts' => true]);
+        $this->get($base)->assertOk()->assertSee('Enable new-match alerts');
+        $this->travel(2)->seconds();
+        $this->post($path.'/alerts', ['alerts' => 1, 'version' => $search->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base)->assertOk()->assertViewHas('newCounts', fn ($counts) => $counts[$search->id] === 0);
+        $this->travel(2)->seconds();
+        $makeListing($seller, $location, 'Oak first new');
+        $makeListing($member, $location, 'Oak own');
+        $makeListing($seller, $location, 'Oak pending', 'pending');
+        $makeListing($seller, Location::where('slug', 'elkhorn')->sole()->id, 'Oak remote');
+        $this->travel(2)->seconds();
+        $page = $this->get($base)->assertOk()->assertViewHas('newCounts', fn ($counts) => $counts[$search->id] === 1);
+        $cutoff = $page->viewData('cutoff');
+        $version = $search->fresh()->editVersion();
+        $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertViewHas('marketplaceMatches', 1);
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertViewHas('marketplaceMatches', 0);
+        $this->post('https://canadamb.ca/account/marketplace-searches/'.$search->id.'/checked', ['version' => $version, 'cutoff' => $cutoff])->assertNotFound();
+        $this->actingAs($seller)->post($path.'/checked', ['version' => $version, 'cutoff' => $cutoff])->assertNotFound();
+        $makeListing($seller, $location, 'Oak same second');
+        $this->travel(2)->seconds();
+        $makeListing($seller, $location, 'Oak later');
+        $this->actingAs($member)->post($path.'/checked', ['version' => $version, 'cutoff' => $cutoff])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base)->assertOk()->assertViewHas('newCounts', fn ($counts) => $counts[$search->id] === 2);
+        $this->post($path.'/alerts', ['alerts' => 0, 'version' => $version])->assertSessionHasErrors('version');
+        $this->post('https://canadamb.ca/account/data-export', ['current_password' => 'password', 'section' => 'marketplace-searches'])
+            ->assertOk()->assertJsonCount(1, 'records')->assertJsonPath('records.0.id', $search->id)
+            ->assertJsonStructure(['records' => [['alerts', 'checked_at']]]);
+        $this->post($path.'/alerts', ['alerts' => 0, 'version' => $search->fresh()->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base)->assertOk()->assertViewHas('newCounts', fn ($counts) => $counts[$search->id] === 0);
+        $this->assertFalse($search->fresh()->alerts);
+        $this->assertNull($search->fresh()->checked_at);
+    }
+
     public function test_saved_marketplace_filters_are_private_and_match_public_scope(): void
     {
         $member = User::factory()->create();
