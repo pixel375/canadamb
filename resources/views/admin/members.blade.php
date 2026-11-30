@@ -51,7 +51,7 @@
                             <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::version($restriction, (int) $member->session_version) }}">
                             <label>Access<select name="status"><option value="active" @selected(($restriction->status ?? 'active') === 'active')>Active</option><option value="suspended" @selected(($restriction->status ?? '') === 'suspended')>Suspended</option><option value="banned" @selected(($restriction->status ?? '') === 'banned')>Banned</option></select></label>
                             <label>Reason<select name="reason">@foreach(['spam' => 'Spam', 'abuse' => 'Abuse', 'fraud' => 'Fraud', 'security' => 'Security', 'review' => 'Review'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
-                            <p class="field-note">Suspension and bans block sign-in on all communities. Existing public posts remain until separately moderated.</p>
+                            <p class="field-note">Suspension and bans block sign-in on all communities and revoke any local moderation assignment. Restoring access does not restore that assignment. Existing public posts remain until separately moderated.</p>
                             <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'member-access-password-'.$member->id"/>
                             <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm account access change</label>
                             <button class="button button-outline">Save access</button>
