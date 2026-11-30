@@ -78,9 +78,15 @@ class AccountRestrictionsTest extends TestCase
         $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'account', 'decision' => 'restored']);
         $this->assertDatabaseCount('owner_notifications', 1);
         $alert = DB::table('owner_notifications')->sole();
-        $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertSee('Your account access was restored.');
-        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Your account access was restored.');
+        foreach (['brandonmb.ca', 'canadamb.ca'] as $host) {
+            // Model a valid host-bound session; switching hosts requires SSO in production.
+            $this->actingAs($member->fresh())->withSession(['session_version' => 2, 'session_host' => $host])
+                ->get('https://'.$host.'/account/notifications')->assertOk()->assertSee('Your account access was restored.');
+        }
         $this->post('https://canadamb.ca/account/notifications/updates/'.$alert->id.'/open')->assertStatus(303)->assertRedirect('/account/settings');
-        $this->actingAs($operator)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your account access was restored.');
+        $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
+        $this->actingAs($operator)->withSession(['session_version' => 0, 'session_host' => 'canadamb.ca'])
+            ->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your account access was restored.');
+        $this->post('https://canadamb.ca/account/notifications/updates/'.$alert->id.'/open')->assertNotFound();
     }
 }
