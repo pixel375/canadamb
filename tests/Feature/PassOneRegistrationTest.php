@@ -17,7 +17,8 @@ class PassOneRegistrationTest extends TestCase
 
     public function test_prelaunch_registration_uses_published_settings_and_manual_verification(): void
     {
-        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10']]);
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'],
+            'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $admin = User::factory()->create(['role' => 'super_admin']);
         $this->actingAs($admin)->post('https://canadamb.ca/admin/settings', ['prelaunch_test_registration_enabled' => 1])->assertRedirect();
