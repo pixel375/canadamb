@@ -65,7 +65,7 @@ class MessagesController extends Controller
                 }
             })
             ->orderBy('updated_at', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')
-            ->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(10)->appends($filters);
+            ->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(10)->appends($filters + LocationScope::detailParams());
 
         $unreadThreads = $this->activeInbox($id)->whereHas('messages', $unread);
         $readCutoff = Message::whereIn('conversation_id', $unreadThreads->select('id'))->where('sender_id', '!=', $id)->max('id');
@@ -108,7 +108,7 @@ class MessagesController extends Controller
                 }
             });
 
-        return redirect('/account/messages?'.http_build_query(['view' => 'unread'] + array_filter($filters, fn ($value) => $value !== null && $value !== '')))->with('status', 'Messages received before the inbox was opened have been marked read. Newer messages remain unread.');
+        return redirect(LocationScope::detailUrl('/account/messages', ['view' => 'unread'] + array_filter($filters, fn ($value) => $value !== null && $value !== '')))->with('status', 'Messages received before the inbox was opened have been marked read. Newer messages remain unread.');
     }
 
     public function preferences(Request $request)
@@ -137,7 +137,7 @@ class MessagesController extends Controller
         $key = DirectMessaging::key($sender->id, $member, $kind);
         $existing = Conversation::forMember($sender->id)->where('inquiry_key', $key)->first();
         if ($existing) {
-            return redirect('/account/messages/'.$existing->id);
+            return redirect(LocationScope::detailUrl('/account/messages/'.$existing->id));
         }
         abort_unless(DirectMessaging::allows($sender, $recipient, $kind) && ! $this->isBlocked($sender->id, $member), 404);
 
@@ -285,9 +285,8 @@ class MessagesController extends Controller
 
         unset($filters['view']);
         $params = ($archive ? ['view' => 'archived'] : []) + array_filter($filters, fn ($value) => $value !== null && $value !== '');
-        $query = http_build_query($params);
 
-        return redirect('/account/messages'.($query !== '' ? '?'.$query : ''))->with('status', count($data['conversations']).($archive ? ' conversations archived and marked read.' : ' conversations restored.'));
+        return redirect(LocationScope::detailUrl('/account/messages', $params))->with('status', count($data['conversations']).($archive ? ' conversations archived and marked read.' : ' conversations restored.'));
     }
 
     public function archive(Request $request, int $conversation)
@@ -320,7 +319,7 @@ class MessagesController extends Controller
             DB::table('conversations')->where('id', $conversation)->update($changes);
         }, attempts: 3);
 
-        return redirect('/account/messages'.($archive ? '?view=archived' : ''))->with('status', $archive ? 'Conversation archived and marked read.' : 'Conversation restored.');
+        return redirect(LocationScope::detailUrl('/account/messages', $archive ? ['view' => 'archived'] : []))->with('status', $archive ? 'Conversation archived and marked read.' : 'Conversation restored.');
     }
 
     public function show(Request $request, int $conversation)

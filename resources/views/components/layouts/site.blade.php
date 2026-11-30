@@ -128,7 +128,7 @@
                     </select>
                 </label>
                 @auth
-                    <a class="sign-in header-inbox" href="/account/messages" title="Messages" @if(request()->is('account/messages*')) aria-current="page" @endif><x-icon name="messages" size="18"/> <span class="header-action-label">Messages</span><x-nav-count :count="$navCounts['messages']" label="messages"/></a>
+                    <a class="sign-in header-inbox" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" title="Messages" @if(request()->is('account/messages*')) aria-current="page" @endif><x-icon name="messages" size="18"/> <span class="header-action-label">Messages</span><x-nav-count :count="$navCounts['messages']" label="messages"/></a>
                     <a class="sign-in header-inbox" href="/account/notifications" title="Notifications" @if(request()->is('account/notifications*', 'account/community-notifications*')) aria-current="page" @endif><x-icon name="bell" size="18"/> <span class="header-action-label">Notifications</span><x-nav-count :count="$navCounts['notifications']" label="notifications"/></a>
                     <details class="header-account-menu">
                         <summary aria-label="Account menu">
@@ -227,7 +227,7 @@
     <nav class="site-drawer-nav" aria-label="All site sections">
         <a href="/communities"><x-icon name="pin" size="20"/> {{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</a>
         <a href="{{ $browseLink('/') }}" aria-current="{{ request()->is('/') ? 'page' : 'false' }}"><x-icon name="home" size="20"/> Home</a>
-        <a href="/account/messages" aria-current="{{ request()->is('account/messages*') ? 'page' : 'false' }}"><x-icon name="messages" size="20"/> Messages <x-nav-count :count="$navCounts['messages']" label="messages"/></a>
+        <a href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" aria-current="{{ request()->is('account/messages*') ? 'page' : 'false' }}"><x-icon name="messages" size="20"/> Messages <x-nav-count :count="$navCounts['messages']" label="messages"/></a>
         <a href="/account/notifications" aria-current="{{ request()->is('account/notifications*', 'account/community-notifications*') ? 'page' : 'false' }}"><x-icon name="bell" size="20"/> Notifications <x-nav-count :count="$navCounts['notifications']" label="notifications"/></a>
         @if($networkSettings['modules']['news'] ?? false)<a href="{{ $browseLink('/news') }}"><x-icon name="news" size="20"/> News</a>@endif
         @if($marketEnabled)
@@ -283,7 +283,7 @@
 <nav class="mobile-tab-bar" aria-label="Quick navigation">
     <a href="{{ $browseLink('/') }}" @if(request()->is('/')) aria-current="page" @endif><x-icon name="home" size="22"/><span>Home</span></a>
     @if($marketEnabled)<a href="{{ $browseLink('/marketplace') }}" @if(request()->is('marketplace*', 'real-estate*')) aria-current="page" @endif><x-icon name="marketplace" size="22"/><span>Marketplace</span></a>@else<a href="/account/profile" @if(request()->is('account/profile')) aria-current="page" @endif><x-icon name="person" size="22"/><span>Account</span></a>@endif
-    <a href="/account/messages" @if(request()->is('account/messages*')) aria-current="page" @endif><x-icon name="messages" size="22"/><span>Messages</span><x-nav-count :count="$navCounts['messages']" label="messages"/></a>
+    <a href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" @if(request()->is('account/messages*')) aria-current="page" @endif><x-icon name="messages" size="22"/><span>Messages</span><x-nav-count :count="$navCounts['messages']" label="messages"/></a>
     <a href="/account/notifications" @if(request()->is('account/notifications*', 'account/community-notifications*')) aria-current="page" @endif><x-icon name="bell" size="22"/><span>Notifications</span><x-nav-count :count="$navCounts['notifications']" label="notifications"/></a>
 </nav>
 @endunless

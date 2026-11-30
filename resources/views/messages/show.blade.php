@@ -3,7 +3,7 @@
     <div class="container message-workspace chat-workspace">
         <div class="panel chat-panel" @if($latestPage) data-chat-sync="/account/messages/{{ $thread->id }}/sync" data-chat-cursor="{{ $messages->first()?->id ?? 0 }}" data-chat-token="{{ csrf_token() }}" data-chat-reportable="{{ $messageReports ? '1' : '0' }}" data-chat-conversation="{{ $thread->id }}" @endif>
             <header class="chat-heading">
-                <a class="chat-back" href="/account/messages" aria-label="Back to messages"><x-icon name="arrow-left" size="23"/></a>
+                <a class="chat-back" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" aria-label="Back to messages"><x-icon name="arrow-left" size="23"/></a>
                 <a class="chat-member" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$thread->other(auth()->id())) }}">
                     <span class="message-avatar" aria-hidden="true"><x-icon name="person" size="24"/></span>
                     <span class="chat-heading-copy"><strong>{{ $thread->buyer_id === auth()->id() ? $thread->seller->name : $thread->buyer->name }}</strong><small @if($thread->currentOfficialInitiator()) class="official-message-label" @endif>{{ $thread->direct_kind ? $thread->kindLabel() : $thread->title() }}</small></span>
@@ -12,7 +12,7 @@
                     <summary aria-label="Conversation options"><x-icon name="more-vertical" size="22"/></summary>
                     <div class="chat-actions-menu">
                     @if(\App\Support\MessagingExtensions::enabled() && $latestPage)
-                        <form method="post" action="/account/messages/{{ $thread->id }}/archive" data-chat-archive data-archived="{{ $thread->{$thread->archiveMarker(auth()->id())} ? '1' : '0' }}">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/archive') }}" data-chat-archive data-archived="{{ $thread->{$thread->archiveMarker(auth()->id())} ? '1' : '0' }}">@csrf
                             <input type="hidden" name="version" value="{{ $thread->archiveVersion(auth()->id(), (int) ($messages->first()?->id ?? 0)) }}">
                             @if($thread->{$thread->archiveMarker(auth()->id())})@method('DELETE')@endif
                             <button class="button button-outline">{{ $thread->{$thread->archiveMarker(auth()->id())} ? 'Restore conversation' : 'Archive and mark read' }}</button>

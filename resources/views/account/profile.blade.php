@@ -7,8 +7,8 @@
             </div></div>
             @if(!$isOwn && auth()->user()?->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
             <div class="inline-actions mb-3">
-                @if(\App\Support\DirectMessaging::allows(auth()->user(), $member, 'member'))<a class="button button-primary" href="/account/messages/member/{{ $member->id }}/member">Message member</a>@endif
-                @if(\App\Support\DirectMessaging::allows(auth()->user(), $member, 'official'))<a class="button button-outline" href="/account/messages/member/{{ $member->id }}/official">Start official conversation</a>@endif
+                @if(\App\Support\DirectMessaging::allows(auth()->user(), $member, 'member'))<a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/member/'.$member->id.'/member') }}">Message member</a>@endif
+                @if(\App\Support\DirectMessaging::allows(auth()->user(), $member, 'official'))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/member/'.$member->id.'/official') }}">Start official conversation</a>@endif
             </div>
         @endif
         @if($isOwn)<a class="button button-outline" href="/account/settings">Edit my profile</a>@else<x-content-report-link type="profile" :target="$member->id"/>@endif

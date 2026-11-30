@@ -52,7 +52,7 @@ final class LocationScope
 
     private static function detailRequest(): bool
     {
-        return (bool) preg_match('~^(?:marketplace|real-estate|businesses|jobs|community|events|news)/[^/]+(?:/(?:follow|save|report|message|replies(?:/[1-9][0-9]*)?))?$|^account/replies/[1-9][0-9]*(?:/edit)?$|^businesses/[^/]+/(?:claim|dispute)$|^users/[1-9][0-9]*$|^account/profile$|^account/messages/[1-9][0-9]*(?:/(?:block|archive))?$~D', request()->path());
+        return (bool) preg_match('~^(?:marketplace|real-estate|businesses|jobs|community|events|news)/[^/]+(?:/(?:follow|save|report|message|replies(?:/[1-9][0-9]*)?))?$|^account/replies/[1-9][0-9]*(?:/edit)?$|^businesses/[^/]+/(?:claim|dispute)$|^users/[1-9][0-9]*$|^account/profile$|^account/messages(?:/(?:[1-9][0-9]*(?:/(?:block|archive))?|member/[1-9][0-9]*/(?:member|official)|read-all|archive-selected))?$~D', request()->path());
     }
 
     public static function explicitAll(Site $site): bool

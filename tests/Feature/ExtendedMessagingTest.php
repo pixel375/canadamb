@@ -47,6 +47,12 @@ class ExtendedMessagingTest extends TestCase
             ->assertSee('href="/businesses/'.$business->slug.'?browse="', false)
             ->assertSee('href="/marketplace?location="', false);
         $this->post($base.$path.'?browse=', ['body' => 'Scope reply'])->assertRedirect($path.'?browse=');
+        $this->get($base.$path.'?browse=')->assertSee('href="/account/messages?browse="', false);
+        $this->get($base.'/account/messages?browse=&q=Scope')->assertOk()
+            ->assertSee('href="'.$path.'?browse="', false)->assertSee('name="browse" value=""', false)
+            ->assertSee('href="/jobs?location="', false);
+        $version = $thread->fresh()->archiveVersion($member->id, (int) $thread->messages()->max('id'));
+        $this->post($base.$path.'/archive?browse=', ['version' => $version])->assertRedirect('/account/messages?view=archived&browse=');
         $this->get($base.'/community')->assertRedirect('/community?location=winnipeg');
         $this->get('https://brandonmb.ca'.$path.'?browse=winnipeg')->assertOk()
             ->assertSee('href="/businesses/'.$business->slug.'"', false)
