@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Support\Audit;
+use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
 use Illuminate\Http\Request;
@@ -95,6 +96,7 @@ class BusinessDisputeController extends Controller
     {
         abort_unless(BusinessDisputes::enabled(), 404);
         DB::transaction(function () use ($request, $dispute) {
+            BusinessActors::reviewer($request->user()->id);
             $initial = DB::table('business_disputes')->where('id', $dispute)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($initial->business_id);
             $row = DB::table('business_disputes')->where('id', $dispute)->lockForUpdate()->firstOrFail();

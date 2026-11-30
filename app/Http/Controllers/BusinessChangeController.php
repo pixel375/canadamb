@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\LocationScope;
@@ -160,6 +161,7 @@ class BusinessChangeController extends Controller
         $data = $request->validate(['decision' => 'required|in:approved,rejected', 'note' => 'required|string|min:10|max:1000']);
         try {
             DB::transaction(function () use ($request, $change, $data) {
+                BusinessActors::reviewer($request->user()->id);
                 $initial = DB::table('business_change_requests')->where('id', $change)->firstOrFail();
                 $business = Business::lockForUpdate()->findOrFail($initial->business_id);
                 $row = DB::table('business_change_requests')->where('id', $change)->lockForUpdate()->firstOrFail();

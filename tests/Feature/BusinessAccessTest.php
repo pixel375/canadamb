@@ -25,6 +25,27 @@ class BusinessAccessTest extends TestCase
         });
     }
 
+    public function test_transfer_waits_for_open_dispute_and_current_verified_owner(): void
+    {
+        config(['network.business_access_requests' => true]);
+        $owner = User::factory()->create();
+        $recipient = User::factory()->create();
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $business = Business::create(['slug' => 'disputed-transfer', 'name' => 'Disputed Transfer', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $this->actingAs($owner)->post('https://canadamb.ca/account/businesses/'.$business->id.'/access-requests', ['email' => $recipient->email, 'kind' => 'transfer', 'current_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $transfer = DB::table('business_access_requests')->value('id');
+        $this->actingAs($recipient)->post('https://canadamb.ca/account/business-access/'.$transfer.'/respond', ['action' => 'accept', 'current_password' => 'password'])->assertRedirect();
+        $owner->forceFill(['email_verified_at' => null])->save();
+        $path = 'https://canadamb.ca/admin/business-transfers/'.$transfer;
+        $decision = ['decision' => 'approve', 'note' => 'Independent verification completed.', 'current_password' => 'password'];
+        $this->actingAs($reviewer)->post($path, $decision)->assertConflict();
+        $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        $owner->forceFill(['email_verified_at' => now()])->save();
+        $this->post($path, $decision)->assertRedirect();
+        $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $recipient->id, 'role' => 'owner']);
+    }
+
     public function test_expired_and_cancelled_requests_do_not_grant_access(): void
     {
         config(['network.business_access_requests' => true]);

@@ -6,11 +6,13 @@ use App\Models\Business;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\BusinessAccess;
+use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class BusinessAccessController extends Controller
@@ -35,7 +37,7 @@ class BusinessAccessController extends Controller
         };
         $items = $items->latest('business_access_requests.id')->paginate(20)->appends($filters);
 
-        return view('business.access', compact('items', 'filters'));
+        return response()->view('business.access', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, int $business)
@@ -48,7 +50,7 @@ class BusinessAccessController extends Controller
             $data = $request->validate(['email' => 'required|email|max:254', 'kind' => 'required|in:manager,editor,transfer', 'current_password' => 'required|string|max:72']);
             $this->confirmPassword($request, $data['current_password']);
             $recipient = User::where('email', $data['email'])->whereNotNull('email_verified_at')->first();
-            $eligible = $recipient && $recipient->id !== $id && ($data['kind'] === 'transfer'
+            $eligible = $recipient && $recipient->id !== $id && BusinessActors::eligible($recipient->id) && BusinessActors::eligible($id) && ($data['kind'] === 'transfer'
                 ? $item->members()->wherePivot('role', 'owner')->count() === 1
                 : ! $item->members()->whereKey($recipient->id)->exists() && $item->members()->count() < 20);
             $duplicate = DB::table('business_access_requests')
@@ -135,7 +137,7 @@ class BusinessAccessController extends Controller
             })
             ->latest('business_access_requests.id')->paginate(20);
 
-        return view('admin.business-transfers', compact('items'));
+        return response()->view('admin.business-transfers', compact('items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $access)
@@ -144,6 +146,7 @@ class BusinessAccessController extends Controller
         DB::transaction(function () use ($request, $access) {
             [$business, $row] = $this->lockRequest($access);
             $id = $request->user()->id;
+            BusinessActors::reviewer($id);
             abort_if(in_array($id, [(int) $row->requester_id, (int) $row->recipient_id], true) || $business->members()->whereKey($id)->exists(), 403);
             abort_unless($row->kind === 'transfer' && $row->status === 'accepted' && $row->expires_at > now()->toDateTimeString(), 409);
             $data = $request->validate(['decision' => 'required|in:approve,reject', 'note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72']);
@@ -191,7 +194,10 @@ class BusinessAccessController extends Controller
     {
         abort_unless($business->status === 'active' && $row->requester_id && $row->recipient_id
             && $this->owner($business, (int) $row->requester_id)
-            && User::whereKey($row->recipient_id)->whereNotNull('email_verified_at')->exists(), 409);
+            && BusinessActors::eligible((int) $row->requester_id) && BusinessActors::eligible((int) $row->recipient_id), 409);
+        if ($row->kind === 'transfer' && Schema::hasTable('business_disputes')) {
+            abort_if(DB::table('business_disputes')->where('business_id', $business->id)->whereIn('status', ['pending', 'escalated'])->exists(), 409, 'Resolve the outstanding ownership dispute before transferring ownership.');
+        }
     }
 
     private function confirmPassword(Request $request, string $password): void

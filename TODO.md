@@ -102,10 +102,10 @@ Owner feedback set 1: 2026-11-26. This file supersedes conflicting earlier roadm
   - [x] G03a — Core discovery and saved-item source. **Completion:** proposed 000029 scoped bookmarks/searches, unavailable/paused removal, filter summaries, related approved properties and gallery; 92d06295 full backend and Chromium green. Added dedicated four-width actual private-gallery and missing-schema/export regressions in b0dee72f; exact final CI pending. Physical acceptance, activation and optional map remain open.
 
 ## H — Business and jobs (P1)
-- [ ] H01 Legitimately reusable business datasets, populate Brandon/province, improve dedupe/category/multi-branch mapping.
-- [ ] H02 Activate invitations, consensual transfers, disputes, moderated branch/address/contact changes; ownership evidence, independent adjudication, contact verification.
+- [ ] H01 Legitimately reusable business datasets, populate Brandon/province, improve dedupe/category/multi-branch mapping. **Pass:** rollback-only import preview, pending profiles, explicit same-source branch groups and strict conflict detection; existing format retained. Real source curation/import remains manual-last.
+- [ ] H02 Activate invitations, consensual transfers, disputes, moderated branch/address/contact changes; ownership evidence, independent adjudication, contact verification. **Pass:** fresh verified/unrestricted transfer participants and reviewer authorization, outstanding-dispute hold even while dispute intake paused, private transfer cache/referrer policy; existing gates retained. Exact CI pending.
 - [ ] H03 Business dashboard/profile polish, logos/cover/gallery, hours/service area where appropriate, direct inquiries/reporting.
-- [ ] H04 Activate saved job searches and new-match alerts, direct employer inquiries, expiry scheduler, employer dashboard and discovery/anti-fraud/reporting; populate legitimate jobs, test end-to-end.
+- [ ] H04 Activate saved job searches and new-match alerts, direct employer inquiries, expiry scheduler, employer dashboard and discovery/anti-fraud/reporting; populate legitimate jobs, test end-to-end. **Pass:** fresh reviewer authorization for single/batch job moderation. Further discovery work follows.
 - H05 — Deferred (P2): native applications/resumes/applicant tracking and proactive delivery; not core launch scope.
 
 ## I — News and content (P1)
@@ -852,3 +852,5 @@ Keep this queue updated; do not interrupt independent implementation for these a
 - Section G final targeted QA coverage: added a disposable two-photo private property browser fixture (only guarded local SQLite QA), four-width gallery actual images, arrow-key navigation, Escape/focus restoration, no-store private response and blocked public detail/media routes; missing proposed schema fails closed even if public/save flags and status are manually set; saved-property data export regression. Source-only tests/docs; no production fixtures, schema or flag changes. Final exact CI pending.
 
 - G wrap-up checkpoint: exact 92d06295 both database suites, formatting, build, audit, release rehearsal and Chromium green. Confirmed previous live 3650b3a6 and two retained release/backup sets. Checked independently completed core G01a/G02a/G03a; parent legal/activation and actual-device acceptance remain open. b0dee72f adds test-only coverage/docs; backend 46407570077 SQLite step passed at checkpoint, MariaDB and Chromium 46407570338 not yet complete. Next session: verify latest exact CI/deployment and then move to H01–H04. No production migration/flag activation or new Section H changes.
+
+- H implementation checkpoint: no live schema, flags or data imports; pending exact CI. G final 244a5cac CI/deploy still being reconciled. H05 deferred.

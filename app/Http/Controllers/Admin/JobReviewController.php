@@ -7,6 +7,7 @@ use App\Models\Business;
 use App\Models\JobPosting;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BusinessActors;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
@@ -46,6 +47,7 @@ class JobReviewController extends Controller
         $filters = $this->returnFilters($request);
         $reviewer = $request->user()->id;
         DB::transaction(function () use ($data, $board, $reviewer) {
+            BusinessActors::reviewer($reviewer);
             $initial = JobPosting::with('branch')->whereIn('id', $data['jobs'])->get();
             abort_unless($initial->count() === count($data['jobs']), 404);
             $businessIds = $initial->map(fn ($job) => $job->branch->business_id)->unique()->sort()->values();
@@ -84,6 +86,7 @@ class JobReviewController extends Controller
     public function update(Request $request, int $job, JobBoard $board)
     {
         $filters = DB::transaction(function () use ($request, $job, $board) {
+            BusinessActors::reviewer($request->user()->id);
             $initial = JobPosting::with('branch')->findOrFail($job);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = JobPosting::with('branch.business')->lockForUpdate()->findOrFail($job);

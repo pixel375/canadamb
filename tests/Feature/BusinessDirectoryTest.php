@@ -234,6 +234,31 @@ class BusinessDirectoryTest extends TestCase
         $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Historical record')->assertDontSee('action="/admin/business-review/'.$business->id.'"', false);
     }
 
+    public function test_import_preview_and_explicit_branch_grouping_do_not_merge_unrelated_profiles(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-group-');
+        $options = ['file' => $file, '--source' => 'QA grouped source', '--license' => 'Test fixture', '--url' => 'https://example.test', '--pending' => true];
+        try {
+            file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-2,Example Repair,services,elkhorn,456 Test Road,https://example.test,g-1\nb-3,Example Repair,services,brandon,999 Other Road,https://example.test,g-2\n");
+            $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertSuccessful();
+            $this->assertDatabaseCount('businesses', 0);
+            $this->assertDatabaseCount('business_sources', 0);
+            $this->assertDatabaseCount('business_import_runs', 0);
+            $this->artisan('businesses:import', $options)->assertSuccessful();
+            $this->artisan('businesses:import', $options)->assertSuccessful();
+            $this->assertDatabaseCount('businesses', 2);
+            $this->assertDatabaseCount('business_locations', 3);
+            $this->assertSame(1, Business::has('locations', '=', 2)->count());
+            $this->get('https://canadamb.ca/businesses')->assertOk()->assertDontSee('Example Repair');
+            $business = Business::has('locations', '=', 2)->sole();
+            $business->members()->attach(User::factory()->create()->id, ['role' => 'owner']);
+            $this->artisan('businesses:import', $options)->assertFailed();
+            $this->assertDatabaseCount('business_locations', 3);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_import_is_idempotent_and_directory_respects_physical_branch_location(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-business-');

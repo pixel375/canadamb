@@ -8,6 +8,7 @@ use App\Models\BusinessUpdate;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
 use App\Support\KeywordSearch;
@@ -84,6 +85,7 @@ class BusinessReviewController extends Controller
     public function profile(Request $request, int $business)
     {
         $filters = DB::transaction(function () use ($business, $request) {
+            BusinessActors::reviewer($request->user()->id);
             $item = Business::lockForUpdate()->findOrFail($business);
             abort_if($item->members()->whereKey($request->user()->id)->exists(), 403);
             abort_unless($item->status === 'pending', 409);
@@ -111,6 +113,7 @@ class BusinessReviewController extends Controller
     public function claim(Request $request, int $claim)
     {
         $filters = DB::transaction(function () use ($claim, $request) {
+            BusinessActors::reviewer($request->user()->id);
             $row = DB::table('business_claims')->where('id', $claim)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($row->business_id);
             $row = DB::table('business_claims')->where('id', $claim)->lockForUpdate()->firstOrFail();
@@ -156,6 +159,7 @@ class BusinessReviewController extends Controller
     public function update(Request $request, int $update)
     {
         $filters = DB::transaction(function () use ($update, $request) {
+            BusinessActors::reviewer($request->user()->id);
             $initial = BusinessUpdate::with('branch')->findOrFail($update);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = BusinessUpdate::with('branch')->lockForUpdate()->findOrFail($update);

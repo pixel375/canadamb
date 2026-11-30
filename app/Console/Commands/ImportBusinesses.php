@@ -15,7 +15,7 @@ use Throwable;
 
 class ImportBusinesses extends Command
 {
-    protected $signature = 'businesses:import {file} {--source=} {--license=} {--url=}';
+    protected $signature = 'businesses:import {file} {--source=} {--license=} {--url=} {--dry-run : Validate and simulate without retaining any changes} {--pending : Stage new profiles for independent review}';
 
     protected $description = 'Import pre-reviewed licensed business branches from a private UTF-8 CSV';
 
@@ -31,6 +31,23 @@ class ImportBusinesses extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('dry-run')) {
+            DB::beginTransaction();
+            try {
+                $result = $this->import($path, $meta);
+                $this->info('Dry run: no records retained.');
+
+                return $result;
+            } finally {
+                DB::rollBack();
+            }
+        }
+
+        return $this->import($path, $meta);
+    }
+
+    private function import(string $path, array $meta): int
+    {
         $source = DB::transaction(function () use ($meta) {
             DB::table('business_sources')->insertOrIgnore($meta + ['created_at' => now(), 'updated_at' => now()]);
             $source = DB::table('business_sources')->where('name', $meta['name'])->lockForUpdate()->firstOrFail();
@@ -46,12 +63,16 @@ class ImportBusinesses extends Command
         try {
             $header = fgetcsv($stream, separator: ',', enclosure: '"', escape: '');
             $columns = ['external_key', 'name', 'category', 'location', 'address', 'website'];
+            if ($header === [...$columns, 'business_key']) {
+                $columns[] = 'business_key';
+            }
             if ($header !== $columns) {
                 throw new RuntimeException('CSV header does not match the import format.');
             }
             [$created, $skipped] = DB::transaction(function () use ($stream, $source, $columns, &$line) {
                 DB::table('business_sources')->where('id', $source->id)->lockForUpdate()->first();
                 $created = $skipped = 0;
+                $groups = [];
                 while (($record = fgetcsv($stream, separator: ',', enclosure: '"', escape: '')) !== false) {
                     $line++;
                     if ($record === [null]) {
@@ -64,19 +85,43 @@ class ImportBusinesses extends Command
                         'external_key' => 'required|string|max:100', 'name' => 'required|string|max:140',
                         'category' => ['required', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
                         'location' => 'required|string|max:100', 'address' => 'required|string|max:255', 'website' => 'nullable|url:http,https|max:255',
+                        'business_key' => 'nullable|string|max:100',
                     ])->validate();
                     $location = Location::selectable()->where('slug', $row['location'])->firstOrFail();
                     $distinct = BusinessDirectory::addressKey($row['name'], $row['address']);
-                    if (BusinessLocation::where(['source_id' => $source->id, 'external_key' => $row['external_key']])->exists()
-                        || BusinessLocation::where(['location_id' => $location->id, 'address_key' => $distinct])->exists()) {
+                    $key = ($row['business_key'] ?? '') !== '' ? $row['business_key'] : null;
+                    $existing = BusinessLocation::where(['source_id' => $source->id, 'external_key' => $row['external_key']])->first();
+                    $collision = BusinessLocation::where(['location_id' => $location->id, 'address_key' => $distinct])->first();
+                    if ($existing || $collision) {
+                        if ($key !== null) {
+                            // Explicit groups may only anchor to the same source's exact
+                            // existing branch. Never merge claimed or unrelated profiles.
+                            if (! $existing || (int) $existing->location_id !== (int) $location->id || $existing->address_key !== $distinct) {
+                                throw new RuntimeException('Grouped branch conflicts with an existing record.');
+                            }
+                            $business = Business::lockForUpdate()->findOrFail($existing->business_id);
+                            $this->checkGroup($business, $row, (int) $source->id);
+                            if (isset($groups[$key]) && $groups[$key] !== $business->id) {
+                                throw new RuntimeException('Grouped branches refer to different existing businesses.');
+                            }
+                            $groups[$key] = $business->id;
+                        }
                         $skipped++;
 
                         continue;
                     }
-                    $business = Business::create([
-                        'slug' => BusinessDirectory::slug($row['name']), 'name' => $row['name'], 'category' => $row['category'],
-                        'website' => $row['website'] ?: null, 'status' => 'active',
-                    ]);
+                    if ($key !== null && isset($groups[$key])) {
+                        $business = Business::lockForUpdate()->findOrFail($groups[$key]);
+                        $this->checkGroup($business, $row, (int) $source->id);
+                    } else {
+                        $business = Business::create([
+                            'slug' => BusinessDirectory::slug($row['name']), 'name' => $row['name'], 'category' => $row['category'],
+                            'website' => $row['website'] ?: null, 'status' => $this->option('pending') ? 'pending' : 'active',
+                        ]);
+                        if ($key !== null) {
+                            $groups[$key] = $business->id;
+                        }
+                    }
                     $business->locations()->create([
                         'location_id' => $location->id, 'address' => $row['address'], 'address_key' => $distinct,
                         'external_key' => $row['external_key'], 'source_id' => $source->id,
@@ -104,5 +149,17 @@ class ImportBusinesses extends Command
         $this->info("Created $created branches. Skipped $skipped duplicates.");
 
         return self::SUCCESS;
+    }
+
+    private function checkGroup(Business $business, array $row, int $source): void
+    {
+        if ($business->members()->exists() || $business->name !== $row['name'] || $business->category !== $row['category']
+            || $business->website !== ($row['website'] ?: null) || ! in_array($business->status, ['active', 'pending'], true)
+            || $business->locations()->where(fn ($query) => $query->whereNull('source_id')->orWhere('source_id', '!=', $source)->orWhere('location_status', 'closed'))->exists()) {
+            throw new RuntimeException('Grouped profile requires manual reconciliation.');
+        }
+        if ($this->option('pending') && $business->status !== 'pending') {
+            throw new RuntimeException('Pending import cannot add branches to a public profile.');
+        }
     }
 }
