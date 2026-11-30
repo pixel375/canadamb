@@ -73,10 +73,12 @@ const http = require('node:http');
         const weatherContext = await browser.newContext({ viewport: { width: 390, height: 900 }, timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
         const weatherPage = await weatherContext.newPage();
         let calls = 0;
+        let stale = false;
+        await weatherPage.clock.install({time: new Date()});
         await weatherPage.route('**/local-weather/*', route => {
             calls++;
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({weather: {
-                temperature_c: -12, condition: 'Cloudy', observed_at: Math.floor(Date.now() / 1000)
+                temperature_c: -12, condition: 'Cloudy', observed_at: Math.floor(Date.now() / 1000) - (stale ? 3 * 3600 : 0)
             }}) });
         });
         await weatherPage.goto(liveLocal);
@@ -104,6 +106,10 @@ const http = require('node:http');
         await weatherPage.locator('#site-menu-open').click();
         check(await weatherPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile utility overflow');
         await weatherPage.screenshot({path:'test-results/local-utilities-mobile.png'});
+        stale = true;
+        await weatherPage.clock.fastForward(46 * 60 * 1000);
+        await weatherPage.locator('.drawer-local-context [data-local-weather]').waitFor({state:'hidden'});
+        check(calls === 2, 'Visible weather did not refresh exactly once');
         await weatherContext.close();
         console.log('PASS: real service worker offline navigation, per-host release identity, no caches, responsive weather and Manitoba clock.');
     } finally {

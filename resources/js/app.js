@@ -970,6 +970,7 @@ if (weatherWidgets.length) {
     };
     desktop.addEventListener('change', loadWeather);
     document.addEventListener('visibilitychange', loadWeather);
+    window.addEventListener('pageshow', loadWeather);
     if (drawer) new MutationObserver(loadWeather).observe(drawer, { attributes: true, attributeFilter: ['open'] });
     loadWeather();
 }

@@ -73,13 +73,37 @@ class LocalContextTest extends TestCase
         Http::fakeSequence('https://api.weatherapi.com/v1/current.json*')->push([], 429)
             ->push(['current' => ['temp_c' => -7, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp]]);
         $this->assertNull($weather->current($brandon, $settings));
-        $this->assertNull($weather->current($winnipeg, $settings, diagnostic: true));
+        $sameKey = array_replace($settings, ['weather_key_encrypted' => Crypt::encryptString('fixture-rejected-key-123456789')]);
+        $this->assertNotSame($settings['weather_key_encrypted'], $sameKey['weather_key_encrypted']);
+        $this->assertNull($weather->current($winnipeg, $sameKey, diagnostic: true));
         Http::assertSentCount(1);
         $this->travel(31)->minutes();
         $this->assertSame(-7.0, $weather->current($winnipeg, $settings)['temperature_c']);
         Http::assertSentCount(2);
         $winnipeg->province = 'SK';
         $this->assertFalse(LocalWeather::supported($winnipeg));
+    }
+
+    public function test_weather_rejects_exactly_expired_observation_and_malformed_payload(): void
+    {
+        Http::preventStrayRequests();
+        $this->freezeTime();
+        $place = Location::where('slug', 'brandon')->sole();
+        $place->update(['latitude' => 49.84, 'longitude' => -99.95]);
+        $weather = app(LocalWeather::class);
+        $settings = ['weather_enabled' => true, 'weather_key_encrypted' => Crypt::encryptString('fixture-expired-key-123456789')];
+        Http::fakeSequence('https://api.weatherapi.com/v1/current.json*')
+            ->push(['current' => ['temp_c' => 2, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->subHours(2)->timestamp]])
+            ->push(['current' => ['temp_c' => 2, 'condition' => ['text' => ['malformed']], 'last_updated_epoch' => now()->timestamp]])
+            ->push(['current' => ['temp_c' => 2, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp]]);
+        $this->assertNull($weather->current($place, $settings));
+        $this->assertNull($weather->current($place, $settings));
+        Http::assertSentCount(1);
+        $place->latitude = 49.85;
+        $this->assertNull($weather->current($place, $settings));
+        $place->latitude = 49.86;
+        $this->assertNotNull($weather->current($place, $settings));
+        Http::assertSentCount(3);
     }
 
     public function test_weather_burst_limit_is_shared_without_consuming_daily_budget_on_rejection(): void

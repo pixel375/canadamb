@@ -13,3 +13,5 @@ Manual-last: choose provider plan and confirm current terms, attribution and quo
 - https://www.weatherapi.com/privacy : review DPA and terms before activation. Only fixed community coordinates are sent (not individual visitor coordinates/IP); avoid using personal location or identity in provider requests. The hosting server network address is necessarily visible to the provider.
 
 Recheck terms at activation. This is source review, not contractual acceptance or a live connectivity test.
+
+QC: credential fingerprints are keyed hashes of the actual decrypted key, not randomized ciphertext, so saving the same key again cannot reset provider cooldown. Malformed values and exactly two-hour-old observations are rejected, including on cache reads; coordinates are locale-independent. Long-open and restored-history pages recheck weather, and the browser test advances its clock to verify stale refreshed values are hidden.

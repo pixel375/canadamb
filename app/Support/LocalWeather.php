@@ -31,7 +31,8 @@ final class LocalWeather
 
     public static function configured(array $settings): bool
     {
-        return ($settings['weather_enabled'] ?? false) === true && filled($settings['weather_key_encrypted'] ?? null);
+        return ($settings['weather_enabled'] ?? false) === true
+            && is_string($settings['weather_key_encrypted'] ?? null) && filled($settings['weather_key_encrypted']);
     }
 
     public static function supported(?Location $place): bool
@@ -47,29 +48,27 @@ final class LocalWeather
         if (self::configured($settings) === false || self::supported($place) === false) {
             return null;
         }
-        $coordinates = sprintf('%.3f,%.3f', $place->latitude, $place->longitude);
-        $credentialHash = hash('sha256', $settings['weather_key_encrypted']);
-        $cooldownKey = 'local-weather:provider-cooldown:'.$credentialHash;
-        $cacheKey = 'local-weather:v3:'.($diagnostic ? 'diagnostic:' : '').$place->id.':'.hash('sha256', $coordinates.'|'.$settings['weather_key_encrypted']);
         try {
-            if (($cached = Cache::get($cacheKey)) !== null) {
-                return ($cached['unavailable'] ?? false) ? null : $cached;
+            // Locale-independent coordinates and a keyed fingerprint of the actual
+            // credential: encrypting the same key twice must not bypass cooldown.
+            $coordinates = sprintf('%.3F,%.3F', $place->latitude, $place->longitude);
+            $key = Crypt::decryptString($settings['weather_key_encrypted']);
+            if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
+                return null;
             }
-            $result = Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $settings, $cacheKey, $cooldownKey) {
+            $credentialHash = hash_hmac('sha256', $key, (string) config('app.key'));
+            $cooldownKey = 'local-weather:provider-cooldown:v2:'.$credentialHash;
+            $cacheKey = 'local-weather:v4:'.($diagnostic ? 'diagnostic:' : '').$place->id.':'.hash('sha256', $coordinates.'|'.$credentialHash);
+            if (($cached = Cache::get($cacheKey)) !== null) {
+                return self::validObservation($cached) ? $cached : null;
+            }
+            $result = Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $key, $cacheKey, $cooldownKey) {
                 if (($cached = Cache::get($cacheKey)) !== null) {
-                    return ($cached['unavailable'] ?? false) ? null : $cached;
+                    return self::validObservation($cached) ? $cached : null;
                 }
                 // A rejected credential or exhausted provider quota must not trigger
                 // a fresh request for each community or diagnostic cache key.
                 if (Cache::has($cooldownKey)) {
-                    return null;
-                }
-                try {
-                    $key = Crypt::decryptString($settings['weather_key_encrypted']);
-                    if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
-                        return null;
-                    }
-                } catch (Throwable) {
                     return null;
                 }
                 // Shared daily ceiling: a 31-day month remains below 100,000 calls.
@@ -98,20 +97,19 @@ final class LocalWeather
                         Cache::put($cooldownKey, true, now()->addMinutes(30));
                     }
                     $current = $response->successful() ? $response->json('current') : null;
-                    if (is_array($current) && is_numeric($current['temp_c'] ?? null) && abs((float) $current['temp_c']) <= 80
-                        && is_string($current['condition']['text'] ?? null) && trim($current['condition']['text']) !== ''
-                        && mb_strlen($current['condition']['text']) <= 80
-                        && is_numeric($current['last_updated_epoch'] ?? null)
-                        && (int) $current['last_updated_epoch'] <= now()->addMinutes(5)->timestamp
-                        && (int) $current['last_updated_epoch'] >= now()->subHours(2)->timestamp) {
-                        $result = ['temperature_c' => round((float) $current['temp_c']), 'condition' => $current['condition']['text'],
+                    if (is_array($current) && is_numeric($current['temp_c'] ?? null)
+                        && abs((float) $current['temp_c']) <= 80
+                        && filter_var($current['last_updated_epoch'] ?? null, FILTER_VALIDATE_INT) !== false) {
+                        $result = ['temperature_c' => round((float) $current['temp_c']), 'condition' => $current['condition']['text'] ?? null,
                             'observed_at' => (int) $current['last_updated_epoch']];
-                        $seconds = min(2700, $result['observed_at'] + 7200 - now()->timestamp);
-                        if ($seconds > 0) {
-                            Cache::put($cacheKey, $result, $seconds);
-                        }
+                        if (self::validObservation($result)) {
+                            $seconds = min(2700, $result['observed_at'] + 7200 - now()->timestamp);
+                            if ($seconds > 0) {
+                                Cache::put($cacheKey, $result, $seconds);
 
-                        return $result;
+                                return $result;
+                            }
+                        }
                     }
                 } catch (Throwable) {
                     // Provider exceptions may contain request URLs with credentials. Never log them.
@@ -121,10 +119,22 @@ final class LocalWeather
                 return null;
             });
 
-            return is_array($result) ? $result : null;
+            return self::validObservation($result) ? $result : null;
         } catch (Throwable) {
             // Weather is optional. Cache/provider failure must not break site navigation.
             return null;
         }
+    }
+
+    private static function validObservation(mixed $value): bool
+    {
+        return is_array($value)
+            && (is_float($value['temperature_c'] ?? null) || is_int($value['temperature_c'] ?? null))
+            && abs($value['temperature_c']) <= 80
+            && is_string($value['condition'] ?? null) && trim($value['condition']) !== ''
+            && mb_strlen($value['condition']) <= 80 && preg_match('/[\x00-\x1f\x7f]/', $value['condition']) === 0
+            && is_int($value['observed_at'] ?? null)
+            && $value['observed_at'] <= now()->addMinutes(5)->timestamp
+            && $value['observed_at'] > now()->subHours(2)->timestamp;
     }
 }
