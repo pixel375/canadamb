@@ -64,8 +64,16 @@ class JobSearchesTest extends TestCase
         $this->get('https://canadamb.ca/account/job-searches/'.$search->id)->assertNotFound();
         $this->actingAs($stranger)->get($url)->assertNotFound();
         $this->post($url.'/read')->assertNotFound();
-        $cutoff = now()->timestamp;
+        // The displayed cutoff must exclude a posting published in the same second
+        // after the page was rendered. The single and batch actions share this boundary.
+        $this->travelTo(now()->addSecond()->startOfSecond());
+        $page = $this->actingAs($member)->get($base)->assertOk();
+        $cutoff = $page->viewData('cutoff');
+        $this->assertSame(now()->timestamp - 1, $cutoff);
+        $this->get($url)->assertOk()->assertViewHas('cutoff', fn ($value) => $value->timestamp === $cutoff);
+        $make($branch, 'Same-second clerk', 'approved');
         $version = $search->fresh()->editVersion();
+        $this->actingAs($stranger);
         $this->travelTo(now()->addMinutes(2)->startOfSecond());
         $make($branch, 'Later clerk', 'approved');
         $this->assertGreaterThan($cutoff, JobPosting::where('title', 'Later clerk')->sole()->published_at->timestamp);
@@ -77,11 +85,11 @@ class JobSearchesTest extends TestCase
         $this->assertLessThan($cutoff, $search->fresh()->checked_at->timestamp);
         $this->post($batch, $selection)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($cutoff, $search->fresh()->checked_at->timestamp);
-        $this->get($url)->assertDontSee('Matching clerk')->assertSee('Later clerk');
+        $this->get($url)->assertDontSee('Matching clerk')->assertSee('Later clerk')->assertSee('Same-second clerk');
         $this->get($url.'?view=all')->assertSee('Matching clerk');
         $this->get($base)->assertOk()->assertSee('Mark selected searches checked');
         $this->post($url.'/read', ['cutoff' => $cutoff, 'version' => $search->fresh()->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
-        $this->get($url)->assertSee('Later clerk');
+        $this->get($url)->assertSee('Later clerk')->assertSee('Same-second clerk');
         $this->post($url.'/preferences', ['name' => 'Retail search', 'alerts' => '0'])->assertSessionHasErrors('version');
         $this->post($url.'/read', ['version' => $search->fresh()->editVersion()])->assertSessionHasErrors('cutoff');
         $this->post($url.'/read', ['cutoff' => $cutoff])->assertSessionHasErrors('version');

@@ -6,7 +6,7 @@
             <details class="panel form-stack mb-4"><summary>Mark selected searches checked</summary>
                 <form id="job-search-batch" method="post" action="/account/job-searches/read-selected" class="form-stack mt-2">@csrf
                     <input type="hidden" name="cutoff" value="{{ $cutoff }}">
-                    <p class="field-note">Choose searches with new matches below. Later matches remain new, and paused searches are not changed.</p>
+                    <p class="field-note">Choose searches with new matches below. Postings from the page-load second or later stay new. Paused searches are not changed.</p>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_read" value="1" required> Confirm marking selected searches checked</label>
                     <button class="button button-outline">Mark selected checked</button>
                 </form>

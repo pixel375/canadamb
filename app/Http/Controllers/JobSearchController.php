@@ -16,7 +16,8 @@ class JobSearchController extends Controller
     public function index(Request $request)
     {
         $site = $request->attributes->get('site');
-        $cutoff = now()->startOfSecond()->timestamp;
+        // Publication timestamps have second precision. Keep the in-flight second new.
+        $cutoff = now()->startOfSecond()->subSecond()->timestamp;
         $items = $this->owned($request)->latest('id')->get();
         $counts = $items->mapWithKeys(fn (JobSearch $item) => [$item->id => $item->alerts ? JobSearches::newMatches($item, $site)->count() : 0]);
 
@@ -55,7 +56,7 @@ class JobSearchController extends Controller
         $filters = $request->validate(['view' => 'nullable|in:new,all']);
         $onlyNew = $item->alerts && ($filters['view'] ?? 'new') === 'new';
         $query = $onlyNew ? JobSearches::newMatches($item, $site) : JobSearches::matching($item, $site);
-        $cutoff = now()->startOfSecond();
+        $cutoff = now()->startOfSecond()->subSecond();
         $jobs = $query->latest('published_at')->latest('id')->paginate(18)->appends($filters);
 
         return view('jobs.search-matches', compact('item', 'jobs', 'onlyNew', 'cutoff'));
