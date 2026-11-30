@@ -30,6 +30,7 @@ const http = require('node:http');
         const page = await context.newPage();
         for (const host of [network, local]) {
             await page.goto(host);
+            check(new URL(page.url()).origin === host, 'Unexpected origin after loading proxy: ' + page.url());
             await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
             const manifest = await page.evaluate(async () => (await fetch('/app.webmanifest')).json());
             check(manifest.name === (host === network ? 'CanadaMB' : 'BrandonMB'), 'Wrong portal identity');
@@ -42,31 +43,34 @@ const http = require('node:http');
                 check(response.status() === 503 && response.fromServiceWorker(), 'Offline account navigation returned ' + response.status() + ' from worker=' + response.fromServiceWorker() + ' at ' + response.url());
                 check(await page.getByRole('heading', { name: 'Connection unavailable' }).isVisible(), 'Generic offline page missing');
                 check(await page.locator('form, input, script').count() === 0, 'Offline document exposes active controls');
-                check(!(await page.locator('body').innerText()).includes('Browser QA Member'), 'Private information in offline page');
+                check(!(await page.locator('body').innerText()).includes('Offline QA Member'), 'Private information in offline page');
             } finally { disconnected = false; }
             await page.goto(host);
             check(await page.locator('link[rel="manifest"]').count() === 1, 'Online recovery failed');
+            const notFound = await page.goto(host + '/offline-qa-nonexistent-page');
+            check(notFound.status() === 404, 'Online 404 was masked by worker: ' + notFound.status());
             check(await page.evaluate(async () => (await caches.keys()).length === 0), 'Offline navigation wrote cache');
         }
         // Authenticate against the ordinary central origin. Cookies are host-only,
         // not port-scoped; the proxy uses the identical development hostname.
         await page.goto(liveNetwork + '/login');
-        await page.locator('input[name="email"]').fill('browser-notifications@example.test');
-        await page.locator('input[name="password"]').fill('browser-qa-password-only');
+        await page.locator('input[name="email"]').fill('offline-qa@example.test');
+        await page.locator('input[name="password"]').fill('offline-qa-password-only');
         await page.getByRole('button', {name:'Sign in'}).click();
         await page.waitForURL(url => !url.pathname.startsWith('/login'));
+        check((await context.cookies(liveNetwork)).some(cookie => cookie.name.startsWith('remember_web_')), 'Dedicated QA login did not establish persistent session');
         await page.goto(network + '/account/messages');
-        check(new URL(page.url()).pathname === '/account/messages', 'Sign-in with active worker failed');
+        check(new URL(page.url()).pathname === '/account/messages' && new URL(page.url()).origin === network, 'Sign-in with active worker failed at ' + page.url());
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-        check((await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Expected private conversation fixture missing');
+        check((await page.locator('body').innerText()).includes('Offline QA private conversation'), 'Expected private conversation fixture missing');
         disconnected = true;
         try {
             const response = await page.reload();
             check(response.status() === 503 && response.fromServiceWorker(), 'Previously visited account page returned ' + response.status() + ' from worker=' + response.fromServiceWorker());
-            check(!(await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Offline page exposed prior conversation');
+            check(!(await page.locator('body').innerText()).includes('Offline QA private conversation'), 'Offline page exposed prior conversation');
         } finally { disconnected = false; }
         await page.goto(network + '/account/messages');
-        check((await page.locator('body').innerText()).includes('Browser QA oak bookshelf'), 'Online private session failed after recovery');
+        check((await page.locator('body').innerText()).includes('Offline QA private conversation'), 'Online private session failed after recovery');
         await context.close();
 
         // Intercept the same-origin utility endpoint only. No real provider request.
