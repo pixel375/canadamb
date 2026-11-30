@@ -21,6 +21,18 @@
                     @if($signupLocationsEnabled)<p class="field-note">Signup community: {{ $signupNames->get($member->id, 'Not recorded or unavailable') }}</p>@endif
                 </div>
                 <div class="inline-actions"><a class="text-link" href="/users/{{ $member->id }}">Public profile</a><a class="text-link" href="/admin/audit?actor_id={{ $member->id }}">Audit activity</a>@if($reportsEnabled)<a class="text-link" href="/admin/content-reports?type=profile&amp;target_reference={{ $member->id }}">Profile reports</a>@endif</div>
+                @if($localModerationEnabled && $member->role === 'member')
+                    @php($assignment = $localAssignments->get($member->id))
+                    <details class="form-stack"><summary>Community moderator assignment</summary>
+                        <form method="post" action="/admin/members/{{ $member->id }}/local-moderator" class="form-stack">@csrf
+                            <input type="hidden" name="version" value="{{ \App\Support\LocalModeration::version($member->id, $assignment) }}">
+                            <label>Community<select name="location_id"><option value="">No assignment</option>@foreach($localChoices as $place)<option value="{{ $place->id }}" @selected(($assignment->location_id ?? null) == $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                            <p class="field-note">Grants only discussion, reply and event moderation in one community. No network settings, private reports or account controls.</p>
+                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'local-moderator-password-'.$member->id"/>
+                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm assignment</label><button class="button button-outline">Save assignment</button>
+                        </form>
+                    </details>
+                @endif
                 @if($restrictionsEnabled && $member->role === 'member')
                     @php($restriction = $restrictions->get($member->id))
                     <details class="form-stack"><summary>Account access · {{ ucfirst($restriction->status ?? 'active') }}</summary>

@@ -293,6 +293,13 @@ Route::prefix('api/v1')->middleware('throttle:api-network')->group(function () {
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware(['auth', 'verified', 'throttle:12,1']);
 });
 
+Route::prefix('admin')->middleware(['auth', 'verified', 'can:moderate-community'])->group(function () {
+    Route::get('/community', [CommunityModerationController::class, 'index']);
+    Route::post('/community/threads/{thread}', [CommunityModerationController::class, 'threads'])->whereNumber('thread');
+    Route::post('/community/replies/{reply}', [CommunityModerationController::class, 'replies'])->whereNumber('reply');
+    Route::post('/community/events/{event}', [CommunityModerationController::class, 'events'])->whereNumber('event');
+});
+
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->group(function () {
     Route::get('/newcomers', [NewcomerEditorialController::class, 'index']);
     Route::get('/privacy-requests', [AccountPrivacyController::class, 'queue'])->middleware('can:manage-theme');
@@ -308,15 +315,12 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::post('/content-reports/{report}/evidence', [ContentReportReviewController::class, 'evidence'])->whereNumber('report')->middleware('throttle:12,1,reported-evidence');
     Route::post('/content-reports/{report}/photo', [ContentReportReviewController::class, 'photo'])->whereNumber('report')->middleware('throttle:12,1,reported-photo');
     Route::post('/content-reports/{report}', [ContentReportReviewController::class, 'resolve'])->whereNumber('report')->middleware('throttle:12,1,content-report-review');
-    Route::get('/community', [CommunityModerationController::class, 'index']);
-    Route::post('/community/threads/{thread}', [CommunityModerationController::class, 'threads'])->whereNumber('thread');
-    Route::post('/community/replies/{reply}', [CommunityModerationController::class, 'replies'])->whereNumber('reply');
-    Route::post('/community/events/{event}', [CommunityModerationController::class, 'events'])->whereNumber('event');
     Route::get('/', [NetworkController::class, 'index']);
     Route::get('/audit', [NetworkController::class, 'audit']);
     Route::get('/readiness', [NetworkController::class, 'readiness']);
     Route::get('/members', [NetworkController::class, 'members'])->middleware('throttle:30,1,admin-members');
     Route::post('/members/{member}/access', [AccountRestrictionController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-access']);
+    Route::post('/members/{member}/local-moderator', [\App\Http\Controllers\Admin\LocalModeratorController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,local-moderator']);
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);

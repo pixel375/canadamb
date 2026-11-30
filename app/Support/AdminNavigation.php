@@ -35,6 +35,9 @@ final class AdminNavigation
                 BusinessDisputes::enabled() ? ['/admin/business-disputes', 'Ownership disputes', 'shield'] : null,
             ]));
         }
+        if (! $network && Gate::forUser($user)->allows('moderate-community')) {
+            $groups['Local moderation'] = [['/admin/community', 'Discussions & events', 'discussions']];
+        }
         if ($news) {
             $groups['Editorial'] = [
                 ['/admin/news', 'News editorial', 'news'],

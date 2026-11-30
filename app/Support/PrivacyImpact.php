@@ -30,6 +30,7 @@ final class PrivacyImpact
         'Saved job searches' => ['job_searches', 'user_id'],
         'Privacy requests' => ['account_privacy_requests', 'user_id'],
         'Signup community' => ['user_signup_locations', 'user_id'],
+        'Local moderator assignment' => ['local_moderators', 'user_id'],
         'Account access restriction' => ['account_restrictions', 'user_id'],
         'Saved listings' => ['listing_favourites', 'user_id'],
         'Saved jobs' => ['job_posting_bookmarks', 'user_id'],

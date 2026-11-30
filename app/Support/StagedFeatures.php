@@ -9,6 +9,7 @@ final class StagedFeatures
 {
     // Inspect columns and selected integrity constraints; not a full schema or data audit.
     private const COLUMNS = [
+        'local_moderators' => ['user_id', 'location_id', 'updated_by', 'updated_at'],
         'business_profile_media' => ['id', 'business_id', 'author_id', 'reviewer_id', 'kind', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256', 'status', 'review_note', 'created_at', 'updated_at'],
         'advertising_campaigns' => ['id', 'business_id', 'site_id', 'author_id', 'reviewer_id', 'placement', 'title', 'body', 'starts_on', 'weeks', 'estimated_cents', 'rate_revision_id', 'status', 'review_note', 'reviewed_at', 'created_at', 'updated_at'],
         'business_entitlements' => ['id', 'business_id', 'granted_by', 'product', 'starts_on', 'ends_on', 'revoked_at', 'created_at', 'updated_at'],
@@ -44,6 +45,7 @@ final class StagedFeatures
     ];
 
     private const UNIQUE_KEYS = [
+        'local_moderators' => [['user_id']],
         'business_profile_media' => [['id']],
         'advertising_campaigns' => [['id']],
         'business_entitlements' => [['id']],
@@ -80,6 +82,7 @@ final class StagedFeatures
     ];
 
     public const DEFINITIONS = [
+        ['2026_11_30_000031_create_local_moderators', 'Community-scoped moderators', 'local_moderation', ['local_moderators'], [], [], 'Central-only discussion, reply and event review; one assigned Manitoba community; no private evidence or network settings.'],
         ['2026_11_30_000030_create_business_profile_media', 'Reviewed business profile media', 'business_profile_media', ['business_profile_media'], [], [], 'Review image rights, public visibility and private retention before activation.'],
         ['2026_11_30_000029_create_property_saved_items', 'Saved properties and searches', 'property_saves', ['property_saved_items'], [], ['real_estate_public_listings'], 'Private per-portal bookmarks and reusable filters only; no notification delivery.'],
         ['2026_11_30_000028_create_property_publication_snapshots', 'Property publication snapshots', 'real_estate_public_listings', ['property_publications', 'property_publication_photos'], [], [], 'Read-only approved snapshots and expiry/revocation gate; no publication endpoint or legal approval. Keep disabled.'],

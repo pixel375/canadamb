@@ -20,6 +20,7 @@ use App\Support\BusinessDisputes;
 use App\Support\CommercialRecords;
 use App\Support\ContentReports;
 use App\Support\KeywordSearch;
+use App\Support\LocalModeration;
 use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
 use App\Support\NetworkSettings;
@@ -44,9 +45,9 @@ class NetworkController extends Controller
         $queues = [
             ['label' => 'Marketplace listings', 'count' => $listingCount, 'url' => '/admin/moderation?status=pending', 'icon' => 'marketplace'],
             ['label' => 'Open listing reports', 'count' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')->whereNull('listing_reports.resolved_at')->where('listing_reports.reporter_id', '!=', $reviewer)->where('listings.user_id', '!=', $reviewer)->count(), 'url' => '/admin/moderation#reports', 'icon' => 'shield'],
-            ['label' => 'Discussions', 'count' => DB::table('community_threads')->where('status', 'pending')->count(), 'url' => '/admin/community?status=pending#threads', 'icon' => 'discussions'],
-            ['label' => 'Replies', 'count' => DB::table('community_replies')->where('status', 'pending')->whereExists(fn ($query) => $query->selectRaw('1')->from('community_threads')->whereColumn('community_threads.id', 'community_replies.thread_id')->where('community_threads.status', 'approved'))->count(), 'url' => '/admin/community?status=pending#replies', 'icon' => 'messages'],
-            ['label' => 'Events', 'count' => DB::table('community_events')->where('status', 'pending')->count(), 'url' => '/admin/community?status=pending#events', 'icon' => 'calendar'],
+            ['label' => 'Discussions', 'count' => DB::table('community_threads')->where('status', 'pending')->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))->count(), 'url' => '/admin/community?status=pending#threads', 'icon' => 'discussions'],
+            ['label' => 'Replies', 'count' => DB::table('community_replies')->where('status', 'pending')->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))->whereExists(fn ($query) => $query->selectRaw('1')->from('community_threads')->whereColumn('community_threads.id', 'community_replies.thread_id')->where('community_threads.status', 'approved'))->count(), 'url' => '/admin/community?status=pending#replies', 'icon' => 'messages'],
+            ['label' => 'Events', 'count' => DB::table('community_events')->where('status', 'pending')->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))->count(), 'url' => '/admin/community?status=pending#events', 'icon' => 'calendar'],
             ['label' => 'Job postings', 'count' => JobPosting::where('status', 'pending')->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer)))->count(), 'url' => '/admin/jobs?status=pending', 'icon' => 'briefcase'],
             ['label' => 'Business profiles', 'count' => Business::where('status', 'pending')->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer))->count(), 'url' => '/admin/business-review#profiles', 'icon' => 'building'],
             ['label' => 'Ownership claims', 'count' => DB::table('business_claims')->where('status', 'pending')->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_claims.business_id')->where('user_id', $reviewer))->count(), 'url' => '/admin/business-review#claims', 'icon' => 'person'],
@@ -177,7 +178,10 @@ class NetworkController extends Controller
         $restrictionsEnabled = AccountRestrictions::enabled() && $request->user()->role === 'super_admin';
         $restrictions = $restrictionsEnabled ? DB::table('account_restrictions')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
 
-        return response()->view('admin.members', compact('members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
+        $localModerationEnabled = LocalModeration::enabled() && $request->user()->role === 'super_admin';
+        $localAssignments = $localModerationEnabled ? DB::table('local_moderators')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
+        $localChoices = $localModerationEnabled ? Location::selectable()->orderBy('name')->get(['id', 'name']) : collect();
+        return response()->view('admin.members', compact('localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

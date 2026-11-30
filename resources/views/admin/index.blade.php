@@ -18,7 +18,7 @@
             </div>
         </section>
     @endcan
-    <section class="admin-overview-section"><div class="section-heading"><div><p class="section-label">Review workload</p><h2>Moderation queues</h2><p class="field-note">Counts reflect your review permissions and exclude conflicting business and Marketplace records.</p></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
+    <section class="admin-overview-section"><div class="section-heading"><div><p class="section-label">Review workload</p><h2>Moderation queues</h2><p class="field-note">Counts reflect your review permissions and exclude your own community submissions and conflicting business and Marketplace records.</p></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
         <nav class="inline-actions mb-4" aria-label="Moderation queue filter">
             <a class="button button-outline" href="/admin" @unless($attentionOnly) aria-current="page" @endunless>All queues</a>
             <a class="button button-outline" href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>
