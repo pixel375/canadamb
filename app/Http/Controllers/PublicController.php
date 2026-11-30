@@ -125,7 +125,12 @@ class PublicController extends Controller
         $site = $request->attributes->get('site');
         $urls = [NetworkUrl::to($site)];
         $urls[] = NetworkUrl::to($site, '/communities');
-        $urls[] = NetworkUrl::to($site, '/faq');
+        foreach (['/faq', '/about', '/contact', '/safety', '/privacy-overview', '/photo-credits'] as $path) {
+            $urls[] = NetworkUrl::to($site, $path);
+        }
+        // Seven record modules; 7,000 each stays below 50,000 URLs even with landing pages.
+        // Add segmented sitemaps before raising this conservative bound.
+        $moduleLimit = 7000;
         if ($marketplace->enabled($site)) {
             $overridable = in_array('marketplace', app(NetworkSettings::class)->published()['permitted_module_overrides'], true);
             $listings = $marketplace->visible($site);
@@ -139,7 +144,7 @@ class PublicController extends Controller
                             ->whereNull('overrides->modules->marketplace')->orWhere('overrides->modules->marketplace', true)),
                     ));
                 }
-            })->orderBy('id')->limit(10000);
+            })->orderBy('id')->limit($moduleLimit);
             foreach ($listings->cursor() as $listing) {
                 $urls[] = NetworkUrl::to($site, '/marketplace/'.$listing->id);
             }
@@ -149,29 +154,29 @@ class PublicController extends Controller
             if ($properties->exists()) {
                 $urls[] = NetworkUrl::to($site, '/real-estate');
             }
-            foreach ($properties->lazy(250)->take(10000) as $property) {
+            foreach ($properties->lazy(250)->take($moduleLimit) as $property) {
                 if (PublicProperties::canonicalSite($property)->id === $site->id) {
                     $urls[] = NetworkUrl::to($site, '/real-estate/'.$property->id);
                 }
             }
         }
         if ($businesses->enabled($site)) {
-            $profiles = $businesses->visible($site)->with('openLocations.location.site.domain')->orderBy('id')->limit(10000);
+            $profiles = $businesses->visible($site)->with('openLocations.location.site.domain')->orderBy('id')->limit($moduleLimit);
             if ($profiles->exists()) {
                 $urls[] = NetworkUrl::to($site, '/businesses');
             }
-            foreach ($profiles->lazy(250)->take(10000) as $business) {
+            foreach ($profiles->lazy(250)->take($moduleLimit) as $business) {
                 if ($businesses->canonicalSite($business)->id === $site->id) {
                     $urls[] = NetworkUrl::to($site, '/businesses/'.$business->slug);
                 }
             }
         }
         if ($news->enabled($site)) {
-            $articles = $news->visible($site->location_id)->with('location.site.domain')->reorder('id')->limit(10000);
+            $articles = $news->visible($site->location_id)->with('location.site.domain')->reorder('id')->limit($moduleLimit);
             if ($articles->exists()) {
                 $urls[] = NetworkUrl::to($site, '/news');
             }
-            foreach ($articles->lazy(250)->take(10000) as $article) {
+            foreach ($articles->lazy(250)->take($moduleLimit) as $article) {
                 if ($news->canonicalSite($article)->id === $site->id) {
                     $urls[] = NetworkUrl::to($site, '/news/'.$article->id);
                 }
@@ -183,7 +188,7 @@ class PublicController extends Controller
                 continue;
             }
             $urls[] = NetworkUrl::to($site, '/'.$module);
-            foreach ($query->with('location.site.domain')->orderBy('id')->lazy(250)->take(10000) as $item) {
+            foreach ($query->with('location.site.domain')->orderBy('id')->lazy(250)->take($moduleLimit) as $item) {
                 if ($community->canonicalSite($item, $module)->id === $site->id) {
                     $urls[] = NetworkUrl::to($site, '/'.$module.'/'.$item->id);
                 }
@@ -195,7 +200,7 @@ class PublicController extends Controller
             if ($postings->exists()) {
                 $urls[] = NetworkUrl::to($site, '/jobs');
             }
-            foreach ($postings->with('branch.location.site.domain')->orderBy('id')->lazy(250)->take(10000) as $job) {
+            foreach ($postings->with('branch.location.site.domain')->orderBy('id')->lazy(250)->take($moduleLimit) as $job) {
                 if ($jobs->canonicalSite($job)->id === $site->id) {
                     $urls[] = NetworkUrl::to($site, '/jobs/'.$job->id);
                 }
@@ -209,7 +214,11 @@ class PublicController extends Controller
     {
         $site = $request->attributes->get('site');
 
-        $directives = "User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /auth\n";
+        if (config('network.prelaunch') || config('network.staging')) {
+            return response("User-agent: *\nDisallow: /\n")->header('Content-Type', 'text/plain; charset=UTF-8')
+                ->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+        $directives = "User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /auth\nDisallow: /login\nDisallow: /register\nDisallow: /oauth\nDisallow: /reset-password\nDisallow: /forgot-password\n";
         if (! config('network.staging')) {
             $directives .= 'Sitemap: '.NetworkUrl::to($site, '/sitemap.xml')."\n";
         }

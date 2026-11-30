@@ -66,6 +66,7 @@ Route::view('/faq', 'pages.faq');
 Route::view('/contact', 'pages.contact');
 Route::view('/safety', 'pages.safety');
 Route::view('/privacy-overview', 'pages.privacy-overview');
+Route::view('/policies', 'pages.policies');
 Route::get('/users/{user}', [UserProfileController::class, 'show'])->whereNumber('user');
 Route::middleware('auth')->group(function () {
     Route::get('/account/profile', [UserProfileController::class, 'mine']);

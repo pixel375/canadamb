@@ -9,7 +9,7 @@
         $brand = $site->name.' '.$seoPlace.' Community';
         $seoTitle = $title ? $title.' | '.$brand : ($site->seo_title ?? $brand);
         $seoDescription = \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($description ?? $site->overrides['seo_description'] ?? $site->description ?? '')), 160);
-        $seoLanding = request()->is('/', 'marketplace', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news', 'real-estate', 'communities', 'faq');
+        $seoLanding = request()->is('/', 'marketplace', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news', 'real-estate', 'communities', 'faq', 'about', 'contact', 'safety', 'privacy-overview', 'photo-credits');
         // Filter combinations and pagination are useful to visitors, but
         // should not create an unlimited set of indexable discovery pages.
         $seoFiltered = $seoLanding && (request()->query->count() > 0 || request()->attributes->get('ignored_public_location_filter', false));
@@ -17,7 +17,7 @@
     @endphp
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    @if($preview || config('network.prelaunch') || $seoFiltered || request()->filled('q') || request()->is('account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
+    @if($preview || config('network.prelaunch') || config('network.staging') || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
         <meta name="robots" content="noindex, nofollow">
     @endif
     @if(!$preview && $seoCanonical)
@@ -27,6 +27,11 @@
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
     <meta property="og:site_name" content="{{ $site->name }}">
+    @if(!$preview && ($networkSettings['pwa_install_enabled'] ?? true))
+        <meta property="og:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v=2') }}">
+        <meta property="og:image:alt" content="{{ $site->name }} community logo">
+        <meta name="twitter:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v=2') }}">
+    @endif
     <meta property="og:locale" content="en_CA">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary">
@@ -272,6 +277,7 @@
         <a href="/contact">Contact us</a>
         <a href="/safety">Safety and help</a>
         <a href="/privacy-overview">Privacy overview</a>
+            <a href="/policies">Community policies</a>
         <label class="drawer-theme-control">
             <x-icon name="moon" size="19"/> Appearance
             <select id="theme-choice-mobile" aria-label="Mobile appearance">
@@ -375,6 +381,7 @@
             <a href="/contact">Contact us</a>
             <a href="/safety">Safety and help</a>
             <a href="/privacy-overview">Privacy overview</a>
+            <a href="/policies">Community policies</a>
             <a href="/photo-credits">Photo credits</a>
         </nav>
     </div>

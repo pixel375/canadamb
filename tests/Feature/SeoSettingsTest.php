@@ -32,6 +32,24 @@ class SeoSettingsTest extends TestCase
             ->assertDontSee('<link rel="canonical" href="https://brandonmb.ca/events">', false);
     }
 
+    public function test_policy_review_pages_and_staging_are_not_indexable_and_public_help_has_host_metadata(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/policies')->assertOk()->assertSee('Draft for review')
+                ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+            $this->get($host.'/contact?topic=copyright')->assertOk()->assertSee('Copyright complaint')
+                ->assertSee('noindex, nofollow');
+            $this->get($host.'/about')->assertOk()
+                ->assertSee('<link rel="canonical" href="'.$host.'/about">', false)
+                ->assertSee('<meta property="og:image" content="'.$host.'/pwa/icon/512.png?v=2">', false);
+            $this->get($host.'/sitemap.xml')->assertOk()->assertSee($host.'/privacy-overview')->assertDontSee('/policies');
+        }
+        config(['network.staging' => true]);
+        $this->get('https://canadamb.ca/')->assertOk()->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+        $this->get('https://canadamb.ca/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+    }
+
     public function test_metadata_is_audited_and_does_not_change_indexing_or_other_portals(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1']]);
