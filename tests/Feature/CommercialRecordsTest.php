@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class CommercialRecordsTest extends TestCase
@@ -143,9 +144,35 @@ class CommercialRecordsTest extends TestCase
         $timestamp = time();
         $signature = 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$raw, $secret);
         $ledger = app(TestPaymentLedger::class);
+        $deliver = function (array $event) use ($ledger, $secret, $timestamp) {
+            $body = json_encode($event, JSON_THROW_ON_ERROR);
+
+            return $ledger->reconcile($body, 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret), $secret, $timestamp);
+        };
+        $failed = $event;
+        $failed['id'] = 'evt_test_failed';
+        $failed['type'] = 'checkout.session.async_payment_failed';
+        $failed['data']['object']['payment_status'] = 'unpaid';
+        $this->assertSame('failed', $deliver($failed));
+        $expired = $failed;
+        $expired['id'] = 'evt_test_expired';
+        $expired['type'] = 'checkout.session.expired';
+        $this->assertSame('ignored', $deliver($expired));
+        $this->assertDatabaseHas('commercial_payment_attempts', ['reference' => $reference, 'status' => 'failed']);
         $this->assertSame('paid', $ledger->reconcile($raw, $signature, $secret, $timestamp));
+        $late = $expired;
+        $late['id'] = 'evt_test_late_expired';
+        $this->assertSame('ignored', $deliver($late));
         $this->assertSame('duplicate', $ledger->reconcile($raw, $signature, $secret, $timestamp));
-        $this->assertDatabaseCount('commercial_payment_events', 1);
+        $this->assertDatabaseCount('commercial_payment_events', 4);
+        config(['network.commercial_test_checkout' => false]);
+        try {
+            $deliver($event);
+            $this->fail('Disabled test ledger accepted an event.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('Test ledger is disabled.', $exception->getMessage());
+        }
+        config(['network.commercial_test_checkout' => true]);
         $ledgerUrl = 'https://canadamb.ca/admin/commercial/test-ledger';
         $this->get($ledgerUrl.'?status=paid&campaign='.$campaign->id)->assertOk()->assertSee('CAD 30.00')->assertSee('Paid')->assertDontSee($reference)->assertDontSee('cs_test_example');
         $this->actingAs($owner)->get($ledgerUrl)->assertForbidden();
@@ -196,7 +223,10 @@ class CommercialRecordsTest extends TestCase
         $this->assertFalse(CommercialRecords::hasTrial($business));
         $this->get($trial.'?status=revoked&q=Campaign')->assertOk()->assertSee('1 matching trials')->assertSee('Revoked');
         $this->actingAs($owner)->get($path.'/export')->assertNotFound();
-        $this->actingAs($owner)->post($path.'/'.$campaign->id.'/withdraw')->assertRedirect();
+        $this->actingAs($owner)->post($path.'/'.$campaign->id.'/withdraw')->assertSessionHasErrors('version');
+        $this->post($path.'/'.$campaign->id.'/withdraw', ['version' => str_repeat('0', 64)])->assertConflict();
+        $this->assertSame('approved', $campaign->fresh()->status);
+        $this->post($path.'/'.$campaign->id.'/withdraw', ['version' => $campaign->fresh()->reviewVersion()])->assertRedirect();
         $this->assertSame('withdrawn', $campaign->fresh()->status);
         $this->assertDatabaseHas('audit_logs', ['action' => 'advertising.withdrawn', 'actor_id' => $owner->id]);
     }

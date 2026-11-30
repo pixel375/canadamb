@@ -51,10 +51,13 @@ final class StripeTestEvent
         }
         $object = $event['data']['object'];
         if (($object['object'] ?? null) !== 'checkout.session' || ($object['livemode'] ?? null) !== false
-            || ! is_string($object['id'] ?? null) || ! str_starts_with($object['id'], 'cs_test_')
+            || ! is_string($object['id'] ?? null) || ! preg_match('/\Acs_test_[A-Za-z0-9_]{1,200}\z/', $object['id'])
             || ($object['mode'] ?? null) !== 'payment' || ($object['currency'] ?? null) !== 'cad'
-            || ! is_int($object['amount_total'] ?? null) || $object['amount_total'] < 50
-            || ! is_string($object['client_reference_id'] ?? null)) {
+            || ! is_int($object['amount_total'] ?? null) || $object['amount_total'] < 50 || $object['amount_total'] > 100000000
+            || ! is_string($object['client_reference_id'] ?? null) || ! preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/', $object['client_reference_id'])
+            || ! in_array($object['payment_status'] ?? null, ['paid', 'unpaid'], true)
+            || ($event['type'] === 'checkout.session.async_payment_succeeded' && $object['payment_status'] !== 'paid')
+            || (in_array($event['type'], ['checkout.session.expired', 'checkout.session.async_payment_failed'], true) && $object['payment_status'] !== 'unpaid')) {
             throw new InvalidArgumentException('Invalid test checkout session.');
         }
 

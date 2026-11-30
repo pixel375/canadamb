@@ -38,7 +38,7 @@ class CommercialController extends Controller
         if (! $preview || ! $portal) {
             $warnings[] = 'Choose an approved business and an active portal to assess the placement.';
         }
-        if ($preview && $portal?->location_id && ! $preview->locations()->where('location_id', $portal->location_id)->exists()) {
+        if ($preview && $portal?->location_id && ! $preview->openLocations()->where('location_id', $portal->location_id)->exists()) {
             $warnings[] = 'This business has no physical branch in the selected community. Local eligibility requires review.';
         }
         if ($portal && $module && ! ($settings->forSite($portal)['modules'][$module] ?? false)) {
@@ -60,7 +60,7 @@ class CommercialController extends Controller
         $items = $query->orderByDesc('attempts.id')->paginate(25, [
             'attempts.id', 'attempts.campaign_id', 'attempts.amount_cents', 'attempts.status', 'attempts.created_at',
             'attempts.settled_at', 'campaigns.status as campaign_status',
-        ])->withQueryString();
+        ])->appends($filters);
         $events = DB::table('commercial_payment_events')->whereIn('attempt_id', $items->pluck('id'))
             ->selectRaw('attempt_id, outcome, COUNT(*) as total')->groupBy('attempt_id', 'outcome')->get()->groupBy('attempt_id');
 

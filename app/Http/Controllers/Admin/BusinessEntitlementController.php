@@ -21,7 +21,7 @@ class BusinessEntitlementController extends Controller
         $id = $request->user()->id;
         $businesses = Business::where('status', 'active')->whereDoesntHave('members', fn ($query) => $query->where('users.id', $id))
             ->when(filled($filters['business_q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['business_q'], ['name']))
-            ->orderBy('name')->orderBy('id')->paginate(50, ['id', 'name'], 'business_page')->withQueryString();
+            ->orderBy('name')->orderBy('id')->paginate(50, ['id', 'name'], 'business_page')->appends($filters);
         $today = today('America/Winnipeg')->toDateString();
         $items = DB::table('business_entitlements')->join('businesses', 'businesses.id', '=', 'business_entitlements.business_id')
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_entitlements.business_id')->where('user_id', $id));
@@ -36,7 +36,7 @@ class BusinessEntitlementController extends Controller
             default => null,
         };
         $items = $items->select('business_entitlements.id', 'business_entitlements.starts_on', 'business_entitlements.ends_on', 'business_entitlements.revoked_at', 'businesses.name')
-            ->latest('business_entitlements.id')->paginate(20)->withQueryString();
+            ->latest('business_entitlements.id')->paginate(20)->appends($filters);
 
         return view('admin.entitlements', compact('businesses', 'items', 'today', 'filters'));
     }

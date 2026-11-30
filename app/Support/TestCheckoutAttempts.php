@@ -22,7 +22,7 @@ final class TestCheckoutAttempts
     public function open(User $actor, int $businessId, int $campaignId, string $secret): array
     {
         abort_unless(self::enabled(), 404);
-        abort_unless($actor->hasVerifiedEmail(), 403);
+        abort_unless($actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id), 403);
         if (! str_starts_with($secret, 'sk_test_')) {
             throw ValidationException::withMessages(['checkout' => 'Only a test-mode secret is accepted.']);
         }
@@ -88,11 +88,15 @@ final class TestCheckoutAttempts
 
     private function eligibleCampaign(User $actor, int $businessId, int $campaignId): AdvertisingCampaign
     {
+        abort_unless(self::enabled(), 404);
+        $current = User::find($actor->id);
+        abort_unless($current?->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id), 403);
         $business = Business::lockForUpdate()->findOrFail($businessId);
         abort_unless($business->members()->whereKey($actor->id)->wherePivot('role', 'owner')->exists(), 404);
         $campaign = AdvertisingCampaign::where('business_id', $businessId)->lockForUpdate()->findOrFail($campaignId);
         if (! in_array($campaign->planningPhase(), ['scheduled', 'in-window'], true)
-            || ! $campaign->reviewed_at || ! CommercialRecords::eligible($business, $campaign->site, $campaign->placement)
+            || ! $campaign->reviewed_at || ! $campaign->reviewer_id || (int) $campaign->reviewer_id === (int) $campaign->author_id
+            || $business->members()->whereKey($campaign->reviewer_id)->exists() || ! CommercialRecords::eligible($business, $campaign->site, $campaign->placement)
             || $campaign->estimated_cents === null || $campaign->estimated_cents < 50 || $campaign->estimated_cents > 100000000) {
             throw ValidationException::withMessages(['checkout' => 'An eligible, independently approved and priced campaign is required.']);
         }

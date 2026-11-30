@@ -31,7 +31,7 @@ class AdvertisingController extends Controller
             ->when($filters['site_id'] ?? null, fn ($query, $id) => $query->where('site_id', $id))
             ->when($filters['placement'] ?? null, fn ($query, $placement) => $query->where('placement', $placement))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))->latest('id')->paginate(15)->withQueryString();
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))->latest('id')->paginate(15)->appends($filters);
         $catalog = CommercialCatalog::fromSettings(app(NetworkSettings::class)->published());
         $trial = CommercialRecords::hasTrial($item);
         $canExport = $trial && config('network.commercial_trial_export');
@@ -166,15 +166,13 @@ class AdvertisingController extends Controller
     public function withdraw(Request $request, int $business, int $campaign)
     {
         $this->owned($request, $business);
-        $data = $request->validate(['version' => 'nullable|string|size:64']);
+        $data = $request->validate(['version' => 'required|string|size:64']);
         DB::transaction(function () use ($request, $business, $campaign, $data) {
             Business::lockForUpdate()->findOrFail($business);
             $this->owned($request, $business);
             $item = AdvertisingCampaign::where('business_id', $business)->lockForUpdate()->findOrFail($campaign);
             abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
-            if (isset($data['version'])) {
-                abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Campaign changed. Reload before withdrawing.');
-            }
+            abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Campaign changed. Reload before withdrawing.');
             $item->forceFill(['status' => 'withdrawn'])->save();
             Audit::record('advertising.withdrawn', $request->user()->id, context: ['campaign' => $campaign]);
         }, attempts: 3);
