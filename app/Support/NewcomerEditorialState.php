@@ -10,7 +10,7 @@ final class NewcomerEditorialState
         $shared = $type === 'countries'
             ? [config('newcomer_country_research'), config('newcomers.checked_on'), config('newcomers.office_review_due')]
             : config('newcomer_pathway_steps.'.$slug, []);
-        $fingerprint = hash('sha256', json_encode([$record, $shared, config('newcomers.sources')], JSON_THROW_ON_ERROR));
+        $fingerprint = hash('sha256', json_encode([$record, $shared, config('newcomers.sources'), config('newcomer_research_notes.'.$type.'.'.$slug, [])], JSON_THROW_ON_ERROR));
         $entries = config('newcomer_editorial.'.$type, []);
         $entry = $entries[$slug] ?? null;
         $status = 'draft';

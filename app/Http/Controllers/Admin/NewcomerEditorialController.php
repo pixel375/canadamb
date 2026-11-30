@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\NewcomerContactReview;
 use App\Support\NewcomerEditorialState;
+use App\Support\NewcomerResearchNotes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -21,7 +22,9 @@ class NewcomerEditorialController extends Controller
         $sources = config('newcomers.sources');
         $pathways = collect(config('newcomers.pathways'))->map(fn ($record, $slug) => $record + ['editorial' => NewcomerEditorialState::inspect('pathways', $slug)]);
 
-        return response()->view('admin.newcomers', compact('countries', 'counts', 'filters', 'sources', 'pathways'))
+        $notes = collect(config('newcomer_research_notes'))->flatMap(fn ($records, $type) => collect($records)->flatMap(fn ($record, $slug) => collect(NewcomerResearchNotes::inspect($type, $slug))->map(fn ($note) => $note + ['guide' => $type.'/'.$slug])));
+
+        return response()->view('admin.newcomers', compact('countries', 'counts', 'filters', 'sources', 'pathways', 'notes'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 }

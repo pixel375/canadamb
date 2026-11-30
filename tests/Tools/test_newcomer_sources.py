@@ -57,6 +57,7 @@ class SourceMonitorTest(unittest.TestCase):
     def test_comparison_requires_independently_reviewed_baseline(self):
         digest = hashlib.sha256(b"official page").hexdigest()
         self.assertEqual(self.result(Response(), {})["comparison"], "no_reviewed_baseline")
+        self.assertEqual(self.result(Response(), {})["status"], "review_required")
         self.assertEqual(self.result(Response(), {URL: digest})["comparison"], "unchanged_bytes")
         changed = self.result(Response(b"changed page"), {URL: digest})
         self.assertEqual(changed["comparison"], "changed_bytes")

@@ -12,6 +12,7 @@ use App\Support\Marketplace;
 use App\Support\NetworkUrl;
 use App\Support\NewcomerContactReview;
 use App\Support\NewcomerEditorialState;
+use App\Support\NewcomerResearchNotes;
 use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -151,6 +152,7 @@ class MoveToManitobaController extends Controller
             'contactCheckedOn' => $review['checked_on'],
             'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
             'researchGroups' => $this->journey(config('newcomer_country_research')),
+            'researchNotes' => NewcomerResearchNotes::inspect('countries', $country),
         ]);
     }
 
@@ -165,6 +167,7 @@ class MoveToManitobaController extends Controller
             'discussionTerm' => $record['title'],
             'journey' => $this->journey(config('newcomer_pathway_steps.'.$pathway, [])),
             'pathwayGuide' => true,
+            'researchNotes' => NewcomerResearchNotes::inspect('pathways', $pathway),
         ]);
     }
 
@@ -201,6 +204,7 @@ class MoveToManitobaController extends Controller
             'contactGroups' => $section === 'contacts' ? $this->journey(config('newcomer_contact_groups')) : collect(),
             'checklistStage' => in_array($section, ['prepare', 'settle'], true) ? $section : null,
             'journey' => $this->journey(config('newcomers.journeys.'.$section, [])),
+            'researchNotes' => NewcomerResearchNotes::inspect('sections', $section),
         ]);
     }
 

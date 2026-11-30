@@ -5,6 +5,7 @@
             <a class="panel" href="/admin/newcomers?status={{ $status }}"><strong>{{ $counts[$status] ?? 0 }}</strong><small>{{ $label }}</small></a>
         @endforeach
     </div>
+    <section class="panel form-stack newcomer-shell"><h2>Claim-level research queue</h2><p>Source checks are not publication approval. Expired and invalid claims are withheld automatically.</p>@foreach($notes as $note)<div><strong>{{ $note['title'] }}</strong><p>{{ $note['guide'] }} · {{ ucfirst($note['review']) }} · Due {{ $note['review_due'] ?? 'Unknown' }}</p></div>@endforeach</section>
     <section class="panel form-stack newcomer-shell">
         <h2>Country contact inventory</h2>
         <p>Editorial state is separate from contact freshness. Recorded reviews refer to exact content fingerprints; changed records need another review. Withdrawn or invalid records are omitted from the preview. No review state enables public launch.</p>

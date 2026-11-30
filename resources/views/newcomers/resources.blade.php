@@ -2,6 +2,7 @@
     <div class="container page-shell newcomer-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="/move-to-manitoba">Move to Manitoba</a><h1>{{ $heading }}</h1><p>{{ $summary }}</p></div></div>
         @include('newcomers.notice')
+        @include('newcomers.research-notes')
         @if(!empty($checklistStage))
             <section class="panel form-stack"><h2>Printable planning checklist</h2><p>Keep track of your research and practical tasks on paper or on this page. Nothing is submitted or saved by CanadaMB.</p><div><a class="button button-primary" href="/move-to-manitoba/checklists/{{ $checklistStage }}">Open planning checklist</a></div></section>
         @endif

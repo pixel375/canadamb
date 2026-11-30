@@ -1,6 +1,8 @@
 name: Newcomer official source reachability
 on:
-  # Standby by owner direction; manual checks remain available for future research.
+  # Owner resumed O; one bounded rotating read-only batch each day.
+  schedule:
+    - cron: '37 10 * * *'
   workflow_dispatch:
 permissions:
   contents: read

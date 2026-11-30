@@ -258,6 +258,23 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_claim_level_notes_expire_without_hiding_official_fallbacks(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-11-30 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            $this->get($base.'/countries/colombia')->assertOk()->assertSee('Background Verification Certificate')->assertSee('Bogotá')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($base.'/pathways/rural-immigration')->assertOk()->assertSee('Altona/Rhineland');
+            $this->get($base.'/settle')->assertOk()->assertSee('six-year period');
+        }
+        $this->travelTo('2026-12-07 18:00:00 UTC');
+        $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertSee('Stored research note withheld')->assertSee('IRCC country police certificate instructions');
+        $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
+        $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
+    }
+
     public function test_repository_editorial_review_is_version_bound_and_withdrawal_removes_all_preview_links(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

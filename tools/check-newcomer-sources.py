@@ -101,6 +101,7 @@ def check(url, refs, baseline):
                     result["status"] = "review_required"
                 elif expected is None:
                     result["comparison"] = "no_reviewed_baseline"
+                    result["status"] = "review_required"
                 elif digest == expected:
                     result["comparison"] = "unchanged_bytes"
                 else:
