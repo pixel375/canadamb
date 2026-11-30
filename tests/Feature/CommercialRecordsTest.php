@@ -174,7 +174,7 @@ class CommercialRecordsTest extends TestCase
         }
         config(['network.commercial_test_checkout' => true]);
         $ledgerUrl = 'https://canadamb.ca/admin/commercial/test-ledger';
-        $this->get($ledgerUrl.'?status=paid&campaign='.$campaign->id)->assertOk()->assertSee('CAD 30.00')->assertSee('Paid')->assertDontSee($reference)->assertDontSee('cs_test_example');
+        $this->get($ledgerUrl.'?status=paid&campaign='.$campaign->id)->assertOk()->assertSee('CAD 30.00')->assertSee('Paid')->assertSee('Filtered sandbox totals')->assertSee('Attempts requiring manual review: 0')->assertDontSee($reference)->assertDontSee('cs_test_example');
         $this->actingAs($owner)->get($ledgerUrl)->assertForbidden();
         $this->actingAs($admin);
         $this->assertDatabaseHas('commercial_payment_attempts', ['reference' => $reference, 'status' => 'paid']);
@@ -199,6 +199,9 @@ class CommercialRecordsTest extends TestCase
         $other = $campaign->replicate();
         $other->forceFill(['title' => 'Second competing request', 'reviewed_at' => now()->addSecond()])->save();
         $this->assertCount(2, $schedule->eligible($site, 'home-banner', $start));
+        $other->forceFill(['reviewer_id' => $owner->id])->save();
+        $this->assertCount(1, $schedule->eligible($site, 'home-banner', $start));
+        $other->forceFill(['reviewer_id' => $admin->id])->save();
         $this->assertSame([$campaign->id], $schedule->candidates($site, 'home-banner', $start)->pluck('id')->all());
         $this->get('https://canadamb.ca/admin/advertising/schedule?site_id='.$site->id.'&date='.$start)
             ->assertOk()->assertSee('eligible requests compete')->assertSee($data['title'])->assertDontSee('Second competing request');
@@ -228,6 +231,7 @@ class CommercialRecordsTest extends TestCase
         $this->assertSame('approved', $campaign->fresh()->status);
         $this->post($path.'/'.$campaign->id.'/withdraw', ['version' => $campaign->fresh()->reviewVersion()])->assertRedirect();
         $this->assertSame('withdrawn', $campaign->fresh()->status);
+        $this->actingAs($admin)->get($ledgerUrl.'?status=paid&campaign='.$campaign->id)->assertOk()->assertSee('Attempts requiring manual review: 1')->assertSee('Test settlement on a non-approved campaign');
         $this->assertDatabaseHas('audit_logs', ['action' => 'advertising.withdrawn', 'actor_id' => $owner->id]);
     }
 }

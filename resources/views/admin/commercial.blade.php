@@ -32,5 +32,5 @@
             @endforeach
         </div>
     </section>
-    <section class="panel form-stack mt-4"><h2>Before accepting payments</h2><ul class="help-guidelines"><li>Approve pricing, tax and refund policies.</li><li>Implement isolated campaign and entitlement records, review workflow and expiry.</li><li>Verify payment-provider test mode, signed webhooks, retries and reconciliation.</li><li>Approve placement inventory and limits, privacy-conscious measurement, and advertiser terms.</li></ul><p>Public real estate advertising is outside this initial commercial release.</p></section>
+    <section class="panel form-stack mt-4"><h2>Before accepting payments</h2><ul class="help-guidelines"><li>Approve pricing, tax and refund policies.</li><li>Approve the staged campaign and trial schema, review workflow and expiry before activation.</li><li>Verify payment-provider test mode, signed webhooks, retries and reconciliation.</li><li>Approve placement inventory and limits, privacy-conscious measurement, and advertiser terms.</li></ul><p>Public real estate advertising is outside this initial commercial release.</p></section>
 </x-layouts.admin>

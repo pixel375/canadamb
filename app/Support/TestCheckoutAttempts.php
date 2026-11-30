@@ -89,8 +89,7 @@ final class TestCheckoutAttempts
     private function eligibleCampaign(User $actor, int $businessId, int $campaignId): AdvertisingCampaign
     {
         abort_unless(self::enabled(), 404);
-        $current = User::find($actor->id);
-        abort_unless($current?->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id), 403);
+        abort_unless(BusinessActors::eligible($actor->id), 403);
         $business = Business::lockForUpdate()->findOrFail($businessId);
         abort_unless($business->members()->whereKey($actor->id)->wherePivot('role', 'owner')->exists(), 404);
         $campaign = AdvertisingCampaign::where('business_id', $businessId)->lockForUpdate()->findOrFail($campaignId);

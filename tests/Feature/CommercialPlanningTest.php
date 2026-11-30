@@ -51,7 +51,8 @@ class CommercialPlanningTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Planning only')->assertSee('Not set');
         $this->post($url, ['prices' => array_replace($prices, ['unknown' => 1])])->assertSessionHasErrors('prices');
         $this->post($url, ['prices' => array_replace($prices, ['business-pro' => '-1'])])->assertSessionHasErrors('prices.business-pro');
-        $this->post($url, ['prices' => $prices])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, ['prices' => $prices])->assertSessionHasErrors('configuration_version');
+        $this->post($url, ['prices' => $prices, 'configuration_version' => NetworkSettings::stateVersion(app(NetworkSettings::class)->state())])->assertRedirect()->assertSessionHasNoErrors();
         $settings = app(NetworkSettings::class);
         $state = $settings->state();
         $draft = CommercialCatalog::fromSettings($settings->revision($state->draft_id));

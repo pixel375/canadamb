@@ -19,3 +19,5 @@ Baseline release: cf91a97d5ba309de54c3947138dcaf9844025557. SQLite and MariaDB e
 Review is technical preparation, not permission to change the production database or activate sales.
 
 Section K separation: the frozen core rehearsal excludes 000001–000002 and asserts all four commercial tables absent. Read-only staged-plan identifies the commercial group and flags, but does not approve either group. Do not promote a commercial proposal as part of a core schema batch. Future proposals require explicit manifest and acceptance review.
+
+N QC: no migration file or frozen inventory changes. Existing proposal down methods are destructive and must remain disposable-test-only; production rollback requires an approved data-preserving plan. Source hardening requires versioned withdrawals/rate cards, revalidated checkout eligibility, signed event shape checks and monotonic terminal outcomes; read-only sandbox reconciliation aggregates. No live or sandbox provider credentials/calls, provider routes, invoice/refund or delivery. Follow MONETIZATION.md owner-last acceptance.

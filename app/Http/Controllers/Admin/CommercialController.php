@@ -57,6 +57,15 @@ class CommercialController extends Controller
             ->where('attempts.provider', 'stripe-test')->where('attempts.currency', 'cad')
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('attempts.status', $status))
             ->when($filters['campaign'] ?? null, fn ($query, $campaign) => $query->where('attempts.campaign_id', $campaign));
+        // Aggregate only, over the same validated filter. These amounts are
+        // sandbox observations, never invoices or revenue.
+        $summary = (clone $query)->selectRaw('attempts.status, COUNT(*) as total, SUM(attempts.amount_cents) as cents')
+            ->groupBy('attempts.status')->get()->keyBy('status');
+        $attention = (clone $query)->where(fn ($match) => $match
+            ->where(fn ($row) => $row->where('attempts.status', 'created')->where('attempts.created_at', '<=', now()->subHours(19)))
+            ->orWhere(fn ($row) => $row->where('attempts.status', 'paid')->where('campaigns.status', '!=', 'approved'))
+            ->orWhere(fn ($row) => $row->where('attempts.status', 'paid')->whereNull('attempts.settled_at'))
+            ->orWhere(fn ($row) => $row->where('attempts.status', 'paid')->whereNull('attempts.provider_session_id')))->count();
         $items = $query->orderByDesc('attempts.id')->paginate(25, [
             'attempts.id', 'attempts.campaign_id', 'attempts.amount_cents', 'attempts.status', 'attempts.created_at',
             'attempts.settled_at', 'campaigns.status as campaign_status',
@@ -64,12 +73,12 @@ class CommercialController extends Controller
         $events = DB::table('commercial_payment_events')->whereIn('attempt_id', $items->pluck('id'))
             ->selectRaw('attempt_id, outcome, COUNT(*) as total')->groupBy('attempt_id', 'outcome')->get()->groupBy('attempt_id');
 
-        return view('admin.test-payment-ledger', compact('items', 'events', 'filters'));
+        return view('admin.test-payment-ledger', compact('items', 'events', 'filters', 'summary', 'attention'));
     }
 
     public function save(Request $request, NetworkSettings $settings)
     {
-        $rules = ['configuration_version' => 'nullable|string|size:64', 'prices' => 'required|array:'.implode(',', array_keys(CommercialCatalog::PRODUCTS))];
+        $rules = ['configuration_version' => 'required|string|size:64', 'prices' => 'required|array:'.implode(',', array_keys(CommercialCatalog::PRODUCTS))];
         foreach (CommercialCatalog::PRODUCTS as $key => $product) {
             $rules['prices.'.$key] = 'present|nullable|numeric|decimal:0,2|min:0|max:100000';
         }
@@ -82,7 +91,7 @@ class CommercialController extends Controller
             }
 
             return $current;
-        }, $data['configuration_version'] ?? null);
+        }, $data['configuration_version']);
 
         return redirect('/admin/commercial')->with('status', 'Commercial rate-card draft saved. No advertising or billing was activated.');
     }
