@@ -76,6 +76,7 @@ class AccountPrivacyController extends Controller
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status),
             fn ($query) => $query->whereIn('status', ['pending', 'in-review']))
             ->orderBy('id')->paginate(20)->appends($filters);
+
         return view('admin.privacy-requests', compact('items', 'filters', 'counts'));
     }
 

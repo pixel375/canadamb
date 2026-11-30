@@ -139,6 +139,8 @@ class SectionJModerationTest extends TestCase
         $settings = app(NetworkSettings::class);
         $settings->saveDraft($admin->id, fn (array $current) => array_replace($current, ['publication_policy' => ['discussions' => 'verified']]));
         $settings->publish($admin->id);
+        // Simulate the next request; the current request intentionally has a stable settings snapshot.
+        request()->attributes->remove('published_network_settings');
         $this->assertTrue(PublicationPolicy::allows('discussions', $operator->fresh(), null));
         $this->assertFalse(PublicationPolicy::allows('discussions', $member->fresh(), null));
     }
