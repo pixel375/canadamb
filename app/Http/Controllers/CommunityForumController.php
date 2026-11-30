@@ -151,7 +151,9 @@ class CommunityForumController extends Controller
 
         $linkedEvents = EventDiscussions::eventIdsForThreads($items->pluck('id')->all());
 
-        return view('community.owned', compact('items', 'counts', 'statuses', 'filters', 'linkedEvents'));
+        $terminalEventThreads = EventDiscussions::terminalEventThreads(array_keys($linkedEvents));
+
+        return view('community.owned', compact('items', 'counts', 'statuses', 'filters', 'linkedEvents', 'terminalEventThreads'));
     }
 
     public function edit(Request $request, int $thread)
@@ -192,9 +194,14 @@ class CommunityForumController extends Controller
     public function withdraw(Request $request, int $thread)
     {
         DB::transaction(function () use ($request, $thread) {
+            $initial = $this->ownedThread($request)->findOrFail($thread);
+            $linked = EventDiscussions::eventIdsForThreads([$initial->id]);
+            // Event management acquires the event lock before the thread lock.
+            $event = isset($linked[$initial->id]) ? CommunityEvent::lockForUpdate()->findOrFail($linked[$initial->id]) : null;
             $item = $this->ownedThread($request)->lockForUpdate()->findOrFail($thread);
             abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
-            abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Manage linked events through My events.');
+            abort_if($event && (! in_array($event->status, ['cancelled', 'withdrawn'], true)
+                || $event->author_id !== $item->author_id || $event->location_id !== $item->location_id), 409, 'Manage linked events through My events.');
             $data = $request->validate(['version' => 'required|string|size:64']);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This discussion changed. Reload before withdrawing.']);

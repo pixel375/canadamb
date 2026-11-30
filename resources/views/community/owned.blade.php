@@ -24,7 +24,7 @@
                     @elseif(!$item->locked && $item->status !== 'withdrawn')
                         <a class="button button-outline" href="/account/discussions/{{ $item->id }}/edit">Edit discussion</a>
                     @endif</div>
-                    @if(!isset($linkedEvents[$item->id]) && !$item->locked && $item->status !== 'withdrawn')<details><summary>Withdraw discussion</summary><form method="post" action="/account/discussions/{{ $item->id }}/withdraw">@csrf<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This hides the discussion and its replies from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>@endif
+                    @if((!isset($linkedEvents[$item->id]) || in_array($item->id, $terminalEventThreads, true)) && !$item->locked && $item->status !== 'withdrawn')<details><summary>Withdraw discussion</summary><form method="post" action="/account/discussions/{{ $item->id }}/withdraw">@csrf<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This hides the discussion and its replies from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>@endif
                 </article>
             @empty<div class="panel market-results-empty"><h2>No discussions match these filters.</h2><a class="button button-outline" href="/account/discussions">View all my discussions</a></div>@endforelse
         </section>

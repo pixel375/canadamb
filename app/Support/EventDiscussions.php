@@ -31,6 +31,21 @@ final class EventDiscussions
             : [];
     }
 
+    /** A cancelled or withdrawn event cannot be resubmitted by editing its discussion. */
+    public static function terminalEventThreads(array $ids): array
+    {
+        if ($ids === [] || ! Schema::hasTable('community_event_discussions')) {
+            return [];
+        }
+
+        return DB::table('community_event_discussions as links')
+            ->join('community_events as events', 'events.id', '=', 'links.event_id')
+            ->join('community_threads as threads', 'threads.id', '=', 'links.thread_id')
+            ->whereIn('links.thread_id', $ids)->whereIn('events.status', ['cancelled', 'withdrawn'])
+            ->whereColumn('events.author_id', 'threads.author_id')->whereColumn('events.location_id', 'threads.location_id')
+            ->pluck('links.thread_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     public static function linkedThreads(array $ids): array
     {
         if (! Schema::hasTable('community_event_discussions')) {

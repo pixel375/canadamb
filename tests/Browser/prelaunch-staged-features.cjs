@@ -188,9 +188,10 @@ const password = 'New-browser-qa-42';
         await page.locator('select[name="repeat"]').selectOption('weekly');
         await page.locator('select[name="occurrences"]').selectOption('2');
         await page.locator('textarea[name="body"]').fill('A disposable recurring event for browser verification.');
-        const submitted = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/events');
-        await page.getByRole('button', { name: 'Submit for review' }).click();
-        const eventResponse = await submitted;
+        const [eventResponse] = await Promise.all([
+            page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/events'),
+            page.getByRole('button', { name: 'Submit event', exact: true }).click(),
+        ]);
         check(eventResponse.status() === 302, 'Event submission HTTP ' + eventResponse.status());
         await page.waitForLoadState('load');
         check(new URL(page.url()).pathname === '/account/events', 'Event submission did not redirect to account events: ' + (await page.locator('body').innerText()).slice(0, 2500));

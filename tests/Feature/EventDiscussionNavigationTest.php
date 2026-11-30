@@ -53,6 +53,10 @@ class EventDiscussionNavigationTest extends TestCase
         $this->get($base.'/account/events/'.$event->id.'/edit')->assertOk();
         $this->post($base.'/account/events/'.$event->id.'/cancel', ['version' => $event->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('withdrawn', $event->fresh()->status);
+        $this->get($base.'/account/discussions')->assertOk()
+            ->assertSee('action="/account/discussions/'.$thread->id.'/withdraw"', false);
+        $this->post($base.'/account/discussions/'.$thread->id.'/withdraw', ['version' => $thread->fresh()->contentVersion()])->assertRedirect();
+        $this->assertSame('withdrawn', $thread->fresh()->status);
     }
 
     public function test_event_and_discussion_approval_policies_are_independent_and_locally_restricted(): void
