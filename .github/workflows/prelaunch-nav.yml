@@ -124,6 +124,12 @@ jobs:
           done
           cat newcomer-server.log
           exit 1
+      - name: Exercise installed app offline safety and local utilities
+        env:
+          QA_SHA: ${{ github.sha }}
+        run: |
+          php tests/Browser/seed-local-utilities.php
+          node tests/Browser/prelaunch-local-utilities.cjs
       - name: Preserve screenshots and local logs
         if: always()
         uses: actions/upload-artifact@v4

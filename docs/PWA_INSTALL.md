@@ -1,3 +1,9 @@
+# Section L current implementation — 2026-11-30
+
+The current private release uses the password gate, not an IP allowlist. The worker remains origin-scoped and network-only. No Cache API/IndexedDB, private offline content, precaching or stale account snapshots. A failed same-origin GET navigation receives a fixed generic 503 connection screen containing no identity or requested path; HTTP 403, 404, other server errors and redirects are never replaced. Dynamic HTML is no-store; immutable build assets remain browser-cacheable. Worker source carries the exact validated release SHA, uses updateViaCache none, and checks on visible return/reconnect after a bounded interval. No forced reload or form loss. Existing install identity (/ on each distinct origin) and icons remain stable. Desktop and mobile footer guidance is available; installed standalone mode suppresses it. Provider/device-specific install and update behavior remains physical-device acceptance, not guaranteed by CI.
+
+Manual-last matrix: Android Chrome real WebAPK vs shortcut, iOS Safari Home Screen, separate branded CanadaMB/BrandonMB installs, status/system bars in light/dark/system, host-specific password gates, SSO and persistent login/logout, cold offline start and recovery, update across exact releases without losing a draft, install disabled and notification permissions. Do not relax access or send real push to test. Automated Chromium verifies network-only worker, generic offline screen, exact release marker and per-host identity; real OS install is not simulated. The older entries below are historical, not current deployment instructions.
+
 # CanadaMB optional installable web app (PWA) — prelaunch
 
 ## November 21 follow-up — dark native bars and blue launcher icon (pending deployment)
