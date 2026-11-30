@@ -54,7 +54,7 @@ jobs:
         run: |
           python3 tests/Tools/test_newcomer_sources.py
           python3 tools/check-newcomer-sources.py --inventory-only
-      - run: vendor/bin/pint --test
+      - run: vendor/bin/pint --test -v
       - run: vendor/bin/phpunit
       - run: vendor/bin/phpunit
         env:

@@ -125,7 +125,7 @@ class NetworkController extends Controller
         $days = (int) $data['days'];
         $counts = DB::transaction(function () use ($request, $days) {
             $actor = User::lockForUpdate()->findOrFail($request->user()->id);
-            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id, lock: true), 403);
+            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && AccountRestrictions::blocked($actor->id, lock: true) === false, 403);
             $counts = RetentionInventory::inspect($days);
             Audit::record('privacy.retention-inspected', $actor->id, context: ['days' => $days]);
 
@@ -200,6 +200,7 @@ class NetworkController extends Controller
         $localAssignments = $localModerationEnabled ? DB::table('local_moderators')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
         $localChoices = $localModerationEnabled ? Location::selectable()->orderBy('name')->get(['id', 'name']) : collect();
         $warningsEnabled = $restrictionsEnabled && OwnerNotifications::enabled();
+
         return response()->view('admin.members', compact('warningsEnabled', 'localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
@@ -209,7 +210,7 @@ class NetworkController extends Controller
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'period' => 'nullable|in:7,30,90',
             'site' => ['nullable', Rule::in(array_merge(['network'], Site::pluck('id')->map(fn ($id) => (string) $id)->all()))],
             'actor' => 'nullable|in:system,member', 'actor_id' => 'nullable|integer|min:1|prohibits:actor', 'member_id' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']);
-        abort_if(isset($filters['member_id']) && ! $request->user()->can('manage-theme'), 403);
+        abort_if(isset($filters['member_id']) && $request->user()->can('manage-theme') === false, 403);
         $sites = Site::orderBy('name')->get(['id', 'name']);
         $entries = DB::table('audit_logs')->select('audit_logs.id', 'audit_logs.action', 'audit_logs.site_id', 'audit_logs.actor_id', 'audit_logs.created_at', 'users.name', 'sites.name as site_name')
             ->leftJoin('sites', 'sites.id', '=', 'audit_logs.site_id')
