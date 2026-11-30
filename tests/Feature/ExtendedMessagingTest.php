@@ -24,6 +24,7 @@ class ExtendedMessagingTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
             DB::table('account_restrictions')->delete();
+            DB::table('business_inquiry_settings')->delete();
             Conversation::whereNull('listing_id')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
