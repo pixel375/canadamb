@@ -82,6 +82,29 @@ class LocalContextTest extends TestCase
         $this->assertFalse(LocalWeather::supported($winnipeg));
     }
 
+    public function test_weather_burst_limit_is_shared_without_consuming_daily_budget_on_rejection(): void
+    {
+        Http::preventStrayRequests();
+        $this->freezeTime();
+        $place = Location::where('slug', 'brandon')->sole();
+        $place->update(['latitude' => 49.84, 'longitude' => -99.95]);
+        $weather = app(LocalWeather::class);
+        $settings = ['weather_enabled' => true, 'weather_key_encrypted' => Crypt::encryptString('fixture-burst-key-123456789')];
+        Http::fake(['https://api.weatherapi.com/v1/current.json*' => Http::response(['current' => ['temp_c' => -5, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp]])]);
+        $before = $weather->dailyUsage();
+        for ($index = 0; $index < LocalWeather::SECOND_LIMIT; $index++) {
+            $place->latitude = 49.84 + $index / 100;
+            $this->assertNotNull($weather->current($place, $settings, diagnostic: $index % 2 === 0));
+        }
+        $place->latitude = 49.95;
+        $this->assertNull($weather->current($place, $settings));
+        $this->assertSame($before + LocalWeather::SECOND_LIMIT, $weather->dailyUsage());
+        Http::assertSentCount(LocalWeather::SECOND_LIMIT);
+        $this->travel(2)->seconds();
+        $this->assertNotNull($weather->current($place, $settings));
+        Http::assertSentCount(LocalWeather::SECOND_LIMIT + 1);
+    }
+
     public function test_weather_cache_is_coordinate_bound_and_expires_with_observation_age(): void
     {
         Http::preventStrayRequests();

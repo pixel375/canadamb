@@ -13,6 +13,8 @@ final class LocalWeather
 {
     public const DAILY_LIMIT = 2000;
 
+    public const SECOND_LIMIT = 5;
+
     private static function budgetKey(): string
     {
         return 'local-weather:budget:'.now('UTC')->toDateString();
@@ -73,9 +75,13 @@ final class LocalWeather
                 // Shared daily ceiling: a 31-day month remains below 100,000 calls.
                 $allowed = Cache::lock('local-weather:budget-lock', 5)->get(function () {
                     $bucket = self::budgetKey();
-                    if (RateLimiter::tooManyAttempts($bucket, self::DAILY_LIMIT)) {
+                    // Five per UTC second leaves headroom under the provider's
+                    // ten-per-second free plan even across adjacent buckets.
+                    $second = 'local-weather:burst:'.now('UTC')->timestamp;
+                    if (RateLimiter::tooManyAttempts($bucket, self::DAILY_LIMIT) || RateLimiter::tooManyAttempts($second, self::SECOND_LIMIT)) {
                         return false;
                     }
+                    RateLimiter::hit($second, 2);
                     RateLimiter::hit($bucket, 86400);
 
                     return true;
