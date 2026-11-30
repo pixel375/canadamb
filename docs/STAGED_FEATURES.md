@@ -1,29 +1,36 @@
 # Staged features and migration review
 
-No proposed migration is automatically discovered by ordinary migrate. Read-only inspection is available in Admin → Launch readiness and `php artisan network:staged-features`. A configured flag with missing/unrecorded schema or an unmet dependency fails deployment database validation. The inventory checks migration history, required columns on every proposed table, selected unique/primary keys, conversation listing nullability and dependencies. It is not a full foreign-key, data integrity, type or operator-acceptance audit.
+**No production migration or switch activation is authorized by this document.** Proposed files remain outside ordinary Laravel migrations. `network:staged-plan` emits a read-only fixed manifest, per-file SHA-256, combined fingerprint, schema state, switch state and blockers. `network:staged-features` and Admin → Launch readiness distinguish recorded schema from dependency/activation readiness. Partial/unrecorded or recorded-but-incomplete schema is drift even with switches off. Selected FK delete rules, unique keys and conversation nullability are checked; this is not a full type/data or legal audit.
 
-Review batches in dependency order:
+## Fixed core batch (K01)
 
-| Proposed migration | Scope | Approval considerations |
+| Proposal | Scope | Acceptance before flags |
 | --- | --- | --- |
-| 000001–000002 | Commercial planning and test ledger | Financial retention, sandbox only, independent review |
-| 000003–000004 | Content reports and event discussion links | Moderation and privacy; linked lifecycle |
-| 000005–000007 | Business invitations, disputes, branch/contact changes | Ownership evidence and consent; no forced takeover |
-| 000008 | Saved job searches | Opt-in, portal scope and personal data |
-| 000009 | Conversation alteration | Review nullable foreign key, existing chat integrity, rollback; never drop inquiry history |
-| 000010 | Private photos and inquiry settings | Private media backups, orphan inventory, report access; consent |
-| 000011 | Privacy request intake | Staff, response procedure and fulfillment; not deletion execution |
-| 000012 | Notification preferences | Existing history and follows preserved |
-| 000013 | News candidate reviews | Editorial rights, retention and no auto-publication |
-| 000014 | Saved Marketplace searches | Portal scope, data export and privacy |
-| 000015 | Registration community | Explicit public community consent, fixed local registration scope, legacy accounts remain unknown, export and central verification checks |
-| 000016 | Comment replies | Immutable same-thread parent edge; hidden parent content never quoted; direct notification deduplication and preference checks |
-| 000026 | Member access restrictions | Super-admin-only, confirmed password and version; never delete content; review appeals and recovery before activation |
+| 000003 | Content reports | Staffing, private evidence, retention |
+| 000004 | Event discussion links | Independent approvals, cancellation |
+| 000005–000007 | Business invitations, disputes and changes | Independent evidence, consent, ownership |
+| 000008 | Saved jobs | Opt-in and portal scope |
+| 000009 | Existing conversations | Preserve messages, participants, cursors and listing FK; no destructive rollback |
+| 000010 | Photos and inquiry preferences | Private backups, inventory, consent; inquiry controls require 000009 enabled |
+| 000011–000012 | Privacy intake and notification preferences | Response procedure, private history |
+| 000013–000014 | News candidate reviews, Marketplace saved searches | Rights, scope, retention; no automatic publishing |
+| 000015–000016 | Signup communities and reply links | Legacy accounts remain unknown, parent visibility |
+| 000017 | Owner notifications | Private delivery, retention and warnings |
+| 000018–000020 | Push device registry, announcement consent/delivery | Explicit consent; announcement delivery requires 000019, no sends during prelaunch |
+| 000021–000022 | Direct messaging, text attachments | 000009 enabled for direct; participant-only private data |
+| 000023–000025 | Date-only events, push activity, recurring identity | Existing timed events unchanged; push activity requires 000018 and credentials; no inferred series |
+| 000026–000027 | Account restrictions, Marketplace alerts | Appeals, moderator revocation; 000014 enabled for alerts, legacy opt-out |
+| 000028–000029 | Property snapshots and saves | Legal/publication workflow incomplete; both remain disabled; saves depend on snapshots |
+| 000030–000031 | Business media and local moderators | Rights, retention, independent staff assignment |
 
-For each approved batch: freeze the reviewed commit, rehearse schema changes on disposable SQLite and MariaDB, inspect rollback and populated-data preservation, capture verified production database and private storage backups, review the exact migration diff, and use the existing guarded release process only with explicit database approval. Preserve prelaunch allowlist, suppressed outbound mail and polling, and registration controls. Keep feature flags off until the exact recorded schema, postdeployment checks and operational acceptance are confirmed. Test all active portals and real devices separately.
+Core contains exactly 29 files (000003–000031); commercial 000001–000002 stay separate (K02). Unknown/new proposals are not silently included. No wildcard proposal migration command on production. Feature switches are independent of schema approval, and default off. Other non-schema switches (registration, recurring events, news polling, mail, push delivery, real estate drafts) require separate operational approval.
 
-Do not use migrate:fresh, direct cascades, destructive rollback, or unreviewed seeders on production. See PRIVACY_RETENTION.md and COMMERCIAL_SCHEMA_REVIEW.md for special considerations. Recurring event submissions use a separate default-off switch and existing event schema.
+## Rehearsal and owner-last sequence
 
-| 000027 | Marketplace saved-search alerts | Optional per-search in-site match tracking, existing searches opt out; no email/push or scheduled delivery |
+1. Freeze exact commit, run `php artisan network:staged-plan`; record manifest and exact selected migration files. Reconcile any mismatch before approval. CI runs the populated core-only rehearsal on disposable SQLite and MariaDB, preserving old chats, messages, listings, timed events, discussion follows/notifications, configuration and saved-search defaults; repeat migration is a no-op. Commercial tables must remain absent.
+2. Owner approves explicit subset, dependencies, retention/legal policies and database change. Promotion requires reviewed migration paths and adapted test harness; ordinary Hostinger update refuses changes to standard migrations/seeders. Do not bypass this gate. No production writer is added by K01.
+3. Capture verified private database and storage backups, exact database target/grants, recorded migration state, free capacity, pause cron and writes, rehearse restore in isolated disposable schema. MariaDB DDL can be non-atomic. If partial failure, leave maintenance in place, preserve backup and evidence, reconcile independently; never use migrate:fresh, destructive down, direct cascade or unreviewed seeders on production.
+4. Approved schema-only change: keep all new flags off; independent exact-SHA schema/backup/access audits, manifest comparison and portal verification. Then approve switches in dependency order, test selected feature and flag-off behavior; do not enable live external delivery or commercial features. Existing restrictions must not be silently reversed.
+5. Physical device and provider acceptance, support and retention procedure, registration and launch are separate owner decisions. Record receipts with exact SHA and approved flags; no credential values or private records in logs.
 
-Marketplace alert activation: review migration 000027 alongside 000014, enable CANADAMB_MARKETPLACE_SEARCH_ALERTS only after schema and saved-search activation. Existing searches remain opted out. A member can enable or pause per search, see new visible matching listings (not their own), and mark matches checked through the displayed cutoff. Items published at or after that second remain new until a later check. Filtering uses the saved portal rather than a temporary location preference; exports include the member's opt-in and checked timestamp. No email, push, background scans, or unread-badge inflation. Test expiry, moderation, scope, same-second publications, and flag-off before acceptance.
+See PRIVACY_RETENTION.md, NOTIFICATION_ACCEPTANCE.md and COMMERCIAL_SCHEMA_REVIEW.md. Marketplace alerts remain on-demand, scoped to saved portal, opt-in per search, same-second-safe cutoff, no external delivery.

@@ -30,6 +30,13 @@ final class StagedActivationPlan
             }
         }
         ksort($migrations);
+        $ids = array_map(fn ($name) => explode('_', $name)[1] ?? '', array_keys($migrations));
+        $expected = array_merge(StagedFeatures::CORE_IDS, StagedFeatures::COMMERCIAL_IDS);
+        sort($ids);
+        sort($expected);
+        if ($ids !== $expected) {
+            $blockers[] = 'Proposal membership differs from the frozen Section K inventory';
+        }
         foreach (array_diff(array_keys($files), array_keys($migrations)) as $unknown) {
             $blockers[] = 'Unreviewed proposal file: '.$unknown;
         }

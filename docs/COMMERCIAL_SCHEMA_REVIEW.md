@@ -17,3 +17,5 @@ Baseline release: cf91a97d5ba309de54c3947138dcaf9844025557. SQLite and MariaDB e
 5. For actual provider sandbox testing, use dedicated test credentials and a verified event retrieval/relay process. Test mismatched amount, stale/tampered signature, network timeout/retry, duplicate event, expiry and cancellation. Require independent approval before any live checkout or ad delivery.
 
 Review is technical preparation, not permission to change the production database or activate sales.
+
+Section K separation: the frozen core rehearsal excludes 000001–000002 and asserts all four commercial tables absent. Read-only staged-plan identifies the commercial group and flags, but does not approve either group. Do not promote a commercial proposal as part of a core schema batch. Future proposals require explicit manifest and acceptance review.

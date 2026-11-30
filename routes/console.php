@@ -82,7 +82,7 @@ Artisan::command('network:staged-features', function () {
     $features = StagedFeatures::inspect();
     $this->line(json_encode($features, JSON_THROW_ON_ERROR));
 
-    return collect($features)->contains(fn ($feature) => $feature['configured'] && ! $feature['ready']) ? 1 : 0;
+    return collect($features)->contains(fn ($feature) => $feature['drift'] || ($feature['configured'] && ! $feature['ready'])) ? 1 : 0;
 })->purpose('Read-only inventory of proposed migrations, schema and activation switches');
 
 Artisan::command('network:staged-plan', function () {
