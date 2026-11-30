@@ -92,9 +92,9 @@ Owner feedback set 1: 2026-11-26. This file supersedes conflicting earlier roadm
   - [x] F04a — Core Marketplace implementation before final fixes: existing expiry, seller pages, scope and saved-search matching, photo version/ownership, private media cleanup, bounded browser replay and optional EXIF orientation reviewed; ebf42f91 SQLite/MariaDB and Chromium passed. New malformed-token and EXIF regression CI remains separately pending. Staged saved searches/alerts and physical gallery acceptance remain manual-last.
 
 ## G — Real estate (P1; compliance gate P0 if enabled)
-- [ ] G01 Regulatory review, written owner/agent authority, brokerage/registration and mandatory disclosures, address/privacy, expiry/takedown and media review.
-- [ ] G02 Public submit/review/publish lifecycle with independent moderation, safe gallery/contact, sale/rental/land/commercial, expiry/renew/removal; explicit flag approval. Private drafts stay private until then.
-- [ ] G03 Property cards/details, saved properties/searches, related results; optional map discovery; real-device tests.
+- [ ] G01 Regulatory review, written owner/agent authority, brokerage/registration and mandatory disclosures, address/privacy, expiry/takedown and media review. **Pass:** Current owner self-declaration must match submitted revision; reviewer role revalidated under lock. Private pages/media explicitly no-store/no-referrer/noindex. Formal authority and regulatory approval remain manual.
+- [ ] G02 Public submit/review/publish lifecycle with independent moderation, safe gallery/contact, sale/rental/land/commercial, expiry/renew/removal; explicit flag approval. Private drafts stay private until then. **Pass:** proposed 000028 separate public-only approval snapshots with reviewed photo allowlist, independent reviewer, registration reference for agent/brokerage, consent reference, expiry/revocation and Manitoba scope; public status and flag alone cannot expose records. No publication endpoint or migration activation. Exact CI pending.
+- [ ] G03 Property cards/details, saved properties/searches, related results; optional map discovery; real-device tests. **Pass:** staged approval-gated public browse/detail/photo/sitemap regression expanded; additional UI work follows.
 - G04 — Deferred (P2): Manitoba property commercial promotions/agent plans; not core launch scope.
 
 ## H — Business and jobs (P1)

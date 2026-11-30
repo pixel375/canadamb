@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\PropertyDraftController;
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
@@ -28,14 +30,18 @@ class PropertyReviewController extends Controller
 
         $places = Location::selectable()->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.properties', compact('items', 'filters', 'counts', 'places'));
+        return response()->view('admin.properties', compact('items', 'filters', 'counts', 'places'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function show(Request $request, int $property)
     {
         $item = $this->reviewable($request)->with('photos')->findOrFail($property);
 
-        return view('properties.show', ['item' => $item, 'review' => true, 'reviewReturnFilters' => $this->returnFilters($request)]);
+        $authority = $item->status === 'submitted' ? $this->declaration($item) : null;
+
+        return response()->view('properties.show', ['item' => $item, 'review' => true, 'authority' => $authority, 'reviewReturnFilters' => $this->returnFilters($request)])
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function media(Request $request, int $property, int $photo)
@@ -47,12 +53,15 @@ class PropertyReviewController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
         $filters = DB::transaction(function () use ($request, $property) {
+            $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($reviewer->hasVerifiedEmail() && $reviewer->can('manage-network') && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
             $item = $this->reviewable($request)->lockForUpdate()->findOrFail($property);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->contentVersion(), $version), 409, 'Draft changed. Reload before reviewing.');
             $data = $request->validate(['action' => 'required|in:review,request-changes', 'note' => 'required|string|min:10|max:1200']);
             $filters = $this->returnFilters($request);
             if ($data['action'] === 'review') {
+                abort_unless($this->declaration($item) !== null, 409, 'A current authority declaration is required. Request changes and ask the owner to resubmit.');
                 $request->validate([
                     'owner_authority_checked' => 'required|accepted',
                     'seller_role_checked' => 'required|accepted',
@@ -79,6 +88,22 @@ class PropertyReviewController extends Controller
         $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
 
         return redirect('/admin/properties'.($query === '' ? '' : '?'.$query))->with('status', 'Private review decision saved.');
+    }
+
+    private function declaration(PropertyListing $item): ?object
+    {
+        $record = DB::table('audit_logs')->where('action', 'property-draft.authority-declared')
+            ->where('actor_id', $item->owner_id)->where('context->property', $item->id)
+            ->where('context->content_sha256', $item->contentVersion())->latest('id')->first(['context', 'created_at']);
+        if (! $record) {
+            return null;
+        }
+        $context = json_decode($record->context, true);
+        if (($context['version'] ?? null) !== 1 || ! in_array($context['capacity'] ?? null, ['owner', 'authorized-agent'], true)) {
+            return null;
+        }
+
+        return (object) ['capacity' => $context['capacity'], 'created_at' => $record->created_at];
     }
 
     private function filterRules(string $prefix = ''): array

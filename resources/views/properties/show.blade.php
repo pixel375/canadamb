@@ -38,6 +38,11 @@
                 <h2>{{ $item->status === 'submitted' ? 'Private review checklist' : 'Reopen a reviewed draft' }}</h2>
                 <p class="field-note">Review is internal only. No action on this page authorizes or publishes an advertisement.</p>
                 @if($item->status === 'submitted')
+                    @if($authority ?? null)
+                        <p class="field-note">Current self-declaration: {{ $authority->capacity === 'owner' ? 'Owner' : 'Authorized representative' }} · {{ $authority->created_at }}. Written authority must be checked independently.</p>
+                    @else
+                        <p class="notice notice-error">No matching authority declaration for this revision. Request changes and ask the owner to resubmit.</p>
+                    @endif
                     <fieldset class="property-review-checks">
                         <legend>Check each item before marking reviewed</legend>
                         <label><input type="checkbox" name="owner_authority_checked" value="1"> I have independently checked the owner's or authorized agent's advertising authority.</label>
@@ -48,7 +53,7 @@
                 @endif
                 <label>Private review note<textarea name="note" minlength="10" maxlength="1200" required rows="4">{{ old('note') }}</textarea></label>
                 <div class="inline-actions">
-                    @if($item->status === 'submitted')
+                    @if($item->status === 'submitted' && ($authority ?? null))
                         <button class="button button-primary" name="action" value="review">Mark privately reviewed</button>
                     @endif
                     <button class="button button-outline" name="action" value="request-changes">Request changes</button>

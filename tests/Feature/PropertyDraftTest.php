@@ -47,7 +47,7 @@ class PropertyDraftTest extends TestCase
         Storage::disk('public')->assertMissing($media->thumbnail_path);
         $thumbnail = "$path/media/$media->id";
 
-        $this->get($path)->assertOk()->assertSee('Private address sample');
+        $this->get($path)->assertOk()->assertSee('Private address sample')->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
         $this->get('https://canadamb.ca/account/properties?status=draft&q=outbuilding')->assertOk()->assertSee($draft->title)->assertSee('1 draft found');
         $this->get('https://canadamb.ca/account/properties?status=reviewed')->assertOk()->assertDontSee($draft->title);
         $this->get('https://canadamb.ca/account/properties?location='.$draft->location_id.'&min_price=300000&max_price=320000')->assertOk()->assertSee($draft->title);
@@ -85,7 +85,7 @@ class PropertyDraftTest extends TestCase
 
         $review = "https://canadamb.ca/admin/properties/$draft->id";
         $this->post($review, ['action' => 'review'])->assertForbidden();
-        $this->actingAs($admin)->get($review)->assertOk()->assertSee($draft->title);
+        $this->actingAs($admin)->get($review)->assertOk()->assertSee($draft->title)->assertSee('Current self-declaration: Owner')->assertHeader('Cache-Control', 'no-store, private');
         $this->get('https://canadamb.ca/admin/properties?status=submitted&q=outbuilding&location='.$draft->location_id)->assertOk()->assertSee($draft->title);
         $this->get('https://canadamb.ca/admin/properties?status=submitted&location='.$outside)->assertOk()->assertDontSee($draft->title);
         $this->get('https://canadamb.ca/admin/properties?status=reviewed')->assertOk()->assertDontSee($draft->title);
@@ -107,6 +107,23 @@ class PropertyDraftTest extends TestCase
             'action' => 'property-draft.review',
         ]);
         $this->get("https://brandonmb.ca/real-estate/$draft->id")->assertNotFound();
+    }
+
+    public function test_review_requires_current_authority_declaration(): void
+    {
+        config(['network.property_drafts' => true]);
+        $owner = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $draft = PropertyListing::create(['owner_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Missing authority fixture', 'description' => 'A private property without an authority declaration.', 'transaction' => 'sale',
+            'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000]);
+        $draft->forceFill(['status' => 'submitted'])->save();
+        $path = 'https://canadamb.ca/admin/properties/'.$draft->id;
+        $this->actingAs($admin)->get($path)->assertOk()->assertSee('No matching authority declaration')->assertDontSee('Mark privately reviewed');
+        $this->post($path, ['version' => $draft->fresh()->contentVersion(), 'action' => 'review', 'note' => 'All checks marked for fixture.',
+            'owner_authority_checked' => '1', 'seller_role_checked' => '1', 'property_details_checked' => '1', 'media_checked' => '1'])->assertConflict();
+        $this->post($path, ['version' => $draft->fresh()->contentVersion(), 'action' => 'request-changes', 'note' => 'Please resubmit an authority declaration.'])->assertRedirect();
+        $this->assertSame('changes_requested', $draft->fresh()->status);
     }
 
     public function test_private_property_draft_composer_retains_explicit_all_manitoba_scope(): void

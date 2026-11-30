@@ -5,15 +5,29 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RealEstateBrowsingTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseMigrations;
 
-    protected $seed = true;
+    public function runDatabaseMigrations()
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            DB::table('property_publication_photos')->delete();
+            DB::table('property_publications')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
 
     public function test_both_hosts_have_a_real_property_browser_without_exposing_private_reviewed_drafts(): void
     {
@@ -61,6 +75,12 @@ class RealEstateBrowsingTest extends TestCase
         Storage::fake('local');
         Storage::disk('local')->put('property-drafts/11111111-1111-4111-8111-111111111111-preview.webp', 'fake webp bytes');
         $photo = $listed->photos()->first();
+        $this->approve($listed);
+        DB::table('property_publication_photos')->insert(['property_listing_id' => $listed->id, 'property_photo_id' => $photo->id, 'image_path' => $photo->image_path, 'thumbnail_path' => $photo->thumbnail_path]);
+        $unapproved = $this->property('brandon', 'Unapproved status only', 'published');
+        $expired = $this->property('brandon', 'Expired approval fixture', 'published');
+        $this->approve($expired);
+        DB::table('property_publications')->where('property_listing_id', $expired->id)->update(['expires_at' => now()->subSecond()]);
 
         // A manually entered 'published' status alone cannot bypass rollout.
         $this->get('https://brandonmb.ca/real-estate')->assertDontSee('Potential published ranch');
@@ -75,11 +95,15 @@ class RealEstateBrowsingTest extends TestCase
         config(['network.real_estate_public_listings' => true]);
         $this->get('https://brandonmb.ca/real-estate')->assertOk()
             ->assertSee('Potential published ranch')
-            ->assertDontSee('Never published private rental')
+            ->assertDontSee('Never published private rental')->assertDontSee('Unapproved status only')->assertDontSee('Expired approval fixture')
             ->assertDontSee('100 Private Lane')
             ->assertDontSee('NW secret quarter');
         $this->get('https://canadamb.ca/real-estate/'.$listed->id)->assertOk()->assertSee('Potential published ranch')->assertDontSee('NW secret quarter');
         $this->get('https://canadamb.ca/real-estate/'.$reviewed->id)->assertNotFound();
+        $this->get('https://canadamb.ca/real-estate/'.$unapproved->id)->assertNotFound();
+        $this->get('https://canadamb.ca/real-estate/'.$expired->id)->assertNotFound();
+        $listed->forceFill(['description' => 'Unreviewed private text change'])->save();
+        $this->get('https://canadamb.ca/real-estate/'.$listed->id)->assertOk()->assertDontSee('Unreviewed private text change');
         $this->get('https://brandonmb.ca/sitemap.xml')->assertOk()
             ->assertSee('<loc>https://brandonmb.ca/real-estate/'.$listed->id.'</loc>', false)
             ->assertDontSee('/real-estate/'.$reviewed->id);
@@ -92,6 +116,9 @@ class RealEstateBrowsingTest extends TestCase
             ->assertDontSee('NW secret quarter');
         $url = 'https://brandonmb.ca/real-estate/'.$listed->id.'/photo/'.$photo->id;
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $unapprovedPhoto = $listed->photos()->create(['image_path' => 'property-drafts/22222222-2222-4222-8222-222222222222.webp', 'thumbnail_path' => 'property-drafts/22222222-2222-4222-8222-222222222222-preview.webp', 'position' => 1]);
+        Storage::disk('local')->put($unapprovedPhoto->thumbnail_path, 'unapproved private fixture');
+        $this->get('https://brandonmb.ca/real-estate/'.$listed->id.'/photo/'.$unapprovedPhoto->id)->assertNotFound();
         $photo->update(['thumbnail_path' => 'unrelated.webp']);
         Storage::disk('local')->put('unrelated.webp', 'private fixture');
         $this->get($url)->assertNotFound();
@@ -107,6 +134,10 @@ class RealEstateBrowsingTest extends TestCase
         $this->get('https://canadamb.ca/real-estate?property_type=house&min_price=350001')->assertDontSee('Potential published ranch');
         $this->get('https://canadamb.ca/real-estate?property_type=house&max_price=350000')
             ->assertSee('Potential published ranch');
+        DB::table('property_publications')->where('property_listing_id', $listed->id)->update(['revoked_at' => now()]);
+        $this->get('https://brandonmb.ca/real-estate/'.$listed->id)->assertNotFound();
+        $this->get($url)->assertNotFound();
+        $this->get('https://brandonmb.ca/sitemap.xml')->assertDontSee('/real-estate/'.$listed->id);
     }
 
     public function test_advanced_property_filters_respect_publication_gate_and_explicit_features(): void
@@ -114,7 +145,9 @@ class RealEstateBrowsingTest extends TestCase
         $rental = $this->property('brandon', 'Pet friendly rental fixture', 'published', 'rent');
         $rental->forceFill(['bathrooms' => 2.5, 'floor_area' => 1200, 'acreage' => 0.2, 'year_built' => 2015,
             'available_on' => '2027-01-01', 'pets_allowed' => true])->save();
+        $this->approve($rental);
         $other = $this->property('brandon', 'Unspecified rental fixture', 'published', 'rent');
+        $this->approve($other);
         $this->property('brandon', 'Private rental fixture', 'reviewed', 'rent')->forceFill(['pets_allowed' => true])->save();
         $url = 'https://brandonmb.ca/real-estate?pets=allowed&bathrooms=2&min_floor_area=1000&year_min=2010&available_by=2027-02-01';
         $this->get($url)->assertOk()->assertDontSee('Pet friendly rental fixture');
@@ -129,7 +162,7 @@ class RealEstateBrowsingTest extends TestCase
     {
         config(['network.real_estate_public_listings' => true]);
         for ($i = 0; $i < 19; $i++) {
-            $this->property($i === 0 ? 'elkhorn' : 'brandon', 'Scope property '.$i, 'published');
+            $this->approve($this->property($i === 0 ? 'elkhorn' : 'brandon', 'Scope property '.$i, 'published'));
         }
         $response = $this->withCookie('canadamb_community', 'brandon')
             ->get('https://canadamb.ca/real-estate?location=&q=Scope&unused=1')->assertOk();
@@ -150,6 +183,14 @@ class RealEstateBrowsingTest extends TestCase
         $this->get('https://canadamb.ca/real-estate?min_price=-1')->assertSessionHasErrors('min_price');
         $this->get('https://canadamb.ca/real-estate?sort=sql')->assertSessionHasErrors('sort');
         $this->get('https://canadamb.ca/real-estate?location=outside-province')->assertSessionHasErrors('location');
+    }
+
+    private function approve(PropertyListing $item): void
+    {
+        DB::table('property_publications')->insert($item->only(['location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed']) + [
+            'property_listing_id' => $item->id, 'reviewer_id' => User::factory()->create(['role' => 'network_admin'])->id,
+            'authority_reference' => 'synthetic-test-approval', 'approved_at' => now(), 'expires_at' => now()->addWeek(),
+        ]);
     }
 
     private function property(string $slug, string $title, string $status, string $transaction = 'sale'): PropertyListing

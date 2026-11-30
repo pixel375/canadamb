@@ -65,7 +65,7 @@ class RealEstateController extends Controller
         };
 
         $items = $query->paginate(18)->appends(LocationScope::preserveAll($filters));
-        $publicEnabled = (bool) config('network.real_estate_public_listings');
+        $publicEnabled = PublicProperties::enabled($site);
 
         return view('real-estate.index', compact('items', 'filters', 'locations', 'selectedLocation', 'publicEnabled'));
     }
@@ -82,7 +82,9 @@ class RealEstateController extends Controller
     {
         $item = $this->visible($request)->findOrFail($property);
 
-        return PropertyDraftController::privatePhoto($item, $photo);
+        abort_unless($item->photos->contains('id', $photo), 404);
+
+        return PropertyDraftController::privatePhoto($item, $photo, $request->query('size') === 'full');
     }
 
     /**
@@ -94,6 +96,10 @@ class RealEstateController extends Controller
         $site = $request->attributes->get('site');
         abort_unless(PublicProperties::moduleEnabled($site), 404);
 
-        return PublicProperties::visible($site)->with(['location', 'photos']);
+        return PublicProperties::visible($site)->with(['location', 'photos' => function ($query) use ($site) {
+            if (PublicProperties::enabled($site)) {
+                PublicProperties::approvedPhotos($query);
+            }
+        }]);
     }
 }

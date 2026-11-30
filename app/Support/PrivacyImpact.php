@@ -10,6 +10,7 @@ final class PrivacyImpact
     private const RECORDS = [
         'Marketplace listings' => ['listings', 'user_id'],
         'Property records' => ['property_listings', 'owner_id'],
+        'Property publication approvals as reviewer' => ['property_publications', 'reviewer_id'],
         'Business memberships' => ['business_memberships', 'user_id'],
         'Business claims' => ['business_claims', 'user_id'],
         'Business updates' => ['business_updates', 'author_id'],

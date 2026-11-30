@@ -42,7 +42,8 @@ class PropertyDraftController extends Controller
         };
         $items = $items->latest('id')->paginate(20)->appends($filters);
 
-        return view('properties.index', compact('items', 'filters', 'statuses', 'counts', 'places'));
+        return response()->view('properties.index', compact('items', 'filters', 'statuses', 'counts', 'places'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function history(Request $request)
@@ -58,14 +59,16 @@ class PropertyDraftController extends Controller
             ->with('location:id,name')->latest('updated_at')->latest('id')
             ->paginate(20, ['id', 'title', 'location_id', 'transaction', 'property_type', 'updated_at'])->appends($filters + ($returnFilters ? ['return_filters' => $returnFilters] : []));
 
-        return view('properties.history', compact('items', 'filters', 'returnFilters'));
+        return response()->view('properties.history', compact('items', 'filters', 'returnFilters'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function show(Request $request, int $property)
     {
         $item = $this->owned($request)->with('photos')->findOrFail($property);
 
-        return view('properties.show', ['item' => $item, 'review' => false, 'returnFilters' => $this->ownerReturnFilters($request)]);
+        return response()->view('properties.show', ['item' => $item, 'review' => false, 'returnFilters' => $this->ownerReturnFilters($request)])
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function create(Request $request)
@@ -321,7 +324,7 @@ class PropertyDraftController extends Controller
         $path = $full ? $photo->image_path : $photo->thumbnail_path;
         abort_unless(ListingPhotos::readablePath('local', 'property-drafts', $path, ! $full), 404);
 
-        return $disk->response($path, 'property-photo.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex']);
+        return $disk->response($path, 'property-photo.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
     }
 
     private function ownerFilterRules(Request $request, string $prefix = ''): array
@@ -380,14 +383,14 @@ class PropertyDraftController extends Controller
     {
         $site = $request->attributes->get('site');
 
-        return view('properties.form', [
+        return response()->view('properties.form', [
             'item' => $item, 'duplicating' => $duplicating,
             'returnFilters' => $this->ownerReturnFilters($request),
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
             'suggestedLocation' => $item->exists ? null : LocationScope::currentBrowsing($site),
             'suggestedTransaction' => in_array($request->query('transaction'), ['sale', 'rent'], true) ? $request->query('transaction') : null,
             'suggestedType' => is_string($request->query('property_type')) && isset(PropertyListing::TYPES[$request->query('property_type')]) ? $request->query('property_type') : null,
-        ]);
+        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     private function draftData(Request $request): array

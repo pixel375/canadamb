@@ -37,6 +37,8 @@ final class StagedFeatures
         'notification_preferences' => ['user_id', 'discussion_replies', 'job_summary', 'updated_at'],
         'news_candidate_reviews' => ['candidate_id', 'reviewer_id', 'dismissed', 'reason', 'updated_at'],
         'marketplace_searches' => ['id', 'user_id', 'site_id', 'name', 'filters', 'filter_key', 'created_at', 'updated_at'],
+        'property_publications' => ['property_listing_id', 'reviewer_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'authority_reference', 'registration_reference', 'approved_at', 'expires_at', 'revoked_at'],
+        'property_publication_photos' => ['property_listing_id', 'property_photo_id', 'image_path', 'thumbnail_path'],
     ];
 
     private const UNIQUE_KEYS = [
@@ -69,9 +71,12 @@ final class StagedFeatures
         'notification_preferences' => [['user_id']],
         'news_candidate_reviews' => [['candidate_id']],
         'marketplace_searches' => [['id'], ['user_id', 'site_id', 'filter_key']],
+        'property_publications' => [['property_listing_id']],
+        'property_publication_photos' => [['property_listing_id', 'property_photo_id']],
     ];
 
     public const DEFINITIONS = [
+        ['2026_11_30_000028_create_property_publication_snapshots', 'Property publication snapshots', 'real_estate_public_listings', ['property_publications', 'property_publication_photos'], [], [], 'Read-only approved snapshots and expiry/revocation gate; no publication endpoint or legal approval. Keep disabled.'],
         ['2026_11_29_000027_add_marketplace_search_alerts', 'Marketplace saved-search alerts', 'marketplace_search_alerts', [], ['marketplace_searches' => ['alerts', 'checked_at']], ['marketplace_searches'], 'Optional on-demand match counts; no scheduled email or push. Existing searches remain opted out.'],
         ['2026_11_29_000026_create_account_restrictions', 'Member access restrictions', 'account_restrictions', ['account_restrictions'], [], [], 'Reversible member-only restrictions, session revocation and independent review; no content deletion.'],
         ['2026_11_27_000025_create_event_series_occurrences', 'Persistent recurring event series', 'event_series_identity', ['event_series_occurrences'], [], [], 'New repeated submissions only; historical occurrences are never inferred or grouped by title.'],
