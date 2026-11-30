@@ -80,6 +80,25 @@ class CommunityPublishingTest extends TestCase
         $this->actingAs($reader)->post("$city/replies", ['body' => ''])->assertStatus(409);
     }
 
+    public function test_pending_event_cap_applies_even_without_recurring_events(): void
+    {
+        config(['network.recurring_events' => false]);
+        $member = User::factory()->create();
+        $location = Location::where('slug', 'brandon')->sole()->id;
+        $start = now('America/Winnipeg')->addDays(7)->startOfHour();
+        $data = ['title' => 'Pending limit event', 'body' => 'A community event for moderation.',
+            'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club'];
+        for ($i = 0; $i < 24; $i++) {
+            CommunityEvent::create($data + ['author_id' => $member->id, 'location_id' => $location,
+                'starts_at' => $start->copy()->addDays($i)->utc()->format('Y-m-d H:i:s')]);
+        }
+        $input = array_replace($data, ['title' => 'New pending event', 'starts_at' => $start->format('Y-m-d\TH:i')]);
+        $this->actingAs($member)->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('starts_at');
+        $this->assertDatabaseCount('community_events', 24);
+        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/events', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('community_events', 25);
+    }
+
     public function test_timed_event_cannot_span_more_than_one_year(): void
     {
         $this->travelTo('2026-11-29 12:00:00');

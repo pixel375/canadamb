@@ -217,7 +217,7 @@ class CommunityEventController extends Controller
         DB::transaction(function () use ($request, $site, $data, $dates, $count, $frequency, $autoApprove) {
             $author = $request->user()->id;
             User::lockForUpdate()->findOrFail($author);
-            if (config('network.recurring_events')) {
+            if (! $autoApprove) {
                 $pending = CommunityEvent::where('author_id', $author)->where('status', 'pending')->count();
                 if ($pending + $count > 24) {
                     throw ValidationException::withMessages(['starts_at' => 'You can have up to 24 pending event submissions.']);
@@ -337,7 +337,7 @@ class CommunityEventController extends Controller
                 ->whereIn('status', ['pending', 'approved'])->exists()) {
                 throw ValidationException::withMessages(['starts_at' => 'An occurrence with this title and start time already exists.']);
             }
-            if ($item->status !== 'pending' && config('network.recurring_events')
+            if ($item->status !== 'pending'
                 && CommunityEvent::where('author_id', $author)->where('status', 'pending')->count() >= 24) {
                 throw ValidationException::withMessages(['starts_at' => 'You can have up to 24 pending event submissions.']);
             }

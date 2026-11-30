@@ -212,7 +212,7 @@ class DiscussionHubTest extends TestCase
             ->assertSee('name="organizer"', false)
             ->assertSee('name="event_url"', false);
         $this->get('https://brandonmb.ca/community/new?type=event')
-            ->assertOk()->assertSee('Event request');
+            ->assertOk()->assertSee('Choose post type')->assertSee('Submit event');
         $this->get('https://canadamb.ca/events/new')->assertRedirect('/community/new?type=event');
         $this->get('https://canadamb.ca/events')->assertOk()
             ->assertSee('href="/community"', false)
