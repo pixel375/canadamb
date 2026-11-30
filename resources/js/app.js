@@ -258,11 +258,22 @@ if (siteDrawer && siteMenuOpen && typeof siteDrawer.showModal === 'function') {
 // Register a pass-through worker so Chromium can offer real app install prompts.
 // Every request still goes to Hostinger; no Cache API, precache or offline store.
 if ('serviceWorker' in navigator && document.querySelector('link[rel="manifest"]')) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-            // Installation CTA remains hidden without browser eligibility.
-        });
-    });
+    const registerWorker = async () => {
+        try {
+            const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+            let checkedAt = Date.now();
+            const checkWorker = () => {
+                if (!document.hidden && navigator.onLine && Date.now() - checkedAt >= 30 * 60 * 1000) {
+                    checkedAt = Date.now();
+                    registration.update().catch(() => {});
+                }
+            };
+            document.addEventListener('visibilitychange', checkWorker);
+            window.addEventListener('online', checkWorker);
+        } catch { /* Browser eligibility or access gate may prevent registration. */ }
+    };
+    if (document.readyState === 'complete') registerWorker();
+    else window.addEventListener('load', registerWorker, { once: true });
 }
 
 const installWrap = document.getElementById('pwa-install');
@@ -338,6 +349,7 @@ if (installWrap && installButton) {
     window.addEventListener('appinstalled', hide);
     window.matchMedia('(display-mode: standalone)').addEventListener('change', event => {
         if (event.matches) hide();
+        else updateInstall();
     });
 }
 
@@ -900,32 +912,64 @@ if (localClocks.length) {
     updateClocks();
 }
 
-// Fetch only for a rendered, configured community, once per page. No client credential.
+// Only request configured community weather while its desktop row or mobile
+// drawer is visible. Refresh long-open views without retaining stale observations.
 const weatherWidgets = [...document.querySelectorAll('[data-local-weather]')];
 if (weatherWidgets.length) {
     const endpoint = weatherWidgets[0].dataset.localWeather;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const drawer = document.getElementById('site-drawer');
+    const visible = () => !document.hidden && (desktop.matches || drawer?.open);
+    const timeFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' });
+    let lastAttempt = 0, observedAt = 0, pending = false, timer;
+    const hideWeather = () => {
+        for (const widget of weatherWidgets) {
+            widget.hidden = true;
+            widget.parentElement.querySelector('[data-weather-disclaimer]').hidden = true;
+        }
+    };
+    const schedule = () => {
+        clearTimeout(timer);
+        if (!visible()) return;
+        const now = Date.now();
+        const next = Math.min(lastAttempt + 45 * 60 * 1000, observedAt ? observedAt + 2 * 60 * 60 * 1000 : Infinity);
+        timer = setTimeout(loadWeather, Math.max(1000, next - now));
+    };
     const loadWeather = async () => {
+        clearTimeout(timer);
+        const now = Date.now();
+        if (observedAt && now >= observedAt + 2 * 60 * 60 * 1000) {
+            observedAt = 0;
+            hideWeather();
+        }
+        if (!visible() || pending) return;
+        if (lastAttempt && now - lastAttempt < 45 * 60 * 1000) { schedule(); return; }
+        pending = true;
+        lastAttempt = now;
         try {
-            const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
-            if (!response.ok || response.redirected) return;
+            const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+            if (!response.ok || response.redirected) throw new Error('Weather unavailable');
             const { weather } = await response.json();
-            if (!weather || !Number.isFinite(weather.temperature_c) || !Number.isFinite(weather.observed_at)) return;
+            if (!weather || !Number.isFinite(weather.temperature_c) || Math.abs(weather.temperature_c) > 80 ||
+                !Number.isFinite(weather.observed_at) || typeof weather.condition !== 'string' || !weather.condition.trim() ||
+                weather.condition.length > 80 || weather.observed_at * 1000 <= Date.now() - 7200000 ||
+                weather.observed_at * 1000 > Date.now() + 300000) throw new Error('Weather unavailable');
+            observedAt = weather.observed_at * 1000;
             for (const widget of weatherWidgets) {
                 widget.querySelector('[data-weather-value]').textContent = weather.temperature_c + '°C · ' + weather.condition;
-                widget.querySelector('[data-weather-observed]').textContent = ' · ' + new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' }).format(new Date(weather.observed_at * 1000));
+                widget.querySelector('[data-weather-observed]').textContent = ' · Observed ' + timeFormat.format(new Date(observedAt));
                 widget.hidden = false;
                 widget.parentElement.querySelector('[data-weather-disclaimer]').hidden = false;
             }
-        } catch { /* Optional utility; keep navigation usable when offline. */ }
+        } catch {
+            observedAt = 0;
+            hideWeather();
+        } finally { pending = false; schedule(); }
     };
-    if (window.matchMedia('(min-width: 1024px)').matches) loadWeather();
-    else {
-        const drawer = document.getElementById('site-drawer');
-        if (drawer) {
-            const observer = new MutationObserver(() => { if (drawer.open) { observer.disconnect(); loadWeather(); } });
-            observer.observe(drawer, { attributes: true, attributeFilter: ['open'] });
-        }
-    }
+    desktop.addEventListener('change', loadWeather);
+    document.addEventListener('visibilitychange', loadWeather);
+    if (drawer) new MutationObserver(loadWeather).observe(drawer, { attributes: true, attributeFilter: ['open'] });
+    loadWeather();
 }
 
 

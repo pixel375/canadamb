@@ -42,14 +42,17 @@ class PwaController extends Controller
     }
 
     /**
-     * A pass-through worker permits install promotion in Chromium without
-     * storing any private responses or providing unauthenticated offline data.
+     * Network-only requests; a fixed generic offline document contains no account data.
      */
     public function serviceWorker(Request $request, NetworkSettings $settings): Response
     {
         $site = $this->enabledSite($request, $settings);
 
-        $javascript = <<<'JS'
+        $build = public_path('build/source-commit');
+        $release = is_readable($build) ? trim((string) file_get_contents($build)) : '';
+        $release = preg_match('/^[a-f0-9]{40}$/D', $release) ? $release : 'development';
+        $javascript = '// Release: '.$release."\n";
+        $javascript .= <<<'JS'
 self.addEventListener('install', () => {
     self.skipWaiting();
 });
@@ -57,11 +60,18 @@ self.addEventListener('activate', event => {
     event.waitUntil(self.clients.claim());
 });
 self.addEventListener('fetch', event => {
-    // No Cache API, IndexedDB, precaching or offline pages. Requests remain
-    // bound to the server's existing prelaunch and session authorization.
+    // Never persist or replay private responses. HTTP errors and redirects
+    // remain server responses, including the prelaunch gate and SSO.
     if (event.request.method !== 'GET' ||
         new URL(event.request.url).origin !== self.location.origin) return;
-    event.respondWith(fetch(event.request));
+    if (event.request.mode !== 'navigate') {
+        event.respondWith(fetch(event.request));
+        return;
+    }
+    event.respondWith(fetch(event.request).catch(() => new Response(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Connection unavailable</title><body style="font:1rem system-ui;margin:2rem;max-width:34rem"><main><h1>Connection unavailable</h1><p>Connect to the internet to use this community. Account information and messages are not stored for offline access.</p><p><a href="/">Open community again</a></p></main></body></html>',
+        {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'", 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow'}}
+    )));
 });
 JS;
         if (PushDelivery::available($site)) {

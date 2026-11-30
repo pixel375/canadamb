@@ -40,7 +40,8 @@ class PwaInstallTest extends TestCase
                 ->assertSee('data-light-color="#FFFFFF"', false)
                 ->assertSee('data-dark-color="#121C2A"', false)
                 ->assertSee('id="pwa-install-button"', false)
-                ->assertSee('Install App');
+                ->assertSee('Install App')
+                ->assertHeader('Cache-Control', 'no-store, private');
 
             foreach ([180, 192, 512] as $size) {
                 $icon = $this->get("https://$host/pwa/icon/$size.png");
@@ -66,7 +67,10 @@ class PwaInstallTest extends TestCase
                 ->assertHeader('Cache-Control', 'no-store, private')
                 ->assertSee('event.respondWith(fetch(event.request))', false)
                 ->assertDontSee('caches.open(', false)
-                ->assertDontSee('cache.put(', false);
+                ->assertDontSee('cache.put(', false)
+                ->assertSee('Connection unavailable', false)
+                ->assertSee('event.request.mode', false)
+                ->assertSee('// Release:', false);
         }
     }
 

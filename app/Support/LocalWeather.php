@@ -34,7 +34,8 @@ final class LocalWeather
 
     public static function supported(?Location $place): bool
     {
-        return $place && is_numeric($place->latitude) && is_numeric($place->longitude)
+        return $place && $place->province === 'MB' && (bool) $place->selectable
+            && is_numeric($place->latitude) && is_numeric($place->longitude)
             && (float) $place->latitude >= 49 && (float) $place->latitude <= 60
             && (float) $place->longitude + 103 >= 0 && (float) $place->longitude + 88 <= 0;
     }
@@ -45,14 +46,29 @@ final class LocalWeather
             return null;
         }
         $coordinates = sprintf('%.3f,%.3f', $place->latitude, $place->longitude);
-        $cacheKey = 'local-weather:v2:'.($diagnostic ? 'diagnostic:' : '').$place->id.':'.hash('sha256', $coordinates.'|'.$settings['weather_key_encrypted']);
+        $credentialHash = hash('sha256', $settings['weather_key_encrypted']);
+        $cooldownKey = 'local-weather:provider-cooldown:'.$credentialHash;
+        $cacheKey = 'local-weather:v3:'.($diagnostic ? 'diagnostic:' : '').$place->id.':'.hash('sha256', $coordinates.'|'.$settings['weather_key_encrypted']);
         try {
             if (($cached = Cache::get($cacheKey)) !== null) {
                 return ($cached['unavailable'] ?? false) ? null : $cached;
             }
-            $result = Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $settings, $cacheKey) {
+            $result = Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $settings, $cacheKey, $cooldownKey) {
                 if (($cached = Cache::get($cacheKey)) !== null) {
                     return ($cached['unavailable'] ?? false) ? null : $cached;
+                }
+                // A rejected credential or exhausted provider quota must not trigger
+                // a fresh request for each community or diagnostic cache key.
+                if (Cache::has($cooldownKey)) {
+                    return null;
+                }
+                try {
+                    $key = Crypt::decryptString($settings['weather_key_encrypted']);
+                    if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
+                        return null;
+                    }
+                } catch (Throwable) {
+                    return null;
                 }
                 // Shared daily ceiling: a 31-day month remains below 100,000 calls.
                 $allowed = Cache::lock('local-weather:budget-lock', 5)->get(function () {
@@ -68,14 +84,17 @@ final class LocalWeather
                     return null;
                 }
                 try {
-                    $key = Crypt::decryptString($settings['weather_key_encrypted']);
                     $response = Http::acceptJson()->connectTimeout(2)->timeout(4)->withoutRedirecting()
                         ->get('https://api.weatherapi.com/v1/current.json', [
                             'key' => $key, 'q' => $coordinates, 'aqi' => 'no',
                         ]);
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Cache::put($cooldownKey, true, now()->addMinutes(30));
+                    }
                     $current = $response->successful() ? $response->json('current') : null;
                     if (is_array($current) && is_numeric($current['temp_c'] ?? null) && abs((float) $current['temp_c']) <= 80
-                        && is_string($current['condition']['text'] ?? null) && mb_strlen($current['condition']['text']) <= 80
+                        && is_string($current['condition']['text'] ?? null) && trim($current['condition']['text']) !== ''
+                        && mb_strlen($current['condition']['text']) <= 80
                         && is_numeric($current['last_updated_epoch'] ?? null)
                         && (int) $current['last_updated_epoch'] <= now()->addMinutes(5)->timestamp
                         && (int) $current['last_updated_epoch'] >= now()->subHours(2)->timestamp) {

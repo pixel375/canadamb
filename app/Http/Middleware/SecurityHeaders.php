@@ -21,6 +21,12 @@ class SecurityHeaders
         if (! app()->isLocal() && $request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }
+        // Dynamic HTML is always network-only, including logged-out pages.
+        // This also prevents a previously viewed page being replayed by HTTP cache
+        // when the installed app is offline. Immutable Vite assets remain cacheable.
+        if (str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+        }
         if (config('network.staging') || $request->is('admin', 'admin/*', 'auth/*', 'oauth/*', 'account/*', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

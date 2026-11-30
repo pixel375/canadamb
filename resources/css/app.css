@@ -321,12 +321,12 @@ textarea { max-width: 100%; overflow-wrap: break-word; }
 }
 
 
-/* Optional mobile-only PWA install button in the footer. */
+/* Optional installation guidance on mobile and desktop; hidden in standalone mode. */
 .pwa-install { display: none; }
 .pwa-install[hidden], .pwa-install-help[hidden] { display: none !important; }
-.pwa-install-help { margin: 0; font-size: .84rem; max-width: 270px; }
+.pwa-install:not([hidden]) { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; margin-top: 12px; }
+.pwa-install-help { margin: 0; font-size: .84rem; max-width: 270px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
-    .pwa-install:not([hidden]) { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; margin-top: 12px; }
     .pwa-install .button { width: 100%; max-width: 230px; justify-content: center; }
 }
 
@@ -1832,7 +1832,8 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .drawer-local-context .local-context { font-size:.83rem; }
 @media(min-width:1024px) { .local-context-bar { display:block; } }
 
-.local-weather { border-left:1px solid var(--border); padding-left:10px; }
+.local-weather { border-left:1px solid var(--border); padding-left:10px; min-width:0; overflow-wrap:anywhere; }
+@media(max-width:1023px) { .local-weather { border-left:0; padding-left:0; flex-basis:100%; } }
 .local-weather strong { color:var(--text); }
 .weather-disclaimer { font-size:.72rem; color:var(--muted); }
 .local-weather[hidden],.weather-disclaimer[hidden] { display:none; }

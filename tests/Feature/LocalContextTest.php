@@ -57,6 +57,30 @@ class LocalContextTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_provider_rejection_cools_down_all_locations_and_corrupt_keys_do_not_consume_budget(): void
+    {
+        Http::preventStrayRequests();
+        $weather = app(\App\Support\LocalWeather::class);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $brandon->update(['latitude' => 49.84, 'longitude' => -99.95]);
+        $winnipeg->update(['latitude' => 49.89, 'longitude' => -97.14]);
+        $settings = ['weather_enabled' => true, 'weather_key_encrypted' => Crypt::encryptString('fixture-rejected-key-123456789')];
+        $before = $weather->dailyUsage();
+        $this->assertNull($weather->current($brandon, array_replace($settings, ['weather_key_encrypted' => 'corrupt'])));
+        $this->assertSame($before, $weather->dailyUsage());
+        Http::fakeSequence('https://api.weatherapi.com/v1/current.json*')->push([], 429)
+            ->push(['current' => ['temp_c' => -7, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp]]);
+        $this->assertNull($weather->current($brandon, $settings));
+        $this->assertNull($weather->current($winnipeg, $settings, diagnostic: true));
+        Http::assertSentCount(1);
+        $this->travel(31)->minutes();
+        $this->assertSame(-7.0, $weather->current($winnipeg, $settings)['temperature_c']);
+        Http::assertSentCount(2);
+        $winnipeg->province = 'SK';
+        $this->assertFalse(\App\Support\LocalWeather::supported($winnipeg));
+    }
+
     public function test_weather_cache_is_coordinate_bound_and_expires_with_observation_age(): void
     {
         Http::preventStrayRequests();
