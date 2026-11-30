@@ -139,6 +139,18 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test "$domains" = $'brandonmb.ca\ncanadamb.ca'
     echo 'Restored the installed database to a disposable schema and verified both domains.'
 
+    # Same tables and history, changed column metadata: the preflight receipt must differ.
+    fingerprint() {
+        php "$release/artisan" network:deployment-check --hostinger "--$database_option=$database" --migration-state | grep '^Migration state: '
+    }
+    before=$(fingerprint)
+    MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u "$partner_user" "$database" -e 'ALTER TABLE users ADD COLUMN ci_drift_probe INT NULL'
+    after=$(fingerprint)
+    test "$before" != "$after"
+    MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u "$partner_user" "$database" -e 'ALTER TABLE users DROP COLUMN ci_drift_probe'
+    test "$(fingerprint)" = "$before"
+    echo 'Migration preflight fingerprint detected column-only drift and returned to baseline.'
+
     # Simulate the NEXT release on an installation which already contains data.
     # This is a local-only empty commit with identical source, not a production push.
     php -r '

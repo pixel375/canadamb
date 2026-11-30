@@ -195,7 +195,12 @@ class DeploymentCheck extends Command
                 return false;
             }
             $history = $tables === [] ? [] : DB::table($table)->orderBy('id')->get(['migration', 'batch'])->all();
-            $this->line('Migration state: '.hash('sha256', json_encode([$tables, $history], JSON_THROW_ON_ERROR)));
+            // Bind the receipt to schema structure, not row counts or mutable auto-increment counters.
+            // The target has already been validated as the exact selected MariaDB database.
+            $columns = DB::select('SELECT TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION');
+            $indexes = DB::select('SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART, INDEX_TYPE, COLLATION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX');
+            $references = DB::select('SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.TABLE_NAME = k.TABLE_NAME AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION');
+            $this->line('Migration state: '.hash('sha256', json_encode([$tables, $history, $columns, $indexes, $references], JSON_THROW_ON_ERROR)));
 
             return true;
         } catch (Throwable) {

@@ -14,10 +14,11 @@ class StagedFeaturesTest extends TestCase
 
     public function test_plan_rejects_duplicate_unknown_and_missing_baseline_history(): void
     {
-        $row = DB::table('migrations')->first();
+        $row = DB::table('migrations')->orderBy('id')->first();
+        $missing = DB::table('migrations')->where('id', '!=', $row->id)->orderBy('id')->first();
         DB::table('migrations')->insert(['migration' => $row->migration, 'batch' => $row->batch]);
         DB::table('migrations')->insert(['migration' => 'unrecognized_fixture', 'batch' => 999]);
-        DB::table('migrations')->where('id', DB::table('migrations')->max('id') - 2)->delete();
+        DB::table('migrations')->where('id', $missing->id)->delete();
         $plan = StagedActivationPlan::inspect();
         $this->assertContains('Duplicate recorded migration; reconcile history', $plan['blockers']);
         $this->assertContains('Unrecognized recorded migration; reconcile history', $plan['blockers']);

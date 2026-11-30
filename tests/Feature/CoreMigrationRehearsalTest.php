@@ -98,6 +98,38 @@ class CoreMigrationRehearsalTest extends TestCase
         $this->assertDatabaseCount('marketplace_searches', 1);
     }
 
+    public function test_recorded_schema_with_missing_foreign_key_is_drift_even_with_flags_off(): void
+    {
+        $path = 'database/proposed-migrations/2026_11_26_000015_create_user_signup_locations.php';
+        $this->artisan('migrate', ['--path' => [$path]])->assertSuccessful();
+        $this->assertTrue(StagedFeatures::inspect()['signup_locations']['schema_ready']);
+        Schema::table('user_signup_locations', function (Blueprint $table) {
+            $table->dropForeign(['location_id']);
+        });
+        $feature = StagedFeatures::inspect()['signup_locations'];
+        $this->assertTrue($feature['recorded']);
+        $this->assertFalse($feature['configured']);
+        $this->assertTrue($feature['drift']);
+        $this->assertContains('Missing or incorrect foreign key: user_signup_locations.location_id', $feature['problems']);
+        $this->artisan('network:staged-plan')->assertFailed();
+    }
+
+    public function test_commercial_migrations_can_be_rehearsed_separately_without_core_schema(): void
+    {
+        $plan = StagedActivationPlan::inspect();
+        $commercial = array_keys(array_filter($plan['migrations'], fn ($item) => $item['group'] === 'commercial'));
+        $this->assertCount(2, $commercial);
+        $this->artisan('migrate', ['--path' => array_map(fn ($name) => 'database/proposed-migrations/'.$name.'.php', $commercial)])->assertSuccessful();
+        $plan = StagedActivationPlan::inspect();
+        $this->assertSame([], $plan['blockers'], json_encode($plan['blockers']));
+        foreach ($plan['migrations'] as $migration) {
+            $this->assertSame($migration['group'] === 'commercial', $migration['schema_ready'], json_encode($migration));
+        }
+        $this->assertFalse(Schema::hasTable('content_reports'));
+        $this->assertFalse(config('network.commercial_planning_records'));
+        $this->assertFalse(config('network.commercial_test_checkout'));
+    }
+
     public function test_nullable_only_conversation_change_is_drift_even_with_flags_off(): void
     {
         Schema::table('conversations', function (Blueprint $table) {
