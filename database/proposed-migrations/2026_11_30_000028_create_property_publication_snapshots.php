@@ -40,6 +40,8 @@ return new class extends Migration
             $table->foreignId('property_photo_id')->constrained('property_photos')->restrictOnDelete();
             $table->string('image_path');
             $table->string('thumbnail_path');
+            $table->char('image_sha256', 64);
+            $table->char('thumbnail_sha256', 64);
             $table->primary(['property_listing_id', 'property_photo_id']);
         });
     }

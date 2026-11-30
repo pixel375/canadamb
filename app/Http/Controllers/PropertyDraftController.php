@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
+use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -317,14 +318,31 @@ class PropertyDraftController extends Controller
         return self::privatePhoto($item, $photo, $request->query('size') === 'full');
     }
 
-    public static function privatePhoto(PropertyListing $item, int $id, bool $full = false)
+    public static function privatePhoto(PropertyListing $item, int $id, bool $full = false, bool $approvedOnly = false)
     {
-        $photo = $item->photos()->findOrFail($id);
+        $query = $item->photos();
+        if ($approvedOnly) {
+            PublicProperties::approvedPhotos($query);
+        }
+        $photo = $query->findOrFail($id);
         $disk = Storage::disk('local');
         $path = $full ? $photo->image_path : $photo->thumbnail_path;
         abort_unless(ListingPhotos::readablePath('local', 'property-drafts', $path, ! $full), 404);
 
-        return $disk->response($path, 'property-photo.webp', ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
+        $headers = ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer'];
+        if ($approvedOnly) {
+            $approval = DB::table('property_publication_photos')->where('property_listing_id', $item->id)
+                ->where('property_photo_id', $id)->where('image_path', $photo->image_path)
+                ->where('thumbnail_path', $photo->thumbnail_path)->first();
+            $expected = $full ? $approval?->image_sha256 : $approval?->thumbnail_sha256;
+            $bytes = @file_get_contents($disk->path($path), false, null, 0, 8 * 1024 * 1024 + 1);
+            abort_unless(is_string($expected) && is_string($bytes) && strlen($bytes) <= 8 * 1024 * 1024
+                && hash_equals($expected, hash('sha256', $bytes)), 404);
+
+            return response($bytes, 200, $headers);
+        }
+
+        return $disk->response($path, 'property-photo.webp', $headers);
     }
 
     private function ownerFilterRules(Request $request, string $prefix = ''): array

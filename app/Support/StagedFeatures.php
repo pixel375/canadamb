@@ -39,7 +39,7 @@ final class StagedFeatures
         'marketplace_searches' => ['id', 'user_id', 'site_id', 'name', 'filters', 'filter_key', 'created_at', 'updated_at'],
         'property_saved_items' => ['id', 'user_id', 'site_id', 'kind', 'item_key', 'property_listing_id', 'name', 'filters', 'created_at'],
         'property_publications' => ['property_listing_id', 'reviewer_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'authority_reference', 'registration_reference', 'approved_at', 'expires_at', 'revoked_at'],
-        'property_publication_photos' => ['property_listing_id', 'property_photo_id', 'image_path', 'thumbnail_path'],
+        'property_publication_photos' => ['property_listing_id', 'property_photo_id', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256'],
     ];
 
     private const UNIQUE_KEYS = [

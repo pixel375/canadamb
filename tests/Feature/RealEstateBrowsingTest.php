@@ -77,9 +77,10 @@ class RealEstateBrowsingTest extends TestCase
         ]);
         Storage::fake('local');
         Storage::disk('local')->put('property-drafts/11111111-1111-4111-8111-111111111111-preview.webp', 'fake webp bytes');
+        Storage::disk('local')->put('property-drafts/11111111-1111-4111-8111-111111111111.webp', 'full fake webp bytes');
         $photo = $listed->photos()->first();
         $this->approve($listed);
-        DB::table('property_publication_photos')->insert(['property_listing_id' => $listed->id, 'property_photo_id' => $photo->id, 'image_path' => $photo->image_path, 'thumbnail_path' => $photo->thumbnail_path]);
+        DB::table('property_publication_photos')->insert(['property_listing_id' => $listed->id, 'property_photo_id' => $photo->id, 'image_path' => $photo->image_path, 'thumbnail_path' => $photo->thumbnail_path, 'image_sha256' => hash('sha256', 'full fake webp bytes'), 'thumbnail_sha256' => hash('sha256', 'fake webp bytes')]);
         $unapproved = $this->property('brandon', 'Unapproved status only', 'published');
         $expired = $this->property('brandon', 'Expired approval fixture', 'published');
         $this->approve($expired);
@@ -119,6 +120,12 @@ class RealEstateBrowsingTest extends TestCase
             ->assertDontSee('NW secret quarter');
         $url = 'https://brandonmb.ca/real-estate/'.$listed->id.'/photo/'.$photo->id;
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get($url.'?size=full')->assertOk()->assertSee('full fake webp bytes');
+        Storage::disk('local')->put($photo->image_path, 'replacement private bytes');
+        $this->get($url.'?size=full')->assertNotFound();
+        Storage::disk('local')->put($photo->thumbnail_path, 'replacement thumbnail');
+        $this->get($url)->assertNotFound();
+        Storage::disk('local')->put($photo->thumbnail_path, 'fake webp bytes');
         $unapprovedPhoto = $listed->photos()->create(['image_path' => 'property-drafts/22222222-2222-4222-8222-222222222222.webp', 'thumbnail_path' => 'property-drafts/22222222-2222-4222-8222-222222222222-preview.webp', 'position' => 1]);
         Storage::disk('local')->put($unapprovedPhoto->thumbnail_path, 'unapproved private fixture');
         $this->get('https://brandonmb.ca/real-estate/'.$listed->id.'/photo/'.$unapprovedPhoto->id)->assertNotFound();

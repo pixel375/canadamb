@@ -50,11 +50,10 @@ class RealEstateController extends Controller
 
     public function photo(Request $request, int $property, int $photo)
     {
-        $item = $this->visible($request)->findOrFail($property);
+        $site = $request->attributes->get('site');
+        $item = PublicProperties::visible($site)->findOrFail($property);
 
-        abort_unless($item->photos->contains('id', $photo), 404);
-
-        return PropertyDraftController::privatePhoto($item, $photo, $request->query('size') === 'full');
+        return PropertyDraftController::privatePhoto($item, $photo, $request->query('size') === 'full', approvedOnly: true);
     }
 
     /**
