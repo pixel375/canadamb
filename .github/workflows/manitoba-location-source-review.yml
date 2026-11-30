@@ -48,3 +48,42 @@ jobs:
           php artisan migrate --force --seed
           php artisan locations:import-cgn /tmp/manitoba-names.csv
           echo 'Snapshot parsing only. No production data or human name/boundary review performed.'
+
+      - name: Rehearse repeat import in disposable database only
+        run: |
+          test "$APP_ENV" = testing
+          test "$DB_CONNECTION" = sqlite
+          test "$DB_DATABASE" = /tmp/canadamb-location-review.sqlite
+          python3 - <<'PY'
+          import sqlite3, json
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              rows = db.execute('SELECT slug, id FROM locations ORDER BY slug').fetchall()
+          with open('/tmp/starting-location-ids.json', 'w') as f:
+              json.dump(dict(rows), f)
+          PY
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply
+          python3 - <<'PY'
+          import sqlite3, json
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              rows = dict(db.execute('SELECT slug, id FROM locations ORDER BY slug').fetchall())
+              count = db.execute('SELECT COUNT(*) FROM locations WHERE province = ? AND selectable = 1', ('MB',)).fetchone()[0]
+          with open('/tmp/starting-location-ids.json') as f:
+              starting = json.load(f)
+          if not all(rows.get(slug) == ident for slug, ident in starting.items()):
+              raise SystemExit('Existing location identifiers changed')
+          if count <= len(starting):
+              raise SystemExit('Expected new selectable places')
+          with open('/tmp/imported-location-ids.json', 'w') as f:
+              json.dump(rows, f)
+          print('Disposable import: existing IDs preserved; selectable rows:', count)
+          PY
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply
+          python3 - <<'PY'
+          import sqlite3, json
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              rows = dict(db.execute('SELECT slug, id FROM locations ORDER BY slug').fetchall())
+          with open('/tmp/imported-location-ids.json') as f:
+              if rows != json.load(f):
+                  raise SystemExit('Repeated import changed location IDs or counts')
+          print('Disposable repeat import preserved all IDs and counts.')
+          PY
