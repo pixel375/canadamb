@@ -211,7 +211,7 @@ class PropertyDraftController extends Controller
             // Store declaration in the existing append-only audit log, without
             // placing consent details on any public property record.
             Audit::record('property-draft.authority-declared', $request->user()->id,
-                context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentVersion()]);
+                context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentFingerprint()]);
 
             return $filters;
         });
@@ -240,7 +240,7 @@ class PropertyDraftController extends Controller
             foreach ($items as $item) {
                 $item->forceFill(['status' => 'submitted', 'review_note' => null])->save();
                 Audit::record('property-draft.authority-declared', $request->user()->id,
-                    context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentVersion()]);
+                    context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentFingerprint()]);
             }
         }, attempts: 3);
 

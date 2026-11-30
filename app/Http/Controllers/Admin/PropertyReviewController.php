@@ -92,14 +92,13 @@ class PropertyReviewController extends Controller
 
     private function declaration(PropertyListing $item): ?object
     {
-        $record = DB::table('audit_logs')->where('action', 'property-draft.authority-declared')
-            ->where('actor_id', $item->owner_id)->where('context->property', $item->id)
-            ->where('context->content_sha256', $item->contentVersion())->latest('id')->first(['context', 'created_at']);
-        if (! $record) {
+        $record = $item->latestLifecycleEvent();
+        if (! $record || $record->action !== 'property-draft.authority-declared' || (int) $record->actor_id !== (int) $item->owner_id) {
             return null;
         }
         $context = json_decode($record->context, true);
-        if (($context['version'] ?? null) !== 1 || ! in_array($context['capacity'] ?? null, ['owner', 'authorized-agent'], true)) {
+        if (($context['version'] ?? null) !== 1 || ! in_array($context['capacity'] ?? null, ['owner', 'authorized-agent'], true)
+            || ! is_string($context['content_sha256'] ?? null) || ! hash_equals($item->contentFingerprint(), $context['content_sha256'])) {
             return null;
         }
 

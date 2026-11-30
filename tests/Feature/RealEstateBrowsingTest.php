@@ -204,7 +204,7 @@ class RealEstateBrowsingTest extends TestCase
         $this->post($base.'/searches', ['name' => 'Duplicate', 'property_type' => 'house', 'max_price' => '350000.00'])->assertSessionHasErrors('name');
         $search = DB::table('property_saved_items')->where('kind', 'search')->sole();
         $this->assertArrayNotHasKey('location', json_decode($search->filters, true));
-        $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Brandon homes')->assertDontSee('Remote property fixture');
+        $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Brandon homes')->assertSee('Property type: Detached house')->assertDontSee('Remote property fixture');
         $this->get('https://canadamb.ca/account/saved-properties')->assertOk()->assertDontSee('Brandon homes')->assertDontSee('Saved property fixture');
         $this->actingAs($other)->delete($base.'/searches/'.$search->id)->assertNotFound();
         $this->get($base)->assertOk()->assertDontSee('Brandon homes');
@@ -216,6 +216,31 @@ class RealEstateBrowsingTest extends TestCase
         $this->delete($base.'/properties/'.$listed->id)->assertRedirect();
         $this->delete($base.'/searches/'.$search->id)->assertRedirect();
         $this->assertDatabaseCount('property_saved_items', 0);
+    }
+
+    public function test_brokerage_disclosure_and_related_results_share_publication_gate(): void
+    {
+        config(['network.real_estate_public_listings' => true]);
+        $listing = $this->property('brandon', 'Brokerage disclosure fixture', 'published');
+        $listing->forceFill(['seller_type' => 'agent'])->save();
+        $this->approve($listing);
+        $related = $this->property('brandon', 'Related public fixture', 'published');
+        $this->approve($related);
+        $other = $this->property('elkhorn', 'Remote public fixture', 'published');
+        $this->approve($other);
+        $invalid = $this->property('brandon', 'Self approved fixture', 'published');
+        $this->approve($invalid);
+        DB::table('property_publications')->where('property_listing_id', $invalid->id)->update(['reviewer_id' => $invalid->owner_id]);
+        $base = 'https://canadamb.ca/real-estate';
+        $this->get($base)->assertOk()->assertDontSee($listing->title)->assertDontSee($invalid->title);
+        DB::table('property_publications')->where('property_listing_id', $listing->id)->update(['brokerage_name' => 'Example Realty', 'registration_reference' => '   ']);
+        $this->get($base.'/'.$listing->id)->assertNotFound();
+        DB::table('property_publications')->where('property_listing_id', $listing->id)->update(['registration_reference' => 'private-reference-fixture']);
+        $this->get($base)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('Example Realty')->assertDontSee('private-reference-fixture');
+        $this->get($base.'/'.$listing->id)->assertOk()->assertSee('Example Realty')->assertSee($related->title)
+            ->assertDontSee($other->title)->assertDontSee($invalid->title)->assertDontSee('private-reference-fixture');
+        DB::table('property_publications')->where('property_listing_id', $related->id)->update(['expires_at' => now()]);
+        $this->get($base.'/'.$listing->id)->assertOk()->assertDontSee($related->title);
     }
 
     public function test_filters_are_validated_and_only_supported_cities_are_allowed(): void

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['owner_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents',
     'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'private_address', 'legal_land_description'])]
@@ -27,11 +28,24 @@ class PropertyListing extends Model
 
     public function contentVersion(): string
     {
+        return hash('sha256', $this->contentFingerprint().'|'.($this->latestLifecycleEvent()?->id ?? 0));
+    }
+
+    // The stable fingerprint preserves compatibility with earlier authority declarations.
+    public function contentFingerprint(): string
+    {
         $attributes = $this->getRawOriginal();
         ksort($attributes);
         $photos = $this->photos()->get(['id', 'position', 'image_path', 'thumbnail_path'])->toArray();
 
         return hash('sha256', json_encode([$attributes, $photos], JSON_THROW_ON_ERROR));
+    }
+
+    public function latestLifecycleEvent(): ?object
+    {
+        return DB::table('audit_logs')->whereIn('action', ['property-draft.created', 'property-draft.revised', 'property-draft.authority-declared',
+            'property-draft.review', 'property-draft.request-changes', 'property-draft.review-withdrawn', 'property-draft.withdrawn'])
+            ->where('context->property', $this->id)->latest('id')->first(['id', 'action', 'actor_id', 'context', 'created_at']);
     }
 
     public function photos(): HasMany

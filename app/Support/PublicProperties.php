@@ -37,14 +37,14 @@ final class PublicProperties
             ->whereColumn('draft.owner_id', '!=', 'publication.reviewer_id')
             ->whereNotNull('publication.reviewer_id')->whereNotNull('publication.approved_at')
             ->where('publication.approved_at', '<=', now())->where('publication.expires_at', '>', now())
-            ->whereNull('publication.revoked_at')->where('publication.authority_reference', '!=', '')
+            ->whereNull('publication.revoked_at')->whereRaw("TRIM(publication.authority_reference) <> ''")
             ->where('place.province', 'MB')->where('place.selectable', true)
             ->whereIn('publication.transaction', ['sale', 'rent'])
             ->whereIn('publication.property_type', array_keys(PropertyListing::TYPES))
             ->whereIn('publication.seller_type', array_keys(PropertyListing::SELLERS))
             ->where(fn ($query) => $query->whereNotIn('publication.seller_type', ['agent', 'brokerage'])
-                ->orWhere(fn ($agent) => $agent->whereNotNull('publication.brokerage_name')->where('publication.brokerage_name', '!=', '')
-                    ->whereNotNull('publication.registration_reference')->where('publication.registration_reference', '!=', '')))
+                ->orWhere(fn ($agent) => $agent->whereNotNull('publication.brokerage_name')->whereRaw("TRIM(publication.brokerage_name) <> ''")
+                    ->whereNotNull('publication.registration_reference')->whereRaw("TRIM(publication.registration_reference) <> ''")))
             ->select(['publication.property_listing_id as id', 'publication.location_id', 'publication.title', 'publication.description',
                 'publication.transaction', 'publication.property_type', 'publication.seller_type', 'publication.price_cents',
                 'publication.bedrooms', 'publication.bathrooms', 'publication.floor_area', 'publication.acreage', 'publication.year_built',

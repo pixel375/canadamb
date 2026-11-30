@@ -30,7 +30,8 @@ class RealEstateController extends Controller
         $items = $query->paginate(18)->appends(LocationScope::preserveAll($filters));
         $publicEnabled = PublicProperties::enabled($site);
 
-        return view('real-estate.index', compact('items', 'filters', 'locations', 'selectedLocation', 'publicEnabled'));
+        return response()->view('real-estate.index', compact('items', 'filters', 'locations', 'selectedLocation', 'publicEnabled'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function show(Request $request, int $property)

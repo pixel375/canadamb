@@ -109,6 +109,36 @@ class PropertyDraftTest extends TestCase
         $this->get("https://brandonmb.ca/real-estate/$draft->id")->assertNotFound();
     }
 
+    public function test_same_second_withdrawal_and_resubmission_invalidates_old_review_version(): void
+    {
+        config(['network.property_drafts' => true]);
+        $this->freezeSecond();
+        $owner = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $draft = PropertyListing::create(['owner_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Same second authority fixture', 'description' => 'A private property for revision identity testing.', 'transaction' => 'sale',
+            'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000]);
+        $path = 'https://canadamb.ca/account/properties/'.$draft->id;
+        $review = 'https://canadamb.ca/admin/properties/'.$draft->id;
+        $this->actingAs($owner)->post($path.'/submit', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1'])->assertRedirect();
+        $oldVersion = $draft->fresh()->contentVersion();
+        $oldFingerprint = $draft->fresh()->contentFingerprint();
+        $this->post($path.'/withdraw-review', ['version' => $oldVersion])->assertRedirect();
+        // A status-only restoration must not revive an earlier declaration.
+        $draft->refresh()->forceFill(['status' => 'submitted'])->save();
+        $this->assertSame($oldFingerprint, $draft->fresh()->contentFingerprint());
+        $this->actingAs($admin)->get($review)->assertOk()->assertSee('No matching authority declaration');
+        $draft->refresh()->forceFill(['status' => 'draft'])->save();
+        $this->actingAs($owner)->post($path.'/submit', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'authorized-agent', 'advertising_consent' => '1'])->assertRedirect();
+        $this->assertNotSame($oldVersion, $draft->fresh()->contentVersion());
+        $this->actingAs($admin)->get($review)->assertOk()->assertSee('Authorized representative');
+        $input = ['action' => 'review', 'note' => 'Current authorization checked independently.', 'owner_authority_checked' => '1',
+            'seller_role_checked' => '1', 'property_details_checked' => '1', 'media_checked' => '1'];
+        $this->post($review, $input + ['version' => $oldVersion])->assertConflict();
+        $this->post($review, $input + ['version' => $draft->fresh()->contentVersion()])->assertRedirect();
+        $this->assertSame('reviewed', $draft->fresh()->status);
+    }
+
     public function test_review_requires_current_authority_declaration(): void
     {
         config(['network.property_drafts' => true]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Location;
 use App\Models\User;
 use App\Support\PropertySaves;
 use App\Support\PublicProperties;
@@ -22,8 +23,9 @@ class PropertySavedController extends Controller
             ->whereIn('id', $bookmarks->pluck('property_listing_id'))->get()->keyBy('id');
 
         $browsingAvailable = PublicProperties::enabled($site);
+        $places = $site->isNetwork() ? Location::selectable()->pluck('name', 'slug')->all() : [];
 
-        return response()->view('real-estate.saved', compact('bookmarks', 'searches', 'properties', 'browsingAvailable'))
+        return response()->view('real-estate.saved', compact('bookmarks', 'searches', 'properties', 'browsingAvailable', 'places'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

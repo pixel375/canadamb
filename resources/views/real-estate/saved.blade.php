@@ -2,6 +2,7 @@
     <div class="container page-shell">
         <div class="page-intro"><div><h1>Saved properties and searches</h1></div>@if($browsingAvailable)<a class="button button-primary" href="/real-estate">Browse properties</a>@endif</div>
         <x-saved-navigation current="properties" :total="$bookmarks->count()"/>
+        @unless($browsingAvailable)<p class="notice">Property browsing is unavailable. You can still remove saved items.</p>@endunless
         <section class="form-stack mt-4"><h2>Saved properties</h2>
             <div class="property-result-grid">
                 @forelse($bookmarks as $bookmark)
@@ -16,7 +17,7 @@
             <div class="seller-listing-grid">
                 @forelse($searches as $search)
                     @php($filters = json_decode($search->filters, true) ?? [])
-                    <article class="panel form-stack"><h3>{{ $search->name }}</h3>@if($browsingAvailable)<a class="button button-primary" href="/real-estate?{{ http_build_query($filters + (request()->attributes->get('site')->isNetwork() ? ['location' => ''] : [])) }}">Run search</a>@endif
+                    <article class="panel form-stack"><h3>{{ $search->name }}</h3><x-saved-filter-summary :filters="$filters" kind="properties" :places="$places"/>@if($browsingAvailable)<a class="button button-primary" href="/real-estate?{{ http_build_query($filters + (request()->attributes->get('site')->isNetwork() ? ['location' => ''] : [])) }}">Run search</a>@endif
                         <details><summary>Remove search</summary><form method="post" action="/account/saved-properties/searches/{{ $search->id }}" class="mt-2">@csrf @method('DELETE')<button class="button button-outline">Confirm removal</button></form></details>
                     </article>
                 @empty<p class="field-note">No saved searches on this portal.</p>@endforelse

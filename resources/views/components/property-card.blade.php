@@ -16,5 +16,6 @@
             {{ $item->bedrooms === null ? '' : ' · '.$item->bedrooms.' bed' }}
             {{ $item->bathrooms === null ? '' : ' · '.$item->bathrooms.' bath' }}
         </p>
+        @if($item->brokerage_name)<p class="field-note">Brokerage: {{ $item->brokerage_name }}</p>@endif
     </div>
 </article>
