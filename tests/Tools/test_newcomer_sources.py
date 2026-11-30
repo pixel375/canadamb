@@ -65,6 +65,10 @@ class SourceMonitorTest(unittest.TestCase):
             result = monitor.check(URL, ["fixture"], {})
         self.assertEqual(result["status"], "review_required")
         self.assertEqual(result["error"], "IncompleteRead")
+        with patch.object(monitor, "fingerprint", side_effect=http.client.IncompleteRead(b"partial", 8)):
+            result = self.result(Response(), {})
+        self.assertEqual(result["status"], "review_required")
+        self.assertEqual(result["error"], "IncompleteRead")
 
     def test_inventory_only_checks_all_rotation_buckets(self):
         entries = [(URL + str(i), []) for i in range(monitor.BUCKETS * monitor.MAX_REQUESTS + 1)]

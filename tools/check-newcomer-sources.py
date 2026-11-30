@@ -101,7 +101,6 @@ def check(url, refs, baseline):
         with opener.open(request, timeout=8) as response:
             result.update(http_status=response.status, final_url=response.geturl())
             if response.status == 200 and response.geturl() == url:
-                result["status"] = "reachable"
                 digest = fingerprint(response)
                 result["fingerprint_sha256"] = digest
                 expected = baseline.get(url)
@@ -113,6 +112,7 @@ def check(url, refs, baseline):
                     result["status"] = "review_required"
                 elif digest == expected:
                     result["comparison"] = "unchanged_bytes"
+                    result["status"] = "reachable"
                 else:
                     result["comparison"] = "changed_bytes"
                     result["status"] = "review_required"
