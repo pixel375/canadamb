@@ -35,6 +35,21 @@ class AdminMembersTest extends TestCase
         $this->post($url)->assertStatus(405);
     }
 
+    public function test_moderated_member_audit_filter_is_private_and_allowlisted(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $operator = User::factory()->create(['role' => 'network_admin']);
+        Audit::record('user.warning-issued', $admin->id, context: ['member' => $member->id, 'reason' => 'private fixture detail']);
+        Audit::record('user.access-changed', $admin->id, context: ['member' => $other->id]);
+        Audit::record('fixture.unrelated', $admin->id, context: ['member' => $member->id]);
+        $url = 'https://canadamb.ca/admin/audit?member_id='.$member->id;
+        $this->actingAs($operator)->get($url)->assertForbidden();
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('user.warning-issued')->assertDontSee('user.access-changed')->assertDontSee('fixture.unrelated')->assertDontSee('private fixture detail');
+        $this->get('https://canadamb.ca/admin/members?reference='.$member->id)->assertOk()->assertSee('href="/admin/audit?member_id='.$member->id.'"', false);
+    }
+
     public function test_exact_actor_filter_distinguishes_members_with_the_same_name(): void
     {
         $first = User::factory()->create(['name' => 'Same display name']);

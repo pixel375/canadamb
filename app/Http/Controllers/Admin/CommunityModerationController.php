@@ -65,14 +65,14 @@ class CommunityModerationController extends Controller
 
     public function threads(Request $request, int $thread)
     {
-        $data = $request->validate([
-            'action' => 'required|in:approve,reject,pin,unpin,lock,unlock',
-            'version' => 'required|string|size:64',
-            'reason' => 'required_if:action,reject|nullable|string|max:300',
-        ]);
-        DB::transaction(function () use ($request, $thread, $data) {
+        DB::transaction(function () use ($request, $thread) {
             $item = CommunityThread::lockForUpdate()->findOrFail($thread);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
+            $data = $request->validate([
+                'action' => 'required|in:approve,reject,pin,unpin,lock,unlock',
+                'version' => 'required|string|size:64',
+                'reason' => 'required_if:action,reject|nullable|string|max:300',
+            ]);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The discussion changed. Reload the moderation queue before reviewing it.']);
             }
@@ -97,19 +97,19 @@ class CommunityModerationController extends Controller
                 OwnerNotifications::record($item->author_id, 'discussion', $item->id, $action === 'approve' ? 'approved' : 'rejected');
             }
             Audit::record('community.thread.'.$action, $request->user()->id, context: ['thread' => $thread, 'reason' => $data['reason'] ?? null]);
-        });
+        }, attempts: 3);
 
         return $this->done();
     }
 
     public function replies(Request $request, int $reply)
     {
-        $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
-        DB::transaction(function () use ($request, $reply, $data) {
+        DB::transaction(function () use ($request, $reply) {
             $initial = CommunityReply::findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $thread->replies()->lockForUpdate()->findOrFail($reply);
             LocalModeration::authorize($request->user()->id, $thread->location_id, $item->author_id);
+            $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The reply changed. Reload the moderation queue before reviewing it.']);
             }
@@ -124,17 +124,17 @@ class CommunityModerationController extends Controller
             }
             OwnerNotifications::record($item->author_id, 'reply', $item->id, $approval ? 'approved' : 'rejected');
             Audit::record('community.reply.'.$data['action'], $request->user()->id, context: ['reply' => $reply, 'reason' => $data['reason'] ?? null]);
-        });
+        }, attempts: 3);
 
         return $this->done();
     }
 
     public function events(Request $request, int $event)
     {
-        $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
-        DB::transaction(function () use ($request, $event, $data) {
+        DB::transaction(function () use ($request, $event) {
             $item = CommunityEvent::lockForUpdate()->findOrFail($event);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
+            $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The event changed. Reload the moderation queue before reviewing it.']);
             }
@@ -147,7 +147,7 @@ class CommunityModerationController extends Controller
             $item->forceFill(['status' => $data['action'] === 'approve' ? 'approved' : 'rejected'])->save();
             OwnerNotifications::record($item->author_id, 'event', $item->id, $data['action'] === 'approve' ? 'approved' : 'rejected');
             Audit::record('community.event.'.$data['action'], $request->user()->id, context: ['event' => $event, 'reason' => $data['reason'] ?? null]);
-        });
+        }, attempts: 3);
 
         return $this->done();
     }

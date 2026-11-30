@@ -59,6 +59,7 @@ class SectionJModerationTest extends TestCase
         $this->get($base.'/content-reports')->assertForbidden();
         $this->get('https://brandonmb.ca/admin/community')->assertNotFound();
         foreach ([$foreign, $own] as $thread) {
+            $this->post($base.'/community/threads/'.$thread->id, [])->assertForbidden();
             $this->post($base.'/community/threads/'.$thread->id, ['action' => 'approve', 'version' => $thread->fresh()->contentVersion()])->assertForbidden();
         }
         $this->post($base.'/community/threads/'.$allowed->id, ['action' => 'approve', 'version' => $allowed->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();

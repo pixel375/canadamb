@@ -186,6 +186,22 @@ class ContentReportsTest extends TestCase
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'resolved']);
     }
 
+    public function test_pending_safety_reports_are_prioritized_without_resolving_or_disclosing_evidence(): void
+    {
+        config(['network.content_reports' => true]);
+        $reporter = User::factory()->create();
+        $target = User::factory()->create();
+        $other = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $this->actingAs($reporter)->post('https://canadamb.ca/account/report/profile/'.$target->id, ['reason' => 'other', 'explanation' => 'Routine concern fixture.'])->assertRedirect();
+        $this->post('https://canadamb.ca/account/report/profile/'.$other->id, ['reason' => 'privacy', 'explanation' => 'Urgent privacy fixture.'])->assertRedirect();
+        $url = 'https://canadamb.ca/admin/content-reports';
+        $this->actingAs($admin)->get($url)->assertOk()->assertSeeInOrder(['Urgent privacy fixture.', 'Routine concern fixture.']);
+        $this->get($url.'?sort=oldest')->assertOk()->assertSeeInOrder(['Routine concern fixture.', 'Urgent privacy fixture.']);
+        $this->assertDatabaseCount('content_reports', 2);
+        $this->assertSame(2, DB::table('content_reports')->where('status', 'pending')->count());
+    }
+
     public function test_reports_are_scoped_private_deduplicated_and_independently_resolved(): void
     {
         $author = User::factory()->create();

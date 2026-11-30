@@ -208,7 +208,8 @@ class NetworkController extends Controller
     {
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'period' => 'nullable|in:7,30,90',
             'site' => ['nullable', Rule::in(array_merge(['network'], Site::pluck('id')->map(fn ($id) => (string) $id)->all()))],
-            'actor' => 'nullable|in:system,member', 'actor_id' => 'nullable|integer|min:1|prohibits:actor', 'reference' => 'nullable|integer|min:1']);
+            'actor' => 'nullable|in:system,member', 'actor_id' => 'nullable|integer|min:1|prohibits:actor', 'member_id' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']);
+        abort_if(isset($filters['member_id']) && ! $request->user()->can('manage-theme'), 403);
         $sites = Site::orderBy('name')->get(['id', 'name']);
         $entries = DB::table('audit_logs')->select('audit_logs.id', 'audit_logs.action', 'audit_logs.site_id', 'audit_logs.actor_id', 'audit_logs.created_at', 'users.name', 'sites.name as site_name')
             ->leftJoin('sites', 'sites.id', '=', 'audit_logs.site_id')
@@ -224,6 +225,7 @@ class NetworkController extends Controller
             ->when(($filters['actor'] ?? null) === 'system', fn ($query) => $query->whereNull('audit_logs.actor_id'))
             ->when(($filters['actor'] ?? null) === 'member', fn ($query) => $query->whereNotNull('audit_logs.actor_id'))
             ->when($filters['actor_id'] ?? null, fn ($query, $id) => $query->where('audit_logs.actor_id', $id))
+            ->when($filters['member_id'] ?? null, fn ($query, $id) => $query->whereIn('audit_logs.action', ['user.warning-issued', 'user.access-changed', 'user.local-moderator-changed'])->where('audit_logs.context->member', (int) $id))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('audit_logs.id', $id))
             ->when($filters['period'] ?? null, fn ($query, $days) => $query->where('audit_logs.created_at', '>=', now()->subDays((int) $days)))
             ->latest('audit_logs.id')->paginate(25)->appends($filters);
