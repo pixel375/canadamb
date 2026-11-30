@@ -60,7 +60,7 @@ final class PushDelivery
                 if (! $user || ! $device) {
                     return 'idle';
                 }
-                if (! $user->hasVerifiedEmail()) {
+                if (! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
                     DB::table('push_devices')->where('id', $device->id)->delete();
 
                     return 'removed';

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Announcements;
 use App\Support\Audit;
 use App\Support\BroadcastConsent;
@@ -64,7 +65,8 @@ final class NotificationController extends Controller
         $hash = hash('sha256', $draft['token']);
         $count = DB::transaction(function () use ($request, $draft, $hash) {
             // The administrator row serializes duplicate confirmations in this account.
-            User::lockForUpdate()->findOrFail($request->user()->id);
+            $actor = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($actor->id), 403);
             $existing = DB::table('announcements')->where('confirmation_hash', $hash)->first();
             if ($existing) {
                 return (int) $existing->recipient_count;

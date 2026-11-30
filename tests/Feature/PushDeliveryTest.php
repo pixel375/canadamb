@@ -112,6 +112,11 @@ class PushDeliveryTest extends TestCase
         $this->assertSame(0, $delivery->run($transport)['examined']);
         $this->travel(6)->hours();
         $this->assertSame(1, $delivery->run($transport)['idle']);
+        DB::table('account_restrictions')->insert(['user_id' => $member->id, 'status' => 'banned', 'reason' => 'spam', 'updated_at' => now()]);
+        $this->travel(6)->minutes();
+        $this->assertSame(1, $delivery->run($transport)['removed']);
+        $this->assertDatabaseCount('push_devices', 0);
+        DB::table('account_restrictions')->delete();
         Identity::revoke($member);
         $this->assertDatabaseCount('push_devices', 0);
         $this->assertDatabaseCount('push_delivery_states', 0);

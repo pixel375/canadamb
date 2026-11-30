@@ -25,8 +25,13 @@ final class BroadcastConsent
 
     public static function audience(string $audience, array $members = []): Builder
     {
+        abort_if(config('network.account_restrictions') && ! Schema::hasTable('account_restrictions'), 503);
+
         return DB::table('broadcast_consents as consent')->join('users', 'users.id', '=', 'consent.user_id')
             ->where('consent.opted_in', true)->whereNotNull('users.email_verified_at')
+            ->when(Schema::hasTable('account_restrictions'), fn (Builder $query) => $query->whereNotExists(fn (Builder $restriction) => $restriction
+                ->selectRaw('1')->from('account_restrictions')->whereColumn('account_restrictions.user_id', 'users.id')
+                ->whereIn('account_restrictions.status', ['suspended', 'banned'])))
             ->when($audience === 'business-owners', fn (Builder $query) => $query->whereExists(fn (Builder $membership) => $membership
                 ->selectRaw('1')->from('business_memberships')->join('businesses', 'businesses.id', '=', 'business_memberships.business_id')
                 ->whereColumn('business_memberships.user_id', 'users.id')->where('business_memberships.role', 'owner')->where('businesses.status', 'active')))

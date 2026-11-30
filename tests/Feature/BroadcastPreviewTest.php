@@ -67,6 +67,22 @@ class BroadcastPreviewTest extends TestCase
         $this->actingAs($admin)->post($base.'/admin/notifications/send', ['confirmation' => $token, 'confirm_send' => 1])->assertNotFound();
     }
 
+    public function test_restricted_members_are_excluded_even_when_management_flag_is_off(): void
+    {
+        config(['network.broadcast_previews' => true, 'network.announcement_delivery' => true, 'network.prelaunch' => false]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->create();
+        DB::table('broadcast_consents')->insert(['user_id' => $member->id, 'opted_in' => true, 'updated_at' => now()]);
+        $base = 'https://canadamb.ca/admin/notifications';
+        $draft = ['title' => 'Restriction fixture', 'body' => 'An example community announcement.', 'audience' => 'all'];
+        $token = $this->actingAs($admin)->post($base.'/preview', $draft)->assertViewHas('count', 1)->viewData('confirmation');
+        DB::table('account_restrictions')->insert(['user_id' => $member->id, 'status' => 'suspended', 'reason' => 'spam', 'updated_by' => $admin->id, 'updated_at' => now()]);
+        $this->post($base.'/send', ['confirmation' => $token, 'confirm_send' => 1])->assertConflict();
+        $this->post($base.'/preview', $draft)->assertOk()->assertViewHas('count', 0);
+        $this->assertDatabaseCount('announcement_receipts', 0);
+        DB::table('account_restrictions')->delete();
+    }
+
     public function test_reading_last_unread_announcement_on_page_preserves_other_section_and_member_privacy(): void
     {
         config(['network.broadcast_previews' => true, 'network.announcement_delivery' => true]);

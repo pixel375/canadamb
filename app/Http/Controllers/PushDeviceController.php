@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\PushDevices;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ final class PushDeviceController extends Controller
         $sessionVersion = (int) $request->user()->session_version;
         DB::transaction(function () use ($site, $data, $hash, $member, $sessionVersion) {
             $user = User::lockForUpdate()->findOrFail($member);
-            abort_unless((int) $user->session_version === $sessionVersion, 409, 'Your session changed. Sign in again.');
+            abort_unless((int) $user->session_version === $sessionVersion && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($member), 409, 'Your session changed. Sign in again.');
             $existing = DB::table('push_devices')->where('endpoint_hash', $hash)->lockForUpdate()->first();
             if ($existing && ((int) $existing->user_id !== $member || (int) $existing->site_id !== $site->id)) {
                 abort(409, 'Remove the existing browser subscription before registering another account.');
