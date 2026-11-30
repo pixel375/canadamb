@@ -88,6 +88,9 @@ class EditorialController extends Controller
             'enabled' => 'nullable|boolean',
         ]);
         DB::transaction(function () use ($request, $data) {
+            if (FeedUrl::normalize($data['url']) === null) {
+                throw ValidationException::withMessages(['url' => 'Choose a valid public HTTPS source hostname without credentials or a custom port.']);
+            }
             $source = NewsSource::create($data);
             Audit::record('news.source-created', $request->user()->id, context: ['source' => $source->id]);
         });
@@ -104,11 +107,11 @@ class EditorialController extends Controller
             if ($source->enabled === (bool) $data['enabled']) {
                 return;
             }
-            $source->forceFill(['enabled' => $data['enabled'], 'poll_claim' => null])->save();
+            $source->forceFill(['enabled' => $data['enabled'], 'poll_claim' => null, 'next_poll_at' => null])->save();
             Audit::record('news.source-status', $request->user()->id, context: ['source' => $source->id, 'enabled' => $source->enabled]);
         });
 
-        return redirect('/admin/news')->with('status', 'Source availability updated.');
+        return redirect('/admin/news')->with('status', 'Source availability updated. Hidden articles may reappear when an approved source is restored.');
     }
 
     public function sourceRights(Request $request, NewsSource $source)
@@ -124,7 +127,7 @@ class EditorialController extends Controller
             Audit::record('news.source-rights-updated', $request->user()->id, context: ['source' => $current->id, 'reuse' => $data['reuse']]);
         }, attempts: 3);
 
-        return redirect('/admin/news')->with('status', 'Reuse rights updated. Review existing published articles separately.');
+        return redirect('/admin/news')->with('status', 'Reuse rights updated. Public articles require currently approved rights.');
     }
 
     public function sourceFeed(Request $request, NewsSource $source)
@@ -241,6 +244,7 @@ class EditorialController extends Controller
             $initial = NewsArticle::findOrFail($article);
             NewsSource::lockForUpdate()->findOrFail($initial->source_id);
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
+            $this->editorialActor($request->user()->id);
             abort_unless($item->status === 'draft', 409);
             if (! hash_equals($item->reviewVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'Article changed. Reload the draft before saving.']);
@@ -370,6 +374,7 @@ class EditorialController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'verification' => 'required|string|min:10|max:3000']);
         DB::transaction(function () use ($article, $request, $data) {
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
+            $this->editorialActor($request->user()->id);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Article changed. Reload before reviewing.');
             abort_unless(in_array($item->status, ['draft', 'published'], true), 409);
             $this->revision($item, $request->user()->id);

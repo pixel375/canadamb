@@ -88,6 +88,10 @@ class FeedParser
             return null;
         }
 
-        return (new DateTimeImmutable($value, new DateTimeZone('UTC')))->format('Y-m-d');
+        try {
+            return (new DateTimeImmutable($value, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Winnipeg'))->format('Y-m-d');
+        } catch (\Exception) {
+            return null;
+        }
     }
 }

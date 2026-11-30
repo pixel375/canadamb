@@ -8,7 +8,7 @@
         <label>Summary<textarea name="body" minlength="20" maxlength="2500" rows="8" required>{{ old('body', $item->body) }}</textarea></label>
         <label>Category<select name="category">@foreach(\App\Support\News::CATEGORIES as $key => $label)<option value="{{ $key }}" @selected(old('category', $item->category) === $key)>{{ $label }}</option>@endforeach</select></label>
         <label>Sensitive coverage<select name="sensitive"><option value="0" @selected(!old('sensitive', $item->sensitive))>Not marked</option><option value="1" @selected(old('sensitive', $item->sensitive))>Sensitive</option></select></label>
-        <p class="field-note">Previously sensitive coverage remains sensitive. Safety and weather categories always require corroboration at publication.</p>
+        <p class="field-note">Previously sensitive coverage remains sensitive. Safety and weather require corroboration and an independent editor. Use original wording, verify all facts against the source, and document a direct Manitoba connection. AI-generated drafts are unverified until reviewed.</p>
         <div class="inline-actions"><button class="button button-primary">Save without publication</button><a class="button button-outline" href="/admin/news/{{ $item->id }}/history">Revision history</a></div>
     </form>
 </x-layouts.admin>

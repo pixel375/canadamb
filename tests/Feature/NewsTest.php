@@ -43,6 +43,13 @@ class NewsTest extends TestCase
         $this->post($path.'/sensitive-review', $input)->assertForbidden();
         $this->actingAs($reviewer)->post($path.'/sensitive-review', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($path.'/publish', $input)->assertSessionHasErrors('verification');
+        $this->actingAs($author)->put($path.'/draft', ['version' => $input['version'], 'title' => 'Temporary headline', 'body' => $sensitive->body, 'category' => 'safety', 'sensitive' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put($path.'/draft', ['version' => $sensitive->fresh()->reviewVersion(), 'title' => $sensitive->title, 'body' => $sensitive->body, 'category' => 'safety', 'sensitive' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $newVersion = $sensitive->fresh()->reviewVersion();
+        $this->assertNotSame($input['version'], $newVersion);
+        $input['version'] = $newVersion;
+        $this->post($path.'/publish', $input)->assertSessionHasErrors('verification');
+        $this->actingAs($reviewer)->post($path.'/sensitive-review', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($author)->post($path.'/publish', $input + ['title' => 'Changed headline'])->assertSessionHasErrors('verification');
         $this->post($path.'/publish', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->get('https://canadamb.ca/news/'.$sensitive->id)->assertOk();

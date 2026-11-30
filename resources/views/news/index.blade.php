@@ -30,7 +30,7 @@
         </section>
         <section aria-labelledby="news-results-heading">
             <div class="market-results-heading">
-                <div><p class="section-label">Community reporting</p><h2 id="news-results-heading">{{ \App\Support\News::CATEGORIES[$filter['category'] ?? ''] ?? 'Latest news' }}</h2></div>
+                <div><h2 id="news-results-heading">{{ \App\Support\News::CATEGORIES[$filter['category'] ?? ''] ?? 'Latest news' }}</h2></div>
                 <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('article', $items->total()) }}</span>
             </div>
             @if($items->isEmpty())
@@ -38,6 +38,7 @@
                     <span class="empty-icon" aria-hidden="true"><x-icon name="news" size="24"/></span>
                     <h3>{{ array_filter($filter) ? 'No published news matches your search.' : 'No published news in this section yet.' }}</h3>
                     <p>Check back for local updates or try a different keyword or category.</p>
+                    <p class="field-note"><a class="text-link" href="https://news.gov.mb.ca/news/" rel="noreferrer">Manitoba government notices</a> · <a class="text-link" href="https://www.brandon.ca/news/" rel="noreferrer">Brandon news and notices</a></p>
                     @if(array_diff_key(array_filter($filter), ['location' => true]))
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/news', $place) }}">Clear search filters</a>
                     @endif
@@ -50,7 +51,7 @@
                                 <p class="section-label">{{ \App\Support\News::CATEGORIES[$article->category] }} · {{ $article->location?->name ?? 'Manitoba' }}</p>
                                 <h2><a href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a></h2>
                                 <p>{{ \Illuminate\Support\Str::limit($article->body, 240) }}</p>
-                                <p class="field-note mt-2">{{ $article->source->name }} · <time datetime="{{ $article->published_at->toAtomString() }}">{{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}</time></p>
+                                <p class="field-note mt-2">{{ $article->source->name }} · Source dated <time datetime="{{ $article->source_date->toDateString() }}">{{ $article->source_date->format('M j, Y') }}</time>@if($article->published_at->timezone('America/Winnipeg')->toDateString() !== $article->source_date->toDateString()) · Published {{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}@endif</p>
                                 <a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">Read article <x-icon name="arrow" size="16"/></a>
                             </div>
                         </article>

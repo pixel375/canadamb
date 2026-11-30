@@ -110,6 +110,20 @@ class NewsFeedTest extends TestCase
         $this->assertDatabaseHas('news_sources', ['id' => $source->id, 'enabled' => false]);
     }
 
+    public function test_inflight_results_are_discarded_after_source_configuration_changes(): void
+    {
+        config(['network.news_polling' => true]);
+        $source = $this->source('Changed source', 'https://news.example.test');
+        $this->mock(FeedTransport::class)->shouldReceive('fetch')->once()->andReturnUsing(function () use ($source) {
+            $source->fresh()->update(['reuse_notes' => 'Permission changed while request was running.']);
+
+            return file_get_contents(base_path('tests/Fixtures/news-rss.xml'));
+        });
+        $this->artisan('news:poll')->assertSuccessful();
+        $this->assertDatabaseCount('news_feed_candidates', 0);
+        $this->assertDatabaseCount('news_feed_checks', 0);
+    }
+
     public function test_an_empty_feed_is_logged_without_stopping_the_rest_of_the_batch(): void
     {
         config(['network.news_polling' => true]);

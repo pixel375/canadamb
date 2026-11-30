@@ -109,9 +109,9 @@ Owner feedback set 1: 2026-11-26. This file supersedes conflicting earlier roadm
 - H05 — Deferred (P2): native applications/resumes/applicant tracking and proactive delivery; not core launch scope.
 
 ## I — News and content (P1)
-- [ ] I01 Legitimate Manitoba news sources/rights, attribution and Manitoba geographic coverage; federal/national stories only where directly relevant to Manitoba; configure and verify real RSS/Atom outbound feeds on Hostinger.
-- [ ] I02 Activate candidate review and scheduled polling only with approval; AI-assisted original summaries, deduplication, geographic classification, editorial rules/independent sensitive review, publication scheduling.
-- [ ] I03 Verify retry/backoff, monitoring, news layouts, seed current legitimate local content.
+- [ ] I01 Legitimate Manitoba news sources/rights, attribution and Manitoba geographic coverage; federal/national stories only where directly relevant to Manitoba; configure and verify real RSS/Atom outbound feeds on Hostinger. **Pass:** source register and rights review, OpenMB attribution, selectable Manitoba coverage, current-rights public gate. One-time read-only Hostinger RSS/Atom probe added; actual result pending. Real source configuration remains approval-gated.
+- [ ] I02 Activate candidate review and scheduled polling only with approval; AI-assisted original summaries, deduplication, geographic classification, editorial rules/independent sensitive review, publication scheduling. **Pass:** shared URL normalization, dismissals enforced even when review paused, sensitive two-editor version-bound approval, non-sensitive scheduled release, editorial policy and draft-only API. No AI provider or polling activation.
+- [ ] I03 Verify retry/backoff, monitoring, news layouts, seed current legitimate local content. **Pass:** last-success/overdue source health, in-flight configuration change denial, source dates on cards and official empty-state links, prepared genuine dated Brandon drafts in repository (not production records). CI and Hostinger probe pending.
 
 ## J — Administration / safety (P0)
 - [ ] J01 Activate comprehensive content report queue (reports/attachments privacy and retention review).
@@ -866,3 +866,5 @@ Keep this queue updated; do not interrupt independent implementation for these a
 - H QA follow-up: new business/job inquiries fail closed when consent controls are paused or absent; historical replies retain existing eligibility checks. Disposable staged Chromium workflow adds real business photo upload, pending public denial, independent approval, shared gallery and withdrawal. No production settings or data changed. Exact CI pending.
 
 - I implementation checkpoint: fixed H disposable consent rollback fixture (621baf6b), 89c11504 browser green but backend failed teardown only. News intake now normalizes same-host source links and preserves dismissed candidate denial even during review pause/API/manual intake. Current source rights gate public reads; sensitive exact-version independent review and separate publisher; non-sensitive future release using Manitoba time; feed configuration version and last-success/overdue monitoring. No activation, migration or seed writes. Exact CI pending.
+
+- I second pass: official source register and three genuine Brandon draft summaries prepared; no DB seed/flag changes. One-time outbound Hostinger read-only probe on existing audit workflow (no redirects, no storage, only counts), exact source/article audit revisions and additional regressions. Final CI and live probe evidence pending. J untouched.
