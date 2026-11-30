@@ -11,8 +11,8 @@ use App\Support\MarketplaceSearch;
 use App\Support\MarketplaceSearches;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class MarketplaceSearchController extends Controller
@@ -104,8 +104,9 @@ class MarketplaceSearchController extends Controller
             if (! hash_equals($item->editVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This saved search changed. Reload before continuing.']);
             }
-            if ($item->alerts !== (bool) $data['alerts']) {
-                $item->forceFill(['alerts' => (bool) $data['alerts'], 'checked_at' => $data['alerts'] ? now()->startOfSecond() : null])->save();
+            $alerts = (bool) $data['alerts'];
+            if ($item->alerts !== $alerts) {
+                $item->forceFill(['alerts' => $alerts, 'checked_at' => $alerts ? now()->startOfSecond() : null])->save();
             }
         }, attempts: 3);
 

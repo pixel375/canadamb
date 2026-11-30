@@ -160,14 +160,17 @@ class OwnerNotificationsTest extends TestCase
         $item->forceFill(['status' => 'reviewed'])->save();
         OwnerNotifications::record($owner->id, 'property', $item->id, 'reviewed');
         $path = '/account/properties/'.$item->id;
+        $open = '/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open';
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->actingAs($owner)->get($host.'/account/notifications')->assertOk()->assertSee('href="'.$path.'"', false);
+            $this->actingAs($owner)->get($host.'/account/notifications')->assertOk()->assertSee('View submission status');
+            $this->post($host.$open)->assertStatus(303)->assertRedirect($path);
             $this->get($host.$path)->assertOk()->assertSee($item->title);
         }
         $this->actingAs($other)->get('https://brandonmb.ca'.$path)->assertNotFound();
         $item->forceFill(['status' => 'archived'])->save();
         $history = '/account/properties/history?reference='.$item->id;
         $this->actingAs($owner)->get('https://brandonmb.ca/account/notifications')->assertOk()->assertSee('href="'.$history.'"', false);
+        $this->post('https://brandonmb.ca'.$open)->assertStatus(303)->assertRedirect($history);
         $this->get('https://brandonmb.ca'.$history)->assertOk()->assertSee($item->title)->assertDontSee($item->description);
         $this->actingAs($other)->get('https://brandonmb.ca'.$history)->assertOk()->assertDontSee($item->title);
     }
