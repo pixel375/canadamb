@@ -194,6 +194,7 @@ class CommunityForumController extends Controller
         DB::transaction(function () use ($request, $thread) {
             $item = $this->ownedThread($request)->lockForUpdate()->findOrFail($thread);
             abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
+            abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Manage linked events through My events.');
             $data = $request->validate(['version' => 'required|string|size:64']);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This discussion changed. Reload before withdrawing.']);

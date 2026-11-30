@@ -10,7 +10,6 @@
     <div class="container page-shell">
         <div class="page-intro discussion-intro">
             <div>
-                <p class="section-label">Manitoba community</p>
                 <h1>Discussions</h1>
                 <p>Ask questions, share recommendations, and see what's happening nearby.</p>
             </div>
@@ -32,7 +31,7 @@
             @if($eventsEnabled)<nav class="discussion-mobile-jumps" aria-label="Jump to discussion sections"><a class="button button-outline" href="#discussion-feed-title">Topics</a><a class="button button-outline" href="#discussion-events-title"><x-icon name="calendar" size="16"/> Upcoming events</a></nav>@endif
             <section class="discussion-feed" aria-labelledby="discussion-feed-title">
                 <div class="discussion-section-heading">
-                    <div><p class="section-label">Local conversations</p><h2 id="discussion-feed-title">Browse discussions</h2></div>
+                    <h2 id="discussion-feed-title">Browse discussions</h2>
                     <span class="discussion-count">{{ $threads->total() }} {{ \Illuminate\Support\Str::plural('topic', $threads->total()) }}</span>
                 </div>
                 <nav class="discussion-category-nav" aria-label="Discussion categories">
@@ -50,7 +49,7 @@
                             <label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $place)<option value="{{ $place->slug }}" @selected(($filters['location'] ?? null) === $place->slug)>{{ $place->name }}</option>@endforeach</select></label>
                         @endif
                         <x-more-filters :filters="$filters" :fields="['topics', 'activity']">
-<label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
+                        <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
                         </x-more-filters>
                         <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>

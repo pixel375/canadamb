@@ -30,6 +30,31 @@ class EventDiscussionNavigationTest extends TestCase
         });
     }
 
+    public function test_organizer_manages_linked_event_instead_of_withdrawing_its_discussion(): void
+    {
+        config(['network.event_discussions' => true]);
+        $member = User::factory()->create();
+        $base = 'https://brandonmb.ca';
+        $this->actingAs($member)->post($base.'/events', [
+            'title' => 'Linked event withdrawal fixture', 'body' => 'A local community meeting with a linked discussion.',
+            'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club',
+            'starts_at' => now('America/Winnipeg')->addDays(7)->format('Y-m-d\TH:i'),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $event = CommunityEvent::sole();
+        $thread = EventDiscussions::linkedThread($event);
+        $this->get($base.'/account/discussions')->assertOk()->assertSee('Manage linked event')
+            ->assertDontSee('action="/account/discussions/'.$thread->id.'/withdraw"', false);
+        $this->post($base.'/account/discussions/'.$thread->id.'/withdraw', ['version' => $thread->contentVersion()])->assertConflict();
+        config(['network.event_discussions' => false]);
+        $this->post('https://canadamb.ca/account/discussions/'.$thread->id.'/withdraw', ['version' => $thread->contentVersion()])->assertConflict();
+        $this->assertSame('pending', $event->fresh()->status);
+        $this->assertSame('pending', $thread->fresh()->status);
+        config(['network.event_discussions' => true]);
+        $this->get($base.'/account/events/'.$event->id.'/edit')->assertOk();
+        $this->post($base.'/account/events/'.$event->id.'/cancel', ['version' => $event->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('withdrawn', $event->fresh()->status);
+    }
+
     public function test_event_and_discussion_approval_policies_are_independent_and_locally_restricted(): void
     {
         $this->travelTo('2026-11-26 12:00:00');
