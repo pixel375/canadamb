@@ -103,6 +103,9 @@ class DeploymentCheck extends Command
         if ($this->option('database')) {
             DB::connection()->getPdo();
             foreach (StagedFeatures::inspect() as $feature) {
+                if ($feature['drift']) {
+                    $issues[] = 'Staged schema drift requires independent reconciliation: '.$feature['label'].'.';
+                }
                 if ($feature['configured'] && ! $feature['ready']) {
                     $issues[] = 'Staged feature configuration requires recorded schema: '.$feature['label'].'.';
                 }

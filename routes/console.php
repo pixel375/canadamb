@@ -13,6 +13,7 @@ use App\Support\OwnerNotifications;
 use App\Support\PropertyMediaInventory;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
+use App\Support\StagedActivationPlan;
 use App\Support\StagedFeatures;
 use App\Support\VapidPush;
 use Illuminate\Support\Facades\Artisan;
@@ -83,6 +84,13 @@ Artisan::command('network:staged-features', function () {
 
     return collect($features)->contains(fn ($feature) => $feature['configured'] && ! $feature['ready']) ? 1 : 0;
 })->purpose('Read-only inventory of proposed migrations, schema and activation switches');
+
+Artisan::command('network:staged-plan', function () {
+    $plan = StagedActivationPlan::inspect();
+    $this->line(json_encode($plan, JSON_THROW_ON_ERROR));
+
+    return $plan['blockers'] === [] ? 0 : 1;
+})->purpose('Read-only fixed core/commercial migration plan, file hashes and drift checks; never migrate or activate');
 
 Artisan::command('messages:attachment-inventory {--limit=500}', function (MessageFileInventory $inventory) {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5000]]);

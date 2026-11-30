@@ -116,6 +116,49 @@ final class StagedFeatures
         ['2026_11_25_000013_create_news_candidate_reviews', 'News candidate reviews', 'news_candidate_review', ['news_candidate_reviews'], [], [], 'Candidate triage; no automated publication.'],
     ];
 
+    // Frozen K01 membership: future proposals are not automatically included.
+    public const CORE_IDS = [
+        '000003', '000004', '000005', '000006', '000007', '000008', '000009', '000010',
+        '000011', '000012', '000013', '000014', '000015', '000016', '000017', '000018',
+        '000019', '000020', '000021', '000022', '000023', '000024', '000025', '000026',
+        '000027', '000028', '000029', '000030', '000031',
+    ];
+
+    public const COMMERCIAL_IDS = ['000001', '000002'];
+
+    private const FOREIGN_KEYS = [
+        'conversations' => [
+            ['listing_id', 'listings', 'id', 'restrict'],
+            ['inquiry_business_id', 'businesses', 'id', 'restrict'],
+            ['inquiry_job_id', 'job_postings', 'id', 'restrict'],
+        ],
+        'local_moderators' => [
+            ['user_id', 'users', 'id', 'restrict'],
+            ['location_id', 'locations', 'id', 'restrict'],
+            ['updated_by', 'users', 'id', 'set null'],
+        ],
+        'account_restrictions' => [
+            ['user_id', 'users', 'id', 'restrict'],
+            ['updated_by', 'users', 'id', 'set null'],
+        ],
+        'content_reports' => [
+            ['reporter_id', 'users', 'id', 'set null'],
+            ['site_id', 'sites', 'id', 'restrict'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+    ];
+
+    public static function group(string $migration): string
+    {
+        $id = explode('_', $migration)[1] ?? '';
+
+        return match (true) {
+            in_array($id, self::CORE_IDS, true) => 'core',
+            in_array($id, self::COMMERCIAL_IDS, true) => 'commercial',
+            default => 'unclassified',
+        };
+    }
+
     public static function inspect(): array
     {
         $migrationTable = config('database.migrations.table', 'migrations');
@@ -156,7 +199,23 @@ final class StagedFeatures
                         $problems[] = 'Missing unique key: '.$table.' ('.implode(', ', $key).')';
                     }
                 }
-                if ($table === 'conversations' && in_array('inquiry_key', $available, true)) {
+                // The extended-messaging migration owns the conversation foreign keys.
+                $foreignKeys = self::FOREIGN_KEYS[$table] ?? [];
+                if ($table === 'conversations' && $flag !== 'extended_messaging') {
+                    $foreignKeys = [];
+                }
+                if ($foreignKeys !== []) {
+                    $actual = Schema::getForeignKeys($table);
+                    foreach ($foreignKeys as [$column, $foreignTable, $foreignColumn, $onDelete]) {
+                        $found = collect($actual)->contains(fn ($key) => $key['columns'] === [$column]
+                            && $key['foreign_table'] === $foreignTable && $key['foreign_columns'] === [$foreignColumn]
+                            && strtolower($key['on_delete'] ?? '') === $onDelete);
+                        if (! $found) {
+                            $problems[] = 'Missing or incorrect foreign key: '.$table.'.'.$column;
+                        }
+                    }
+                }
+                if ($table === 'conversations' && $flag === 'extended_messaging' && in_array('inquiry_key', $available, true)) {
                     $listing = collect(Schema::getColumns($table))->firstWhere('name', 'listing_id');
                     if (! ($listing['nullable'] ?? false)) {
                         $problems[] = 'Conversation listing_id must be nullable.';
@@ -165,9 +224,18 @@ final class StagedFeatures
             }
             $complete = $problems === [] && ! in_array(false, $checks, true);
             $present = in_array(true, $checks, true);
+            // MariaDB DDL may fail after making listing_id nullable, before adding columns.
+            if ($flag === 'extended_messaging' && Schema::hasTable('conversations')) {
+                $listing = collect(Schema::getColumns('conversations'))->firstWhere('name', 'listing_id');
+                if ($listing['nullable'] ?? false) {
+                    $present = true;
+                }
+            }
             $recorded = in_array($migration, $history, true);
             $rows[$flag] = [
                 'label' => $label, 'migration' => $migration, 'configured' => (bool) config('network.'.$flag),
+                'group' => self::group($migration), 'recorded' => $recorded,
+                'schema_ready' => $complete && $recorded, 'drift' => ($recorded || $present) && ! ($complete && $recorded),
                 'ready' => $complete && $recorded,
                 'state' => match (true) {
                     $complete && $recorded => 'Recorded schema present',
@@ -178,11 +246,28 @@ final class StagedFeatures
                 'note' => $note, 'problems' => $present || $recorded ? $problems : [],
             ];
         }
+        // Resolve transitive dependencies before reporting them.
+        for ($pass = 0; $pass < count($rows); $pass++) {
+            $changed = false;
+            foreach (self::DEFINITIONS as [, , $flag, , , $dependencies]) {
+                foreach ($dependencies as $dependency) {
+                    if (! isset($rows[$dependency]) || ! $rows[$dependency]['ready'] || ! $rows[$dependency]['configured']) {
+                        if ($rows[$flag]['ready']) {
+                            $rows[$flag]['ready'] = false;
+                            $changed = true;
+                        }
+                    }
+                }
+            }
+            if (! $changed) {
+                break;
+            }
+        }
         foreach (self::DEFINITIONS as [, , $flag, , , $dependencies]) {
             foreach ($dependencies as $dependency) {
-                if (! $rows[$dependency]['ready'] || ! $rows[$dependency]['configured']) {
+                if (! isset($rows[$dependency]) || ! $rows[$dependency]['ready'] || ! $rows[$dependency]['configured']) {
                     $rows[$flag]['ready'] = false;
-                    $rows[$flag]['problems'][] = 'Dependency not ready: '.$rows[$dependency]['label'];
+                    $rows[$flag]['problems'][] = 'Dependency not ready: '.($rows[$dependency]['label'] ?? $dependency);
                     if ($rows[$flag]['configured']) {
                         $rows[$flag]['state'] .= '; dependency not ready';
                     }
