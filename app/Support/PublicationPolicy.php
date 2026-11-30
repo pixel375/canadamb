@@ -13,7 +13,7 @@ final class PublicationPolicy
 
     public static function allows(string $type, User $user, ?int $locationId): bool
     {
-        if (! array_key_exists($type, self::TYPES) || ! $user->hasVerifiedEmail()) {
+        if (! array_key_exists($type, self::TYPES) || ! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
             return false;
         }
 

@@ -16,6 +16,28 @@ use Illuminate\Validation\ValidationException;
 
 class AccountRestrictionController extends Controller
 {
+    public function warn(Request $request, int $member)
+    {
+        abort_unless(AccountRestrictions::enabled() && OwnerNotifications::enabled(), 404);
+        DB::transaction(function () use ($request, $member) {
+            $actor = User::lockForUpdate()->findOrFail($request->user()->id);
+            abort_unless($actor->role === 'super_admin' && $actor->hasVerifiedEmail() && $actor->id !== $member && ! AccountRestrictions::blocked($actor->id), 403);
+            $target = User::lockForUpdate()->findOrFail($member);
+            abort_unless($target->role === 'member' && ! AccountRestrictions::blocked($target->id, lock: true), 403);
+            $data = $request->validate(['reason' => 'required|in:spam,abuse,fraud,security,review', 'version' => 'required|string|size:64', 'current_password' => 'required|string|max:72', 'confirm_change' => 'accepted']);
+            if (strlen($data['current_password']) > 72 || ! Hash::check($data['current_password'], $actor->password)) {
+                throw ValidationException::withMessages(['current_password' => 'The current password is incorrect.']);
+            }
+            if (! hash_equals(AccountRestrictions::warningVersion($member), $data['version'])) {
+                throw ValidationException::withMessages(['version' => 'Warning history changed. Reload before issuing another warning.']);
+            }
+            OwnerNotifications::record($target->id, 'account', $target->id, 'warned');
+            Audit::record('user.warning-issued', $actor->id, context: ['member' => $member, 'reason' => $data['reason']]);
+        }, attempts: 3);
+
+        return redirect('/admin/members?reference='.$member)->with('status', 'Member warning recorded without restricting access.');
+    }
+
     public function update(Request $request, int $member)
     {
         abort_unless(AccountRestrictions::enabled(), 404);

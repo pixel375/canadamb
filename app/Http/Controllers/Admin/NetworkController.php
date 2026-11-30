@@ -181,7 +181,8 @@ class NetworkController extends Controller
         $localModerationEnabled = LocalModeration::enabled() && $request->user()->role === 'super_admin';
         $localAssignments = $localModerationEnabled ? DB::table('local_moderators')->whereIn('user_id', $members->getCollection()->modelKeys())->get()->keyBy('user_id') : collect();
         $localChoices = $localModerationEnabled ? Location::selectable()->orderBy('name')->get(['id', 'name']) : collect();
-        return response()->view('admin.members', compact('localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
+        $warningsEnabled = $restrictionsEnabled && \App\Support\OwnerNotifications::enabled();
+        return response()->view('admin.members', compact('warningsEnabled', 'localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

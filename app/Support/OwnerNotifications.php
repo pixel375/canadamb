@@ -35,8 +35,8 @@ final class OwnerNotifications
         if (! $member || ! self::enabled()) {
             return;
         }
-        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored'], true)
-            || ($kind === 'account') !== ($decision === 'restored') || ($kind === 'account' && $member !== $target)) {
+        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored', 'warned'], true)
+            || ($kind === 'account') !== in_array($decision, ['restored', 'warned'], true) || ($kind === 'account' && $member !== $target)) {
             throw new \InvalidArgumentException('Unsupported owner notification.');
         }
         DB::table('owner_notifications')->insert([
@@ -162,6 +162,7 @@ final class OwnerNotifications
 
         return match ($decision) {
             'restored' => 'Your account access was restored.',
+            'warned' => 'A moderator issued a warning on your account. Review the community rules or contact support for clarification.',
             'approved' => 'Your '.$subject.' was approved.',
             'rejected' => 'Your '.$subject.' was not approved.',
             'removed' => 'Your '.$subject.' was removed.',

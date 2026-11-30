@@ -26,6 +26,13 @@ final class AccountRestrictions
         return $lock ? $query->lockForUpdate()->first() !== null : $query->exists();
     }
 
+    public static function warningVersion(int $member): string
+    {
+        $last = DB::table('audit_logs')->where('action', 'user.warning-issued')->where('context->member', $member)->max('id');
+
+        return hash('sha256', json_encode([$member, $last], JSON_THROW_ON_ERROR));
+    }
+
     public static function version(?object $record, int $sessionVersion): string
     {
         return hash('sha256', json_encode([$sessionVersion, $record ? [$record->user_id, $record->status, $record->reason, $record->updated_by, $record->updated_at] : []], JSON_THROW_ON_ERROR));

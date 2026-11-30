@@ -15,7 +15,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin', false);
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        if ($request->is('auth/*', 'oauth/*', 'login', 'register', 'reset-password', 'reset-password/*', 'email/*')) {
+        if ($request->is('admin', 'admin/*', 'auth/*', 'oauth/*', 'login', 'register', 'reset-password', 'reset-password/*', 'email/*')) {
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }
         if (! app()->isLocal() && $request->isSecure()) {

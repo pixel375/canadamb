@@ -44,3 +44,5 @@ Before implementing destructive fulfillment, freeze the approved policy and map 
 
 ### Proposed business media (000030)
 Private local business-media files are retained after withdrawal/rejection. Restrictive business FK and guarded down migration prevent blind deletion. Before activation approve image rights, retention, inventory/orphan reporting, backup restore and takedown, and test limits and scope. Self-export includes only authored row metadata, not paths, hashes or other parties' private records. No file deletion from this pass.
+
+Proposed local moderator assignments are restricted to one selectable Manitoba community, central-only discussion/reply/event review, and no private report evidence or network settings. Assign/revoke by password-confirmed super administrator with audit and stale-version checks. Include assignments in erasure impact; no raw cascade. Warnings record only a reason category in audit and a generic private in-site notification; access remains active. Approval of staffing, warning policy, appeals, and retention remains manual-last.

@@ -33,6 +33,17 @@
                         </form>
                     </details>
                 @endif
+                @if($warningsEnabled && $member->role === 'member' && ($restrictions->get($member->id)->status ?? 'active') === 'active')
+                    <details class="form-stack"><summary>Issue member warning</summary>
+                        <form method="post" action="/admin/members/{{ $member->id }}/warning" class="form-stack">@csrf
+                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::warningVersion($member->id) }}">
+                            <label>Reason<select name="reason">@foreach(['spam'=>'Spam','abuse'=>'Abuse','fraud'=>'Fraud','security'=>'Security','review'=>'Other policy concern'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                            <p class="field-note">Records an audited warning and sends a generic private in-site notice; does not suspend access.</p>
+                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'warning-password-'.$member->id"/>
+                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm warning</label><button class="button button-outline">Issue warning</button>
+                        </form>
+                    </details>
+                @endif
                 @if($restrictionsEnabled && $member->role === 'member')
                     @php($restriction = $restrictions->get($member->id))
                     <details class="form-stack"><summary>Account access · {{ ucfirst($restriction->status ?? 'active') }}</summary>

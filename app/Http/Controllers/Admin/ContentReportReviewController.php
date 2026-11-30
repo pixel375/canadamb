@@ -25,7 +25,7 @@ class ContentReportReviewController extends Controller
             'reference' => 'nullable|integer|min:1',
             'target_reference' => 'nullable|integer|min:1',
             'reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
-            'sort' => 'nullable|in:newest,oldest',
+            'sort' => 'nullable|in:priority,newest,oldest',
         ]), fn ($value) => $value !== null && $value !== '');
         $reviewer = $request->user()->id;
         $matching = ContentReports::reviewQueue($reviewer)
@@ -36,7 +36,8 @@ class ContentReportReviewController extends Controller
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')
+            ->when(($filters['sort'] ?? 'priority') === 'priority', fn ($query) => $query->orderByRaw("CASE WHEN reason IN ('harassment', 'privacy') THEN 0 WHEN reason = 'spam' THEN 1 ELSE 2 END"))
+            ->orderBy('id', in_array($filters['sort'] ?? 'priority', ['priority', 'oldest'], true) ? 'asc' : 'desc')
             ->paginate(20)->appends($filters);
         // The queue must not fetch or display private message bodies. Evidence
         // is available only through an explicit, audited pending-report action.
@@ -126,7 +127,7 @@ class ContentReportReviewController extends Controller
                 'return_filters.reference' => 'nullable|integer|min:1',
                 'return_filters.target_reference' => 'nullable|integer|min:1',
                 'return_filters.reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
-                'return_filters.sort' => 'nullable|in:newest,oldest',
+                'return_filters.sort' => 'nullable|in:priority,newest,oldest',
             ]);
             DB::table('content_reports')->where('id', $report)->update([
                 'status' => 'resolved', 'review_note' => $data['note'], 'reviewer_id' => $request->user()->id,
