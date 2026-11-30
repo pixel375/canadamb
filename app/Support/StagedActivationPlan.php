@@ -15,13 +15,19 @@ final class StagedActivationPlan
         $files = [];
         foreach (glob(database_path('proposed-migrations/*.php')) ?: [] as $path) {
             $name = basename($path, '.php');
-            $files[$name] = hash_file('sha256', $path);
+            $digest = hash_file('sha256', $path);
+            if ($digest === false) {
+                $blockers[] = 'Unreadable proposal file: '.$name;
+            }
+            $files[$name] = $digest;
         }
         ksort($files);
         foreach ($features as $flag => $feature) {
             $name = $feature['migration'];
-            $migrations[$name] ??= ['group' => $feature['group'], 'sha256' => $files[$name] ?? null, 'state' => $feature['state'], 'schema_ready' => $feature['schema_ready'], 'flags' => []];
-            $migrations[$name]['flags'][$flag] = ['configured' => $feature['configured'], 'ready' => $feature['ready']];
+            $migrations[$name] ??= ['group' => $feature['group'], 'sha256' => $files[$name] ?? null, 'recorded' => $feature['recorded'], 'schema_ready' => true, 'drift' => false, 'flags' => []];
+            $migrations[$name]['schema_ready'] = $migrations[$name]['schema_ready'] && $feature['schema_ready'];
+            $migrations[$name]['drift'] = $migrations[$name]['drift'] || $feature['drift'];
+            $migrations[$name]['flags'][$flag] = ['configured' => $feature['configured'], 'ready' => $feature['ready'], 'dependencies' => $feature['dependencies'], 'state' => $feature['state'], 'problems' => $feature['problems']];
             if ($feature['drift'] || ($feature['configured'] && ! $feature['ready'])) {
                 $blockers[] = 'Schema or activation mismatch: '.$flag;
             }
@@ -30,6 +36,15 @@ final class StagedActivationPlan
             }
         }
         ksort($migrations);
+        foreach ($migrations as &$migration) {
+            $migration['state'] = match (true) {
+                $migration['schema_ready'] => 'Recorded schema present',
+                $migration['recorded'] => 'Recorded but incomplete schema',
+                $migration['drift'] => 'Unrecorded or partial schema',
+                default => 'Not applied',
+            };
+        }
+        unset($migration);
         $ids = array_map(fn ($name) => explode('_', $name)[3] ?? '', array_keys($migrations));
         $expected = array_merge(StagedFeatures::CORE_IDS, StagedFeatures::COMMERCIAL_IDS);
         sort($ids);
@@ -48,7 +63,17 @@ final class StagedActivationPlan
             $blockers[] = 'Missing migration history';
         } else {
             $history = DB::table($table)->pluck('migration')->all();
-            $known = array_merge(array_keys($migrations), array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []));
+            if (count($history) !== count(array_unique($history))) {
+                $blockers[] = 'Duplicate recorded migration; reconcile history';
+            }
+            $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
+            if (array_diff($standard, $history) !== []) {
+                $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
+            }
+            if (array_intersect($standard, array_keys($migrations)) !== []) {
+                $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
+            }
+            $known = array_merge(array_keys($migrations), $standard);
             if (array_diff($history, $known) !== []) {
                 $blockers[] = 'Unrecognized recorded migration; reconcile history';
             }

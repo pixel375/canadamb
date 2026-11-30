@@ -127,6 +127,128 @@ final class StagedFeatures
     public const COMMERCIAL_IDS = ['000001', '000002'];
 
     private const FOREIGN_KEYS = [
+        'advertising_campaigns' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['site_id', 'sites', 'id', 'restrict'],
+            ['author_id', 'users', 'id', 'set null'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+            ['rate_revision_id', 'configuration_revisions', 'id', 'restrict'],
+        ],
+        'business_entitlements' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['granted_by', 'users', 'id', 'set null'],
+        ],
+        'commercial_payment_attempts' => [
+            ['campaign_id', 'advertising_campaigns', 'id', 'restrict'],
+        ],
+        'commercial_payment_events' => [
+            ['attempt_id', 'commercial_payment_attempts', 'id', 'restrict'],
+        ],
+        'community_event_discussions' => [
+            ['event_id', 'community_events', 'id', 'cascade'],
+            ['thread_id', 'community_threads', 'id', 'cascade'],
+        ],
+        'business_access_requests' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['requester_id', 'users', 'id', 'set null'],
+            ['recipient_id', 'users', 'id', 'set null'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+        'business_disputes' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['claimant_id', 'users', 'id', 'set null'],
+            ['site_id', 'sites', 'id', 'restrict'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+        'business_change_requests' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['requester_id', 'users', 'id', 'set null'],
+            ['branch_id', 'business_locations', 'id', 'restrict'],
+            ['location_id', 'locations', 'id', 'restrict'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+        'job_searches' => [
+            ['user_id', 'users', 'id', 'cascade'],
+            ['site_id', 'sites', 'id', 'cascade'],
+        ],
+        'message_attachments' => [
+            ['message_id', 'messages', 'id', 'cascade'],
+        ],
+        'business_inquiry_settings' => [
+            ['business_id', 'businesses', 'id', 'cascade'],
+            ['owner_id', 'users', 'id', 'cascade'],
+        ],
+        'account_privacy_requests' => [
+            ['user_id', 'users', 'id', 'set null'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+        'notification_preferences' => [
+            ['user_id', 'users', 'id', 'cascade'],
+        ],
+        'news_candidate_reviews' => [
+            ['candidate_id', 'news_feed_candidates', 'id', 'cascade'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
+        'marketplace_searches' => [
+            ['user_id', 'users', 'id', 'cascade'],
+            ['site_id', 'sites', 'id', 'cascade'],
+        ],
+        'user_signup_locations' => [
+            ['user_id', 'users', 'id', 'cascade'],
+            ['location_id', 'locations', 'id', 'restrict'],
+        ],
+        'community_reply_links' => [
+            ['reply_id', 'community_replies', 'id', 'cascade'],
+            ['parent_reply_id', 'community_replies', 'id', 'cascade'],
+        ],
+        'owner_notifications' => [
+            ['user_id', 'users', 'id', 'cascade'],
+        ],
+        'push_devices' => [
+            ['user_id', 'users', 'id', 'cascade'],
+            ['site_id', 'sites', 'id', 'cascade'],
+        ],
+        'broadcast_consents' => [
+            ['user_id', 'users', 'id', 'cascade'],
+        ],
+        'announcements' => [
+            ['author_id', 'users', 'id', 'set null'],
+        ],
+        'announcement_receipts' => [
+            ['announcement_id', 'announcements', 'id', 'cascade'],
+            ['user_id', 'users', 'id', 'cascade'],
+        ],
+        'direct_message_preferences' => [
+            ['user_id', 'users', 'id', 'cascade'],
+        ],
+        'message_documents' => [
+            ['message_id', 'messages', 'id', 'cascade'],
+        ],
+        'push_delivery_states' => [
+            ['device_id', 'push_devices', 'id', 'cascade'],
+        ],
+        'event_series_occurrences' => [
+            ['event_id', 'community_events', 'id', 'cascade'],
+        ],
+        'property_publications' => [
+            ['property_listing_id', 'property_listings', 'id', 'restrict'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+            ['location_id', 'locations', 'id', 'restrict'],
+        ],
+        'property_publication_photos' => [
+            ['property_listing_id', 'property_publications', 'property_listing_id', 'restrict'],
+            ['property_photo_id', 'property_photos', 'id', 'restrict'],
+        ],
+        'property_saved_items' => [
+            ['user_id', 'users', 'id', 'cascade'],
+            ['site_id', 'sites', 'id', 'cascade'],
+            ['property_listing_id', 'property_listings', 'id', 'cascade'],
+        ],
+        'business_profile_media' => [
+            ['business_id', 'businesses', 'id', 'restrict'],
+            ['author_id', 'users', 'id', 'set null'],
+            ['reviewer_id', 'users', 'id', 'set null'],
+        ],
         'conversations' => [
             ['listing_id', 'listings', 'id', 'restrict'],
             ['inquiry_business_id', 'businesses', 'id', 'restrict'],
@@ -164,7 +286,7 @@ final class StagedFeatures
         $migrationTable = config('database.migrations.table', 'migrations');
         $history = Schema::hasTable($migrationTable) ? DB::table($migrationTable)->pluck('migration')->all() : [];
         $rows = [];
-        foreach (self::DEFINITIONS as [$migration, $label, $flag, $tables, $columns, , $note]) {
+        foreach (self::DEFINITIONS as [$migration, $label, $flag, $tables, $columns, $dependencies, $note]) {
             $checks = [];
             $problems = [];
             foreach ($tables as $table) {
@@ -243,7 +365,7 @@ final class StagedFeatures
                     $present => 'Unrecorded or partial schema',
                     default => 'Not applied',
                 },
-                'note' => $note, 'problems' => $present || $recorded ? $problems : [],
+                'dependencies' => $dependencies, 'note' => $note, 'problems' => $present || $recorded ? $problems : [],
             ];
         }
         // Resolve transitive dependencies before reporting them.

@@ -85,6 +85,7 @@ class CoreMigrationRehearsalTest extends TestCase
             }
         }
         $this->assertFalse(StagedFeatures::inspect()['marketplace_search_alerts']['ready']);
+        $this->assertSame(['marketplace_searches'], $plan['migrations']['2026_11_29_000027_add_marketplace_search_alerts']['flags']['marketplace_search_alerts']['dependencies']);
         config(['network.marketplace_search_alerts' => true]);
         $this->artisan('network:staged-plan')->assertFailed();
         config(['network.marketplace_searches' => true]);
