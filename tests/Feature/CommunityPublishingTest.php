@@ -80,6 +80,18 @@ class CommunityPublishingTest extends TestCase
         $this->actingAs($reader)->post("$city/replies", ['body' => ''])->assertStatus(409);
     }
 
+    public function test_timed_event_cannot_span_more_than_one_year(): void
+    {
+        $this->travelTo('2026-11-29 12:00:00');
+        $input = [
+            'title' => 'Excessive event duration', 'body' => 'A valid description of the event.',
+            'starts_at' => '2026-12-01T12:00', 'ends_at' => '2028-01-01T12:00',
+            'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club',
+        ];
+        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('ends_at');
+        $this->assertDatabaseCount('community_events', 0);
+    }
+
     public function test_events_validate_manitoba_local_time_and_scope_before_publication(): void
     {
         // Keep the gap test on Manitoba's last spring clock change.

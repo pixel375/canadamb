@@ -22,6 +22,22 @@ final class ReplyLinks
         DB::table('community_reply_links')->insert(['reply_id' => $reply->id, 'parent_reply_id' => $parent->id]);
     }
 
+    /** Match the original destination even if comment linking is temporarily disabled. */
+    public static function sameDestination($query, ?int $parentId): void
+    {
+        if (! Schema::hasTable('community_reply_links')) {
+            return;
+        }
+        $link = fn ($links) => $links->selectRaw('1')->from('community_reply_links')
+            ->whereColumn('community_reply_links.reply_id', 'community_replies.id')
+            ->when($parentId !== null, fn ($links) => $links->where('parent_reply_id', $parentId));
+        if ($parentId === null) {
+            $query->whereNotExists($link);
+        } else {
+            $query->whereExists($link);
+        }
+    }
+
     private static function visibleLinks()
     {
         return DB::table('community_reply_links as links')

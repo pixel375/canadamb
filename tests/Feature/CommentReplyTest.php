@@ -123,6 +123,30 @@ class CommentReplyTest extends TestCase
         $this->assertDatabaseHas('community_reply_links', ['reply_id' => $reply->id, 'parent_reply_id' => $parent->id]);
     }
 
+    public function test_duplicate_comment_replies_are_scoped_to_their_parent_and_author(): void
+    {
+        config(['network.reply_links' => true]);
+        $author = User::factory()->create();
+        $member = User::factory()->create();
+        $thread = $this->thread($author, 'brandon');
+        $parents = collect(['First visible parent', 'Second visible parent'])->map(function ($body) use ($thread, $author) {
+            $reply = $thread->replies()->create(['body' => $body, 'author_id' => $author->id]);
+            $reply->forceFill(['status' => 'approved'])->save();
+
+            return $reply;
+        });
+        $main = 'https://canadamb.ca/community/'.$thread->id.'/replies';
+        $local = 'https://brandonmb.ca/community/'.$thread->id.'/replies';
+        $data = ['body' => 'Thanks for sharing!', 'parent_reply_id' => $parents[0]->id];
+        $this->actingAs($member)->post($local, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($main.'?browse=winnipeg', $data)->assertRedirect('/community/'.$thread->id.'?reply_to='.$parents[0]->id.'&browse=winnipeg#reply-composer')
+            ->assertSessionHasErrors('body');
+        $this->post($main, array_replace($data, ['parent_reply_id' => $parents[1]->id]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($main, ['body' => $data['body']])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(3, $thread->replies()->where('author_id', $member->id)->count());
+        $this->actingAs($author)->post($main, $data)->assertRedirect()->assertSessionHasNoErrors();
+    }
+
     private function thread(User $author, string $location): CommunityThread
     {
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', $location)->sole()->id,

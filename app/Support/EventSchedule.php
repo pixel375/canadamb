@@ -74,6 +74,9 @@ final class EventSchedule
             if ($until && $until->lessThanOrEqualTo($first)) {
                 throw ValidationException::withMessages(['ends_at' => 'Every occurrence must end after it starts.']);
             }
+            if ($until && $until->greaterThan($first->setTimezone('America/Winnipeg')->addYear()->utc())) {
+                throw ValidationException::withMessages(['ends_at' => 'Choose a date range of at most one year.']);
+            }
         }
         $result = ['starts_at' => $first->format('Y-m-d H:i:s'), 'ends_at' => $until?->format('Y-m-d H:i:s')];
         if (self::available()) {

@@ -411,10 +411,18 @@ class CommunityForumController extends Controller
                 abort_unless(ReplyLinks::enabled(), 404);
                 $parent = $item->replies()->where('status', 'approved')->lockForUpdate()->findOrFail($selection['parent_reply_id']);
             }
-            $page = (int) ($request->validate(['reply_page' => 'nullable|integer|min:1'])['reply_page'] ?? 1);
+            $page = (int) ($request->validate(['reply_page' => 'nullable|integer|min:1|max:100000'])['reply_page'] ?? 1);
             // Recover the same composer and validated parent even without a Referer.
             try {
                 $data = $request->validate(['body' => 'required|string|min:5|max:3000']);
+                // The thread lock serializes submissions across all portals.
+                $recent = $item->replies()->where('author_id', $request->user()->id)
+                    ->where('body', $data['body'])->whereIn('status', ['pending', 'approved'])
+                    ->where('created_at', '>=', now()->subMinute());
+                ReplyLinks::sameDestination($recent, $parent?->id);
+                if ($recent->exists()) {
+                    throw ValidationException::withMessages(['body' => 'You recently submitted this same reply.']);
+                }
             } catch (ValidationException $exception) {
                 $params = ($page > 1 ? ['page' => $page] : []) + ($parent ? ['reply_to' => $parent->id] : []);
                 throw $exception->redirectTo(LocationScope::detailUrl('/community/'.$thread, $params, '#reply-composer'));

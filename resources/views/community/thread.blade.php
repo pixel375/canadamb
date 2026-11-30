@@ -163,7 +163,7 @@
                     <div>
                         <p class="section-label">Your voice matters</p>
                         <h2 data-reply-heading>{{ $replyTo ? 'Reply to comment' : 'Write a reply' }}</h2>
-                        <p>Keep your reply helpful and respectful. Replies appear after moderation.</p>
+                        <p>Keep your reply helpful and respectful.</p>
                         @if($replyLinksEnabled)
                             <input type="hidden" name="parent_reply_id" value="{{ $replyTo?->id ?? '' }}">
                             <div class="discussion-parent-reference" data-reply-selection aria-live="polite" @if(!$replyTo) hidden @endif>
@@ -177,8 +177,8 @@
                         <textarea id="discussion-reply-body" data-character-count name="body" required minlength="5" maxlength="3000" rows="5" aria-labelledby="discussion-reply-label" aria-describedby="discussion-reply-count discussion-reply-guidance" placeholder="Share your thoughts with the community...">{{ old('body') }}</textarea><small id="discussion-reply-count" class="field-note" data-character-feedback>Up to 3,000 characters</small>
                     </label>
                     <div class="discussion-reply-submit">
-                        <span id="discussion-reply-guidance">5–3,000 characters · Reviewed before publication</span>
-                        <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Submit reply for review</button>
+                        <span id="discussion-reply-guidance">5–3,000 characters</span>
+                        <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Post reply</button>
                     </div>
                 </form>
             @elseif(auth()->check())

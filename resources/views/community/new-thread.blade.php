@@ -18,7 +18,7 @@
         </div>
         <nav class="discussion-composer-switch" aria-label="Choose post type">
             <a href="/community/new{{ $locationParams ? '?'.http_build_query($locationParams) : '' }}" @if($postType === 'discussion') aria-current="page" @endif><x-icon name="discussions" size="19"/> Discussion</a>
-            @if($eventsEnabled)<a href="/community/new?{{ http_build_query(['type' => 'event'] + $locationParams) }}" @if($postType === 'event') aria-current="page" @endif><x-icon name="calendar" size="19"/> Event request</a>@endif
+            @if($eventsEnabled)<a href="/community/new?{{ http_build_query(['type' => 'event'] + $locationParams) }}" @if($postType === 'event') aria-current="page" @endif><x-icon name="calendar" size="19"/> Event</a>@endif
         </nav>
         @if($postType === 'event')
             @if($source)<p class="notice">Choose new dates. Your original event stays unchanged.</p>@endif
@@ -36,7 +36,7 @@
                 <x-event-repeat-fields/>
                 <label>Event or tickets link (optional)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit for review</button></div>
+                <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
             <form method="post" action="/community" class="panel form-stack">
@@ -50,7 +50,7 @@
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-network="true"/>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit discussion for review</button></div>
+                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Post discussion</button></div>
             </form>
         @endif
     </div>
