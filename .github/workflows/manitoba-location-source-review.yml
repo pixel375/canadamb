@@ -1,0 +1,50 @@
+name: Manitoba geographical source rehearsal
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/manitoba-location-source-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /tmp/canadamb-location-review.sqlite
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, gd, sodium
+          tools: composer:v2
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Retrieve official Manitoba snapshot (bounded, no production access)
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 15000000 \
+            'https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip' -o /tmp/manitoba-names.zip
+          python3 - <<'PY'
+          import zipfile, pathlib
+          with zipfile.ZipFile('/tmp/manitoba-names.zip') as z:
+              files = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith('.csv')]
+              if len(files) != 1 or files[0].file_size > 15_000_000:
+                  raise SystemExit('Unexpected CSV archive layout or size; review source.')
+              with z.open(files[0]) as src:
+                  data = src.read(15_000_001)
+                  if len(data) > 15_000_000:
+                      raise SystemExit('CSV exceeds limit')
+                  pathlib.Path('/tmp/manitoba-names.csv').write_bytes(data)
+          PY
+      - name: Review source without publishing records
+        run: |
+          touch "$DB_DATABASE"
+          php artisan migrate --force --seed
+          php artisan locations:import-cgn /tmp/manitoba-names.csv
+          echo 'Snapshot parsing only. No production data or human name/boundary review performed.'

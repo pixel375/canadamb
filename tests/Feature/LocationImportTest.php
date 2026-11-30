@@ -31,6 +31,21 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_long_imported_slug_fits_existing_public_filter_limits(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        try {
+            file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\nTST04,".str_repeat('long place ', 12).",Locality,50.1,-99.1,Manitoba\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertSuccessful();
+            $place = Location::where('source_key', 'TST04')->sole();
+            $this->assertLessThanOrEqual(100, strlen($place->slug));
+            $this->assertStringEndsWith('-tst04', $place->slug);
+            $this->getJson('https://canadamb.ca/businesses?location='.$place->slug)->assertOk();
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_import_is_explicit_and_keeps_the_existing_brandon_id(): void
     {
         $brandon = Location::where('slug', 'brandon')->sole();

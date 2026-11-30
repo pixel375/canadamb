@@ -59,6 +59,11 @@ class ImportManitobaPlaces extends Command
             return self::FAILURE;
         }
         $this->info(count($rows).' eligible Manitoba place records.');
+        $this->line('CSV SHA-256: '.hash_file('sha256', $file));
+        $types = collect($rows)->countBy('type')->sortKeys();
+        foreach ($types as $type => $count) {
+            $this->line($type.': '.$count);
+        }
         if (! $this->option('apply')) {
             $this->info('Validation only. Use --apply after reviewing names and place types.');
 
@@ -130,7 +135,7 @@ class ImportManitobaPlaces extends Command
         $records = [];
         foreach ($rows as $key => $record) {
             $record += [
-                'slug' => self::STARTERS[$key] ?? ((Str::slug($record['name']) ?: 'place').'-'.strtolower($key)),
+                'slug' => self::STARTERS[$key] ?? ((rtrim(substr(Str::slug($record['name']), 0, 94), '-') ?: 'place').'-'.strtolower($key)),
                 'source_id' => $source->id, 'source_key' => $key, 'parent_id' => $province->id,
                 'province' => 'MB', 'selectable' => true, 'created_at' => now(), 'updated_at' => now(),
             ];
