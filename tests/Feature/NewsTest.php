@@ -52,7 +52,7 @@ class NewsTest extends TestCase
         $this->actingAs($reviewer)->post($path.'/sensitive-review', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($author)->post($path.'/publish', $input + ['title' => 'Changed headline'])->assertSessionHasErrors('verification');
         // An approved revision is not authorization if the reviewing editor loses their role.
-        $reviewer->forceFill(['role' => User::factory()->create()->role])->save();
+        $reviewer->forceFill(['role' => User::factory()->create()->fresh()->role])->save();
         $this->post($path.'/publish', $input)->assertForbidden();
         $reviewer->forceFill(['role' => 'news_editor'])->save();
         // Changed source permissions invalidate the old independent review, even in the same second.
