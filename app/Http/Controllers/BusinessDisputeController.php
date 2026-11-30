@@ -22,7 +22,7 @@ class BusinessDisputeController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_disputes.id', $reference))
             ->latest('business_disputes.id')->paginate(20)->appends($filters);
 
-        return view('business.disputes', compact('items', 'filters'));
+        return response()->view('business.disputes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function create(Request $request, string $slug)
@@ -30,7 +30,7 @@ class BusinessDisputeController extends Controller
         $item = $this->visible($request, $slug)->firstOrFail();
         abort_unless($item->members()->wherePivot('role', 'owner')->exists(), 404);
 
-        return view('business.dispute-form', compact('item'));
+        return response()->view('business.dispute-form', compact('item'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, string $slug)
@@ -89,17 +89,17 @@ class BusinessDisputeController extends Controller
             })
             ->latest('business_disputes.id')->paginate(20)->appends($filters);
 
-        return view('admin.business-disputes', compact('items', 'filters'));
+        return response()->view('admin.business-disputes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $dispute)
     {
         abort_unless(BusinessDisputes::enabled(), 404);
         DB::transaction(function () use ($request, $dispute) {
-            BusinessActors::reviewer($request->user()->id);
             $initial = DB::table('business_disputes')->where('id', $dispute)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($initial->business_id);
             $row = DB::table('business_disputes')->where('id', $dispute)->lockForUpdate()->firstOrFail();
+            BusinessActors::reviewer($request->user()->id);
             $id = $request->user()->id;
             abort_if((int) $row->claimant_id === $id || $business->members()->whereKey($id)->exists(), 403);
             abort_unless($row->claimant_id && in_array($row->status, ['pending', 'escalated'], true), 409);

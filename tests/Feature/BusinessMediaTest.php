@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Business;
+use App\Models\Location;
+use App\Models\User;
+use App\Support\BusinessMedia;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class BusinessMediaTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function runDatabaseMigrations()
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000030_create_business_profile_media.php'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            DB::table('business_profile_media')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_30_000030_create_business_profile_media.php'])->assertSuccessful();
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
+
+    public function test_media_requires_authorized_submission_independent_review_and_exact_approved_bytes(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->create(['role' => 'network_admin']);
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $stranger = User::factory()->create();
+        $business = Business::create(['name' => 'Media fixture business', 'slug' => 'media-fixture-business', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Fixture Road']);
+        $base = 'https://canadamb.ca/account/businesses/'.$business->id.'/media';
+        $public = 'https://brandonmb.ca/businesses/'.$business->slug;
+        $this->actingAs($owner)->get($base)->assertNotFound();
+        config(['network.business_profile_media' => true]);
+        $this->actingAs($stranger)->get($base)->assertNotFound();
+        $this->actingAs($owner)->post($base, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo.jpg', 300, 200)])->assertRedirect()->assertSessionHasNoErrors();
+        $row = DB::table('business_profile_media')->sole();
+        Storage::disk('local')->assertExists($row->image_path);
+        $url = $public.'/media/'.$row->id;
+        $admin = 'https://canadamb.ca/admin/business-media/'.$row->id;
+        $this->get($url)->assertNotFound();
+        $this->get($base.'/'.$row->id)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get($admin)->assertForbidden();
+        $input = ['decision' => 'approved', 'version' => BusinessMedia::version($row), 'note' => 'Reviewed image and permission.', 'confirm' => '1'];
+        $this->post($admin, $input)->assertForbidden();
+        $this->actingAs($stranger)->get($base.'/'.$row->id)->assertNotFound();
+        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
+        $this->get($admin.'?size=full')->assertOk();
+        $this->post($admin, $input)->assertRedirect();
+        $this->get($public)->assertOk()->assertSee('/media/'.$row->id);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        Storage::disk('local')->put($row->thumbnail_path, 'changed bytes');
+        $this->get($url)->assertNotFound();
+        $this->get($url.'?size=full')->assertOk();
+        $branch->update(['location_status' => 'closed']);
+        $this->get($url.'?size=full')->assertNotFound();
+        $branch->update(['location_status' => 'user_selected']);
+        $row = DB::table('business_profile_media')->sole();
+        $this->actingAs($owner)->post($base.'/'.$row->id.'/withdraw', ['version' => BusinessMedia::version($row)])->assertRedirect();
+        $this->get($url.'?size=full')->assertNotFound();
+        Storage::disk('local')->assertExists($row->image_path);
+    }
+}

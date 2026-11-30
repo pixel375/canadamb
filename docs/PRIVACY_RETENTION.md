@@ -41,3 +41,6 @@ Before implementing destructive fulfillment, freeze the approved policy and map 
 ### Property publication and saved discovery proposals
 
 000028 and 000029 remain unapplied in production. Approved public snapshots must exclude private addresses, legal descriptions and authority/registration evidence references. The reviewed photo references have restrictive foreign keys: do not delete underlying photos/records until approved revocation, retention and archival procedures are complete. Public media is served only when exact approved bytes match recorded digests. Private per-portal saved properties/searches are user-owned, exportable and removable; expired, revoked or otherwise unavailable property references reveal no private listing fields. Approve the property-specific retention and deletion/restore policy before enabling either feature.
+
+### Proposed business media (000030)
+Private local business-media files are retained after withdrawal/rejection. Restrictive business FK and guarded down migration prevent blind deletion. Before activation approve image rights, retention, inventory/orphan reporting, backup restore and takedown, and test limits and scope. Self-export includes only authored row metadata, not paths, hashes or other parties' private records. No file deletion from this pass.

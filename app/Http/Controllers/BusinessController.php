@@ -78,7 +78,9 @@ class BusinessController extends Controller
         $managesProfile = $request->user() && $business->members()->whereKey($request->user()->id)
             ->wherePivotIn('role', ['owner', 'manager', 'editor'])->exists();
 
-        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity'));
+        $sources = DB::table('business_sources')->whereIn('id', $branches->pluck('source_id')->filter()->unique())->get(['id', 'name', 'license', 'url'])->keyBy('id');
+
+        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources'));
     }
 
     public function updates(Request $request)

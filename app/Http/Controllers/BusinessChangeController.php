@@ -34,7 +34,7 @@ class BusinessChangeController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
             ->latest('id')->paginate(20)->withQueryString();
 
-        return view('business.changes', compact('item', 'branches', 'places', 'isOwner', 'items', 'filters'));
+        return response()->view('business.changes', compact('item', 'branches', 'places', 'isOwner', 'items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, int $business)
@@ -152,7 +152,7 @@ class BusinessChangeController extends Controller
             })
             ->latest('business_change_requests.id')->paginate(20, ['business_change_requests.*', 'businesses.name as business_name', 'locations.name as location_name'])->withQueryString();
 
-        return view('admin.business-changes', compact('items', 'filters'));
+        return response()->view('admin.business-changes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $change)
@@ -161,10 +161,10 @@ class BusinessChangeController extends Controller
         $data = $request->validate(['decision' => 'required|in:approved,rejected', 'note' => 'required|string|min:10|max:1000']);
         try {
             DB::transaction(function () use ($request, $change, $data) {
-                BusinessActors::reviewer($request->user()->id);
                 $initial = DB::table('business_change_requests')->where('id', $change)->firstOrFail();
                 $business = Business::lockForUpdate()->findOrFail($initial->business_id);
                 $row = DB::table('business_change_requests')->where('id', $change)->lockForUpdate()->firstOrFail();
+                BusinessActors::reviewer($request->user()->id);
                 $id = $request->user()->id;
                 abort_if((int) $row->requester_id === $id || $business->members()->whereKey($id)->exists(), 403);
                 abort_unless($row->status === 'pending', 409);
@@ -187,7 +187,8 @@ class BusinessChangeController extends Controller
     {
         $roles = in_array($row->kind, ['contact', 'branch-close', 'branch-reopen', 'branch-relocate'], true) ? ['owner'] : ['owner', 'manager'];
         abort_unless($business->status === 'active' && $row->requester_id
-            && $business->members()->whereKey($row->requester_id)->wherePivotIn('role', $roles)->exists(), 409);
+            && $business->members()->whereKey($row->requester_id)->wherePivotIn('role', $roles)->exists()
+            && BusinessActors::eligible((int) $row->requester_id), 409);
         if ($row->kind === 'contact') {
             abort_unless($business->public_email === $row->value, 409);
 

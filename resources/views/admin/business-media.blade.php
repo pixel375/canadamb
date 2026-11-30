@@ -1,4 +1,4 @@
-<x-layouts.site title="Business media review">
+<x-layouts.admin title="Business media review">
     <div class="container page-shell form-stack"><h1>Business media review</h1><a class="text-link" href="/admin/business-review">Business review</a>
         @forelse($items as $row)<article class="panel form-stack"><h2>{{ $row->name }} · {{ ucfirst($row->kind) }}</h2>
             <a href="/admin/business-media/{{ $row->id }}?size=full"><img class="business-media-preview" src="/admin/business-media/{{ $row->id }}" alt="Submitted image"></a>
@@ -8,4 +8,4 @@
                 <div class="inline-actions"><button class="button button-primary" name="decision" value="approved">Approve</button><button class="button button-outline" name="decision" value="rejected">Reject</button></div>
             </form></article>@empty<p>No media awaiting review.</p>@endforelse{{ $items->links() }}
     </div>
-</x-layouts.site>
+</x-layouts.admin>

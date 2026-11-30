@@ -20,6 +20,29 @@ class JobPostingTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_missing_or_future_publication_timestamp_is_hidden_and_bookmarks_are_removable(): void
+    {
+        $member = User::factory()->create();
+        $business = Business::create(['name' => 'Publication fixture employer', 'slug' => 'publication-fixture-employer', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach($member->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Fixture Road']);
+        foreach ([null, now()->addDay()] as $stamp) {
+            $job = JobPosting::create(['business_location_id' => $branch->id, 'author_id' => $member->id, 'title' => 'Hidden timestamp fixture', 'description' => 'A local employment opportunity.',
+                'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/apply', 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
+            $job->forceFill(['status' => 'approved', 'published_at' => $stamp])->save();
+            DB::table('job_posting_bookmarks')->insert(['user_id' => $member->id, 'job_posting_id' => $job->id]);
+            $this->get('https://brandonmb.ca/jobs/'.$job->id)->assertNotFound();
+        }
+        $this->get('https://brandonmb.ca/jobs')->assertOk()->assertDontSee('Hidden timestamp fixture');
+        $this->actingAs($member)->get('https://brandonmb.ca/account/businesses/'.$business->id.'/jobs')->assertOk()->assertSee('Publication timestamp missing or not yet effective')->assertDontSee('Published and accepting applications.');
+        $this->get('https://brandonmb.ca/account/saved-jobs')->assertOk()->assertSee('Unavailable saved jobs (2)')->assertDontSee('Hidden timestamp fixture');
+        $this->post('https://brandonmb.ca/account/saved-jobs/clear-unavailable', ['confirm_remove' => '1'])->assertRedirect();
+        $this->assertDatabaseCount('job_posting_bookmarks', 0);
+        $this->post('https://brandonmb.ca/account/businesses/'.$business->id.'/jobs', ['business_location_id' => $branch->id,
+            'title' => 'Credential URL fixture', 'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
+            'apply_url' => 'https://trusted.example@untrusted.example/apply', 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()])->assertSessionHasErrors('apply_url');
+    }
+
     public function test_job_employer_filter_and_related_jobs_respect_visibility_and_pay_units(): void
     {
         $business = Business::create(['name' => 'Fixture repair employer', 'slug' => 'fixture-repair-employer', 'category' => 'services', 'status' => 'active']);

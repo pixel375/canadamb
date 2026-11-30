@@ -72,6 +72,7 @@
                             @case('approved')
                                 @if(!$item->branch->isOpen()) Hidden from the job board because this branch is closed.
                                 @elseif($item->closing_on->toDateString() < today('America/Winnipeg')->toDateString()) Closing date passed. Awaiting automatic expiry.
+                                @elseif(!$item->published_at || $item->published_at->isFuture()) Publication timestamp missing or not yet effective. Not public.
                                 @else Published and accepting applications.
                                 @endif
                                 @break
@@ -82,7 +83,7 @@
                         @endswitch
                     </p>
                     <div class="inline-actions seller-listing-actions">
-                        @if($item->branch->isOpen() && $item->status === 'approved' && $item->closing_on->toDateString() >= today('America/Winnipeg')->toDateString())<a class="button button-outline" href="/jobs/{{ $item->id }}">View posting</a>@endif
+                        @if($item->branch->isOpen() && $item->status === 'approved' && $item->published_at && !$item->published_at->isFuture() && $item->closing_on->toDateString() >= today('America/Winnipeg')->toDateString())<a class="button button-outline" href="/jobs/{{ $item->id }}">View posting</a>@endif
                         @if($item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'rejected', 'expired'], true))<a class="button button-outline" href="/account/businesses/{{ $employer->id }}/jobs/{{ $item->id }}/edit{{ $editQuery }}">Edit</a>@endif
                         @if($openBranches->isNotEmpty())<a class="button button-outline" href="/account/businesses/{{ $employer->id }}/jobs/{{ $item->id }}/duplicate{{ $editQuery }}">Reuse posting</a>@endif
                     </div>

@@ -21,7 +21,7 @@ class JobSearchController extends Controller
         $items = $this->owned($request)->latest('id')->get();
         $counts = $items->mapWithKeys(fn (JobSearch $item) => [$item->id => $item->alerts ? JobSearches::newMatches($item, $site)->count() : 0]);
 
-        return view('jobs.searches', compact('items', 'counts', 'cutoff'));
+        return response()->view('jobs.searches', compact('items', 'counts', 'cutoff'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request)
@@ -59,14 +59,14 @@ class JobSearchController extends Controller
         $cutoff = now()->startOfSecond()->subSecond();
         $jobs = $query->latest('published_at')->latest('id')->paginate(18)->appends($filters);
 
-        return view('jobs.search-matches', compact('item', 'jobs', 'onlyNew', 'cutoff'));
+        return response()->view('jobs.search-matches', compact('item', 'jobs', 'onlyNew', 'cutoff'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function edit(Request $request, int $search)
     {
         $item = $this->owned($request)->findOrFail($search);
 
-        return view('jobs.edit-search', compact('item'));
+        return response()->view('jobs.edit-search', compact('item'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function revise(Request $request, int $search)

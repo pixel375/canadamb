@@ -47,13 +47,13 @@ class JobReviewController extends Controller
         $filters = $this->returnFilters($request);
         $reviewer = $request->user()->id;
         DB::transaction(function () use ($data, $board, $reviewer) {
-            BusinessActors::reviewer($reviewer);
             $initial = JobPosting::with('branch')->whereIn('id', $data['jobs'])->get();
             abort_unless($initial->count() === count($data['jobs']), 404);
             $businessIds = $initial->map(fn ($job) => $job->branch->business_id)->unique()->sort()->values();
             $businesses = Business::whereIn('id', $businessIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             abort_unless($businesses->count() === $businessIds->count(), 409);
             $items = JobPosting::with('branch')->whereIn('id', $data['jobs'])->orderBy('id')->lockForUpdate()->get();
+            BusinessActors::reviewer($reviewer);
             abort_unless($items->count() === count($data['jobs']), 404);
             foreach ($items as $item) {
                 $business = $businesses->get($item->branch->business_id);
@@ -86,10 +86,10 @@ class JobReviewController extends Controller
     public function update(Request $request, int $job, JobBoard $board)
     {
         $filters = DB::transaction(function () use ($request, $job, $board) {
-            BusinessActors::reviewer($request->user()->id);
             $initial = JobPosting::with('branch')->findOrFail($job);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = JobPosting::with('branch.business')->lockForUpdate()->findOrFail($job);
+            BusinessActors::reviewer($request->user()->id);
             abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
             $version = $request->validate(['version' => 'required|string|size:64|alpha_num'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'The posting changed. Reload it before reviewing.');

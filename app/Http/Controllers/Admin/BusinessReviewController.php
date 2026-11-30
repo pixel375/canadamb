@@ -84,8 +84,8 @@ class BusinessReviewController extends Controller
     public function profile(Request $request, int $business)
     {
         $filters = DB::transaction(function () use ($business, $request) {
-            BusinessActors::reviewer($request->user()->id);
             $item = Business::lockForUpdate()->findOrFail($business);
+            BusinessActors::reviewer($request->user()->id);
             abort_if($item->members()->whereKey($request->user()->id)->exists(), 403);
             abort_unless($item->status === 'pending', 409);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
@@ -112,10 +112,10 @@ class BusinessReviewController extends Controller
     public function claim(Request $request, int $claim)
     {
         $filters = DB::transaction(function () use ($claim, $request) {
-            BusinessActors::reviewer($request->user()->id);
             $row = DB::table('business_claims')->where('id', $claim)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($row->business_id);
             $row = DB::table('business_claims')->where('id', $claim)->lockForUpdate()->firstOrFail();
+            BusinessActors::reviewer($request->user()->id);
             abort_unless($row->status === 'pending', 409);
             abort_if((int) $row->user_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
             $data = $this->decision($request);
@@ -158,10 +158,10 @@ class BusinessReviewController extends Controller
     public function update(Request $request, int $update)
     {
         $filters = DB::transaction(function () use ($update, $request) {
-            BusinessActors::reviewer($request->user()->id);
             $initial = BusinessUpdate::with('branch')->findOrFail($update);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = BusinessUpdate::with('branch')->lockForUpdate()->findOrFail($update);
+            BusinessActors::reviewer($request->user()->id);
             abort_unless($item->status === 'pending', 409);
             abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];

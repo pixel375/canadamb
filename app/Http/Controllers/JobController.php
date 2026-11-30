@@ -95,7 +95,7 @@ class JobController extends Controller
         };
         $items = $items->paginate(12)->appends($filters);
 
-        return view('jobs.business', compact('employer', 'branches', 'openBranches', 'items', 'statuses', 'filters', 'counts'));
+        return response()->view('jobs.business', compact('employer', 'branches', 'openBranches', 'items', 'statuses', 'filters', 'counts'))->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, int $business)
@@ -328,7 +328,7 @@ class JobController extends Controller
             ->join('businesses', 'businesses.id', '=', 'branches.business_id')
             ->where('bookmarks.user_id', $request->user()->id)
             ->when($site->location_id, fn ($query, $id) => $query->where('branches.location_id', $id))
-            ->where(fn ($query) => $query->where('jobs.status', '!=', 'approved')->orWhere('jobs.closing_on', '<', $this->jobs->closingToday())
+            ->where(fn ($query) => $query->where('jobs.status', '!=', 'approved')->orWhereNull('jobs.published_at')->orWhere('jobs.published_at', '>', now())->orWhere('jobs.closing_on', '<', $this->jobs->closingToday())
                 ->orWhere('businesses.status', '!=', 'active')->orWhere('branches.location_status', 'closed'))
             ->orderByDesc('bookmarks.job_posting_id')->paginate(15, ['bookmarks.job_posting_id'], 'unavailable_page')->appends($filters);
         if ($items->currentPage() > 1) {
@@ -338,7 +338,7 @@ class JobController extends Controller
             $items->appends(['unavailable_page' => $unavailable->currentPage()]);
         }
 
-        return view('jobs.saved', compact('items', 'filters', 'total', 'unavailable'));
+        return response()->view('jobs.saved', compact('items', 'filters', 'total', 'unavailable'))->header('Cache-Control', 'private, no-store');
     }
 
     public function clearUnavailable(Request $request)
@@ -348,7 +348,7 @@ class JobController extends Controller
         $request->validate(['confirm_remove' => 'accepted']);
         $filters = $this->savedFilters($request);
         $unavailable = JobPosting::query()->whereHas('branch', fn ($query) => $query->when($site->location_id, fn ($branch, $id) => $branch->where('location_id', $id)))
-            ->where(fn ($query) => $query->where('status', '!=', 'approved')->orWhere('closing_on', '<', $this->jobs->closingToday())
+            ->where(fn ($query) => $query->where('status', '!=', 'approved')->orWhereNull('published_at')->orWhere('published_at', '>', now())->orWhere('closing_on', '<', $this->jobs->closingToday())
                 ->orWhereHas('branch', fn ($branch) => $branch->where('location_status', 'closed')->orWhereHas('business', fn ($business) => $business->where('status', '!=', 'active'))))
             ->select('id');
         $removed = DB::table('job_posting_bookmarks')->where('user_id', $request->user()->id)
