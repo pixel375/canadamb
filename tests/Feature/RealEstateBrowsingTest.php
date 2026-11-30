@@ -210,6 +210,9 @@ class RealEstateBrowsingTest extends TestCase
         $this->get($base)->assertOk()->assertDontSee('Brandon homes');
         DB::table('property_publications')->where('property_listing_id', $listed->id)->update(['expires_at' => now()->subSecond()]);
         $this->actingAs($member)->get($base)->assertOk()->assertSee('Property no longer available')->assertDontSee('Saved property fixture');
+        config(['network.real_estate_public_listings' => false]);
+        $this->get($base)->assertOk()->assertDontSee('Saved property fixture')->assertDontSee('Run search');
+        $this->post($base.'/searches', ['name' => 'Paused search'])->assertNotFound();
         $this->delete($base.'/properties/'.$listed->id)->assertRedirect();
         $this->delete($base.'/searches/'.$search->id)->assertRedirect();
         $this->assertDatabaseCount('property_saved_items', 0);

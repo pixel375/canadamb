@@ -21,14 +21,16 @@ class PropertySavedController extends Controller
         $properties = PublicProperties::visible($site)->with(PublicProperties::relations($site))
             ->whereIn('id', $bookmarks->pluck('property_listing_id'))->get()->keyBy('id');
 
-        return response()->view('real-estate.saved', compact('bookmarks', 'searches', 'properties'))
+        $browsingAvailable = PublicProperties::enabled($site);
+
+        return response()->view('real-estate.saved', compact('bookmarks', 'searches', 'properties', 'browsingAvailable'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, int $property)
     {
-        PropertySaves::owned($request);
         $site = $request->attributes->get('site');
+        abort_unless(PropertySaves::enabled($site), 404);
         DB::transaction(function () use ($request, $property, $site) {
             User::lockForUpdate()->findOrFail($request->user()->id);
             PublicProperties::visible($site)->findOrFail($property);
@@ -48,8 +50,8 @@ class PropertySavedController extends Controller
 
     public function search(Request $request)
     {
-        PropertySaves::owned($request);
         $site = $request->attributes->get('site');
+        abort_unless(PropertySaves::enabled($site), 404);
         $name = $request->validate(['name' => 'required|string|max:80'])['name'];
         $filters = RealEstateSearch::filters($request);
         if (($filters['sort'] ?? null) === 'newest') {
