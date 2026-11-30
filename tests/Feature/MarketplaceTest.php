@@ -140,6 +140,22 @@ class MarketplaceTest extends TestCase
         $this->getJson(self::CITY.'/api/v1/marketplace?category=cars&mileage_max=-1')->assertUnprocessable();
     }
 
+    public function test_browser_submission_replay_does_not_duplicate_a_listing(): void
+    {
+        $seller = User::factory()->create();
+        $this->actingAs($seller);
+        $page = $this->get(self::CITY.'/marketplace/new')->assertOk();
+        $this->assertMatchesRegularExpression('/name="submission_token" value="[a-f0-9-]{36}"/', $page->getContent());
+        $token = (string) \Illuminate\Support\Str::uuid();
+        $input = $this->listing('One browser form') + ['submission_token' => $token];
+        $this->post(self::CITY.'/marketplace', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(self::CITY.'/marketplace', $input)->assertRedirect()->assertSessionHas('status', 'This form was already submitted. Check My listings.');
+        $this->assertDatabaseCount('listings', 1);
+        $this->post(self::CITY.'/marketplace', array_replace($input, ['submission_token' => (string) \Illuminate\Support\Str::uuid()]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('listings', 2);
+        $this->postJson(self::MAIN.'/api/v1/marketplace', $this->listing('Missing provincial location'))->assertUnprocessable()->assertJsonValidationErrors('location_id');
+    }
+
     public function test_expanded_category_details_are_persisted_and_filtered_with_portal_scope(): void
     {
         $seller = User::factory()->create();

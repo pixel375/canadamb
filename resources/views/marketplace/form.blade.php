@@ -5,6 +5,7 @@
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Add photos before submitting.</p>@endif
         <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? '/account/listings/'.$item->id : '/marketplace' }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
+            @unless($item->exists)<input type="hidden" name="submission_token" value="{{ old('submission_token', (string) \Illuminate\Support\Str::uuid()) }}">@endunless
             @foreach($returnFilters as $key => $value)
                 <input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">
             @endforeach

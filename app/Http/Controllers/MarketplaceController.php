@@ -106,6 +106,14 @@ class MarketplaceController extends Controller
         abort_unless($this->marketplace->enabled($request->attributes->get('site')), 404);
         $data = $request->attributesForPersistence();
         $filters = $request->is('api/*') ? [] : $this->sellerReturnFilters($request);
+        // A browser retry of a completed form is not another listing. The
+        // web route serializes this session; API callers retain their contract.
+        $token = $request->is('api/*') ? null : $request->validated('submission_token');
+        $receipts = $token ? $request->session()->get('listing_submission_receipts', []) : [];
+        $receiptKey = $token ? $request->user()->id.':'.$request->attributes->get('site')->id.':'.$token : null;
+        if ($receiptKey && isset($receipts[$receiptKey])) {
+            return redirect($this->sellerReturnPath($filters))->with('status', 'This form was already submitted. Check My listings.');
+        }
         $media = $photos->store($request->file('photos', []));
         try {
             $item = DB::transaction(function () use ($request, $data, $media) {
@@ -125,6 +133,11 @@ class MarketplaceController extends Controller
         }
         if ($request->is('api/*')) {
             return response()->json(['data' => $this->publicData($item) + ['status' => $item->status]], 201);
+        }
+
+        if ($receiptKey) {
+            $receipts[$receiptKey] = true;
+            $request->session()->put('listing_submission_receipts', array_slice($receipts, -20, null, true));
         }
 
         return redirect($this->sellerReturnPath($filters))->with('status', $item->status === 'active' ? 'Your listing was published.' : 'Your listing was submitted for review.');

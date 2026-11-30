@@ -367,7 +367,6 @@
         <nav aria-label="Footer">
             @if($site->isNetwork())<a href="/communities">Manitoba communities</a>
             @else<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main()) }}">Part of CanadaMB</a>@endif
-            @if($site->contact_email)<a href="mailto:{{ $site->contact_email }}">Contact</a>@endif
             <a href="/about">About us</a>
         <a href="/faq">FAQ</a>
         @if(config('network.prelaunch'))<a href="/move-to-manitoba">Move to Manitoba</a>@endif

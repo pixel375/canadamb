@@ -195,7 +195,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/events/cancel-selected', [CommunityEventController::class, 'cancelSelected'])->middleware('throttle:5,1,event-batch-cancel');
     Route::post('/account/events/{event}/cancel', [CommunityEventController::class, 'cancel'])->whereNumber('event');
     Route::get('/marketplace/new', [MarketplaceController::class, 'create']);
-    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:12,1');
+    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:12,1')->block(30, 10);
     Route::get('/account/listings', [MarketplaceController::class, 'mine']);
     Route::post('/account/listings/batch-status', [MarketplaceController::class, 'batchStatus'])->middleware('throttle:5,1,listing-batch');
     Route::get('/account/listings/{listing}/history', [MarketplaceController::class, 'history'])->whereNumber('listing');

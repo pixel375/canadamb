@@ -32,13 +32,14 @@ class SaveListing extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'submission_token' => ['nullable', 'uuid'],
             'title' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:5000'],
             'category' => ['required', 'string', 'exists:listing_categories,slug'],
             'condition' => ['required', Rule::in(array_keys(Marketplace::CONDITIONS))],
             'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,9999999.99'],
             'negotiable' => ['nullable', 'boolean'],
-            'location_id' => ['nullable', 'integer'],
+            'location_id' => [$this->attributes->get('site')->isNetwork() ? 'required' : 'nullable', 'integer'],
             'details' => ['sometimes', 'array', 'max:10'],
             'photos' => ['sometimes', 'array', 'list', 'max:5'],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
@@ -75,7 +76,7 @@ class SaveListing extends FormRequest
         $data['negotiable'] = (bool) ($data['negotiable'] ?? false);
         $fields = Marketplace::FIELDS[$data['category']] ?? [];
         $data['attributes'] = array_filter(Arr::only($data['details'] ?? [], array_keys($fields)), fn ($value) => $value !== null);
-        unset($data['price'], $data['details'], $data['photos'], $data['manage_photos'], $data['photo_version'], $data['keep_photos'], $data['version']);
+        unset($data['submission_token'], $data['price'], $data['details'], $data['photos'], $data['manage_photos'], $data['photo_version'], $data['keep_photos'], $data['version']);
 
         return $data;
     }
