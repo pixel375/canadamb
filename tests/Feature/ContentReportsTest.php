@@ -31,6 +31,25 @@ class ContentReportsTest extends TestCase
         });
     }
 
+    public function test_newcomer_reports_reuse_existing_moderation_without_expanding_portal_scope(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null, 'network.content_reports' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $author = User::factory()->create();
+        $reader = User::factory()->create();
+        $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => null, 'category' => 'newcomers', 'title' => 'Newcomer report fixture', 'body' => 'A question about an unverified offer.']);
+        $thread->forceFill(['status' => 'approved'])->save();
+        $path = '/account/report/discussion/'.$thread->id;
+        $payload = ['reason' => 'misleading', 'explanation' => 'Please review the unverified immigration claim.'];
+        $this->actingAs($reader)->get('https://brandonmb.ca'.$path)->assertNotFound();
+        $this->post('https://brandonmb.ca'.$path, $payload)->assertNotFound();
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->post('https://canadamb.ca'.$path, $payload)->assertRedirect('/account/content-reports')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('content_reports', ['target_type' => 'discussion', 'target_id' => $thread->id, 'reporter_id' => $reader->id]);
+        $thread->forceFill(['status' => 'pending'])->save();
+        $this->get('https://canadamb.ca'.$path)->assertNotFound();
+    }
+
     public function test_private_message_and_profile_reporting_never_grants_inbox_access(): void
     {
         $sender = User::factory()->create(['role' => 'network_admin']);

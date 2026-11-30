@@ -280,6 +280,8 @@ class MoveToManitobaTest extends TestCase
             $base = $host.'/move-to-manitoba';
             $this->get($base.'/countries/colombia')->assertOk()->assertSee('Background Verification Certificate')->assertSee('Bogotá')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             $this->get($base.'/pathways/rural-immigration')->assertOk()->assertSee('Altona/Rhineland');
+            $this->get($base.'/pathways/express-entry')->assertOk()->assertSee('Federal Skilled Trades');
+            $this->get($base.'/pathways/family-sponsorship')->assertOk()->assertSee('parents and grandparents program paused');
             $this->get($base.'/settle')->assertOk()->assertSee('six-year period');
         }
         config(['newcomer_research_notes.countries.colombia.0.source' => 'bad-source', 'newcomers.sources.bad-source' => ['title' => 'Untrusted', 'url' => 'https://example.invalid/']]);
@@ -288,6 +290,7 @@ class MoveToManitobaTest extends TestCase
         $this->travelTo('2026-12-07 18:00:00 UTC');
         $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertSee('Stored research note withheld')->assertSee('IRCC country police certificate instructions');
         $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
+        $this->get('https://canadamb.ca/move-to-manitoba/pathways/family-sponsorship')->assertOk()->assertDontSee('parents and grandparents program paused')->assertSee('Stored research note withheld');
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
     }
 
