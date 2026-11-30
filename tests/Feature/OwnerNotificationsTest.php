@@ -45,7 +45,7 @@ class OwnerNotificationsTest extends TestCase
         $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'target_id' => $listing->id, 'kind' => 'listing', 'decision' => 'expired']);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->actingAs($member)->get($host.'/account/notifications')->assertOk()->assertSee('Your Marketplace listing expired.')
-                ->assertSee('href="/account/listings/'.$listing->id.'/history"', false);
+                ->assertSee('action="/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open"', false);
             $this->get($host.'/account/listings/'.$listing->id.'/history')->assertOk()->assertSee($listing->title);
         }
         $admin = User::factory()->create(['role' => 'super_admin']);
@@ -73,13 +73,24 @@ class OwnerNotificationsTest extends TestCase
         $this->post('https://brandonmb.ca'.$read)->assertNotFound();
         $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Your discussion was not approved.')
             ->assertSee('Contact support about this decision')->assertDontSee('Internal moderation note')
-            ->assertSee('href="/account/discussions?reference='.$thread->id.'"', false);
+            ->assertSee('action="/account/notifications/updates/'.$alert->id.'/open"', false);
         $this->get('https://canadamb.ca/account/discussions?reference='.$thread->id)->assertOk()->assertSee($thread->title);
         $this->get('https://brandonmb.ca/account/discussions?reference='.$thread->id)->assertOk()->assertDontSee($thread->title);
         $this->actingAs($other)->get('https://canadamb.ca/account/discussions?reference='.$thread->id)->assertOk()->assertDontSee($thread->title);
         $this->actingAs($member);
         $this->post('https://canadamb.ca'.$read, ['submission_view' => 'https://example.test'])->assertSessionHasErrors('submission_view');
         $this->assertNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
+        $open = '/account/notifications/updates/'.$alert->id.'/open';
+        $this->actingAs($other)->post('https://canadamb.ca'.$open)->assertNotFound();
+        $this->actingAs($member)->post('https://brandonmb.ca'.$open)->assertNotFound();
+        $this->assertNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
+        $this->post('https://canadamb.ca'.$open, ['destination' => 'https://example.test'])->assertStatus(303)
+            ->assertRedirect('/account/discussions?reference='.$thread->id);
+        $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
+        $firstRead = DB::table('owner_notifications')->where('id', $alert->id)->value('read_at');
+        $this->travel(2)->seconds();
+        $this->post('https://canadamb.ca'.$open)->assertStatus(303);
+        $this->assertSame($firstRead, DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
         $this->post('https://canadamb.ca'.$read, ['submission_view' => 'unread', 'announcement_view' => 'all', 'announcements' => 2])
             ->assertRedirect('/account/notifications?submission_view=unread&announcement_view=all&announcements=2#submission-updates');
         $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
@@ -126,7 +137,7 @@ class OwnerNotificationsTest extends TestCase
         $this->actingAs($admin)->post($url, ['action' => 'approve', 'version' => $job->fresh()->reviewVersion()])->assertRedirect();
         $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'job', 'decision' => 'approved']);
         $this->actingAs($member)->get('https://brandonmb.ca/account/notifications')->assertOk()->assertSee('Your job posting was approved.')
-            ->assertSee('href="/account/businesses/'.$business->id.'/jobs?reference='.$job->id.'"', false);
+            ->assertSee('action="/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open"', false);
         $this->get('https://brandonmb.ca/account/businesses/'.$business->id.'/jobs?reference='.$job->id)->assertOk()->assertSee($job->title);
         $this->actingAs($other)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your job posting was approved.');
         $job->forceFill(['closing_on' => today('America/Winnipeg')->subDay()->toDateString()])->save();
@@ -177,7 +188,7 @@ class OwnerNotificationsTest extends TestCase
         $this->assertDatabaseHas('owner_notifications', ['kind' => 'business-profile', 'user_id' => $owner->id, 'target_id' => $business->id, 'decision' => 'rejected']);
         $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()
             ->assertSee('Your business profile was not approved.')->assertDontSee('Private review detail.')
-            ->assertSee('href="/account/businesses/'.$business->id.'"', false);
+            ->assertSee('View submission status');
         $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertDontSee('Your business profile was not approved.');
         $this->actingAs($manager)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your business profile was not approved.');
         $business->members()->detach($owner->id);

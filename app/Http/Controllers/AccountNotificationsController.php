@@ -76,6 +76,24 @@ final class AccountNotificationsController extends Controller
         return $this->returnToSection($filters, 'submission-updates');
     }
 
+    public function openOwnerAlert(Request $request, int $notification)
+    {
+        abort_unless(OwnerNotifications::enabled(), 404);
+        $destination = DB::transaction(function () use ($request, $notification) {
+            $alert = OwnerNotifications::visible($request->user(), $request->attributes->get('site'))
+                ->where('alert.id', $notification)->lockForUpdate()->first();
+            abort_unless($alert, 404);
+            $destination = OwnerNotifications::recordDestinations([$alert])[$alert->id]
+                ?? OwnerNotifications::destination($alert->kind, (int) $alert->target_id);
+            DB::table('owner_notifications')->where('id', $notification)->where('user_id', $request->user()->id)
+                ->whereNull('read_at')->update(['read_at' => now()]);
+
+            return $destination;
+        });
+
+        return redirect($destination, 303);
+    }
+
     public function readAnnouncement(Request $request, int $receipt)
     {
         abort_unless(Announcements::enabled(), 404);

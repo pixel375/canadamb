@@ -125,6 +125,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/notifications/devices/unsubscribe', [PushDeviceController::class, 'unsubscribe'])->middleware('throttle:12,1,push-unsubscribe');
     Route::delete('/account/notifications/devices/{device}', [PushDeviceController::class, 'destroy'])->whereNumber('device')->middleware('throttle:12,1,push-remove');
     Route::post('/account/notifications/updates/{notification}/read', [AccountNotificationsController::class, 'readOwnerAlert'])->whereNumber('notification')->middleware('throttle:30,1,owner-notification-read');
+    Route::post('/account/notifications/updates/{notification}/open', [AccountNotificationsController::class, 'openOwnerAlert'])->whereNumber('notification')->middleware('throttle:30,1,owner-notification-open');
     Route::get('/account/activity-counts', [AccountNotificationsController::class, 'counts'])->middleware('throttle:20,1');
     Route::get('/account/properties', [PropertyDraftController::class, 'index']);
     Route::post('/account/properties/submit-selected', [PropertyDraftController::class, 'submitSelected'])->middleware('throttle:5,1,property-batch-submit');
