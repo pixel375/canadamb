@@ -61,6 +61,7 @@ final class PrivacyImpact
         'Local moderator assignments updated as operator' => ['local_moderators', 'updated_by'],
         'News articles edited' => ['news_articles', 'editor_id'],
         'News revisions edited' => ['news_revisions', 'editor_id'],
+        'Configuration revisions as actor' => ['configuration_revisions', 'actor_id'],
         'Audit events as actor' => ['audit_logs', 'actor_id'],
     ];
 
@@ -74,6 +75,8 @@ final class PrivacyImpact
         $counts['OAuth refresh tokens linked to member access tokens'] = Schema::hasTable('oauth_refresh_tokens') && Schema::hasTable('oauth_access_tokens')
             ? DB::table('oauth_refresh_tokens')->join('oauth_access_tokens', 'oauth_access_tokens.id', '=', 'oauth_refresh_tokens.access_token_id')
                 ->where('oauth_access_tokens.user_id', $member)->count() : null;
+        $counts['Password reset records'] = Schema::hasTable('password_reset_tokens')
+            ? DB::table('password_reset_tokens')->join('users', 'users.email', '=', 'password_reset_tokens.email')->where('users.id', $member)->count() : null;
         $counts['Business ownership memberships'] = DB::table('business_memberships')->where('user_id', $member)->where('role', 'owner')->count();
         $counts['Shared conversations'] = DB::table('conversations')->where(fn ($query) => $query->where('buyer_id', $member)->orWhere('seller_id', $member))->count();
         $counts['Business access requests'] = Schema::hasTable('business_access_requests')
@@ -97,5 +100,66 @@ final class PrivacyImpact
         $counts['Private property photos'] = DB::table('property_photos')->join('property_listings', 'property_listings.id', '=', 'property_photos.property_listing_id')->where('property_listings.owner_id', $member)->count();
 
         return $counts;
+    }
+
+    public static function erasurePlan(array $counts): array
+    {
+        // These are review categories, not executable dispositions. Counts
+        // overlap (for example, membership and ownership), so never sum them.
+        $categories = [
+            'Credentials and private preferences — review revocation' => [
+                'Sessions', 'OAuth access tokens', 'OAuth authorization codes', 'OAuth device authorization codes', 'OAuth refresh tokens linked to member access tokens', 'Password reset records',
+                'Notification preferences', 'Push device registrations', 'Announcement consent', 'Direct messaging preferences', 'Saved properties and searches', 'Saved Marketplace searches', 'Saved job searches', 'Saved listings', 'Saved jobs', 'Followed discussions', 'Signup community',
+            ],
+            'Public authorship and media — review removal or attribution' => [
+                'Marketplace listings', 'Listing photos', 'Property records', 'Private property photos', 'Business profile media', 'Business updates', 'Jobs authored', 'Discussions authored', 'Replies authored', 'Events authored',
+            ],
+            'Shared records and ownership — resolve before erasure' => [
+                'Business memberships', 'Business ownership memberships', 'Business claims', 'Business access requests', 'Business disputes', 'Business change requests', 'Business inquiry preferences', 'Shared conversations', 'Messages sent', 'Sent photo attachments', 'Received photo attachments', 'Sent text attachments', 'Received text attachments', 'Blocked members', 'Blocked by other members',
+            ],
+        ];
+        $groups = [];
+        $remaining = $counts;
+        foreach ($categories as $label => $records) {
+            $groups[$label] = array_intersect_key($remaining, array_flip($records));
+            $remaining = array_diff_key($remaining, array_flip($records));
+        }
+        $groups['Evidence, operator history and other records — review retention'] = $remaining;
+
+        $mapped = array_map(fn ($record) => implode('.', $record), self::RECORDS);
+        $mapped = array_merge($mapped, ['conversations.buyer_id', 'conversations.seller_id', 'business_access_requests.requester_id', 'business_access_requests.recipient_id']);
+        $unknown = [];
+        $schema = DB::connection()->getDriverName() === 'sqlite' ? 'main' : DB::connection()->getDatabaseName();
+        $tables = Schema::getTables($schema);
+        $schemaComplete = count($tables) <= 200;
+        foreach (array_slice($tables, 0, 200) as $table) {
+            foreach (Schema::getForeignKeys($table['name']) as $key) {
+                if ($key['foreign_table'] !== 'users') {
+                    continue;
+                }
+                foreach ($key['columns'] as $column) {
+                    $reference = $table['name'].'.'.$column;
+                    if (! in_array($reference, $mapped, true)) {
+                        $unknown[] = $reference;
+                    }
+                }
+            }
+        }
+        $unknown = array_values(array_unique($unknown));
+        sort($unknown);
+
+        return [
+            'groups' => $groups,
+            'unknown_references' => $unknown,
+            'schema_scan_complete' => $schemaComplete,
+            'execution_allowed' => false,
+            'required_reviews' => [
+                'Verify requester identity, approved privacy policy and applicable retention or legal holds.',
+                'Resolve business ownership, shared records, public content and media; preserve other participants’ rights.',
+                'Review unmapped and indirect references, non-FK records, external providers, files and backups.',
+                'Require an approved isolated restoration and erasure rehearsal, including prevention of account resurrection.',
+                'Require a separately authorized fulfillment procedure. This application cannot execute it.',
+            ],
+        ];
     }
 }

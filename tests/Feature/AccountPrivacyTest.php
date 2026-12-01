@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class AccountPrivacyTest extends TestCase
@@ -43,6 +45,29 @@ class AccountPrivacyTest extends TestCase
         $this->assertSame(1, $counts['OAuth authorization codes']);
         $this->assertStringNotContainsString(str_pad((string) $member->id, 80, 'a'), json_encode($counts));
         $this->assertDatabaseCount('oauth_refresh_tokens', 2);
+    }
+
+    public function test_erasure_plan_flags_unmapped_schema_without_executing_changes(): void
+    {
+        $member = User::factory()->create();
+        Schema::create('privacy_test_unmapped', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('member_reference')->constrained('users')->restrictOnDelete();
+        });
+        try {
+            DB::table('privacy_test_unmapped')->insert(['member_reference' => $member->id]);
+            $counts = PrivacyImpact::counts($member->id);
+            $plan = PrivacyImpact::erasurePlan($counts);
+            $this->assertFalse($plan['execution_allowed']);
+            $this->assertTrue($plan['schema_scan_complete']);
+            $this->assertContains('privacy_test_unmapped.member_reference', $plan['unknown_references']);
+            $this->assertNotContains('conversations.buyer_id', $plan['unknown_references']);
+            $this->assertEquals($counts, array_merge(...array_values($plan['groups'])));
+            $this->assertDatabaseHas('users', ['id' => $member->id]);
+            $this->assertDatabaseHas('privacy_test_unmapped', ['member_reference' => $member->id]);
+        } finally {
+            Schema::dropIfExists('privacy_test_unmapped');
+        }
     }
 
     public function test_data_review_response_requires_explicit_confirmation_and_never_closes_deletion(): void
@@ -103,7 +128,7 @@ class AccountPrivacyTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-impact-inspected']);
         $this->get($queue.'/'.$id.'/inspect')->assertStatus(405);
         $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertSee('OAuth authorization codes')->assertSee('OAuth refresh tokens linked to member access tokens')
-            ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertDontSee($member->email);
+            ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertSee('Erasure planning')->assertSee('Execution is not available')->assertDontSee($member->email);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-impact-inspected', 'actor_id' => $admin->id]);
         $note = 'Check shared records before arranging a response.';
         $version = PrivacyRequests::reviewVersion(DB::table('account_privacy_requests')->where('id', $id)->first());
