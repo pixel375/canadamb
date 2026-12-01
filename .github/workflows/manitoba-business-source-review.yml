@@ -28,7 +28,7 @@ jobs:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
                   z.writestr("sources.csv", "Provider,URL\nFixture,https://example.test\n")
                   z.writestr("classification.csv", "Code,Description\n1,Fixture\n")
-              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 0}
+              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 0, "unrecognized_geography": 0}
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")
               assert inspect(p)["manitoba"] == 0
@@ -38,7 +38,10 @@ jobs:
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Other,4607062,Brandon\nFixture B,Brandon,3520005,Toronto\nFixture C,Unknown,,\n")
                   z.writestr("sources.csv", "City,Province_Territory\nFixture,MB\n")
-              assert inspect(p) == {"total": 3, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1}
+              assert inspect(p) == {"total": 3, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1, "unrecognized_geography": 0}
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,4607062,Brandon\nFixture B,Brandon,46,Brandon\nFixture C,Brandon,nan,Brandon\nFixture D,Brandon,9900000,Brandon\n")
+              assert inspect(p) == {"total": 4, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1, "unrecognized_geography": 2}
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,46,Brandon\n")
               try:
@@ -46,7 +49,7 @@ jobs:
               except ValueError:
                   pass
               else:
-                  raise SystemExit("Malformed census identifier accepted")
+                  raise SystemExit("Completely unclassifiable census dataset accepted")
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,46,Brandon\n")
               try:

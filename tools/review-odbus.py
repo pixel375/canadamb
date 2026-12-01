@@ -88,7 +88,7 @@ def inspect(path):
             census = "csduid" in header and "csdname" in header
             province = index({"csduid"} if census else province_aliases, "province")
             municipality = index({"csdname"} if census else city_aliases, "municipality")
-            counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0, "missing_geography": 0}
+            counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0, "missing_geography": 0, "unrecognized_geography": 0}
             recognized_provinces = {"ab", "alberta", "bc", "britishcolumbia", "mb", "manitoba", "nb", "newbrunswick", "nl", "newfoundlandandlabrador", "ns", "novascotia", "nt", "northwestterritories", "nu", "nunavut", "on", "ontario", "pe", "princeedwardisland", "qc", "quebec", "sk", "saskatchewan", "yt", "yukon"}
             province_codes = {"10", "11", "12", "13", "24", "35", "46", "47", "48", "59", "60", "61", "62"}
             known = 0
@@ -98,11 +98,12 @@ def inspect(path):
                     raise ReviewError("Invalid row shape or row limit exceeded")
                 if census:
                     code = row[province].strip()
-                    if code in {"", "NA", "N/A", "NULL"}:
+                    if code.upper() in {"", "NA", "N/A", "NULL", "NAN"}:
                         counts["missing_geography"] += 1
                         continue
                     if not re.fullmatch(r"[0-9]{7}", code) or code[:2] not in province_codes:
-                        raise ReviewError("Unrecognized census subdivision identifier format")
+                        counts["unrecognized_geography"] += 1
+                        continue
                     known += 1
                     is_manitoba = code[:2] == "46"
                 else:
@@ -117,8 +118,10 @@ def inspect(path):
                     counts["brandon_exact_municipality"] += 1
                 if not city:
                     counts["manitoba_missing_municipality"] += 1
-            if not known or known + counts["missing_geography"] != counts["total"]:
-                raise ReviewError("Unrecognized/missing province values: " + str(counts["total"] - known) + "; total rows: " + str(counts["total"]))
+            if not known or known + counts["missing_geography"] + counts["unrecognized_geography"] != counts["total"]:
+                raise ReviewError("No reliable coverage or unrecognized/missing province values: " + str(counts["total"] - known) + "; total rows: " + str(counts["total"]))
+            if census and not counts["manitoba"] and (counts["missing_geography"] or counts["unrecognized_geography"]):
+                raise ReviewError("No identifiable Manitoba records in incompletely classified dataset")
             # Census-mode totals cover geographically identified records only.
             # Missing geography is reported separately and never inferred.
     return counts
@@ -131,7 +134,9 @@ if __name__ == "__main__":
             print("Archive SHA-256:", hashlib.file_digest(stream, "sha256").hexdigest())
         for label, count in counts.items():
             print(f"{label}: {count}")
-        print("Historical source counts only; missing geography is unclassified, not proof of absence. No branch verification or import approval.")
+        print("Historical source counts only; missing or unrecognized geography is unclassified, not proof of absence. No branch verification or import approval.")
+        if counts["missing_geography"] or counts["unrecognized_geography"]:
+            print("PARTIAL GEOGRAPHIC COVERAGE: counts include identified records only; unclassified records require review.")
     except ReviewError as exc:
         sys.exit("ODBus review required: " + str(exc) + ". No raw records emitted.")
     except (OSError, ValueError, UnicodeError, csv.Error, zipfile.BadZipFile, RuntimeError, IndexError):

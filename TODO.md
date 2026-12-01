@@ -177,6 +177,10 @@ Master status: A–N 82 items (26 checked / 56 open); O 14 open in separate road
 
 d779bbb2 independently live verified (312 / 8,176 per DB), backend/browser/deploy green. ODBus review isolated real business CSV with CSDUID/CSDNAME; census province prefix mapping and unclassified count added, source rehearsal pending. Targeted profile and filtered discovery HTTP noindex and profile HTML noindex; no access or index switch changes. No new requirement checkbox closed. Exact new CI/live pending.
 
+## Remaining independent requirements — 2026-11-30
+
+9d3c3d10 verified live (313 / 8,214 each engine), backend/browser/deployment and independent retention green. H01 historical business coverage: malformed census identifiers remain unclassified and counted separately; partial coverage explicitly labelled, no actual counts yet. O11 source-review workflow gains relevant main-change trigger for bounded read-only source report; first exact receipt pending. Master acceptance statuses unchanged. No production data, schema, access or flag changes.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

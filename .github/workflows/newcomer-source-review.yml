@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: '37 10 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/newcomer-source-review.yml'
+      - 'config/newcomers.php'
+      - 'config/newcomer_research_notes.php'
+      - 'docs/newcomer-source-fingerprints.json'
+      - 'tools/check-newcomer-sources.py'
+      - 'tests/Tools/test_newcomer_sources.py'
 permissions:
   contents: read
 concurrency:
@@ -15,6 +24,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
