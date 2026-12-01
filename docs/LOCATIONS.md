@@ -27,3 +27,5 @@ Source rehearsal 46328383248 succeeded on 2026-11-29 Winnipeg time: 1,884 eligib
 ## Geographic follow-up — 2026-11-30
 
 Validation-only import now checks existing canonical/source collisions without writing source metadata or location records; applying rechecks under transaction locks. Added populated content/portal reference and repeat-import assertions in both-engine backend CI and official-source disposable SQLite rehearsal. Official-source repeat workflow triggered by its updated definition; exact results pending. No production import, name approval, municipal/reserve crosswalk or boundary assertion.
+
+Verified exact e16f3eda on 2026-11-30 Winnipeg: official source rehearsal 46554433554 (1,884 eligible/selectable rows, checksum unchanged from above); two imports preserved all location IDs/counts, populated thread/portal references and foreign-key integrity. Backend 46554433528 (310 tests / 7,965 assertions each engine), Chromium 46554433633, deployment 46554976221 and independent exact SHA 142328004525 passed. No production import or authoritative boundary/name approval.

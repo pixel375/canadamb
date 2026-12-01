@@ -987,6 +987,11 @@ const syncRequiredMarkers = () => {
             labels.set(label, labels.get(label) || ((control.required || radioRequired) && !control.matches(':disabled') && !control.readOnly));
         }
     }
+    // A label can survive removal or reassociation of its last control.
+    // Remove orphaned generated markers as well as markers on optional fields.
+    for (const marker of document.querySelectorAll('label .required-marker')) {
+        if (!labels.get(marker.closest('label'))) marker.remove();
+    }
     for (const [label, required] of labels) {
         let marker = label.querySelector('.required-marker');
         if (required && !marker) {
@@ -1044,7 +1049,7 @@ const formStateObserver = new MutationObserver(records => {
     cancelAnimationFrame(markerFrame);
     markerFrame = requestAnimationFrame(syncRequiredMarkers);
 });
-formStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['required', 'disabled', 'readonly', 'form'] });
+formStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['required', 'disabled', 'readonly', 'form', 'for', 'id', 'name', 'type'] });
 // Native errors also have persistent visible text, not just a coloured border.
 const nativeErrors = new WeakMap();
 let nativeErrorSequence = 0;
@@ -1068,8 +1073,21 @@ const showNativeError = control => {
     control.setAttribute('aria-describedby', [...ids].join(' '));
     showInvalidField(control);
 };
+// Native validation cannot focus a control hidden in a closed disclosure.
+// Reveal ordinary disclosure ancestors before the browser focuses the field;
+// never unhide intentionally disabled/hidden conditional UI.
+const revealValidationDetails = control => {
+    if (control.matches(':disabled') || control.closest('[hidden], [inert]')) return;
+    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+    }
+};
 document.addEventListener('invalid', event => {
-    if (event.target.matches('input, select, textarea') && event.target.form) showNativeError(event.target);
+    const control = event.target;
+    if (control.matches('input, select, textarea') && control.form) {
+        revealValidationDetails(control);
+        showNativeError(control);
+    }
 }, true);
 const validationFields = fieldsOnPage();
 for (const error of document.querySelectorAll('[data-validation-field]')) {
@@ -1094,9 +1112,7 @@ for (const error of document.querySelectorAll('[data-validation-field]')) {
             jump.addEventListener('click', () => {
                 for (const control of focusable) {
                     if (control.matches(':disabled') || control.closest('[hidden], [inert]')) continue;
-                    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
-                        if (parent.tagName === 'DETAILS') parent.open = true;
-                    }
+                    revealValidationDetails(control);
                     if (!control.getClientRects().length) continue;
                     control.focus({ preventScroll: true });
                     if (document.activeElement !== control) continue;

@@ -153,6 +153,10 @@ See [launch review and remaining requirements](docs/launch-review-a-o.md) for th
 
 Pass 1: dry-run canonical collision checks, populated repeat-import fixture and official source rehearsal, scoped property bookmark return, job/business/news/property navigation regression extensions. Previous exact 21e8355b CI green, release update and external audit passed, independent SSH timeout blocked retention; retry requested. New CI/source workflow/live verification pending. B10/B12/B13 remain open for source/relationship review, comprehensive acceptance and production import; no manual intervention or schema/feature activation.
 
+## Site-wide UX follow-up — 2026-11-30
+
+Exact geographic e16f3eda verified: backend 46554433528 (310 tests / 7,965 assertions on each DB), Chromium 46554433633, official populated repeat-import 46554433554 (1,884 eligible records, unchanged IDs/content/portal links), deploy 46554976221 independent 142328004525 and retention 142328086538 green. B10 still requires source/name/boundary approval and production import. Pass 2: simplified business/job/news result links and advanced controls, native disclosure validation and dynamic marker cleanup, targeted responsive regressions. New exact CI/live pending; physical usability/owner acceptance remains. No staged activation or manual intervention.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

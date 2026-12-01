@@ -8,10 +8,10 @@
             <label>Business or service<input type="search" name="q" placeholder="Search names and services" value="{{ $filters['q'] ?? '' }}" maxlength="100"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $key => $category)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $category }}</option>@endforeach</select></label>
             @if($places->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $place)<option value="{{ $place->slug }}" @selected(($filters['location'] ?? '') === $place->slug)>{{ $place->name }}</option>@endforeach</select></label>@endif
-            <x-more-filters :filters="$filters" :fields="['contact']">
+            <x-more-filters :filters="$filters" :fields="['contact']" :force-open="($filters['sort'] ?? 'name') !== 'name' || $errors->has('sort')">
 <label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-                        </x-more-filters>
                         <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
+                        </x-more-filters>
             <button class="button button-primary"><x-icon name="search" size="16"/> Find businesses</button>
         </form>
         </details>
@@ -42,7 +42,6 @@
         <section class="market-results" aria-labelledby="business-results-title">
             <div class="market-results-heading">
                 <div>
-                    <p class="section-label">Business directory</p>
                     <h2 id="business-results-title">{{ $categories[$activeFilters['category'] ?? ''] ?? 'Businesses' }} in {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }}</h2>
                 </div>
                 <span class="discussion-count">{{ $businesses->total() }} {{ \Illuminate\Support\Str::plural('result', $businesses->total()) }}</span>
@@ -67,13 +66,12 @@
                     @foreach($businesses as $business)
                         <article class="panel business-result-card">
                             <span class="location-icon mb-2"><x-icon :name="$categoryIcons[$business->category] ?? 'building'"/></span>
-                            <h3><a href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">{{ $business->name }}</a></h3>
+                            <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">{{ $business->name }}</a></h3>
                             <p>{{ $categories[$business->category] }} · {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? $business->openLocations->pluck('location.name')->unique()->join(', ') }}</p>
                             @if(filled($business->description))
                                 <div class="business-result-excerpt">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($business->description)), 140) }}</div>
                             @endif
                             @if($business->phone || $business->website || $business->public_email)<p class="business-contact-summary"><x-icon name="check" size="14"/> Contact details available</p>@endif
-                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View profile <x-icon name="arrow" size="16"/></a>
                         </article>
                     @endforeach
                 </div>

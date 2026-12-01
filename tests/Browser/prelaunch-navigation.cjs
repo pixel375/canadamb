@@ -245,6 +245,53 @@ const fs = require('node:fs');
                     check(await advanced.evaluate(el => el.open), 'Active advanced filter must reopen');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Gaming filters overflow mobile');
                 }
+                if (width === 320 || width === 390 || width === 1440) {
+                    for (const [path, primary, advancedField] of [
+                        ['/jobs', 'q', 'sort'], ['/businesses', 'q', 'sort'], ['/news', 'q', 'period']
+                    ]) {
+                        await page.goto(host + path);
+                        const form = page.locator('form.filter-bar[action="' + path + '"]');
+                        const sidebar = page.locator('.browse-sidebar').filter({ has: form });
+                        if (!(await sidebar.evaluate(el => el.open))) {
+                            await sidebar.locator(':scope > summary').click();
+                        }
+                        check(await form.locator('[name="' + primary + '"]').isVisible(), 'Primary filter hidden: ' + path);
+                        const more = form.locator('.more-filters');
+                        check(!(await more.evaluate(el => el.open)), 'Advanced filters initially expanded: ' + path);
+                        check(await more.locator('[name="' + advancedField + '"]').count() === 1, 'Advanced control missing: ' + path);
+                        await more.locator('summary').click();
+                        check(await more.locator('[name="' + advancedField + '"]').isVisible(), 'Advanced field inaccessible: ' + path);
+                        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Expanded filters overflow: ' + host + path + ' ' + width);
+                    }
+                    await page.goto(host + '/jobs?sort=deadline');
+                    check(await page.locator('form.filter-bar[action="/jobs"] .more-filters').evaluate(el => el.open),
+                        'Non-default job sort did not reopen advanced filters');
+                    await page.goto(host + '/news?period=7');
+                    check(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open),
+                        'Active news period did not reopen advanced filters');
+                    if (width === 390) {
+                        // Use an isolated DOM-only fixture with real site JS; no request or data mutation.
+                        await page.evaluate(() => {
+                            const form = document.createElement('form');
+                            form.id = 'validation-disclosure-fixture';
+                            form.innerHTML = '<details><summary>Outer</summary><details><summary>Inner</summary><label id="fixture-label" for="fixture-input">Required example</label><input id="fixture-input" name="example" required></details></details>';
+                            document.querySelector('main').append(form);
+                        });
+                        const fixture = page.locator('#validation-disclosure-fixture');
+                        await fixture.locator('label .required-marker').waitFor({ state: 'attached' });
+                        const field = fixture.locator('input');
+                        await field.evaluate(input => input.reportValidity());
+                        check(await fixture.locator('details[open]').count() === 2, 'Invalid field did not reveal nested disclosures');
+                        check(await field.getAttribute('aria-invalid') === 'true', 'Revealed field missing invalid state');
+                        const described = await field.getAttribute('aria-describedby');
+                        check(!!described && await fixture.locator('[id="' + described + '"]').count() === 1, 'Native error description missing');
+                        await field.fill('Valid');
+                        check(await field.getAttribute('aria-invalid') === null, 'Corrected field retained invalid state');
+                        await field.evaluate(input => input.remove());
+                        await fixture.locator('label .required-marker').waitFor({ state: 'detached' });
+                        await fixture.evaluate(form => form.remove());
+                    }
+                }
                 // Discussion hub and its vertical, expandable events calendar
                 // must remain usable at the same six responsive widths.
                 await page.goto(host + '/community');

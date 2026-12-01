@@ -15,13 +15,14 @@
                 </select></label>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? '') === 'pay-high' || $errors->has('pay_unit')">
+            <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">
             <label>Employer<input type="search" name="employer" maxlength="140" value="{{ $filters['employer'] ?? '' }}" placeholder="Business name"></label>
             <label>Workplace<select name="workplace"><option value="">Any workplace</option>@foreach(\App\Support\JobBoard::WORKPLACES as $id => $label)<option value="{{ $id }}" @selected(($filters['workplace'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <label>Pay period<select name="pay_unit"><option value="">Any pay period</option><option value="hour" @selected(($filters['pay_unit'] ?? null) === 'hour')>Hourly</option><option value="year" @selected(($filters['pay_unit'] ?? null) === 'year')>Annual</option></select></label>
             <label>Minimum pay (CAD)<input name="minimum_pay" type="number" min="0" step="0.01" value="{{ $filters['minimum_pay'] ?? '' }}"></label>
+            <label>Sort<select name="sort" aria-describedby="job-pay-sort-help">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
+            <small id="job-pay-sort-help" class="field-note">Select a pay period before sorting by compensation.</small>
             </x-more-filters>
-            <label>Sort<select name="sort">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select><small class="field-note">Select a pay period before sorting by compensation.</small></label>
             <button type="submit" class="button button-primary">Filter jobs</button>
         </form>
         </details>
@@ -50,7 +51,6 @@
         <section class="market-results" aria-labelledby="jobs-results-title">
             <div class="market-results-heading">
                 <div>
-                    <p class="section-label">Employment opportunities</p>
                     <h2 id="jobs-results-title">Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }}</h2>
                 </div>
                 <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>

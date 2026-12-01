@@ -11,3 +11,7 @@ Do not activate a radius search in this pass. The B10 official place-name snapsh
 
 ## Release gate
 Require exact SQLite/MariaDB and Chromium CI and independent live deployment receipt. Do not apply proposed migrations or enable saved searches/alerts without K01; real-device and visual acceptance remain manual-last.
+
+## Site-wide UX follow-up — 2026-11-30 Winnipeg
+
+Jobs and business non-default sorting and news source/date filters moved into native advanced disclosures. Primary keyword/location/category controls retained; active advanced filters reopen, no-JS forms and server validation unchanged. Duplicate result detail links removed from business, job and news cards; title links are underlined and keyboard focusable. Native invalid fields reveal collapsed ordinary disclosures; orphan required markers clear after input removal/reassociation. Added desktop and 320/390 mobile both-host checks plus isolated native-validation DOM regression. This is targeted simplification, not a full physical accessibility/visual acceptance or a claim that every member/admin screen was reworked. New exact CI/live verification pending.

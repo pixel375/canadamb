@@ -8,8 +8,10 @@
             <label>Search news<input type="search" name="q" maxlength="100" value="{{ $filter['q'] ?? '' }}" placeholder="Search headlines and articles"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\News::CATEGORIES as $id => $label)<option value="{{ $id }}" @selected(($filter['category'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             @if($places->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $option)<option value="{{ $option->slug }}" @selected($place?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></label>@endif
+            <x-more-filters :filters="$filter" :fields="['source', 'period']">
             <label>Source<select name="source"><option value="">All published sources</option>@foreach($sources as $source)<option value="{{ $source->id }}" @selected((string) ($filter['source'] ?? '') === (string) $source->id)>{{ $source->name }}</option>@endforeach</select></label>
             <label>Published<select name="period"><option value="">Any time</option>@foreach([7,30,90] as $days)<option value="{{ $days }}" @selected((string) ($filter['period'] ?? '') === (string) $days)>Last {{ $days }} days</option>@endforeach</select></label>
+            </x-more-filters>
             <button class="button button-primary">Filter news</button>
         </form>
         </details>
@@ -49,10 +51,9 @@
                         <article class="panel news-result-card">
                             <div class="news-result-copy">
                                 <p class="section-label">{{ \App\Support\News::CATEGORIES[$article->category] }} · {{ $article->location?->name ?? 'Manitoba' }}</p>
-                                <h2><a href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a></h2>
+                                <h2><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a></h2>
                                 <p>{{ \Illuminate\Support\Str::limit($article->body, 240) }}</p>
                                 <p class="field-note mt-2">{{ $article->source->name }} · Source dated <time datetime="{{ $article->source_date->toDateString() }}">{{ $article->source_date->format('M j, Y') }}</time>@if($article->published_at->timezone('America/Winnipeg')->toDateString() !== $article->source_date->toDateString()) · Published {{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}@endif</p>
-                                <a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">Read article <x-icon name="arrow" size="16"/></a>
                             </div>
                         </article>
                     @endforeach
