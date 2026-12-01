@@ -267,6 +267,32 @@ class BusinessDirectoryTest extends TestCase
         }
     }
 
+    public function test_business_import_rejects_reused_keys_empty_and_invalid_rows_without_partial_writes(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-import-conflict-');
+        $options = ['file' => $file, '--source' => 'QA conflicting source', '--license' => 'Test fixture', '--url' => 'https://example.test', '--pending' => true];
+        $header = "external_key,name,category,location,address,website\n";
+        try {
+            file_put_contents($file, "\xEF\xBB\xBF".$header."key-1,Example Repair,services,brandon,123 Test Street,https://example.test\n");
+            $this->artisan('businesses:import', $options)->assertSuccessful();
+            $branch = Business::sole()->locations()->sole();
+            $runCount = DB::table('business_import_runs')->count();
+            file_put_contents($file, $header."key-2,New Repair,services,elkhorn,456 Test Road,https://example.test\nkey-1,Example Repair,services,elkhorn,789 Different Road,https://example.test\n");
+            $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertFailed();
+            $this->assertDatabaseCount('business_import_runs', $runCount);
+            $this->artisan('businesses:import', $options)->assertFailed();
+            $this->assertDatabaseCount('businesses', 1);
+            $this->assertSame('123 Test Street', $branch->fresh()->address);
+            file_put_contents($file, $header);
+            $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertFailed();
+            file_put_contents($file, $header."key-3,Invalid\xFF,services,brandon,1 Test Road,https://example.test\n");
+            $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertFailed();
+            $this->assertDatabaseCount('business_locations', 1);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_import_is_idempotent_and_directory_respects_physical_branch_location(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-business-');

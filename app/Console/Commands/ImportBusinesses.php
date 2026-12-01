@@ -63,6 +63,9 @@ class ImportBusinesses extends Command
         try {
             $header = fgetcsv($stream, separator: ',', enclosure: '"', escape: '');
             $columns = ['external_key', 'name', 'category', 'location', 'address', 'website'];
+            if (is_array($header)) {
+                $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0] ?? '');
+            }
             if ($header === [...$columns, 'business_key']) {
                 $columns[] = 'business_key';
             }
@@ -82,6 +85,11 @@ class ImportBusinesses extends Command
                     if ($line > 1001 || count($record) !== count($columns)) {
                         throw new RuntimeException('Invalid columns or too many rows.');
                     }
+                    foreach ($record as $value) {
+                        if (! mb_check_encoding($value, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+                            throw new RuntimeException('Invalid UTF-8 or control characters in input.');
+                        }
+                    }
                     $row = Validator::make(array_combine($columns, array_map(trim(...), $record)), [
                         'external_key' => 'required|string|max:100', 'name' => 'required|string|max:140',
                         'category' => ['required', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
@@ -93,6 +101,12 @@ class ImportBusinesses extends Command
                     $key = ($row['business_key'] ?? '') !== '' ? $row['business_key'] : null;
                     $existing = BusinessLocation::where(['source_id' => $source->id, 'external_key' => $row['external_key']])->first();
                     $collision = BusinessLocation::where(['location_id' => $location->id, 'address_key' => $distinct])->first();
+                    if ($existing && ((int) $existing->location_id !== (int) $location->id || $existing->address_key !== $distinct
+                        || ($collision && ! $existing->is($collision)))) {
+                        // A reused source key is not an ordinary duplicate. Reject the
+                        // entire batch rather than silently hiding a changed branch.
+                        throw new RuntimeException('Source branch identifier conflicts with a different location or address.');
+                    }
                     if ($existing || $collision) {
                         if ($key !== null) {
                             // Explicit groups may only anchor to the same source's exact
@@ -134,6 +148,10 @@ class ImportBusinesses extends Command
                         'location_status' => 'imported_address', 'imported_at' => now(),
                     ]);
                     $created++;
+                }
+
+                if ($created + $skipped === 0) {
+                    throw new RuntimeException('No business records were supplied.');
                 }
 
                 return [$created, $skipped];

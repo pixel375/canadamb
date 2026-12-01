@@ -1,0 +1,44 @@
+name: Manitoba business source coverage rehearsal
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/manitoba-business-source-review.yml'
+      - 'tools/review-odbus.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  aggregate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test aggregate review with synthetic data
+        run: |
+          python3 - <<'PY'
+          import runpy, tempfile, zipfile
+          from pathlib import Path
+          inspect = runpy.run_path("tools/review-odbus.py")["inspect"]
+          with tempfile.TemporaryDirectory() as tmp:
+              p = Path(tmp) / "fixture.zip"
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
+              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0}
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB\n")
+              try:
+                  inspect(p)
+              except ValueError:
+                  pass
+              else:
+                  raise SystemExit("Malformed fixture accepted")
+          PY
+      - name: Review official 2023 historical archive, no record retention
+        run: |
+          archive=$(mktemp)
+          trap 'rm -f "$archive"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --max-filesize 100000000 'https://www150.statcan.gc.ca/n1/pub/21-26-0003/2023001/ODBus_2023.zip' -o "$archive"
+          python3 tools/review-odbus.py "$archive"

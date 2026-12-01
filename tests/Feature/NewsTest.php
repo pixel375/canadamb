@@ -87,7 +87,8 @@ class NewsTest extends TestCase
         $this->assertStringContainsString('q=Pagination', $next);
         $this->assertStringNotContainsString('extra=', $next);
         $this->get($next)->assertOk()->assertSee('Pagination notice 1</a>', false)->assertDontSee('Read article');
-        $this->get('https://canadamb.ca/news?period=7')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false);
+        $this->get('https://canadamb.ca/news?period=7')->assertRedirect('/news?period=7&location=brandon');
+        $this->get('https://canadamb.ca/news?period=7&location=')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false);
         $this->get('https://brandonmb.ca/news?location=winnipeg&q=Pagination')->assertOk()->assertDontSee('Pagination notice 1</a>', false);
         $local = NewsArticle::where('title', 'Pagination notice 2')->sole();
         $remote = NewsArticle::where('title', 'Pagination notice 1')->sole();

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Aggregate-only historical ODBus coverage review; no raw rows emitted."""
+import csv
+import hashlib
+import io
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+MAX_ARCHIVE = 100_000_000
+MAX_CSV = 500_000_000
+MAX_ROWS = 1_000_000
+
+def normalized(value):
+    return re.sub(r"[^a-z0-9]", "", value.casefold())
+
+def inspect(path):
+    if path.stat().st_size > MAX_ARCHIVE:
+        raise ValueError("Archive exceeds review limit")
+    with zipfile.ZipFile(path) as archive:
+        members = [m for m in archive.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv") and "metadata" not in m.filename.lower() and "dictionary" not in m.filename.lower()]
+        if len(members) != 1 or members[0].file_size > MAX_CSV:
+            raise ValueError("Unexpected data archive layout; review metadata")
+        with archive.open(members[0]) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
+            reader = csv.reader(text, strict=True)
+            header = [normalized(x) for x in next(reader, [])]
+            if len(header) != len(set(header)):
+                raise ValueError("Ambiguous CSV header")
+            def index(aliases):
+                matches = [i for i, name in enumerate(header) if name in aliases]
+                if len(matches) != 1:
+                    raise ValueError("Expected unique geographic column; review metadata")
+                return matches[0]
+            province = index({"province", "provinceterritory", "pr", "prov", "provincename", "provincecode", "provinceterritoryname"})
+            municipality = index({"municipality", "municipalityname", "city", "cityname"})
+            counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0}
+            for row in reader:
+                counts["total"] += 1
+                if counts["total"] > MAX_ROWS or len(row) != len(header):
+                    raise ValueError("Invalid row shape or row limit exceeded")
+                if normalized(row[province]) not in {"mb", "manitoba"}:
+                    continue
+                counts["manitoba"] += 1
+                city = normalized(row[municipality])
+                if city == "brandon":
+                    counts["brandon_exact_municipality"] += 1
+                if not city:
+                    counts["manitoba_missing_municipality"] += 1
+            if not counts["total"] or not counts["manitoba"]:
+                raise ValueError("No Manitoba rows recognized; review source coverage and province encoding")
+    return counts
+
+if __name__ == "__main__":
+    try:
+        path = Path(sys.argv[1])
+        counts = inspect(path)
+        with path.open("rb") as stream:
+            print("Archive SHA-256:", hashlib.file_digest(stream, "sha256").hexdigest())
+        for label, count in counts.items():
+            print(f"{label}: {count}")
+        print("Historical source counts only; no branch verification or import approval.")
+    except (OSError, ValueError, UnicodeError, csv.Error, zipfile.BadZipFile, RuntimeError, IndexError):
+        sys.exit("ODBus aggregate review failed; check archive schema/encoding/limits. No raw records emitted.")

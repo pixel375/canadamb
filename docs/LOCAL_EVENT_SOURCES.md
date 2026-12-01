@@ -21,3 +21,7 @@ Reviewed 2026-11-29 (Manitoba time). This is an editorial candidate list, not se
 - [Travel Manitoba craft markets guide](https://www.travelmanitoba.com/blog/guide-to-manitoba-craft-sales/)
 
 At launch, review fresh sources rather than importing this dated list automatically. Use exact canonical Manitoba location IDs; deduplicate title/location/start against existing submissions, omit past/cancelled events, verify source attribution and submit through the existing pending-review workflow. No live event records were created in this pass because no authorized editorial identity or publication decision is established. No independent event scraper or paid integration is needed.
+
+## 2026-11-30 refresh
+
+- Winnipeg, Manitoba Legislative Building Holiday Open House, December 5, 2026, 11:00–15:00 Winnipeg time. Free public event with livestream; original [provincial release 76258](https://news.gov.mb.ca/news/index.html?item=76258&posted=2026-11-30) and [event information](https://gov.mb.ca/holidayopenhouse/index.html). Recheck access/organizer details and use one canonical event, not separate copies in news and events as if unrelated. Editorial candidate only.
