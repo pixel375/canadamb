@@ -40,3 +40,7 @@ Scope: reconciliation of the current master requirements and Section O source QC
 5. Approve public access, registration and indexing separately; verify both hosts externally, monitor errors and resources. Optional promotion/analytics only with consent. Reassess separately gated modules later.
 
 No checklist item dependent on manual action is marked complete. Historical checkpoint statements of pending verification are superseded only for the verified baseline above; this review does not assert that every individual historical test or feature was separately re-audited.
+
+## Pass 1 — geographic scope and navigation
+
+Prior Section O commits 56f8947e and 21e8355b both passed backend/browser CI (latest 46478210126 / 46478210013). Deployment 46479223119 update and external audit passed; independent SSH audit timed out three times and retention skipped. Requested retry of failed audit job 142062226273 before new commit. No live receipt inferred. Geographic pass: read-only collision validation, populated repeat-import and official snapshot workflow, staged property detail save/remove return preserving explicit temporary browsing scope, jobs/business/news/property cross-module and wrong-host regression extensions. Exact new CI/source rehearsal/live receipts pending. Boundary and names review, broad remaining browser/physical acceptance, and production import still open. No feature switch, schema or public access changes.

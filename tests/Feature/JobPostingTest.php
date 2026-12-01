@@ -66,6 +66,13 @@ class JobPostingTest extends TestCase
         $this->get($base.'/'.$items[0]->id)->assertOk()->assertSee('More jobs from this employer')->assertSee('Second local mechanic')
             ->assertDontSee('Remote community mechanic')->assertDontSee('Private mechanic fixture');
         $this->get($base.'?employer=nonexistent')->assertOk()->assertDontSee('First local mechanic');
+        $detail = '/jobs/'.$items[0]->id;
+        $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca'.$detail.'?browse=')->assertOk()
+            ->assertSee('href="/jobs?location="', false)->assertSee('href="/businesses/'.$business->slug.'?browse="', false);
+        $this->get('https://canadamb.ca/businesses/'.$business->slug.'?browse=')->assertOk()
+            ->assertSee('href="/businesses?location="', false)->assertSee('href="/jobs?location="', false);
+        $this->get('https://canadamb.ca/jobs')->assertRedirect('/jobs?location=Winnipeg');
+        $this->get($base.'/'.$items[3]->id.'?browse=')->assertNotFound();
     }
 
     public function test_approved_job_visibility_and_deadline_metadata_follow_branch_status_and_manitoba_time(): void

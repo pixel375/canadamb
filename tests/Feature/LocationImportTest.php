@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\CommunityThread;
 use App\Models\Location;
+use App\Models\Site;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class LocationImportTest extends TestCase
@@ -23,6 +27,9 @@ class LocationImportTest extends TestCase
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
             $existing = Location::create(['name' => 'Different place', 'slug' => 'first-place-tst01', 'type' => 'locality', 'province' => 'MB', 'selectable' => true, 'source_id' => Location::where('slug', 'manitoba')->sole()->source_id]);
             file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\n");
+            $sourceCount = DB::table('location_sources')->count();
+            $this->artisan('locations:import-cgn', ['file' => $file])->assertFailed();
+            $this->assertDatabaseCount('location_sources', $sourceCount);
             $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
             $this->assertSame('Different place', $existing->fresh()->name);
             $this->assertNull($existing->fresh()->source_key);
@@ -49,10 +56,16 @@ class LocationImportTest extends TestCase
     public function test_import_is_explicit_and_keeps_the_existing_brandon_id(): void
     {
         $brandon = Location::where('slug', 'brandon')->sole();
+        $portal = Site::where('code', 'brandon')->sole();
+        $thread = CommunityThread::create(['author_id' => User::factory()->create()->id, 'location_id' => $brandon->id,
+            'title' => 'Existing location fixture', 'body' => 'A discussion already connected to Brandon.', 'category' => 'general']);
+        $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+        $sourceCount = DB::table('location_sources')->count();
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
         try {
             file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\nGADMZ,Brandon,City,49.83,-99.95,Manitoba\nTST01,Another locality,Locality,50.1,-99.1,Manitoba\nTST02,A lake,Lake,50.1,-99.1,Manitoba\nTST03,Outside,Town,52.1,-99.1,Saskatchewan\n");
             $this->artisan('locations:import-cgn', ['file' => $file])->assertSuccessful();
+            $this->assertDatabaseCount('location_sources', $sourceCount);
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
             for ($i = 0; $i < 2; $i++) {
                 $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertSuccessful();
@@ -66,5 +79,9 @@ class LocationImportTest extends TestCase
         $this->assertDatabaseMissing('locations', ['source_key' => 'TST02']);
         $this->assertDatabaseMissing('locations', ['source_key' => 'TST03']);
         $this->assertSame(1, Location::where('source_key', 'TST01')->count());
+        $this->assertSame($brandon->id, $thread->fresh()->location_id);
+        $this->assertSame($brandon->id, $portal->fresh()->location_id);
+        $this->get('https://canadamb.ca/community/'.$thread->id)->assertOk()->assertSee($thread->title);
+        $this->get('https://brandonmb.ca/community/'.$thread->id)->assertOk()->assertSee($thread->title);
     }
 }

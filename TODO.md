@@ -149,6 +149,10 @@ O01–O14 roadmap in [docs/deferred-newcomer-roadmap.md](docs/deferred-newcomer-
 
 See [launch review and remaining requirements](docs/launch-review-a-o.md) for the current independent-work and owner-last queues. Exact prior Section O `cb591fa3` green on both databases (310 tests / 7,928 assertions each), Chromium and deployment 46476004589, independent live 142050838395, external access 142050838434 and retention 142050988399. All 31 proposals unapplied, both gates intact; support remains unconfigured. Section O monitor QC and regression added; new exact CI/live receipt pending. This supersedes older general pending-verification statements for that baseline only; no owner-dependent checkbox closed.
 
+## Geographic scope follow-up — 2026-11-30
+
+Pass 1: dry-run canonical collision checks, populated repeat-import fixture and official source rehearsal, scoped property bookmark return, job/business/news/property navigation regression extensions. Previous exact 21e8355b CI green, release update and external audit passed, independent SSH timeout blocked retention; retry requested. New CI/source workflow/live verification pending. B10/B12/B13 remain open for source/relationship review, comprehensive acceptance and production import; no manual intervention or schema/feature activation.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

@@ -208,6 +208,15 @@ class RealEstateBrowsingTest extends TestCase
         $this->post('https://brandonmb.ca/account/data-export', ['current_password' => 'password', 'section' => 'property-saved-items'])
             ->assertOk()->assertJsonCount(2, 'records');
         $this->get('https://canadamb.ca/account/saved-properties')->assertOk()->assertDontSee('Brandon homes')->assertDontSee('Saved property fixture');
+        $detail = '/real-estate/'.$listed->id;
+        $action = '/account/saved-properties/properties/'.$listed->id;
+        $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca'.$detail.'?browse=')->assertOk()
+            ->assertSee('href="/real-estate?location="', false)->assertSee('action="'.$action.'?browse="', false);
+        $this->post('https://canadamb.ca'.$action.'?browse=', ['return_to' => 'property'])->assertRedirect($detail.'?browse=');
+        $this->delete('https://canadamb.ca'.$action.'?browse=', ['return_to' => 'property'])->assertRedirect($detail.'?browse=');
+        $this->get('https://canadamb.ca/real-estate')->assertRedirect('/real-estate?location=winnipeg');
+        $this->get('https://brandonmb.ca'.$detail.'?browse=winnipeg')->assertOk()->assertSee('href="/real-estate"', false)
+            ->assertDontSee('action="'.$action.'?browse=winnipeg"', false);
         $this->actingAs($other)->delete($base.'/searches/'.$search->id)->assertNotFound();
         $this->get($base)->assertOk()->assertDontSee('Brandon homes');
         DB::table('property_publications')->where('property_listing_id', $listed->id)->update(['expires_at' => now()->subSecond()]);

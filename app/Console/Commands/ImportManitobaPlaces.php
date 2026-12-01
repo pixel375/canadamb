@@ -23,6 +23,8 @@ class ImportManitobaPlaces extends Command
         'Settlement' => 'settlement',
     ];
 
+    private const SOURCE = 'Natural Resources Canada · Canadian Geographical Names Database (Manitoba)';
+
     private const STARTERS = [
         'GADMZ' => 'brandon', 'GAGDE' => 'dauphin', 'GAHPW' => 'elkhorn', 'GAILW' => 'flin-flon',
         'GAWDD' => 'portage-la-prairie', 'GBAML' => 'steinbach', 'GBBRP' => 'thompson',
@@ -65,7 +67,17 @@ class ImportManitobaPlaces extends Command
             $this->line($type.': '.$count);
         }
         if (! $this->option('apply')) {
-            $this->info('Validation only. Use --apply after reviewing names and place types.');
+            try {
+                $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
+                foreach ($rows as $key => $record) {
+                    $this->checkCollision($key, $record, $sourceId, false);
+                }
+            } catch (RuntimeException $exception) {
+                $this->error($exception->getMessage());
+
+                return self::FAILURE;
+            }
+            $this->info('Validation only. No records written. Use --apply after reviewing names and place types.');
 
             return self::SUCCESS;
         }
@@ -123,9 +135,32 @@ class ImportManitobaPlaces extends Command
         return $places;
     }
 
+    private function slug(int|string $key, array $record): string
+    {
+        return self::STARTERS[$key] ?? ((rtrim(substr(Str::slug($record['name']), 0, 94), '-') ?: 'place').'-'.strtolower((string) $key));
+    }
+
+    private function checkCollision(int|string $key, array $record, ?int $sourceId, bool $lock): ?Location
+    {
+        $bySlug = Location::where('slug', $this->slug($key, $record));
+        $bySource = Location::where('source_id', $sourceId)->where('source_key', $key);
+        $existing = ($lock ? $bySlug->lockForUpdate() : $bySlug)->first();
+        $sourced = $sourceId === null ? null : ($lock ? $bySource->lockForUpdate() : $bySource)->first();
+        if ($existing && (! $sourced || ! $existing->is($sourced))) {
+            if (! isset(self::STARTERS[$key]) || $existing->source_key !== null || $existing->province !== 'MB'
+                || strcasecmp($existing->name, $record['name']) !== 0 || $sourced) {
+                throw new RuntimeException('A location slug conflicts with a different source record. Review the import before applying.');
+            }
+
+            return $existing;
+        }
+
+        return null;
+    }
+
     private function persist(array $rows): void
     {
-        $reference = ['name' => 'Natural Resources Canada · Canadian Geographical Names Database (Manitoba)'];
+        $reference = ['name' => self::SOURCE];
         DB::table('location_sources')->insertOrIgnore($reference + [
             'url' => 'https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-canada/download-geographical-names-data',
             'license' => 'Open Government Licence – Canada', 'imported_at' => now(),
@@ -135,19 +170,13 @@ class ImportManitobaPlaces extends Command
         $records = [];
         foreach ($rows as $key => $record) {
             $record += [
-                'slug' => self::STARTERS[$key] ?? ((rtrim(substr(Str::slug($record['name']), 0, 94), '-') ?: 'place').'-'.strtolower($key)),
+                'slug' => $this->slug($key, $record),
                 'source_id' => $source->id, 'source_key' => $key, 'parent_id' => $province->id,
                 'province' => 'MB', 'selectable' => true, 'created_at' => now(), 'updated_at' => now(),
             ];
             // MariaDB upsert also matches other unique indexes, including slug.
             // Never allow a collision to update a different canonical location.
-            $existing = Location::where('slug', $record['slug'])->lockForUpdate()->first();
-            $sourced = Location::where('source_id', $source->id)->where('source_key', $key)->lockForUpdate()->first();
-            if ($existing && (! $sourced || ! $existing->is($sourced))) {
-                if (! isset(self::STARTERS[$key]) || $existing->source_key !== null || $existing->province !== 'MB'
-                    || strcasecmp($existing->name, $record['name']) !== 0 || $sourced) {
-                    throw new RuntimeException('A location slug conflicts with a different source record. Review the import before applying.');
-                }
+            if ($existing = $this->checkCollision($key, $record, $source->id, true)) {
                 $existing->update(['source_id' => $source->id, 'source_key' => $key]);
             }
             $records[] = $record;

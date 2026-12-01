@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\User;
+use App\Support\LocationScope;
 use App\Support\PropertySaves;
 use App\Support\PublicProperties;
 use App\Support\RealEstateSearch;
@@ -47,7 +48,7 @@ class PropertySavedController extends Controller
                 'item_key' => hash('sha256', (string) $property), 'property_listing_id' => $property, 'created_at' => now()]);
         }, attempts: 3);
 
-        return $this->done();
+        return $this->propertyDone($request, $property);
     }
 
     public function search(Request $request)
@@ -89,12 +90,22 @@ class PropertySavedController extends Controller
     {
         abort_unless(PropertySaves::owned($request)->where('kind', 'property')->where('property_listing_id', $property)->delete(), 404);
 
-        return $this->done();
+        return $this->propertyDone($request, $property);
     }
 
     public function removeSearch(Request $request, int $search)
     {
         abort_unless(PropertySaves::owned($request)->where('kind', 'search')->where('id', $search)->delete(), 404);
+
+        return $this->done();
+    }
+
+    private function propertyDone(Request $request, int $property)
+    {
+        if ($request->input('return_to') === 'property'
+            && PublicProperties::visible($request->attributes->get('site'))->whereKey($property)->exists()) {
+            return redirect(LocationScope::detailUrl('/real-estate/'.$property))->with('status', 'Saved properties and searches updated.');
+        }
 
         return $this->done();
     }

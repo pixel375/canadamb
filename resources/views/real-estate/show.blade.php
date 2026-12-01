@@ -21,7 +21,8 @@
             @if($item->brokerage_name)<p><strong>Brokerage:</strong> {{ $item->brokerage_name }}</p>@endif
             @auth
                 @if(auth()->user()->hasVerifiedEmail() && \App\Support\PropertySaves::enabled(request()->attributes->get('site')))
-                    <form method="post" action="/account/saved-properties/properties/{{ $item->id }}">@csrf @if($saved) @method('DELETE') @endif
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/properties/'.$item->id) }}">@csrf @if($saved) @method('DELETE') @endif
+                        <input type="hidden" name="return_to" value="property">
                         <button class="button button-outline" type="submit">{{ $saved ? 'Remove saved property' : 'Save property' }}</button>
                     </form>
                 @endif

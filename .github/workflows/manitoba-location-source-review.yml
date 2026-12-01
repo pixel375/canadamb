@@ -46,6 +46,17 @@ jobs:
         run: |
           touch "$DB_DATABASE"
           php artisan migrate --force --seed
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $place = App\Models\Location::where('slug', 'brandon')->sole();
+          $user = App\Models\User::factory()->create();
+          $thread = App\Models\CommunityThread::create(['author_id' => $user->id, 'location_id' => $place->id,
+              'title' => 'Disposable import rehearsal', 'category' => 'general', 'body' => 'Existing location reference fixture.']);
+          $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+          PHP
           php artisan locations:import-cgn /tmp/manitoba-names.csv
           echo 'Snapshot parsing only. No production data or human name/boundary review performed.'
 
@@ -58,8 +69,13 @@ jobs:
           import sqlite3, json
           with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
               rows = db.execute('SELECT slug, id FROM locations ORDER BY slug').fetchall()
+              refs = db.execute('SELECT id, location_id, title FROM community_threads ORDER BY id').fetchall()
+              sites = db.execute('SELECT id, location_id FROM sites ORDER BY id').fetchall()
+          assert refs, 'Missing populated rehearsal fixture'
           with open('/tmp/starting-location-ids.json', 'w') as f:
               json.dump(dict(rows), f)
+          with open('/tmp/starting-location-refs.json', 'w') as f:
+              json.dump([refs, sites], f)
           PY
           php artisan locations:import-cgn /tmp/manitoba-names.csv --apply
           python3 - <<'PY'
@@ -85,5 +101,12 @@ jobs:
           with open('/tmp/imported-location-ids.json') as f:
               if rows != json.load(f):
                   raise SystemExit('Repeated import changed location IDs or counts')
-          print('Disposable repeat import preserved all IDs and counts.')
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              refs = db.execute('SELECT id, location_id, title FROM community_threads ORDER BY id').fetchall()
+              sites = db.execute('SELECT id, location_id FROM sites ORDER BY id').fetchall()
+              assert not db.execute('PRAGMA foreign_key_check').fetchall()
+          with open('/tmp/starting-location-refs.json') as f:
+              if json.loads(json.dumps([refs, sites])) != json.load(f):
+                  raise SystemExit('Existing content or portal location references changed')
+          print('Disposable repeat import preserved all IDs, counts, content and portal references.')
           PY

@@ -88,6 +88,13 @@ class NewsTest extends TestCase
         $this->assertStringNotContainsString('extra=', $next);
         $this->get($next)->assertOk()->assertSee('Pagination notice 1</a>', false);
         $this->get('https://brandonmb.ca/news?location=winnipeg&q=Pagination')->assertOk()->assertDontSee('Pagination notice 1</a>', false);
+        $local = NewsArticle::where('title', 'Pagination notice 2')->sole();
+        $remote = NewsArticle::where('title', 'Pagination notice 1')->sole();
+        $this->get('https://canadamb.ca/news/'.$local->id.'?browse=')->assertOk()
+            ->assertSee('href="/news?location="', false)->assertSee('href="/news?category=municipal&amp;location="', false)
+            ->assertSee('href="/jobs?location="', false);
+        $this->get('https://canadamb.ca/news')->assertRedirect('/news?location=brandon');
+        $this->get('https://brandonmb.ca/news/'.$remote->id.'?browse=')->assertNotFound();
     }
 
     public function test_authenticated_idempotent_submission_requires_editorial_review_before_publication(): void
