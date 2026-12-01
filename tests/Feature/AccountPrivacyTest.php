@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -36,7 +37,7 @@ class AccountPrivacyTest extends TestCase
             DB::table('oauth_refresh_tokens')->insert(['id' => $id, 'access_token_id' => $id, 'revoked' => false]);
             DB::table('oauth_auth_codes')->insert(['id' => $id, 'user_id' => $user->id, 'client_id' => '00000000-0000-0000-0000-000000000001', 'revoked' => false]);
         }
-        $counts = \App\Support\PrivacyImpact::counts($member->id);
+        $counts = PrivacyImpact::counts($member->id);
         $this->assertSame(1, $counts['OAuth access tokens']);
         $this->assertSame(1, $counts['OAuth refresh tokens linked to member access tokens']);
         $this->assertSame(1, $counts['OAuth authorization codes']);

@@ -5,6 +5,7 @@ import hashlib
 import io
 import re
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -17,7 +18,8 @@ class ReviewError(ValueError):
 
 
 def normalized(value):
-    return re.sub(r"[^a-z0-9]", "", value.casefold())
+    value = unicodedata.normalize("NFKD", value.casefold())
+    return re.sub(r"[^a-z0-9]", "", value)
 
 def inspect(path):
     if path.stat().st_size > MAX_ARCHIVE:
@@ -26,25 +28,49 @@ def inspect(path):
         members = [m for m in archive.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv") and "metadata" not in m.filename.lower() and "dictionary" not in m.filename.lower()]
         if not members or len(members) > 12 or sum(m.file_size for m in members) > MAX_CSV:
             raise ReviewError("CSV archive member count or total uncompressed size outside review limits")
-        province_aliases = {"province", "provinceterritory", "pr", "prov", "provincename", "provincecode", "provinceterritoryname"}
-        city_aliases = {"municipality", "municipalityname", "city", "cityname"}
-        name_aliases = {"name", "businessname", "businesslegalname", "businessoperatingname"}
+        province_aliases = {"province", "provinceterritory", "provinceorterritory", "pr", "prov", "provincename", "provincecode", "provinceterritoryname", "provinceprovince", "provinceprov"}
+        city_aliases = {"municipality", "municipalityname", "city", "cityname", "munname", "mun", "municipalitynamenomdelamunicipalite", "municipalitymunicipalite"}
+        name_aliases = {"name", "businessname", "businesslegalname", "businessoperatingname", "nametradename", "namenom", "businessnamenomdelentreprise", "busname", "tradename"}
+        known_schema = province_aliases | city_aliases | name_aliases | {
+            "address", "postalcode", "businesssector", "businessid", "businessidnumber",
+            "licencenumber", "licensenumber", "licencetype", "licensetype", "naics",
+            "naicscode", "numberofemployees", "status", "censussubdivisionname",
+            "longitude", "latitude", "source", "provider", "code", "description",
+            "csdname", "csduid", "businessstatus", "streetaddress", "postcode",
+        }
         candidates = []
+        diagnostics = []
         for member in members:
             try:
                 with archive.open(member) as stream:
                     raw = stream.readline(65537)
                 if len(raw) > 65536:
                     raise ReviewError("CSV header exceeds review limit")
-                fields = {normalized(x) for x in next(csv.reader([raw.decode("utf-8-sig")], strict=True), [])}
-            except (UnicodeError, csv.Error):
-                raise ReviewError("CSV header encoding or syntax requires review") from None
-            if fields & province_aliases and fields & city_aliases and fields & name_aliases:
-                candidates.append(member)
+                line = raw.decode("utf-8-sig")
+                matches = []
+                shapes = []
+                for delimiter in (",", ";", "\t"):
+                    try:
+                        fields = [normalized(x) for x in next(csv.reader([line], delimiter=delimiter, strict=True), [])]
+                    except csv.Error:
+                        continue
+                    shapes.append((len(fields), sorted(set(fields) & known_schema)))
+                    if set(fields) & province_aliases and set(fields) & city_aliases and set(fields) & name_aliases:
+                        matches.append(delimiter)
+                diagnostics.append((member.file_size, shapes))
+            except UnicodeError:
+                raise ReviewError("CSV header encoding requires review") from None
+            if len(matches) == 1:
+                candidates.append((member, matches[0]))
+            elif matches:
+                raise ReviewError("Ambiguous business CSV delimiter")
         if len(candidates) != 1:
+            for size, shapes in diagnostics:
+                print("CSV schema diagnostic:", size, "bytes; column counts and recognized schema labels:", shapes)
             raise ReviewError("Geographic business schema candidate count: " + str(len(candidates)) + " of " + str(len(members)) + "; do not combine overlapping files")
-        with archive.open(candidates[0]) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
-            reader = csv.reader(text, strict=True)
+        member, delimiter = candidates[0]
+        with archive.open(member) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
+            reader = csv.reader(text, delimiter=delimiter, strict=True)
             header = [normalized(x) for x in next(reader, [])]
             if len(header) != len(set(header)):
                 raise ReviewError("Ambiguous CSV header")

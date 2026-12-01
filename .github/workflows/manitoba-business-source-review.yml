@@ -33,6 +33,9 @@ jobs:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")
               assert inspect(p)["manitoba"] == 0
               with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Name / Nom;Province / Province;Municipality Name / Nom de la municipalité\nFixture A;MB;Brandon\n")
+              assert inspect(p)["brandon_exact_municipality"] == 1
+              with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,46,Brandon\n")
               try:
                   inspect(p)

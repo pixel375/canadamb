@@ -42,3 +42,7 @@ Private candidate only. No approval implied. Complete in order and record exact 
 - [ ] Monitor immediately for errors, resource saturation, queues and privacy/authorization incidents; pause opening or selected feature on severe issue and preserve evidence. Non-destructive rollback only when compatible.
 
 No items are prechecked: this is the execution/acceptance handoff, not authorization or proof of launch. Independent evidence remains in launch-review-a-o.md, STAGED_FEATURES.md, PRIVACY_RETENTION.md and LAUNCH_OPERATIONS.md.
+
+## Final QC reconciliation
+
+At the 2026-11-30 QC cutoff, last verified live SHA d0a2cdbb. ec150cf5 was withheld by CI (Pint import order) and the separate historical business source review failed closed. QC correction requires fresh exact CI/live receipts. Requirements count: 26 checked / 96 total, 70 still open, including 14-item separately tracked O roadmap. Many open requirements are implemented but staged or awaiting owner acceptance; some still require substantive research or development. Optional business archive import, newcomer public release, real estate and commercial features may remain off; mandatory policy/support, selected-feature approval, backup/capacity and real-device gates remain.
