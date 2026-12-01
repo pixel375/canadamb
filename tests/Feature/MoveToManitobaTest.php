@@ -283,12 +283,24 @@ class MoveToManitobaTest extends TestCase
             $this->get($base.'/pathways/express-entry')->assertOk()->assertSee('Federal Skilled Trades');
             $this->get($base.'/pathways/family-sponsorship')->assertOk()->assertSee('parents and grandparents program paused');
             $this->get($base.'/settle')->assertOk()->assertSee('six-year period');
+            foreach (config('newcomers.countries') as $slug => $country) {
+                $this->get($base.'/countries/'.$slug)->assertOk()->assertSee('Police document research')
+                    ->assertSee('IRCC country police certificate instructions')->assertSee($country['police'], false);
+            }
+            $this->get($base.'/countries/japan')->assertOk()->assertSee('wait for its request letter');
+            $this->get($base.'/pathways/skilled-worker-overseas')->assertOk()->assertSee('Manitoba connection');
+            $this->get($base.'/pathways/skilled-worker-in-manitoba')->assertOk()->assertSee('ongoing eligible employment');
+            $this->get($base.'/pathways/international-education')->assertOk()->assertSee('another province');
+            $this->get($base.'/pathways/business-investor')->assertOk()->assertSee('Business Performance Agreement');
+            $this->get($base.'/pathways/refugee-protection')->assertOk()->assertSee('referral or private sponsorship process');
         }
         $registry = config('newcomers.sources');
         config(['newcomer_research_notes.countries.colombia.0.source' => 'bad-source', 'newcomers.sources.bad-source' => ['title' => 'Untrusted', 'authority' => 'Test fixture only', 'url' => 'https://example.invalid/']]);
         $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertDontSee('example.invalid');
         config(['newcomer_research_notes.countries.colombia.0.source' => 'country-police', 'newcomers.sources' => $registry]);
         $this->travelTo('2026-12-07 18:00:00 UTC');
+        $this->get('https://canadamb.ca/move-to-manitoba/countries/japan')->assertOk()->assertDontSee('wait for its request letter')->assertSee('Stored research note withheld');
+        $this->get('https://canadamb.ca/move-to-manitoba/pathways/business-investor')->assertOk()->assertDontSee('Business Performance Agreement')->assertSee('Stored research note withheld');
         $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertSee('Stored research note withheld')->assertSee('IRCC country police certificate instructions');
         $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
         $this->get('https://canadamb.ca/move-to-manitoba/pathways/family-sponsorship')->assertOk()->assertDontSee('parents and grandparents program paused')->assertSee('Stored research note withheld');

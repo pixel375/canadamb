@@ -28,6 +28,17 @@ jobs:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
               assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0}
               with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")
+              assert inspect(p)["manitoba"] == 0
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,46,Brandon\n")
+              try:
+                  inspect(p)
+              except ValueError:
+                  pass
+              else:
+                  raise SystemExit("Unknown province encoding accepted")
+              with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB\n")
               try:
                   inspect(p)
