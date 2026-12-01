@@ -26,6 +26,7 @@ use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
 use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
+use App\Support\OperationalObservations;
 use App\Support\OwnerNotifications;
 use App\Support\PrivacyRequests;
 use App\Support\PropertyMediaInventory;
@@ -159,7 +160,9 @@ class NetworkController extends Controller
 
         $launch = app(LaunchAssessment::class)->configuration();
 
-        return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch'));
+        $operations = app(OperationalObservations::class)->inspect($queue);
+
+        return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations'));
     }
 
     public function members(Request $request)

@@ -39,12 +39,14 @@ final class LaunchAssessment
     public function inspect(): array
     {
         $plan = StagedActivationPlan::inspect();
+        $queue = app(QueueInventory::class)->inspect();
 
         return [
             'mode' => 'read-only; no approval or activation',
             'configuration' => $this->configuration(),
             'staged' => ['core_count' => $plan['core_count'], 'commercial_count' => $plan['commercial_count'], 'blockers' => $plan['blockers']],
-            'queue' => app(QueueInventory::class)->inspect(),
+            'queue' => $queue,
+            'operations' => app(OperationalObservations::class)->inspect($queue),
             'media' => app(PropertyMediaInventory::class)->inspect(100),
             'attachments' => app(MessageFileInventory::class)->inspect(100),
         ];

@@ -61,29 +61,7 @@ final class MarketplaceSearch
                 'group' => $groups[$value]['name'] ?? $value,
                 'condition' => Marketplace::CONDITIONS[$value] ?? $value,
                 'negotiable' => 'Yes',
-                'min_price', 'max_price' => '
-    {
-        $categories ??= ListingCategory::pluck('name', 'slug')->all();
-        $selectedGroup = $filters['group'] ?? null;
-        $query = app(Marketplace::class)->visible($site)
-            ->when($selectedGroup !== null && ! isset($filters['category']),
-                fn ($query) => $query->whereIn('category', MarketplaceCategories::childSlugs($selectedGroup, $categories)))
-            ->when(isset($filters['q']), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
-            ->when($filters['category'] ?? null, fn ($query, $value) => $query->where('category', $value))
-            ->when($filters['condition'] ?? null, fn ($query, $value) => $query->where('condition', $value))
-            ->when(($filters['negotiable'] ?? null) === 'yes', fn ($query) => $query->where('negotiable', true))
-            ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
-            ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)))
-            ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->selectable()->where('slug', $filters['location'])));
-        MarketplaceDetailFilters::apply($query, $filters);
-        if (isset($filters['sort'])) {
-            $query->orderBy('price_cents', $filters['sort'] === 'price_asc' ? 'asc' : 'desc');
-        }
-
-        return $query;
-    }
-}
-.number_format((float) $value, 2),
+                'min_price', 'max_price' => '$'.number_format((float) $value, 2),
                 'sort' => self::SORT_OPTIONS[$value] ?? $value,
                 default => $value,
             };

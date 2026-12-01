@@ -29,6 +29,15 @@
             <p>Database queue observations unavailable.</p>
         @endif
     </section>
+    <section class="panel form-stack mt-4"><h2>Operational observations</h2>
+        <p class="field-note">Read-only signals, not proof of cron execution, recovery or hosting quota. No log contents or private paths are displayed.</p>
+        <article class="item-row readiness-row"><h3>Scheduler log activity</h3><strong>{{ $operations['scheduler']['state'] }}</strong></article>
+        <article class="item-row readiness-row"><h3>Scheduler log age (seconds)</h3><strong>{{ $operations['scheduler']['age_seconds'] ?? 'Unavailable' }}</strong></article>
+        <article class="item-row readiness-row"><h3>Shared filesystem free space</h3><strong>{{ $operations['filesystem']['free_bytes'] === null ? 'Unavailable' : number_format($operations['filesystem']['free_bytes'] / 1073741824, 2).' GiB' }}</strong></article>
+        <article class="item-row readiness-row"><h3>Queue review</h3><strong>{{ $operations['queue_review'] }}</strong></article>
+        @foreach($operations['observations'] as $observation)<p class="field-note">{{ $observation }}</p>@endforeach
+        <p class="field-note">Verify actual hPanel account quotas, scheduler canary and isolated backup restoration separately.</p>
+    </section>
     @can('manage-theme')
         <section class="panel form-stack mt-4"><h2>Retention review</h2><p class="field-note">Audited aggregate age observations only. No record or file deletion, no automatic expiry, and no legal retention policy inferred.</p><form method="post" action="/admin/retention-inventory" class="inline-actions">@csrf<label>Older than<select name="days">@foreach([30,90,180,365] as $days)<option value="{{ $days }}">{{ $days }} days</option>@endforeach</select></label><button class="button button-outline">Inspect retention counts</button></form></section>
         <section class="panel form-stack mt-4"><h2>Media storage observations</h2><p class="field-note">Inspect bounded aggregate media counts, missing files and potential orphan candidates. The report does not reveal file paths or change stored data.</p><a class="button button-outline" href="/admin/media-inventory">Inspect media storage</a></section>

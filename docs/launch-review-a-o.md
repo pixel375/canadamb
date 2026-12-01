@@ -84,3 +84,7 @@ Exact f6f062d5 independently live verified: backend 46587864399 (314 / 8,226 eac
 ## F04 Marketplace discovery — 2026-12-01
 
 Exact 2ba008a6 verified live: backend 46599696021 (314 / 8,256 each DB), Chromium 46599695875, deploy 46600296348, independent 142479923811, retention 142480040627 green (22,290 entries, both 403 gates, two retained). F04 added optional negotiable-only filter across public/API/saved searches and individually removable validated filters; category removal clears category details, explicit all-Manitoba scope and fixed portal enforcement retained. Both-host and saved-search regression added. New exact CI/live pending. No schema, flags, public access or external delivery changes.
+
+## M03 operations and F04 correction — 2026-12-01
+
+7b8bc620 backend 46727554685 failed Pint parse (MarketplaceSearch::removableFilters contained duplicated source from replacement expansion); browser 46727554732 stopped on loopback Marketplace HTTP 500; guarded deploy skipped. Last exact live 2ba008a6. Repaired malformed helper without altering intended filter behavior; add read-only operational observations to launch assessment and readiness panel (scheduler timestamp, filesystem bytes, explicit queue review signals) with fixture regression. No cron installation/dispatch, actual quota or backup restore claimed. Exact new CI/live pending.

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Support\LaunchAssessment;
+use App\Support\OperationalObservations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -14,6 +15,35 @@ class LaunchAssessmentTest extends TestCase
 
     protected $seed = true;
 
+    public function test_operational_observations_distinguish_stale_logs_and_queue_blockers(): void
+    {
+        $monitor = app(OperationalObservations::class);
+        $file = tempnam(sys_get_temp_dir(), 'cmb-ops-');
+        try {
+            file_put_contents($file, 'PRIVATE_LOG_FIXTURE');
+            touch($file, now()->timestamp - 601);
+            $result = $monitor->schedulerLog($file);
+            $this->assertSame('Stale — review required', $result['state']);
+            $this->assertFalse($result['execution_verified']);
+            $this->assertStringNotContainsString('PRIVATE_LOG_FIXTURE', json_encode($result, JSON_THROW_ON_ERROR));
+            touch($file, now()->timestamp - 10);
+            $this->assertSame('Recent log activity only', $monitor->schedulerLog($file)['state']);
+            touch($file, now()->timestamp + 60);
+            $this->assertSame('Clock mismatch — review required', $monitor->schedulerLog($file)['state']);
+        } finally {
+            unlink($file);
+        }
+        $this->assertSame('Unavailable', $monitor->schedulerLog($file)['state']);
+        config(['network.cron_queue_drain' => false]);
+        $report = $monitor->inspect(['database_queue' => true, 'ready' => 2, 'failed' => 1, 'retryable_reservations' => 1, 'oldest_ready_seconds' => 900]);
+        $this->assertSame('Review required', $report['queue_review']);
+        $this->assertContains('Ready jobs exist but scheduled draining is disabled.', $report['observations']);
+        $this->assertContains('Recorded failed jobs require private review.', $report['observations']);
+        $this->assertContains('Reservations past retry window require private review.', $report['observations']);
+        $this->assertContains('Ready job age exceeds five minutes.', $report['observations']);
+        $this->assertFalse($report['restore_verified']);
+    }
+
     public function test_launch_assessment_is_read_only_and_never_claims_authorization(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_password_hash' => password_hash('fixture-preview', PASSWORD_BCRYPT), 'app.debug' => false, 'session.secure' => true, 'session.http_only' => true, 'session.domain' => null, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
@@ -23,6 +53,9 @@ class LaunchAssessmentTest extends TestCase
         $this->assertTrue($result['configuration']['checks']['Password gate configured']);
         $this->assertSame(29, $result['staged']['core_count']);
         $this->assertSame([], $result['staged']['blockers']);
+        $this->assertFalse($result['operations']['scheduler']['execution_verified']);
+        $this->assertFalse($result['operations']['filesystem']['account_quota_verified']);
+        $this->assertFalse($result['operations']['restore_verified']);
         $this->assertStringContainsString('does not authorize launch', $result['configuration']['manual_acceptance']);
         $this->assertStringNotContainsString(config('network.prelaunch_password_hash'), json_encode($result, JSON_THROW_ON_ERROR));
         $this->artisan('network:launch-assessment')->assertSuccessful();
@@ -32,6 +65,6 @@ class LaunchAssessmentTest extends TestCase
         $this->assertFalse($checks['Public registration switch off']);
         $this->assertFalse($checks['Debug disabled']);
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
-            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required');
+            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required')->assertSee('Operational observations');
     }
 }
