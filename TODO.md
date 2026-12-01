@@ -173,6 +173,10 @@ Exact d0a2cdbb verified live: backend 46562725810 (311 tests / 8,164 each), Chro
 
 Master status: A–N 82 items (26 checked / 56 open); O 14 open in separate roadmap; combined 96 (26 checked / 70 open). Counts requirements, not historical implementation passes or estimated effort. ec150cf5 backend 46568286584 failed at formatting before remaining checks; fixed import as suggested. Independent business rehearsal 46568286591 found zero geographic schema matches among three CSVs; added known-label diagnostics and delimiter fixtures, no coverage claims. Last exact live d0a2cdbb. Fresh CI and deploy pending. Owner-last sequence in docs/OWNER_LAUNCH_CHECKLIST.md. No completion boxes changed; optional source work/public real estate/commercial/newcomer launch remain separate. No production schema/data/flags or access changes.
 
+## Independent closeout — 2026-11-30
+
+d779bbb2 independently live verified (312 / 8,176 per DB), backend/browser/deploy green. ODBus review isolated real business CSV with CSDUID/CSDNAME; census province prefix mapping and unclassified count added, source rehearsal pending. Targeted profile and filtered discovery HTTP noindex and profile HTML noindex; no access or index switch changes. No new requirement checkbox closed. Exact new CI/live pending.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

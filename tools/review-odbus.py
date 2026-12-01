@@ -55,7 +55,10 @@ def inspect(path):
                     except csv.Error:
                         continue
                     shapes.append((len(fields), sorted(set(fields) & known_schema)))
-                    if set(fields) & province_aliases and set(fields) & city_aliases and set(fields) & name_aliases:
+                    field_set = set(fields)
+                    direct = field_set & province_aliases and field_set & city_aliases
+                    census = {"csduid", "csdname"} <= field_set
+                    if (direct or census) and field_set & name_aliases:
                         matches.append(delimiter)
                 diagnostics.append((member.file_size, shapes))
             except UnicodeError:
@@ -79,18 +82,34 @@ def inspect(path):
                 if len(matches) != 1:
                     raise ReviewError("Expected unique " + label + " column; matches: " + str(len(matches)))
                 return matches[0]
-            province = index(province_aliases, "province")
-            municipality = index(city_aliases, "municipality")
-            counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0}
+            # The publisher's census subdivision identifier contains the
+            # two-digit province code. Use its corresponding CSD name rather
+            # than the free-text city when both census fields are available.
+            census = "csduid" in header and "csdname" in header
+            province = index({"csduid"} if census else province_aliases, "province")
+            municipality = index({"csdname"} if census else city_aliases, "municipality")
+            counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0, "missing_geography": 0}
             recognized_provinces = {"ab", "alberta", "bc", "britishcolumbia", "mb", "manitoba", "nb", "newbrunswick", "nl", "newfoundlandandlabrador", "ns", "novascotia", "nt", "northwestterritories", "nu", "nunavut", "on", "ontario", "pe", "princeedwardisland", "qc", "quebec", "sk", "saskatchewan", "yt", "yukon"}
+            province_codes = {"10", "11", "12", "13", "24", "35", "46", "47", "48", "59", "60", "61", "62"}
             known = 0
             for row in reader:
                 counts["total"] += 1
                 if counts["total"] > MAX_ROWS or len(row) != len(header):
                     raise ReviewError("Invalid row shape or row limit exceeded")
-                province_value = normalized(row[province])
-                known += province_value in recognized_provinces
-                if province_value not in {"mb", "manitoba"}:
+                if census:
+                    code = row[province].strip()
+                    if code in {"", "NA", "N/A", "NULL"}:
+                        counts["missing_geography"] += 1
+                        continue
+                    if not re.fullmatch(r"[0-9]{7}", code) or code[:2] not in province_codes:
+                        raise ReviewError("Unrecognized census subdivision identifier format")
+                    known += 1
+                    is_manitoba = code[:2] == "46"
+                else:
+                    province_value = normalized(row[province])
+                    known += province_value in recognized_provinces
+                    is_manitoba = province_value in {"mb", "manitoba"}
+                if not is_manitoba:
                     continue
                 counts["manitoba"] += 1
                 city = normalized(row[municipality])
@@ -98,10 +117,10 @@ def inspect(path):
                     counts["brandon_exact_municipality"] += 1
                 if not city:
                     counts["manitoba_missing_municipality"] += 1
-            if not counts["total"] or known != counts["total"]:
+            if not known or known + counts["missing_geography"] != counts["total"]:
                 raise ReviewError("Unrecognized/missing province values: " + str(counts["total"] - known) + "; total rows: " + str(counts["total"]))
-            # Zero Manitoba records is a meaningful result only when every
-            # province value is recognized; never silently guess numeric codes.
+            # Census-mode totals cover geographically identified records only.
+            # Missing geography is reported separately and never inferred.
     return counts
 
 if __name__ == "__main__":
@@ -112,7 +131,7 @@ if __name__ == "__main__":
             print("Archive SHA-256:", hashlib.file_digest(stream, "sha256").hexdigest())
         for label, count in counts.items():
             print(f"{label}: {count}")
-        print("Historical source counts only; no branch verification or import approval.")
+        print("Historical source counts only; missing geography is unclassified, not proof of absence. No branch verification or import approval.")
     except ReviewError as exc:
         sys.exit("ODBus review required: " + str(exc) + ". No raw records emitted.")
     except (OSError, ValueError, UnicodeError, csv.Error, zipfile.BadZipFile, RuntimeError, IndexError):

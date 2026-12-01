@@ -24,12 +24,26 @@ class SeoSettingsTest extends TestCase
                 ->assertSee('<meta name="twitter:card" content="summary">', false);
             foreach (['/marketplace?group=vehicles', '/marketplace?view=all&page=2', '/businesses?category=services', '/jobs?type=full-time', '/events?location='] as $path) {
                 $this->get($host.$path)->assertOk()
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                     ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
             }
         }
         $this->get('https://brandonmb.ca/events?location%5B%5D=invalid')->assertOk()
             ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
             ->assertDontSee('<link rel="canonical" href="https://brandonmb.ca/events">', false);
+    }
+
+    public function test_member_profiles_remain_browsable_but_not_indexable(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $member = User::factory()->create();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/users/'.$member->id)->assertOk()->assertSee($member->name)
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+            $this->get($host.'/marketplace')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+            $this->get($host.'/sitemap.xml')->assertOk()->assertDontSee('/users/');
+        }
     }
 
     public function test_policy_review_pages_and_staging_are_not_indexable_and_public_help_has_host_metadata(): void

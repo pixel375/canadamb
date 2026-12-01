@@ -28,13 +28,25 @@ jobs:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
                   z.writestr("sources.csv", "Provider,URL\nFixture,https://example.test\n")
                   z.writestr("classification.csv", "Code,Description\n1,Fixture\n")
-              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0}
+              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 0}
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")
               assert inspect(p)["manitoba"] == 0
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name / Nom;Province / Province;Municipality Name / Nom de la municipalité\nFixture A;MB;Brandon\n")
               assert inspect(p)["brandon_exact_municipality"] == 1
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Other,4607062,Brandon\nFixture B,Brandon,3520005,Toronto\nFixture C,Unknown,,\n")
+                  z.writestr("sources.csv", "City,Province_Territory\nFixture,MB\n")
+              assert inspect(p) == {"total": 3, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1}
+              with zipfile.ZipFile(p, "w") as z:
+                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,46,Brandon\n")
+              try:
+                  inspect(p)
+              except ValueError:
+                  pass
+              else:
+                  raise SystemExit("Malformed census identifier accepted")
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,46,Brandon\n")
               try:

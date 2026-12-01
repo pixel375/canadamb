@@ -17,7 +17,7 @@
     @endphp
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    @if($preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
+    @if($preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
         <meta name="robots" content="noindex, nofollow">
     @endif
     @if(!$preview && $seoCanonical)
