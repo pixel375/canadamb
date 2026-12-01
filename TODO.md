@@ -205,6 +205,12 @@ d8274774 backend 46741755569 passed (316 / 8,295 each DB), browser 46741755650 p
 
 97237096 exact backend 46747856142 (317 / 8,391 each engine), browser 46747856294 (business media approval/withdrawal passed), deploy 46748793701 and independent 143006463500/PWA 143006463655/retention 143006580419 green. Both 403 gates, 22,292 entries, two releases/backups, no queue failures/backlog, scheduler log age 7s, no staged blockers. F04/M03/M04 code verified; remaining acceptance unchanged. H01 Manitoba-first source register expanded with provincial sector directories and Brandon lookup, catalogue direct access blocked; no actual export/rights approval/import. Documentation only.
 
+## Remaining-work reconciliation — 2026-12-01
+
+Exact a4be5caf independently verified live 2026-12-01 21:56:47 UTC: backend 46753115187 (317 / 8,391 per DB suite), Chromium 46753115188, deployment 46754164468, audit 143025897440, PWA 143025897343, retention 143026041804 (22,293 entries, two retained, both HTTP 403). Scheduler log 42 seconds old; not an execution canary.
+
+O independent research: dated medical-exam timing, panel physician and Russia passport-submission notes with separate expiry and both-host tests; no approvals. H01 direct provincial ArcGIS apps identified but underlying export/layer rights unavailable; require source-provider/owner evidence, no import. Separate continuing independent research and actual QA fixes from date-sensitive launch content, policy-dependent erasure/delivery/property/commercial designs, and owner-last activation/physical acceptance. No checkboxes closed by inference. New CI/live/source monitor pending.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

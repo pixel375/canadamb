@@ -307,6 +307,32 @@ class MoveToManitobaTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
     }
 
+    public function test_new_medical_and_passport_notes_expire_independently(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-12-01 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            $this->get($base.'/prepare')->assertOk()
+                ->assertSee('When to arrange a medical examination')->assertSee('Use an authorized panel physician')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($base.'/countries/russia')->assertOk()
+                ->assertSee('Passport submission restrictions')->assertSee('Police document research');
+        }
+        $this->travelTo('2026-12-07 18:00:00 UTC');
+        $this->get('https://canadamb.ca/move-to-manitoba/countries/russia')->assertOk()
+            ->assertSee('Passport submission restrictions')->assertDontSee('original paper criminal-record certificate');
+        $this->travelTo('2026-12-08 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            $this->get($base.'/prepare')->assertOk()->assertDontSee('When to arrange a medical examination')
+                ->assertSee('Stored research note withheld');
+            $this->get($base.'/countries/russia')->assertOk()->assertDontSee('Passport submission restrictions')
+                ->assertSee('Stored research note withheld');
+        }
+    }
+
     public function test_repository_editorial_review_is_version_bound_and_withdrawal_removes_all_preview_links(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
