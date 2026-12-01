@@ -14,6 +14,7 @@ use App\Support\OwnerNotifications;
 use App\Support\PropertyMediaInventory;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
+use App\Support\SearchAlertPreview;
 use App\Support\StagedActivationPlan;
 use App\Support\StagedFeatures;
 use App\Support\VapidPush;
@@ -123,6 +124,16 @@ Artisan::command('network:launch-assessment', function (LaunchAssessment $assess
 Artisan::command('network:queue-inventory', function (QueueInventory $inventory) {
     $this->line(json_encode($inventory->inspect(), JSON_THROW_ON_ERROR));
 })->purpose('Read-only aggregate queue backlog observations without payloads');
+
+Artisan::command('notifications:search-alert-preview {--limit=25}', function (SearchAlertPreview $preview) {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 50]]);
+    if ($limit === false) {
+        $this->error('Choose a limit between 1 and 50.');
+
+        return 1;
+    }
+    $this->line(json_encode($preview->inspect($limit), JSON_THROW_ON_ERROR));
+})->purpose('Read-only bounded saved-search alert eligibility preview; no delivery or cursor changes');
 
 Artisan::command('notifications:push-activity', function (PushDelivery $delivery, VapidPush $transport) {
     $this->line(json_encode($delivery->run($transport), JSON_THROW_ON_ERROR));

@@ -148,7 +148,7 @@ class CommunityEventController extends Controller
         $events = EventSeriesIdentity::approvedOccurrences($item);
         abort_unless($events->count() > 1, 404);
 
-        return response(CalendarExport::events($events), 200, [
+        return response(CalendarExport::events($events, $this->calendarReminder($request)), 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="canadamb-series-'.$item->id.'.ics"',
             'Cache-Control' => 'private, no-store',
@@ -162,12 +162,20 @@ class CommunityEventController extends Controller
         abort_unless($this->community->enabled($site, 'events'), 404);
         $item = $this->community->events($site->location_id)->where('status', 'approved')->findOrFail($event);
 
-        return response(CalendarExport::event($item), 200, [
+        return response(CalendarExport::event($item, $this->calendarReminder($request)), 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="canadamb-event-'.$item->id.'.ics"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function calendarReminder(Request $request): ?int
+    {
+        $value = $request->query->all()['reminder'] ?? null;
+        abort_unless($value === null || in_array($value, ['60', '1440'], true), 422);
+
+        return $value === null ? null : (int) $value;
     }
 
     public function create(Request $request)

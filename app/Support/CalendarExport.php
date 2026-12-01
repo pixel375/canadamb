@@ -7,23 +7,23 @@ use Carbon\CarbonImmutable;
 
 final class CalendarExport
 {
-    public static function event(CommunityEvent $event): string
+    public static function event(CommunityEvent $event, ?int $reminder = null): string
     {
-        return self::events([$event]);
+        return self::events([$event], $reminder);
     }
 
-    public static function events(iterable $events): string
+    public static function events(iterable $events, ?int $reminder = null): string
     {
         $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CanadaMB//Community Events//EN', 'CALSCALE:GREGORIAN'];
         foreach ($events as $event) {
-            $lines = array_merge($lines, self::eventLines($event));
+            $lines = array_merge($lines, self::eventLines($event, $reminder));
         }
         $lines[] = 'END:VCALENDAR';
 
         return implode("\r\n", array_map(self::fold(...), $lines))."\r\n";
     }
 
-    private static function eventLines(CommunityEvent $event): array
+    private static function eventLines(CommunityEvent $event, ?int $reminder): array
     {
         $lines = [
             'BEGIN:VEVENT', 'UID:event-'.$event->id.'@canadamb.ca',
@@ -42,8 +42,16 @@ final class CalendarExport
             'SUMMARY:'.self::escape($event->title),
             'DESCRIPTION:'.self::escape($event->body),
             'LOCATION:'.self::escape($event->venue.', '.$event->location->name.', Manitoba'),
-            'STATUS:CONFIRMED', 'END:VEVENT',
+            'STATUS:CONFIRMED',
         ]);
+        // Only explicitly chosen alarms for timed events whose trigger is
+        // still in the future. Date-only events have no assumed start time.
+        if (in_array($reminder, [60, 1440], true) && ! $event->isDateOnly()
+            && $event->localStart()->utc()->subMinutes($reminder)->isFuture()) {
+            $lines = array_merge($lines, ['BEGIN:VALARM', 'ACTION:DISPLAY',
+                'TRIGGER:-PT'.$reminder.'M', 'DESCRIPTION:Community event reminder', 'END:VALARM']);
+        }
+        $lines[] = 'END:VEVENT';
 
         return $lines;
     }

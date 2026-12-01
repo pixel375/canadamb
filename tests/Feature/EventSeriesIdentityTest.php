@@ -53,7 +53,14 @@ class EventSeriesIdentityTest extends TestCase
         $thread = EventDiscussions::linkedThread($event);
         $this->actingAs($admin)->post('https://canadamb.ca/admin/community/events/'.$event->id, ['action' => 'approve', 'version' => $event->fresh()->contentVersion()])->assertRedirect();
         $this->post('https://canadamb.ca/admin/community/threads/'.$thread->id, ['action' => 'approve', 'version' => $thread->contentVersion()])->assertRedirect();
-        $this->get($base.'/events/'.$event->id.'/calendar')->assertOk()->assertDontSee($key);
+        $calendar = '/events/'.$event->id.'/calendar';
+        $this->get($base.$calendar)->assertOk()->assertDontSee($key)->assertDontSee('BEGIN:VALARM');
+        foreach ([$base, 'https://canadamb.ca'] as $host) {
+            $this->get($host.$calendar.'?reminder=60')->assertOk()->assertSee('TRIGGER:-PT60M')->assertDontSee($key);
+            $this->get($host.$calendar.'?reminder=1440')->assertOk()->assertSee('TRIGGER:-PT1440M');
+        }
+        $this->get($base.$calendar.'?reminder%5B%5D=60')->assertStatus(422);
+        $this->get($base.$calendar.'?reminder=5')->assertStatus(422);
         $seriesFile = '/events/'.$event->id.'/series-calendar';
         $this->get($base.$seriesFile)->assertNotFound();
         $this->post('https://canadamb.ca/admin/community/events/'.$events[1]->id, ['action' => 'approve', 'version' => $events[1]->fresh()->contentVersion()])->assertRedirect();
@@ -61,6 +68,8 @@ class EventSeriesIdentityTest extends TestCase
             $this->get($host.'/events/'.$event->id)->assertOk()->assertSee('Download upcoming published series');
             $this->get($host.$seriesFile)->assertOk()->assertSee('UID:event-'.$event->id.'@canadamb.ca')
                 ->assertSee('UID:event-'.$events[1]->id.'@canadamb.ca')->assertDontSee('UID:event-'.$events[2]->id.'@canadamb.ca')->assertDontSee($key);
+            $file = $this->get($host.$seriesFile.'?reminder=60')->assertOk()->assertDontSee($key);
+            $this->assertSame(2, substr_count($file->getContent(), 'BEGIN:VALARM'));
         }
         $this->actingAs($member)->post($base.'/events', array_replace($input, ['title' => 'Unrelated event', 'repeat' => 'none']))->assertRedirect()->assertSessionHasNoErrors();
         $data = ['events' => $events->modelKeys(), 'versions' => $events->mapWithKeys(fn ($item) => [$item->id => $item->fresh()->contentVersion()])->all(),

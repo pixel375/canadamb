@@ -54,6 +54,7 @@ class EventDateOnlyTest extends TestCase
         foreach ([$base, 'https://canadamb.ca'] as $host) {
             $this->get($host.$path)->assertOk()->assertSee('Time not specified')->assertDontSee('12:00 am');
             $this->get($host.$path.'/calendar')->assertOk()->assertSee('DTSTART;VALUE=DATE:20260308')->assertSee('DTEND;VALUE=DATE:20260309')->assertDontSee('DTSTART:');
+            $this->get($host.$path.'/calendar?reminder=60')->assertOk()->assertDontSee('BEGIN:VALARM');
         }
         $this->get($base.'/events?day=2026-03-08')->assertOk()->assertSee($event->title);
         $this->get($base.'/events?day=2026-03-09')->assertOk()->assertDontSee($event->title);
