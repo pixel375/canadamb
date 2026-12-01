@@ -52,3 +52,7 @@ The super-admin readiness page includes an explicit CSRF-protected POST retentio
 Section J QC: suspending or banning a delegated moderator revokes the assignment even if local moderation is disabled; restoring account access never restores moderation authority. A new independently confirmed assignment is required. Warning and assignment form versions include the account session revision. Local community review returns only to a fixed, validated queue context and does not display private cancellation notes to delegated moderators.
 
 Privacy impact inspection now requires an explicit CSRF-protected POST on an open request and rechecks the verified, unrestricted super-admin and request under lock. Legacy GET query parameters no longer inspect or audit. Aggregate-only orphan private-report observations are available on the retention inventory; no destructive action.
+
+### Pass 5: erasure planning and operator relationships
+
+Read-only impact counts now include OAuth authorization/device codes, refresh tokens linked through member access tokens, business access/dispute/change reviewers, moderator/restriction update actors and news editor/revision relationships. The allowlisted report is intentionally not exhaustive; unknown schema relationships, orphan refresh tokens, external records and backups require independent review. Never infer deletion eligibility or completion from zero counts. Do not transfer production dumps to a CI runner without separate explicit approval. See OWNER_LAUNCH_CHECKLIST.md for approval and recovery sequence.

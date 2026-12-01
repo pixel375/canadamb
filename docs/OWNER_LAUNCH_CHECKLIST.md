@@ -1,0 +1,44 @@
+# CanadaMB owner-last launch checklist
+
+Private candidate only. No approval implied. Complete in order and record exact SHA, date, accountable reviewer, decision and evidence reference; never record secrets, private documents or raw applicant data here. A skipped optional feature must stay off.
+
+## 0. Independent candidate freeze
+- [ ] Exact main SHA: both DB suites, browser suite, dependency audit, populated staged migration and disposable restoration green.
+- [ ] Guarded deployment and separate exact-SHA database/access/PWA/retention audits green on both hosts. Two verified releases and two backup sets; last working release identified.
+- [ ] Read-only staged plan, launch assessment, queue and bounded media inventory reviewed; no unresolved drift, unexplained errors or missing references. Truncated scans require further review.
+- [ ] Unresolved independent source rehearsal and source-monitor report documented. Historical source data is not launch content.
+
+## 1. Owner policy and scope
+- [ ] Confirm legal operator, monitored privacy/support contact, policy versions and response ownership. Review terms, moderation/appeal, prohibited content, business ownership/claims, copyright and retention.
+- [ ] Approve free core scope and individual staged features. Real estate public advertising, commercial/checkout and newcomer public release separately gated; no requirement to enable them for free launch.
+- [ ] Decide account erasure dispositions and lawful holds. Verify identity independently; resolve ownership, disputes, public author attribution, shared messages and attachments, evidence and backup retention. Do not delete via raw cascade.
+- [ ] Approve an explicit erasure execution design only after populated isolated tests: retry/idempotence, rollback/failure, held records, ownership transfer and restore suppression. No production execution exists today.
+
+## 2. Providers and infrastructure
+- [ ] Confirm DNS/TLS and shared-root SSO for CanadaMB and BrandonMB; test actual verified email and password recovery with controlled accounts.
+- [ ] Configure approved SMTP and monitored support; verify SPF/DKIM/DMARC and mail delivery. No secrets in repository/logs.
+- [ ] Optional weather/VAPID/push/news feeds: configure only approved credentials, reuse rights and consent; prove controlled delivery, disable otherwise.
+- [ ] Check hPanel 200 GB disk / 600,000 inode / 3 GB RAM / 2 CPU limits against actual account dashboard, including shared storage, DB, mail, backups and temporary builds. Host filesystem df is not account quota. Check PHP processes/connections, 5xx and scheduler/queue logs; record actual baseline and owner-approved headroom/stop criteria.
+- [ ] Controlled scheduler canary, no real outbound sends. Bounded load test only with explicit target/window/request limit and stop thresholds, preferably isolated; no uncontrolled production stress.
+
+## 3. Restore and schema decision
+- [ ] Verify private checksums, permissions and recoverability of both retained backup sets, plus storage and OAuth keys. Test recovery in approved isolated environment using least necessary data; no overwrite of live.
+- [ ] Explicit authorization before any production data leaves hosting. Historical hosted-runner restore workflow copies actual SQL and pins an older backup script; do not invoke as routine diagnostic. Prefer approved isolated in-host or private restore; confirm deletion of temporary copies and retention after rehearsal.
+- [ ] Record exact staged manifest and selected migration files (29 core, 2 separate commercial). Review dependencies and approve exact subset; no wildcard production migrations, no migrate:fresh, no destructive down.
+- [ ] Approved maintenance window: pause writes/cron, capture fresh verified backup, run reviewed schema-only procedure, validate independent schema/DB/backup/access checks before resuming. On partial MariaDB DDL failure hold maintenance and investigate; do not blindly rerun or roll down.
+- [ ] Separate feature flag decisions after schema checks. Inquiry/direct messaging requires conversation extension; alert searches require saved searches; push activity requires registry; announcements require consent; property saves require publication snapshots. Consult current staged plan for exact dependencies.
+
+## 4. Owner/device acceptance
+- [ ] Desktop/mobile both domains: nav/location preference, SSO/signout, verification/recovery, profiles/settings, listings/photos/sold, messages/reports/block, discussions/events, business/jobs and news.
+- [ ] Android real installed PWA and iOS home screen; keyboard/screen reader, narrow layout, notification consent/revocation, offline safe behavior. Check selected staged flows and feature-off behavior.
+- [ ] Review genuine launch content, current rights and exact Manitoba geography. Import only approved source rows via pending preview; no synthetic public content.
+- [ ] Confirm newcomer editorial notes, independent review and expiry/baseline, or keep private. Remove only explicitly reviewed test IDs; no automated purge.
+- [ ] Final exact candidate record and rollback plan. Record outstanding items and stop if any selected feature's mandatory gate fails.
+
+## 5. Separately approved public opening
+- [ ] Approve public access change; keep public signup/indexing off until their own approval. Current ordinary private deployment must continue refusing public flags; use separately reviewed opening procedure.
+- [ ] Verify both hosts externally, TLS, access, legal/support links and private routes. Then approve registration if ready, verify real mail/abuse controls.
+- [ ] Approve indexing separately after content/canonical/robots/sitemap checks; optional Search Console and analytics with consent. Never index private/admin/account records.
+- [ ] Monitor immediately for errors, resource saturation, queues and privacy/authorization incidents; pause opening or selected feature on severe issue and preserve evidence. Non-destructive rollback only when compatible.
+
+No items are prechecked: this is the execution/acceptance handoff, not authorization or proof of launch. Independent evidence remains in launch-review-a-o.md, STAGED_FEATURES.md, PRIVACY_RETENTION.md and LAUNCH_OPERATIONS.md.

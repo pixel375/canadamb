@@ -165,6 +165,10 @@ Pass 2 9981e1f6 browser green, backend 46559193827 failed one NewsTest expected-
 
 Exact 5ffe6666 live verified, 311 tests / 7,982 each engine; backend/browser/deploy green. ODBus aggregate review failed after download; sanitized diagnostics and fail-closed province recognition improved, rerun pending. Pass 4 expanded country police-document notes from 7 to 19 and added five pathway-specific notes, review due December 7. Both-host and expiry regressions added. O remains private draft; no approval, translated text or production data. New CI/live pending; next technical readiness.
 
+## Technical readiness follow-up — 2026-11-30
+
+Exact d0a2cdbb verified live: backend 46562725810 (311 tests / 8,164 each), Chromium 46562725752, deploy 46563409870 and independent 142356715099, retention 142356854432 green. ODBus three-CSV diagnosis addressed with unique header schema selection; rerun pending. Pass 5 privacy impact OAuth/operator coverage and consolidated owner launch checklist; no destructive fulfillment or real backup transfer. New exact CI/live pending. Remaining owner-dependent, editorial and optional feature work explicitly open.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.

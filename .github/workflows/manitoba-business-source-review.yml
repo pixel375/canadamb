@@ -26,6 +26,8 @@ jobs:
               p = Path(tmp) / "fixture.zip"
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
+                  z.writestr("sources.csv", "Provider,URL\nFixture,https://example.test\n")
+                  z.writestr("classification.csv", "Code,Description\n1,Fixture\n")
               assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0}
               with zipfile.ZipFile(p, "w") as z:
                   z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")

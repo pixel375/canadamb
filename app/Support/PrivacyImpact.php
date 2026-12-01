@@ -52,6 +52,15 @@ final class PrivacyImpact
         'Business inquiry preferences' => ['business_inquiry_settings', 'owner_id'],
         'Sessions' => ['sessions', 'user_id'],
         'OAuth access tokens' => ['oauth_access_tokens', 'user_id'],
+        'OAuth authorization codes' => ['oauth_auth_codes', 'user_id'],
+        'OAuth device authorization codes' => ['oauth_device_codes', 'user_id'],
+        'Business access requests reviewed' => ['business_access_requests', 'reviewer_id'],
+        'Business disputes reviewed' => ['business_disputes', 'reviewer_id'],
+        'Business changes reviewed' => ['business_change_requests', 'reviewer_id'],
+        'Account restrictions updated as operator' => ['account_restrictions', 'updated_by'],
+        'Local moderator assignments updated as operator' => ['local_moderators', 'updated_by'],
+        'News articles edited' => ['news_articles', 'editor_id'],
+        'News revisions edited' => ['news_revisions', 'editor_id'],
         'Audit events as actor' => ['audit_logs', 'actor_id'],
     ];
 
@@ -62,6 +71,9 @@ final class PrivacyImpact
             $counts[$label] = Schema::hasTable($table) && Schema::hasColumn($table, $column)
                 ? DB::table($table)->where($column, $member)->count() : null;
         }
+        $counts['OAuth refresh tokens linked to member access tokens'] = Schema::hasTable('oauth_refresh_tokens') && Schema::hasTable('oauth_access_tokens')
+            ? DB::table('oauth_refresh_tokens')->join('oauth_access_tokens', 'oauth_access_tokens.id', '=', 'oauth_refresh_tokens.access_token_id')
+                ->where('oauth_access_tokens.user_id', $member)->count() : null;
         $counts['Business ownership memberships'] = DB::table('business_memberships')->where('user_id', $member)->where('role', 'owner')->count();
         $counts['Shared conversations'] = DB::table('conversations')->where(fn ($query) => $query->where('buyer_id', $member)->orWhere('seller_id', $member))->count();
         $counts['Business access requests'] = Schema::hasTable('business_access_requests')

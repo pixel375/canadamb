@@ -26,6 +26,24 @@ class AccountPrivacyTest extends TestCase
         });
     }
 
+    public function test_impact_counts_member_oauth_relationships_without_exposing_credentials(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        foreach ([$member, $other] as $user) {
+            $id = str_pad((string) $user->id, 80, 'a');
+            DB::table('oauth_access_tokens')->insert(['id' => $id, 'user_id' => $user->id, 'client_id' => '00000000-0000-0000-0000-000000000001', 'revoked' => false]);
+            DB::table('oauth_refresh_tokens')->insert(['id' => $id, 'access_token_id' => $id, 'revoked' => false]);
+            DB::table('oauth_auth_codes')->insert(['id' => $id, 'user_id' => $user->id, 'client_id' => '00000000-0000-0000-0000-000000000001', 'revoked' => false]);
+        }
+        $counts = \App\Support\PrivacyImpact::counts($member->id);
+        $this->assertSame(1, $counts['OAuth access tokens']);
+        $this->assertSame(1, $counts['OAuth refresh tokens linked to member access tokens']);
+        $this->assertSame(1, $counts['OAuth authorization codes']);
+        $this->assertStringNotContainsString(str_pad((string) $member->id, 80, 'a'), json_encode($counts));
+        $this->assertDatabaseCount('oauth_refresh_tokens', 2);
+    }
+
     public function test_data_review_response_requires_explicit_confirmation_and_never_closes_deletion(): void
     {
         config(['network.privacy_requests' => true]);
@@ -83,7 +101,8 @@ class AccountPrivacyTest extends TestCase
         $this->get($queue.'?inspect='.$id)->assertOk()->assertDontSee('Record impact · request');
         $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-impact-inspected']);
         $this->get($queue.'/'.$id.'/inspect')->assertStatus(405);
-        $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertDontSee($member->email);
+        $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertSee('OAuth authorization codes')->assertSee('OAuth refresh tokens linked to member access tokens')
+            ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertDontSee($member->email);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-impact-inspected', 'actor_id' => $admin->id]);
         $note = 'Check shared records before arranging a response.';
         $version = PrivacyRequests::reviewVersion(DB::table('account_privacy_requests')->where('id', $id)->first());

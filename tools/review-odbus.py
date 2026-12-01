@@ -24,11 +24,26 @@ def inspect(path):
         raise ReviewError("Archive exceeds review limit")
     with zipfile.ZipFile(path) as archive:
         members = [m for m in archive.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv") and "metadata" not in m.filename.lower() and "dictionary" not in m.filename.lower()]
-        if len(members) != 1:
-            raise ReviewError("Expected exactly one data CSV; candidate count: " + str(len(members)))
-        if members[0].file_size > MAX_CSV:
-            raise ReviewError("Uncompressed CSV exceeds review limit")
-        with archive.open(members[0]) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
+        if not members or len(members) > 12 or sum(m.file_size for m in members) > MAX_CSV:
+            raise ReviewError("CSV archive member count or total uncompressed size outside review limits")
+        province_aliases = {"province", "provinceterritory", "pr", "prov", "provincename", "provincecode", "provinceterritoryname"}
+        city_aliases = {"municipality", "municipalityname", "city", "cityname"}
+        name_aliases = {"name", "businessname", "businesslegalname", "businessoperatingname"}
+        candidates = []
+        for member in members:
+            try:
+                with archive.open(member) as stream:
+                    raw = stream.readline(65537)
+                if len(raw) > 65536:
+                    raise ReviewError("CSV header exceeds review limit")
+                fields = {normalized(x) for x in next(csv.reader([raw.decode("utf-8-sig")], strict=True), [])}
+            except (UnicodeError, csv.Error):
+                raise ReviewError("CSV header encoding or syntax requires review") from None
+            if fields & province_aliases and fields & city_aliases and fields & name_aliases:
+                candidates.append(member)
+        if len(candidates) != 1:
+            raise ReviewError("Geographic business schema candidate count: " + str(len(candidates)) + " of " + str(len(members)) + "; do not combine overlapping files")
+        with archive.open(candidates[0]) as stream, io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
             reader = csv.reader(text, strict=True)
             header = [normalized(x) for x in next(reader, [])]
             if len(header) != len(set(header)):
@@ -38,8 +53,8 @@ def inspect(path):
                 if len(matches) != 1:
                     raise ReviewError("Expected unique " + label + " column; matches: " + str(len(matches)))
                 return matches[0]
-            province = index({"province", "provinceterritory", "pr", "prov", "provincename", "provincecode", "provinceterritoryname"}, "province")
-            municipality = index({"municipality", "municipalityname", "city", "cityname"}, "municipality")
+            province = index(province_aliases, "province")
+            municipality = index(city_aliases, "municipality")
             counts = {"total": 0, "manitoba": 0, "brandon_exact_municipality": 0, "manitoba_missing_municipality": 0}
             recognized_provinces = {"ab", "alberta", "bc", "britishcolumbia", "mb", "manitoba", "nb", "newbrunswick", "nl", "newfoundlandandlabrador", "ns", "novascotia", "nt", "northwestterritories", "nu", "nunavut", "on", "ontario", "pe", "princeedwardisland", "qc", "quebec", "sk", "saskatchewan", "yt", "yukon"}
             known = 0
