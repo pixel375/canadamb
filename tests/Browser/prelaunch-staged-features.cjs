@@ -129,8 +129,21 @@ const password = 'New-browser-qa-42';
         const reviewCard = admin.locator('article').filter({ has: admin.getByRole('heading', { name: 'Browser QA Team · Gallery' }) });
         await reviewCard.locator('textarea[name="note"]').fill('Disposable browser QA image rights and content reviewed.');
         await reviewCard.locator('input[name="confirm"]').check();
-        await reviewCard.getByRole('button', { name: 'Approve', exact: true }).click();
-        await admin.getByText('Media decision recorded.').waitFor();
+        const approvalPath = '/admin/business-media/' + mediaId;
+        const [approval] = await Promise.all([
+            admin.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === approvalPath),
+            reviewCard.getByRole('button', { name: 'Approve', exact: true }).click(),
+        ]);
+        check([302, 303].includes(approval.status()), 'Media approval HTTP ' + approval.status());
+        await admin.waitForLoadState('load');
+        await admin.getByText('Media decision recorded.', { exact: true }).waitFor({ timeout: 10000 }).catch(async () => {
+            // On disposable fixtures, distinguish a redirect to validation from
+            // a missing flash message. Do not treat either as successful approval.
+            const errors = await admin.locator('[role="alert"]').count();
+            throw new Error('Media approval redirect without success receipt; alert count: ' + errors + '; path: ' + new URL(admin.url()).pathname);
+        });
+        await visit(admin, '/admin/business-media?status=approved');
+        await admin.locator('article').filter({ has: admin.getByRole('heading', { name: 'Browser QA Team · Gallery' }) }).waitFor();
         await visit(page, '/businesses/browser-qa-team');
         const photoGallery = page.locator('[data-listing-gallery][data-gallery-ready="true"]');
         await photoGallery.waitFor();

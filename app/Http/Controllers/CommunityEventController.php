@@ -117,6 +117,7 @@ class CommunityEventController extends Controller
 
         return response(CalendarExport::events($events), 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, nofollow',
             'Content-Disposition' => 'attachment; filename="canadamb-events.ics"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
@@ -150,6 +151,7 @@ class CommunityEventController extends Controller
 
         return response(CalendarExport::events($events, $this->calendarReminder($request)), 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, nofollow',
             'Content-Disposition' => 'attachment; filename="canadamb-series-'.$item->id.'.ics"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
@@ -164,6 +166,7 @@ class CommunityEventController extends Controller
 
         return response(CalendarExport::event($item, $this->calendarReminder($request)), 200, [
             'Content-Type' => 'text/calendar; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, nofollow',
             'Content-Disposition' => 'attachment; filename="canadamb-event-'.$item->id.'.ics"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',

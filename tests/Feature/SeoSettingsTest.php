@@ -13,6 +13,32 @@ class SeoSettingsTest extends TestCase
 
     protected $seed = true;
 
+    public function test_sitemap_is_valid_xml_with_unique_same_host_public_urls(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $response = $this->get($host.'/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+            $xml = simplexml_load_string($response->getContent(), options: LIBXML_NONET);
+            $this->assertNotFalse($xml);
+            $this->assertSame('urlset', $xml->getName());
+            $this->assertSame('http://www.sitemaps.org/schemas/sitemap/0.9', $xml->getDocNamespaces()['']);
+            $urls = [];
+            foreach ($xml->url as $entry) {
+                $url = (string) $entry->loc;
+                $this->assertStringStartsWith($host.'/', rtrim($url, '/').'/');
+                $this->assertNull(parse_url($url, PHP_URL_QUERY));
+                $this->assertNull(parse_url($url, PHP_URL_FRAGMENT));
+                $this->assertDoesNotMatchRegularExpression('~/(account|admin|auth|oauth|users|login|register|policies)(/|$)~', $url);
+                $urls[] = $url;
+            }
+            $this->assertNotEmpty($urls);
+            $this->assertSame($urls, array_values(array_unique($urls)));
+            $this->assertLessThanOrEqual(50000, count($urls));
+            $this->assertLessThanOrEqual(50 * 1024 * 1024, strlen($response->getContent()));
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Sitemap: '.$host.'/sitemap.xml');
+        }
+    }
+
     public function test_filtered_discovery_pages_do_not_create_indexable_variants(): void
     {
         config(['network.prelaunch' => false, 'network.staging' => false]);

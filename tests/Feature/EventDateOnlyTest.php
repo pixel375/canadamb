@@ -53,7 +53,7 @@ class EventDateOnlyTest extends TestCase
         $this->actingAs($admin)->post('https://canadamb.ca/admin/community/events/'.$event->id, ['action' => 'approve', 'version' => $event->fresh()->contentVersion()])->assertRedirect();
         foreach ([$base, 'https://canadamb.ca'] as $host) {
             $this->get($host.$path)->assertOk()->assertSee('Time not specified')->assertDontSee('12:00 am');
-            $this->get($host.$path.'/calendar')->assertOk()->assertSee('DTSTART;VALUE=DATE:20260308')->assertSee('DTEND;VALUE=DATE:20260309')->assertDontSee('DTSTART:');
+            $this->get($host.$path.'/calendar')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee('DTSTART;VALUE=DATE:20260308')->assertSee('DTEND;VALUE=DATE:20260309')->assertDontSee('DTSTART:');
             $this->get($host.$path.'/calendar?reminder=60')->assertOk()->assertDontSee('BEGIN:VALARM');
         }
         $this->get($base.'/events?day=2026-03-08')->assertOk()->assertSee($event->title);

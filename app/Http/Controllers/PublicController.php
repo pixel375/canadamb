@@ -207,6 +207,8 @@ class PublicController extends Controller
             }
         }
 
+        $urls = array_values(array_unique($urls));
+
         return response()->view('sitemap', compact('urls'))->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 

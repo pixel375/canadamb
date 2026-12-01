@@ -88,3 +88,7 @@ Exact 2ba008a6 verified live: backend 46599696021 (314 / 8,256 each DB), Chromiu
 ## M03 operations and F04 correction — 2026-12-01
 
 7b8bc620 backend 46727554685 failed Pint parse (MarketplaceSearch::removableFilters contained duplicated source from replacement expansion); browser 46727554732 stopped on loopback Marketplace HTTP 500; guarded deploy skipped. Last exact live 2ba008a6. Repaired malformed helper without altering intended filter behavior; add read-only operational observations to launch assessment and readiness panel (scheduler timestamp, filesystem bytes, explicit queue review signals) with fixture regression. No cron installation/dispatch, actual quota or backup restore claimed. Exact new CI/live pending.
+
+## M04 SEO quality — 2026-12-01
+
+Exact d8274774 backend 46741755569 green (316 / 8,295 each DB); browser 46741755650 passed saved Marketplace flows but timed out at business media approval receipt; auto orchestration 46742906371 explicitly withheld dispatch pending both green. Last verified live 2ba008a6. Browser approval now checks exact POST response, requires redirect and success receipt and separately confirms approved queue state, with bounded diagnostic on missing receipt; no relaxation of actual publication/withdrawal checks. Root cause of browser timeout remains unconfirmed. Added both-host parsed sitemap integrity regression, URL deduplication and HTTP noindex for calendar downloads. New exact CI/live pending. No production schema/flags, public indexing or external services changed.

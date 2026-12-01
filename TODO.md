@@ -197,6 +197,10 @@ f6f062d5 verified live (314 / 8,226 per engine). Historical business source 4658
 
 7b8bc620 withheld: backend 46727554685 parse error and browser 46727554732 loopback Marketplace HTTP 500. Corrected accidental duplicate PHP source; last verified live 2ba008a6. Added read-only scheduler age, filesystem byte observations and queue review indicators to readiness and launch assessment; no execution/restore/quota proof. New regression coverage, exact CI/live pending. M03 and F04 remain open pending acceptance. No production schema, flags, cron changes, data imports or external delivery.
 
+## M04 SEO quality — 2026-12-01
+
+d8274774 backend 46741755569 passed (316 / 8,295 each DB), browser 46741755650 passed Marketplace staged flow but timed out on business photo approval receipt. Guarded deploy withheld; last exact live 2ba008a6. Improved browser diagnostic and persistent approved state check without weakening assertions. Actual cause remains unconfirmed. Added parsed sitemap integrity regression, final dedup and HTTP noindex for calendar exports; new CI/live pending. M04 open for indexing approval, Search Console, legitimate content, segmentation if needed and outreach acceptance. No public opening or activation.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.
