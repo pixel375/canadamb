@@ -145,12 +145,12 @@ class MarketplaceSearchesTest extends TestCase
         $console = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'gaming', 'title' => 'Saved console fixture', 'description' => 'Gaming fixture', 'status' => 'active', 'condition' => 'good', 'price_cents' => 20000,
             'attributes' => ['brand' => 'Sony', 'platform' => 'PlayStation']]);
-        $console->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
-        $this->post($base, ['name' => 'Console filters', 'category' => 'gaming', 'platform' => 'PlayStation'])->assertRedirect()->assertSessionHasNoErrors();
+        $console->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek(), 'negotiable' => true])->save();
+        $this->post($base, ['name' => 'Console filters', 'category' => 'gaming', 'platform' => 'PlayStation', 'negotiable' => 'yes'])->assertRedirect()->assertSessionHasNoErrors();
         $consoleSearch = MarketplaceSearch::where('name', 'Console filters')->sole();
-        $this->get($base)->assertOk()->assertSee('Gaming platform: PlayStation')->assertSee('1 matching listing');
+        $this->get($base)->assertOk()->assertSee('Gaming platform: PlayStation')->assertSee('Negotiable price: Yes')->assertSee('1 matching listing');
         $this->get('https://brandonmb.ca/marketplace?'.http_build_query($consoleSearch->filters))->assertOk()->assertSee($console->title)->assertDontSee('Search detail car');
-        $this->get($base.'/'.$consoleSearch->id.'/edit')->assertOk()->assertSee('name="platform" value="PlayStation"', false);
+        $this->get($base.'/'.$consoleSearch->id.'/edit')->assertOk()->assertSee('name="platform" value="PlayStation"', false)->assertSee('name="negotiable" value="yes" checked', false);
         $network = 'https://canadamb.ca/account/marketplace-searches';
         $this->post($network, ['name' => 'All Manitoba desks', 'q' => 'Oak', 'location' => ''])->assertRedirect()->assertSessionHasNoErrors();
         $this->withCookie('canadamb_community', 'brandon')->get($network)->assertOk()

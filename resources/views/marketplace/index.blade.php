@@ -141,8 +141,9 @@
                 <x-marketplace-detail-filters :filters="$filters"/>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
-                <x-more-filters :filters="$filters" :fields="['condition', 'sort']">
+                <x-more-filters :filters="$filters" :fields="['condition', 'negotiable', 'sort']">
                 <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label class="checkbox"><input type="checkbox" name="negotiable" value="yes" @checked(($filters['negotiable'] ?? null) === 'yes')> Negotiable price only</label>
                 <label>Sort by
                     <select name="sort">
                         @foreach($sortOptions as $key => $label)
@@ -180,6 +181,13 @@
                     </div>
                     <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
                 </div>
+                @if($removableFilters)
+                    <nav class="inline-actions mb-3" aria-label="Remove search filters">
+                        @foreach($removableFilters as $filter)
+                            <a class="button button-outline" href="{{ $marketLink($filter['params']) }}" aria-label="Remove {{ $filter['label'] }}">{{ $filter['label'] }} <span aria-hidden="true">×</span></a>
+                        @endforeach
+                    </nav>
+                @endif
                 @if($items->isEmpty())
                     <div class="market-results-empty">
                         <span class="empty-icon" aria-hidden="true"><x-icon name="search" size="23"/></span>

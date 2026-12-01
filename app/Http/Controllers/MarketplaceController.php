@@ -39,7 +39,7 @@ class MarketplaceController extends Controller
         // links and explicit "View all" show listing results immediately.
         $isDiscovery = ! $request->is('api/*')
             && ! isset($filters['category']) && ! isset($filters['view'])
-            && ! array_intersect_key($filters, array_flip(['q', 'condition', 'min_price', 'max_price', 'sort']));
+            && ! array_intersect_key($filters, array_flip(['q', 'condition', 'negotiable', 'min_price', 'max_price', 'sort']));
         $selectedGroup = $filters['group'] ?? null;
         $query = MarketplaceSearch::matching($site, $filters, $categories->all());
         // The category chooser needs no listing query or count on large datasets.
@@ -55,6 +55,7 @@ class MarketplaceController extends Controller
         return view('marketplace.index', [
             'items' => $items, 'filters' => $filters, 'categories' => $categories,
             'categoryGroups' => $categoryGroups, 'selectedGroup' => $selectedGroup, 'isDiscovery' => $isDiscovery,
+            'removableFilters' => MarketplaceSearch::removableFilters($filters, $categories->all(), $categoryGroups),
             'sortOptions' => MarketplaceSearch::SORT_OPTIONS, 'activeFilterCount' => count(array_diff_key($filters, ['sort' => true, 'view' => true])),
             'locations' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);

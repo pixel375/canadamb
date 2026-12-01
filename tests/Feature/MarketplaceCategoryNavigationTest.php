@@ -143,6 +143,33 @@ class MarketplaceCategoryNavigationTest extends TestCase
         $this->get(self::MAIN.'/marketplace?group=unrecognized')->assertSessionHasErrors('group');
     }
 
+    public function test_negotiable_filter_and_individual_removal_preserve_portal_and_explicit_scope(): void
+    {
+        $seller = User::factory()->create();
+        $car = $this->published($seller, 'Negotiable car fixture', 'cars', 'brandon');
+        $car->forceFill(['negotiable' => true, 'attributes' => ['make' => 'Honda']])->save();
+        $this->published($seller, 'Fixed price car fixture', 'cars', 'brandon');
+        $remote = $this->published($seller, 'Remote negotiable fixture', 'cars', 'elkhorn');
+        $remote->forceFill(['negotiable' => true, 'attributes' => ['make' => 'Honda']])->save();
+        $path = '/marketplace?category=cars&make=Honda&negotiable=yes';
+        $this->get(self::CITY.$path)->assertOk()->assertSee($car->title)
+            ->assertDontSee($remote->title)->assertDontSee('Fixed price car fixture')
+            ->assertSee('aria-label="Remove Negotiable price: Yes"', false)
+            ->assertSee('aria-label="Remove Make / manufacturer: Honda"', false);
+        $response = $this->withCookie('canadamb_community', 'brandon')->get(self::MAIN.$path.'&location=')
+            ->assertOk()->assertSee($car->title)->assertSee($remote->title);
+        $category = collect($response->viewData('removableFilters'))->firstWhere('label', 'Category: Cars & Trucks');
+        $this->assertNotNull($category);
+        $this->assertArrayNotHasKey('category', $category['params']);
+        $this->assertArrayNotHasKey('make', $category['params']);
+        $this->assertSame('yes', $category['params']['negotiable']);
+        $response->assertSee('href="/marketplace?negotiable=yes&amp;view=all&amp;location="', false);
+        $this->get(self::MAIN.'/marketplace?negotiable=yes&view=all&location=')->assertOk()
+            ->assertSee($remote->title)->assertDontSee('Fixed price car fixture');
+        $this->getJson(self::CITY.'/api/v1/marketplace?negotiable=yes')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->get(self::CITY.'/marketplace?negotiable=invalid')->assertSessionHasErrors('negotiable');
+    }
+
     public function test_results_pagination_preserves_explicit_all_manitoba_and_category_group(): void
     {
         $seller = User::factory()->create();

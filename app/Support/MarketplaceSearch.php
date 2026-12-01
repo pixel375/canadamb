@@ -26,6 +26,7 @@ final class MarketplaceSearch
             'group' => ['nullable', 'string', Rule::in(array_keys($categoryGroups))],
             'view' => 'nullable|in:all',
             'condition' => ['nullable', 'string', Rule::in(array_keys(Marketplace::CONDITIONS))],
+            'negotiable' => 'nullable|in:yes',
             'min_price' => $priceRules,
             'max_price' => [...$priceRules, Rule::when($request->filled('min_price'), 'gte:min_price')],
             'sort' => ['nullable', 'string', Rule::in(array_keys(self::SORT_OPTIONS))],
@@ -46,6 +47,57 @@ final class MarketplaceSearch
         return $filters;
     }
 
+    public static function removableFilters(array $filters, array $categories, array $groups): array
+    {
+        $labels = [
+            'q' => 'Keywords', 'category' => 'Category', 'group' => 'Category group',
+            'condition' => 'Condition', 'negotiable' => 'Negotiable price',
+            'min_price' => 'Minimum price', 'max_price' => 'Maximum price', 'sort' => 'Sort',
+        ] + array_map(fn ($field) => $field['label'], MarketplaceDetailFilters::FIELDS);
+        $result = [];
+        foreach (array_intersect_key($filters, $labels) as $key => $value) {
+            $display = match ($key) {
+                'category' => $categories[$value] ?? $value,
+                'group' => $groups[$value]['name'] ?? $value,
+                'condition' => Marketplace::CONDITIONS[$value] ?? $value,
+                'negotiable' => 'Yes',
+                'min_price', 'max_price' => '
+    {
+        $categories ??= ListingCategory::pluck('name', 'slug')->all();
+        $selectedGroup = $filters['group'] ?? null;
+        $query = app(Marketplace::class)->visible($site)
+            ->when($selectedGroup !== null && ! isset($filters['category']),
+                fn ($query) => $query->whereIn('category', MarketplaceCategories::childSlugs($selectedGroup, $categories)))
+            ->when(isset($filters['q']), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
+            ->when($filters['category'] ?? null, fn ($query, $value) => $query->where('category', $value))
+            ->when($filters['condition'] ?? null, fn ($query, $value) => $query->where('condition', $value))
+            ->when(($filters['negotiable'] ?? null) === 'yes', fn ($query) => $query->where('negotiable', true))
+            ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
+            ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)))
+            ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->selectable()->where('slug', $filters['location'])));
+        MarketplaceDetailFilters::apply($query, $filters);
+        if (isset($filters['sort'])) {
+            $query->orderBy('price_cents', $filters['sort'] === 'price_asc' ? 'asc' : 'desc');
+        }
+
+        return $query;
+    }
+}
+.number_format((float) $value, 2),
+                'sort' => self::SORT_OPTIONS[$value] ?? $value,
+                default => $value,
+            };
+            $remaining = array_diff_key($filters, [$key => true]);
+            if ($key === 'category') {
+                // Removing a leaf also removes filters that require that leaf.
+                $remaining = array_diff_key($remaining, MarketplaceDetailFilters::FIELDS);
+            }
+            $result[] = ['label' => $labels[$key].': '.$display, 'params' => $remaining + ['view' => 'all']];
+        }
+
+        return $result;
+    }
+
     public static function matching(Site $site, array $filters, ?array $categories = null): Builder
     {
         $categories ??= ListingCategory::pluck('name', 'slug')->all();
@@ -56,6 +108,7 @@ final class MarketplaceSearch
             ->when(isset($filters['q']), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
             ->when($filters['category'] ?? null, fn ($query, $value) => $query->where('category', $value))
             ->when($filters['condition'] ?? null, fn ($query, $value) => $query->where('condition', $value))
+            ->when(($filters['negotiable'] ?? null) === 'yes', fn ($query) => $query->where('negotiable', true))
             ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
             ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)))
             ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->selectable()->where('slug', $filters['location'])));

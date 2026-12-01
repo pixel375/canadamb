@@ -80,3 +80,7 @@ Exact b8dd021f independently verified live: backend 46579624597 (313 / 8,214 eac
 ## D05 notification improvements — 2026-12-01
 
 Exact f6f062d5 independently live verified: backend 46587864399 (314 / 8,226 each DB), Chromium 46587864409, deploy 46588418333, independent 142440302334, retention 142440384360 (22,289 entries, two retained, both 403 gates). Historical business source rehearsal 46587864362 found no identifiable Manitoba rows in incomplete classification; retain unapproved, no further speculative mapping. D05 adds explicit optional timed calendar alarm, same UID and no date-only/elapsed alarms, both-host regression; aggregate bounded search-alert eligibility preview, no dispatch or cursor writes. No schema/flag changes or external delivery. New exact CI/live pending; server-side scheduler and delivery policy/consent remain open.
+
+## F04 Marketplace discovery — 2026-12-01
+
+Exact 2ba008a6 verified live: backend 46599696021 (314 / 8,256 each DB), Chromium 46599695875, deploy 46600296348, independent 142479923811, retention 142480040627 green (22,290 entries, both 403 gates, two retained). F04 added optional negotiable-only filter across public/API/saved searches and individually removable validated filters; category removal clears category details, explicit all-Manitoba scope and fixed portal enforcement retained. Both-host and saved-search regression added. New exact CI/live pending. No schema, flags, public access or external delivery changes.

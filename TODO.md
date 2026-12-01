@@ -189,6 +189,10 @@ b8dd021f exact live verified (313 / 8,214 each engine), newcomer source monitor 
 
 f6f062d5 verified live (314 / 8,226 per engine). Historical business source 46587864362 cannot establish Manitoba coverage; retain unapproved, prioritize direct Manitoba sources instead of speculative parser changes. Optional timed calendar reminders and bounded read-only search alert eligibility preview implemented; no server dispatch, no new migrations/flags, no cursor writes. New CI/live pending. D05 remains open for owner-approved activation/delivery policy and real-device acceptance.
 
+## F04 Marketplace discovery — 2026-12-01
+
+2ba008a6 exact live verified (314 / 8,256 each engine). Optional negotiable price filter, saved-search editing/summary, public/API matching and accessible individual removal links added, preserving scope and compatible category fields. New backend/browser/live pending. F04 remains open for staged activation and physical acceptance. No schema/flags/public access changes.
+
 ## Checkpoints
 - 2026-11-26 baseline: 2f6af59 exact backend and browser CI passed (45821957973, 45821957920); guarded deployment 45822402212 independently verified live with two retained releases, 21,916 entries. Prior code includes many foundations and staged features; unchecked items mean remaining implementation, activation, polish or operational acceptance, not necessarily absence of code.
 - Scope decisions: Owner feedback overrides earlier recommendation to keep conversation history search, centralized-only signup UX, separate event posting and browse-once location choices. Keep one account/database, restricted prelaunch and safe authorization. Push notifications moved into intended launch feature set. Broad admin message visibility requires privacy/legal review. No MFA.
