@@ -388,6 +388,42 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_federal_application_notes_and_deadlines_expire_on_both_hosts(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $notes = [
+            'express-entry' => ['Keep your profile accurate', 'Invitation and profile deadlines'],
+            'federal-immigration' => ['Confirming a Manitoba nomination', 'Non-Express Entry nomination process'],
+            'family-sponsorship' => ['Sponsor residence and responsibilities', 'Two applications and country documents'],
+            'work-permits' => ['Employer-specific versus open permits'],
+            'work-and-study' => ['Check authorization for accompanying family'],
+        ];
+        $this->travelTo('2026-12-01 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba/pathways';
+            foreach ($notes as $slug => $titles) {
+                $response = $this->get($base.'/'.$slug)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+                foreach ($titles as $title) {
+                    $response->assertSee($title);
+                }
+            }
+            $this->get($base.'/express-entry')->assertOk()->assertSee('60 days')->assertSee('12 months');
+            $this->get($base.'/federal-immigration')->assertOk()->assertSee('30 calendar days')->assertSee('600 ranking points');
+            $this->get($base.'/family-sponsorship')->assertOk()->assertSee('Permanent residents living abroad cannot sponsor');
+        }
+        $this->travelTo('2026-12-08 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba/pathways';
+            foreach ($notes as $slug => $titles) {
+                $response = $this->get($base.'/'.$slug)->assertOk()->assertSee('Stored research note withheld');
+                foreach ($titles as $title) {
+                    $response->assertDontSee($title);
+                }
+            }
+        }
+    }
+
     public function test_new_medical_and_passport_notes_expire_independently(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

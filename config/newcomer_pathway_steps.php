@@ -25,7 +25,7 @@ return [
     'federal-immigration' => [
         ['title' => 'Compare programs', 'summary' => 'Use the official federal program explorer and consider provincial options if Manitoba is your intended destination.', 'sources' => ['programs', 'mpnp']],
         ['title' => 'Read the relevant application guide', 'summary' => 'Identify the actual program, instructions and supporting evidence before applying. Do not assume all federal programs share one process.', 'sources' => ['documents', 'fees', 'processing']],
-        ['title' => 'Review regional and provincial options', 'summary' => 'Check current program availability directly with the responsible authority.', 'sources' => ['nominee', 'regional', 'rural-franco']],
+        ['title' => 'Review regional and provincial options', 'summary' => 'Check current program availability directly with the responsible authority.', 'sources' => ['nominee', 'nominee-confirm', 'nominee-non-express', 'regional', 'rural-franco']],
     ],
     'work-and-study' => [
         ['title' => 'Choose the relevant authorization', 'summary' => 'Compare the official work and study resources and identify whether your plans require a permit or other authorization.', 'sources' => ['work-permit', 'study-permit']],
@@ -35,11 +35,11 @@ return [
     'express-entry' => [
         ['title' => 'Identify the applicable program', 'summary' => 'Read the Express Entry overview and check which program requirements are relevant to you. Use official instructions rather than an unofficial points promise.', 'sources' => ['express-entry', 'programs']],
         ['title' => 'Prepare profile evidence', 'summary' => 'Review the profile instructions and any applicable language and educational credential requirements before submitting information.', 'sources' => ['express-profile', 'eca', 'language']],
-        ['title' => 'Check invitations and application instructions', 'summary' => 'Follow IRCC instructions for your own application stage. Check current fees and processing information; a profile alone is not an approval.', 'sources' => ['express-entry', 'fees', 'processing']],
+        ['title' => 'Check invitations and application instructions', 'summary' => 'Follow IRCC instructions for your own application stage. Check current fees and processing information; a profile alone is not an approval.', 'sources' => ['express-apply', 'fees', 'processing']],
     ],
     'family-sponsorship' => [
-        ['title' => 'Identify the family relationship', 'summary' => 'Compare official family sponsorship programs and check sponsor and applicant requirements for your relationship.', 'sources' => ['family-sponsor', 'spouse-sponsor']],
-        ['title' => 'Use the applicable application instructions', 'summary' => 'Review the documents, evidence and current process for that sponsorship category; keep private family documents out of community discussions.', 'sources' => ['spouse-sponsor', 'documents']],
+        ['title' => 'Identify the family relationship', 'summary' => 'Compare official family sponsorship programs and check sponsor and applicant requirements for your relationship.', 'sources' => ['family-sponsor', 'sponsor-eligibility']],
+        ['title' => 'Use the applicable application instructions', 'summary' => 'Review the documents, evidence and current process for that sponsorship category; keep private family documents out of community discussions.', 'sources' => ['spouse-sponsor', 'sponsor-apply', 'documents']],
         ['title' => 'Budget and follow official directions', 'summary' => 'Check current fees and processing information and use authorized representation if needed.', 'sources' => ['fees', 'processing', 'representative']],
     ],
     'work-permits' => [
