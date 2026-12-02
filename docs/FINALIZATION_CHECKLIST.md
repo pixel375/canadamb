@@ -1,0 +1,221 @@
+# CanadaMB — finalization and launch master register
+
+Owner authorized recording the consolidated review and beginning finalization on 2026-12-02. This is an execution view of [TODO.md](../TODO.md) and [O roadmap](deferred-newcomer-roadmap.md), not a replacement for their stable IDs or an authorization to open features. Detailed acceptance evidence remains in [A–O review](launch-review-a-o.md), [owner checklist](OWNER_LAUNCH_CHECKLIST.md), [staged features](STAGED_FEATURES.md) and module-specific documents.
+
+## Scope and rules
+
+Manitoba only; English first; cozy/simple member experience. All changes on main, private guarded deployment, exact CI and independent live receipts, two releases/two verified backup sets. Do independent work first; queue owner credentials, policy, physical devices and approved production changes last. Free-core launch is distinct from all planned features being complete. Real estate, commercial payments, additional portals, external digests and translations are separately gated; newcomer public release also requires independent editorial acceptance. If owner chooses full scope, the relevant optional phases become required. Do not imply scope approval from this register. No automatic destructive erasure, arbitrary attachments, unapproved source import, live sends, migration promotion or public opening.
+
+Status labels: implementation, automated verification, live verification, owner/operational acceptance are separate. Check only when the specified item is satisfied with evidence; selected optional work may stay disabled and be explicitly deferred, never falsely completed. No qualitative percentage is an acceptance metric. The previous review's approximate 93% core technical / 75% free-launch / 70% full-vision estimates were judgment only, not measured progress.
+
+## Pass 01 — verified baseline (2026-12-02 UTC)
+
+- Exact main/live candidate `4cf2ccf6385559a40a98724d18faf14c96464ac5`: [backend](https://github.com/pixel375/canadamb/actions/runs/46818221948), job 143245096186, 324 tests / 9,181 assertions on each SQLite and MariaDB; Composer/npm audits, formatting, build, populated MariaDB release/restore and retention rehearsals passed. [Chromium](https://github.com/pixel375/canadamb/actions/runs/46818221972) passed.
+- [Guarded deployment](https://github.com/pixel375/canadamb/actions/runs/46818867966) all five jobs green. Independent exact-SHA audit 143247665637 (05:41:54 UTC), PWA 143247665666 and retention 143247782865 (05:42:18 UTC). Active release exact SHA, 22,293 release entries, 11,147 reclaimed, two releases and two backup sets, no unverified entries, both hosts HTTP 403.
+- Read-only production plan: 29 core + 2 commercial proposals, all unapplied and flags off, no drift/blockers. Manifest SHA-256 `5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d`. No approval implied.
+- Public access protected; public signup/indexing off (protected testing registration enabled), public property/checkout/weather off, debug off, secure host-only sessions, two active portals. Support unconfigured. Queue ready/delayed/reserved/failed zero; scheduler log age 50s, execution not proven. Marketplace inventory two rows/four files, zero missing/invalid; staged business media and attachment schemas absent. Actual hPanel quota and real production restore unverified.
+- Source monitor at a83a7a69: 139 registered URLs, 20 checked, all review-required; 68 draft claim notes, 19 detailed country contact snapshots, 12 pathways and 249 territory choices. Triggered source execution only; no unattended-run or semantic/editorial approval proof. Direct MPNP source access and business dataset rights/coverage remain unresolved.
+- Canonical checklist reconciliation: 82 A–N entries, 26 checked/56 open; 14 separate O entries open; total 96, 26/70. Historical supplementary M02a and historical checkbox examples are not additional master requirements. No A–O checkbox closed solely by this pass.
+- DEV-01 verified for the baseline only. DEV-13 documentation reconciliation begun by this register; future code defects remain open. This documentation commit itself requires fresh CI and exact live receipts; do not reuse the baseline as its deployment receipt. No application, schema, settings, data, providers or public access changed.
+
+## Expanded working checklist (124 execution tasks)
+
+### Phase 1 — Final core development and quality control
+
+Mapping: A–M; independent first
+
+- [x] DEV-01 Verify latest deployment and independent production audits. **Baseline receipt:** Pass 01 above; refresh after subsequent commits.
+- [ ] DEV-02 Final cross-domain audit of mirrored records, actions, notifications and navigation.
+- [ ] DEV-03 Verify persistent community selection, explicit overrides and fixed local scope.
+- [ ] DEV-04 Review required fields, accessible validation and unnecessary form copy.
+- [ ] DEV-05 Desktop/mobile and light/dark visual consistency.
+- [ ] DEV-06 Marketplace filters, attributes, gallery, seller dashboard, renewals and sold handling.
+- [ ] DEV-07 Discussion replies, event linkage, recurrence, cancellation and calendar exports.
+- [ ] DEV-08 Inbox, messaging, attachments, block/report and mobile composer.
+- [ ] DEV-09 Notification wording, navigation, read state, preferences and saved-search alerts.
+- [ ] DEV-10 Business claims, transfers, disputes, branches, media and employer tools.
+- [ ] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics.
+- [ ] DEV-12 Final security, dependencies, accessibility and SEO regressions.
+- [ ] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation.
+
+### Phase 2 — Manitoba locations and content
+
+Mapping: B10, C10, H01/H04, I01–03, M04; source approvals last
+
+- [ ] DATA-01 Research authoritative Manitoba locations including northern and Indigenous communities.
+- [ ] DATA-02 Review municipalities, geography, relationships, boundaries and names.
+- [ ] DATA-03 Prepare reviewed production location import; approve before applying.
+- [ ] DATA-04 Identify legitimately reusable Manitoba business sources, especially Brandon.
+- [ ] DATA-05 Resolve dataset format, reuse rights, dedupe and branch mapping.
+- [ ] DATA-06 Prepare genuine business records and approved import preview.
+- [ ] DATA-07 Prepare genuine organizer-sourced events close to launch.
+- [ ] DATA-08 Prepare legitimate jobs and approved employer sources close to launch.
+- [ ] DATA-09 Prepare legitimate local news and attribution close to launch.
+- [ ] DATA-10 Review news rights, Manitoba coverage and editorial policy.
+- [ ] DATA-11 Verify scheduled news polling, dedupe, retry and admin review if enabled.
+- [ ] DATA-12 Remove only explicitly reviewed test records at acceptance; no automated purge.
+
+### Phase 3 — Move to Manitoba
+
+Mapping: O01–O14; private until separate release approval
+
+- [ ] NEW-01 Complete primary-source research and editorial architecture.
+- [ ] NEW-02 Directly verify MPNP pathways, current intake and application stages.
+- [ ] NEW-03 Complete relevant federal pathway guides.
+- [ ] NEW-04 Expand country-specific document and departure procedures.
+- [ ] NEW-05 Expand detailed country coverage based on Manitoba relevance.
+- [ ] NEW-06 Finish official mission, visa centre, immigration and settlement contacts.
+- [ ] NEW-07 Finish pre-departure checklist, documents, budgets, travel and winter preparation.
+- [ ] NEW-08 Finish arrival guides: housing, work, healthcare, school, banking, taxes and transport.
+- [ ] NEW-09 Verify links to jobs, Marketplace, business directory, communities and approved housing.
+- [ ] NEW-10 Complete newcomer discussions, country/topic discovery and privacy acceptance.
+- [ ] NEW-11 Define sustainable editorial review, correction and retraction.
+- [ ] NEW-12 Prepare risk-based source review periods and reviewed baselines instead of blanket renewals.
+- [ ] NEW-13 Verify actual unattended source monitor execution and review alerts.
+- [ ] NEW-14 Independent editorial/physical acceptance and separate public release safeguards.
+
+### Phase 4 — Legal, privacy and moderation
+
+Mapping: A08, E04, J, M01; owner decisions and approval
+
+- [ ] POL-01 Confirm legal operator and contact information.
+- [ ] POL-02 Configure monitored support/privacy contact.
+- [ ] POL-03 Finalize terms, privacy and community guidelines.
+- [ ] POL-04 Finalize prohibited goods, scam/spam and acceptable use policies.
+- [ ] POL-05 Finalize moderation, warnings, suspension, bans and appeals.
+- [ ] POL-06 Finalize business claims/disputes and copyright policy.
+- [ ] POL-07 Review Canadian privacy and electronic communication consent obligations.
+- [ ] POL-08 Set retention for messages, attachments, listings, reports, accounts and backups.
+- [ ] POL-09 Approve export, deletion/anonymization and lawful holds procedures.
+- [ ] POL-10 Prepare safe deletion fulfillment process, failure handling and restore suppression; no destructive execution without approval.
+- [ ] POL-11 Assign moderation, privacy, support and abuse response responsibilities.
+
+### Phase 5 — Database and feature activation
+
+Mapping: K01, A–J; exact approved subset only
+
+- [ ] ACT-01 Freeze staged manifest and selected feature scope.
+- [ ] ACT-02 Prepare independently reviewed schema-only production procedure.
+- [ ] ACT-03 Verify fresh database, media and configuration backups.
+- [ ] ACT-04 Apply only approved migrations in controlled maintenance window.
+- [ ] ACT-05 Independently verify resulting schema and preserved existing data.
+- [ ] ACT-06 Activate selected signup locations, restrictions and privacy intake.
+- [ ] ACT-07 Activate selected reporting and local moderation.
+- [ ] ACT-08 Activate selected reply links, event linkage/date-only/recurrence.
+- [ ] ACT-09 Activate selected extended Marketplace/business/job inquiries and archives.
+- [ ] ACT-10 Activate selected direct messaging and private photo/text attachments.
+- [ ] ACT-11 Activate selected business ownership/invitations/transfers/disputes/media.
+- [ ] ACT-12 Activate selected Marketplace/job saved searches and in-site alerts.
+- [ ] ACT-13 Activate selected preferences and approved in-site announcements.
+- [ ] ACT-14 Activate approved news candidate review/publishing tools.
+- [ ] ACT-15 Verify dependencies, selected feature behavior and disabled-feature behavior.
+
+### Phase 6 — Hosting and external services
+
+Mapping: A06, D, K, L, M03; controlled config and acceptance
+
+- [ ] OPS-01 Verify DNS/TLS on both hosts.
+- [ ] OPS-02 Configure approved SMTP and branded senders.
+- [ ] OPS-03 Verify SPF/DKIM/DMARC and real mail delivery.
+- [ ] OPS-04 Test actual verification, reset and recovery mail.
+- [ ] OPS-05 Verify real cross-domain SSO and sign-out.
+- [ ] OPS-06 Prove scheduler execution and controlled queue canary without real outbound sends.
+- [ ] OPS-07 Check hPanel account quota, disk/inodes/RAM/CPU and database usage.
+- [ ] OPS-08 Approved bounded concurrent-user test with stop thresholds.
+- [ ] OPS-09 Approved isolated restore from actual verified backups including media; no production data export without authorization.
+- [ ] OPS-10 Verify rollback, backup retention and cleanup.
+- [ ] OPS-11 Establish uptime/error/capacity/queue/scheduler monitoring.
+- [ ] OPS-12 Optional approved weather credentials, terms and live provider test.
+- [ ] OPS-13 Optional VAPID and real Web Push acceptance.
+- [ ] OPS-14 Approve consent, frequency and unsubscribe before any external alerts/digests.
+
+### Phase 7 — Final real-world acceptance
+
+Mapping: A09, B–J, L01, M05; physical devices
+
+- [ ] QA-01 Real desktop on both domains.
+- [ ] QA-02 Real Android and iOS on both domains.
+- [ ] QA-03 Android standalone PWA/WebAPK installation.
+- [ ] QA-04 iOS home screen, updates and offline behavior.
+- [ ] QA-05 Signup, verification, profile, login and recovery.
+- [ ] QA-06 Marketplace posting, edit, photos, inquiries, renewals and sold status.
+- [ ] QA-07 Messaging, keyboard, upload, block/report.
+- [ ] QA-08 Discussions, replies, events and moderation.
+- [ ] QA-09 Businesses, claims and jobs.
+- [ ] QA-10 Notifications, saved searches and selected delivery.
+- [ ] QA-11 Restrictions, appeals, admin permissions and privacy requests.
+- [ ] QA-12 Newcomer guides/discussions if selected.
+- [ ] QA-13 Keyboard, screen reader and narrow-screen usability.
+- [ ] QA-14 Fix acceptance defects and repeat affected tests.
+
+### Phase 8 — SEO and public launch
+
+Mapping: M04–M07; separate explicit opening approvals
+
+- [ ] GO-01 Domain-specific SEO titles, descriptions, structured data and previews.
+- [ ] GO-02 Canonical URLs, mirrored records, robots and sitemaps.
+- [ ] GO-03 Verify private/admin/member data never indexed.
+- [ ] GO-04 Review genuine launch content and remove approved placeholders.
+- [ ] GO-05 Prepare CanadaManitoba.ca promotion and correct launch links (separate site; verify rather than assume deployment).
+- [ ] GO-06 Prepare announcements and community promotion.
+- [ ] GO-07 Freeze exact final candidate with selected mandatory gates green.
+- [ ] GO-08 Capture final verified backup and rollback reference.
+- [ ] GO-09 Separately approve public access and verify anonymous routes.
+- [ ] GO-10 Separately approve public registration and verify mail/abuse controls.
+- [ ] GO-11 Separately approve indexing, verify and submit sitemaps.
+- [ ] GO-12 Search Console and optional consent-aware analytics.
+- [ ] GO-13 Monitor incidents/errors/resources after opening; stop/rollback as appropriate.
+
+### Phase 9 — Public real estate
+
+Mapping: G01–G03; separate gated expansion
+
+- [ ] RE-01 Manitoba regulatory and advertising review.
+- [ ] RE-02 Owner/agent authority, registration and disclosures.
+- [ ] RE-03 Finish public submission, independent approval and publication.
+- [ ] RE-04 Contact, expiry, renewal, withdrawal and correction.
+- [ ] RE-05 Verify galleries, related results, search and saves.
+- [ ] RE-06 Approve property schemas and flags separately.
+- [ ] RE-07 Physical, privacy and moderation acceptance.
+
+### Phase 10 — Commercial features and monetization
+
+Mapping: N01–N02; separate gated expansion
+
+- [ ] MON-01 Finalize products, prices, inventory and placement rules.
+- [ ] MON-02 Advertiser dashboard, creative approval and campaign management.
+- [ ] MON-03 Implement actual public banner/sponsored delivery.
+- [ ] MON-04 Featured listings and Business Pro entitlements.
+- [ ] MON-05 Separate commercial schema review/activation.
+- [ ] MON-06 Stripe sandbox checkout and actual webhook endpoints.
+- [ ] MON-07 Reconciliation, invoices, refunds, cancellation and taxes.
+- [ ] MON-08 Fraud safeguards and privacy-conscious ad statistics.
+- [ ] MON-09 Commercial terms and payment policies.
+- [ ] MON-10 Test actual sandbox payments and failure paths.
+- [ ] MON-11 Explicit approval before real charges and public delivery.
+
+## Review intervals — proposal only
+
+Current draft claims expire after seven days; this is an editorial guard, not a legal expiry. Stored notes remain; stale claims are suppressed with official fallback links. Proposed volatility-based review: active intake/temporary policies 7–14 days, application procedures 30 days, visa/consular 30–90 days, settlement procedures 90 days, general living information 180–365 days. A detected source change can shorten the interval. No date extension from a successful HTTP check or fingerprint alone. Accountable reviewer, baseline, correction/retraction and explicit policy approval required; no automatic claim publication.
+
+## Execution sequence
+
+| Pass | Target | Status |
+|---|---|---|
+| 01 | Latest deployment verification and master TODO reconciliation | Baseline verified; register recorded; new commit receipt pending |
+| 02 | Cross-domain navigation and geographic scope | Next |
+| 03 | Core UX, forms and mobile responsiveness | Open |
+| 04 | Marketplace, discussions, events and messaging acceptance | Open |
+| 05 | Administration, moderation, security and privacy | Open |
+| 06 | Authoritative Manitoba locations and business data | Open |
+| 07 | News, jobs and event source infrastructure | Open |
+| 08 | Move to Manitoba pathway and country research | Open |
+| 09 | Settlement guides and editorial maintenance | Open |
+| 10 | Staged migration and feature activation preparation | Open |
+| 11 | Hosting, backup, monitoring and operational preparation | Open |
+| 12 | SEO and launch preparation | Open |
+| 13 | Consolidated final quality control | Open |
+| 14 | Owner-assisted configuration and activation | Owner-last |
+| 15 | Physical-device acceptance and launch | Owner-last |
+
+Before each pass inspect current main and newest workflow receipts. Prefer targeted tests and actual defects rather than repeating settled work without evidence. For each pass update this register with outcomes, exact receipts, unresolved blockers and next independent step; maintain canonical A–O evidence and owner-last handoff. Do not age launch content prematurely. Final candidate freeze comes after selected scope and acceptance.
