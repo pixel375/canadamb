@@ -80,7 +80,13 @@ class EventEditingTest extends TestCase
         $this->actingAs($owner)->get($path.'/edit?return_filters%5Bq%5D=0&return_filters%5Bsort%5D=upcoming')->assertOk()->assertSee('Community meetup')
             ->assertSee('href="/account/events?q=0&amp;sort=upcoming"', false)
             ->assertSee('name="return_filters[q]" value="0"', false);
-        $this->put($path, $data + ['return_filters' => ['q' => '0', 'sort' => 'upcoming']])->assertRedirect('/account/events?q=0&sort=upcoming')->assertSessionHasNoErrors();
+        $this->put($path, $data + ['return_filters' => ['q' => '0', 'sort' => 'upcoming']])->assertRedirect('/account/events?q=0&sort=upcoming')->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your event status is unchanged.');
+        $network = 'https://canadamb.ca/account/events';
+        $this->withCookie('canadamb_community', 'winnipeg')->get($network.'?browse=elkhorn')->assertOk()
+            ->assertSee('Community meetup')->assertSee('name="browse" value="elkhorn"', false)
+            ->assertSee('href="/account/events/'.$event->id.'/edit?browse=elkhorn"', false);
+        $this->put($network.'/'.$event->id.'?browse=elkhorn', $data + ['return_filters' => ['q' => '0', 'sort' => 'upcoming']])
+            ->assertRedirect('/account/events?q=0&sort=upcoming&browse=elkhorn')->assertSessionHas('status', 'No changes. Your event status is unchanged.');
         $this->assertSame('approved', $event->fresh()->status);
         $changed = array_replace($data, ['venue' => 'New venue']);
         $this->put($path, $changed)->assertRedirect()->assertSessionHasNoErrors();

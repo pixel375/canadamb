@@ -291,7 +291,7 @@ class CommunityEventController extends Controller
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(($filters['sort'] ?? null) === 'upcoming', fn ($query) => $query->orderBy('starts_at')->orderBy('id'),
                 fn ($query) => $query->orderByDesc('starts_at')->orderByDesc('id'))
-            ->paginate(20)->appends($filters);
+            ->paginate(20)->appends($filters + LocationScope::detailParams());
 
         $linked = EventDiscussions::linkedThreads($items->pluck('id')->all());
 
@@ -315,7 +315,7 @@ class CommunityEventController extends Controller
 
     public function update(Request $request, int $event)
     {
-        $returnUrl = DB::transaction(function () use ($request, $event) {
+        [$returnUrl, $changed] = DB::transaction(function () use ($request, $event) {
             $author = $request->user()->id;
             User::lockForUpdate()->findOrFail($author);
             $item = $this->ownedEvent($request)->lockForUpdate()->findOrFail($event);
@@ -344,7 +344,7 @@ class CommunityEventController extends Controller
             $changes = array_replace(collect($data)->except(['version', 'thread_version', 'series'])->all(), $date, ['event_url' => $data['event_url'] ?? null]);
             $item->fill($changes);
             if (! $item->isDirty()) {
-                return $returnUrl;
+                return [$returnUrl, false];
             }
             if (CommunityEvent::where('author_id', $author)->where('location_id', $item->location_id)
                 ->whereKeyNot($item->id)->where('title', $item->title)->where('starts_at', $item->starts_at)
@@ -362,10 +362,10 @@ class CommunityEventController extends Controller
                 Audit::record('community.thread.edited', $author, context: ['thread' => $linkedThread->id, 'event' => $event]);
             }
 
-            return $returnUrl;
+            return [$returnUrl, true];
         }, attempts: 3);
 
-        return redirect($returnUrl)->with('status', 'Event saved. Changed details require moderation before publication.');
+        return redirect($returnUrl)->with('status', $changed ? 'Event submitted for review.' : 'No changes. Your event status is unchanged.');
     }
 
     private function ownedEvent(Request $request)
@@ -598,9 +598,7 @@ class CommunityEventController extends Controller
 
     private function seriesReturn(?string $series, array $filters = []): string
     {
-        $query = http_build_query(array_filter(['series' => $series] + $filters, fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/events'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/events', array_filter(['series' => $series] + $filters, fn ($value) => $value !== null && $value !== ''));
     }
 
     private function cancelItem(CommunityEvent $item, int $author, ?string $note): void

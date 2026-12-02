@@ -56,8 +56,8 @@
                     <a class="text-link" href="#discussion-replies"><x-icon name="messages" size="16"/> {{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
                     @if($ownsDiscussion && !$item->locked)
                         @if($hasManagedEventLink)
-                            @if($canManageEvents)<a class="button button-outline" href="/account/events">Manage linked event</a>@endif
-                        @else<a class="button button-outline" href="/account/discussions/{{ $item->id }}/edit">Edit my discussion</a>@endif
+                            @if($canManageEvents)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage linked event</a>@endif
+                        @else<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}">Edit my discussion</a>@endif
                     @endif
                     @if(! $item->locked && $canParticipate)
                         <a class="button button-outline" href="#reply-composer"><x-icon name="arrow" size="16"/> Write a reply</a>

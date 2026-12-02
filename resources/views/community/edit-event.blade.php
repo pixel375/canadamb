@@ -2,7 +2,7 @@
     <div class="container page-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My events</a><h1>Edit event</h1><p>Correct an upcoming occurrence in {{ $item->location->name }}. Changes return the event to moderation; unchanged submissions retain their status.</p></div></div>
         @if($linkedThread)<p class="notice">Title and description changes also update the linked discussion and return it to independent moderation. Existing replies and followers are kept. Date, venue and other event-only changes do not reset discussion approval.</p>@endif
-        <form method="post" action="/account/events/{{ $item->id }}" class="panel form-stack">@csrf @method('PUT')
+        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/events/'.$item->id) }}" class="panel form-stack">@csrf @method('PUT')
             @if($series)<input type="hidden" name="series" value="{{ $series }}">@endif
             @foreach($returnFilters as $key => $value)
                 @if(filled($value))<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endif

@@ -1,18 +1,19 @@
 <x-layouts.site title="My replies">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="/account/discussions">My discussions</a><h1>My replies</h1><p>Manage your replies and check their moderation status.</p></div><a class="button button-outline" href="/community">Browse discussions</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a><h1>My replies</h1><p>Manage your replies and check their moderation status.</p></div><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse discussions</a></div>
         <nav class="seller-status-grid discussion-owner-status" aria-label="Reply status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''))
-                <a class="seller-status-tile" href="/account/replies{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
+                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
             @endforeach
         </nav>
         <form method="get" action="/account/replies" class="panel saved-search">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <label for="own-reply-q" >Search my replies<input id="own-reply-q" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search your replies"></label>
             <label>Discussion reference<input name="thread" type="number" min="1" value="{{ $filters['thread'] ?? '' }}" placeholder="Any discussion"></label>
             <label>Reply reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
-            <label>Sort<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest</option></select></label><button class="button button-primary">Search</button><a class="text-link" href="/account/replies">Reset</a>
+            <label>Sort<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest</option></select></label><button class="button button-primary">Search</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">Reset</a>
         </form>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('reply', $items->total()) }} found</p>
         <section class="seller-listing-grid">
@@ -21,15 +22,15 @@
                     <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2>{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p></div>
                     <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
                     @if($item->thread->status === 'approved')
-                        <a class="text-link" href="/account/replies?thread={{ $item->thread_id }}">My replies in this discussion</a>
-                        @if($item->status === 'approved')<a class="text-link" href="/community/{{ $item->thread_id }}/replies/{{ $item->id }}">View published reply</a>@endif
+                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', ['thread' => $item->thread_id]) }}">My replies in this discussion</a>
+                        @if($item->status === 'approved')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->thread_id.'/replies/'.$item->id) }}">View published reply</a>@endif
                         @if(!$item->thread->locked && in_array($item->status, ['pending','approved','rejected'], true))
-                            <a class="button button-outline" href="/account/replies/{{ $item->id }}/edit">Edit reply</a>
-                            <details><summary>Withdraw reply</summary><form class="form-stack" method="post" action="/account/replies/{{ $item->id }}/withdraw">@csrf<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This permanently hides this reply from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
+                            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/edit') }}">Edit reply</a>
+                            <details><summary>Withdraw reply</summary><form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}">@csrf<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This permanently hides this reply from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
                         @endif
                     @endif
                 </article>
-            @empty<div class="panel"><p>No replies match these filters.</p><a class="text-link" href="/account/replies">View all my replies</a></div>@endforelse
+            @empty<div class="panel"><p>No replies match these filters.</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">View all my replies</a></div>@endforelse
         </section>
         {{ $items->links() }}
     </div>

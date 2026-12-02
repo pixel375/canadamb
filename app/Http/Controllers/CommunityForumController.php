@@ -147,7 +147,7 @@ class CommunityForumController extends Controller
             'replies' => $items->orderByDesc('replies_count')->latest('id'),
             default => $items->latest('id'),
         };
-        $items = $items->paginate(18)->appends($filters);
+        $items = $items->paginate(18)->appends($filters + LocationScope::detailParams());
 
         $linkedEvents = EventDiscussions::eventIdsForThreads($items->pluck('id')->all());
 
@@ -168,7 +168,7 @@ class CommunityForumController extends Controller
 
     public function update(Request $request, int $thread)
     {
-        DB::transaction(function () use ($request, $thread) {
+        $changed = DB::transaction(function () use ($request, $thread) {
             $item = $this->ownedThread($request)->lockForUpdate()->findOrFail($thread);
             abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
             abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
@@ -182,13 +182,15 @@ class CommunityForumController extends Controller
             }
             $item->fill(collect($data)->except('version')->all());
             if (! $item->isDirty()) {
-                return;
+                return false;
             }
             $item->forceFill(['status' => 'pending', 'pinned' => false])->save();
             Audit::record('community.thread.edited', $request->user()->id, context: ['thread' => $thread]);
+
+            return true;
         }, attempts: 3);
 
-        return redirect('/account/discussions')->with('status', 'Discussion changes saved. Changed content requires moderation before publication.');
+        return redirect(LocationScope::detailUrl('/account/discussions'))->with('status', $changed ? 'Discussion submitted for review.' : 'No changes. Your discussion status is unchanged.');
     }
 
     public function withdraw(Request $request, int $thread)
@@ -210,7 +212,7 @@ class CommunityForumController extends Controller
             Audit::record('community.thread.withdrawn', $request->user()->id, context: ['thread' => $thread]);
         }, attempts: 3);
 
-        return redirect('/account/discussions')->with('status', 'Discussion withdrawn from public view.');
+        return redirect(LocationScope::detailUrl('/account/discussions'))->with('status', 'Discussion withdrawn from public view.');
     }
 
     private function ownedThread(Request $request)
@@ -234,7 +236,7 @@ class CommunityForumController extends Controller
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $items = $owned->with('thread:id,title,status,locked')
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters);
+            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters + LocationScope::detailParams());
 
         return view('community.owned-replies', compact('items', 'counts', 'statuses', 'filters'));
     }
@@ -252,28 +254,29 @@ class CommunityForumController extends Controller
 
     public function updateReply(Request $request, int $reply)
     {
-        $returnPath = DB::transaction(function () use ($request, $reply) {
+        [$returnPath, $changed] = DB::transaction(function () use ($request, $reply) {
             $initial = $this->ownedReplyQuery($request)->findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $this->ownedReplyQuery($request)->lockForUpdate()->findOrFail($reply);
             $this->ensureReplyEditable($thread, $item);
             $data = $request->validate(['body' => 'required|string|min:5|max:3000', 'version' => 'required|string|size:64', 'from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
             $this->checkReplyVersion($item, $data['version']);
-            if ($item->body !== $data['body']) {
+            $changed = $item->body !== $data['body'];
+            if ($changed) {
                 $item->forceFill(['body' => $data['body'], 'status' => 'pending'])->save();
                 Audit::record('community.reply.edited', $request->user()->id, context: ['reply' => $reply]);
             }
 
-            return $this->replyReturnPath($item, $data);
+            return [$this->replyReturnPath($item, $data), $changed];
         }, attempts: 3);
 
-        return redirect($returnPath)->with('status', 'Reply saved. Changed content requires moderation before publication.');
+        return redirect($returnPath)->with('status', $changed ? 'Reply submitted for review.' : 'No changes. Your reply status is unchanged.');
     }
 
     private function replyReturnPath(CommunityReply $item, array $origin): string
     {
         if (($origin['from'] ?? null) !== 'discussion') {
-            return '/account/replies';
+            return LocationScope::detailUrl('/account/replies');
         }
         $page = (int) ($origin['page'] ?? 1);
 
@@ -293,7 +296,7 @@ class CommunityForumController extends Controller
             Audit::record('community.reply.withdrawn', $request->user()->id, context: ['reply' => $reply]);
         }, attempts: 3);
 
-        return redirect('/account/replies')->with('status', 'Reply withdrawn from public view.');
+        return redirect(LocationScope::detailUrl('/account/replies'))->with('status', 'Reply withdrawn from public view.');
     }
 
     private function ownedReplyQuery(Request $request)

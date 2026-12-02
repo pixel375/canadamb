@@ -46,7 +46,7 @@ class DiscussionEditingTest extends TestCase
             ->assertRedirect('/community/'.$thread->id.'?page=2#discussion-replies');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'from' => 'https://example.test'])->assertSessionHasErrors('from');
         $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.');
-        $this->put($base, ['body' => 'Original reply text.', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put($base, ['body' => 'Original reply text.', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your reply status is unchanged.');
         $this->assertSame('approved', $reply->fresh()->status);
         $this->put($base, ['body' => 'Edited reply text.', 'version' => $version])->assertRedirect('/account/replies')->assertSessionHasNoErrors();
         $this->assertSame('pending', $reply->fresh()->status);
@@ -90,6 +90,13 @@ class DiscussionEditingTest extends TestCase
         $this->actingAs($stranger)->put($url, $data)->assertNotFound();
         $this->put($url)->assertNotFound();
         $this->actingAs($owner)->get($url.'/edit')->assertOk()->assertSee('Original discussion');
+        $network = 'https://canadamb.ca/account/discussions';
+        $this->withCookie('canadamb_community', 'winnipeg')->get($network.'?browse=elkhorn')->assertOk()
+            ->assertSee('Original discussion')->assertSee('name="browse" value="elkhorn"', false)
+            ->assertSee('href="/account/discussions/'.$thread->id.'/edit?browse=elkhorn"', false);
+        $this->put($network.'/'.$thread->id.'?browse=elkhorn', ['title' => $thread->title, 'body' => $thread->body, 'category' => $thread->category, 'version' => $thread->contentVersion()])
+            ->assertRedirect('/account/discussions?browse=elkhorn')->assertSessionHas('status', 'No changes. Your discussion status is unchanged.');
+        $this->assertSame('approved', $thread->fresh()->status);
         $this->put($url, $data)->assertRedirect('/account/discussions')->assertSessionHasNoErrors();
         $this->assertSame('pending', $thread->fresh()->status);
         $this->assertFalse($thread->fresh()->pinned);
