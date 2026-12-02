@@ -783,6 +783,10 @@ if (chatPanel) {
                 unseenMessages += data.messages.length;
                 newMessageNotice = unseenMessages + (unseenMessages === 1 ? ' new message below.' : ' new messages below.');
             }
+            if (archiveForm && data.messages.length) {
+                archiveForm.querySelector('button').disabled = true;
+                archiveForm.querySelector('[data-chat-archive-note]').textContent = 'Review the latest messages before changing archive status.';
+            }
             if (archiveForm && data.archive && data.archive.seen === cursor && data.archive.seen === seen) {
                 const sameState = Boolean(data.archive.archived) === (archiveForm.dataset.archived === '1');
                 archiveForm.querySelector('button').disabled = !sameState;

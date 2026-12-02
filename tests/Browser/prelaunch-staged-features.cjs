@@ -233,6 +233,42 @@ const password = 'New-browser-qa-42';
         await page.locator('.chat-attachment-picker summary').click();
         console.log('PASS: individual and selected conversation archive/restoration and optional photo control');
 
+        // Inject one controlled polling response, without writing synthetic messages to the database.
+        // The server's real archive-version/participant checks are covered by ExtendedMessagingTest.
+        await visit(page, conversation + '?browse=elkhorn');
+        await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
+        await page.locator('textarea[name="body"]').fill('Draft retained during refresh');
+        const panel = page.locator('[data-chat-sync]');
+        const nextMessageId = Number(await panel.getAttribute('data-chat-cursor')) + 1;
+        const syncPath = conversation + '/sync';
+        let injected = false;
+        const fakePoll = async route => {
+            if (injected) return route.abort();
+            injected = true;
+            const response = await route.fetch();
+            const payload = await response.json();
+            payload.archive = null;
+            payload.messages = [{ id: nextMessageId, own: false, sender: 'Browser QA sender', body: 'Controlled polling fixture',
+                created_at: '2026-12-02T12:00:00Z', time_label: 'Just now', has_attachment: true, has_document: false }];
+            await route.fulfill({ response, json: payload });
+        };
+        await page.route(url => url.pathname === syncPath, fakePoll);
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        const received = page.locator('article[data-message-id="' + nextMessageId + '"]');
+        await received.getByText('Controlled polling fixture', { exact: true }).waitFor({ state: 'attached' });
+        check(injected, 'Chat polling response was not exercised');
+        check(await page.locator('textarea[name="body"]').inputValue() === 'Draft retained during refresh', 'Polling discarded unsent draft');
+        await page.locator('.chat-actions summary').click();
+        check(await page.getByRole('button', { name: 'Archive and mark read', exact: true }).isDisabled(), 'Archive remained available with an unacknowledged new message');
+        check(await page.locator('[data-chat-archive-note]').textContent() === 'Review the latest messages before changing archive status.', 'Archive explanation missing');
+        check(await received.getByRole('link', { name: 'Download photo attachment' }).count() === 1, 'Polled photo link missing');
+        if (await panel.getAttribute('data-chat-reportable') === '1') {
+            check((await received.getByRole('link', { name: 'Report photo', exact: true }).getAttribute('href')) === '/account/report/message-photo/' + nextMessageId + '?browse=elkhorn', 'Polled report link lost browsing scope');
+        }
+        await page.unroute(url => url.pathname === syncPath, fakePoll);
+        console.log('PASS: live chat refresh retains draft and blocks stale archive actions');
+
+
         await visit(page, '/account/followed-discussions');
         await page.getByRole('link', { name: 'Community garden neighbours', exact: true }).click();
         await page.locator('#reply-composer textarea').fill('Draft preserved while choosing a comment.');
