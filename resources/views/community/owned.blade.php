@@ -21,7 +21,7 @@
                 <article class="panel seller-listing-card"><div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2>{{ $item->title }}</h2><p class="field-note">{{ $item->location?->name ?? 'Manitoba' }} · {{ \App\Support\Community::FORUMS[$item->category] }}</p></div><p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 220) }}</p><p class="seller-lifecycle-note">{{ $item->status === 'pending' ? 'Awaiting review; not public.' : ($item->status === 'withdrawn' ? 'Withdrawn from public view.' : ($item->status === 'rejected' ? 'Not approved for publication.' : 'Published · '.$item->replies_count.' approved replies')) }}</p>
                     <div class="inline-actions">@if($item->status === 'approved')<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id) }}">Open discussion</a>@endif
                     @if(isset($linkedEvents[$item->id]))
-                        <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage linked event</a>
+                        <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events', ['reference' => $linkedEvents[$item->id]]) }}">Manage linked event</a>
                     @elseif(!$item->locked && $item->status !== 'withdrawn')
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}">Edit discussion</a>
                     @endif</div>

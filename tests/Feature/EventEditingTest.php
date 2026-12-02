@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class EventEditingTest extends TestCase
@@ -62,7 +63,7 @@ class EventEditingTest extends TestCase
 
     public function test_cancellation_matches_calendar_end_boundary_and_batch_is_atomic(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-03-01 16:00:00', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-03-01 16:00:00', 'UTC'));
         $owner = User::factory()->create();
         $place = Location::where('slug', 'brandon')->sole();
         $ended = CommunityEvent::create(['author_id' => $owner->id, 'location_id' => $place->id,
@@ -89,6 +90,31 @@ class EventEditingTest extends TestCase
         $this->assertSame('cancelled', $instant->fresh()->status);
         $this->assertSame('approved', $ended->fresh()->status);
         $this->get($base.'/events/calendar')->assertOk()->assertDontSee('BEGIN:VEVENT');
+    }
+
+    public function test_calendar_export_caps_results_and_excludes_unpublished_and_foreign_events(): void
+    {
+        $this->travelTo('2026-02-25 12:00:00');
+        $owner = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole()->id;
+        $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
+        $base = 'https://brandonmb.ca/events';
+        for ($i = 1; $i <= 53; $i++) {
+            $event = CommunityEvent::create(['author_id' => $owner->id, 'location_id' => $brandon,
+                'title' => 'Export fixture '.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'body' => 'A public calendar export fixture.',
+                'category' => 'community', 'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-01 16:00:00']);
+            $event->forceFill(['status' => 'approved'])->save();
+        }
+        foreach (['pending' => $brandon, 'cancelled' => $brandon, 'approved' => $winnipeg] as $status => $place) {
+            CommunityEvent::create(['author_id' => $owner->id, 'location_id' => $place,
+                'title' => 'Excluded fixture '.$status, 'body' => 'A separate calendar fixture.',
+                'category' => 'community', 'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-01 15:00:00'])
+                ->forceFill(['status' => $status])->save();
+        }
+        $response = $this->get($base.'/calendar?month=2026-03')->assertOk()
+            ->assertSee('Export fixture 01')->assertSee('Export fixture 50')->assertDontSee('Export fixture 51')->assertDontSee('Excluded fixture');
+        $this->assertSame(50, substr_count($response->getContent(), 'BEGIN:VEVENT'));
+        $this->get($base.'?month=2026-03')->assertOk()->assertSee('50 of 53 events, earliest first');
     }
 
     public function test_event_corrections_preserve_identity_and_require_fresh_moderation(): void
