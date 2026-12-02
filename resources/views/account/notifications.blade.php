@@ -1,141 +1,42 @@
 <x-layouts.site title="Notifications">
-    <div class="container page-shell">
-        <div class="page-intro">
-            <div><h1>Notifications</h1></div>
-        </div>
-        <div class="activity-overview compact-activity-overview">
-            <section class="activity-card" aria-labelledby="account-message-title">
-                <span class="activity-icon"><x-icon name="messages" size="23"/></span>
-                <div class="activity-card-body">
-                    <h2 id="account-message-title">Messages</h2>
-                    <p>{{ $counts['messages'] ? $counts['messages'].' unread '.\Illuminate\Support\Str::plural('message', $counts['messages']) : 'No unread private messages.' }}</p>
-                    <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">Open conversations <x-icon name="arrow" size="16"/></a>
-                    @if($counts['messages'])<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/messages', ['view' => 'unread']) }}">Open unread messages <x-icon name="arrow" size="16"/></a>@endif
-                </div>
-            </section>
-            <section class="activity-card" aria-labelledby="account-discussions-title">
-                <span class="activity-icon"><x-icon name="bell" size="23"/></span>
-                <div class="activity-card-body">
-                    <h2 id="account-discussions-title">Discussion replies</h2>
-                    <p>
-                        @if($discussionsEnabled)
-                            {{ $replyUnread ? $replyUnread.' unread '.\Illuminate\Support\Str::plural('reply notification', $replyUnread) : 'No unread discussion replies.' }}
-                        @else
-                            Discussion notifications are not available on this portal.
-                        @endif
-                    </p>
-                    @if($discussionsEnabled)
-                        <div class="activity-card-links">
-                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications') }}">All discussion notifications <x-icon name="arrow" size="16"/></a>
-                            @if($replyUnread)<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications', ['view' => 'unread']) }}">Open unread replies <x-icon name="arrow" size="16"/></a>@endif
-                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}">Following discussions <x-icon name="arrow" size="16"/></a>
-                        </div>
-                    @endif
-                </div>
-            </section>
-        </div>
-        @if($announcements)
-            <section id="network-announcements" class="homepage-section activity-panel">
-                <div class="section-heading"><h2>Network announcements</h2><span>{{ $announcementUnread }} unread</span></div>
-                <nav class="inline-actions mb-4" aria-label="Network announcements filters">
-                    @foreach(['all' => 'All', 'unread' => 'Unread only'] as $mode => $label)
-                        @php($params = array_filter(['announcement_view' => $mode, 'submission_view' => $filters['submission_view'] ?? null, 'updates' => $filters['updates'] ?? null]))
-                        <a class="button button-{{ ($filters['announcement_view'] ?? 'all') === $mode ? 'primary' : 'outline' }}" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $params, '#network-announcements') }}" @if(($filters['announcement_view'] ?? 'all') === $mode) aria-current="page" @endif>{{ $label }}</a>
-                    @endforeach
-                </nav>
-                <div class="panel">
-                    @forelse($announcements as $announcement)
-                        <article class="item-row"><div><p class="section-label">Official CanadaMB announcement</p><h3 id="announcement-title-{{ $announcement->id }}">{{ $announcement->title }}</h3><p class="preserve-lines">{{ $announcement->body }}</p><p>{{ \Illuminate\Support\Carbon::parse($announcement->created_at)->diffForHumans() }}</p></div>
-                            @if(!$announcement->read_at)<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/announcements/'.$announcement->id.'/read') }}">@csrf
-                                @foreach(array_filter($filters) as $name => $value)
-                                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                                @endforeach
-                                <button class="compact-icon" aria-label="Mark as read" title="Mark as read" aria-describedby="announcement-title-{{ $announcement->id }}"><x-icon name="check" size="19"/></button></form>@endif
-                        </article>
-                    @empty<p>{{ ($filters['announcement_view'] ?? null) === 'unread' ? 'No unread network announcements.' : 'No network announcements yet.' }}</p>@endforelse
-                </div>
-                {{ $announcements->fragment('network-announcements')->links() }}
-            </section>
-        @endif
-        @if($ownerEnabled)
-            <section id="submission-updates" class="homepage-section activity-panel">
-                <div class="section-heading"><h2>My submission updates</h2><span>{{ $ownerUnread }} unread</span></div>
-                <nav class="inline-actions mb-4" aria-label="My submission updates filters">
-                    @foreach(['all' => 'All', 'unread' => 'Unread only'] as $mode => $label)
-                        @php($params = array_filter(['submission_view' => $mode, 'announcement_view' => $filters['announcement_view'] ?? null, 'announcements' => $filters['announcements'] ?? null]))
-                        <a class="button button-{{ ($filters['submission_view'] ?? 'all') === $mode ? 'primary' : 'outline' }}" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $params, '#submission-updates') }}" @if(($filters['submission_view'] ?? 'all') === $mode) aria-current="page" @endif>{{ $label }}</a>
-                    @endforeach
-                </nav>
-                <div class="panel">
-                    @forelse($ownerAlerts as $alert)
-                        <article class="item-row">
-                            <div>
-                                <h3>{{ \App\Support\OwnerNotifications::description($alert->kind, $alert->decision) }}</h3>
-                                <p>{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
-                                @if($alert->read_at)
-                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}" aria-label="{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</a>
-                                @else
-                                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/updates/'.$alert->id.'/open') }}">@csrf
-                                        <button class="button button-outline" type="submit" aria-label="{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</button>
-                                    </form>
-                                @endif
-                                @if(in_array($alert->decision, ['rejected', 'removed', 'changes_requested', 'superseded'], true))<a class="text-link" href="/contact">Contact support about this decision</a>@endif
-                            </div>
-                            @if(!$alert->read_at)<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/updates/'.$alert->id.'/read') }}">@csrf
-                                @foreach(array_filter($filters) as $name => $value)
-                                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                                @endforeach
-                                <button class="compact-icon" aria-label="Mark as read" title="Mark as read"><x-icon name="check" size="19"/></button></form>@endif
-                        </article>
-                    @empty
-                        <p>{{ ($filters['submission_view'] ?? null) === 'unread' ? 'No unread submission updates on this portal.' : 'No submission updates on this portal yet.' }}</p>
-                    @endforelse
-                </div>
-                {{ $ownerAlerts->fragment('submission-updates')->links() }}
-            </section>
-        @endif
-        @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
-            <section class="panel form-stack"><h2>Job alerts</h2>
-                <p>{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
-                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/job-searches') }}">Open job alerts</a>
-            </section>
-        @endif
-        @if($marketplaceAlertsAvailable)
-            <section class="panel form-stack"><h2>Marketplace alerts</h2>
-                <p>{{ $marketplaceMatches ? $marketplaceMatches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.' }}</p>
-                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Open Marketplace alerts</a>
-            </section>
-        @endif
-        @if($discussionsEnabled)
-            <section class="homepage-section activity-panel" aria-labelledby="recent-replies-title">
-                <div class="section-heading">
-                    <h2 id="recent-replies-title">Recent discussion activity</h2>
-                    <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications') }}">View all <x-icon name="arrow" size="16"/></a>
-                </div>
-                <div class="panel">
-                    @if($recent->isEmpty())
-                        <p>No approved replies in discussions you follow yet.</p>
+    <div class="container page-shell narrow notification-feed">
+        <div class="page-intro"><div><h1>Notifications</h1></div></div>
+        <nav class="notification-feed-filter" aria-label="Notifications filter">
+            @foreach(['all' => 'All', 'unread' => 'Unread'] as $mode => $label)
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $mode === 'unread' ? ['view' => 'unread'] : []) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
+            @endforeach
+        </nav>
+        <div class="panel activity-panel notification-list">
+            @forelse($items as $notice)
+                @php($isOwner = $notice->source === 'owner')
+                @php($isAnnouncement = $notice->source === 'announcement')
+                @php($target = $isOwner ? ($ownerDestinations[$notice->id] ?? \App\Support\OwnerNotifications::destination($notice->kind, (int) $notice->target_id)) : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id : '/community/'.$notice->thread_id.'/replies/'.$notice->target_id))
+                @php($action = $isOwner ? '/account/notifications/updates/'.$notice->id.'/open' : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id.'/read' : '/account/community-notifications/'.$notice->id.'/open'))
+                <article class="item-row notification-feed-item @if(!$notice->read_at) is-unread @endif">
+                    @if($notice->read_at)
+                        <a class="notification-feed-row" href="{{ \App\Support\OwnerNotifications::scopedDestination($target) }}">
                     @else
-                        @foreach($recent as $notification)
-                        <div class="item-row">
-                            <div>
-                                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications/'.$notification->id.'/open') }}">@csrf
-                                    <h3><button class="notification-open-link" type="submit">{{ $notification->title }}</button></h3>
-                                </form>
-                                <p><strong>{{ $notification->actor_name }}</strong> {{ in_array($notification->reply_id, $directReplies, true) ? 'replied to your comment.' : (in_array((int) $notification->thread_id, $eventThreads, true) ? 'commented on this event.' : 'posted a reply in this discussion.') }}</p>
-                                <p>{{ \Illuminate\Support\Carbon::parse($notification->created_at)->diffForHumans() }}{{ $notification->read_at ? '' : ' · Unread' }}</p>
-                            </div>
-                            @if(! $notification->read_at)
-                                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications/'.$notification->id.'/read') }}">
-                                    @csrf
-                                    <button class="compact-icon" aria-label="Mark as read" title="Mark as read" type="submit"><x-icon name="check" size="19"/></button>
-                                </form>
-                            @endif
-                        </div>
-                        @endforeach
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($action) }}">@csrf
+                            @if($isAnnouncement)<input type="hidden" name="open" value="1">@endif
+                            <button class="notification-feed-row" type="submit">
                     @endif
-                </div>
-            </section>
+                        <span class="notification-feed-icon"><x-icon :name="$isAnnouncement ? 'bell' : ($isOwner ? 'check' : 'messages')" size="20"/></span>
+                        <span class="notification-feed-copy">
+                            <strong>{{ $isOwner ? \App\Support\OwnerNotifications::description($notice->kind, $notice->decision) : $notice->title }}</strong>
+                            @if(!$isOwner && !$isAnnouncement)<span>{{ $notice->actor_name }} {{ in_array($notice->target_id, $directReplies, true) ? 'replied to your comment.' : (in_array((int) $notice->thread_id, $eventThreads, true) ? 'commented on this event.' : 'posted a reply in this discussion.') }}</span>@endif
+                            @if($isAnnouncement)<span>{{ \Illuminate\Support\Str::limit($notice->body, 160) }}</span>@endif
+                            <small>{{ \Illuminate\Support\Carbon::parse($notice->created_at)->diffForHumans() }}</small>
+                        </span>
+                        @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
+                    @if($notice->read_at)</a>@else</button></form>@endif
+                </article>
+            @empty
+                <p class="notification-empty">{{ $view === 'unread' ? 'No unread notifications.' : 'No notifications yet.' }}</p>
+            @endforelse
+        </div>
+        @if($feed){{ $feed->links() }}@endif
+        @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
+            <p class="field-note">{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
         @endif
         @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
             <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>

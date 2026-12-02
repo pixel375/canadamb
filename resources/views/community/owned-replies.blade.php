@@ -1,6 +1,6 @@
 <x-layouts.site title="My replies">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a><h1>My replies</h1><p>Manage your replies and check their moderation status.</p></div><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse discussions</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a><h1>My replies</h1></div><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse discussions</a></div>
         
         <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
@@ -26,7 +26,7 @@
                     <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2>{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p></div>
                     <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
                     @if($item->thread->status === 'approved')
-                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', ['thread' => $item->thread_id]) }}">My replies in this discussion</a>
+                        
                         @if($item->status === 'approved')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->thread_id.'/replies/'.$item->id) }}">View published reply</a>@endif
                         @if(!$item->thread->locked && in_array($item->status, ['pending','approved','rejected'], true))
                             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/edit') }}">Edit reply</a>

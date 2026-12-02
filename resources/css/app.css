@@ -2137,3 +2137,18 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .chat-photo-lightbox::backdrop { background:rgba(0,0,0,.85); }
 .chat-photo-lightbox[open] { display:grid; justify-items:end; gap:8px; }
 .chat-photo-lightbox img { display:block; max-width:100%; max-height:75dvh; object-fit:contain; margin:auto; }
+
+.notification-feed-filter { display:flex; gap:20px; align-items:center; margin-bottom:10px; font-size:.88rem; }
+.notification-feed-filter [aria-current="page"] { border-bottom:2px solid var(--link); color:var(--text); padding-bottom:4px; }
+.notification-list { padding:0; overflow:hidden; }
+.notification-list .notification-feed-item { display:block; padding:0; margin:0; }
+.notification-feed-item > form { margin:0; }
+.notification-feed-row { border:0; border-radius:0; width:100%; text-align:left; background:transparent; color:inherit; font:inherit; display:flex; align-items:flex-start; gap:10px; padding:12px; cursor:pointer; }
+.notification-feed-row:hover,.notification-feed-row:focus-visible { background:var(--soft); }
+.notification-feed-item.is-unread { background:var(--soft); }
+.notification-feed-icon { color:var(--link); flex:0 0 25px; padding-top:2px; }
+.notification-feed-copy { flex:1; min-width:0; display:grid; gap:3px; overflow-wrap:anywhere; }
+.notification-feed-copy strong { font-size:.9rem; }
+.notification-feed-copy > span,.notification-feed-copy small { color:var(--muted); font-size:.79rem; }
+.notification-unread-dot { flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--link); margin-top:8px; }
+.notification-empty { padding:16px; color:var(--muted); }

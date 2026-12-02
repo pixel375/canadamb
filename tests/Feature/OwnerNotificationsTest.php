@@ -72,7 +72,7 @@ class OwnerNotificationsTest extends TestCase
         $this->actingAs($member)->get('https://brandonmb.ca/account/notifications')->assertOk()->assertDontSee('Your discussion was not approved.');
         $this->post('https://brandonmb.ca'.$read)->assertNotFound();
         $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Your discussion was not approved.')
-            ->assertSee('Contact support about this decision')->assertDontSee('Internal moderation note')
+            ->assertDontSee('Internal moderation note')
             ->assertSee('action="/account/notifications/updates/'.$alert->id.'/open"', false);
         $this->get('https://canadamb.ca/account/discussions?reference='.$thread->id)->assertOk()->assertSee($thread->title);
         $this->get('https://brandonmb.ca/account/discussions?reference='.$thread->id)->assertOk()->assertDontSee($thread->title);
@@ -103,7 +103,7 @@ class OwnerNotificationsTest extends TestCase
             ->assertRedirect('/account/notifications?submission_view=unread&announcement_view=all&announcements=2#submission-updates');
         $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
         $this->get('https://canadamb.ca/account/notifications?submission_view=unread')->assertOk()
-            ->assertSee('No unread submission updates on this portal.')->assertDontSee('Your discussion was not approved.');
+            ->assertDontSee('Your discussion was not approved.');
         $this->get('https://canadamb.ca/account/notifications?submission_view=all')->assertOk()->assertSee('Your discussion was not approved.');
         $thread->delete();
         $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your discussion was not approved.');
@@ -174,7 +174,7 @@ class OwnerNotificationsTest extends TestCase
         $path = '/account/properties/'.$item->id;
         $open = '/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open';
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->actingAs($owner)->get($host.'/account/notifications')->assertOk()->assertSee('View submission status');
+            $this->actingAs($owner)->get($host.'/account/notifications')->assertOk()->assertSee('notification-feed-row');
             $this->post($host.$open)->assertStatus(303)->assertRedirect($path);
             $this->get($host.$path)->assertOk()->assertSee($item->title);
         }

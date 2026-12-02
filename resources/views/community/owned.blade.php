@@ -1,6 +1,6 @@
 <x-layouts.site title="My discussions">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My discussions</h1><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">My replies</a></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community/new', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Start a discussion</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My discussions</h1><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', ['status' => 'pending']) }}">Pending comments</a></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community/new', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Start a discussion</a></div>
         
         <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>

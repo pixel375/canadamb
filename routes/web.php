@@ -125,6 +125,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/notifications/preferences', [AccountNotificationsController::class, 'preferences'])->middleware('throttle:8,1,notification-preferences');
     Route::get('/account/notifications', [AccountNotificationsController::class, 'index']);
     Route::post('/account/notifications/announcement-consent', [AccountNotificationsController::class, 'announcementConsent'])->middleware('throttle:8,1,broadcast-consent');
+    Route::get('/account/notifications/announcements/{receipt}', [AccountNotificationsController::class, 'announcement'])->whereNumber('receipt');
     Route::post('/account/notifications/announcements/{receipt}/read', [AccountNotificationsController::class, 'readAnnouncement'])->whereNumber('receipt')->middleware('throttle:30,1,announcement-read');
     Route::post('/account/notifications/devices', [PushDeviceController::class, 'store'])->middleware('throttle:8,1,push-register');
     Route::post('/account/notifications/devices/unsubscribe', [PushDeviceController::class, 'unsubscribe'])->middleware('throttle:12,1,push-unsubscribe');

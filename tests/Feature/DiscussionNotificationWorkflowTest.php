@@ -244,7 +244,6 @@ class DiscussionNotificationWorkflowTest extends TestCase
             ->assertSee('href="/community?location=brandon"', false)
             ->assertSee('name="browse" value="brandon"', false);
         $this->get('https://canadamb.ca/account/notifications?browse=brandon')->assertOk()
-            ->assertSee('href="/account/community-notifications?browse=brandon"', false)
             ->assertSee('action="/account/community-notifications/'.$notification.'/open?browse=brandon"', false);
         $this->get('https://canadamb.ca/account/community-notifications?view=unread&browse=brandon')->assertOk()
             ->assertSee('Winnipeg notification scope fixture')

@@ -42,7 +42,7 @@ const fs = require('node:fs');
             await page.goto(host + '/account/notifications');
             check(await page.getByRole('heading', { name: 'Notifications', exact: true }).isVisible(),
                 'Signed-in notifications hub missing: ' + width);
-            check(await page.getByText('1 unread reply notification').isVisible(),
+            check(await page.locator('.notification-feed-item.is-unread').count() === 1,
                 'Unread notification count incorrect: ' + width);
             check(await page.locator('.activity-panel .item-row').filter({ hasText: 'Community garden neighbours' }).count() > 0,
                 'Recent approved discussion reply missing: ' + width);
