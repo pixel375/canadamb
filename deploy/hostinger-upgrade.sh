@@ -18,6 +18,10 @@ sha=$2
 assets=$(cd "$3" && pwd -P)
 allow_database_changes=${4:-false}
 [[ "$allow_database_changes" == false || "$allow_database_changes" == true ]] || usage
+approved_manifest=${CANADAMB_APPROVED_FEATURE_MANIFEST:-}
+if [[ -n "$approved_manifest" ]]; then
+    [[ "$allow_database_changes" == true && "$approved_manifest" =~ ^[a-f0-9]{64}$ ]] || usage
+fi
 
 app="$site/canadamb-app"
 source="$app/source"

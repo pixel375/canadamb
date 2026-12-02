@@ -1,6 +1,8 @@
 <?php
 
-return [
+use App\Support\PrelaunchFeatureRelease;
+
+$settings = [
     'staging' => env('CANADAMB_STAGING', false),
     'prelaunch' => env('CANADAMB_PRELAUNCH', false),
     // Independent public launch decisions. Production defaults closed even if the preview gate is removed.
@@ -58,3 +60,11 @@ return [
     'cron_queue_drain' => env('CANADAMB_CRON_QUEUE_DRAIN', false),
     'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('CANADAMB_TRUSTED_PROXIES', ''))))),
 ];
+
+// Completed integrated features stay enabled across subsequent releases once the
+// exact reviewed schema batch has been recorded. Tests/local retain independent flags.
+if (env('APP_ENV') === 'production' && PrelaunchFeatureRelease::markerPresent()) {
+    $settings = array_replace($settings, array_fill_keys(PrelaunchFeatureRelease::FLAGS, true));
+}
+
+return $settings;

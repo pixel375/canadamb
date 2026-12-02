@@ -217,6 +217,15 @@ case "$action" in
         mv "$release/.preflight" "$release/.last-preflight"
         artisan "$release" down --retry=60
         artisan "$release" migrate --force
+        if [[ -n ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} ]]; then
+            [[ "$mode" == production-update && "$CANADAMB_APPROVED_FEATURE_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+            artisan "$release" network:reviewed-feature-release schema "$CANADAMB_APPROVED_FEATURE_MANIFEST"
+            artisan "$release" network:staged-plan
+            # Only activate completed feature flags after a successful schema-only check.
+            artisan "$release" network:reviewed-feature-release enable "$CANADAMB_APPROVED_FEATURE_MANIFEST"
+            artisan "$release" config:cache
+            artisan "$release" network:staged-plan
+        fi
         artisan "$release" db:seed --force
         if [[ ! -f "$shared/storage/oauth-private.key" && ! -f "$shared/storage/oauth-public.key" ]]; then
             artisan "$release" passport:keys --no-interaction

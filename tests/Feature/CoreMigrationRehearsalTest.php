@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\PrelaunchFeatureRelease;
 use App\Support\StagedActivationPlan;
 use App\Support\StagedFeatures;
 use Database\Seeders\DatabaseSeeder;
@@ -183,6 +184,39 @@ class CoreMigrationRehearsalTest extends TestCase
         $this->assertDatabaseCount('message_attachments', 1);
         $this->assertDatabaseCount('message_documents', 1);
         $this->assertDatabaseCount('community_reply_links', 1);
+    }
+
+    public function test_integrated_feature_release_applies_exact_full_inventory_and_only_completed_flags(): void
+    {
+        $manifest = PrelaunchFeatureRelease::MANIFEST;
+        $this->assertFalse(PrelaunchFeatureRelease::markerPresent());
+        $history = DB::table('migrations')->count();
+        try {
+            PrelaunchFeatureRelease::migrateReviewed(str_repeat('0', 64));
+            $this->fail('Unreviewed manifest must fail before migrations.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('manifest', $exception->getMessage());
+        }
+        $this->assertSame($history, DB::table('migrations')->count());
+        PrelaunchFeatureRelease::migrateReviewed($manifest);
+        $plan = PrelaunchFeatureRelease::checkedPlan($manifest, complete: true);
+        $this->assertCount(31, $plan['migrations']);
+        $this->assertSame($history + 31, DB::table('migrations')->count());
+        PrelaunchFeatureRelease::migrateReviewed($manifest);
+        $this->assertSame($history + 31, DB::table('migrations')->count());
+        foreach (PrelaunchFeatureRelease::FLAGS as $flag) {
+            config(['network.'.$flag => true]);
+        }
+        $this->artisan('network:staged-plan')->assertSuccessful();
+        foreach (StagedFeatures::inspect() as $flag => $feature) {
+            $this->assertTrue($feature['schema_ready'], $flag);
+            $this->assertSame(in_array($flag, PrelaunchFeatureRelease::FLAGS, true), $feature['configured'], $flag);
+        }
+        $this->assertFalse(config('network.real_estate_public_listings'));
+        $this->assertFalse(config('network.property_saves'));
+        $this->assertFalse(config('network.commercial_test_checkout'));
+        $this->artisan('network:reviewed-feature-release', ['phase' => 'enable', 'manifest' => $manifest])->assertFailed();
+        $this->assertFalse(PrelaunchFeatureRelease::markerPresent());
     }
 
     public function test_recorded_schema_with_missing_foreign_key_is_drift_even_with_flags_off(): void

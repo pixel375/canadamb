@@ -11,6 +11,7 @@ use App\Support\LaunchAssessment;
 use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
 use App\Support\OwnerNotifications;
+use App\Support\PrelaunchFeatureRelease;
 use App\Support\PropertyMediaInventory;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
@@ -93,6 +94,27 @@ Artisan::command('network:staged-plan', function () {
 
     return $plan['blockers'] === [] ? 0 : 1;
 })->purpose('Read-only fixed core/commercial migration plan, file hashes and drift checks; never migrate or activate');
+
+Artisan::command('network:reviewed-feature-release {phase : schema or enable} {manifest}', function (string $phase, string $manifest) {
+    if (! app()->isProduction()) {
+        $this->error('This command requires guarded private production maintenance.');
+
+        return 1;
+    }
+    PrelaunchFeatureRelease::requireProductionMaintenance();
+    if ($phase === 'schema') {
+        PrelaunchFeatureRelease::migrateReviewed($manifest);
+    } elseif ($phase === 'enable') {
+        PrelaunchFeatureRelease::enableReviewed($manifest);
+    } else {
+        $this->error('Select schema or enable.');
+
+        return 1;
+    }
+    $this->info('Reviewed feature release phase completed: '.$phase);
+
+    return 0;
+})->purpose('Exact owner-approved schema and feature activation inside guarded private deployment maintenance only');
 
 Artisan::command('messages:attachment-inventory {--limit=500}', function (MessageFileInventory $inventory) {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5000]]);
