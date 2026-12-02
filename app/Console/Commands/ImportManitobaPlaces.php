@@ -10,7 +10,7 @@ use RuntimeException;
 
 class ImportManitobaPlaces extends Command
 {
-    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--rehearsal-only : Permit full import in a disposable testing environment only}';
+    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--review-output= : Write a new local JSON candidate review file without applying} {--rehearsal-only : Permit full import in a disposable testing environment only}';
 
     protected $description = 'Validate or import a reviewed English Manitoba CGNDB CSV';
 
@@ -90,6 +90,9 @@ class ImportManitobaPlaces extends Command
             $this->reviewInventory($rows);
         }
         try {
+            if ($this->option('review-output') !== null && ($this->option('apply') || $this->option('selection') !== null || $this->option('rehearsal-only'))) {
+                throw new RuntimeException('Review output is a separate full-source dry run; do not combine with selection or apply.');
+            }
             if ($this->option('rehearsal-only')) {
                 if (! app()->environment('testing') || $this->option('selection') !== null) {
                     throw new RuntimeException('Full-source rehearsal is restricted to testing and cannot be combined with a reviewed selection.');
@@ -110,6 +113,9 @@ class ImportManitobaPlaces extends Command
                 $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
                 foreach ($rows as $key => $record) {
                     $this->checkCollision($key, $record, $sourceId, false);
+                }
+                if ($this->option('review-output') !== null) {
+                    $this->writeReview($rows, $checksum);
                 }
             } catch (RuntimeException $exception) {
                 $this->error($exception->getMessage());
@@ -159,18 +165,84 @@ class ImportManitobaPlaces extends Command
         return $selected;
     }
 
+    private function reviewClass(array $record): string
+    {
+        return match (true) {
+            in_array($record['type'], self::ADMINISTRATIVE, true) => 'municipal or district record',
+            in_array($record['type'], self::FIRST_NATION_ADMINISTRATIVE, true) => 'First Nation administrative or reserve record',
+            default => 'settlement candidate',
+        };
+    }
+
+    private function normalizedName(array $record): string
+    {
+        return Str::lower(Str::squish($record['name']));
+    }
+
+    private function writeReview(array $rows, string $checksum): void
+    {
+        $names = [];
+        foreach ($rows as $key => $record) {
+            $names[$this->normalizedName($record)][] = (string) $key;
+        }
+        ksort($rows, SORT_STRING);
+        $records = [];
+        foreach ($rows as $key => $record) {
+            $group = $names[$this->normalizedName($record)];
+            sort($group, SORT_STRING);
+            $classes = array_unique(array_map(fn (string $id) => $this->reviewClass($rows[$id]), $group));
+            $records[] = [
+                'id' => (string) $key,
+                'source_name' => $record['name'],
+                'type' => $record['type'],
+                'review_class' => $this->reviewClass($record),
+                'latitude' => $record['latitude'],
+                'longitude' => $record['longitude'],
+                'proposed_slug' => $this->slug($key, $record),
+                'starter_mapping' => self::STARTERS[$key] ?? null,
+                'repeated_name_ids' => count($group) > 1 ? $group : [],
+                'cross_class_name' => count($classes) > 1,
+                'decision' => 'unreviewed',
+                'evidence' => [],
+            ];
+        }
+        $json = json_encode(['csv_sha256' => $checksum, 'records' => $records], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new RuntimeException('Could not encode the candidate review file.');
+        }
+        // Never overwrite an existing file, follow a symlink, or expose a
+        // potentially sensitive historical name in command output.
+        $path = $this->option('review-output');
+        if (! is_string($path) || $path === '' || str_contains($path, '://') || str_contains($path, "\0") || ! is_dir(dirname($path))) {
+            throw new RuntimeException('Review output must be a new local file in an existing directory.');
+        }
+        $mask = umask(0077);
+        try {
+            $stream = @fopen($path, 'xb');
+        } finally {
+            umask($mask);
+        }
+        if (! $stream) {
+            throw new RuntimeException('Review output must be a new writable local file.');
+        }
+        try {
+            if (fwrite($stream, $json) !== strlen($json) || ! fflush($stream)) {
+                throw new RuntimeException('Review output could not be written completely; discard the incomplete file.');
+            }
+        } finally {
+            fclose($stream);
+        }
+        $this->info('Unreviewed local candidate file written; no selection or approval created.');
+    }
+
     private function reviewInventory(array $rows): void
     {
         $classes = ['settlement candidate' => 0, 'municipal or district record' => 0, 'First Nation administrative or reserve record' => 0];
         $names = [];
         foreach ($rows as $record) {
-            $class = match (true) {
-                in_array($record['type'], self::ADMINISTRATIVE, true) => 'municipal or district record',
-                in_array($record['type'], self::FIRST_NATION_ADMINISTRATIVE, true) => 'First Nation administrative or reserve record',
-                default => 'settlement candidate',
-            };
+            $class = $this->reviewClass($record);
             $classes[$class]++;
-            $name = Str::lower(Str::squish($record['name']));
+            $name = $this->normalizedName($record);
             $names[$name][] = $class;
         }
         $ambiguous = array_filter($names, fn (array $group) => count($group) > 1);

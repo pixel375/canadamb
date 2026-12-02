@@ -70,6 +70,43 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_review_output_is_checksum_bound_deterministic_unapproved_and_never_overwrites(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $output = $file.'.review.json';
+        $before = DB::table('locations')->orderBy('id')->get()->toArray();
+        $sourceCount = DB::table('location_sources')->count();
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST02,Review place,Rural Municipality,50.2,-99.2,Manitoba\n"
+                ."TST01,Review Place,Locality,50.1,-99.1,Manitoba\n"
+                ."TST03,Separate Place,Northern Community,55.1,-99.1,Manitoba\n";
+            file_put_contents($file, $csv);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--review-output' => $output, '--apply' => true])->assertFailed();
+            $this->assertFileDoesNotExist($output);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--review-output' => $output])->assertSuccessful();
+            $raw = file_get_contents($output);
+            $review = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame(hash('sha256', $csv), $review['csv_sha256']);
+            $this->assertSame(['TST01', 'TST02', 'TST03'], array_column($review['records'], 'id'));
+            $this->assertSame(['TST01', 'TST02'], $review['records'][0]['repeated_name_ids']);
+            $this->assertTrue($review['records'][0]['cross_class_name']);
+            $this->assertSame([], $review['records'][2]['repeated_name_ids']);
+            $this->assertSame(['unreviewed', 'unreviewed', 'unreviewed'], array_column($review['records'], 'decision'));
+            $this->assertSame('review-place-tst01', $review['records'][0]['proposed_slug']);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--review-output' => $output])->assertFailed();
+            $this->assertSame($raw, file_get_contents($output));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $output, '--apply' => true])->assertFailed();
+            $this->assertEquals($before, DB::table('locations')->orderBy('id')->get()->toArray());
+            $this->assertDatabaseCount('location_sources', $sourceCount);
+        } finally {
+            unlink($file);
+            if (is_file($output)) {
+                unlink($output);
+            }
+        }
+    }
+
     public function test_apply_requires_checksum_bound_unique_selection_and_preserves_excluded_records(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');

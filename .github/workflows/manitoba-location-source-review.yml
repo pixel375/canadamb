@@ -59,7 +59,20 @@ jobs:
               'title' => 'Disposable import rehearsal', 'category' => 'general', 'body' => 'Existing location reference fixture.']);
           $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
           PHP
-          php artisan locations:import-cgn /tmp/manitoba-names.csv
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --review-output=/tmp/manitoba-candidate-review.json
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          path = pathlib.Path('/tmp/manitoba-candidate-review.json')
+          review = json.loads(path.read_text())
+          assert review['csv_sha256'] == hashlib.sha256(pathlib.Path('/tmp/manitoba-names.csv').read_bytes()).hexdigest()
+          records = review['records']
+          ids = [r['id'] for r in records]
+          assert ids and ids == sorted(set(ids))
+          assert all(r['decision'] == 'unreviewed' and r['evidence'] == [] for r in records)
+          assert all(set(r['repeated_name_ids']) <= set(ids) for r in records)
+          print('Local review file validated:', len(ids), 'unreviewed identifiers; no names or records published.')
+          path.unlink()
+          PY
           echo 'Snapshot parsing and aggregate candidate classification only. No production data or human name/boundary review performed.'
 
       - name: Rehearse repeat import in disposable database only
