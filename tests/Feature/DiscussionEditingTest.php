@@ -45,7 +45,7 @@ class DiscussionEditingTest extends TestCase
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'from' => 'discussion', 'page' => 2])
             ->assertRedirect('/community/'.$thread->id.'?page=2#discussion-replies');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'from' => 'https://example.test'])->assertSessionHasErrors('from');
-        $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.');
+        $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.')->assertSee('Delete comment');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your reply status is unchanged.');
         $this->assertSame('approved', $reply->fresh()->status);
         $this->put($base, ['body' => 'Edited reply text.', 'version' => $version])->assertRedirect('/account/replies')->assertSessionHasNoErrors();
@@ -64,7 +64,7 @@ class DiscussionEditingTest extends TestCase
         $thread->forceFill(['locked' => true])->save();
         $this->actingAs($owner)->get($base.'/edit')->assertConflict();
         $thread->forceFill(['locked' => false])->save();
-        $this->post($base.'/withdraw', ['version' => $reply->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($base.'/withdraw', ['version' => $reply->fresh()->contentVersion(), 'from' => 'discussion', 'page' => 1])->assertRedirect('/community/'.$thread->id.'#discussion-replies')->assertSessionHasNoErrors();
         $this->get($public)->assertDontSee('Edited reply text.');
         $this->get($public.'/replies/'.$reply->id)->assertNotFound();
         $this->get('https://brandonmb.ca/account/replies?status=withdrawn')->assertSee('Edited reply text.');

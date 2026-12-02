@@ -179,6 +179,9 @@ final class AccountNotificationsController extends Controller
         $counts = $activity->counts($user, $site);
         $discussionsEnabled = app(Community::class)->enabled($site, 'community');
         $view = $request->validate(['view' => 'nullable|in:all,unread'])['view'] ?? 'all';
+        // Old notification links may still contain a section-specific page number.
+        $legacyPage = isset($filters['announcement_view']) && ! isset($filters['submission_view'])
+            ? ($filters['announcements'] ?? 1) : ($filters['updates'] ?? 1);
         $queries = [];
         if ($discussionsEnabled) {
             $queries[] = $activity->discussionNotifications($user, $site)
@@ -203,7 +206,7 @@ final class AccountNotificationsController extends Controller
                 ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
                 ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')))
                 ->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
-                ->paginate(self::PAGE_SIZE, ['*'], 'page', max(1, $request->integer('page') ?: (int) ($filters['updates'] ?? $filters['announcements'] ?? 1)))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
+                ->paginate(self::PAGE_SIZE, ['*'], 'page', max(1, $request->integer('page') ?: (int) $legacyPage))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
         }
         $items = collect($feed?->items() ?? []);
         $replyItems = $items->where('source', 'reply');

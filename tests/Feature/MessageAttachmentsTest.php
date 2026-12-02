@@ -80,12 +80,14 @@ class MessageAttachmentsTest extends TestCase
         $download = $url.'/attachments/'.$attachment->message_id;
         $this->get($download)->assertOk()->assertHeader('Content-Type', 'image/webp');
         $this->get($download.'?preview=1')->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($download.'?inline=1')->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Content-Disposition', 'inline; filename=canadamb-photo.webp')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertDatabaseHas('messages', ['id' => $attachment->message_id, 'body' => '']);
         $photoExport = ['current_password' => 'password', 'section' => 'sent-photo-metadata'];
         $this->post($export, $photoExport)->assertOk()->assertJsonCount(1, 'records')
             ->assertJsonPath('records.0.message_id', $attachment->message_id)->assertJsonMissingPath('records.0.image_path')->assertJsonMissingPath('records.0.thumbnail_path');
         $this->actingAs($stranger)->get($download)->assertNotFound();
         $this->get($download.'?preview=1')->assertNotFound();
+        $this->get($download.'?inline=1')->assertNotFound();
         $photoExport['section'] = 'received-photo-metadata';
         $this->post($export, $photoExport)->assertOk()->assertJsonCount(0, 'records');
         $this->actingAs($owner)->post($export, $photoExport)->assertOk()->assertJsonCount(1, 'records')

@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\NetworkSettings;
 use App\Support\OwnerNotifications;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -29,6 +30,34 @@ class OwnerNotificationsTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_automatic_publication_does_not_send_self_approval_alerts(): void
+    {
+        config(['network.owner_notifications' => true, 'network.event_discussions' => true]);
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->create();
+        $follower = User::factory()->create();
+        $settings = app(NetworkSettings::class);
+        $this->actingAs($admin)->post('https://canadamb.ca/admin/publication-policy', [
+            'configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
+            'policy' => ['listings' => 'verified', 'discussions' => 'verified', 'replies' => 'verified', 'events' => 'verified'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($settings->state())])->assertRedirect();
+        $base = 'https://brandonmb.ca';
+        $this->actingAs($member)->post($base.'/marketplace', ['title' => 'Automatic listing fixture', 'description' => 'A useful wooden desk.', 'price' => 25, 'category' => 'furniture', 'condition' => 'good'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', Listing::sole()->status);
+        $this->post($base.'/community', ['title' => 'Automatic thread fixture', 'body' => 'A community gardening discussion.', 'category' => 'general'])->assertRedirect()->assertSessionHasNoErrors();
+        $thread = CommunityThread::sole();
+        $this->assertSame('approved', $thread->status);
+        $this->actingAs($follower)->post($base.'/community/'.$thread->id.'/follow')->assertRedirect();
+        $this->actingAs($member)->post($base.'/community/'.$thread->id.'/replies', ['body' => 'A published reply fixture.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('approved', $thread->replies()->sole()->status);
+        $this->assertDatabaseHas('community_notifications', ['user_id' => $follower->id, 'reply_id' => $thread->replies()->sole()->id]);
+        $date = now('America/Winnipeg')->addDays(7)->format('Y-m-d');
+        $this->post($base.'/events', ['title' => 'Automatic event fixture', 'body' => 'A public community meeting.', 'category' => 'community', 'venue' => 'Hall', 'organizer' => 'Club', 'starts_at' => $date.'T10:00', 'ends_at' => $date.'T11:00'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('community_events', ['title' => 'Automatic event fixture', 'status' => 'approved']);
+        $this->assertDatabaseCount('owner_notifications', 0);
     }
 
     public function test_approved_comment_notification_opens_the_public_comment(): void
