@@ -4,7 +4,7 @@
             @auth <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved-jobs') }}" class="button button-outline">Saved jobs</a> @endauth
         </div>
         <div class="browse-workspace">
-        <details class="search-disclosure browse-sidebar" @if(!empty($filters)) open @endif>
+        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> Search jobs <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>

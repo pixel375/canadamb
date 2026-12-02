@@ -40,7 +40,7 @@
                         <a class="discussion-filter-chip" href="/community?{{ http_build_query(['category' => $key] + $categoryParams) }}" aria-current="{{ ($filters['category'] ?? null) === $key ? 'page' : 'false' }}">{{ $label }} <small>{{ $categoryCounts[$key] ?? 0 }}</small></a>
                     @endforeach
                 </nav>
-                <details class="search-disclosure" {{ !empty($filters) ? 'open' : '' }}>
+                <details class="search-disclosure" @if($errors->any()) open @endif>
                     <summary><x-icon name="search" size="18"/> Search discussions <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
                     <form method="get" action="/community" class="panel filter-bar">
                         <label>Search discussions<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search conversations"></label>

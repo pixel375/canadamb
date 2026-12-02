@@ -62,6 +62,7 @@ const password = 'New-browser-qa-42';
         console.log('PASS: saved Marketplace search, rename, revise and run');
 
         await visit(page, '/account/notifications');
+        await page.locator('.notification-settings > summary').click();
         await page.locator('select[name="discussion_replies"]').selectOption('0');
         await page.locator('select[name="job_summary"]').selectOption('0');
         await page.getByRole('button', { name: 'Save notification preferences' }).click();

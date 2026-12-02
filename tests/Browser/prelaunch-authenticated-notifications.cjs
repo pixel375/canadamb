@@ -279,7 +279,9 @@ const fs = require('node:fs');
                 const sidebar = page.locator('.browse-workspace > details.browse-sidebar');
                 const results = page.locator('.browse-workspace > .browse-results-column');
                 check(await sidebar.isVisible() && await results.isVisible(), 'Browse workspace missing: ' + route);
+                check(!(await sidebar.evaluate(el => el.open)), 'Browse filters should start collapsed: ' + route);
                 if (width >= 1024) {
+                    await sidebar.locator(':scope > summary').click();
                     await sidebar.locator('form').waitFor({ state: 'visible' });
                     const bounds = await page.evaluate(() => {
                         const sidebar = document.querySelector('.browse-sidebar').getBoundingClientRect();

@@ -61,7 +61,7 @@
         </section>
 
         <div class="browse-workspace">
-        <details class="property-search-panel browse-sidebar" {{ count($filters) > 0 ? 'open' : '' }}>
+        <details class="property-search-panel browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> Search and filter Real Estate <x-icon name="chevron-down" size="17"/></summary>
             <form action="/real-estate" method="get" class="panel filter-bar" role="search">
                 <label>Keywords<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search homes and land"></label>

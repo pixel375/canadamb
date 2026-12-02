@@ -65,7 +65,7 @@
                     @if($canParticipate)
                         <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">@csrf
                             @if($following)@method('DELETE')@endif
-                            <button type="submit" class="button button-outline" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="17"/> {{ $following ? 'Stop following' : 'Follow' }}</button>
+                            <button type="submit" class="button button-outline" aria-label="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="17"/> {{ $following ? 'Stop following' : 'Follow' }}</button>
                         </form>
                     @endif
                 </div>

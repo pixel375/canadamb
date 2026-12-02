@@ -1,12 +1,6 @@
 import Alpine from 'alpinejs';
 
-// Show browse filters immediately on desktop, without forcing them open on
-// phones or preventing a visitor from collapsing the native disclosure.
-if (window.matchMedia('(min-width: 1024px)').matches) {
-    for (const sidebar of document.querySelectorAll('details.browse-sidebar')) {
-        sidebar.open = true;
-    }
-}
+// Search and filter disclosures start closed on every viewport.
 
 
 const modes = ['system', 'light', 'dark'];

@@ -73,10 +73,10 @@
                                 <h3>{{ \App\Support\OwnerNotifications::description($alert->kind, $alert->decision) }}</h3>
                                 <p>{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
                                 @if($alert->read_at)
-                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</a>
+                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}" aria-label="{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</a>
                                 @else
                                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/updates/'.$alert->id.'/open') }}">@csrf
-                                        <button class="button button-outline" type="submit">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</button>
+                                        <button class="button button-outline" type="submit" aria-label="{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</button>
                                     </form>
                                 @endif
                                 @if(in_array($alert->decision, ['rejected', 'removed', 'changes_requested', 'superseded'], true))<a class="text-link" href="/contact">Contact support about this decision</a>@endif
@@ -146,7 +146,7 @@
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/announcement-consent') }}" class="form-stack">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\BroadcastConsent::version($broadcastOptedIn) }}">
                     <label>Announcements<select name="opted_in"><option value="0" @selected(!$broadcastOptedIn)>Do not receive announcements</option><option value="1" @selected($broadcastOptedIn)>Receive announcements</option></select></label>
-                    <button class="button button-primary">Save</button>
+                    <button class="button button-primary" aria-label="Save announcement preference">Save</button>
                 </form>
             </section>
         @endif
@@ -156,8 +156,8 @@
                 <p>{{ $pushDelivery ? 'Activity alerts' : 'Delivery not available yet.' }}</p>
                 <form hidden data-push-token>@csrf</form>
                 <div class="form-grid" hidden data-push-controls>
-                    @if($pushKey)<button type="button" class="button button-primary" data-push-register>Enable on this device</button>@endif
-                    <button type="button" class="button button-outline" data-push-unsubscribe>Disable on this device</button>
+                    @if($pushKey)<button type="button" class="button button-primary" data-push-register aria-label="Register this device">Enable on this device</button>@endif
+                    <button type="button" class="button button-outline" data-push-unsubscribe aria-label="Unsubscribe this browser">Disable on this device</button>
                 </div>
                 <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
                 <h3>Devices</h3>
@@ -176,7 +176,7 @@
                     <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>
                     <label>Job alerts in this dashboard<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>
                     
-                    <button class="button button-primary">Save</button>
+                    <button class="button button-primary" aria-label="Save notification preferences">Save</button>
                 </form>
             </section>
         @endif

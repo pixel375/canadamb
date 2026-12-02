@@ -135,7 +135,7 @@ class ExtendedMessagingTest extends TestCase
         $versions = $threads->mapWithKeys(fn ($item) => [$item->id => $item->archiveVersion($owner->id, (int) $item->messages()->max('id'))])->all();
         $selection = ['conversations' => $threads->modelKeys(), 'versions' => $versions, 'action' => 'archive', 'confirm_selection' => '1'];
         $this->actingAs($other)->post($batch, $selection)->assertNotFound();
-        $this->actingAs($owner)->get($base.'/account/messages')->assertOk()->assertSee('Archive selected conversations');
+        $this->actingAs($owner)->get($base.'/account/messages')->assertOk()->assertSee('aria-label="Archive conversation"', false)->assertDontSee('Archive selected conversations');
         $this->post($batch, array_replace($selection, ['versions' => array_replace($versions, [$thread->id => str_repeat('0', 64)])]))->assertSessionHasErrors('conversations');
         $this->assertNull($thread->fresh()->seller_archived_at);
         $this->post($batch, $selection + ['sort' => 'oldest', 'q' => '0'])->assertRedirect('/account/messages?view=archived&q=0&sort=oldest')->assertSessionHasNoErrors();
