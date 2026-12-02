@@ -22,15 +22,15 @@ final class QueueInventory
             // One aggregate statement keeps the mutually exclusive job states
             // consistent even while a worker reserves or completes jobs.
             $snapshot = DB::connection($connection)->table($table)
-                ->selectRaw('COUNT(CASE WHEN reserved_at IS NULL AND available_at <= ? THEN 1 END) AS ready', [$now])
-                ->selectRaw('COUNT(CASE WHEN reserved_at IS NULL AND available_at > ? THEN 1 END) AS delayed', [$now])
-                ->selectRaw('COUNT(CASE WHEN reserved_at IS NOT NULL THEN 1 END) AS reserved')
-                ->selectRaw('COUNT(CASE WHEN reserved_at <= ? THEN 1 END) AS retryable_reservations', [$now - $retry])
+                ->selectRaw('COUNT(CASE WHEN reserved_at IS NULL AND available_at <= ? THEN 1 END) AS jobs_ready', [$now])
+                ->selectRaw('COUNT(CASE WHEN reserved_at IS NULL AND available_at > ? THEN 1 END) AS jobs_delayed', [$now])
+                ->selectRaw('COUNT(CASE WHEN reserved_at IS NOT NULL THEN 1 END) AS jobs_reserved')
+                ->selectRaw('COUNT(CASE WHEN reserved_at <= ? THEN 1 END) AS jobs_retryable_reservations', [$now - $retry])
                 ->selectRaw('MIN(CASE WHEN reserved_at IS NULL AND available_at <= ? THEN available_at END) AS oldest_ready', [$now])
                 ->first();
             $result['database_queue'] = true;
             foreach (['ready', 'delayed', 'reserved', 'retryable_reservations'] as $key) {
-                $result[$key] = (int) $snapshot->{$key};
+                $result[$key] = (int) $snapshot->{'jobs_'.$key};
             }
             $result['oldest_ready_seconds'] = $snapshot->oldest_ready === null ? null : max(0, $now - (int) $snapshot->oldest_ready);
         }

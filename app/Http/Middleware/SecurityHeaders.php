@@ -15,7 +15,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin', false);
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-        if ($request->is('admin', 'admin/*', 'auth/*', 'oauth', 'oauth/*', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*', 'account', 'account/*', 'policies')) {
+        if ($request->is('admin', 'admin/*', 'api', 'api/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*', 'account', 'account/*', 'policies')) {
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }
         if (! app()->isLocal() && $request->isSecure()) {
@@ -34,7 +34,7 @@ class SecurityHeaders
         if ($filteredDiscovery || $request->is('users/*')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
-        if (config('network.staging') || ! config('network.public_indexing_enabled') || $request->is('admin', 'admin/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'account', 'account/*', 'policies', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {
+        if (config('network.staging') || ! config('network.public_indexing_enabled') || $request->is('admin', 'admin/*', 'api', 'api/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'account', 'account/*', 'policies', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }

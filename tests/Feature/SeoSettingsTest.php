@@ -59,6 +59,22 @@ class SeoSettingsTest extends TestCase
             ->assertDontSee('<link rel="canonical" href="https://brandonmb.ca/events">', false);
     }
 
+    public function test_public_api_responses_are_not_indexable_or_cacheable_on_either_host(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            foreach (['/api/v1/marketplace', '/api/v1/marketplace?view=all', '/api/v1/locations'] as $path) {
+                $this->getJson($host.$path)->assertOk()
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                    ->assertHeader('Cache-Control', 'no-store, private')
+                    ->assertHeader('Referrer-Policy', 'no-referrer')
+                    ->assertHeader('X-Content-Type-Options', 'nosniff');
+            }
+            $this->get($host.'/marketplace')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+            $this->get($host.'/sitemap.xml')->assertOk()->assertDontSee('/api/');
+        }
+    }
+
     public function test_member_profiles_remain_browsable_but_not_indexable(): void
     {
         config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
