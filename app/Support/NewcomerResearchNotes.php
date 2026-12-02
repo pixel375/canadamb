@@ -4,7 +4,7 @@ namespace App\Support;
 
 final class NewcomerResearchNotes
 {
-    public static function inspect(string $type, string $slug): array
+    public static function inspect(string $type, string $slug, bool $includeStoredText = false): array
     {
         $record = config('newcomers.'.$type.'.'.$slug, []);
         $notes = config('newcomer_research_notes.'.$type.'.'.$slug, []);
@@ -33,7 +33,7 @@ final class NewcomerResearchNotes
                 'review_due' => $review['review_due'],
                 'source_record' => $trusted ? $source : [],
                 'review' => $valid ? $review['status'] : 'invalid',
-            ];
+            ] + ($includeStoredText ? ['stored_text' => is_string($note['text'] ?? null) ? $note['text'] : null] : []);
         }
 
         return $result;

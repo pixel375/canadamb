@@ -579,6 +579,36 @@ class MoveToManitobaTest extends TestCase
         $this->post($base, ['status' => 'current'])->assertStatus(405);
     }
 
+    public function test_claim_review_queue_filters_and_preserves_withheld_text_privately(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-12-09 18:00:00 UTC');
+        $public = 'https://canadamb.ca/move-to-manitoba/countries/germany';
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $response = $this->get('https://'.$host.'/move-to-manitoba/countries/germany')->assertOk()
+                ->assertDontSee('Certificate language and overseas applications')
+                ->assertSee('2 notes need a fresh review');
+            $this->assertSame(1, substr_count($response->getContent(), 'data-newcomer-withheld-summary'));
+        }
+        $base = 'https://canadamb.ca/admin/newcomers';
+        $this->get($base.'?note_q=Germany')->assertRedirect();
+        $this->actingAs(User::factory()->create())->get($base.'?note_q=Germany')->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'network_admin']));
+        $this->get($base.'?note_q=Germany&note_status=expired')->assertOk()
+            ->assertSee('Certificate language and overseas applications')
+            ->assertSee('older German certificates issued before February 2019')
+            ->assertViewHas('notes', fn ($notes) => $notes->count() === 2 && $notes->every(fn ($note) => $note['guide'] === 'countries/germany' && $note['review'] === 'expired'));
+        $this->get($public)->assertOk()->assertDontSee('older German certificates issued before February 2019');
+        $this->get($base.'?note_q=Germany&note_status=current')->assertOk()->assertSee('No research notes match these filters.');
+        $this->getJson($base.'?note_status=unknown')->assertUnprocessable();
+        $this->getJson($base.'?note_q%5B%5D=invalid')->assertUnprocessable();
+        config(['newcomer_research_notes.countries.germany.0.checked_on' => 'invalid']);
+        $this->get($base.'?note_q=Germany&note_status=invalid')->assertOk()
+            ->assertViewHas('notes', fn ($notes) => $notes->count() === 1 && $notes->first()['review'] === 'invalid');
+        $this->post($base, ['note_status' => 'current'])->assertStatus(405);
+    }
+
     public function test_worldwide_selector_distinguishes_researched_guides_from_generic_directory(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
