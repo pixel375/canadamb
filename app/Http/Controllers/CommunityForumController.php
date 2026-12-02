@@ -635,6 +635,7 @@ class CommunityForumController extends Controller
     private function notificationReturnPath(array $data): string
     {
         $filters = array_intersect_key($data, array_flip(['view', 'q', 'period', 'page']));
+
         return LocationScope::detailUrl('/account/community-notifications', array_filter($filters, fn ($value) => $value !== null && $value !== ''));
     }
 

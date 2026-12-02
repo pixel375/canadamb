@@ -150,7 +150,7 @@
                             <a href="/account/settings"><x-icon name="settings" size="17"/> Settings</a>
                             @if($marketEnabled)
                                 <a href="/account/listings"><x-icon name="marketplace" size="17"/> My listings</a>
-                                <a href="/account/saved"><x-icon name="tag" size="17"/> Saved listings</a>
+                                <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}"><x-icon name="tag" size="17"/> Saved listings</a>
                             @endif
                             @can('manage-network')
                                 <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="17"/> Administration</a>

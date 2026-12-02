@@ -291,7 +291,7 @@ class JobController extends Controller
         $item = $this->visible($request)->findOrFail($job);
         DB::table('job_posting_bookmarks')->insertOrIgnore(['job_posting_id' => $item->id, 'user_id' => $request->user()->id]);
 
-        return redirect($request->input('return_to') === 'job' ? LocationScope::detailUrl('/jobs/'.$item->id) : '/account/saved-jobs')->with('status', 'Job saved.');
+        return redirect($request->input('return_to') === 'job' ? LocationScope::detailUrl('/jobs/'.$item->id) : LocationScope::detailUrl('/account/saved-jobs'))->with('status', 'Job saved.');
     }
 
     public function remove(Request $request, int $job)
@@ -321,7 +321,7 @@ class JobController extends Controller
         if (($filters['sort'] ?? 'recent') === 'closing') {
             $items->orderBy('closing_on');
         }
-        $items = $items->latest('published_at')->latest('id')->paginate(18)->appends($filters);
+        $items = $items->latest('published_at')->latest('id')->paginate(18)->appends($filters + LocationScope::detailParams());
 
         $unavailable = DB::table('job_posting_bookmarks as bookmarks')->join('job_postings as jobs', 'jobs.id', '=', 'bookmarks.job_posting_id')
             ->join('business_locations as branches', 'branches.id', '=', 'jobs.business_location_id')
@@ -330,7 +330,7 @@ class JobController extends Controller
             ->when($site->location_id, fn ($query, $id) => $query->where('branches.location_id', $id))
             ->where(fn ($query) => $query->where('jobs.status', '!=', 'approved')->orWhereNull('jobs.published_at')->orWhere('jobs.published_at', '>', now())->orWhere('jobs.closing_on', '<', $this->jobs->closingToday())
                 ->orWhere('businesses.status', '!=', 'active')->orWhere('branches.location_status', 'closed'))
-            ->orderByDesc('bookmarks.job_posting_id')->paginate(15, ['bookmarks.job_posting_id'], 'unavailable_page')->appends($filters);
+            ->orderByDesc('bookmarks.job_posting_id')->paginate(15, ['bookmarks.job_posting_id'], 'unavailable_page')->appends($filters + LocationScope::detailParams());
         if ($items->currentPage() > 1) {
             $unavailable->appends(['page' => $items->currentPage()]);
         }
@@ -400,9 +400,7 @@ class JobController extends Controller
 
     private function savedReturnPath(array $filters): string
     {
-        $query = http_build_query(array_filter($filters, fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/saved-jobs'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/saved-jobs', array_filter($filters, fn ($value) => $value !== null && $value !== ''));
     }
 
     private function visible(Request $request)

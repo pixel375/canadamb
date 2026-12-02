@@ -45,7 +45,7 @@ class ListingEngagementController extends Controller
         $item = $this->visibleListing($request, $listing);
         DB::table('listing_favourites')->insertOrIgnore(['user_id' => $request->user()->id, 'listing_id' => $item->id]);
 
-        return redirect($request->input('return_to') === 'listing' ? LocationScope::detailUrl('/marketplace/'.$item->id) : '/account/saved')->with('status', 'Listing saved.');
+        return redirect($request->input('return_to') === 'listing' ? LocationScope::detailUrl('/marketplace/'.$item->id) : LocationScope::detailUrl('/account/saved'))->with('status', 'Listing saved.');
     }
 
     public function remove(Request $request, int $listing)
@@ -74,7 +74,7 @@ class ListingEngagementController extends Controller
             ->when($site->location_id, fn ($query, $id) => $query->where('listings.location_id', $id))
             ->where(function ($query) {
                 $query->where('listings.status', '!=', 'active')->orWhereNull('listings.expires_at')->orWhere('listings.expires_at', '<=', now());
-            })->orderByDesc('listing_favourites.listing_id')->paginate(15, ['listing_favourites.listing_id'], 'unavailable_page')->appends($filters);
+            })->orderByDesc('listing_favourites.listing_id')->paginate(15, ['listing_favourites.listing_id'], 'unavailable_page')->appends($filters + LocationScope::detailParams());
         $matching = $this->marketplace->visible($site)->whereExists(function ($query) use ($request) {
             $query->selectRaw('1')->from('listing_favourites')->whereColumn('listing_id', 'listings.id')->where('user_id', $request->user()->id);
         });
@@ -89,7 +89,7 @@ class ListingEngagementController extends Controller
             'price-high' => $items->orderByDesc('price_cents'),
             default => $items->latest('published_at'),
         };
-        $items = $items->latest('id')->paginate(18)->appends($filters);
+        $items = $items->latest('id')->paginate(18)->appends($filters + LocationScope::detailParams());
         if ($items->currentPage() > 1) {
             $unavailable->appends(['page' => $items->currentPage()]);
         }
@@ -127,9 +127,7 @@ class ListingEngagementController extends Controller
 
     private function savedReturnPath(array $filters): string
     {
-        $query = http_build_query(array_filter($filters, fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/saved'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/saved', array_filter($filters, fn ($value) => $value !== null && $value !== ''));
     }
 
     public function reports(Request $request)

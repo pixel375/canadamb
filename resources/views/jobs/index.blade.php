@@ -1,7 +1,7 @@
 <x-layouts.site title="Manitoba jobs">
     <div class="container page-shell browse-page">
         <div class="page-intro"><div><h1>Jobs</h1></div>
-            @auth <a href="/account/saved-jobs" class="button button-outline">Saved jobs</a> @endauth
+            @auth <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved-jobs') }}" class="button button-outline">Saved jobs</a> @endauth
         </div>
         <div class="browse-workspace">
         <details class="search-disclosure browse-sidebar" @if(!empty($filters)) open @endif>

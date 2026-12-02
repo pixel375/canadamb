@@ -18,7 +18,7 @@
         <div class="page-intro">
             <div><h1>Marketplace</h1><p>Browse listings in {{ $marketPlace ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }}.</p></div>
             <div class="inline-actions">
-                @auth<a class="button button-outline" href="/account/saved">Saved listings</a>@endauth
+                @auth<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">Saved listings</a>@endauth
                 <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="16"/> Post a listing</a>
             </div>
         </div>

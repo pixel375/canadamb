@@ -8,5 +8,5 @@
         @if($item->closing_on)<p class="field-note">Apply by {{ $item->closing_on->format('M j, Y') }}</p>@endif
     @endif
 </div>
-@if($removable)<form action="/jobs/{{ $item->id }}/save" method="post">@csrf @method('DELETE')@foreach($returnFilters as $key => $value)@if(filled($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<button class="button button-outline">Remove saved job</button></form>@endif
+@if($removable)<form action="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id.'/save') }}" method="post">@csrf @method('DELETE')@foreach($returnFilters as $key => $value)@if(filled($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<button class="button button-outline">Remove saved job</button></form>@endif
 </article>

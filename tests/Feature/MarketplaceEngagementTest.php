@@ -77,6 +77,34 @@ class MarketplaceEngagementTest extends TestCase
         $this->assertDatabaseHas('listing_favourites', ['user_id' => $other->id, 'listing_id' => $rural->id]);
     }
 
+    public function test_saved_items_preserve_temporary_browsing_scope_without_filtering_ownership(): void
+    {
+        $member = User::factory()->create();
+        $seller = User::factory()->create();
+        $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'winnipeg')->sole()->id,
+            'title' => 'Saved scope fixture', 'description' => 'A listing saved outside the temporary browsing community.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+        $item->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg');
+        $this->post('https://canadamb.ca/marketplace/'.$item->id.'/save?browse=brandon')
+            ->assertRedirect('/account/saved?browse=brandon');
+        $this->get('https://canadamb.ca/account/saved?browse=brandon')->assertOk()
+            ->assertSee('Saved scope fixture')
+            ->assertSee('href="/marketplace?location=brandon"', false)
+            ->assertSee('href="/account/saved-jobs?browse=brandon"', false)
+            ->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('action="/marketplace/'.$item->id.'/save?browse=brandon"', false);
+        $this->get('https://brandonmb.ca/account/saved?browse=winnipeg')->assertOk()->assertDontSee('Saved scope fixture');
+        $this->delete('https://brandonmb.ca/marketplace/'.$item->id.'/save?browse=winnipeg')->assertRedirect('/account/saved');
+        $this->assertDatabaseHas('listing_favourites', ['user_id' => $member->id, 'listing_id' => $item->id]);
+        $this->delete('https://canadamb.ca/marketplace/'.$item->id.'/save?browse=', ['q' => '0'])
+            ->assertRedirect('/account/saved?q=0&browse=');
+        $this->get('https://canadamb.ca/account/saved-jobs?browse=')->assertOk()
+            ->assertSee('href="/jobs?location="', false)
+            ->assertSee('href="/account/saved?browse="', false);
+        $this->get('https://canadamb.ca/marketplace')->assertRedirect('/marketplace?location=winnipeg');
+    }
+
     public function test_listing_photo_access_follows_listing_visibility_and_does_not_leak_a_rural_photo(): void
     {
         Storage::fake('local');
