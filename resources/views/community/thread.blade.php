@@ -52,53 +52,26 @@
                     </section>
                 @endif
                 <div class="discussion-original-copy prose-text">{{ $item->body }}</div>
-                <div class="discussion-original-footer"><x-content-report-link type="discussion" :target="$item->id"/>
+                <div class="discussion-original-footer"><x-content-report-link type="discussion" :target="$item->id" compact/>
                     <a class="text-link" href="#discussion-replies"><x-icon name="messages" size="16"/> {{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
                     @if($ownsDiscussion && !$item->locked)
                         @if($hasManagedEventLink)
                             @if($canManageEvents)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage linked event</a>@endif
-                        @else<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}">Edit my discussion</a>@endif
+                        @else<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}" aria-label="Edit my discussion" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                     @endif
                     @if(! $item->locked && $canParticipate)
-                        <a class="button button-outline" href="#reply-composer"><x-icon name="arrow" size="16"/> Write a reply</a>
+                        <a class="button button-primary" href="#reply-composer"><x-icon name="messages" size="18"/> Reply</a>
+                    @endif
+                    @if($canParticipate)
+                        <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">@csrf
+                            @if($following)@method('DELETE')@endif
+                            <button type="submit" class="button button-outline" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="17"/> {{ $following ? 'Stop following' : 'Follow' }}</button>
+                        </form>
                     @endif
                 </div>
             </article>
 
             <aside class="discussion-thread-aside" aria-label="Discussion actions and details">
-                <section class="panel discussion-context">
-                    <p class="section-label">Community conversation</p>
-                    <h2>Join the discussion</h2>
-                    <p>Share useful information, ask a question, or follow updates from your neighbours.</p>
-                    <dl class="discussion-facts">
-                        <div><dt>Location</dt><dd>{{ $item->location?->name ?? 'Manitoba' }}</dd></div>
-                        <div><dt>Category</dt><dd>{{ \App\Support\Community::FORUMS[$item->category] }}</dd></div>
-                        <div><dt>Replies</dt><dd>{{ $item->replies_count }}</dd></div>
-                    </dl>
-                    @if($item->locked)
-                        <p class="discussion-context-notice"><x-icon name="shield" size="18"/> This discussion is closed to new replies.</p>
-                    @elseif($canParticipate)
-                        <a class="button button-primary discussion-context-action" href="#reply-composer"><x-icon name="messages" size="18"/> Add a reply</a>
-                    @elseif(auth()->check())
-                        <p class="discussion-context-notice">Verify your email before posting replies.</p>
-                        <a class="button button-primary discussion-context-action" href="/account/settings">Account settings</a>
-                    @else
-                        <a class="button button-primary discussion-context-action" href="{{ $currentSite->isNetwork() ? '/login' : '/auth/start' }}">Sign in to join</a>
-                    @endif
-                    @if($canParticipate)
-                        <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">
-                            @csrf
-                            @if($following)
-                                @method('DELETE')
-                            @endif
-                            <button type="submit" class="button button-outline discussion-context-action">
-                                <x-icon name="bell" size="17"/> {{ $following ? 'Stop following' : 'Follow discussion' }}
-                            </button>
-                        </form>
-                        <p class="discussion-follow-hint">{{ $following ? 'You will no longer receive new reply notifications after unfollowing.' : 'Get notifications when approved replies are posted.' }}</p>
-                        <a class="text-link discussion-followed-link" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}">My followed discussions <x-icon name="arrow" size="15"/></a>
-                    @endif
-                </section>
                 @if($related->isNotEmpty())
                     <section class="panel discussion-related"><h2>Related discussions</h2>@foreach($related as $topic)<div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$topic->id) }}">{{ $topic->title }}</a><p class="field-note">{{ $topic->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $topic->replies_count) }}</p></div>@endforeach</section>
                 @endif
@@ -108,7 +81,6 @@
             <section id="discussion-replies" class="panel discussion-replies" aria-labelledby="discussion-replies-heading">
                 <header class="discussion-replies-heading">
                     <div>
-                        <p class="section-label">The conversation</p>
                         <h2 id="discussion-replies-heading">Replies</h2>
                     </div>
                     <span class="discussion-count">{{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</span>
@@ -134,18 +106,20 @@
                                 </a>
                             @endif
                             <p class="prose-text" data-reply-text>{{ $reply->body }}</p>
+                            <div class="discussion-comment-actions">
                             @if($replyLinksEnabled && $canParticipate && !$item->locked)
-                                <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id], '#reply-composer') }}"><x-icon name="messages" size="15"/> Reply to comment</a>
+                                <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id], '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
                             @endif
-                            <x-content-report-link type="reply" :target="$reply->id"/>
-                            @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}">Edit my reply</a>@endif
+                            <x-content-report-link type="reply" :target="$reply->id" compact/>
+                            @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
+                            </div>
                         </div>
                     </article>
                 @empty
                     <div class="discussion-no-replies">
                         <x-icon name="messages" size="25"/>
                         <strong>No published replies yet</strong>
-                        <p>Be the first to contribute to this conversation.</p>
+
                     </div>
                 @endforelse
                 {{ $replies->links() }}
@@ -161,9 +135,7 @@
                     @csrf
                     <input type="hidden" name="reply_page" value="{{ $replies->currentPage() }}">
                     <div>
-                        <p class="section-label">Your voice matters</p>
                         <h2 data-reply-heading>{{ $replyTo ? 'Reply to comment' : 'Write a reply' }}</h2>
-                        <p>Keep your reply helpful and respectful.</p>
                         @if($replyLinksEnabled)
                             <input type="hidden" name="parent_reply_id" value="{{ $replyTo?->id ?? '' }}">
                             <div class="discussion-parent-reference" data-reply-selection aria-live="polite" @if(!$replyTo) hidden @endif>
@@ -174,10 +146,10 @@
                         @endif
                     </div>
                     <label for="discussion-reply-body"><span id="discussion-reply-label">Your reply</span>
-                        <textarea id="discussion-reply-body" data-character-count name="body" required minlength="5" maxlength="3000" rows="5" aria-labelledby="discussion-reply-label" aria-describedby="discussion-reply-count discussion-reply-guidance" placeholder="Share your thoughts with the community...">{{ old('body') }}</textarea><small id="discussion-reply-count" class="field-note" data-character-feedback>Up to 3,000 characters</small>
+                        <textarea id="discussion-reply-body" data-character-count name="body" required minlength="5" maxlength="3000" rows="5" aria-labelledby="discussion-reply-label" aria-describedby="discussion-reply-count" placeholder="Share your thoughts with the community...">{{ old('body') }}</textarea><small id="discussion-reply-count" class="field-note" data-character-feedback>Up to 3,000 characters</small>
                     </label>
                     <div class="discussion-reply-submit">
-                        <span id="discussion-reply-guidance">5–3,000 characters</span>
+
                         <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Post reply</button>
                     </div>
                 </form>

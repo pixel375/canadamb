@@ -696,7 +696,7 @@ const fs = require('node:fs');
                 'Chat composer or history does not fit at ' + width + ': ' + JSON.stringify(chatFit));
             await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
             await page.locator('textarea[name="body"]').fill('Thanks for confirming.');
-            await page.locator('[data-character-feedback]').filter({ hasText: '22 / 2000' }).waitFor({ state: 'visible' });
+            await page.locator('[data-character-feedback]').filter({ hasText: '22 / 2000' }).waitFor({ state: 'attached' });
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Conversation overflow at ' + width);
         }
         // Stable cursor loading must not replace the composer or jump the visible history.

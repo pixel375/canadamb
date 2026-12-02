@@ -463,7 +463,7 @@ class MessagesController extends Controller
         $thread = Conversation::forMember($id)->findOrFail($conversation);
         $returnFilters = $this->conversationReturnFilters($request);
         $enabled = MessageAttachments::enabled();
-        $data = $request->validate(['body' => 'required|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
+        $data = $request->validate(['body' => 'nullable|required_without_all:photo,document|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
             'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited']);
         abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403);
         $document = $request->hasFile('document') ? MessageDocuments::inspect($request->file('document')) : null;
@@ -495,7 +495,7 @@ class MessagesController extends Controller
                 if ($document && (! MessageDocuments::enabled() || MessageDocuments::quotaExceeded($id, $conversation))) {
                     throw ValidationException::withMessages(['document' => 'Text attachments are unavailable or the limit has been reached.']);
                 }
-                $message = $this->write($thread, $id, $data['body']);
+                $message = $this->write($thread, $id, $data['body'] ?? '');
                 if ($document) {
                     $message->document()->create($document);
                 }
@@ -518,14 +518,16 @@ class MessagesController extends Controller
         abort_unless(MessageAttachments::enabled(), 404);
         $thread = Conversation::forMember($request->user()->id)->findOrFail($conversation);
         $item = $thread->messages()->findOrFail($message)->attachment()->firstOrFail();
-        abort_unless(MessageAttachments::readable($item->image_path), 404);
+        $preview = $request->boolean('preview');
+        $path = $preview ? $item->thumbnail_path : $item->image_path;
+        abort_unless(MessageAttachments::readable($path, $preview), 404);
         $disk = Storage::disk(MessageAttachments::DISK);
 
-        return $disk->download($item->image_path, 'canadamb-photo.webp', [
+        return $disk->response($path, 'canadamb-photo.webp', [
             'Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
             'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
+        ], $preview ? 'inline' : 'attachment');
     }
 
     public function document(Request $request, int $conversation, int $message)

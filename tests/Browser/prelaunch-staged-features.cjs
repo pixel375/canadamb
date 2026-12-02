@@ -182,9 +182,7 @@ const password = 'New-browser-qa-42';
         await page.locator('.message-thread').click();
         const conversation = new URL(page.url()).pathname;
         check(await page.locator('input[name="photo"]').count() === 1, 'Photo input missing');
-        check(!(await page.locator('input[name="photo"]').isVisible()), 'Photo picker should begin collapsed');
-        await page.locator('.chat-attachment-picker summary').click();
-        await page.locator('input[name="photo"]').waitFor();
+        check(await page.locator('.chat-file-icon').count() >= 1, 'Compact attachment control missing');
         await page.setViewportSize({ width: 320, height: 360 });
         await page.waitForFunction(() => document.body.classList.contains('chat-short-viewport'));
         check(await page.locator('[data-chat-send]').evaluate(el => {
@@ -192,7 +190,6 @@ const password = 'New-browser-qa-42';
             return r.bottom <= innerHeight + 1 && r.top >= 0 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
         }), 'Send button obstructed with attachment picker in keyboard-sized viewport');
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.locator('.chat-attachment-picker summary').click();
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             await page.locator('.chat-actions summary').click();
@@ -213,25 +210,22 @@ const password = 'New-browser-qa-42';
         await page.locator('.chat-actions summary').click();
         await page.getByRole('button', { name: 'Restore conversation' }).click();
         await visit(page, '/account/messages?q=oak');
-        const conversationId = conversation.split('/').pop();
-        const selectedConversation = page.locator('input[form="conversation-batch"][value="' + conversationId + '"]');
-        await page.getByText('Archive selected conversations', { exact: true }).click();
-        await selectedConversation.check();
-        await page.locator('#conversation-batch input[name="confirm_selection"]').check();
-        await submit(page, page.locator('#conversation-batch').getByRole('button', { name: 'Archive selected', exact: true }), '/account/messages');
+        check(await page.locator('.inbox-search').evaluate(el => !el.open), 'Inbox search should begin collapsed');
+        check(await page.locator('input[form="conversation-batch"]').count() === 0, 'Batch controls remain in inbox');
+        page.once('dialog', dialog => dialog.accept());
+        await page.getByRole('button', { name: 'Archive conversation', exact: true }).click();
         await page.waitForURL(url => url.searchParams.get('view') === 'archived');
-        await page.locator('.message-thread').filter({ hasText: 'oak bookshelf' }).waitFor();
-        await page.getByText('Restore selected conversations', { exact: true }).click();
-        await selectedConversation.check();
-        await page.locator('#conversation-batch input[name="confirm_selection"]').check();
-        await submit(page, page.locator('#conversation-batch').getByRole('button', { name: 'Restore selected', exact: true }), '/account/messages');
+        page.once('dialog', dialog => dialog.accept());
+        await page.getByRole('button', { name: 'Restore conversation', exact: true }).click();
+        await page.waitForURL(url => !url.searchParams.has('view'));
         await visit(page, conversation);
         check(await page.locator('input[name="photo"]').count() === 1, 'Photo input missing');
-        check(!(await page.locator('input[name="photo"]').isVisible()), 'Photo picker should begin collapsed');
-        await page.locator('.chat-attachment-picker summary').click();
-        await page.locator('input[name="photo"]').waitFor();
-        await page.locator('.chat-attachment-picker summary').click();
-        console.log('PASS: individual and selected conversation archive/restoration and optional photo control');
+        check(await page.locator('.chat-file-icon').count() >= 1, 'Compact photo control missing');
+        await page.locator('input[name="photo"]').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
+        check(await page.locator('[data-chat-selected-file]').isVisible(), 'Selected attachment missing');
+        check(await page.locator('textarea[name="body"]').evaluate(el => !el.required), 'Attachment-only message not allowed');
+        await page.locator('[data-chat-clear-file]').click();
+        console.log('PASS: compact inbox archive/restoration and attachment-only composer');
 
 
 

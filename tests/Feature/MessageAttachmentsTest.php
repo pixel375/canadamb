@@ -74,15 +74,18 @@ class MessageAttachmentsTest extends TestCase
         $this->post($url, ['body' => 'Photo', 'photo' => UploadedFile::fake()->image('photo.png')])->assertSessionHasErrors('photo');
         config(['network.message_attachments' => true]);
         $this->post($url, ['body' => 'Invalid', 'photo' => UploadedFile::fake()->create('document.pdf', 10, 'application/pdf')])->assertSessionHasErrors('photo');
-        $this->post($url, ['body' => 'Photo', 'photo' => UploadedFile::fake()->image('photo.png', 640, 480)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, ['photo' => UploadedFile::fake()->image('photo.png', 640, 480)])->assertRedirect()->assertSessionHasNoErrors();
         $attachment = DB::table('message_attachments')->firstOrFail();
         Storage::disk(MessageAttachments::DISK)->assertExists($attachment->image_path);
         $download = $url.'/attachments/'.$attachment->message_id;
         $this->get($download)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get($download.'?preview=1')->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertDatabaseHas('messages', ['id' => $attachment->message_id, 'body' => '']);
         $photoExport = ['current_password' => 'password', 'section' => 'sent-photo-metadata'];
         $this->post($export, $photoExport)->assertOk()->assertJsonCount(1, 'records')
             ->assertJsonPath('records.0.message_id', $attachment->message_id)->assertJsonMissingPath('records.0.image_path')->assertJsonMissingPath('records.0.thumbnail_path');
         $this->actingAs($stranger)->get($download)->assertNotFound();
+        $this->get($download.'?preview=1')->assertNotFound();
         $photoExport['section'] = 'received-photo-metadata';
         $this->post($export, $photoExport)->assertOk()->assertJsonCount(0, 'records');
         $this->actingAs($owner)->post($export, $photoExport)->assertOk()->assertJsonCount(1, 'records')

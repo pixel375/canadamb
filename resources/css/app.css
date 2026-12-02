@@ -2066,3 +2066,29 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
     [aria-invalid="true"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
     .invalid-field-label { text-decoration-color: CanvasText; }
 }
+
+/* Mobile-first cleanup: icon actions, compact chat and collapsed preferences. */
+.compact-icon { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:44px; height:44px; padding:0; border:0; border-radius:9px; color:var(--link); background:transparent; cursor:pointer; }
+.compact-icon:hover,.compact-icon:focus-visible,.chat-file-icon:focus-within { background:var(--soft); outline:2px solid var(--primary); outline-offset:-2px; }
+.inbox-search { margin:10px 12px; }
+.inbox-row { display:flex; align-items:center; border-bottom:1px solid var(--border); min-width:0; }
+.inbox-row:last-child { border-bottom:0; }
+.inbox-row > .message-thread { flex:1; min-width:0; border:0; }
+.inbox-archive { flex:0 0 auto; margin-right:8px; }
+.chat-attachment-actions { display:flex; align-items:center; gap:2px; min-width:0; flex-wrap:wrap; }
+.chat-file-icon { position:relative; }
+.chat-selected-file:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:.8rem; overflow-wrap:anywhere; }
+.chat-photo { display:block; width:fit-content; max-width:min(100%, 260px); }
+.chat-photo img { display:block; max-width:100%; max-height:240px; width:auto; height:auto; border-radius:10px; }
+.chat-document { display:inline-flex; align-items:center; gap:6px; color:var(--link); font-size:.85rem; }
+.chat-composer-fields label { margin:0; }
+.chat-page .chat-composer-footer { flex-wrap:nowrap; justify-content:space-between; }
+.chat-page .chat-composer-footer .button { width:auto; min-height:42px; }
+.discussion-original-footer { justify-content:flex-start; gap:6px; }
+.discussion-original-footer .button { flex:0 0 auto; padding-inline:12px; }
+.discussion-comment-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.discussion-comment-actions > a { display:inline-flex; align-items:center; justify-content:center; width:44px; min-height:44px; border-radius:8px; }
+.discussion-comment-actions > a:hover { background:var(--soft); }
+.notification-settings { margin-top:20px; }
+.notification-settings > .panel { margin-top:8px; }
+@media(max-width:960px) { .discussion-thread-layout { grid-template-areas:"post" "replies" "composer" "aside"; } }

@@ -37,9 +37,9 @@ final class MessageAttachments
         return (bool) preg_match('/^attachments\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'.$suffix.'\.webp$/D', $path);
     }
 
-    public static function readable(string $path): bool
+    public static function readable(string $path, bool $previewAllowed = false): bool
     {
-        if (! self::validPath($path) || ! self::safeDirectory()) {
+        if (! self::validPath($path, $previewAllowed) || ! self::safeDirectory()) {
             return false;
         }
         $absolute = Storage::disk(self::DISK)->path($path);

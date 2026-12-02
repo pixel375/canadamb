@@ -54,7 +54,7 @@ class MessageDocumentsTest extends TestCase
         $this->assertDatabaseCount('messages', 0);
         $this->assertDatabaseCount('message_attachments', 0);
         $this->assertDatabaseCount('message_documents', 0);
-        $this->post($url, $upload('notes.txt', $body))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, ['document' => UploadedFile::fake()->createWithContent('notes.txt', $body)])->assertRedirect()->assertSessionHasNoErrors();
         $document = DB::table('message_documents')->sole();
         $this->assertSame(hash('sha256', $body), $document->sha256);
         $migration = require database_path('proposed-migrations/2026_11_27_000022_create_message_documents.php');

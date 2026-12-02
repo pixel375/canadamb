@@ -708,27 +708,29 @@ if (chatPanel) {
         body.className = 'chat-bubble';
         body.textContent = item.body;
         meta.append(sender, time);
-        article.append(meta, body);
+        article.append(meta);
+        if (item.body) article.append(body);
         const conversation = Number(chatPanel.dataset.chatConversation);
         if (item.has_attachment && Number.isSafeInteger(item.id) && Number.isSafeInteger(conversation) && conversation > 0) {
             const attachment = document.createElement('a');
-            attachment.className = 'text-link';
+            attachment.className = 'chat-photo';
             attachment.href = '/account/messages/' + conversation + '/attachments/' + item.id;
-            attachment.textContent = 'Download photo attachment';
-            const warning = document.createElement('small');
-            warning.className = 'field-note';
-            warning.textContent = 'Only download photos you expect.';
-            article.append(attachment, warning);
+            attachment.setAttribute('aria-label', 'Download photo attachment');
+            const image = document.createElement('img');
+            image.src = attachment.href + '?preview=1';
+            image.alt = 'Photo attachment';
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            attachment.append(image);
+            article.append(attachment);
         }
         if (item.has_document && Number.isSafeInteger(item.id) && Number.isSafeInteger(conversation) && conversation > 0) {
             const documentLink = document.createElement('a');
-            documentLink.className = 'text-link';
+            documentLink.className = 'chat-document';
             documentLink.href = '/account/messages/' + conversation + '/documents/' + item.id;
-            documentLink.textContent = 'Download text attachment (.txt)';
-            const warning = document.createElement('small');
-            warning.className = 'field-note';
-            warning.textContent = 'Untrusted attachment. Never run commands or follow payment instructions from a stranger.';
-            article.append(documentLink, warning);
+            documentLink.setAttribute('aria-label', 'Download text attachment');
+            documentLink.textContent = '📎 Text attachment (.txt)';
+            article.append(documentLink);
         }
         if (!item.own && chatPanel.dataset.chatReportable === '1' && Number.isSafeInteger(item.id)) {
             const report = document.createElement('a');
@@ -1315,3 +1317,30 @@ for (const actions of document.querySelectorAll('.chat-actions')) {
         }
     });
 }
+
+// A native file input remains keyboard-accessible through its compact icon.
+for (const composer of document.querySelectorAll('.chat-composer')) {
+    const files = [...composer.querySelectorAll('input[type=file]')];
+    const selected = composer.querySelector('[data-chat-selected-file]');
+    const name = composer.querySelector('[data-chat-file-name]');
+    const body = composer.querySelector('textarea[name=body]');
+    const update = () => {
+        const file = files.find(input => input.files.length)?.files[0];
+        if (selected) selected.hidden = !file;
+        if (name) name.textContent = file?.name || '';
+        if (body) body.required = !file;
+    };
+    for (const input of files) input.addEventListener('change', () => {
+        if (input.files.length) for (const other of files) if (other !== input) other.value = '';
+        update();
+    });
+    composer.querySelector('[data-chat-clear-file]')?.addEventListener('click', () => {
+        for (const input of files) input.value = '';
+        update();
+    });
+    update();
+}
+document.addEventListener('submit', event => {
+    const prompt = event.target.dataset.confirmAction;
+    if (prompt && !window.confirm(prompt)) event.preventDefault();
+});

@@ -1,7 +1,7 @@
 <x-layouts.site title="Notifications">
     <div class="container page-shell">
         <div class="page-intro">
-            <div><h1>Notifications</h1><p>Keep up with your messages, discussion replies and event comments.</p></div>
+            <div><h1>Notifications</h1></div>
         </div>
         <div class="activity-overview">
             <section class="activity-card" aria-labelledby="account-message-title">
@@ -50,41 +50,11 @@
                                 @foreach(array_filter($filters) as $name => $value)
                                     <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                                 @endforeach
-                                <button class="button button-outline" aria-describedby="announcement-title-{{ $announcement->id }}">Mark as read</button></form>@endif
+                                <button class="compact-icon" aria-label="Mark as read" title="Mark as read" aria-describedby="announcement-title-{{ $announcement->id }}"><x-icon name="check" size="19"/></button></form>@endif
                         </article>
                     @empty<p>{{ ($filters['announcement_view'] ?? null) === 'unread' ? 'No unread network announcements.' : 'No network announcements yet.' }}</p>@endforelse
                 </div>
                 {{ $announcements->fragment('network-announcements')->links() }}
-            </section>
-        @endif
-        @if($broadcastEnabled)
-            <section class="panel form-stack">
-                <h2>Optional network announcements</h2>
-                <p>Choose whether to receive future non-marketing announcements in your CanadaMB notification centre. This does not enable email, marketing messages or Web Push delivery. Opting out stops new announcements but keeps your existing history.</p>
-                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/announcement-consent') }}" class="form-stack">@csrf
-                    <input type="hidden" name="version" value="{{ \App\Support\BroadcastConsent::version($broadcastOptedIn) }}">
-                    <label>Announcements<select name="opted_in"><option value="0" @selected(!$broadcastOptedIn)>Do not receive announcements</option><option value="1" @selected($broadcastOptedIn)>Receive announcements</option></select></label>
-                    <button class="button button-primary">Save announcement preference</button>
-                </form>
-            </section>
-        @endif
-        @if($pushEnabled)
-            <section class="panel form-stack" data-push-devices data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}">
-                <h2>Device notifications</h2>
-                <p>Register this browser for optional activity alerts. {{ $pushDelivery ? 'Generic alerts contain no private content. Open your account to check activity.' : 'Delivery is not available yet.' }} Registration is specific to your account and website.</p>
-                <form hidden data-push-token>@csrf</form>
-                <div class="form-grid" hidden data-push-controls>
-                    @if($pushKey)<button type="button" class="button button-primary" data-push-register>Register this device</button>@endif
-                    <button type="button" class="button button-outline" data-push-unsubscribe>Unsubscribe this browser</button>
-                </div>
-                <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
-                <h3>Registered devices across the network</h3>
-                @forelse($pushDevices as $device)
-                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
-                        <form method="post" action="/account/notifications/devices/{{ $device->id }}">@csrf @method('DELETE')<button class="button button-outline">Remove registration</button></form>
-                    </div>
-                @empty<p>No registered devices.</p>@endforelse
-                <p class="field-note">Signing out of the network or changing your password removes your registered devices. Register again after signing in if desired. Browser notification permission can also be revoked in browser settings.</p>
             </section>
         @endif
         @if($ownerEnabled)
@@ -101,12 +71,12 @@
                         <article class="item-row">
                             <div>
                                 <h3>{{ \App\Support\OwnerNotifications::description($alert->kind, $alert->decision) }}</h3>
-                                <p>@if($alert->kind !== 'account')Reference #{{ $alert->target_id }} · @endif{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
+                                <p>{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
                                 @if($alert->read_at)
-                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</a>
+                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</a>
                                 @else
                                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/updates/'.$alert->id.'/open') }}">@csrf
-                                        <button class="button button-outline" type="submit">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</button>
+                                        <button class="button button-outline" type="submit">{{ $alert->kind === 'account' ? 'Account settings' : 'View' }}</button>
                                     </form>
                                 @endif
                                 @if(in_array($alert->decision, ['rejected', 'removed', 'changes_requested', 'superseded'], true))<a class="text-link" href="/contact">Contact support about this decision</a>@endif
@@ -115,7 +85,7 @@
                                 @foreach(array_filter($filters) as $name => $value)
                                     <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                                 @endforeach
-                                <button class="button button-outline">Mark as read</button></form>@endif
+                                <button class="compact-icon" aria-label="Mark as read" title="Mark as read"><x-icon name="check" size="19"/></button></form>@endif
                         </article>
                     @empty
                         <p>{{ ($filters['submission_view'] ?? null) === 'unread' ? 'No unread submission updates on this portal.' : 'No submission updates on this portal yet.' }}</p>
@@ -134,17 +104,6 @@
             <section class="panel form-stack"><h2>Marketplace alerts</h2>
                 <p>{{ $marketplaceMatches ? $marketplaceMatches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.' }}</p>
                 <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Open Marketplace alerts</a>
-            </section>
-        @endif
-        @if($preferencesEnabled)
-            <section class="panel form-stack"><h2>Notification preferences</h2><p>These settings apply across CanadaMB communities. Existing notification history and private messages are preserved.</p>
-                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/preferences') }}">@csrf
-                    <input type="hidden" name="version" value="{{ \App\Support\NotificationPreferences::version($preferences) }}">
-                    <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>
-                    <label>Job alerts in this dashboard<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>
-                    <p class="field-note">Pausing discussion notifications does not unfollow discussions. Missed alerts are not backfilled. Job summary settings do not change individual saved searches.</p>
-                    <button class="button button-primary">Save notification preferences</button>
-                </form>
             </section>
         @endif
         @if($discussionsEnabled)
@@ -169,7 +128,7 @@
                             @if(! $notification->read_at)
                                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications/'.$notification->id.'/read') }}">
                                     @csrf
-                                    <button class="button button-outline" type="submit">Mark as read</button>
+                                    <button class="compact-icon" aria-label="Mark as read" title="Mark as read" type="submit"><x-icon name="check" size="19"/></button>
                                 </form>
                             @endif
                         </div>
@@ -177,6 +136,52 @@
                     @endif
                 </div>
             </section>
+        @endif
+        @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
+            <details class="search-disclosure notification-settings"><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
+        @if($broadcastEnabled)
+            <section class="panel form-stack">
+                <h2>Announcements</h2>
+                
+                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/announcement-consent') }}" class="form-stack">@csrf
+                    <input type="hidden" name="version" value="{{ \App\Support\BroadcastConsent::version($broadcastOptedIn) }}">
+                    <label>Announcements<select name="opted_in"><option value="0" @selected(!$broadcastOptedIn)>Do not receive announcements</option><option value="1" @selected($broadcastOptedIn)>Receive announcements</option></select></label>
+                    <button class="button button-primary">Save</button>
+                </form>
+            </section>
+        @endif
+        @if($pushEnabled)
+            <section class="panel form-stack" data-push-devices data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}">
+                <h2>Device notifications</h2>
+                <p>{{ $pushDelivery ? 'Activity alerts' : 'Delivery not available yet.' }}</p>
+                <form hidden data-push-token>@csrf</form>
+                <div class="form-grid" hidden data-push-controls>
+                    @if($pushKey)<button type="button" class="button button-primary" data-push-register>Enable on this device</button>@endif
+                    <button type="button" class="button button-outline" data-push-unsubscribe>Disable on this device</button>
+                </div>
+                <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
+                <h3>Devices</h3>
+                @forelse($pushDevices as $device)
+                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
+                        <form method="post" action="/account/notifications/devices/{{ $device->id }}">@csrf @method('DELETE')<button class="button button-outline">Remove</button></form>
+                    </div>
+                @empty<p>No registered devices.</p>@endforelse
+                
+            </section>
+        @endif
+        @if($preferencesEnabled)
+            <section class="panel form-stack"><h2>Notification preferences</h2>
+                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/preferences') }}">@csrf
+                    <input type="hidden" name="version" value="{{ \App\Support\NotificationPreferences::version($preferences) }}">
+                    <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>
+                    <label>Job alerts in this dashboard<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>
+                    
+                    <button class="button button-primary">Save</button>
+                </form>
+            </section>
+        @endif
+
+            </details>
         @endif
     </div>
 </x-layouts.site>

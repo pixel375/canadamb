@@ -64,7 +64,11 @@ $settings = [
 // Completed integrated features stay enabled across subsequent releases once the
 // exact reviewed schema batch has been recorded. Tests/local retain independent flags.
 if (env('APP_ENV') === 'production' && PrelaunchFeatureRelease::markerPresent()) {
-    $settings = array_replace($settings, array_fill_keys(PrelaunchFeatureRelease::FLAGS, true));
+    $settings = array_replace($settings, array_fill_keys(PrelaunchFeatureRelease::FLAGS, true), [
+        'job_searches' => false,
+        'marketplace_searches' => false,
+        'marketplace_search_alerts' => false,
+    ]);
 }
 
 return $settings;
