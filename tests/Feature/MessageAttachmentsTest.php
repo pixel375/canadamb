@@ -91,6 +91,10 @@ class MessageAttachmentsTest extends TestCase
         $this->get($download)->assertOk();
         config(['network.content_reports' => true]);
         $reportUrl = $base.'/account/report/message-photo/'.$attachment->message_id;
+        $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca/account/messages/'.$thread->id.'?browse=brandon')->assertOk()
+            ->assertSee('data-chat-report-query="browse=brandon"', false)
+            ->assertSee('href="/account/report/message-photo/'.$attachment->message_id.'?browse=brandon"', false);
+        $this->withCookie('canadamb_community', '');
         $this->post($reportUrl, ['reason' => 'privacy', 'explanation' => 'This photo contains private information.'])->assertRedirect()->assertSessionHasNoErrors();
         $report = DB::table('content_reports')->value('id');
         $review = 'https://canadamb.ca/admin/content-reports/'.$report;

@@ -349,9 +349,15 @@ class MarketplaceEngagementTest extends TestCase
         $this->get('https://canadamb.ca/account/blocked-members?q='.urlencode($seller->name))->assertOk()->assertSee($seller->name)->assertDontSee($seller->email);
         $this->get('https://canadamb.ca/account/blocked-members?q=zzmissing')->assertOk()->assertSee('No blocked members match your search.');
         $this->get('https://canadamb.ca/account/blocked-members?q=%25')->assertOk()->assertSee('No blocked members match your search.');
-        $this->actingAs($stranger)->delete('https://canadamb.ca/account/blocked-members/'.$seller->id)->assertRedirect();
+        $this->actingAs($stranger)->delete('https://canadamb.ca/account/blocked-members/'.$seller->id)->assertRedirect()->assertSessionHas('status', 'No block to remove.');
         $this->assertDatabaseHas('user_blocks', ['user_id' => $buyer->id, 'blocked_id' => $seller->id]);
-        $this->actingAs($buyer)->delete('https://canadamb.ca/account/blocked-members/'.$seller->id)->assertRedirect();
+        $this->actingAs($buyer)->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca/account/blocked-members?q=0&browse=brandon')->assertOk()
+            ->assertSee('name="browse" value="brandon"', false)->assertSee('href="/account/messages?browse=brandon"', false);
+        $this->get('https://canadamb.ca/account/blocked-members?browse=brandon')->assertOk()
+            ->assertSee('action="/account/blocked-members/'.$seller->id.'?browse=brandon"', false);
+        $this->delete('https://canadamb.ca/account/blocked-members/'.$seller->id.'?q=0&browse=brandon')
+            ->assertRedirect('/account/blocked-members?q=0&browse=brandon')->assertSessionHas('status', 'Member unblocked.');
+        $this->withCookie('canadamb_community', '');
         $this->assertDatabaseCount('user_blocks', 0);
         app(Marketplace::class)->changeStatus($item, 'sold', null);
         $this->get('https://canadamb.ca/account/saved')->assertOk()->assertDontSee('Patio set')->assertSee('Unavailable saved listings (1)');

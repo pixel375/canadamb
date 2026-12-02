@@ -1,7 +1,7 @@
 <x-layouts.site :title="$thread->title().' | Messages'" main-class="chat-main" :chat="true">
     @php($messageReports = auth()->user()->hasVerifiedEmail() && \App\Support\ContentReports::enabled())
     <div class="container message-workspace chat-workspace">
-        <div class="panel chat-panel" @if($latestPage) data-chat-sync="/account/messages/{{ $thread->id }}/sync" data-chat-cursor="{{ $messages->first()?->id ?? 0 }}" data-chat-token="{{ csrf_token() }}" data-chat-reportable="{{ $messageReports ? '1' : '0' }}" data-chat-conversation="{{ $thread->id }}" @endif>
+        <div class="panel chat-panel" @if($latestPage) data-chat-sync="/account/messages/{{ $thread->id }}/sync" data-chat-cursor="{{ $messages->first()?->id ?? 0 }}" data-chat-token="{{ csrf_token() }}" data-chat-reportable="{{ $messageReports ? '1' : '0' }}" data-chat-report-query="{{ http_build_query(\App\Support\LocationScope::detailParams(), '', '&', PHP_QUERY_RFC3986) }}" data-chat-conversation="{{ $thread->id }}" @endif>
             <header class="chat-heading">
                 <a class="chat-back" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" aria-label="Back to messages"><x-icon name="arrow-left" size="23"/></a>
                 <a class="chat-member" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$thread->other(auth()->id())) }}">
@@ -23,7 +23,7 @@
                         @csrf @if($myBlock)@method('DELETE')@endif
                         <button class="button button-outline">{{ $myBlock ? 'Unblock member' : 'Block member' }}</button>
                     </form>
-                    @if($reportMessage)<a class="text-link" href="/account/report/message/{{ $reportMessage }}">Report chat</a>
+                    @if($reportMessage)<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$reportMessage) }}">Report chat</a>
                     @else<a class="text-link" href="/safety">Safety and reporting</a>@endif
                     </div>
                 </details>
@@ -49,7 +49,7 @@
                         <p class="chat-bubble">{{ $message->body }}</p>
                         @if($message->document_exists)<a class="text-link" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}">Download text attachment (.txt)</a><small class="field-note">Untrusted attachment. Never run commands or follow payment instructions from a stranger.</small>@endif
                         @if($message->attachment_exists)<a class="text-link" href="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}">Download photo attachment</a><small class="field-note">Only download photos you expect.</small>@endif
-                        @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="/account/report/message/{{ $message->id }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="/account/report/message-photo/{{ $message->id }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="/account/report/message-document/{{ $message->id }}">Report text attachment</a>@endif
+                        @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$message->id) }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-photo/'.$message->id) }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-document/'.$message->id) }}">Report text attachment</a>@endif
                         @endif
                     </article>
                 @empty<p class="field-note">No messages yet.</p>@endforelse
@@ -60,7 +60,7 @@
                     <div class="chat-composer-fields form-stack">
                     <label><span class="sr-only" id="chat-reply-label">Reply</span><textarea data-character-count name="body" maxlength="2000" rows="2" required aria-labelledby="chat-reply-label" aria-describedby="chat-reply-count" placeholder="Write a message…">{{ old('body') }}</textarea><small id="chat-reply-count" class="field-note" data-character-feedback>Up to 2,000 characters</small></label>
                     @if(\App\Support\MessageAttachments::enabled())
-                        <details class="chat-attachment-picker" @if($errors->has('photo')) open @endif><summary>Attach a photo</summary><label><span class="sr-only">Photo attachment</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"><small class="field-note">One photo, up to 4 MB. Do not send sensitive documents.</small></label></details>
+                        <details class="chat-attachment-picker" @if($errors->has('photo')) open @endif><summary>Attach a photo</summary><label><span class="sr-only">Photo attachment</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"><small class="field-note">One photo, up to 4 MB and 16 megapixels. Do not send sensitive documents.</small></label></details>
                     @endif
                     @if(\App\Support\MessageDocuments::enabled())
                         <details class="chat-attachment-picker" @if($errors->has('document')) open @endif><summary>Attach a text document</summary><label><span class="sr-only">Text document</span><input type="file" name="document" accept=".txt,text/plain"><small class="field-note">Plain UTF-8 text only, up to 60 KB. Do not upload passwords, sensitive records or a photo with a document.</small></label></details>

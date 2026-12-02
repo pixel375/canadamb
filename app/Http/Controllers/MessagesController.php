@@ -521,20 +521,23 @@ class MessagesController extends Controller
         $query = User::whereIn('id', DB::table('user_blocks')->where('user_id', $request->user()->id)->select('blocked_id'));
         $total = (clone $query)->count();
         $members = $query->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name']))
-            ->orderBy('name')->orderBy('id')->paginate(20, ['id', 'name'])->appends($filters);
+            ->orderBy('name')->orderBy('id')->paginate(20, ['id', 'name'])->appends($filters + LocationScope::detailParams());
 
         return view('messages.blocked', compact('members', 'filters', 'total'));
     }
 
     public function unblockMember(Request $request, int $member)
     {
+        $filters = $request->validate(['q' => 'nullable|string|max:100']);
         $id = $request->user()->id;
-        DB::transaction(function () use ($id, $member) {
+        $removed = DB::transaction(function () use ($id, $member) {
             $this->lockParticipants($id, $member);
-            DB::table('user_blocks')->where(['user_id' => $id, 'blocked_id' => $member])->delete();
+
+            return DB::table('user_blocks')->where(['user_id' => $id, 'blocked_id' => $member])->delete();
         }, attempts: 3);
 
-        return redirect('/account/blocked-members')->with('status', 'Member unblocked.');
+        return redirect(LocationScope::detailUrl('/account/blocked-members', array_filter($filters, fn ($value) => $value !== null && $value !== '')))
+            ->with('status', $removed ? 'Member unblocked.' : 'No block to remove.');
     }
 
     public function block(Request $request, int $conversation)

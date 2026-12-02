@@ -690,6 +690,8 @@ if (chatPanel) {
         const viewport = history.getBoundingClientRect();
         return rect.bottom <= viewport.bottom + 2 && rect.bottom > viewport.top ? Number(last.dataset.messageId) : 0;
     };
+    const reportQuery = chatPanel.dataset.chatReportQuery || '';
+    const reportPath = (type, id) => '/account/report/' + type + '/' + id + (reportQuery ? '?' + reportQuery : '');
     const append = item => {
         if (item.id <= cursor) return;
         const article = document.createElement('article');
@@ -731,20 +733,20 @@ if (chatPanel) {
         if (!item.own && chatPanel.dataset.chatReportable === '1' && Number.isSafeInteger(item.id)) {
             const report = document.createElement('a');
             report.className = 'text-link field-note';
-            report.href = '/account/report/message/' + item.id;
+            report.href = reportPath('message', item.id);
             report.textContent = 'Report message';
             article.append(report);
             if (item.has_document) {
                 const documentReport = document.createElement('a');
                 documentReport.className = 'text-link field-note';
-                documentReport.href = '/account/report/message-document/' + item.id;
+                documentReport.href = reportPath('message-document', item.id);
                 documentReport.textContent = 'Report text attachment';
                 article.append(documentReport);
             }
             if (item.has_attachment) {
                 const photoReport = document.createElement('a');
                 photoReport.className = 'text-link field-note';
-                photoReport.href = '/account/report/message-photo/' + item.id;
+                photoReport.href = reportPath('message-photo', item.id);
                 photoReport.textContent = 'Report photo';
                 article.append(photoReport);
             }

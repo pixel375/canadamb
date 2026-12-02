@@ -84,6 +84,6 @@
             </div>
             {{ $threads->links() }}
         </div>
-        <p class="field-note mt-2"><a class="text-link" href="/account/blocked-members">Blocked members</a></p>
+        <p class="field-note mt-2"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Blocked members</a></p>
     </div>
 </x-layouts.site>
