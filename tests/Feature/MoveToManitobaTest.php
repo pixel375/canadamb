@@ -333,6 +333,43 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_practical_research_notes_use_registered_sources_and_expire(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-12-01 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            $this->get($base.'/prepare')->assertOk()
+                ->assertSee('Educational assessments and professional licensing')
+                ->assertSee('Prepare for your biometrics appointment')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($base.'/settle')->assertOk()
+                ->assertSee('Check Manitoba health coverage before arrival')
+                ->assertSee('Plan your Manitoba driving licence exchange')
+                ->assertSee('Apply for or update your SIN')
+                ->assertSee('https://www.mpi.mb.ca/new-to-manitoba/', false);
+        }
+        $registry = config('newcomers.sources');
+        config(['newcomers.sources.licence.url' => 'https://www.mpi.mb.ca.example.invalid/']);
+        $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()
+            ->assertDontSee('MPI generally allows new residents');
+        config(['newcomers.sources' => $registry]);
+        $this->travelTo('2026-12-08 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            $this->get($base.'/prepare')->assertOk()
+                ->assertDontSee('Educational assessments and professional licensing')
+                ->assertDontSee('Prepare for your biometrics appointment')
+                ->assertSee('Stored research note withheld');
+            $this->get($base.'/settle')->assertOk()
+                ->assertDontSee('Check Manitoba health coverage before arrival')
+                ->assertDontSee('Plan your Manitoba driving licence exchange')
+                ->assertDontSee('Apply for or update your SIN')
+                ->assertSee('Stored research note withheld');
+        }
+    }
+
     public function test_repository_editorial_review_is_version_bound_and_withdrawal_removes_all_preview_links(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
