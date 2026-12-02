@@ -90,7 +90,7 @@
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit"><p>{{ $item->exists ? 'Changes may require review.' : 'Listings may require approval before publication.' }}</p><button class="button button-primary">Submit for review</button></div>
+            <div class="panel listing-editor-submit"><p>{{ $item->exists ? 'Changes may require review.' : 'Listings may require approval before publication.' }}</p><button class="button button-primary">{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
         </form>
     </div>
 </x-layouts.site>

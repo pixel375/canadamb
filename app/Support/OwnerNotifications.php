@@ -112,6 +112,17 @@ final class OwnerNotifications
             }
         }
 
+        $replies = $alerts->where('kind', 'reply')->where('decision', 'approved');
+        if ($replies->isNotEmpty()) {
+            $published = DB::table('community_replies as reply')->join('community_threads as thread', 'thread.id', '=', 'reply.thread_id')
+                ->whereIn('reply.id', $replies->pluck('target_id'))->where('reply.status', 'approved')->where('thread.status', 'approved')->pluck('reply.thread_id', 'reply.id');
+            foreach ($replies as $alert) {
+                if (isset($published[$alert->target_id])) {
+                    $result[$alert->id] = '/community/'.$published[$alert->target_id].'/replies/'.$alert->target_id;
+                }
+            }
+        }
+
         $properties = $alerts->where('kind', 'property');
         if ($properties->isNotEmpty()) {
             $statuses = DB::table('property_listings')->whereIn('id', $properties->pluck('target_id'))->pluck('status', 'id');

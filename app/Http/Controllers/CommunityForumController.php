@@ -13,7 +13,6 @@ use App\Support\EventDiscussions;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
-use App\Support\OwnerNotifications;
 use App\Support\PublicationPolicy;
 use App\Support\ReplyLinks;
 use App\Support\ReplyPublication;
@@ -285,18 +284,20 @@ class CommunityForumController extends Controller
 
     public function withdrawReply(Request $request, int $reply)
     {
-        DB::transaction(function () use ($request, $reply) {
+        $returnPath = DB::transaction(function () use ($request, $reply) {
             $initial = $this->ownedReplyQuery($request)->findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $this->ownedReplyQuery($request)->lockForUpdate()->findOrFail($reply);
             $this->ensureReplyEditable($thread, $item);
-            $data = $request->validate(['version' => 'required|string|size:64']);
+            $data = $request->validate(['version' => 'required|string|size:64', 'from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
             $this->checkReplyVersion($item, $data['version']);
             $item->forceFill(['status' => 'withdrawn'])->save();
             Audit::record('community.reply.withdrawn', $request->user()->id, context: ['reply' => $reply]);
+
+            return $this->replyReturnPath($item, $data);
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/replies'))->with('status', 'Reply withdrawn from public view.');
+        return redirect($returnPath)->with('status', 'Reply withdrawn from public view.');
     }
 
     private function ownedReplyQuery(Request $request)
@@ -398,7 +399,6 @@ class CommunityForumController extends Controller
             $item = CommunityThread::create($data + ['author_id' => $author]);
             if (PublicationPolicy::allows('discussions', $request->user(), $item->location_id)) {
                 $item->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
-                OwnerNotifications::record($item->author_id, 'discussion', $item->id, 'approved');
                 Audit::record('community.thread.auto-approved', null, context: ['thread' => $item->id]);
             }
 
@@ -444,7 +444,6 @@ class CommunityForumController extends Controller
             }
             if (PublicationPolicy::allows('replies', $request->user(), $item->location_id)) {
                 ReplyPublication::approve($item, $reply);
-                OwnerNotifications::record($reply->author_id, 'reply', $reply->id, 'approved');
                 Audit::record('community.reply.auto-approved', null, context: ['reply' => $reply->id]);
             }
 

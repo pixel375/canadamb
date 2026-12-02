@@ -122,7 +122,7 @@ class MarketplaceController extends Controller
                 $item->media()->createMany($media);
                 $this->marketplace->history($item, null, $request->user()->id);
                 if (PublicationPolicy::allows('listings', $request->user(), $item->location_id)) {
-                    $this->marketplace->changeStatus($item, 'active', null, 'Published by configured automatic approval policy.');
+                    $this->marketplace->changeStatus($item, 'active', null, 'Published by configured automatic approval policy.', notifyOwner: false);
                     Audit::record('marketplace.listing.auto-approved', null, context: ['listing' => $item->id]);
                 }
 

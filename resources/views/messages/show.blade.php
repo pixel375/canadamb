@@ -49,7 +49,7 @@
                         </div>
                         @if($message->body !== '')<p class="chat-bubble">{{ $message->body }}</p>@endif
                         @if($message->document_exists)<a class="chat-document" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}" aria-label="Download text attachment"><x-icon name="paperclip" size="19"/> Text attachment (.txt)</a>@endif
-                        @if($message->attachment_exists)<a class="chat-photo" href="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}" aria-label="Download photo attachment"><img src="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?preview=1" alt="Photo attachment" loading="lazy" decoding="async"></a>@endif
+                        @if($message->attachment_exists)<a class="chat-photo" href="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}" aria-label="View photo attachment"><img src="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?preview=1" alt="Photo attachment" loading="lazy" decoding="async"></a>@endif
                         @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$message->id) }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-photo/'.$message->id) }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-document/'.$message->id) }}">Report text attachment</a>@endif
                         @endif
                     </article>
@@ -81,4 +81,5 @@
             @endif
         </div>
     </div>
+    <dialog class="chat-photo-lightbox" data-chat-photo-dialog aria-label="Photo attachment"><button type="button" class="compact-icon" data-chat-photo-close aria-label="Close photo"><x-icon name="close" size="24"/></button><img data-chat-photo-preview alt="Photo attachment"><a class="text-link" data-chat-photo-download download>Download photo</a></dialog>
 </x-layouts.site>

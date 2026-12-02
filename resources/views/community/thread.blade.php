@@ -16,6 +16,7 @@
         <div class="discussion-thread-layout">
             <article class="panel discussion-original" aria-labelledby="discussion-title">
                 <div class="discussion-thread-labels">
+                    @unless($ownsDiscussion)<span class="discussion-report"><x-content-report-link type="discussion" :target="$item->id" compact/></span>@endunless
                     <span class="discussion-thread-category">{{ \App\Support\Community::FORUMS[$item->category] }}</span>
                     <span class="discussion-thread-location"><x-icon name="pin" size="14"/> {{ $item->location?->name ?? 'Manitoba' }}</span>
                     @if($item->pinned)
@@ -52,8 +53,9 @@
                     </section>
                 @endif
                 <div class="discussion-original-copy prose-text">{{ $item->body }}</div>
-                <div class="discussion-original-footer"><x-content-report-link type="discussion" :target="$item->id" compact/>
-                    <a class="text-link" href="#discussion-replies"><x-icon name="messages" size="16"/> {{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
+                <div class="discussion-original-footer">
+                    <a class="discussion-reply-total" href="#discussion-replies">{{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
+                    <div class="discussion-post-actions">
                     @if($ownsDiscussion && !$item->locked)
                         @if($hasManagedEventLink)
                             @if($canManageEvents)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage linked event</a>@endif
@@ -65,9 +67,10 @@
                     @if($canParticipate)
                         <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">@csrf
                             @if($following)@method('DELETE')@endif
-                            <button type="submit" class="button button-outline" aria-label="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="17"/> {{ $following ? 'Stop following' : 'Follow' }}</button>
+                            <button type="submit" class="compact-icon discussion-follow-toggle" title="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-label="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="21"/></button>
                         </form>
                     @endif
+                    </div>
                 </div>
             </article>
 
@@ -83,10 +86,11 @@
                     <div>
                         <h2 id="discussion-replies-heading">Replies</h2>
                     </div>
-                    <span class="discussion-count">{{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</span>
+
                 </header>
                 @forelse($replies as $reply)
                     <article class="discussion-reply" id="reply-{{ $reply->id }}">
+                        @if((int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" compact/></span>@endif
                         <span class="discussion-avatar discussion-reply-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($reply->author?->name ?? 'M', 0, 1)) }}</span>
                         <div class="discussion-reply-content">
                             <div class="discussion-reply-byline" data-reply-byline>
@@ -110,7 +114,6 @@
                             @if($replyLinksEnabled && $canParticipate && !$item->locked)
                                 <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id], '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
                             @endif
-                            <x-content-report-link type="reply" :target="$reply->id" compact/>
                             @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                             </div>
                         </div>

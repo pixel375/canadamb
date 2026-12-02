@@ -97,7 +97,7 @@ final class Marketplace
         ]);
     }
 
-    public function changeStatus(Listing $listing, string $status, ?int $actor, ?string $reason = null): void
+    public function changeStatus(Listing $listing, string $status, ?int $actor, ?string $reason = null, bool $notifyOwner = true): void
     {
         $from = $listing->status;
         $listing->status = $status;
@@ -112,7 +112,7 @@ final class Marketplace
         }
         $listing->save();
         $this->history($listing, $from, $actor, $reason);
-        if ($from !== $status && in_array($status, ['active', 'rejected', 'removed', 'expired'], true) && $actor !== $listing->user_id) {
+        if ($notifyOwner && $from !== $status && in_array($status, ['active', 'rejected', 'removed', 'expired'], true) && $actor !== $listing->user_id) {
             OwnerNotifications::record($listing->user_id, 'listing', $listing->id, $status === 'active' ? 'approved' : $status);
         }
     }

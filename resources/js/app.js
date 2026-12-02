@@ -720,7 +720,7 @@ if (chatPanel) {
             const attachment = document.createElement('a');
             attachment.className = 'chat-photo';
             attachment.href = '/account/messages/' + conversation + '/attachments/' + item.id;
-            attachment.setAttribute('aria-label', 'Download photo attachment');
+            attachment.setAttribute('aria-label', 'View photo attachment');
             const image = document.createElement('img');
             image.src = attachment.href + '?preview=1';
             image.alt = 'Photo attachment';
@@ -1349,3 +1349,22 @@ document.addEventListener('submit', event => {
     const prompt = event.target.dataset.confirmAction;
     if (prompt && !window.confirm(prompt)) event.preventDefault();
 });
+
+// Delegation covers existing messages as well as newly fetched chat history.
+const chatPhotoDialog = document.querySelector('[data-chat-photo-dialog]');
+if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
+    let photoOpener = null;
+    document.addEventListener('click', event => {
+        const link = event.target.closest('.chat-photo');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        photoOpener = link;
+        chatPhotoDialog.querySelector('[data-chat-photo-preview]').src = link.querySelector('img').src;
+        chatPhotoDialog.querySelector('[data-chat-photo-download]').href = link.href;
+        chatPhotoDialog.showModal();
+        chatPhotoDialog.querySelector('[data-chat-photo-close]').focus();
+    });
+    chatPhotoDialog.querySelector('[data-chat-photo-close]').addEventListener('click', () => chatPhotoDialog.close());
+    chatPhotoDialog.addEventListener('click', event => { if (event.target === chatPhotoDialog) chatPhotoDialog.close(); });
+    chatPhotoDialog.addEventListener('close', () => { chatPhotoDialog.querySelector('[data-chat-photo-preview]').removeAttribute('src'); photoOpener?.focus(); });
+}
