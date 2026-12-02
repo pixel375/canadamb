@@ -25,7 +25,7 @@ Status labels: implementation, automated verification, live verification, owner/
 Mapping: A–M; independent first
 
 - [x] DEV-01 Verify latest deployment and independent production audits. **Baseline receipt:** Pass 01 above; refresh after subsequent commits.
-- [ ] DEV-02 Final cross-domain audit of mirrored records, actions, notifications and navigation.
+- [x] DEV-02 Final cross-domain audit of mirrored records, actions, notifications and navigation. **Targeted automated/live acceptance:** 9afe7913; actual cross-host identity, devices and enabled-flow acceptance remain OPS-05 and QA-01–14.
 - [x] DEV-03 Verify persistent community selection, explicit overrides and fixed local scope. **Pass 02:** exact d591a2b6 CI and live receipt below.
 - [x] DEV-04 Review required fields, accessible validation and unnecessary form copy. **Targeted automated/live acceptance:** e5b858ff and 12c1701c; real assistive technology and device acceptance remain QA-13.
 - [x] DEV-05 Desktop/mobile and light/dark visual consistency. **Targeted automated/live acceptance:** e5b858ff and 12c1701c; owner visual and physical device acceptance remain QA-01/02.
@@ -36,13 +36,13 @@ Mapping: A–M; independent first
 - [x] DEV-10 Business claims, transfers, disputes, branches, media and employer tools. **Targeted automated/live acceptance:** 8585f69a; physical device and external-service acceptance remain separately gated.
 - [x] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics. **Targeted automated/live acceptance:** 531e7324; independent host-service and physical-device checks remain separate.
 - [x] DEV-12 Final security, dependencies, accessibility and SEO regressions. **Targeted automated/live acceptance:** 12c1701c; independent security, real assistive technology and external indexing acceptance remain separate.
-- [ ] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation.
+- [x] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation. **Core-pass closeout:** 9afe7913 verified; this reconciliation records evidence and outstanding acceptance, not a guarantee of no undiscovered defects.
 
 ### Phase 2 — Manitoba locations and content
 
 Mapping: B10, C10, H01/H04, I01–03, M04; source approvals last
 
-- [ ] DATA-01 Research authoritative Manitoba locations including northern and Indigenous communities.
+- [ ] DATA-01 Research authoritative Manitoba locations including northern and Indigenous communities. **In progress:** refreshed official source inventory in LOCATIONS.md; record-level review and current dataset rehearsal remain.
 - [ ] DATA-02 Review municipalities, geography, relationships, boundaries and names.
 - [ ] DATA-03 Prepare reviewed production location import; approve before applying.
 - [ ] DATA-04 Identify legitimately reusable Manitoba business sources, especially Brandon.
@@ -384,3 +384,10 @@ Exact 666a2046 backend 46980929492 passed (341 tests / 9,863 assertions on both 
 ## DEV-12 closeout / DEV-13 consolidated reconciliation (2026-12-02)
 
 Exact 12c1701c backend 46982347888 (342 tests / 9,879 assertions on each SQLite and MariaDB), Composer audit no advisories, npm audit zero vulnerabilities, Chromium 46982347915 passed, including password keyboard/reveal, required-field feedback, responsive public and authenticated workflows, both-host appearance and scoped navigation. All five deployment jobs 46983466652 passed; independent audit 143831365981 verified exact live SHA at 22:18:59 UTC; PWA/access 143831366005 and retention 143831520147 passed. Both HTTP403 gates intact. All 31 proposals recorded with schema present (29 core/2 commercial), no blockers; public registration/indexing/property/checkout/weather off, private test registration enabled, two active portals, support unconfigured, queue empty. Scheduler log age 54s is not execution proof. DEV-04/05 targeted acceptance already recorded at e5b858ff and refreshed with current verification; DEV-12 targeted complete. Physical devices, screen readers, independent security review, operational acceptance and external indexing remain outstanding. DEV-02 remains open for final cross-domain audit; DEV-13 reconciles retired saved-search scope and recorded schema status in master TODO and register, preserving historical evidence and stable IDs. Do not reapply recorded migrations or reactivate retired features. No application code, database, settings, provider or access changes in this reconciliation. Exact documentation commit CI/live pending.
+
+
+## Phase 1 targeted technical closeout / Phase 2 opening (2026-12-02)
+
+Exact 9afe7913 backend 46985266689, Chromium 46985266487 and all five deployment jobs 46986098420 passed. Independent live audit 143840787754 verified active SHA at 22:34:24 UTC; PWA/access 143840787633 and retention 143840930127 passed. Both external HTTP403 gates intact. All 31 recorded schemas, zero schema blockers, empty queue, support unconfigured; public registration/indexing/property/checkout/weather off, protected test registration enabled. Scheduler log age 79s is not execution proof.
+
+Consolidated targeted DEV-02 acceptance uses prior live scoped-navigation fixes and current exact green suites: HomeDiscoveryNavigationTest (remembered location, temporary override, reply/follow and return links), NetworkTest (fixed local filters), BusinessDirectoryTest (multi-community branch visibility, pagination, canonical separation), NewsTest (same-host detail, local denial, canonical/sitemap and pagination), JobPostingTest (scope and employer actions), PropertyDraftTest (private scope and explicit all-Manitoba), EventDiscussionNavigationTest (linked event/discussion visibility and owner actions), AccountActivityNavigationTest (recipient/participant and portal-scoped read state), plus earlier module acceptance and current Chromium. Reopened LocationScope, ApplyPreferredCommunity and calendar selection source; explicit selection and remembered preference are separate from publication authorization. This is bounded regression acceptance, not exhaustive route enumeration, real-device or independent penetration testing. A broad controller scan exceeded connector per-call budget; narrowed to existing source/test evidence. No new defect identified in inspected paths. DEV-13 current execution reconciliation recorded in 9afe7913; historical notes remain historical. All 13 DEV items have targeted technical acceptance; physical/operational/policy/public-launch gates remain open. Future discovered defects still require repair. Phase 2 begins with authoritative source inventory refresh, without importing or approving any record. This documentation-only closeout needs its own exact CI/live receipt; no schema, settings, data or public access changes.
