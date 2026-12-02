@@ -1,1 +1,1 @@
-<p class="field-note shared-publication-note">Approved local content appears on CanadaMB and the dedicated community website, where available and enabled. <a class="text-link" href="/faq">How it works</a></p>
+<p class="field-note shared-publication-note">Once approved, your post appears on CanadaMB and its local community website, if available. <a class="text-link" href="/faq">How it works</a></p>

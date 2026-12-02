@@ -1043,6 +1043,25 @@ const showInvalidField = (control, errorId) => {
         control.setAttribute('aria-describedby', [...ids].join(' '));
     }
 };
+// Match the existing server compensation requirements without changing data.
+for (const group of document.querySelectorAll('[data-job-pay]')) {
+    const controls = [...group.querySelectorAll('select[name="pay_unit"], input[name="pay_min"], input[name="pay_max"]')];
+    const sync = () => {
+        const disclosed = controls.some(control => control.value !== '');
+        for (const control of controls) control.required = disclosed;
+    };
+    group.addEventListener('input', sync);
+    group.addEventListener('change', sync);
+    sync();
+}
+for (const group of document.querySelectorAll('[data-event-repeat]')) {
+    const frequency = group.querySelector('[name="repeat"]');
+    const total = group.querySelector('[name="occurrences"]');
+    if (!frequency || !total) continue;
+    const sync = () => { total.disabled = frequency.value === 'none'; };
+    frequency.addEventListener('change', sync);
+    sync();
+}
 const eventBatchField = document.querySelector('#event-batch-edit select[name="field"]');
 const eventBatchValue = document.querySelector('[data-event-batch-value]');
 const syncEventBatchField = () => {
@@ -1109,7 +1128,7 @@ for (const error of document.querySelectorAll('[data-validation-field]')) {
     const [root, ...parts] = name.split('.');
     const bracketName = root + parts.map(part => '[' + part + ']').join('');
     const matches = validationFields.filter(control => !control.matches(':disabled') &&
-        (control.name === name || control.name === bracketName || (parts.length && control.name === root + '[]')));
+        (control.name === name || control.name === bracketName || control.dataset.validationAlias === name || (parts.length && control.name === root + '[]')));
     // Shared field names across different forms are ambiguous. Keep those
     // errors in the visible summary instead of marking an unrelated form.
     if (new Set(matches.map(control => control.form)).size === 1) {

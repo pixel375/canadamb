@@ -93,6 +93,27 @@ const password = 'New-browser-qa-42';
 
         await visit(page, '/account/businesses');
         const business = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Browser QA Team' }) });
+        const jobLink = business.getByRole('link', { name: 'Manage jobs' });
+        if (await jobLink.count()) {
+            const jobsPath = await jobLink.getAttribute('href');
+            await visit(page, jobsPath);
+            await page.locator('.job-posting-editor > summary').click();
+            const pay = page.locator('[data-job-pay]');
+            const period = pay.locator('[name="pay_unit"]');
+            const minimum = pay.locator('[name="pay_min"]');
+            const maximum = pay.locator('[name="pay_max"]');
+            check(await pay.locator(':required').count() === 0, 'Undisclosed pay should be optional');
+            await minimum.fill('25');
+            check(await pay.locator(':required').count() === 3, 'Partial pay must require all three fields');
+            await period.selectOption('hour');
+            await maximum.fill('25');
+            check(await minimum.evaluate(el => el.validity.valid) && await maximum.evaluate(el => el.validity.valid), 'Fixed pay range is invalid');
+            await minimum.fill('');
+            await maximum.fill('');
+            await period.selectOption('');
+            check(await pay.locator(':required').count() === 0, 'Clearing pay should restore optional fields');
+            await visit(page, '/account/businesses');
+        }
         await business.getByRole('link', { name: 'Manage profile' }).click();
         await page.locator('select[name="business_inquiries"]').selectOption('1');
         await page.locator('select[name="job_inquiries"]').selectOption('0');
@@ -239,7 +260,9 @@ const password = 'New-browser-qa-42';
         const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
         await page.locator('input[name="starts_at"]').fill(date + 'T10:00');
         await page.locator('input[name="ends_at"]').fill(date + 'T11:00');
+        check(await page.locator('select[name="occurrences"]').isDisabled(), 'One-time event should not require an occurrence count');
         await page.locator('select[name="repeat"]').selectOption('weekly');
+        check(await page.locator('select[name="occurrences"]').isEnabled(), 'Repeating event count should be enabled');
         await page.locator('select[name="occurrences"]').selectOption('2');
         await page.locator('textarea[name="body"]').fill('A disposable recurring event for browser verification.');
         const [eventResponse] = await Promise.all([

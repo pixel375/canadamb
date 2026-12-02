@@ -34,7 +34,7 @@
                 </div>
                 <x-event-schedule-fields/>
                 <x-event-repeat-fields/>
-                <label>Event or tickets link (optional)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
+                <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>

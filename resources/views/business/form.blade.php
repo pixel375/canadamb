@@ -60,7 +60,7 @@
                 <label>Branch<select name="business_location_id" required>@foreach($branches->filter(fn ($branch) => $branch->isOpen()) as $branch)<option value="{{ $branch->id }}" @selected((int) old('business_location_id') === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
                 <label>Type<select name="type" required>@foreach(['announcement', 'promotion', 'update'] as $type)<option value="{{ $type }}" @selected(old('type') === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                 <label>Title<input name="title" value="{{ old('title') }}" maxlength="140" required></label>
-                <label>Update<textarea name="body" rows="5" maxlength="3000" required>{{ old('body') }}</textarea></label>
+                <label>Update<textarea data-character-count name="body" rows="5" maxlength="3000" required>{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <div><button class="button button-primary">Submit update for review</button></div>
             </form>
         @endif
