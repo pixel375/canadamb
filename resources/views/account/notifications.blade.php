@@ -103,7 +103,7 @@
                                 <h3>{{ \App\Support\OwnerNotifications::description($alert->kind, $alert->decision) }}</h3>
                                 <p>@if($alert->kind !== 'account')Reference #{{ $alert->target_id }} · @endif{{ \Illuminate\Support\Carbon::parse($alert->created_at)->diffForHumans() }}{{ $alert->read_at ? '' : ' · Unread' }}</p>
                                 @if($alert->read_at)
-                                    <a class="text-link" href="{{ $ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</a>
+                                    <a class="text-link" href="{{ \App\Support\OwnerNotifications::scopedDestination($ownerDestinations[$alert->id] ?? \App\Support\OwnerNotifications::destination($alert->kind, (int) $alert->target_id)) }}">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</a>
                                 @else
                                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/updates/'.$alert->id.'/open') }}">@csrf
                                         <button class="button button-outline" type="submit">{{ $alert->kind === 'account' ? 'Account settings' : 'View submission status' }}</button>

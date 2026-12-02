@@ -88,6 +88,14 @@ class OwnerNotificationsTest extends TestCase
             ->assertRedirect('/account/discussions?reference='.$thread->id);
         $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
         $firstRead = DB::table('owner_notifications')->where('id', $alert->id)->value('read_at');
+        $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca/account/notifications?browse=elkhorn')->assertOk()
+            ->assertSee('href="/account/discussions?reference='.$thread->id.'&amp;browse=elkhorn"', false);
+        $this->post('https://canadamb.ca'.$open.'?browse=', ['destination' => 'https://example.test'])->assertStatus(303)
+            ->assertRedirect('/account/discussions?reference='.$thread->id.'&browse=');
+        $this->get('https://canadamb.ca/account/discussions?reference='.$thread->id.'&browse=elkhorn')->assertOk()
+            ->assertSee($thread->title)->assertSee('name="browse" value="elkhorn"', false);
+        $this->post('https://brandonmb.ca'.$open.'?browse=winnipeg')->assertNotFound();
+        $this->withCookie('canadamb_community', '');
         $this->travel(2)->seconds();
         $this->post('https://canadamb.ca'.$open)->assertStatus(303);
         $this->assertSame($firstRead, DB::table('owner_notifications')->where('id', $alert->id)->value('read_at'));
@@ -139,6 +147,10 @@ class OwnerNotificationsTest extends TestCase
         $this->actingAs($member)->get('https://brandonmb.ca/account/notifications')->assertOk()->assertSee('Your job posting was approved.')
             ->assertSee('action="/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open"', false);
         $this->get('https://brandonmb.ca/account/businesses/'.$business->id.'/jobs?reference='.$job->id)->assertOk()->assertSee($job->title);
+        $this->withCookie('canadamb_community', 'winnipeg')->post('https://canadamb.ca/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open?browse=elkhorn')
+            ->assertStatus(303)->assertRedirect('/account/businesses/'.$business->id.'/jobs?reference='.$job->id.'&browse=elkhorn');
+        $this->get('https://canadamb.ca/account/businesses/'.$business->id.'/jobs?reference='.$job->id.'&browse=elkhorn')->assertOk()->assertSee($job->title);
+        $this->withCookie('canadamb_community', '');
         $this->actingAs($other)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your job posting was approved.');
         $job->forceFill(['closing_on' => today('America/Winnipeg')->subDay()->toDateString()])->save();
         $this->artisan('job-postings:expire')->assertSuccessful();

@@ -93,7 +93,7 @@ final class AccountNotificationsController extends Controller
             return $destination;
         });
 
-        return redirect($destination, 303);
+        return redirect(OwnerNotifications::scopedDestination($destination), 303);
     }
 
     public function readAnnouncement(Request $request, int $receipt)

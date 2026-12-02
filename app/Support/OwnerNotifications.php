@@ -145,6 +145,14 @@ final class OwnerNotifications
         };
     }
 
+    // Destinations are generated only from authorized owner records, not request URLs.
+    public static function scopedDestination(string $destination): string
+    {
+        $query = http_build_query(LocationScope::detailParams(), '', '&', PHP_QUERY_RFC3986);
+
+        return $query === '' ? $destination : $destination.(str_contains($destination, '?') ? '&' : '?').$query;
+    }
+
     public static function description(string $kind, string $decision): string
     {
         $subject = match ($kind) {
