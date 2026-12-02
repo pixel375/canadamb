@@ -150,6 +150,8 @@ class MarketplaceController extends Controller
 
         abort_unless($this->marketplace->enabled($site), 404);
         $statuses = ['active', 'pending', 'expired', 'rejected', 'sold'];
+        $asOf = now();
+        $effectiveStatus = "CASE WHEN status = 'active' AND expires_at <= ? THEN 'expired' ELSE status END";
         $filters = $request->validate($this->sellerFilterRules());
         if ($site->location_id !== null && isset($filters['location']) && (int) $filters['location'] !== $site->location_id) {
             throw ValidationException::withMessages(['location' => 'Use CanadaMB to manage listings in another community.']);
@@ -164,14 +166,13 @@ class MarketplaceController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         if (($filters['expiry'] ?? null) === 'soon') {
-            $matching->where('status', 'active')->where('expires_at', '>', now())->where('expires_at', '<=', now()->addDays(7));
+            $matching->where('status', 'active')->where('expires_at', '>', $asOf)->where('expires_at', '<=', $asOf->copy()->addDays(7));
         } elseif (($filters['expiry'] ?? null) === 'ended') {
-            $matching->where(fn ($query) => $query->where('status', 'expired')
-                ->orWhere(fn ($query) => $query->where('status', 'active')->where('expires_at', '<=', now())));
+            $matching->whereRaw($effectiveStatus.' = ?', [$asOf, 'expired']);
         }
-        $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = (clone $matching)->selectRaw($effectiveStatus.' AS effective_status, COUNT(*) AS total', [$asOf])->groupBy('effective_status')->pluck('total', 'effective_status');
         $query = $matching->with(['location', 'media', 'categoryRecord'])
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status));
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->whereRaw($effectiveStatus.' = ?', [$asOf, $status]));
         match ($filters['sort'] ?? 'newest') {
             'oldest' => $query->oldest()->orderBy('id'),
             'price-low' => $query->orderBy('price_cents')->latest('id'),
@@ -179,9 +180,9 @@ class MarketplaceController extends Controller
             'expiry' => $query->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')->orderBy('expires_at')->latest('id'),
             default => $query->latest()->latest('id'),
         };
-        $items = $query->paginate(18)->appends($filters);
+        $items = $query->paginate(18)->appends($filters + LocationScope::detailParams());
 
-        return view('marketplace.mine', compact('items', 'counts', 'statuses', 'filters', 'places', 'categories'));
+        return view('marketplace.mine', compact('items', 'counts', 'statuses', 'filters', 'places', 'categories', 'asOf'));
     }
 
     public function history(Request $request, int $listing)
@@ -193,7 +194,7 @@ class MarketplaceController extends Controller
         $filters = $this->sellerReturnFilters($request);
         $returnUrl = $this->sellerReturnPath($filters);
         $history = DB::table('listing_status_history')->where('listing_id', $item->id)
-            ->latest('id')->paginate(30, ['id', 'previous_status', 'status', 'created_at'])->appends(['return_filters' => $filters]);
+            ->latest('id')->paginate(30, ['id', 'previous_status', 'status', 'created_at'])->appends(['return_filters' => $filters] + LocationScope::detailParams());
 
         return view('marketplace.history', compact('item', 'history', 'returnUrl'));
     }
@@ -201,7 +202,7 @@ class MarketplaceController extends Controller
     public function duplicate(Request $request, int $listing)
     {
         $source = $this->owned($request, $listing);
-        abort_unless(in_array($source->status, ['sold', 'expired', 'rejected'], true), 409);
+        abort_unless(in_array($source->sellerStatus(), ['sold', 'expired', 'rejected'], true), 409);
         $item = new Listing($source->only(['location_id', 'title', 'description', 'category', 'condition', 'price_cents', 'negotiable', 'attributes']));
 
         return $this->form($request, $item, $source->location);
@@ -260,7 +261,7 @@ class MarketplaceController extends Controller
                     $item->media()->delete();
                     $item->media()->createMany($media);
                 }
-                if ($changed || in_array($item->status, ['expired', 'rejected'], true)) {
+                if ($changed || in_array($item->sellerStatus(), ['expired', 'rejected'], true)) {
                     $this->marketplace->changeStatus($item, 'pending', $request->user()->id);
                 }
 
@@ -357,9 +358,7 @@ class MarketplaceController extends Controller
 
     private function sellerReturnPath(array $filters): string
     {
-        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/listings'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/listings', $filters);
     }
 
     private function form(Request $request, Listing $item, ?Location $duplicateLocation = null)

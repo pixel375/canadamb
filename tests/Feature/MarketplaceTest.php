@@ -418,6 +418,40 @@ class MarketplaceTest extends TestCase
         $this->assertSame('pending', $items[1]->fresh()->status);
     }
 
+    public function test_seller_expiry_dashboard_is_accurate_before_scheduler_and_keeps_browse_context(): void
+    {
+        $this->freezeSecond();
+        $seller = User::factory()->create();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $items = collect();
+        foreach (['Due now desk' => now(), 'Still visible desk' => now()->addDay()] as $title => $expiry) {
+            $item = Listing::create(['user_id' => $seller->id, 'location_id' => $winnipeg->id,
+                'title' => $title, 'description' => 'Seller expiry fixture.', 'category' => 'furniture',
+                'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
+            $item->forceFill(['published_at' => now()->subDays(30), 'expires_at' => $expiry])->save();
+            $items->push($item->fresh());
+        }
+        $base = self::MAIN.'/account/listings';
+        $this->actingAs($seller)->withCookie('canadamb_community', 'winnipeg');
+        $expired = $this->get($base.'?status=expired&browse=brandon')->assertOk()
+            ->assertSee('Due now desk')->assertDontSee('Still visible desk')
+            ->assertSee('data-status="expired"', false)
+            ->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('href="/account/listings/'.$items[0]->id.'/duplicate?return_filters%5Bstatus%5D=expired&amp;browse=brandon"', false);
+        $this->assertSame(1, (int) $expired->viewData('counts')['expired']);
+        $this->assertSame(1, (int) $expired->viewData('counts')['active']);
+        $this->assertStringContainsString('browse=brandon', $expired->viewData('items')->url(2));
+        $this->get($base.'?status=active&browse=brandon')->assertOk()->assertSee('Still visible desk')->assertDontSee('Due now desk');
+        $this->get(self::CITY.'/account/listings?status=expired&browse=winnipeg')->assertOk()->assertDontSee('Due now desk');
+        $this->assertSame('active', $items[0]->fresh()->status);
+        $this->get($base.'/'.$items[0]->id.'/duplicate?browse=brandon')->assertOk()
+            ->assertSee('action="/marketplace?location=brandon"', false);
+        $this->post($base.'/'.$items[0]->id.'/status?browse=brandon', ['status' => 'pending', 'version' => $items[0]->reviewVersion(), 'return_filters' => ['status' => 'expired']])
+            ->assertRedirect('/account/listings?status=expired&browse=brandon');
+        $this->assertSame('pending', $items[0]->fresh()->status);
+        $this->get(self::MAIN.'/marketplace')->assertRedirect('/marketplace?location=winnipeg');
+    }
+
     private function listing(string $title): array
     {
         return ['title' => $title, 'description' => 'Includes the table and chairs.', 'category' => 'furniture',

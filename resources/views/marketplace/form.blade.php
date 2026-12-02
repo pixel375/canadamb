@@ -3,7 +3,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Add photos before submitting.</p>@endif
-        <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? '/account/listings/'.$item->id : '/marketplace' }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
+        <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @unless($item->exists)
                 @php($oldToken = old('submission_token'))
@@ -49,7 +49,7 @@
                 <input type="hidden" name="manage_photos" value="1">
                 <input type="hidden" name="photo_version" value="{{ old('photo_version', $photoVersion) }}">
                 @if(old('photo_version') && old('photo_version') !== $photoVersion)
-                    <p class="notice notice-error">The existing photos changed while this form was open. <a href="/account/listings/{{ $item->id }}/edit{{ $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '' }}">Reload the editor</a> before continuing.</p>
+                    <p class="notice notice-error">The existing photos changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
                 @endif
                 <div data-existing-photos>
                     <h3>Existing photos</h3>
@@ -88,7 +88,7 @@
             @endif
             </section>
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
-                <p class="notice notice-error">The listing changed while this form was open. <a href="/account/listings/{{ $item->id }}/edit{{ $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '' }}">Reload the editor</a> before continuing.</p>
+                <p class="notice notice-error">The listing changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
             <div class="panel listing-editor-submit"><p>{{ $item->exists ? 'Changes may require review.' : 'Listings may require approval before publication.' }}</p><button class="button button-primary">Submit for review</button></div>
         </form>

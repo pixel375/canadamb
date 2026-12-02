@@ -50,6 +50,13 @@ class Listing extends Model
         return hash('sha256', $this->media()->pluck('id')->implode(','));
     }
 
+    // A deadline takes effect before the hourly expiry task records history.
+    public function sellerStatus(?\DateTimeInterface $at = null): string
+    {
+        return $this->status === 'active' && $this->expires_at !== null && $this->expires_at->lte($at ?? now())
+            ? 'expired' : $this->status;
+    }
+
     public function allowsSellerStatus(string $status): bool
     {
         return match ($status) {

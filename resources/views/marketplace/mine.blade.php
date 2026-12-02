@@ -1,23 +1,24 @@
 <x-layouts.site title="My listings">
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
-    @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
+    @php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
     @php($canSell = $items->contains(fn ($item) => $item->allowsSellerStatus('sold')))
     @php($canRenew = $items->contains(fn ($item) => $item->allowsSellerStatus('pending')))
     <div class="container page-shell">
         <div class="page-intro">
-            <div><a class="text-link" href="/account/profile">My account</a><h1>My listings</h1></div>
-            <div class="inline-actions"><a class="button button-outline" href="/account/saved">Saved listings</a><a class="button button-primary" href="/marketplace/new{{ $returnQuery }}"><x-icon name="plus" size="18"/> Post a listing</a></div>
+            <div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My listings</h1></div>
+            <div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">Saved listings</a><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/new', $returnParams) }}"><x-icon name="plus" size="18"/> Post a listing</a></div>
         </div>
         <nav class="seller-status-grid" aria-label="Filter listings by status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
-                <a class="seller-status-tile" href="/account/listings{{ ($query = http_build_query(array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''))) ? '?'.$query : '' }}" @if($selected) aria-current="page" @endif>
+                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')) }}" @if($selected) aria-current="page" @endif>
                     <strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong>
                     <span>{{ $status === 'all' ? 'All listings' : ucfirst($status) }}</span>
                 </a>
             @endforeach
         </nav>
         <form method="get" action="/account/listings" class="panel form-stack">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <div class="form-grid">
                 <label>Search my listings<input id="seller-listing-q" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search your listings"></label>
@@ -29,12 +30,12 @@
                 <label>Listing reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
                 </x-more-filters>
             </div>
-            <div class="inline-actions"><button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="/account/listings">Clear filters</a></div>
+            <div class="inline-actions"><button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}">Clear filters</a></div>
         </form>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found</p>
         @if($canSell || $canRenew)
             <details class="panel form-stack mb-4"><summary>Manage selected listings</summary>
-                <form method="post" id="listing-batch-status" action="/account/listings/batch-status" class="form-stack mt-3">@csrf
+                <form method="post" id="listing-batch-status" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/batch-status') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Select up to ten listings below. All must be eligible for the same action; renewal returns them to moderation for another 7 days.</p>
                     <label>Action<select name="status">@if($canSell)<option value="sold">Mark active listings sold</option>@endif @if($canRenew)<option value="pending">Renew expired listings for 7 days</option>@endif</select></label>
@@ -45,6 +46,7 @@
         @endif
         <div class="member-listing-manager seller-listing-grid">
             @forelse($items as $item)
+                @php($sellerStatus = $item->sellerStatus($asOf))
                 <article class="panel seller-listing-card">
                     <div class="seller-listing-top">
                         <div class="seller-listing-thumbnail">
@@ -55,13 +57,13 @@
                             @endif
                         </div>
                         <div class="member-listing-info">
-                            <span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span>
+                            <span class="member-listing-status" data-status="{{ $sellerStatus }}">{{ ucfirst($sellerStatus) }}</span>
                             <h3>{{ $item->title }}</h3>
                             <p>{{ $item->location->name }} · {{ $item->priceLabel() }}<br><small>{{ $item->categoryRecord?->name }} · #{{ $item->id }}</small></p>
                         </div>
                     </div>
                     <p class="seller-lifecycle-note">
-                        @switch($item->status)
+                        @switch($sellerStatus)
                             @case('active')
                                 @if($item->expires_at?->isFuture()) Visible to buyers · Expires {{ $item->expires_at->format('M j, Y') }}
                                 @else Publication period ended. Renew for 7 days after review. @endif
@@ -73,16 +75,16 @@
                         @endswitch
                     </p>
                     <div class="inline-actions seller-listing-actions">
-                        <a class="text-link" href="/account/listings/{{ $item->id }}/history{{ $returnQuery }}">Status history</a>
-                        @if(in_array($item->status, ['sold','expired','rejected'], true))<a class="button button-outline" href="/account/listings/{{ $item->id }}/duplicate{{ $returnQuery }}">Create similar listing</a>@endif
+                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/history', $returnParams) }}">Status history</a>
+                        @if(in_array($sellerStatus, ['sold','expired','rejected'], true))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/duplicate', $returnParams) }}">Create similar listing</a>@endif
                         @if($item->status === 'active' && $item->expires_at?->isFuture())
-                            <a class="button button-outline" href="/marketplace/{{ $item->id }}">View listing</a>
+                            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id) }}">View listing</a>
                         @endif
                         @if(in_array($item->status, ['pending','active','expired','rejected'], true))
-                            <a class="button button-outline" href="/account/listings/{{ $item->id }}/edit{{ $returnQuery }}">Edit</a>
+                            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnParams) }}">Edit</a>
                         @endif
                         @if($item->allowsSellerStatus('sold') || $item->allowsSellerStatus('pending'))
-                            <form method="post" action="/account/listings/{{ $item->id }}/status">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}">
+                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}">
                                 @if($item->allowsSellerStatus('sold'))<button class="button button-outline" name="status" value="sold">Mark sold</button>@else<button class="button button-primary" name="status" value="pending">Renew for 7 days</button>@endif
                             </form>
                         @endif
@@ -93,16 +95,16 @@
                     @endif
                     <details class="seller-remove-listing">
                         <summary>Remove listing</summary>
-                        <p class="field-note">This will permanently remove this listing from your dashboard and public Marketplace. It cannot be restored here.</p>
-                        <form method="post" action="/account/listings/{{ $item->id }}/status">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline" name="status" value="removed">Confirm removal</button></form>
+                        <p class="field-note">This removes the listing from your dashboard and Marketplace. It cannot be restored here. Moderation records may be retained.</p>
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline" name="status" value="removed">Confirm removal</button></form>
                     </details>
                 </article>
             @empty
                 <div class="panel market-results-empty"><span class="empty-icon"><x-icon name="marketplace" size="24"/></span>
                     @if(array_filter($filters, fn ($value) => $value !== null && $value !== ''))
-                        <h3>No listings match these filters.</h3><a class="button button-outline" href="/account/listings">View all my listings</a>
+                        <h3>No listings match these filters.</h3><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}">View all my listings</a>
                     @else
-                        <h3>You have no listings on this portal.</h3><p>Post your first item to reach local buyers.</p><a class="button button-primary" href="/marketplace/new{{ $returnQuery }}">Post a listing</a>
+                        <h3>You have no listings on this portal.</h3><p>Post your first item to reach local buyers.</p><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/new', $returnParams) }}">Post a listing</a>
                     @endif
                 </div>
             @endforelse

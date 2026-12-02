@@ -144,7 +144,7 @@ class ListingEngagementController extends Controller
             ->when(($filters['status'] ?? null) === 'resolved', fn ($query) => $query->whereNotNull('listing_reports.resolved_at'))
             ->select('listing_reports.id', 'listing_reports.listing_id', 'listing_reports.reason', 'listing_reports.created_at', 'listing_reports.resolved_at')
             ->selectRaw("CASE WHEN listings.status = 'active' AND listings.expires_at > ? THEN listings.title ELSE NULL END AS public_title", [now()])
-            ->latest('listing_reports.id')->paginate(20)->appends($filters);
+            ->latest('listing_reports.id')->paginate(20)->appends($filters + LocationScope::detailParams());
         $marketEnabled = $this->marketplace->enabled($site);
 
         return view('marketplace.reports', compact('items', 'marketEnabled', 'filters', 'pending', 'resolved'));

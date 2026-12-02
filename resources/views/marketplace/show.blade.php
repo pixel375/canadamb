@@ -59,9 +59,9 @@
                     <a class="text-link seller-inventory-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id, [], '#member-listings') }}">View seller profile · {{ $sellerListingCount }} active {{ \Illuminate\Support\Str::plural('listing', $sellerListingCount) }} <x-icon name="arrow" size="16"/></a>
                     @auth
                         @if($item->user_id === auth()->id())
-                            <a class="button button-primary seller-action" href="/account/listings/{{ $item->id }}/edit">Edit listing</a>
-                            <a class="button button-outline seller-action" href="/account/listings">Manage my listings</a>
-                            <form method="post" action="/account/listings/{{ $item->id }}/status">
+                            <a class="button button-primary seller-action" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit') }}">Edit listing</a>
+                            <a class="button button-outline seller-action" href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}">Manage my listings</a>
+                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">
                                 @csrf
                                 <input type="hidden" name="status" value="sold">
                                 <input type="hidden" name="version" value="{{ $item->reviewVersion() }}">
