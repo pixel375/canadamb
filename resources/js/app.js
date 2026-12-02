@@ -870,9 +870,20 @@ if (activityEndpoint && !chatPanel) {
 }
 
 // Keep text length feedback local; submissions still use server validation.
+let characterFeedbackSequence = 0;
 for (const field of document.querySelectorAll('[data-character-count]')) {
     const feedback = field.closest('label')?.querySelector('[data-character-feedback]');
-    if (!feedback) continue;
+    if (!feedback || field.maxLength < 0) continue;
+    if (!feedback.id) {
+        do { feedback.id = 'character-feedback-' + (++characterFeedbackSequence); }
+        while (document.getElementById(feedback.id) !== feedback);
+    }
+    const descriptions = new Set((field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    descriptions.add(feedback.id);
+    field.setAttribute('aria-describedby', [...descriptions].join(' '));
+    // Keep the changing count out of the accessible label, while retaining it
+    // as a description. Do not announce every keystroke as a live alert.
+    feedback.setAttribute('aria-hidden', 'true');
     const update = () => { feedback.textContent = field.value.length + ' / ' + field.maxLength + ' characters'; };
     field.addEventListener('input', update);
     update();

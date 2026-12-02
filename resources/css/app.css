@@ -6,6 +6,7 @@
 
 :root {
     color-scheme: light;
+    --validation-danger: #a12d36;
     --primary: var(--light-primary); --soft: var(--light-secondary); --accent: var(--light-accent);
     --link: var(--light-link); --button: var(--light-button); --button-text: var(--light-button-text);
     --header: var(--light-header); --page: var(--light-page); --card: var(--light-card);
@@ -15,6 +16,7 @@
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme=light]) {
         color-scheme: dark;
+        --validation-danger: #ff9299;
         --primary: var(--dark-primary); --soft: var(--dark-secondary); --accent: var(--dark-accent);
         --link: var(--dark-link); --button: var(--dark-button); --button-text: var(--dark-button-text);
         --header: var(--dark-header); --page: var(--dark-page); --card: var(--dark-card);
@@ -23,6 +25,7 @@
 }
 :root[data-theme=dark] {
     color-scheme: dark;
+    --validation-danger: #ff9299;
     --primary: var(--dark-primary); --soft: var(--dark-secondary); --accent: var(--dark-accent);
     --link: var(--dark-link); --button: var(--dark-button); --button-text: var(--dark-button-text);
     --header: var(--dark-header); --page: var(--dark-page); --card: var(--dark-card);
@@ -1938,11 +1941,11 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 @media(max-height:430px) { .chat-page > .site-header { display:none; } .chat-workspace { padding-block:0; } .chat-page .chat-composer textarea { max-height:58px; } }
 
 /* Native required state and visible field-level validation. */
-.required-marker { color: #c44e52; font-weight: 800; }
-[aria-invalid="true"] { border-color: #c44e52 !important; outline: 1px solid #c44e52; }
-.invalid-field-label { text-decoration: underline dotted #c44e52; text-underline-offset: 3px; }
+.required-marker { color: var(--validation-danger); font-weight: 800; }
+[aria-invalid="true"] { border-color: var(--validation-danger) !important; outline: 1px solid var(--validation-danger); }
+.invalid-field-label { text-decoration: underline dotted var(--validation-danger); text-underline-offset: 3px; }
 .native-field-error { display:block; color:var(--text); font-size:.8rem; font-weight:600; text-decoration:none; grid-column:1 / -1; overflow-wrap:anywhere; }
-.native-field-error::before { content:"! "; color:#c44e52; }
+.native-field-error::before { content:"! "; color:var(--validation-danger); }
 
 .notification-open-link { color:var(--link); font:inherit; font-weight:inherit; border:0; background:none; padding:0; text-align:left; overflow-wrap:anywhere; }
 .notification-open-link:hover { text-decoration:underline; text-underline-offset:3px; }
@@ -2047,3 +2050,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .discovery-title-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .discovery-title-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 3px; }
 .browse-results-column .business-result-card { min-height: 0; }
+
+/* Readable form input text on phones, including WebKit's focus zoom threshold. */
+@media (max-width: 767px) {
+    :is(.form-stack, .form-grid, .filter-bar, .saved-search) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=color],[type=range],[type=button],[type=submit],[type=reset]), select, textarea) {
+        font-size: max(16px, 1em);
+    }
+}

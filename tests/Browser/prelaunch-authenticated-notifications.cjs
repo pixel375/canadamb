@@ -347,6 +347,15 @@ const fs = require('node:fs');
             check(await page.locator('select[name="category"]').inputValue() === 'help', 'Composer lost category');
             await page.locator('textarea[name="body"]').fill('A local discussion test.');
             check((await page.locator('[data-character-feedback]').innerText()).includes('24 / 5000'), 'Character counter did not update');
+            const bodyField = page.locator('textarea[name="body"]');
+            const counterId = await page.locator('[data-character-feedback]').getAttribute('id');
+            check(!!counterId && (await bodyField.getAttribute('aria-describedby') || '').split(/\s+/).includes(counterId), 'Character counter is not associated with its input');
+            if (width < 768) {
+                check(await bodyField.evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 16, 'Mobile textarea text is too small');
+                check(await page.locator('input[name="title"]').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 16, 'Mobile title text is too small');
+                check(await page.locator('select[name="category"]').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 16, 'Mobile select text is too small');
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile composer overflow');
+            }
             response = await page.goto(host + '/account/discussions');
             check(response.ok(), 'Private discussion dashboard failed');
             check(await page.locator('.seller-status-tile').count() === 5, 'Discussion statuses missing');
@@ -491,11 +500,14 @@ const fs = require('node:fs');
         await page.locator('#theme-choice-settings').selectOption('dark');
         check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
             'Settings appearance did not update the page');
+        check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--validation-danger').trim()) === '#ff9299', 'Dark theme validation colour missing');
         await page.reload();
         check(!(await activitySetting.isChecked()), 'Activity preference did not persist');
         check(await page.locator('#theme-choice-settings').inputValue() === 'dark',
             'Appearance preference did not persist');
         await activitySetting.check();
+        await page.locator('#theme-choice-settings').selectOption('light');
+        check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--validation-danger').trim()) === '#a12d36', 'Light theme validation colour missing');
         await page.locator('#theme-choice-settings').selectOption('system');
         console.log('PASS: account device preferences persist and activity polling is restricted to verified pages');
 
@@ -615,6 +627,7 @@ const fs = require('node:fs');
         await page.locator('summary').filter({ hasText: /^Change password$/ }).click();
         const current = page.locator('input[name="current_password"]');
         await current.fill('incorrect-browser-qa-password');
+        check((await page.locator('input[name="password"]').getAttribute('aria-describedby') || '').split(/\s+/).includes('account-password-rules'), 'New password rules not associated');
         await page.locator('input[name="password"]').fill('New-browser-qa-42');
         await page.locator('input[name="password_confirmation"]').fill('New-browser-qa-42');
         await page.getByRole('button', { name: 'Change password and sign out' }).click();

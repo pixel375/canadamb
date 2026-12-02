@@ -49,7 +49,7 @@
             @if($mode !== 'verify')<label>Email<input type="email" name="email" value="{{ is_string($email) ? $email : '' }}" required maxlength="254" autocomplete="email"></label>@endif
             @if($mode === 'reset')<input type="hidden" name="token" value="{{ $token }}">@endif
             @if(in_array($mode, ['login', 'register', 'reset'], true))
-                <x-password-field name="password" label="Password" :autocomplete="$mode === 'login' ? 'current-password' : 'new-password'" :minimum="$mode === 'login' ? null : 8"/>
+                <x-password-field name="password" label="Password" :autocomplete="$mode === 'login' ? 'current-password' : 'new-password'" :minimum="$mode === 'login' ? null : 8" :described-by="$mode === 'login' ? null : 'password-rules'"/>
                 @if($mode !== 'login')<small id="password-rules" class="field-note">Use at least 8 characters, including a letter and a number. A longer unique password is recommended (maximum 72 bytes).</small>@endif
             @endif
             @if($mode === 'login')<label class="checkbox-line"><input type="hidden" name="remember" value="0"><input type="checkbox" name="remember" value="1" @checked(old('remember', '1'))> Keep me signed in</label>@endif
