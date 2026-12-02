@@ -208,7 +208,7 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/account/listings?status=sold&q=oak')->assertOk()->assertSee('No listings match these filters.');
         $sold = Listing::where('title', 'Sold patio set')->sole();
         $rural = Listing::where('title', 'Rural bookshelf')->sole();
-        $this->get(self::CITY.'/account/listings/'.$sold->id.'/duplicate')->assertOk()->assertSee('A new listing using your previous details. Add photos before submitting.')->assertSee('Sold patio set');
+        $this->get(self::CITY.'/account/listings/'.$sold->id.'/duplicate')->assertOk()->assertSee('A new listing using your previous details. Previous photos are not copied.')->assertSee('Sold patio set');
         $this->assertDatabaseCount('listings', 4);
         $this->get(self::CITY.'/account/listings/'.$sold->id.'/history')->assertOk()->assertSee('Status history');
         $this->get(self::CITY.'/account/listings/'.$rural->id.'/duplicate')->assertNotFound();
@@ -261,9 +261,9 @@ class MarketplaceTest extends TestCase
         $this->get($path.'/history?return_filters%5Bsort%5D=oldest')->assertOk()
             ->assertSee('href="/account/listings?sort=oldest"', false);
         $this->put($path, $data + ['version' => $version, 'return_filters' => ['q' => '0', 'sort' => 'oldest']])
-            ->assertRedirect('/account/listings?q=0&sort=oldest');
+            ->assertRedirect('/account/listings?q=0&sort=oldest')->assertSessionHas('status', 'No changes. Your listing status is unchanged.');
         $this->assertSame('active', $item->fresh()->status);
-        $this->put($path, array_replace($data, ['title' => 'Revised desk', 'version' => $version]))->assertRedirect();
+        $this->put($path, array_replace($data, ['title' => 'Revised desk', 'version' => $version]))->assertRedirect()->assertSessionHas('status', 'Listing submitted for review.');
         $this->put($path, ['version' => $version])->assertConflict();
         $this->put($path, $data)->assertSessionHasErrors('version');
         $this->post($path.'/status', ['status' => 'removed', 'version' => $version])->assertConflict();
@@ -444,10 +444,17 @@ class MarketplaceTest extends TestCase
         $this->get($base.'?status=active&browse=brandon')->assertOk()->assertSee('Still visible desk')->assertDontSee('Due now desk');
         $this->get(self::CITY.'/account/listings?status=expired&browse=winnipeg')->assertOk()->assertDontSee('Due now desk');
         $this->assertSame('active', $items[0]->fresh()->status);
+        $this->get($base.'/'.$items[0]->id.'/history?browse=brandon')->assertOk()
+            ->assertSee('Current status · Expired')->assertSee('after scheduled processing')
+            ->assertSee('href="/account/listings?browse=brandon"', false);
         $this->get($base.'/'.$items[0]->id.'/duplicate?browse=brandon')->assertOk()
             ->assertSee('action="/marketplace?location=brandon"', false);
+        $this->post(self::MAIN.'/marketplace?location=brandon', $this->listing('New Winnipeg desk') + ['location_id' => $winnipeg->id])
+            ->assertRedirect('/account/listings?browse=brandon');
+        $this->assertDatabaseHas('listings', ['title' => 'New Winnipeg desk', 'location_id' => $winnipeg->id, 'user_id' => $seller->id]);
         $this->post($base.'/'.$items[0]->id.'/status?browse=brandon', ['status' => 'pending', 'version' => $items[0]->reviewVersion(), 'return_filters' => ['status' => 'expired']])
-            ->assertRedirect('/account/listings?status=expired&browse=brandon');
+            ->assertRedirect('/account/listings?status=expired&browse=brandon')
+            ->assertSessionHas('status', 'Renewal submitted for review. Once approved, the listing is available for another 7 days.');
         $this->assertSame('pending', $items[0]->fresh()->status);
         $this->get(self::MAIN.'/marketplace')->assertRedirect('/marketplace?location=winnipeg');
     }

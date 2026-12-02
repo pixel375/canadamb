@@ -224,7 +224,7 @@ class MarketplaceController extends Controller
         $filters = $this->sellerReturnFilters($request);
         $media = $photos->store($request->file('photos', []));
         try {
-            $removed = DB::transaction(function () use ($request, $listing, $data, $media) {
+            [$removed, $message] = DB::transaction(function () use ($request, $listing, $data, $media) {
                 $item = $this->owned($request, $listing, true);
                 abort_unless(in_array($item->status, ['pending', 'active', 'expired', 'rejected'], true), 409);
                 abort_unless(hash_equals($item->reviewVersion(), $request->validated('version')), 409, 'Listing changed. Reload before editing.');
@@ -261,11 +261,12 @@ class MarketplaceController extends Controller
                     $item->media()->delete();
                     $item->media()->createMany($media);
                 }
-                if ($changed || in_array($item->sellerStatus(), ['expired', 'rejected'], true)) {
+                $needsReview = $changed || in_array($item->sellerStatus(), ['expired', 'rejected'], true);
+                if ($needsReview) {
                     $this->marketplace->changeStatus($item, 'pending', $request->user()->id);
                 }
 
-                return $removed;
+                return [$removed, $needsReview ? 'Listing submitted for review.' : 'No changes. Your listing status is unchanged.'];
             });
         } catch (Throwable $exception) {
             $photos->delete($media);
@@ -273,7 +274,7 @@ class MarketplaceController extends Controller
         }
         $photos->delete($removed);
 
-        return redirect($this->sellerReturnPath($filters))->with('status', 'Listing saved. Changed content requires review.');
+        return redirect($this->sellerReturnPath($filters))->with('status', $message);
     }
 
     public function status(Request $request, int $listing)
@@ -290,7 +291,13 @@ class MarketplaceController extends Controller
             return $filters;
         });
 
-        return redirect($this->sellerReturnPath($filters))->with('status', 'Listing status updated.');
+        $message = match ($request->input('status')) {
+            'sold' => 'Listing marked sold and removed from Marketplace.',
+            'pending' => 'Renewal submitted for review. Once approved, the listing is available for another 7 days.',
+            'removed' => 'Listing removed from your dashboard and Marketplace.',
+        };
+
+        return redirect($this->sellerReturnPath($filters))->with('status', $message);
     }
 
     public function batchStatus(Request $request)
@@ -324,7 +331,8 @@ class MarketplaceController extends Controller
             }
         }, attempts: 3);
 
-        return redirect($this->sellerReturnPath($filters))->with('status', count($data['listings']).' listing statuses updated.');
+        return redirect($this->sellerReturnPath($filters))->with('status', count($data['listings']).($data['status'] === 'sold'
+            ? ' selected listings marked sold.' : ' selected renewals submitted for review.'));
     }
 
     private function sellerFilterRules(): array

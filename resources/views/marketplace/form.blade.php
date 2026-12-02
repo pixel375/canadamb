@@ -2,7 +2,7 @@
 <x-layouts.site :title="$item->exists ? 'Edit listing' : 'Post a listing'">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
-        @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Add photos before submitting.</p>@endif
+        @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Previous photos are not copied.</p>@endif
         <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @unless($item->exists)
@@ -74,7 +74,7 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small class="field-note">Up to 5 photos · JPG, PNG or WebP · 4 MB each.</small></label>
+            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
             <p class="field-note" data-photo-feedback role="status" aria-live="polite"></p>
             <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>

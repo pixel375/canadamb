@@ -85,7 +85,7 @@
                                 <button class="button button-outline seller-action" aria-pressed="{{ $saved ? 'true' : 'false' }}"><x-icon :name="$saved ? 'check' : 'tag'" size="18"/> {{ $saved ? 'Remove from saved listings' : 'Save listing' }}</button>
                             </form>
                             @if($saved)<p class="field-note mt-2">Saved to your account. <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">View saved listings</a></p>@endif
-                            @if($reported)<p class="field-note">You have already reported this listing.</p>@else
+                            @if($reported)<p class="field-note">You have already reported this listing. <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listing-reports') }}">View my reports</a></p>@else
                             <details class="seller-report" @if($errors->has('reason')) open @endif><summary>Report listing</summary>
                                 <form class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/report') }}">
                                     @csrf

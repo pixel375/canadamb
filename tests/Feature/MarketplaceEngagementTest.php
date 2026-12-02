@@ -293,11 +293,15 @@ class MarketplaceEngagementTest extends TestCase
         $this->get('https://canadamb.ca/account/saved?location='.Location::where('slug', 'winnipeg')->sole()->id)->assertOk()->assertDontSee('Patio set');
         $this->post("$base/report", ['reason' => 'The images seem to belong to another seller.'])->assertRedirect();
         $this->assertDatabaseHas('listing_reports', ['listing_id' => $item->id, 'reporter_id' => $buyer->id]);
-        $this->get($base)->assertSee('You have already reported this listing.');
+        $this->get($base)->assertSee('You have already reported this listing.')->assertSee('href="/account/listing-reports"', false);
         $this->post("$base/report", ['reason' => 'Duplicate submitted report.'])->assertRedirect();
         $this->assertDatabaseCount('listing_reports', 1);
         $this->get('https://canadamb.ca/account/listing-reports')->assertOk()->assertSee('Patio set')->assertSee('Awaiting review');
         $this->get('https://canadamb.ca/account/listing-reports?status=pending')->assertOk()->assertSee('Patio set');
+        $this->withCookie('canadamb_community', 'brandon')->get('https://canadamb.ca/account/listing-reports?status=pending&browse=winnipeg')->assertOk()
+            ->assertSee('Patio set')->assertSee('name="browse" value="winnipeg"', false)
+            ->assertSee('href="/marketplace/'.$item->id.'?browse=winnipeg"', false);
+        $this->withCookie('canadamb_community', '');
         $this->get('https://canadamb.ca/account/listing-reports?status=resolved')->assertOk()->assertDontSee('Patio set')->assertSee('No listing reports match these filters.');
         $this->actingAs($stranger)->get('https://canadamb.ca/account/listing-reports')->assertOk()->assertDontSee('The images seem to belong to another seller.');
         $report = DB::table('listing_reports')->value('id');
