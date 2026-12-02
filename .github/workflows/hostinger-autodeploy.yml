@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
   actions: write
 
 concurrency:
@@ -48,9 +49,26 @@ jobs:
 
           # Both exact-SHA push checks must be green. Select the last completed
           # check to avoid dispatching twice when both completion events queue.
-          runs=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&event=push&per_page=100")
-          ready=$(jq -r '
-            [.workflow_runs[] | select(.head_branch == "main" and
+          # The filtered Actions run index can omit existing exact-SHA runs.
+          # Discover run IDs from GitHub Actions check records as well, then
+          # fetch each run directly. Never substitute check status for run status.
+          indexed=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET_SHA&event=push&per_page=100")
+          checks=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/commits/$TARGET_SHA/check-runs?filter=all&per_page=100")
+          ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '
+            [.[].check_runs[] | select(.app.slug == "github-actions" and
+              (.name == "verify" or .name == "chromium")) | .details_url
+              | select(type == "string" and startswith($prefix)) | ltrimstr($prefix)
+              | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber]
+            | unique[]' <<<"$checks")
+          ids=$(printf '%s\n' "$ids" "$(jq -r '.workflow_runs[].id' <<<"$indexed")" | sed '/^$/d' | sort -u)
+          runs=$(while IFS= read -r id; do
+            [[ -n "$id" ]] || continue
+            [[ "$id" =~ ^[0-9]+$ ]] || exit 1
+            gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
+          done <<<"$ids" | jq -s '{workflow_runs: .}')
+          ready=$(jq -r --arg sha "$TARGET_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
+              .head_repository.full_name == $repo and
               (.name == "Verify CanadaMB" or .name == "Prelaunch desktop navigation hotfix browser QA"))]
             | group_by(.name) | map(max_by([.run_number,.run_attempt]))
             | if length == 2 and all(.[]; .status == "completed" and .conclusion == "success")
