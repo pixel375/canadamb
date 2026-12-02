@@ -360,7 +360,20 @@ const password = 'New-browser-qa-42';
             await pollPage.locator('.chat-actions summary').click();
             check(await pollPage.getByRole('button', { name: 'Archive and mark read', exact: true }).isDisabled(), 'Archive remained available with an unacknowledged new message');
             check(await pollPage.locator('[data-chat-archive-note]').textContent() === 'Review the latest messages before changing archive status.', 'Archive explanation missing');
-            check(await received.getByRole('link', { name: 'Download photo attachment' }).count() === 1, 'Polled photo link missing');
+            const photoLink = received.getByRole('link', { name: 'View photo attachment' });
+            check(await photoLink.count() === 1, 'Polled photo link missing');
+            const photoPath = conversation + '/attachments/' + nextMessageId;
+            check(await photoLink.getAttribute('href') === photoPath + '?inline=1', 'Polled photo inline link missing');
+            await pollPage.route(url => url.pathname === photoPath, route => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') }));
+            await pollPage.locator('.chat-actions summary').click();
+            await photoLink.click();
+            const lightbox = pollPage.locator('[data-chat-photo-dialog]');
+            check(await lightbox.evaluate(el => el.open), 'Polled photo did not open lightbox');
+            check(new URL(await lightbox.locator('[data-chat-photo-preview]').getAttribute('src')).searchParams.get('inline') === '1', 'Lightbox did not load original');
+            check(new URL(await lightbox.locator('[data-chat-photo-download]').getAttribute('href')).search === '', 'Download should retain attachment disposition');
+            await lightbox.getByRole('button', { name: 'Close photo' }).click();
+            check(!(await lightbox.evaluate(el => el.open)), 'Photo lightbox did not close');
+            check(await photoLink.evaluate(el => el === document.activeElement), 'Photo focus not restored');
             if (await panel.getAttribute('data-chat-reportable') === '1') {
                 check((await received.getByRole('link', { name: 'Report photo', exact: true }).getAttribute('href')) === '/account/report/message-photo/' + nextMessageId + '?browse=elkhorn', 'Polled report link lost browsing scope');
             }

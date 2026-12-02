@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\MarketplaceSearch;
+use App\Models\Site;
 use App\Models\User;
+use App\Support\MarketplaceSearches;
 use App\Support\StagedFeatures;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -60,8 +62,14 @@ class MarketplaceSearchesTest extends TestCase
         $page = $this->get($base)->assertOk()->assertViewHas('newCounts', fn ($counts) => $counts[$search->id] === 1);
         $cutoff = $page->viewData('cutoff');
         $version = $search->fresh()->editVersion();
-        $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertViewHas('marketplaceMatches', 1);
-        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertViewHas('marketplaceMatches', 0);
+        // Saved-search alerts are no longer part of the unified notification feed.
+        $local = Site::findOrFail($search->site_id);
+        $network = Site::whereNull('location_id')->sole();
+        $this->assertSame(1, MarketplaceSearches::alertingSearchCount($member->id, $local));
+        $this->assertSame(0, MarketplaceSearches::alertingSearchCount($member->id, $network));
+        $this->assertSame(0, MarketplaceSearches::alertingSearchCount($seller->id, $local));
+        $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertDontSee('Oak search');
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Oak search');
         $this->post('https://canadamb.ca/account/marketplace-searches/'.$search->id.'/checked', ['version' => $version, 'cutoff' => $cutoff])->assertNotFound();
         $this->actingAs($seller)->post($path.'/checked', ['version' => $version, 'cutoff' => $cutoff])->assertNotFound();
         $makeListing($seller, $location, 'Oak same second');
