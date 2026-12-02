@@ -129,7 +129,11 @@ const fs = require('node:fs');
                 if (width < 1024) {
                     const hamburger = page.locator('#site-menu-open');
                     check(await hamburger.isVisible(), 'Tablet/mobile hamburger hidden: ' + width);
-                    await hamburger.click();
+                    check(await hamburger.getAttribute('aria-expanded') === 'false', 'Closed drawer incorrectly announced as expanded');
+                    await hamburger.focus();
+                    await page.keyboard.press('Enter');
+                    check(await hamburger.getAttribute('aria-expanded') === 'true', 'Open drawer not announced as expanded');
+                    check(await page.locator('#site-menu-close').evaluate(node => node === document.activeElement), 'Initial drawer focus is not on close control');
                     check(await page.locator('#site-drawer').evaluate(node => node.open),
                         'Tablet/mobile drawer did not open: ' + width);
                     const mobileClock = page.locator('.drawer-local-context [data-manitoba-clock]');
@@ -152,6 +156,10 @@ const fs = require('node:fs');
                     await page.keyboard.press('Escape');
                     check(!(await page.locator('#site-drawer').evaluate(node => node.open)),
                         'Escape failed to close drawer: ' + width);
+                    await page.waitForFunction(() => {
+                        const opener = document.getElementById('site-menu-open');
+                        return opener.getAttribute('aria-expanded') === 'false' && document.activeElement === opener;
+                    });
                 } else {
                     const desktopClock = page.locator('.local-context-bar [data-manitoba-clock]');
                     check(await desktopClock.isVisible(), 'Desktop local clock missing at ' + width);

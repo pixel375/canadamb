@@ -104,7 +104,7 @@
     @endunless
     <div class="container masthead">
         @unless($isPreview)
-            <button id="site-menu-open" class="site-menu-trigger" type="button" aria-label="Open all sections menu" aria-controls="site-drawer" aria-haspopup="dialog">
+            <button id="site-menu-open" class="site-menu-trigger" type="button" aria-label="Open all sections menu" aria-controls="site-drawer" aria-haspopup="dialog" aria-expanded="false">
                 <x-icon name="menu" size="23"/>
             </button>
         @endunless

@@ -252,6 +252,7 @@ const siteMenuClose = document.getElementById('site-menu-close');
 if (siteDrawer && siteMenuOpen && typeof siteDrawer.showModal === 'function') {
     siteMenuOpen.addEventListener('click', () => {
         if (!siteDrawer.open) siteDrawer.showModal();
+        siteMenuOpen.setAttribute('aria-expanded', 'true');
         document.documentElement.classList.add('site-menu-open');
         siteMenuClose?.focus();
     });
@@ -261,7 +262,9 @@ if (siteDrawer && siteMenuOpen && typeof siteDrawer.showModal === 'function') {
     });
     siteDrawer.addEventListener('close', () => {
         document.documentElement.classList.remove('site-menu-open');
-        siteMenuOpen.focus();
+        siteMenuOpen.setAttribute('aria-expanded', 'false');
+        if (siteMenuOpen.getClientRects().length) siteMenuOpen.focus();
+        else document.querySelector('.masthead .brand')?.focus();
     });
     window.matchMedia('(min-width: 1024px)').addEventListener('change', event => {
         if (event.matches && siteDrawer.open) siteDrawer.close();

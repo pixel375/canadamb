@@ -63,7 +63,13 @@ class SeoSettingsTest extends TestCase
     {
         config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            foreach (['/api/v1/marketplace', '/api/v1/marketplace?view=all', '/api/v1/locations'] as $path) {
+            $paths = ['/api/v1/marketplace', '/api/v1/marketplace?view=all'];
+            if ($host === 'https://canadamb.ca') {
+                $paths[] = '/api/v1/locations';
+            } else {
+                $this->getJson($host.'/api/v1/locations')->assertNotFound();
+            }
+            foreach ($paths as $path) {
                 $this->getJson($host.$path)->assertOk()
                     ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                     ->assertHeader('Cache-Control', 'no-store, private')
