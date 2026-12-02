@@ -60,7 +60,7 @@ class BroadcastPreviewTest extends TestCase
         $this->assertNotNull(DB::table('announcement_receipts')->where('id', $receipt->id)->value('read_at'));
         $this->getJson($base.'/account/activity-counts')->assertJsonPath('notifications', 0);
         $this->get($base.'/account/notifications?announcement_view=unread')->assertOk()
-            ->assertSee('No unread network announcements.')->assertDontSee($draft['title']);
+            ->assertSee('No notifications yet.')->assertDontSee($draft['title']);
         $this->get($base.'/account/notifications?announcement_view=all')->assertOk()->assertSee($draft['title']);
         $this->actingAs($admin)->get($base.'/admin/notifications')->assertOk()->assertSee('1 retained member receipts in this period')->assertSee('1 marked read');
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1']]);
@@ -106,16 +106,16 @@ class BroadcastPreviewTest extends TestCase
         }
         $url = 'https://brandonmb.ca/account/notifications';
         $this->actingAs($member)->get($url.'?announcement_view=unread&announcements=2&updates=3')->assertOk()
-            ->assertViewHas('announcements', fn ($items) => $items->currentPage() === 2 && $items->count() === 1);
+            ->assertViewHas('feed', fn ($items) => $items->currentPage() === 2 && $items->count() === 1);
         $read = $url.'/announcements/'.$oldest.'/read';
         $this->actingAs($other)->post($read)->assertNotFound();
         $this->actingAs($member)->post($read, ['announcement_view' => 'unread', 'announcements' => 2, 'updates' => 3])
             ->assertRedirect('/account/notifications?announcement_view=unread&updates=3#network-announcements');
         $this->get($url.'?announcement_view=unread&updates=3')->assertOk()
-            ->assertViewHas('announcements', fn ($items) => $items->currentPage() === 1 && $items->total() === 15);
+            ->assertViewHas('feed', fn ($items) => $items->currentPage() === 1 && $items->total() === 15);
         $this->assertSame(16, DB::table('announcement_receipts')->where('user_id', $other->id)->whereNull('read_at')->count());
         $this->get('https://canadamb.ca/account/notifications?announcement_view=all')->assertOk()
-            ->assertViewHas('announcements', fn ($items) => $items->total() === 16);
+            ->assertViewHas('feed', fn ($items) => $items->total() === 16);
     }
 
     public function test_broadcast_preview_respects_separate_consent_and_does_not_send(): void

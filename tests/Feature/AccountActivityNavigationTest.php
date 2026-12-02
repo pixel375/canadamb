@@ -39,8 +39,8 @@ class AccountActivityNavigationTest extends TestCase
         $this->getJson('https://canadamb.ca/account/activity-counts')->assertUnauthorized();
         $member = User::factory()->create();
         $this->actingAs($member)->get('https://canadamb.ca/account/notifications')
-            ->assertOk()->assertSee('No unread private messages.')
-            ->assertSee('No unread discussion replies.')
+            ->assertOk()->assertSee('No notifications yet.')
+            ->assertDontSee('activity-overview', false)
             ->assertSee('href="/account/messages"', false);
         $this->get('https://brandonmb.ca/account/notifications')->assertOk();
         $this->getJson('https://canadamb.ca/account/activity-counts')->assertOk()->assertExactJson(['messages' => 0, 'notifications' => 0]);
@@ -68,12 +68,12 @@ class AccountActivityNavigationTest extends TestCase
         $this->actingAs($seller)->get('https://canadamb.ca/')
             ->assertOk()->assertSee('aria-label="1 unread messages"', false);
         $this->get('https://brandonmb.ca/account/notifications')
-            ->assertOk()->assertSee('1 unread message');
+            ->assertOk()->assertSee('aria-label="1 unread messages"', false)->assertSee('No notifications yet.');
         $this->getJson('https://brandonmb.ca/account/activity-counts')->assertOk()->assertJsonPath('messages', 1);
         $this->actingAs($stranger)->get('https://canadamb.ca/')
             ->assertOk()->assertDontSee('aria-label="1 unread messages"', false);
         $this->get('https://canadamb.ca/account/notifications')
-            ->assertOk()->assertSee('No unread private messages.');
+            ->assertOk()->assertSee('No notifications yet.');
         $this->getJson('https://canadamb.ca/account/activity-counts')->assertOk()->assertExactJson(['messages' => 0, 'notifications' => 0]);
 
         $this->actingAs($seller)->get('https://canadamb.ca/account/messages/'.$conversation->id)->assertOk();

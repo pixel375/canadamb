@@ -44,6 +44,7 @@ const fs = require('node:fs');
                 'Signed-in notifications hub missing: ' + width);
             check(await page.locator('.notification-feed-item.is-unread').count() === 1,
                 'Unread notification count incorrect: ' + width);
+            check(await page.locator('.activity-overview').count() === 0, 'Old notification summary cards remain');
             check(await page.locator('.activity-panel .item-row').filter({ hasText: 'Community garden neighbours' }).count() > 0,
                 'Recent approved discussion reply missing: ' + width);
             check(!(await page.getByText('Private unpublished reply that browser QA must never show.').count()),
@@ -794,7 +795,7 @@ const fs = require('node:fs');
         await existing.nth(1).locator('[data-existing-cover]').click();
         check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Existing cover did not move first');
         await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).uncheck();
-        await page.getByRole('button', { name: 'Submit for review' }).click();
+        await page.getByRole('button', { name: 'Save changes' }).click();
         await page.waitForURL(url => url.pathname === '/account/listings');
         await page.goto(host + '/account/listings?q=private+photo+editor');
         await page.getByRole('link', { name: 'Edit', exact: true }).click();

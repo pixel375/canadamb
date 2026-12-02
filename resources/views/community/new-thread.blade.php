@@ -51,7 +51,7 @@
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-network="true"/>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Post discussion</button></div>
+                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit</button></div>
             </form>
         @endif
     </div>

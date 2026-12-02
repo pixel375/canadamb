@@ -31,6 +31,27 @@ class OwnerNotificationsTest extends TestCase
         });
     }
 
+    public function test_approved_comment_notification_opens_the_public_comment(): void
+    {
+        config(['network.owner_notifications' => true]);
+        $member = User::factory()->create();
+        $author = User::factory()->create();
+        $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Notification link fixture', 'body' => 'A visible discussion for the comment link.', 'category' => 'general', 'status' => 'approved']);
+        $reply = $thread->replies()->create(['author_id' => $member->id, 'body' => 'A published comment.', 'status' => 'approved']);
+        OwnerNotifications::record($member->id, 'reply', $reply->id, 'approved');
+        $alert = DB::table('owner_notifications')->sole();
+        $base = 'https://brandonmb.ca';
+        $this->actingAs($member)->get($base.'/account/notifications')->assertOk()
+            ->assertSee('Your comment was approved.')->assertSee('notification-feed-row');
+        $this->post($base.'/account/notifications/updates/'.$alert->id.'/open')->assertStatus(303)
+            ->assertRedirect('/community/'.$thread->id.'/replies/'.$reply->id);
+        $this->get($base.'/community/'.$thread->id.'/replies/'.$reply->id)
+            ->assertRedirect($base.'/community/'.$thread->id.'#reply-'.$reply->id);
+        $this->get($base.'/account/notifications?view=unread')->assertOk()->assertDontSee('Your comment was approved.');
+        $this->actingAs($author)->post($base.'/account/notifications/updates/'.$alert->id.'/open')->assertNotFound();
+    }
+
     public function test_listing_expiry_is_recorded_once_and_available_to_the_owner_across_mirrored_portals(): void
     {
         config(['network.owner_notifications' => true]);
@@ -122,11 +143,11 @@ class OwnerNotificationsTest extends TestCase
         $alert = DB::table('owner_notifications')->oldest('id')->first();
         $url = 'https://brandonmb.ca/account/notifications';
         $page = $this->actingAs($member)->get($url.'?submission_view=unread&updates=2')->assertOk();
-        $this->assertCount(1, $page->viewData('ownerAlerts')->items());
+        $this->assertCount(1, $page->viewData('feed')->items());
         $response = $this->post($url.'/updates/'.$alert->id.'/read', ['submission_view' => 'unread', 'updates' => 2, 'announcements' => 3]);
         $response->assertRedirect('/account/notifications?submission_view=unread&announcements=3#submission-updates');
         $page = $this->get($url.'?submission_view=unread')->assertOk();
-        $this->assertCount(15, $page->viewData('ownerAlerts')->items());
+        $this->assertCount(15, $page->viewData('feed')->items());
     }
 
     public function test_job_review_and_expiry_alerts_require_current_business_membership(): void
@@ -203,7 +224,7 @@ class OwnerNotificationsTest extends TestCase
         $this->assertDatabaseHas('owner_notifications', ['kind' => 'business-profile', 'user_id' => $owner->id, 'target_id' => $business->id, 'decision' => 'rejected']);
         $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()
             ->assertSee('Your business profile was not approved.')->assertDontSee('Private review detail.')
-            ->assertSee('View submission status');
+            ->assertSee('notification-feed-row');
         $this->get('https://brandonmb.ca/account/notifications')->assertOk()->assertDontSee('Your business profile was not approved.');
         $this->actingAs($manager)->get('https://canadamb.ca/account/notifications')->assertOk()->assertDontSee('Your business profile was not approved.');
         $business->members()->detach($owner->id);

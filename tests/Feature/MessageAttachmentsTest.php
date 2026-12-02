@@ -90,7 +90,7 @@ class MessageAttachmentsTest extends TestCase
         $this->post($export, $photoExport)->assertOk()->assertJsonCount(0, 'records');
         $this->actingAs($owner)->post($export, $photoExport)->assertOk()->assertJsonCount(1, 'records')
             ->assertJsonPath('records.0.message_id', $attachment->message_id)->assertJsonMissingPath('records.0.image_path')->assertJsonMissingPath('records.0.thumbnail_path');
-        $this->get($url)->assertSee('Download photo attachment');
+        $this->get($url)->assertSee('View photo attachment')->assertSee('data-chat-photo-dialog', false);
         $this->get($download)->assertOk();
         config(['network.content_reports' => true]);
         $reportUrl = $base.'/account/report/message-photo/'.$attachment->message_id;

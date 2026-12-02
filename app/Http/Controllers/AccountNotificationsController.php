@@ -204,7 +204,7 @@ final class AccountNotificationsController extends Controller
                 ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
                 ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')))
                 ->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
-                ->paginate(self::PAGE_SIZE)->appends(['view' => $view] + LocationScope::detailParams());
+                ->paginate(self::PAGE_SIZE, ['*'], 'page', $request->integer('page') ?: (int) ($filters['updates'] ?? $filters['announcements'] ?? 1))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
         }
         $items = collect($feed?->items() ?? []);
         $replyItems = $items->where('source', 'reply');
