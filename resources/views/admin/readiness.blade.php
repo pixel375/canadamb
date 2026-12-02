@@ -20,10 +20,10 @@
         @endforeach
     </section>
     <section class="panel form-stack mt-4"><h2>Queue observations</h2>
-        <p class="field-note">Aggregate database observations only. A quiet queue does not prove the scheduler is running. No payloads or exceptions are exposed.</p>
+        <p class="field-note">Job states are counted in one database snapshot across all queues in the configured table. Failed jobs are counted separately. A quiet queue does not prove the scheduler is running. No payloads or exceptions are exposed.</p>
         @if($queue['database_queue'])
             @foreach(['ready' => 'Ready jobs', 'delayed' => 'Delayed jobs', 'reserved' => 'Reserved jobs', 'retryable_reservations' => 'Reservations past retry window', 'oldest_ready_seconds' => 'Oldest ready job (seconds)', 'failed' => 'Recorded failed jobs'] as $key => $label)
-                <article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $queue[$key] ?? 'Unavailable' }}</strong></article>
+                <article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $key === 'oldest_ready_seconds' && $queue['ready'] === 0 ? 'No ready jobs' : ($queue[$key] ?? 'Unavailable') }}</strong></article>
             @endforeach
         @else
             <p>Database queue observations unavailable.</p>

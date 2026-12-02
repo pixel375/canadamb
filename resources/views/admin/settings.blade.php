@@ -50,7 +50,7 @@
             <legend class="font-bold">Prelaunch registration</legend>
             <input type="hidden" name="prelaunch_test_registration_enabled" value="0">
             <label class="checkbox"><input type="checkbox" name="prelaunch_test_registration_enabled" value="1" @checked($settings['prelaunch_test_registration_enabled'] ?? false)> Allow prelaunch test registration</label>
-            <p class="field-note">Once published, this permits registration on CanadaMB from approved tester IP addresses during prelaunch.</p>
+            <p class="field-note">Once published, this permits test registration through CanadaMB while the prelaunch access gate is enabled. It does not enable public registration.</p>
             @if(config('network.prelaunch'))<a href="/admin/test-accounts">Review pending test accounts</a>@endif
         </fieldset>
         <div><button class="button button-primary">Save draft</button></div>

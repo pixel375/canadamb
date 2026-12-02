@@ -167,7 +167,8 @@ class NetworkController extends Controller
 
         $operations = app(OperationalObservations::class)->inspect($queue);
 
-        return view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations'));
+        return response()->view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function members(Request $request)
