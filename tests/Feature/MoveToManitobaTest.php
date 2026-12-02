@@ -325,7 +325,7 @@ class MoveToManitobaTest extends TestCase
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
-        $this->travelTo('2026-11-30 18:00:00 UTC');
+        $this->travelTo('2026-12-01 18:00:00 UTC');
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $base = $host.'/move-to-manitoba';
             $this->get($base.'/countries/colombia')->assertOk()->assertSee('Background Verification Certificate')->assertSee('Bogotá')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -355,6 +355,37 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
         $this->get('https://canadamb.ca/move-to-manitoba/pathways/family-sponsorship')->assertOk()->assertDontSee('parents and grandparents program paused')->assertSee('Stored research note withheld');
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
+    }
+
+    public function test_manitoba_pathway_research_distinguishes_transition_and_unverified_intake(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $this->travelTo('2026-12-01 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba/pathways';
+            $this->get($base.'/rural-immigration')->assertOk()
+                ->assertSee('Pilot recommendation transition')->assertSee('January 1, 2027')
+                ->assertSee('December 31, 2026')->assertSee('Permanent program opening')
+                ->assertSee('Designated employer and local recommendation')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($base.'/skilled-worker-overseas')->assertOk()
+                ->assertSee('Research the expression of interest stage')->assertSee('could not be opened directly');
+            $this->get($base.'/skilled-worker-in-manitoba')->assertOk()
+                ->assertSee('Provincial selection before application')->assertSee('not verified directly');
+            $this->get($base.'/international-education')->assertOk()
+                ->assertSee('Career Employment Pathway research')->assertSee('Graduate Internship Pathway research')
+                ->assertSee('Student entrepreneur research')->assertSee('current intake was not directly verified');
+        }
+        $this->travelTo('2026-12-08 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba/pathways';
+            $this->get($base.'/rural-immigration')->assertOk()->assertDontSee('Pilot recommendation transition')
+                ->assertDontSee('Permanent program opening')->assertSee('Stored research note withheld');
+            $this->get($base.'/skilled-worker-overseas')->assertOk()->assertDontSee('Research the expression of interest stage');
+            $this->get($base.'/international-education')->assertOk()->assertDontSee('Graduate Internship Pathway research')
+                ->assertSee('Stored research note withheld');
+        }
     }
 
     public function test_new_medical_and_passport_notes_expire_independently(): void
