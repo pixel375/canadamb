@@ -127,13 +127,13 @@
         @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
             <section class="panel form-stack"><h2>Job alerts</h2>
                 <p>{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
-                <a class="button button-outline" href="/account/job-searches">Open job alerts</a>
+                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/job-searches') }}">Open job alerts</a>
             </section>
         @endif
         @if($marketplaceAlertsAvailable)
             <section class="panel form-stack"><h2>Marketplace alerts</h2>
                 <p>{{ $marketplaceMatches ? $marketplaceMatches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.' }}</p>
-                <a class="button button-outline" href="/account/marketplace-searches">Open Marketplace alerts</a>
+                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Open Marketplace alerts</a>
             </section>
         @endif
         @if($preferencesEnabled)

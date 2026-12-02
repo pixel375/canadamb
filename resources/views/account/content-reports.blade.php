@@ -2,13 +2,14 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>My content reports</h1><p>Track reports you submitted on this portal.</p></div><a class="button button-outline" href="/account/listing-reports">Listing reports</a></div>
         <form method="get" action="/account/content-reports" class="panel form-stack mb-4">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             <p>{{ $counts['pending'] ?? 0 }} awaiting review · {{ $counts['resolved'] ?? 0 }} completed</p>
             <div class="form-grid">
                 <label>Status<select name="status"><option value="">All statuses</option><option value="pending" @selected(($filters['status'] ?? '') === 'pending')>Awaiting review</option><option value="resolved" @selected(($filters['status'] ?? '') === 'resolved')>Review completed</option></select></label>
                 <label>Content type<select name="type"><option value="">All types</option>@foreach(\App\Support\ContentReports::TYPES as $key => $label)<option value="{{ $key }}" @selected(($filters['type'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label>Report reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
             </div>
-            <div class="inline-actions"><button class="button button-primary">Filter reports</button><a class="button button-outline" href="/account/content-reports">Reset</a></div>
+            <div class="inline-actions"><button class="button button-primary">Filter reports</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/content-reports') }}">Reset</a></div>
         </form>
         <section class="panel">
             @forelse($items as $item)

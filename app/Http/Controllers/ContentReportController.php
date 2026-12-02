@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\Audit;
 use App\Support\ContentReports;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ class ContentReportController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('id', $id));
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->latest('id')->paginate(20, ['id', 'target_type', 'target_id', 'reason', 'explanation', 'status', 'created_at', 'resolved_at'])->appends($filters);
+            ->latest('id')->paginate(20, ['id', 'target_type', 'target_id', 'reason', 'explanation', 'status', 'created_at', 'resolved_at'])->appends($filters + LocationScope::detailParams());
 
         return response()->view('account.content-reports', compact('items', 'filters', 'counts'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
@@ -55,6 +56,6 @@ class ContentReportController extends Controller
             return $created;
         });
 
-        return redirect('/account/content-reports')->with('status', $created ? 'Your report was submitted for review.' : 'You have already reported this content.');
+        return redirect(LocationScope::detailUrl('/account/content-reports'))->with('status', $created ? 'Your report was submitted for review.' : 'You have already reported this content.');
     }
 }

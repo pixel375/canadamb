@@ -25,7 +25,7 @@
     <div class="account-shortcut-grid">
         @foreach($entries as $entry)
             @if($entry['enabled'])
-                <a class="account-shortcut" href="{{ $entry['path'] }}" @if(request()->is(ltrim($entry['path'], '/'))) aria-current="page" @endif>
+                <a class="account-shortcut" href="{{ in_array($entry['path'], ['/account/saved', '/account/saved-jobs', '/account/marketplace-searches', '/account/job-searches', '/account/messages', '/account/notifications', '/account/followed-discussions', '/account/businesses'], true) ? \App\Support\LocationScope::detailUrl($entry['path']) : $entry['path'] }}" @if(request()->is(ltrim($entry['path'], '/'))) aria-current="page" @endif>
                     <span class="account-shortcut-icon"><x-icon :name="$entry['icon']" size="22"/></span>
                     <span class="account-shortcut-copy"><strong>{{ $entry['label'] }}</strong></span>
                     @if(($entry['count'] ?? 0) > 0)<x-nav-count :count="$entry['count']" :label="$entry['label']"/>@else<x-icon name="chevron" size="16"/>@endif

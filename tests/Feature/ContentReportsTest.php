@@ -221,6 +221,32 @@ class ContentReportsTest extends TestCase
         $this->assertSame(2, DB::table('content_reports')->where('status', 'pending')->count());
     }
 
+    public function test_report_intake_preserves_browsing_scope_without_expanding_portal_access(): void
+    {
+        $author = User::factory()->create();
+        $reporter = User::factory()->create();
+        $thread = CommunityThread::create([
+            'author_id' => $author->id, 'location_id' => Location::where('slug', 'winnipeg')->sole()->id,
+            'category' => 'general', 'title' => 'Report scope fixture', 'body' => 'A visible discussion fixture.',
+        ]);
+        $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+        config(['network.content_reports' => true]);
+        $path = '/account/report/discussion/'.$thread->id;
+        $data = ['reason' => 'spam', 'explanation' => 'Private report scope fixture.'];
+        $this->actingAs($reporter)->withCookie('canadamb_community', 'winnipeg');
+        $this->get('https://canadamb.ca/community/'.$thread->id.'?browse=brandon')->assertOk()
+            ->assertSee('href="'.$path.'?browse=brandon"', false);
+        $this->get('https://canadamb.ca'.$path.'?browse=brandon')->assertOk()
+            ->assertSee('action="'.$path.'?browse=brandon"', false);
+        $this->post('https://brandonmb.ca'.$path.'?browse=winnipeg', $data)->assertNotFound();
+        $this->post('https://canadamb.ca'.$path.'?browse=brandon', $data)
+            ->assertRedirect('/account/content-reports?browse=brandon');
+        $this->get('https://canadamb.ca/account/content-reports?browse=brandon')->assertOk()
+            ->assertSee($data['explanation'])->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('href="/community?location=brandon"', false);
+        $this->get('https://canadamb.ca/community')->assertRedirect('/community?location=winnipeg');
+    }
+
     public function test_reports_are_scoped_private_deduplicated_and_independently_resolved(): void
     {
         $author = User::factory()->create();

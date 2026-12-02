@@ -7,6 +7,7 @@ use App\Support\Audit;
 use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +21,7 @@ class BusinessDisputeController extends Controller
         $items = $this->records()->where('claimant_id', $request->user()->id)
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_disputes.id', $reference))
-            ->latest('business_disputes.id')->paginate(20)->appends($filters);
+            ->latest('business_disputes.id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
         return response()->view('business.disputes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -53,7 +54,7 @@ class BusinessDisputeController extends Controller
             Audit::record('business.dispute-submitted', $id, context: ['business' => $item->id, 'dispute' => $dispute]);
         }, attempts: 3);
 
-        return redirect('/account/business-disputes')->with('status', 'Dispute submitted for independent review.');
+        return redirect(LocationScope::detailUrl('/account/business-disputes'))->with('status', 'Dispute submitted for independent review.');
     }
 
     public function withdraw(Request $request, int $dispute)
@@ -69,7 +70,7 @@ class BusinessDisputeController extends Controller
             Audit::record('business.dispute-withdrawn', $id, context: ['dispute' => $dispute]);
         }, attempts: 3);
 
-        return redirect('/account/business-disputes')->with('status', 'Dispute withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/business-disputes'))->with('status', 'Dispute withdrawn.');
     }
 
     public function queue(Request $request)

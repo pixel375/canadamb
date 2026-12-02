@@ -128,7 +128,7 @@ class BusinessController extends Controller
             Audit::record('business.claim-submitted', $request->user()->id, context: ['claim' => $claim, 'business' => $business->id]);
         }, attempts: 3);
 
-        return redirect('/account/businesses')->with('status', 'Your claim was submitted for manual verification.');
+        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'Your claim was submitted for manual verification.');
     }
 
     public function withdrawClaim(Request $request, int $claim)
@@ -143,7 +143,7 @@ class BusinessController extends Controller
             Audit::record('business.claim-withdrawn', $id, context: ['claim' => $claim, 'business' => $business->id]);
         }, attempts: 3);
 
-        return redirect('/account/businesses')->with('status', 'Claim withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'Claim withdrawn.');
     }
 
     public function mine(Request $request)
@@ -156,13 +156,13 @@ class BusinessController extends Controller
         $businesses = $owned->when($filters['role'] ?? null, fn ($query, $role) => $query->managedBy($user, [$role]))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
             ->with(['locations.location', 'members' => fn ($query) => $query->whereKey($user)])
-            ->orderBy('name')->orderBy('id')->paginate(20)->appends($filters);
+            ->orderBy('name')->orderBy('id')->paginate(20)->appends($filters + LocationScope::detailParams());
         $ownedClaims = DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
             ->where('business_claims.user_id', $user);
         $claimCounts = (clone $ownedClaims)->selectRaw('business_claims.status, COUNT(*) as total')->groupBy('business_claims.status')->pluck('total', 'status');
         $claims = $ownedClaims->when($filters['claim_status'] ?? null, fn ($query, $status) => $query->where('business_claims.status', $status))
             ->when($filters['claim_reference'] ?? null, fn ($query, $id) => $query->where('business_claims.id', $id))
-            ->latest('business_claims.id')->paginate(15, ['business_claims.id', 'businesses.name', 'business_claims.status', 'business_claims.created_at'], 'claims_page')->appends($filters);
+            ->latest('business_claims.id')->paginate(15, ['business_claims.id', 'businesses.name', 'business_claims.status', 'business_claims.created_at'], 'claims_page')->appends($filters + LocationScope::detailParams());
 
         return view('business.mine', compact('businesses', 'claims', 'filters', 'total', 'claimCounts'));
     }
@@ -204,7 +204,7 @@ class BusinessController extends Controller
             throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
         }
 
-        return redirect('/account/businesses')->with('status', 'Business profile submitted for review.');
+        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'Business profile submitted for review.');
     }
 
     public function edit(Request $request, int $business)
@@ -241,7 +241,7 @@ class BusinessController extends Controller
             }
         });
 
-        return redirect('/account/businesses/'.$business)->with('status', 'Business profile saved.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', 'Business profile saved.');
     }
 
     public function postUpdate(Request $request, int $business)

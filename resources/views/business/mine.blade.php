@@ -1,15 +1,16 @@
 <x-layouts.site title="My businesses">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>My businesses</h1><p>Manage business profiles, announcements and hiring.</p></div><a class="button button-primary" href="/account/businesses/new"><x-icon name="plus" size="18"/> Add a business</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My businesses</h1><p>Manage business profiles, announcements and hiring.</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}"><x-icon name="plus" size="18"/> Add a business</a></div>
         @if(\App\Support\BusinessAccess::enabled())<p class="mb-4"><a class="button button-outline" href="/account/business-access">Invitations and ownership transfers</a></p>@endif
-        @if(\App\Support\BusinessDisputes::enabled())<p class="mb-4"><a class="button button-outline" href="/account/business-disputes">My ownership disputes</a></p>@endif
+        @if(\App\Support\BusinessDisputes::enabled())<p class="mb-4"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes') }}">My ownership disputes</a></p>@endif
         <?php $site = request()->attributes->get('site'); ?>
         @if($total > 0)
             <form method="get" action="/account/businesses" class="panel form-stack mb-4">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
                 @if(filled($filters['claim_reference'] ?? null))<input type="hidden" name="claim_reference" value="{{ $filters['claim_reference'] }}">@endif
                 @if(filled($filters['claim_status'] ?? null))<input type="hidden" name="claim_status" value="{{ $filters['claim_status'] }}">@endif
                 <div class="form-grid"><label>Search managed profiles<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label><label>My role<select name="role"><option value="">All roles</option>@foreach(['owner', 'manager', 'editor'] as $role)<option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ ucfirst($role) }}</option>@endforeach</select></label></div>
-                <div class="inline-actions"><button class="button button-primary">Filter profiles</button><a class="button button-outline" href="/account/businesses">Reset filters</a></div>
+                <div class="inline-actions"><button class="button button-primary">Filter profiles</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">Reset filters</a></div>
             </form>
             <p class="field-note">{{ $businesses->total() }} matching · {{ $total }} managed across the network</p>
         @endif
@@ -23,7 +24,7 @@
                     <p class="field-note">{{ $business->locations->filter(fn ($branch) => $branch->isOpen())->count() }} open {{ \Illuminate\Support\Str::plural('branch', $business->locations->filter(fn ($branch) => $branch->isOpen())->count()) }} · {{ $business->locations->filter(fn ($branch) => $branch->isOpen())->pluck('location.name')->unique()->implode(', ') }}</p>
                     <p class="seller-lifecycle-note">{{ $business->status === 'active' ? 'Profile approved. Manage your business information and publish updates.' : 'This profile is not currently public. Open the profile to manage its details.' }}</p>
                     <div class="inline-actions seller-listing-actions">
-                        <a class="button button-primary" href="/account/businesses/{{ $business->id }}">Manage profile</a>
+                        <a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}">Manage profile</a>
                         <a class="button button-outline" href="/account/businesses/{{ $business->id }}/team">Team</a>
                         @if($business->locations->contains(fn ($branch) => $site->isNetwork() || $branch->location_id === $site->location_id))
                             <a class="button button-outline" href="/account/businesses/{{ $business->id }}/updates">Manage updates</a>
@@ -32,25 +33,26 @@
                             <a class="button button-outline" href="/account/businesses/{{ $business->id }}/jobs"><x-icon name="briefcase" size="17"/> Manage jobs</a>
                         @endif
                         @if($business->status === 'active' && app(\App\Support\BusinessDirectory::class)->enabled($site) && $business->locations->contains(fn ($branch) => $branch->isOpen() && ($site->isNetwork() || $branch->location_id === $site->location_id)))
-                            <a class="text-link" href="/businesses/{{ $business->slug }}">View public profile <x-icon name="arrow" size="16"/></a>
+                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>
                         @endif
                     </div>
                 </article>
             @empty
-                <div class="panel market-results-empty"><x-icon name="building" size="32"/><h2>{{ $total ? 'No managed profiles match your filters.' : 'You do not manage any business profiles yet.' }}</h2><p>{{ $total ? 'Try another search or role.' : 'Add your business or find an existing profile to request a claim.' }}</p><div class="inline-actions"><a class="button button-primary" href="/account/businesses/new">Add a business</a><a class="button button-outline" href="/businesses">Find my business</a></div></div>
+                <div class="panel market-results-empty"><x-icon name="building" size="32"/><h2>{{ $total ? 'No managed profiles match your filters.' : 'You do not manage any business profiles yet.' }}</h2><p>{{ $total ? 'Try another search or role.' : 'Add your business or find an existing profile to request a claim.' }}</p><div class="inline-actions"><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}">Add a business</a><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Find my business</a></div></div>
             @endforelse
         </section>
         {{ $businesses->links() }}
         @if($claimCounts->isNotEmpty())
             <section class="panel mt-4"><h2>Claim requests</h2><p class="field-note">Ownership requests are reviewed before management access is granted.</p>
                 <form method="get" action="/account/businesses" class="form-stack mb-4">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
                     @if(filled($filters['q'] ?? null))<input type="hidden" name="q" value="{{ $filters['q'] }}">@endif
                     @if(filled($filters['role'] ?? null))<input type="hidden" name="role" value="{{ $filters['role'] }}">@endif
                     <label>Claim reference<input type="number" name="claim_reference" min="1" value="{{ $filters['claim_reference'] ?? '' }}"></label><label>Claim status<select name="claim_status"><option value="">All claims ({{ $claimCounts->sum() }})</option>@foreach(['pending', 'approved', 'rejected', 'withdrawn', 'superseded'] as $status)<option value="{{ $status }}" @selected(($filters['claim_status'] ?? '') === $status)>{{ ucfirst($status) }} ({{ $claimCounts[$status] ?? 0 }})</option>@endforeach</select></label>
-                    <div class="inline-actions"><button class="button button-outline">Filter claims</button><a class="text-link" href="/account/businesses">Reset filters</a></div>
+                    <div class="inline-actions"><button class="button button-outline">Filter claims</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">Reset filters</a></div>
                 </form>
                 @forelse($claims as $claim)<div class="item-row"><div><h3>{{ $claim->name }}</h3><p>Reference #{{ $claim->id }} · Submitted {{ \Illuminate\Support\Carbon::parse($claim->created_at)->format('M j, Y') }}</p></div><div class="form-stack"><span class="member-listing-status" data-status="{{ $claim->status }}">{{ ucfirst($claim->status) }}</span>
-                    @if($claim->status === 'pending')<form method="post" action="/account/business-claims/{{ $claim->id }}/withdraw">@csrf<button class="button button-outline">Withdraw claim</button></form>@endif
+                    @if($claim->status === 'pending')<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-claims/'.$claim->id.'/withdraw') }}">@csrf<button class="button button-outline">Withdraw claim</button></form>@endif
                     </div></div>@empty<p>No claims match this status.</p>@endforelse
                 {{ $claims->links() }}
             </section>

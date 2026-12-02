@@ -18,7 +18,7 @@
                 <p>{{ $branches->pluck('location.name')->unique()->implode(' · ') }}</p>
                 @if($claimed)<p class="field-note"><x-icon name="check" size="16"/> Owner-managed profile</p>@endif
             </div>
-            @if($managesProfile)<a class="button button-outline" href="/account/businesses/{{ $business->id }}">Manage profile</a>@endif
+            @if($managesProfile)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}">Manage profile</a>@endif
         </header>
         <div class="public-profile-layout">
             <div class="public-profile-main">

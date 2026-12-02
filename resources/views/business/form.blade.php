@@ -1,7 +1,7 @@
 @php($site = request()->attributes->get('site'))
 <x-layouts.site :title="$business->exists ? 'Manage '.$business->name : 'Add a business'">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><h1>{{ $business->exists ? $business->name : 'Add a business' }}</h1><a class="text-link mt-2" href="/account/businesses">My businesses</a></div></div>
+        <div class="page-intro"><div><h1>{{ $business->exists ? $business->name : 'Add a business' }}</h1><a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">My businesses</a></div></div>
         @if($business->exists)
             <section class="panel form-stack" aria-label="Business overview">
                 <div class="inline-actions"><span class="member-listing-status" data-status="{{ $business->status }}">{{ ucfirst($business->status) }}</span><span class="field-note">{{ $business->status !== 'active' ? 'This profile is not currently public.' : (!$directoryEnabled ? 'The business directory is disabled on this portal.' : ($branches->contains(fn ($branch) => $branch->isOpen()) ? 'Your profile is public on this portal.' : 'Your profile is approved but has no open branches on this portal.')) }}</span></div>
@@ -23,10 +23,10 @@
                 @endif
                 <h2>Branches on this portal</h2>
                 @forelse($branches as $branch)<div><strong>{{ $branch->location->name }}</strong><p>{{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</p></div>@empty<p>No branches on this portal. Manage other locations on CanadaMB.ca.</p>@endforelse
-                @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="/businesses/{{ $business->slug }}">View public profile <x-icon name="arrow" size="16"/></a>@endif
+                @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>@endif
             </section>
         @endif
-        <form class="panel form-stack" method="post" action="{{ $business->exists ? '/account/businesses/'.$business->id : '/account/businesses' }}">
+        <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
             @csrf
             @unless($business->exists)<x-shared-publication-note/>@endunless
             <h2>{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
