@@ -4,13 +4,16 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="/account/properties/history{{ $returnQuery }}">Archived history</a><a class="button button-primary" href="/account/properties/new{{ $returnQuery }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
         <div class="property-private-notice"><strong>Private workspace</strong><p>Drafts, submitted properties and reviewed properties are not public advertisements. Review does not authorize publication.</p></div>
-        <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
+        
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
+            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+            <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_diff_key($filters, ['status' => true]) + ['status' => $status === 'all' ? null : $status], fn ($value) => $value !== null && $value !== ''); ?>
                 <a class="seller-status-tile" href="/account/properties{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst(str_replace('_', ' ', $status)) }}</span></a>
             @endforeach
         </nav>
-        <form method="get" action="/account/properties" class="panel filter-bar">
+            <form method="get" action="/account/properties" class="panel filter-bar">
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <label>Search drafts<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Title or description"></label>
             <label>Transaction<select name="transaction"><option value="">All transactions</option><option value="sale" @selected(($filters['transaction'] ?? '') === 'sale')>For sale</option><option value="rent" @selected(($filters['transaction'] ?? '') === 'rent')>For rent</option></select></label>
@@ -23,6 +26,7 @@
             <label>Sort<select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Recently updated</option><option value="price-low" @selected(($filters['sort'] ?? '') === 'price-low')>Price low to high</option><option value="price-high" @selected(($filters['sort'] ?? '') === 'price-high')>Price high to low</option></select></label>
             <div class="inline-actions"><button class="button button-primary">Filter drafts</button><a class="text-link" href="/account/properties">Reset</a></div>
         </form>
+        </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('draft', $items->total()) }} found</p>
         @if($items->contains(fn ($item) => in_array($item->status, ['submitted', 'reviewed'], true)))
             <details class="panel form-stack mb-4"><summary>Return selected properties to draft</summary>

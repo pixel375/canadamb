@@ -1,13 +1,16 @@
 <x-layouts.site title="My discussions">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My discussions</h1><p>Check your submitted topics and moderation status.</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">My replies</a></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community/new', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Start a discussion</a></div>
-        <nav class="seller-status-grid discussion-owner-status" aria-label="Discussion status">
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My discussions</h1><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">My replies</a></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community/new', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Start a discussion</a></div>
+        
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
+            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+            <nav class="seller-status-grid discussion-owner-status" aria-label="Discussion status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''); ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
             @endforeach
         </nav>
-        <form method="get" action="/account/discussions" class="panel saved-search">
+            <form method="get" action="/account/discussions" class="panel saved-search">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <label for="own-discussion-q" >Search my discussions<input id="own-discussion-q" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search your discussions"></label>
@@ -15,6 +18,7 @@
             <label>Discussion reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
             <label>Sort<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest</option><option value="replies" @selected(($filters['sort'] ?? '') === 'replies')>Most replies</option></select></label><button class="button button-primary">Search</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">Reset</a>
         </form>
+        </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('discussion', $items->total()) }} found</p>
         <section class="seller-listing-grid">
             @forelse($items as $item)

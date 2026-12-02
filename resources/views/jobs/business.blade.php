@@ -2,15 +2,8 @@
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
     @php($editQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
     <div class="container page-shell">
-        <div class="page-intro"><div><a href="/account/businesses/{{ $employer->id }}" class="text-link">Business dashboard</a><h1>{{ $employer->name }} jobs</h1><p>Manage hiring across your business branches.</p></div></div>
-        <nav class="seller-status-grid" aria-label="Filter jobs by status">
-            @foreach(array_merge(['all'], $statuses) as $status)
-                <?php $selected = ($filters['status'] ?? 'all') === $status; $query = http_build_query(array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')); ?>
-                <a class="seller-status-tile" href="/account/businesses/{{ $employer->id }}/jobs{{ $query ? '?'.$query : '' }}" @if($selected) aria-current="page" @endif>
-                    <strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'all' ? 'All jobs' : ucfirst($status) }}</span>
-                </a>
-            @endforeach
-        </nav>
+        <div class="page-intro"><div><a href="/account/businesses/{{ $employer->id }}" class="text-link">Business dashboard</a><h1>{{ $employer->name }} jobs</h1></div></div>
+        
         @if($openBranches->isNotEmpty())
             <details class="panel job-posting-editor" @if($errors->any()) open @endif><summary><x-icon name="plus" size="18"/> Post a job</summary>
                 <form method="post" action="/account/businesses/{{ $employer->id }}/jobs" class="form-stack mt-3">@csrf
@@ -25,7 +18,17 @@
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif
-        <form class="panel saved-search" method="get" action="/account/businesses/{{ $employer->id }}/jobs">
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
+            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+            <nav class="seller-status-grid" aria-label="Filter jobs by status">
+            @foreach(array_merge(['all'], $statuses) as $status)
+                <?php $selected = ($filters['status'] ?? 'all') === $status; $query = http_build_query(array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')); ?>
+                <a class="seller-status-tile" href="/account/businesses/{{ $employer->id }}/jobs{{ $query ? '?'.$query : '' }}" @if($selected) aria-current="page" @endif>
+                    <strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'all' ? 'All jobs' : ucfirst($status) }}</span>
+                </a>
+            @endforeach
+        </nav>
+            <form class="panel saved-search" method="get" action="/account/businesses/{{ $employer->id }}/jobs">
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <label for="job-owner-search">Search your jobs<input type="search" id="job-owner-search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search your job postings"></label>
             <label>Branch<select name="branch"><option value="">All branches</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int) ($filters['branch'] ?? 0) === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
@@ -36,6 +39,7 @@
             <label>Reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
             <button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="/account/businesses/{{ $employer->id }}/jobs">Reset</a>
         </form>
+        </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
         @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
             <details class="panel form-stack mb-4"><summary>Withdraw selected postings</summary>

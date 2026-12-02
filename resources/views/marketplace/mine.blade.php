@@ -8,7 +8,10 @@
             <div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My listings</h1></div>
             <div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">Saved listings</a><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/new', $returnParams) }}"><x-icon name="plus" size="18"/> Post a listing</a></div>
         </div>
-        <nav class="seller-status-grid" aria-label="Filter listings by status">
+        
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
+            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+            <nav class="seller-status-grid" aria-label="Filter listings by status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')) }}" @if($selected) aria-current="page" @endif>
@@ -17,7 +20,7 @@
                 </a>
             @endforeach
         </nav>
-        <form method="get" action="/account/listings" class="panel form-stack">
+            <form method="get" action="/account/listings" class="panel form-stack">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <div class="form-grid">
@@ -32,6 +35,7 @@
             </div>
             <div class="inline-actions"><button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}">Clear filters</a></div>
         </form>
+        </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found</p>
         @if($canSell || $canRenew)
             <details class="panel form-stack mb-4"><summary>Manage selected listings</summary>

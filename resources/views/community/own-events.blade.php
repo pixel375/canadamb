@@ -9,13 +9,16 @@
     ?>
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My events</h1><p>Review your event submissions and publication status.</p></div><a class="button button-primary" href="{{ $composerUrl() }}"><x-icon name="plus" size="17"/> Submit an event</a></div>
-        <nav class="seller-status-grid" aria-label="Event status">
+        
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
+            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+            <nav class="seller-status-grid" aria-label="Event status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''); ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/events', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
             @endforeach
         </nav>
-        <form class="panel saved-search" method="get" action="/account/events">
+            <form class="panel saved-search" method="get" action="/account/events">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['series'] ?? null)<input type="hidden" name="series" value="{{ $filters['series'] }}">@endif
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
@@ -27,6 +30,7 @@
             <label>Reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
             <label>Dates<select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>All dates, latest first</option><option value="upcoming" @selected(($filters['sort'] ?? '') === 'upcoming')>Upcoming and ongoing</option><option value="past" @selected(($filters['sort'] ?? '') === 'past')>Past events</option></select></label><button class="button button-primary">Search</button>
         </form>
+        </details>
         @if(array_filter($filters, fn ($value) => $value !== null && $value !== ''))
             <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Reset event filters</a>
         @endif

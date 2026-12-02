@@ -2098,3 +2098,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 
 /* One compact homepage search disclosure; keep all mode forms in the same group. */
 .home-search-disclosure > .home-unified-search { grid-template-columns: minmax(0,1fr); margin: 8px 0 0; }
+
+/* Owner dashboards: compact status choices, with the result list taking priority. */
+.owner-search-disclosure > .seller-status-grid { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.owner-search-disclosure .seller-status-tile { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 10px; }
+.owner-search-disclosure .seller-status-tile strong { font-size:.9rem; order:2; }
+.owner-search-disclosure .seller-status-tile span { font-size:.85rem; }
+.owner-search-disclosure > form { margin-top:8px; }
