@@ -126,6 +126,30 @@ class BusinessDirectoryTest extends TestCase
         $this->actingAs(User::factory()->create())->get($manage)->assertNotFound();
     }
 
+    public function test_pending_business_update_requires_current_eligible_author_for_approval(): void
+    {
+        $owner = User::factory()->create();
+        $editor = User::factory()->create();
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $business = Business::create(['slug' => 'revoked-update', 'name' => 'Revoked Update', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->members()->attach($editor->id, ['role' => 'editor']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
+        $update = BusinessUpdate::create(['business_location_id' => $branch->id, 'author_id' => $editor->id, 'type' => 'announcement',
+            'title' => 'Pending business update', 'body' => 'A pending business announcement.', 'status' => 'pending'])->fresh();
+        $url = 'https://canadamb.ca/admin/business-updates/'.$update->id;
+        $decision = ['decision' => 'approved', 'notes' => 'Independent review completed.', 'version' => $update->reviewVersion()];
+        $editor->forceFill(['email_verified_at' => null])->save();
+        $this->actingAs($reviewer)->post($url, $decision)->assertConflict();
+        $editor->forceFill(['email_verified_at' => now()])->save();
+        $business->members()->detach($editor->id);
+        $this->post($url, $decision)->assertConflict();
+        $this->assertSame('pending', $update->fresh()->status);
+        $this->assertNull($update->fresh()->published_at);
+        $this->post($url, array_replace($decision, ['decision' => 'rejected']))->assertRedirect();
+        $this->assertSame('rejected', $update->fresh()->status);
+    }
+
     public function test_business_team_permissions_are_owner_controlled_and_revocable(): void
     {
         $owner = User::factory()->create();

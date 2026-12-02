@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Business;
 use App\Models\User;
 
 final class BusinessActors
@@ -11,6 +12,13 @@ final class BusinessActors
         $user = User::lockForUpdate()->find($id);
 
         return $user && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($id, lock: true);
+    }
+
+    // Call inside the transaction holding the business row lock.
+    public static function currentMember(Business $business, ?int $id, array $roles): bool
+    {
+        return $id !== null && self::eligible($id)
+            && $business->members()->whereKey($id)->wherePivotIn('role', $roles)->exists();
     }
 
     public static function reviewer(int $id): void

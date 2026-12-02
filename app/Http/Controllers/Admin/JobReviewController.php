@@ -64,6 +64,7 @@ class JobReviewController extends Controller
                 $eligible = $data['action'] === 'approve'
                     ? $item->status === 'pending' && $item->branch->isOpen() && $business->status === 'active'
                         && $item->closing_on->toDateString() >= $board->closingToday()
+                        && BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager'])
                     : in_array($item->status, ['pending', 'approved'], true);
                 if (! $eligible) {
                     throw ValidationException::withMessages(['jobs' => 'A selected posting is ineligible for this action. No review actions were saved.']);
@@ -98,6 +99,8 @@ class JobReviewController extends Controller
             if ($data['action'] === 'approve') {
                 abort_unless($item->status === 'pending' && $item->branch->isOpen() && $item->branch->business->status === 'active'
                     && $item->closing_on->toDateString() >= $board->closingToday(), 409);
+                abort_unless(BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager']), 409,
+                    'The submitter no longer has eligible employer access. Reject this posting so an authorized employer can submit it again.');
                 $item->forceFill(['status' => 'approved', 'published_at' => $item->published_at ?? now()])->save();
             } else {
                 abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);

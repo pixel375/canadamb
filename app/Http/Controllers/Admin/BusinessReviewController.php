@@ -168,7 +168,11 @@ class BusinessReviewController extends Controller
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'This update changed. Reload before reviewing.');
             $data = $this->decision($request);
             $filters = $this->returnFilters($request, 'updates_page');
-            abort_if($data['decision'] === 'approved' && (! $item->branch->isOpen() || $business->status !== 'active'), 409);
+            if ($data['decision'] === 'approved') {
+                abort_unless($item->branch->isOpen() && $business->status === 'active', 409);
+                abort_unless(BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager', 'editor']), 409,
+                    'The submitter no longer has eligible business access. Reject this update so an authorized team member can submit it again.');
+            }
             $item->update(['status' => $data['decision'], 'published_at' => $data['decision'] === 'approved' ? now() : null]);
             OwnerNotifications::record($item->author_id, 'business-update', $update, $data['decision']);
             Audit::record('business.update-'.$data['decision'], $request->user()->id, context: ['update' => $update, 'notes' => $data['notes']]);

@@ -210,6 +210,37 @@ class JobPostingTest extends TestCase
         $this->get('https://brandonmb.ca/jobs/'.$items[0]->id)->assertNotFound();
     }
 
+    public function test_revoked_or_demoted_employer_cannot_publish_pending_jobs_through_review(): void
+    {
+        $owner = User::factory()->create();
+        $manager = User::factory()->create();
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $business = Business::create(['name' => 'Revocation employer', 'slug' => 'revocation-employer', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->members()->attach($manager->id, ['role' => 'manager']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
+        $items = collect();
+        foreach ([$owner, $manager] as $author) {
+            $items->push(JobPosting::create(['business_location_id' => $branch->id, 'author_id' => $author->id,
+                'title' => 'Pending job '.$author->id, 'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
+                'apply_url' => 'https://example.test/apply', 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()])->fresh());
+        }
+        $base = 'https://canadamb.ca/admin/jobs';
+        $version = $items[1]->reviewVersion();
+        $batch = ['action' => 'approve', 'jobs' => $items->pluck('id')->all(), 'versions' => $items->mapWithKeys(fn ($job) => [$job->id => $job->reviewVersion()])->all(), 'confirm_review' => '1'];
+        $business->members()->updateExistingPivot($manager->id, ['role' => 'editor']);
+        $this->actingAs($reviewer)->post($base.'/'.$items[1]->id, ['action' => 'approve', 'version' => $version])->assertConflict();
+        $this->post($base.'/selected', $batch)->assertSessionHasErrors('jobs');
+        $this->assertSame('pending', $items[0]->fresh()->status);
+        $business->members()->detach($manager->id);
+        $this->post($base.'/'.$items[1]->id, ['action' => 'approve', 'version' => $version])->assertConflict();
+        $this->assertNull($items[1]->fresh()->published_at);
+        $this->post($base.'/'.$items[1]->id, ['action' => 'reject', 'reason' => 'Submitter no longer has access.', 'version' => $version])->assertRedirect();
+        $this->assertSame('rejected', $items[1]->fresh()->status);
+        $this->post($base.'/'.$items[0]->id, ['action' => 'approve', 'version' => $items[0]->reviewVersion()])->assertRedirect();
+        $this->assertSame('approved', $items[0]->fresh()->status);
+    }
+
     public function test_selected_job_review_rejects_conflicts_stale_versions_and_ineligible_postings(): void
     {
         $owner = User::factory()->create();
