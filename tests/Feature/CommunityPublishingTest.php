@@ -37,6 +37,42 @@ class CommunityPublishingTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_submission_and_event_reuse_keep_browsing_separate_from_publication(): void
+    {
+        $this->travelTo('2026-02-25 12:00:00');
+        $author = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $main = 'https://canadamb.ca';
+        $this->actingAs($author)->withCookie('canadamb_community', 'winnipeg');
+        $this->get($main.'/community/new?location=elkhorn')->assertOk()
+            ->assertSee('action="/community?location=elkhorn"', false);
+        $this->post($main.'/community?location=elkhorn', ['title' => 'Scoped discussion fixture', 'body' => 'An independent publication location.', 'category' => 'general', 'location_id' => $brandon->id])
+            ->assertRedirect('/community?location=elkhorn');
+        $this->assertDatabaseHas('community_threads', ['title' => 'Scoped discussion fixture', 'location_id' => $brandon->id]);
+        $event = CommunityEvent::create(['author_id' => $author->id, 'location_id' => $brandon->id,
+            'title' => 'Reuse scope fixture', 'body' => 'An independently scoped event.', 'category' => 'community',
+            'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-01 16:00:00']);
+        $event->forceFill(['status' => 'approved'])->save();
+        $this->get($main.'/account/events?browse=elkhorn')->assertOk()
+            ->assertSee('href="/community/new?type=event&amp;reuse='.$event->id.'&amp;location=elkhorn"', false);
+        $this->get($main.'/community/new?type=event&reuse='.$event->id.'&location=elkhorn')->assertOk()
+            ->assertSee('action="/events?location=elkhorn"', false)
+            ->assertSee('href="/community?location=elkhorn"', false)
+            ->assertViewHas('suggestedLocation', fn ($place) => $place->id === $brandon->id);
+        $this->post($main.'/events?location=', ['title' => 'New event scope fixture', 'body' => 'A different independently scoped event.',
+            'category' => 'community', 'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-02T10:00', 'location_id' => $brandon->id])
+            ->assertRedirect('/account/events?browse=');
+        $this->assertDatabaseHas('community_events', ['title' => 'New event scope fixture', 'location_id' => $brandon->id]);
+        $this->get($main.'/events/'.$event->id.'?browse=elkhorn')->assertOk()
+            ->assertSee('href="/account/events?browse=elkhorn"', false)->assertSee('Future changes and cancellations are not synchronized.');
+        $this->post($main.'/account/events/'.$event->id.'/cancel?browse=elkhorn', ['version' => $event->fresh()->contentVersion()])
+            ->assertRedirect('/account/events?browse=elkhorn');
+        $this->get($main.'/events/'.$event->id)->assertOk()->assertSee('Cancelled')->assertDontSee('Add to my calendar');
+        $this->get($main.'/events/'.$event->id.'/calendar')->assertNotFound();
+        $this->get($main.'/community')->assertRedirect('/community?location='.$winnipeg->slug);
+    }
+
     public function test_brandon_discussions_and_replies_share_moderated_visibility(): void
     {
         $input = ['title' => 'Neighbourhood garden planning', 'body' => 'We are planning a shared neighbourhood garden.', 'category' => 'general'];

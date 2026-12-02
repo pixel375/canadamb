@@ -262,7 +262,7 @@ class CommunityEventController extends Controller
             ? ($count > 1 ? $count.' event occurrences published.' : 'Event published.')
             : ($count > 1 ? $count.' event occurrences submitted for individual review.' : 'Event submitted for review.');
 
-        return redirect('/account/events')->with('status', $status);
+        return redirect(LocationScope::detailUrl('/account/events'))->with('status', $status);
     }
 
     public function owned(Request $request)

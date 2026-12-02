@@ -1,8 +1,13 @@
 <x-layouts.site title="My events">
     @php($returnFilters = array_filter(\Illuminate\Support\Arr::except($filters, ['series']), fn ($value) => $value !== null && $value !== ''))
     @php($editParams = array_filter(['series' => $filters['series'] ?? null, 'return_filters' => $returnFilters]))
+    @php
+        $composerSite = request()->attributes->get('site');
+        $composerCommunity = app(\App\Support\Community::class)->enabled($composerSite, 'community');
+        $composerUrl = fn (array $params = []) => \App\Support\LocationScope::browseUrl($composerSite, $composerCommunity ? '/community/new' : '/events/new', \App\Support\LocationScope::currentBrowsing($composerSite), ($composerCommunity ? ['type' => 'event'] : []) + $params);
+    @endphp
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My events</h1><p>Review your event submissions and publication status.</p></div><a class="button button-primary" href="{{ app(\App\Support\Community::class)->enabled(request()->attributes->get('site'), 'community') ? '/community/new?type=event' : '/events/new' }}"><x-icon name="plus" size="17"/> Submit an event</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My events</h1><p>Review your event submissions and publication status.</p></div><a class="button button-primary" href="{{ $composerUrl() }}"><x-icon name="plus" size="17"/> Submit an event</a></div>
         <nav class="seller-status-grid" aria-label="Event status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''); ?>
@@ -85,7 +90,7 @@
                         <label class="checkbox-line"><input form="event-batch-shift" type="checkbox" name="events[]" value="{{ $item->id }}"> Select for rescheduling</label>
                         <input form="event-batch-shift" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
-                    <a class="text-link" href="{{ app(\App\Support\Community::class)->enabled(request()->attributes->get('site'), 'community') ? '/community/new?type=event&reuse='.$item->id : '/events/new?reuse='.$item->id }}">Reuse event details</a>
+                    <a class="text-link" href="{{ $composerUrl(['reuse' => $item->id]) }}">Reuse event details</a>
                     @if($item->status === 'pending' || ($item->status === 'approved' && !($item->localEnd() ?? $item->localStart())->isPast()))
                         <label class="checkbox-line"><input form="event-batch-cancel" type="checkbox" name="events[]" value="{{ $item->id }}"> Select for batch cancellation</label><input form="event-batch-cancel" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                         <details class="seller-remove-listing"><summary>{{ $item->status === 'pending' ? 'Withdraw submission' : 'Cancel event' }}</summary>

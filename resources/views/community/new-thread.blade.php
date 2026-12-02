@@ -1,7 +1,8 @@
 <?php
     $composerSite = request()->attributes->get('site');
     $newcomerComposer = config('network.prelaunch') && $postType === 'discussion' && $suggestedCategory === \App\Support\Community::NEWCOMER_CATEGORY;
-    $locationParams = $composerSite->isNetwork() && $suggestedLocation ? ['location' => $suggestedLocation->slug] : \App\Support\LocationScope::preserveAll([]);
+    $browsePlace = \App\Support\LocationScope::currentBrowsing($composerSite);
+    $locationParams = $composerSite->isNetwork() && $browsePlace ? ['location' => $browsePlace->slug] : \App\Support\LocationScope::preserveAll([]);
 ?>
 <x-layouts.site :title="$postType === 'event' ? 'Submit an event' : 'Start a discussion'">
     <div class="container page-shell narrow">
@@ -22,7 +23,7 @@
         </nav>
         @if($postType === 'event')
             @if($source)<p class="notice">Choose new dates. Your original event stays unchanged.</p>@endif
-            <form method="post" action="/events" class="panel form-stack">
+            <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/events', $browsePlace) }}" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
                 <label>Event title<input name="title" required maxlength="140" value="{{ old('title', $source?->title) }}"></label>
@@ -39,7 +40,7 @@
                 <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
-            <form method="post" action="/community" class="panel form-stack">
+            <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
                 @if($newcomerComposer)

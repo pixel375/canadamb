@@ -406,7 +406,7 @@ class CommunityForumController extends Controller
         }, attempts: 3);
 
         $destination = config('network.prelaunch') && $item->category === Community::NEWCOMER_CATEGORY
-            ? '/move-to-manitoba/discussions' : '/community';
+            ? '/move-to-manitoba/discussions' : LocationScope::browseUrl($site, '/community', LocationScope::currentBrowsing($site));
 
         return redirect($destination)->with('status', $item->status === 'approved' ? 'Discussion published.' : 'Discussion submitted for review.');
     }
