@@ -23,14 +23,14 @@ class LocationImportTest extends TestCase
         $header = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n";
         try {
             file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\nTST01,Second place,Locality,50.2,-99.2,Manitoba\n");
-            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertFailed();
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
             $existing = Location::create(['name' => 'Different place', 'slug' => 'first-place-tst01', 'type' => 'locality', 'province' => 'MB', 'selectable' => true, 'source_id' => Location::where('slug', 'manitoba')->sole()->source_id]);
             file_put_contents($file, $header."TST01,First place,Locality,50.1,-99.1,Manitoba\n");
             $sourceCount = DB::table('location_sources')->count();
             $this->artisan('locations:import-cgn', ['file' => $file])->assertFailed();
             $this->assertDatabaseCount('location_sources', $sourceCount);
-            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertFailed();
             $this->assertSame('Different place', $existing->fresh()->name);
             $this->assertNull($existing->fresh()->source_key);
         } finally {
@@ -70,12 +70,52 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_apply_requires_checksum_bound_unique_selection_and_preserves_excluded_records(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $manifest = tempnam(sys_get_temp_dir(), 'canadamb-selection-');
+        $sourceCount = DB::table('location_sources')->count();
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,Reviewed locality,Locality,50.1,-99.1,Manitoba\n"
+                ."TST02,Unreviewed reserve,Indian Reserve,50.2,-99.2,Manitoba\n";
+            file_put_contents($file, $csv);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertFailed();
+            foreach ([
+                ['csv_sha256' => str_repeat('0', 64), 'ids' => ['TST01']],
+                ['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST01', 'TST01']],
+                ['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST99']],
+                ['csv_sha256' => hash('sha256', $csv), 'ids' => []],
+            ] as $invalid) {
+                file_put_contents($manifest, json_encode($invalid));
+                $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertFailed();
+            }
+            $this->assertDatabaseCount('location_sources', $sourceCount);
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            file_put_contents($manifest, json_encode(['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST01']]));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest])->assertSuccessful();
+            $this->assertDatabaseCount('location_sources', $sourceCount);
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            for ($i = 0; $i < 2; $i++) {
+                $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertSuccessful();
+            }
+            $this->assertSame(1, Location::where('source_key', 'TST01')->count());
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST02']);
+            file_put_contents($file, $csv."\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertFailed();
+            $this->assertSame(1, Location::where('source_key', 'TST01')->count());
+        } finally {
+            unlink($file);
+            unlink($manifest);
+        }
+    }
+
     public function test_long_imported_slug_fits_existing_public_filter_limits(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
         try {
             file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\nTST04,".str_repeat('long place ', 12).",Locality,50.1,-99.1,Manitoba\n");
-            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertSuccessful();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertSuccessful();
             $place = Location::where('source_key', 'TST04')->sole();
             $this->assertLessThanOrEqual(100, strlen($place->slug));
             $this->assertStringEndsWith('-tst04', $place->slug);
@@ -100,7 +140,7 @@ class LocationImportTest extends TestCase
             $this->assertDatabaseCount('location_sources', $sourceCount);
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
             for ($i = 0; $i < 2; $i++) {
-                $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true])->assertSuccessful();
+                $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertSuccessful();
             }
         } finally {
             unlink($file);

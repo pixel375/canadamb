@@ -79,7 +79,7 @@ jobs:
           with open('/tmp/starting-location-refs.json', 'w') as f:
               json.dump([refs, sites], f)
           PY
-          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply --rehearsal-only
           python3 - <<'PY'
           import sqlite3, json
           with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
@@ -95,7 +95,7 @@ jobs:
               json.dump(rows, f)
           print('Disposable import: existing IDs preserved; selectable rows:', count)
           PY
-          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --apply --rehearsal-only
           python3 - <<'PY'
           import sqlite3, json
           with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:

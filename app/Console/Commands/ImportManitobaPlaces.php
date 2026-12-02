@@ -10,7 +10,7 @@ use RuntimeException;
 
 class ImportManitobaPlaces extends Command
 {
-    protected $signature = 'locations:import-cgn {file} {--apply : Import into the directory after reviewing the source}';
+    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--rehearsal-only : Permit full import in a disposable testing environment only}';
 
     protected $description = 'Validate or import a reviewed English Manitoba CGNDB CSV';
 
@@ -46,13 +46,26 @@ class ImportManitobaPlaces extends Command
 
             return self::FAILURE;
         }
-        $stream = fopen($file, 'rb');
+        // Parse and hash the same bounded byte snapshot, not two separate
+        // reads of a path that could change between review and import.
+        $bytes = file_get_contents($file, false, null, 0, 15_000_001);
+        if ($bytes === false || strlen($bytes) > 15_000_000) {
+            $this->error('The CSV could not be read within the size limit.');
+
+            return self::FAILURE;
+        }
+        $checksum = hash('sha256', $bytes);
+        $stream = fopen('php://temp', 'w+b');
         if (! $stream) {
-            $this->error('The CSV could not be opened.');
+            $this->error('The CSV snapshot could not be opened.');
 
             return self::FAILURE;
         }
         try {
+            if (fwrite($stream, $bytes) !== strlen($bytes) || ! rewind($stream)) {
+                throw new RuntimeException('The CSV snapshot could not be prepared.');
+            }
+            unset($bytes);
             $rows = $this->read($stream);
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
@@ -68,13 +81,31 @@ class ImportManitobaPlaces extends Command
             return self::FAILURE;
         }
         $this->info(count($rows).' eligible Manitoba place records.');
-        $this->line('CSV SHA-256: '.hash_file('sha256', $file));
+        $this->line('CSV SHA-256: '.$checksum);
         $types = collect($rows)->countBy('type')->sortKeys();
         foreach ($types as $type => $count) {
             $this->line($type.': '.$count);
         }
         if (! $this->option('apply')) {
             $this->reviewInventory($rows);
+        }
+        try {
+            if ($this->option('rehearsal-only')) {
+                if (! app()->environment('testing') || $this->option('selection') !== null) {
+                    throw new RuntimeException('Full-source rehearsal is restricted to testing and cannot be combined with a reviewed selection.');
+                }
+            } elseif ($this->option('selection') !== null) {
+                $rows = $this->selectedRows($rows, $checksum);
+                $this->info(count($rows).' explicitly selected source identifiers.');
+            } elseif ($this->option('apply')) {
+                throw new RuntimeException('Import requires a reviewed selection manifest bound to this CSV checksum.');
+            }
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+        if (! $this->option('apply')) {
             try {
                 $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
                 foreach ($rows as $key => $record) {
@@ -85,7 +116,7 @@ class ImportManitobaPlaces extends Command
 
                 return self::FAILURE;
             }
-            $this->info('Validation only. No records written. Use --apply after reviewing names and place types.');
+            $this->info('Validation only. No records written. Apply only a reviewed selection manifest after approval.');
 
             return self::SUCCESS;
         }
@@ -99,6 +130,33 @@ class ImportManitobaPlaces extends Command
         $this->info('Imported selected places and preserved existing starter location IDs.');
 
         return self::SUCCESS;
+    }
+
+    private function selectedRows(array $rows, string $checksum): array
+    {
+        $path = $this->option('selection');
+        if (! is_file($path) || ! is_readable($path)) {
+            throw new RuntimeException('Provide a readable local selection JSON file.');
+        }
+        $bytes = file_get_contents($path, false, null, 0, 1_000_001);
+        if ($bytes === false || strlen($bytes) > 1_000_000) {
+            throw new RuntimeException('Selection manifest exceeds the size limit or cannot be read.');
+        }
+        $selection = json_decode($bytes, true);
+        if (! is_array($selection) || count($selection) !== 2
+            || ($selection['csv_sha256'] ?? null) !== $checksum
+            || ! is_array($selection['ids'] ?? null) || ! array_is_list($selection['ids']) || $selection['ids'] === []) {
+            throw new RuntimeException('Selection must contain the exact CSV SHA-256 and a nonempty list of reviewed identifiers.');
+        }
+        $selected = [];
+        foreach ($selection['ids'] as $key) {
+            if (! is_string($key) || ! preg_match('/^[A-Z0-9]{5}$/D', $key) || ! isset($rows[$key]) || isset($selected[$key])) {
+                throw new RuntimeException('Selection contains an invalid, unknown or repeated source identifier.');
+            }
+            $selected[$key] = $rows[$key];
+        }
+
+        return $selected;
     }
 
     private function reviewInventory(array $rows): void
