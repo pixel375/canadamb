@@ -58,7 +58,7 @@
                         <label class="checkbox-line"><input form="conversation-batch" type="checkbox" name="conversations[]" value="{{ $thread->id }}"> Select conversation #{{ $thread->id }}</label>
                         <input form="conversation-batch" type="hidden" name="versions[{{ $thread->id }}]" value="{{ $thread->archiveVersion($member, (int) $thread->latestMessage?->id) }}">
                     @endif
-                    <a class="message-thread @if($thread->unread) is-unread @endif" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id) }}">
+                    <a class="message-thread @if($thread->unread) is-unread @endif" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
                         <span class="message-avatar" aria-hidden="true"><x-icon name="person" size="23"/></span>
                         <span class="message-thread-copy">
                             <span class="message-thread-name">{{ $other->name }} @if($thread->blocked_by_me)<small class="field-note"> · Blocked</small>@endif</span>

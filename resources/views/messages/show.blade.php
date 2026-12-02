@@ -3,7 +3,7 @@
     <div class="container message-workspace chat-workspace">
         <div class="panel chat-panel" @if($latestPage) data-chat-sync="/account/messages/{{ $thread->id }}/sync" data-chat-cursor="{{ $messages->first()?->id ?? 0 }}" data-chat-token="{{ csrf_token() }}" data-chat-reportable="{{ $messageReports ? '1' : '0' }}" data-chat-report-query="{{ http_build_query(\App\Support\LocationScope::detailParams(), '', '&', PHP_QUERY_RFC3986) }}" data-chat-conversation="{{ $thread->id }}" @endif>
             <header class="chat-heading">
-                <a class="chat-back" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" aria-label="Back to messages"><x-icon name="arrow-left" size="23"/></a>
+                <a class="chat-back" href="{{ \App\Support\LocationScope::detailUrl('/account/messages', $returnFilters) }}" aria-label="Back to messages"><x-icon name="arrow-left" size="23"/></a>
                 <a class="chat-member" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$thread->other(auth()->id())) }}">
                     <span class="message-avatar" aria-hidden="true"><x-icon name="person" size="24"/></span>
                     <span class="chat-heading-copy"><strong>{{ $thread->buyer_id === auth()->id() ? $thread->seller->name : $thread->buyer->name }}</strong><small @if($thread->currentOfficialInitiator()) class="official-message-label" @endif>{{ $thread->direct_kind ? $thread->kindLabel() : $thread->title() }}</small></span>
@@ -12,14 +12,14 @@
                     <summary aria-label="Conversation options"><x-icon name="more-vertical" size="22"/></summary>
                     <div class="chat-actions-menu">
                     @if(\App\Support\MessagingExtensions::enabled() && $latestPage)
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/archive') }}" data-chat-archive data-archived="{{ $thread->{$thread->archiveMarker(auth()->id())} ? '1' : '0' }}">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/archive', $returnFilters) }}" data-chat-archive data-archived="{{ $thread->{$thread->archiveMarker(auth()->id())} ? '1' : '0' }}">@csrf
                             <input type="hidden" name="version" value="{{ $thread->archiveVersion(auth()->id(), (int) ($messages->first()?->id ?? 0)) }}">
                             @if($thread->{$thread->archiveMarker(auth()->id())})@method('DELETE')@endif
                             <button class="button button-outline">{{ $thread->{$thread->archiveMarker(auth()->id())} ? 'Restore conversation' : 'Archive and mark read' }}</button>
                             <small data-chat-archive-note class="field-note" role="status"></small>
                         </form>
                     @endif
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/block') }}">
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/block', $returnFilters) }}">
                         @csrf @if($myBlock)@method('DELETE')@endif
                         <button class="button button-outline">{{ $myBlock ? 'Unblock member' : 'Block member' }}</button>
                     </form>
@@ -34,7 +34,7 @@
             <div class="chat-history" aria-label="Messages in chronological order" data-chat-history tabindex="0">
                 <nav class="chat-history-nav" aria-label="Conversation history">
                     @if($messages->nextPageUrl())<a class="text-link" data-chat-older href="{{ $messages->nextPageUrl() }}">Older messages</a>@if($latestPage)<small class="field-note chat-older-status" data-chat-older-status role="status"></small>@endif @endif
-                    @if(!$latestPage)@if($messages->previousPageUrl())<a class="text-link" href="{{ $messages->previousPageUrl() }}">Newer messages</a>@endif<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id) }}">Latest messages</a>@endif
+                    @if(!$latestPage)@if($messages->previousPageUrl())<a class="text-link" href="{{ $messages->previousPageUrl() }}">Newer messages</a>@endif<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, $returnFilters) }}">Latest messages</a>@endif
                 </nav>
                 @if($context)<a class="chat-context-card" href="{{ $context['url'] }}">
                     @if($context['thumbnail'])<img src="{{ $context['thumbnail'] }}" alt="">@endif
@@ -56,7 +56,7 @@
             </div>
             @if($latestPage)<div class="chat-update-bar"><p class="chat-sync-status field-note" data-chat-status role="status" aria-live="polite"></p></div>@endif
             @if(!$blocked)
-                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id) }}" class="chat-composer form-stack" enctype="multipart/form-data">@csrf
+                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, $returnFilters) }}" class="chat-composer form-stack" enctype="multipart/form-data">@csrf
                     <div class="chat-composer-fields form-stack">
                     <label><span class="sr-only" id="chat-reply-label">Reply</span><textarea data-character-count name="body" maxlength="2000" rows="2" required aria-labelledby="chat-reply-label" aria-describedby="chat-reply-count" placeholder="Write a message…">{{ old('body') }}</textarea><small id="chat-reply-count" class="field-note" data-character-feedback>Up to 2,000 characters</small></label>
                     @if(\App\Support\MessageAttachments::enabled())

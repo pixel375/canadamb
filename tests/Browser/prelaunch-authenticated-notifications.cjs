@@ -679,6 +679,8 @@ const fs = require('node:fs');
             check(await page.getByText('Search this conversation', { exact: true }).count() === 0, 'Chat history search should be removed');
             check(await page.locator('[data-chat-jump], .site-footer').count() === 0, 'Chat jump or footer remains');
             check(await page.getByRole('link', { name: 'Back to messages' }).isVisible(), 'Compact chat back link missing');
+            const inboxBack = new URL(await page.getByRole('link', { name: 'Back to messages' }).getAttribute('href'), host);
+            check(inboxBack.searchParams.get('q') === 'BOOKSHELF OAK', 'Conversation lost inbox search context');
             await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
             await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(resolve)); });
             const chatFit = await page.evaluate(() => {

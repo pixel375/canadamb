@@ -85,6 +85,27 @@ class MessagesController extends Controller
         return $filters;
     }
 
+    private function conversationReturnFilters(Request $request): array
+    {
+        $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official',
+            'role' => 'nullable|in:sent,received', 'sort' => 'nullable|in:recent,oldest']);
+        // An old conversation link must remain usable if optional inbox
+        // features are temporarily paused.
+        if (! MessagingExtensions::enabled()) {
+            if (($filters['view'] ?? null) === 'archived') {
+                unset($filters['view']);
+            }
+            if (in_array($filters['kind'] ?? null, ['business', 'job'], true)) {
+                unset($filters['kind']);
+            }
+        }
+        if (! DirectMessaging::enabled() && in_array($filters['kind'] ?? null, ['member', 'official'], true)) {
+            unset($filters['kind']);
+        }
+
+        return array_filter($filters, fn ($value) => $value !== null && $value !== '');
+    }
+
     private function activeInbox(int $member)
     {
         return Conversation::forMember($member)->when(MessagingExtensions::enabled(), fn ($query) => $query
@@ -304,8 +325,9 @@ class MessagesController extends Controller
     {
         abort_unless(MessagingExtensions::enabled(), 404);
         $id = $request->user()->id;
-        DB::transaction(function () use ($request, $id, $conversation, $archive) {
+        $filters = DB::transaction(function () use ($request, $id, $conversation, $archive) {
             $thread = Conversation::forMember($id)->lockForUpdate()->findOrFail($conversation);
+            $filters = $this->conversationReturnFilters($request);
             $data = $request->validate(['version' => 'required|string|size:64']);
             $marker = $thread->archiveMarker($id);
             $latest = (int) $thread->messages()->max('id');
@@ -318,9 +340,12 @@ class MessagesController extends Controller
                 $changes = [$marker => null];
             }
             DB::table('conversations')->where('id', $conversation)->update($changes);
-        }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/messages', $archive ? ['view' => 'archived'] : []))->with('status', $archive ? 'Conversation archived and marked read.' : 'Conversation restored.');
+            return $filters;
+        }, attempts: 3);
+        unset($filters['view']);
+
+        return redirect(LocationScope::detailUrl('/account/messages', ($archive ? ['view' => 'archived'] : []) + $filters))->with('status', $archive ? 'Conversation archived and marked read.' : 'Conversation restored.');
     }
 
     public function show(Request $request, int $conversation)
@@ -328,6 +353,7 @@ class MessagesController extends Controller
         $id = $request->user()->id;
         $thread = Conversation::forMember($id)->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name'])->findOrFail($conversation);
         $request->session()->forget('conversation_history_search');
+        $returnFilters = $this->conversationReturnFilters($request);
         $data = $request->validate(['history' => 'nullable|string|max:512']);
         $encoded = $data['history'] ?? null;
         $cursor = null;
@@ -341,7 +367,7 @@ class MessagesController extends Controller
         $messages = $thread->messages()->with('sender:id,name')
             ->when(MessageAttachments::enabled(), fn ($query) => $query->withExists('attachment'))
             ->when(MessageDocuments::enabled(), fn ($query) => $query->withExists('document'))
-            ->latest('id')->cursorPaginate(30, ['*'], 'history', $cursor)->appends(LocationScope::detailParams());
+            ->latest('id')->cursorPaginate(30, ['*'], 'history', $cursor)->appends($returnFilters + LocationScope::detailParams());
         $latestPage = $cursor === null;
         if ($latestPage && $latest = $messages->first()?->id) {
             $marker = $thread->marker($id);
@@ -353,7 +379,7 @@ class MessagesController extends Controller
             ? $thread->messages()->where('sender_id', '!=', $id)->latest('id')->value('id') : null;
 
         return response()->view('messages.show', ['thread' => $thread, 'messages' => $messages, 'blocked' => $this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 'myBlock' => $mine,
-            'context' => $context, 'reportMessage' => $reportMessage, 'latestPage' => $latestPage])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+            'context' => $context, 'reportMessage' => $reportMessage, 'latestPage' => $latestPage, 'returnFilters' => $returnFilters])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     private function publicContext(Request $request, Conversation $thread): ?array
@@ -435,6 +461,7 @@ class MessagesController extends Controller
     {
         $id = $request->user()->id;
         $thread = Conversation::forMember($id)->findOrFail($conversation);
+        $returnFilters = $this->conversationReturnFilters($request);
         $enabled = MessageAttachments::enabled();
         $data = $request->validate(['body' => 'required|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
             'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited']);
@@ -483,7 +510,7 @@ class MessagesController extends Controller
             throw $exception;
         }
 
-        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation));
+        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation, $returnFilters));
     }
 
     public function attachment(Request $request, int $conversation, int $message)
@@ -553,8 +580,9 @@ class MessagesController extends Controller
     private function toggleBlock(Request $request, int $conversation, bool $block)
     {
         $id = $request->user()->id;
-        DB::transaction(function () use ($id, $conversation, $block) {
+        $returnFilters = DB::transaction(function () use ($request, $id, $conversation, $block) {
             $thread = Conversation::forMember($id)->findOrFail($conversation);
+            $filters = $this->conversationReturnFilters($request);
             $other = $thread->other($id);
             $this->lockParticipants($id, $other);
             $data = ['user_id' => $id, 'blocked_id' => $other];
@@ -563,9 +591,11 @@ class MessagesController extends Controller
             } else {
                 DB::table('user_blocks')->where($data)->delete();
             }
+
+            return $filters;
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation));
+        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation, $returnFilters));
     }
 
     private function lockParticipants(int $id, int $other): void

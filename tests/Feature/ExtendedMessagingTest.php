@@ -82,10 +82,20 @@ class ExtendedMessagingTest extends TestCase
         $this->post($base.$path.'?browse=', ['body' => 'Scope reply'])->assertRedirect($path.'?browse=');
         $this->get($base.$path.'?browse=')->assertSee('href="/account/messages?browse="', false);
         $this->get($base.'/account/messages?browse=&q=Scope')->assertOk()
-            ->assertSee('href="'.$path.'?browse="', false)->assertSee('name="browse" value=""', false)
+            ->assertSee('href="'.$path.'?q=Scope&amp;browse="', false)->assertSee('name="browse" value=""', false)
             ->assertSee('href="/jobs?location="', false);
+        $this->get($base.$path.'?q=Scope&sort=oldest&browse=')->assertOk()
+            ->assertSee('href="/account/messages?q=Scope&amp;sort=oldest&amp;browse="', false)
+            ->assertSee('action="'.$path.'?q=Scope&amp;sort=oldest&amp;browse="', false);
+        $this->post($base.$path.'?q=0&sort=oldest&browse=', ['body' => 'Preserve zero filter'])->assertRedirect($path.'?q=0&sort=oldest&browse=');
+        $this->post($base.$path.'/block?q=Scope&browse=')->assertRedirect($path.'?q=Scope&browse=');
+        $this->delete($base.$path.'/block?q=Scope&browse=')->assertRedirect($path.'?q=Scope&browse=');
         $version = $thread->fresh()->archiveVersion($member->id, (int) $thread->messages()->max('id'));
-        $this->post($base.$path.'/archive?browse=', ['version' => $version])->assertRedirect('/account/messages?view=archived&browse=');
+        $this->post($base.$path.'/archive?q=Scope&sort=oldest&browse=', ['version' => $version])->assertRedirect('/account/messages?view=archived&q=Scope&sort=oldest&browse=');
+        config(['network.extended_messaging' => false]);
+        $this->get($base.$path.'?view=archived&kind=business&q=Scope&browse=')->assertOk()
+            ->assertSee('href="/account/messages?q=Scope&amp;browse="', false);
+        config(['network.extended_messaging' => true]);
         $this->get($base.'/community')->assertRedirect('/community?location=winnipeg');
         $this->get('https://brandonmb.ca'.$path.'?browse=winnipeg')->assertOk()
             ->assertSee('href="/businesses/'.$business->slug.'"', false)
