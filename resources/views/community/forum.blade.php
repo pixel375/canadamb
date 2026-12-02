@@ -17,7 +17,7 @@
                 @auth
                     @if(auth()->user()->hasVerifiedEmail())
                         <a class="button button-outline" href="/account/discussions">My discussions</a>
-                        <a class="button button-outline" href="/account/followed-discussions"><x-icon name="bell" size="17"/> Following</a>
+                        <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}"><x-icon name="bell" size="17"/> Following</a>
                     @endif
                 @endauth
                 <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="17"/> Start a discussion</a>

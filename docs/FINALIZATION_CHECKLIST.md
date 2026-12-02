@@ -203,7 +203,7 @@ Current draft claims expire after seven days; this is an editorial guard, not a 
 | Pass | Target | Status |
 |---|---|---|
 | 01 | Latest deployment verification and master TODO reconciliation | Baseline verified; register recorded; new commit receipt pending |
-| 02 | Cross-domain navigation and geographic scope | Next |
+| 02 | Cross-domain navigation and geographic scope | Targeted implementation started; exact verification pending |
 | 03 | Core UX, forms and mobile responsiveness | Open |
 | 04 | Marketplace, discussions, events and messaging acceptance | Open |
 | 05 | Administration, moderation, security and privacy | Open |
@@ -219,3 +219,7 @@ Current draft claims expire after seven days; this is an editorial guard, not a 
 | 15 | Physical-device acceptance and launch | Owner-last |
 
 Before each pass inspect current main and newest workflow receipts. Prefer targeted tests and actual defects rather than repeating settled work without evidence. For each pass update this register with outcomes, exact receipts, unresolved blockers and next independent step; maintain canonical A–O evidence and owner-last handoff. Do not age launch content prematurely. Final candidate freeze comes after selected scope and acceptance.
+
+## Pass 02 — discussion activity scope (2026-12-02)
+
+At inspection Pass 01 documentation SHA a8b37cd0 backend 46820603006 and Chromium 46820602769 remained running; last independently verified live 4cf2ccf6. Do not infer a8b37cd0 deployment. Found temporary browsing scope lost at the notification hub/followed discussions and in notification open POST/reply navigation. Carry validated optional GET browse scope on account activity paths, desktop/mobile entry links, follow/notification filters, pagination and read actions, and same-host notification reply redirect; fixed local portal and recipient authorization unchanged. Explicit all-Manitoba override retained even with a remembered community. Profile header entry preserves existing supported scope; other account/owner actions and broader mirrored-module audit still require review. Added targeted feature regression for provincial override, local denial, read marker, same-host permalink and unchanged preference. Exact CI/live pending; no migrations, feature switches or production writes. Next: verify this exact commit, then finish targeted B12/B13 remaining routes before moving to Pass 03.

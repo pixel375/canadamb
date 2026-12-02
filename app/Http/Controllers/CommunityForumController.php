@@ -329,7 +329,7 @@ class CommunityForumController extends Controller
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->orderByDesc('last_activity_at')->orderByDesc('id')
-            ->paginate(18)->appends($filters);
+            ->paginate(18)->appends($filters + LocationScope::detailParams());
         $hidden = $follows->whereIn('thread_id', $this->unavailableFollowIds($request))->count();
 
         return view('community.followed', compact('threads', 'filters', 'hidden'));
@@ -499,9 +499,7 @@ class CommunityForumController extends Controller
 
     private function followReturnPath(array $filters): string
     {
-        $query = http_build_query(array_filter($filters, fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/followed-discussions'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/followed-discussions', array_filter($filters, fn ($value) => $value !== null && $value !== ''));
     }
 
     private function unavailableFollowIds(Request $request)
@@ -522,7 +520,7 @@ class CommunityForumController extends Controller
         $notifications = $this->matchingNotifications($request, $filters)->orderByRaw('CASE WHEN notifications.read_at IS NULL THEN 0 ELSE 1 END')
             ->orderByDesc('notifications.id')
             ->paginate(self::NOTIFICATION_PAGE_SIZE, ['notifications.id', 'notifications.reply_id', 'notifications.read_at', 'notifications.created_at', 'threads.id as thread_id', 'threads.title', 'actors.name as actor_name'])
-            ->appends($filters);
+            ->appends($filters + LocationScope::detailParams());
         $directReplies = ReplyLinks::directNotificationIds($request->user()->id, $notifications->pluck('reply_id')->all());
 
         $eventThreads = EventDiscussions::publicThreadIds($request->attributes->get('site'), $notifications->pluck('thread_id')->all());
@@ -542,7 +540,7 @@ class CommunityForumController extends Controller
         return in_array($returnTo, ['all', 'unread', 'read'], true)
             ? redirect($this->notificationReturnPath($this->clampNotificationPage($request, ['view' => $returnTo === 'all' ? null : $returnTo] + $filters)))
                 ->with('status', 'Notification marked as read.')
-            : redirect('/account/notifications');
+            : redirect(LocationScope::detailUrl('/account/notifications'));
     }
 
     public function openNotification(Request $request, int $notification)
@@ -557,7 +555,7 @@ class CommunityForumController extends Controller
             return $item;
         }, attempts: 3);
 
-        return redirect('/community/'.$target->thread_id.'/replies/'.$target->reply_id, 303, ['Cache-Control' => 'no-store']);
+        return redirect(LocationScope::detailUrl('/community/'.$target->thread_id.'/replies/'.$target->reply_id), 303, ['Cache-Control' => 'no-store']);
     }
 
     public function updateSelectedNotifications(Request $request)
@@ -637,9 +635,7 @@ class CommunityForumController extends Controller
     private function notificationReturnPath(array $data): string
     {
         $filters = array_intersect_key($data, array_flip(['view', 'q', 'period', 'page']));
-        $query = http_build_query(array_filter($filters, fn ($value) => $value !== null && $value !== ''), '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/community-notifications'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/community-notifications', array_filter($filters, fn ($value) => $value !== null && $value !== ''));
     }
 
     private function visibleNotifications(Request $request): Builder

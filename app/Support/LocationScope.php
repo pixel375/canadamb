@@ -69,7 +69,7 @@ final class LocationScope
 
     private static function detailRequest(): bool
     {
-        return (bool) preg_match('~^(?:marketplace|real-estate|businesses|jobs|community|events|news)/[^/]+(?:/(?:follow|save|report|message|replies(?:/[1-9][0-9]*)?))?$|^account/replies/[1-9][0-9]*(?:/edit)?$|^businesses/[^/]+/(?:claim|dispute)$|^users/[1-9][0-9]*$|^account/profile$|^account/saved-properties/properties/[1-9][0-9]*$|^account/messages(?:/(?:[1-9][0-9]*(?:/(?:block|archive))?|member/[1-9][0-9]*/(?:member|official)|read-all|archive-selected))?$~D', request()->path());
+        return (bool) preg_match('~^(?:marketplace|real-estate|businesses|jobs|community|events|news)/[^/]+(?:/(?:follow|save|report|message|replies(?:/[1-9][0-9]*)?))?$|^account/replies/[1-9][0-9]*(?:/edit)?$|^businesses/[^/]+/(?:claim|dispute)$|^users/[1-9][0-9]*$|^account/profile$|^account/saved-properties/properties/[1-9][0-9]*$|^account/(?:notifications|community-notifications|followed-discussions)(?:/(?:clear-unavailable|read-all|selected|preferences|announcement-consent|[1-9][0-9]*/(?:open|read)|(?:announcements|updates)/[1-9][0-9]*/(?:open|read)))?$|^account/messages(?:/(?:[1-9][0-9]*(?:/(?:block|archive))?|member/[1-9][0-9]*/(?:member|official)|read-all|archive-selected))?$~D', request()->path());
     }
 
     public static function explicitAll(Site $site): bool

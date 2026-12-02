@@ -226,6 +226,45 @@ class DiscussionNotificationWorkflowTest extends TestCase
             ->assertDontSee('A pending hidden reply');
     }
 
+    public function test_temporary_browsing_scope_survives_discussion_activity_without_changing_visibility(): void
+    {
+        $member = User::factory()->create();
+        $author = User::factory()->create();
+        $notification = $this->notify($member, $author, 'Winnipeg notification scope fixture', 'winnipeg');
+        $reply = DB::table('community_notifications')->where('id', $notification)->value('reply_id');
+        $thread = CommunityThread::where('title', 'Winnipeg notification scope fixture')->sole();
+        DB::table('community_thread_follows')->insert(['user_id' => $member->id, 'thread_id' => $thread->id, 'created_at' => now()]);
+
+        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg');
+        $this->get('https://canadamb.ca/community?location=brandon')->assertOk()
+            ->assertSee('href="/account/notifications?browse=brandon"', false)
+            ->assertSee('href="/account/followed-discussions?browse=brandon"', false);
+        $this->get('https://canadamb.ca/account/followed-discussions?browse=brandon')->assertOk()
+            ->assertSee('href="/community/'.$thread->id.'?browse=brandon"', false)
+            ->assertSee('href="/community?location=brandon"', false)
+            ->assertSee('name="browse" value="brandon"', false);
+        $this->get('https://canadamb.ca/account/notifications?browse=brandon')->assertOk()
+            ->assertSee('href="/account/community-notifications?browse=brandon"', false)
+            ->assertSee('action="/account/community-notifications/'.$notification.'/open?browse=brandon"', false);
+        $this->get('https://canadamb.ca/account/community-notifications?view=unread&browse=brandon')->assertOk()
+            ->assertSee('Winnipeg notification scope fixture')
+            ->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('action="/account/community-notifications/'.$notification.'/open?browse=brandon"', false);
+        $this->post('https://brandonmb.ca/account/community-notifications/'.$notification.'/open?browse=winnipeg')->assertNotFound();
+        $this->assertNull(DB::table('community_notifications')->where('id', $notification)->value('read_at'));
+        $this->post('https://canadamb.ca/account/community-notifications/'.$notification.'/open?browse=brandon')
+            ->assertStatus(303)->assertRedirect('/community/'.$thread->id.'/replies/'.$reply.'?browse=brandon');
+        $this->get('https://canadamb.ca/community/'.$thread->id.'/replies/'.$reply.'?browse=brandon')
+            ->assertRedirect('https://canadamb.ca/community/'.$thread->id.'?browse=brandon#reply-'.$reply);
+        $this->get('https://canadamb.ca/community/'.$thread->id.'?browse=brandon')->assertOk()
+            ->assertSee('href="/community?location=brandon"', false);
+        $this->post('https://canadamb.ca/account/community-notifications/'.$notification.'/read?browse=', ['return_to' => 'all'])
+            ->assertRedirect('/account/community-notifications?browse=');
+        $this->get('https://canadamb.ca/account/community-notifications?browse=')->assertOk()
+            ->assertSee('href="/community?location="', false);
+        $this->get('https://canadamb.ca/community')->assertRedirect('/community?location=winnipeg');
+    }
+
     private function thread(
         User $author, string $title, string $place, string $status = 'approved'
     ): CommunityThread {

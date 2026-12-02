@@ -10,6 +10,7 @@ use App\Support\BroadcastConsent;
 use App\Support\Community;
 use App\Support\EventDiscussions;
 use App\Support\JobSearches;
+use App\Support\LocationScope;
 use App\Support\MarketplaceSearches;
 use App\Support\NotificationPreferences;
 use App\Support\OwnerNotifications;
@@ -45,7 +46,7 @@ final class AccountNotificationsController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/notifications')->with('status', 'Notification preferences saved across the network.');
+        return redirect(LocationScope::detailUrl('/account/notifications'))->with('status', 'Notification preferences saved across the network.');
     }
 
     public function counts(Request $request, AccountActivity $activity)
@@ -131,9 +132,9 @@ final class AccountNotificationsController extends Controller
 
     private function returnToSection(array $filters, string $section)
     {
-        $query = http_build_query(array_filter($filters), '', '&', PHP_QUERY_RFC3986);
+        $params = array_filter($filters);
 
-        return redirect('/account/notifications'.($query === '' ? '' : '?'.$query.'#'.$section));
+        return redirect(LocationScope::detailUrl('/account/notifications', $params, $params ? '#'.$section : ''));
     }
 
     public function announcementConsent(Request $request)
@@ -154,7 +155,7 @@ final class AccountNotificationsController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/notifications')->with('status', 'Announcement preference saved.');
+        return redirect(LocationScope::detailUrl('/account/notifications'))->with('status', 'Announcement preference saved.');
     }
 
     public function index(Request $request, AccountActivity $activity)
@@ -174,13 +175,13 @@ final class AccountNotificationsController extends Controller
         $ownerQuery = $ownerEnabled ? OwnerNotifications::visible($user, $site) : null;
         $ownerUnread = $ownerQuery ? (clone $ownerQuery)->whereNull('alert.read_at')->count() : 0;
         $ownerAlerts = $ownerQuery ? $ownerQuery->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->whereNull('alert.read_at'))
-            ->orderByRaw('CASE WHEN alert.read_at IS NULL THEN 0 ELSE 1 END')->orderByDesc('alert.id')->paginate(self::PAGE_SIZE, pageName: 'updates')->appends($filters) : null;
+            ->orderByRaw('CASE WHEN alert.read_at IS NULL THEN 0 ELSE 1 END')->orderByDesc('alert.id')->paginate(self::PAGE_SIZE, pageName: 'updates')->appends($filters + LocationScope::detailParams()) : null;
         $ownerDestinations = $ownerAlerts ? OwnerNotifications::recordDestinations($ownerAlerts->items()) : [];
         $announcementQuery = Announcements::enabled() ? Announcements::visible($user->id) : null;
         $announcementUnread = $announcementQuery ? (clone $announcementQuery)->whereNull('receipt.read_at')->count() : 0;
         $announcements = $announcementQuery ? $announcementQuery->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->whereNull('receipt.read_at'))
             ->orderByRaw('CASE WHEN receipt.read_at IS NULL THEN 0 ELSE 1 END')
-            ->orderByDesc('receipt.id')->paginate(self::PAGE_SIZE, ['receipt.id', 'receipt.read_at', 'receipt.created_at', 'announcement.title', 'announcement.body'], 'announcements')->appends($filters) : null;
+            ->orderByDesc('receipt.id')->paginate(self::PAGE_SIZE, ['receipt.id', 'receipt.read_at', 'receipt.created_at', 'announcement.title', 'announcement.body'], 'announcements')->appends($filters + LocationScope::detailParams()) : null;
         $replyUnread = max(0, $counts['notifications'] - $ownerUnread - $announcementUnread);
         $broadcastEnabled = BroadcastConsent::enabled();
         $broadcastOptedIn = BroadcastConsent::optedIn($user->id);
