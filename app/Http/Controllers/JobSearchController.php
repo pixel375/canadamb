@@ -6,6 +6,7 @@ use App\Models\JobSearch;
 use App\Models\User;
 use App\Support\JobBoard;
 use App\Support\JobSearches;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ class JobSearchController extends Controller
         $onlyNew = $item->alerts && ($filters['view'] ?? 'new') === 'new';
         $query = $onlyNew ? JobSearches::newMatches($item, $site) : JobSearches::matching($item, $site);
         $cutoff = now()->startOfSecond()->subSecond();
-        $jobs = $query->latest('published_at')->latest('id')->paginate(18)->appends($filters);
+        $jobs = $query->latest('published_at')->latest('id')->paginate(18)->appends($filters + LocationScope::detailParams());
 
         return response()->view('jobs.search-matches', compact('item', 'jobs', 'onlyNew', 'cutoff'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -153,7 +154,7 @@ class JobSearchController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/job-searches')->with('status', 'Selected job searches marked checked through the displayed cutoff. Later matches remain new.');
+        return redirect(LocationScope::detailUrl('/account/job-searches'))->with('status', 'Selected job searches marked checked through the displayed cutoff. Later matches remain new.');
     }
 
     public function destroy(Request $request, int $search)
@@ -193,6 +194,6 @@ class JobSearchController extends Controller
 
     private function done()
     {
-        return redirect('/account/job-searches')->with('status', 'Saved job searches updated.');
+        return redirect(LocationScope::detailUrl('/account/job-searches'))->with('status', 'Saved job searches updated.');
     }
 }

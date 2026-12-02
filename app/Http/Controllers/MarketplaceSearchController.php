@@ -6,6 +6,7 @@ use App\Models\ListingCategory;
 use App\Models\Location;
 use App\Models\MarketplaceSearch as SavedSearch;
 use App\Models\User;
+use App\Support\LocationScope;
 use App\Support\MarketplaceCategories;
 use App\Support\MarketplaceSearch;
 use App\Support\MarketplaceSearches;
@@ -186,6 +187,6 @@ class MarketplaceSearchController extends Controller
 
     private function done()
     {
-        return redirect('/account/marketplace-searches')->with('status', 'Saved Marketplace searches updated.');
+        return redirect(LocationScope::detailUrl('/account/marketplace-searches'))->with('status', 'Saved Marketplace searches updated.');
     }
 }

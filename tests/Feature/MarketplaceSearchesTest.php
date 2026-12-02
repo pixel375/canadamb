@@ -156,5 +156,15 @@ class MarketplaceSearchesTest extends TestCase
         $this->withCookie('canadamb_community', 'brandon')->get($network)->assertOk()
             ->assertSee('3 matching listings')->assertSee('href="/marketplace?q=Oak&amp;view=all&amp;location="', false);
         $this->get('https://canadamb.ca/marketplace?q=Oak&view=all&location=')->assertOk()->assertSee('Oak rural')->assertDontSee('Oak hidden');
+        $networkSearch = MarketplaceSearch::where('name', 'All Manitoba desks')->sole();
+        $this->get($network.'?browse=winnipeg')->assertOk()
+            ->assertSee('href="/marketplace?q=Oak&amp;view=all&amp;location="', false)
+            ->assertSee('href="/account/marketplace-searches/'.$networkSearch->id.'/edit?browse=winnipeg"', false)
+            ->assertSee('href="/marketplace?view=all&amp;location=winnipeg"', false);
+        $this->get($network.'/'.$networkSearch->id.'/edit?browse=winnipeg')->assertOk()
+            ->assertSee('action="/account/marketplace-searches/'.$networkSearch->id.'?browse=winnipeg"', false);
+        $this->post($network.'/'.$networkSearch->id.'/rename?browse=winnipeg', ['name' => 'Manitoba desks revised', 'version' => $networkSearch->editVersion()])
+            ->assertRedirect('/account/marketplace-searches?browse=winnipeg');
+        $this->get('https://canadamb.ca/marketplace')->assertRedirect('/marketplace?location=brandon');
     }
 }

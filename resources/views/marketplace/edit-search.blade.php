@@ -1,7 +1,7 @@
 <x-layouts.site title="Edit saved Marketplace search">
     <div class="container page-shell narrow">
-        <div class="page-intro"><div><a class="text-link" href="/account/marketplace-searches">Saved Marketplace searches</a><h1>Edit saved Marketplace search</h1><p>Choose the filters you want to reuse on this portal.</p></div></div>
-        <form method="post" action="/account/marketplace-searches/{{ $item->id }}" class="panel form-stack" x-data="{ detailCategory: @js(old('category', $item->filters['category'] ?? '')) }">@csrf @method('PUT')
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Saved Marketplace searches</a><h1>Edit saved Marketplace search</h1><p>Choose the filters you want to reuse on this portal.</p></div></div>
+        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches/'.$item->id) }}" class="panel form-stack" x-data="{ detailCategory: @js(old('category', $item->filters['category'] ?? '')) }">@csrf @method('PUT')
             <input type="hidden" name="version" value="{{ old('version', $item->editVersion()) }}">
             <label>Search name<input name="name" required maxlength="80" value="{{ old('name', $item->name) }}"></label>
             <label>Keywords<input name="q" maxlength="100" value="{{ old('q', $item->filters['q'] ?? '') }}"></label>
@@ -13,7 +13,7 @@
             <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $id => $label)<option value="{{ $id }}" @selected(old('condition', $item->filters['condition'] ?? '') === $id)>{{ $label }}</option>@endforeach</select></label>
             <label class="checkbox"><input type="checkbox" name="negotiable" value="yes" @checked(old('negotiable', $item->filters['negotiable'] ?? '') === 'yes')> Negotiable price only</label>
             <div class="form-grid"><label>Minimum price (CAD)<input name="min_price" type="number" min="0" step="0.01" value="{{ old('min_price', $item->filters['min_price'] ?? '') }}"></label><label>Maximum price (CAD)<input name="max_price" type="number" min="0" step="0.01" value="{{ old('max_price', $item->filters['max_price'] ?? '') }}"></label></div>
-            <div class="inline-actions"><button class="button button-primary">Save filters</button><a class="button button-outline" href="/account/marketplace-searches">Cancel</a></div>
+            <div class="inline-actions"><button class="button button-primary">Save filters</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Cancel</a></div>
         </form>
     </div>
 </x-layouts.site>

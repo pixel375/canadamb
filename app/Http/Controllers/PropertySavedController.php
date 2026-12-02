@@ -112,6 +112,6 @@ class PropertySavedController extends Controller
 
     private function done()
     {
-        return redirect('/account/saved-properties')->with('status', 'Saved properties and searches updated.');
+        return redirect(LocationScope::detailUrl('/account/saved-properties'))->with('status', 'Saved properties and searches updated.');
     }
 }
