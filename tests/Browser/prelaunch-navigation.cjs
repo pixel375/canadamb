@@ -3,7 +3,8 @@ const fs = require('node:fs');
 
 (async () => {
     const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
     const check = (ok, message) => { if (!ok) throw new Error(message); };
     const hosts = ['http://canadamb.localhost:8000', 'http://brandonmb.localhost:8000'];
     try {
@@ -31,7 +32,7 @@ const fs = require('node:fs');
 
             // Exercise real light/dark/system choices and PWA chrome on both
             // origins. The second page shares only this browser context.
-            const otherTab = await page.context().newPage();
+            const otherTab = await context.newPage();
             try {
                 await otherTab.goto(host);
                 await page.setViewportSize({ width: 320, height: 844 });
@@ -42,13 +43,14 @@ const fs = require('node:fs');
                         choice.value = value;
                         choice.dispatchEvent(new Event('change', { bubbles: true }));
                     }, scheme);
-                    await otherTab.waitForFunction(value => document.documentElement.dataset.theme === value, scheme);
+                    await otherTab.waitForFunction(value => document.documentElement.dataset.theme === value && document.getElementById('theme-choice')?.value === value, scheme);
                     check(await otherTab.locator('#theme-choice').inputValue() === scheme, 'Second-tab appearance selector did not update');
                     for (const width of [320, 1440]) {
                         await page.setViewportSize({ width, height: 844 });
                         for (const route of ['/', '/marketplace?view=all', '/community', '/jobs', '/businesses', '/events', '/news']) {
-                            await page.goto(host + route);
-                            check(await page.evaluate(value => document.documentElement.dataset.theme === value && getComputedStyle(document.documentElement).colorScheme === value, scheme), 'Appearance not retained: ' + host + route);
+                            const response = await page.goto(host + route);
+                            check(response?.ok(), 'Theme route unavailable: ' + host + route + ' HTTP ' + response?.status());
+                            await page.waitForFunction(value => document.documentElement.dataset.theme === value && getComputedStyle(document.documentElement).colorScheme === value, scheme);
                             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Theme layout overflow: ' + host + route + ' ' + width + ' ' + scheme);
                             const meta = page.locator('meta[name="theme-color"]');
                             check((await meta.getAttribute('content')).toLowerCase() === (await meta.getAttribute('data-' + scheme + '-color')).toLowerCase(), 'PWA theme colour mismatch');
@@ -389,6 +391,7 @@ const fs = require('node:fs');
         console.error(error?.stack || error);
         process.exitCode = 1;
     } finally {
+        await context.close();
         await browser.close();
     }
 })().catch(error => { console.error(error); process.exitCode = 1; });
