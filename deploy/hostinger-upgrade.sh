@@ -60,6 +60,11 @@ git -C "$source" merge-base --is-ancestor "$old_sha" "$sha" || {
 }
 git -C "$source" cat-file -e "$sha:deploy/hostinger-release.sh"
 git -C "$source" cat-file -e "$sha:deploy/hostinger-backup.php"
+if [[ -n "$approved_manifest" ]]; then
+    [[ $(git -C "$source" show "$sha:deploy/approved-integrated-feature-manifest") == "$approved_manifest" ]] || { echo 'Manifest not approved by exact candidate.' >&2; exit 1; }
+    # Explicit approved proposal batch is not blanket approval of unrelated standard migrations.
+    [[ -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/migrations/ database/seeders/) ]] || { echo 'Unexpected standard migration/seeder change in feature activation.' >&2; exit 1; }
+fi
 [[ $(git -C "$source" cat-file -s "$sha:deploy/hostinger-release.sh") -gt 10000 ]] || exit 1
 
 changed_database=$(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/migrations/ database/seeders/)

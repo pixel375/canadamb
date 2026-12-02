@@ -142,6 +142,81 @@ jobs:
             }
           done
           echo "Trusted source and asset archive verified."
+      - name: Verify recoverability of retained production backup before approved feature activation
+        if: inputs.reviewed_feature_manifest != ''
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ "$ALLOW_DATABASE_CHANGES" == true && "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
+          dir=$(mktemp -d)
+          dbcontainer="canadamb-feature-restore-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            docker rm -f -v "$dbcontainer" >/dev/null 2>&1 || true
+            rm -rf -- "$dir"
+          }
+          trap cleanup EXIT
+          # Use the existing checksummed live-release backup; no new host dump,
+          # no credentials or SQL in logs, artifacts, caches or external storage.
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
+              -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
+              "$SSH_USER@$SSH_HOST" bash -se -- "$REVIEWED_FEATURE_MANIFEST" > "$dir/stream" <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          manifest=$1
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          exec 8>"$app/update.lock"
+          flock -w 90 8
+          current=$(readlink -e "$app/current")
+          [[ "$current" == "$app/releases/"* && -s "$current/artisan" && ! -e "$app/update.pause" && ! -e "$current/storage/framework/down" ]] || exit 1
+          marker="$app/shared/storage/app/private/integrated-features-v1"
+          if [[ -e "$marker" ]]; then
+            [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || exit 1
+            printf 'ALREADY-ACTIVE\n'
+            exit 0
+          fi
+          backup="$app/shared/backups/${current##*/}"
+          [[ -d "$backup" && ! -L "$backup" && ! -L "$app/shared/backups" ]] || exit 1
+          for file in checksums.sha256 u713153343_canadamb.sql storage.tar.gz; do
+            [[ -s "$backup/$file" && -f "$backup/$file" && ! -L "$backup/$file" ]] || exit 1
+          done
+          (cd "$backup" && sha256sum -c --status checksums.sha256)
+          # Conservative physical capacity check, not a claim of hPanel quota.
+          free_kb=$(df -Pk "$app" | awk 'NR==2 {print $4}')
+          free_inodes=$(df -Pi "$app" | awk 'NR==2 {print $4}')
+          [[ "$free_kb" =~ ^[0-9]+$ && "$free_inodes" =~ ^[0-9]+$ ]] || exit 1
+          (( free_kb >= 1048576 && free_inodes >= 30000 )) || exit 1
+          sha256sum "$backup/u713153343_canadamb.sql" | awk '{print $1}'
+          cat "$backup/u713153343_canadamb.sql"
+          REMOTE
+          IFS= read -r expected < "$dir/stream"
+          if [[ "$expected" == ALREADY-ACTIVE ]]; then
+            echo 'Reviewed feature profile already active; new snapshot still required for ordinary release.'
+            exit 0
+          fi
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          tail -n +2 "$dir/stream" > "$dir/database.sql"
+          rm -f "$dir/stream"
+          [[ -s "$dir/database.sql" && $(sha256sum "$dir/database.sql" | awk '{print $1}') == "$expected" ]] || exit 1
+          password=$(openssl rand -hex 24)
+          # No published ports and no container network; never print restore errors.
+          docker run -d --rm --network none --name "$dbcontainer" \
+            -e MARIADB_ROOT_PASSWORD="$password" -e MARIADB_DATABASE=canadamb_restore mariadb:11.8 >/dev/null
+          for attempt in {1..40}; do
+            if docker exec -e MYSQL_PWD="$password" "$dbcontainer" mariadb -u root -N -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec -e MYSQL_PWD="$password" "$dbcontainer" mariadb -u root -N -e 'SELECT 1' >/dev/null 2>&1
+          if ! docker exec -i -e MYSQL_PWD="$password" "$dbcontainer" mariadb -u root canadamb_restore < "$dir/database.sql" > "$dir/restore-output" 2> "$dir/restore-errors"; then
+            echo '::error::Verified production backup failed isolated restoration; no activation authorized.'
+            exit 1
+          fi
+          restored=$(docker exec -e MYSQL_PWD="$password" "$dbcontainer" mariadb -u root -N canadamb_restore -e "SELECT IF((SELECT COUNT(*) FROM users)>=1 AND (SELECT COUNT(*) FROM domains WHERE host IN ('canadamb.ca','brandonmb.ca'))=2 AND (SELECT COUNT(*) FROM migrations)>10,1,0)" 2> "$dir/restore-errors")
+          [[ "$restored" == 1 ]] || { echo '::error::Restored production backup failed integrity checks.'; exit 1; }
+          cleanup
+          trap - EXIT
+          echo 'ACTUAL RETAINED PRODUCTION BACKUP RESTORE PASSED; temporary isolated copy and container destroyed.'
       - name: Create private Hostinger intake directory
         shell: bash
         run: |
@@ -214,7 +289,10 @@ jobs:
           # another backup; retention above already verified private health.
           if [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]]; then
             [[ ! -f "$app/releases/$sha/storage/framework/down" && ! -e "$app/update.pause" ]] || exit 1
-            [[ -z "$manifest" ]] || { echo 'Feature activation requires a fresh reviewed release; refusing to skip requested migration.'; exit 1; }
+            if [[ -n "$manifest" ]]; then
+              marker="$app/shared/storage/app/private/integrated-features-v1"
+              [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || { echo 'Feature activation requires a fresh reviewed release; refusing to skip requested migration.'; exit 1; }
+            fi
             echo "Exact SHA already active; proceeding to independent audits without another release."
             exit 0
           fi

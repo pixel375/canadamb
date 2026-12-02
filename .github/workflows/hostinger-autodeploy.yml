@@ -65,12 +65,25 @@ jobs:
             exit 0
           fi
 
-          # Keep the production SSH secret in the trusted deployment workflow,
-          # not in this workflow_run dispatcher. The target workflow checks
-          # exact green CI and refuses unattended migration/seeder changes.
+          # The owner-approved request is read from the exact green candidate,
+          # never from a PR or arbitrary workflow input. Ordinary releases still
+          # refuse unattended standard migration/seeder changes.
+          tree=$(gh api "/repos/$GITHUB_REPOSITORY/git/trees/$TARGET_SHA")
+          deploy_tree=$(jq -er '.tree[] | select(.path == "deploy" and .type == "tree") | .sha' <<<"$tree")
+          entries=$(gh api "/repos/$GITHUB_REPOSITORY/git/trees/$deploy_tree")
+          request=$(jq -r '.tree[] | select(.path == "approved-integrated-feature-manifest" and .type == "blob") | .sha' <<<"$entries")
+          manifest=''
+          allow=false
+          if [[ -n "$request" ]]; then
+            [[ "$request" =~ ^[a-f0-9]{40}$ ]] || exit 1
+            manifest=$(gh api "/repos/$GITHUB_REPOSITORY/git/blobs/$request" --jq '.content' | base64 -d)
+            [[ "$manifest" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || { echo 'Unreviewed feature manifest request.'; exit 1; }
+            allow=true
+          fi
           gh workflow run hostinger-deploy.yml \
             --repo "$GITHUB_REPOSITORY" \
             --ref main \
             -f commit_sha="$TARGET_SHA" \
-            -f allow_reviewed_database_changes=false
+            -f allow_reviewed_database_changes="$allow" \
+            -f reviewed_feature_manifest="$manifest"
           echo "Guarded production-prelaunch deployment dispatched for $TARGET_SHA."
