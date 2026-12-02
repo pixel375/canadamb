@@ -70,6 +70,23 @@ class CommunityEvent extends Model
         return $this->isDateOnly() ? $this->localStart()->toDateString() < now('America/Winnipeg')->toDateString() : $this->localStart()->isPast();
     }
 
+    public function canCancel(): bool
+    {
+        if ($this->status === 'pending') {
+            return true;
+        }
+        if ($this->status !== 'approved') {
+            return false;
+        }
+
+        // Match the calendar: an explicit end is exclusive; an event with
+        // no end remains upcoming through its start instant.
+        $now = now('UTC');
+        $end = $this->localEnd();
+
+        return $end ? $end->gt($now) : $this->localStart()->gte($now);
+    }
+
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);

@@ -60,6 +60,37 @@ class EventEditingTest extends TestCase
         $this->getJson('https://canadamb.ca/events?location=invalid')->assertUnprocessable()->assertJsonValidationErrors('location');
     }
 
+    public function test_cancellation_matches_calendar_end_boundary_and_batch_is_atomic(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-03-01 16:00:00', 'UTC'));
+        $owner = User::factory()->create();
+        $place = Location::where('slug', 'brandon')->sole();
+        $ended = CommunityEvent::create(['author_id' => $owner->id, 'location_id' => $place->id,
+            'title' => 'Ended boundary fixture', 'body' => 'A finished community meeting.', 'category' => 'community',
+            'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-01 15:00:00', 'ends_at' => '2026-03-01 16:00:00']);
+        $ended->forceFill(['status' => 'approved'])->save();
+        $ongoing = $ended->replicate();
+        $ongoing->forceFill(['title' => 'Ongoing boundary fixture', 'ends_at' => '2026-03-01 17:00:00'])->save();
+        $instant = $ended->replicate();
+        $instant->forceFill(['title' => 'Instant boundary fixture', 'starts_at' => '2026-03-01 16:00:00', 'ends_at' => null])->save();
+        $base = 'https://brandonmb.ca';
+        $this->actingAs($owner)->get($base.'/events/calendar')->assertOk()
+            ->assertDontSee('Ended boundary fixture')->assertSee('Ongoing boundary fixture')->assertSee('Instant boundary fixture');
+        $this->get($base.'/account/events')->assertOk()
+            ->assertDontSee('action="/account/events/'.$ended->id.'/cancel"', false)
+            ->assertSee('action="/account/events/'.$ongoing->id.'/cancel"', false);
+        $this->post($base.'/account/events/'.$ended->id.'/cancel', ['version' => $ended->contentVersion()])->assertConflict();
+        $this->post($base.'/account/events/cancel-selected', ['events' => [$ongoing->id, $ended->id],
+            'versions' => [$ongoing->id => $ongoing->contentVersion(), $ended->id => $ended->contentVersion()], 'confirm_cancel' => '1'])->assertConflict();
+        $this->assertSame('approved', $ongoing->fresh()->status);
+        $this->post($base.'/account/events/cancel-selected', ['events' => [$ongoing->id, $instant->id],
+            'versions' => [$ongoing->id => $ongoing->contentVersion(), $instant->id => $instant->contentVersion()], 'confirm_cancel' => '1'])->assertRedirect();
+        $this->assertSame('cancelled', $ongoing->fresh()->status);
+        $this->assertSame('cancelled', $instant->fresh()->status);
+        $this->assertSame('approved', $ended->fresh()->status);
+        $this->get($base.'/events/calendar')->assertOk()->assertDontSee('BEGIN:VEVENT');
+    }
+
     public function test_event_corrections_preserve_identity_and_require_fresh_moderation(): void
     {
         $this->travelTo('2026-02-25 12:00:00');

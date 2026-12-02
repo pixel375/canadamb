@@ -397,7 +397,7 @@ class CommunityEventController extends Controller
         $returnUrl = DB::transaction(function () use ($event, $request, $site) {
             $item = $this->community->events($site->location_id)->where('author_id', $request->user()->id)->lockForUpdate()->findOrFail($event);
             abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
-            abort_if($item->status === 'approved' && ($item->localEnd() ?? $item->localStart())->isPast(), 409, 'Past published events cannot be cancelled.');
+            abort_unless($item->canCancel(), 409, 'Past published events cannot be cancelled.');
             $data = $request->validate(['cancellation_note' => 'nullable|string|max:300', 'version' => 'required|string|size:64', 'series' => 'nullable|uuid']);
             $this->checkSeriesSelection($data['series'] ?? null, [$item->id]);
             $this->checkVersion($item, $data['version']);
@@ -481,7 +481,9 @@ class CommunityEventController extends Controller
             return $revisions->count();
         }, attempts: 3);
 
-        return redirect($returnUrl)->with('status', $changed.' selected events updated. Changed events require moderation.');
+        return redirect($returnUrl)->with('status', $changed === 0
+            ? 'No changes. Selected event statuses are unchanged.'
+            : $changed.' selected events updated. Changed events require moderation.');
     }
 
     public function shiftSelected(Request $request)
@@ -549,7 +551,7 @@ class CommunityEventController extends Controller
             $this->checkSeriesSelection($data['series'] ?? null, $items->modelKeys());
             foreach ($items as $item) {
                 abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
-                abort_if($item->status === 'approved' && ($item->localEnd() ?? $item->localStart())->isPast(), 409, 'Past published events cannot be cancelled.');
+                abort_unless($item->canCancel(), 409, 'Past published events cannot be cancelled.');
                 if (! isset($data['versions'][$item->id])) {
                     throw ValidationException::withMessages(['versions' => 'Reload the event list before cancelling selected events.']);
                 }

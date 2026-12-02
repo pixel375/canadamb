@@ -87,6 +87,10 @@ class EventSeriesTest extends TestCase
         $this->assertSame('New club hall', $events[2]->fresh()->venue);
         $this->assertSame('Club hall', $events[0]->fresh()->venue);
         $this->assertSame($events[1]->starts_at, $events[1]->fresh()->starts_at);
+        $unchangedVersions = [$events[1]->id => $events[1]->fresh()->contentVersion(), $events[2]->id => $events[2]->fresh()->contentVersion()];
+        $this->post($edit, array_replace($input, ['versions' => $unchangedVersions]))->assertRedirect()
+            ->assertSessionHas('status', 'No changes. Selected event statuses are unchanged.');
+        $this->assertSame($unchangedVersions[$events[1]->id], $events[1]->fresh()->contentVersion());
         $this->actingAs($other);
         $batch = 'https://brandonmb.ca/account/events/cancel-selected';
         $selection = ['events' => [$events[1]->id, $events[2]->id], 'confirm_cancel' => '1'];

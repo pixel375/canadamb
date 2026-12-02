@@ -32,7 +32,7 @@
         @endif
         @if($filters['series'] ?? null)<p class="notice">Showing one recurring series. <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Return to all events</a></p>@endif
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('event', $items->total()) }} found</p>
-        @if($items->contains(fn ($item) => $item->status === 'pending' || ($item->status === 'approved' && !($item->localEnd() ?? $item->localStart())->isPast())))
+        @if($items->contains(fn ($item) => $item->canCancel()))
         <details class="panel form-stack mb-4"><summary>Cancel selected events</summary><form method="post" id="event-batch-cancel" action="{{ \App\Support\LocationScope::detailUrl('/account/events/cancel-selected') }}" class="form-stack mt-2">@csrf
                     @if($filters['series'] ?? null)<input type="hidden" name="series" value="{{ $filters['series'] }}">@endif
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
@@ -92,7 +92,7 @@
                         <input form="event-batch-shift" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
                     <a class="text-link" href="{{ $composerUrl(['reuse' => $item->id]) }}">Reuse event details</a>
-                    @if($item->status === 'pending' || ($item->status === 'approved' && !($item->localEnd() ?? $item->localStart())->isPast()))
+                    @if($item->canCancel())
                         <label class="checkbox-line"><input form="event-batch-cancel" type="checkbox" name="events[]" value="{{ $item->id }}"> Select for batch cancellation</label><input form="event-batch-cancel" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                         <details class="seller-remove-listing"><summary>{{ $item->status === 'pending' ? 'Withdraw submission' : 'Cancel event' }}</summary>
                             <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/events/'.$item->id.'/cancel') }}" class="form-stack mt-3">@csrf<input type="hidden" name="version" value="{{ $item->contentVersion() }}">
