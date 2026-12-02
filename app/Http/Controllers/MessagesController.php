@@ -436,7 +436,7 @@ class MessagesController extends Controller
         $id = $request->user()->id;
         $thread = Conversation::forMember($id)->findOrFail($conversation);
         $enabled = MessageAttachments::enabled();
-        $data = $request->validate(['body' => 'required|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096' : 'prohibited',
+        $data = $request->validate(['body' => 'required|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
             'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited']);
         abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403);
         $document = $request->hasFile('document') ? MessageDocuments::inspect($request->file('document')) : null;

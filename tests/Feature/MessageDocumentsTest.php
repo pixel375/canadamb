@@ -48,6 +48,12 @@ class MessageDocumentsTest extends TestCase
         $this->post($url, $upload('notes.pdf', $body))->assertSessionHasErrors('document');
         $this->post($url, $upload('notes.txt', "<?php echo 'bad';"))->assertSessionHasErrors('document');
         $this->post($url, $upload('notes.txt', str_repeat('a', 60001)))->assertSessionHasErrors('document');
+        config(['network.message_attachments' => true]);
+        $this->post($url, $upload('notes.txt', $body) + ['photo' => UploadedFile::fake()->image('photo.png')])
+            ->assertSessionHasErrors(['photo', 'document']);
+        $this->assertDatabaseCount('messages', 0);
+        $this->assertDatabaseCount('message_attachments', 0);
+        $this->assertDatabaseCount('message_documents', 0);
         $this->post($url, $upload('notes.txt', $body))->assertRedirect()->assertSessionHasNoErrors();
         $document = DB::table('message_documents')->sole();
         $this->assertSame(hash('sha256', $body), $document->sha256);

@@ -63,7 +63,7 @@
                         <details class="chat-attachment-picker" @if($errors->has('photo')) open @endif><summary>Attach a photo</summary><label><span class="sr-only">Photo attachment</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"><small class="field-note">One photo, up to 4 MB and 16 megapixels. Do not send sensitive documents.</small></label></details>
                     @endif
                     @if(\App\Support\MessageDocuments::enabled())
-                        <details class="chat-attachment-picker" @if($errors->has('document')) open @endif><summary>Attach a text document</summary><label><span class="sr-only">Text document</span><input type="file" name="document" accept=".txt,text/plain"><small class="field-note">Plain UTF-8 text only, up to 60 KB. Do not upload passwords, sensitive records or a photo with a document.</small></label></details>
+                        <details class="chat-attachment-picker" @if($errors->has('document')) open @endif><summary>Attach a text document</summary><label><span class="sr-only">Text document</span><input type="file" name="document" accept=".txt,text/plain"><small class="field-note">Plain UTF-8 text (.txt) only, up to 60,000 bytes. Choose either one photo or one text attachment. Do not upload passwords or sensitive records.</small></label></details>
                     @endif
                     </div>
                     <div class="chat-composer-footer"><small class="field-note"><a class="text-link" href="/safety">Safety guidance</a> · Keep payment details private.</small><button class="button button-primary" data-chat-send>Send reply <x-icon name="arrow" size="17"/></button></div>

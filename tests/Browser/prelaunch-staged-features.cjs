@@ -233,40 +233,7 @@ const password = 'New-browser-qa-42';
         await page.locator('.chat-attachment-picker summary').click();
         console.log('PASS: individual and selected conversation archive/restoration and optional photo control');
 
-        // Inject one controlled polling response, without writing synthetic messages to the database.
-        // The server's real archive-version/participant checks are covered by ExtendedMessagingTest.
-        await visit(page, conversation + '?browse=elkhorn');
-        await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
-        await page.locator('textarea[name="body"]').fill('Draft retained during refresh');
-        const panel = page.locator('[data-chat-sync]');
-        const nextMessageId = Number(await panel.getAttribute('data-chat-cursor')) + 1;
-        const syncPath = conversation + '/sync';
-        let injected = false;
-        const fakePoll = async route => {
-            if (injected) return route.abort();
-            injected = true;
-            const response = await route.fetch();
-            const payload = await response.json();
-            payload.archive = null;
-            payload.messages = [{ id: nextMessageId, own: false, sender: 'Browser QA sender', body: 'Controlled polling fixture',
-                created_at: '2026-12-02T12:00:00Z', time_label: 'Just now', has_attachment: true, has_document: false }];
-            await route.fulfill({ response, json: payload });
-        };
-        await page.route(url => url.pathname === syncPath, fakePoll);
-        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-        const received = page.locator('article[data-message-id="' + nextMessageId + '"]');
-        await received.getByText('Controlled polling fixture', { exact: true }).waitFor({ state: 'attached' });
-        check(injected, 'Chat polling response was not exercised');
-        check(await page.locator('textarea[name="body"]').inputValue() === 'Draft retained during refresh', 'Polling discarded unsent draft');
-        await page.locator('.chat-actions summary').click();
-        check(await page.getByRole('button', { name: 'Archive and mark read', exact: true }).isDisabled(), 'Archive remained available with an unacknowledged new message');
-        check(await page.locator('[data-chat-archive-note]').textContent() === 'Review the latest messages before changing archive status.', 'Archive explanation missing');
-        check(await received.getByRole('link', { name: 'Download photo attachment' }).count() === 1, 'Polled photo link missing');
-        if (await panel.getAttribute('data-chat-reportable') === '1') {
-            check((await received.getByRole('link', { name: 'Report photo', exact: true }).getAttribute('href')) === '/account/report/message-photo/' + nextMessageId + '?browse=elkhorn', 'Polled report link lost browsing scope');
-        }
-        await page.unroute(url => url.pathname === syncPath, fakePoll);
-        console.log('PASS: live chat refresh retains draft and blocks stale archive actions');
+
 
 
         await visit(page, '/account/followed-discussions');
@@ -305,7 +272,7 @@ const password = 'New-browser-qa-42';
             page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/events'),
             page.getByRole('button', { name: 'Submit event', exact: true }).click(),
         ]);
-        check(eventResponse.status() === 302, 'Event submission HTTP ' + eventResponse.status());
+        check(eventResponse.status() === 302, 'Event submission HTTP ' + eventResponse.status() + ' (' + eventResponse.url() + ', service worker: ' + eventResponse.fromServiceWorker() + '), body: ' + (await eventResponse.text().catch(() => '')).slice(0, 300));
         await page.waitForLoadState('load');
         check(new URL(page.url()).pathname === '/account/events', 'Event submission did not redirect to account events: ' + (await page.locator('body').innerText()).slice(0, 2500));
         check(await page.getByRole('heading', { name: 'Recurring browser QA event', exact: true }).count() === 2, 'Expected two event submissions');
@@ -365,6 +332,48 @@ const password = 'New-browser-qa-42';
         check(await admin.getByText('Configuration mismatch', { exact: true }).count() === 0, 'Staged schema mismatch');
         await visit(admin, '/admin/news');
         console.log('PASS: responsive staged views and admin readiness');
+
+        // Isolate the intercepted synthetic response from other workflows and service workers.
+        const pollContext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState(), serviceWorkers: 'block' });
+        const pollPage = await pollContext.newPage();
+        try {
+            // Inject one controlled polling response, without writing synthetic messages to the database.
+            // The server's real archive-version/participant checks are covered by ExtendedMessagingTest.
+            await visit(pollPage, conversation + '?browse=elkhorn');
+            await pollPage.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
+            await pollPage.locator('textarea[name="body"]').fill('Draft retained during refresh');
+            const panel = pollPage.locator('[data-chat-sync]');
+            const nextMessageId = Number(await panel.getAttribute('data-chat-cursor')) + 1;
+            const syncPath = conversation + '/sync';
+            let injected = false;
+            const fakePoll = async route => {
+                if (injected) return route.abort();
+                injected = true;
+                const response = await route.fetch();
+                const payload = await response.json();
+                payload.archive = null;
+                payload.messages = [{ id: nextMessageId, own: false, sender: 'Browser QA sender', body: 'Controlled polling fixture',
+                    created_at: '2026-12-02T12:00:00Z', time_label: 'Just now', has_attachment: true, has_document: false }];
+                await route.fulfill({ response, json: payload });
+            };
+            await pollPage.route(url => url.pathname === syncPath, fakePoll);
+            await pollPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+            const received = pollPage.locator('article[data-message-id="' + nextMessageId + '"]');
+            await received.getByText('Controlled polling fixture', { exact: true }).waitFor({ state: 'attached' });
+            check(injected, 'Chat polling response was not exercised');
+            check(await pollPage.locator('textarea[name="body"]').inputValue() === 'Draft retained during refresh', 'Polling discarded unsent draft');
+            await pollPage.locator('.chat-actions summary').click();
+            check(await pollPage.getByRole('button', { name: 'Archive and mark read', exact: true }).isDisabled(), 'Archive remained available with an unacknowledged new message');
+            check(await pollPage.locator('[data-chat-archive-note]').textContent() === 'Review the latest messages before changing archive status.', 'Archive explanation missing');
+            check(await received.getByRole('link', { name: 'Download photo attachment' }).count() === 1, 'Polled photo link missing');
+            if (await panel.getAttribute('data-chat-reportable') === '1') {
+                check((await received.getByRole('link', { name: 'Report photo', exact: true }).getAttribute('href')) === '/account/report/message-photo/' + nextMessageId + '?browse=elkhorn', 'Polled report link lost browsing scope');
+            }
+            await pollPage.unroute(url => url.pathname === syncPath, fakePoll);
+            console.log('PASS: live chat refresh retains draft and blocks stale archive actions');
+        } finally {
+            await pollContext.close();
+        }
     } catch (error) {
         await page.screenshot({ path: 'test-results/staged-qa-failure.png', fullPage: true }).catch(() => {});
         throw error;
