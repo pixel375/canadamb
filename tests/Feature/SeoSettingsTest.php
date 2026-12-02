@@ -94,6 +94,23 @@ class SeoSettingsTest extends TestCase
         }
     }
 
+    public function test_authenticated_public_page_metadata_matches_http_indexing_directives(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/marketplace')->assertOk()
+                ->assertHeaderMissing('X-Robots-Tag')
+                ->assertDontSee('<meta name="robots" content="noindex, nofollow">', false);
+        }
+        $this->actingAs(User::factory()->create());
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/marketplace')->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+                ->assertSee('<link rel="canonical" href="'.$host.'/marketplace">', false);
+        }
+    }
+
     public function test_policy_review_pages_and_staging_are_not_indexable_and_public_help_has_host_metadata(): void
     {
         config(['network.prelaunch' => false, 'network.staging' => false]);
