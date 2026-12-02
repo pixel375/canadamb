@@ -374,6 +374,9 @@ const fs = require('node:fs');
             await page.setViewportSize({ width, height: 900 });
             let response = await page.goto(host + '/?location=brandon');
             check(response.ok(), 'Scoped home failed');
+            const searchDisclosure = page.locator('details.home-search-disclosure');
+            check(!(await searchDisclosure.evaluate(el => el.open)), 'Scoped homepage search starts expanded');
+            await searchDisclosure.locator(':scope > summary').click();
             for (const mode of ['news', 'events']) {
                 await page.locator('.home-search-mode').filter({ has: page.locator('input[value="' + mode + '"]') }).click();
                 const form = page.locator('[data-home-search-section="' + mode + '"]');

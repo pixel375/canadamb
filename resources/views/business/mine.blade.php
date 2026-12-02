@@ -1,8 +1,10 @@
 <x-layouts.site title="My businesses">
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My businesses</h1><p>Manage business profiles, announcements and hiring.</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}"><x-icon name="plus" size="18"/> Add a business</a></div>
-        @if(\App\Support\BusinessAccess::enabled())<p class="mb-4"><a class="button button-outline" href="/account/business-access">Invitations and ownership transfers</a></p>@endif
-        @if(\App\Support\BusinessDisputes::enabled())<p class="mb-4"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes') }}">My ownership disputes</a></p>@endif
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My businesses</h1></div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}"><x-icon name="plus" size="18"/> Add a business</a></div>
+        <div class="inline-actions mb-4">
+        @if(\App\Support\BusinessAccess::enabled())<a class="button button-outline" href="/account/business-access">Invitations and ownership transfers</a>@endif
+        @if(\App\Support\BusinessDisputes::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes') }}">My ownership disputes</a>@endif
+        </div>
         <?php $site = request()->attributes->get('site'); ?>
         @if($total > 0)
             <form method="get" action="/account/businesses" class="panel form-stack mb-4">

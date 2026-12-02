@@ -1,5 +1,5 @@
 <x-layouts.admin title="Network overview">
-    <div class="page-intro"><div><p class="section-label">Network administration</p><h1>Network overview</h1><p>Manage Manitoba communities, members, content and recent activity.</p></div><div class="inline-actions"><a href="/admin/members" class="button button-outline">Find members</a><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div></div>
+    <div class="page-intro"><div><p class="section-label">Network administration</p><h1>Network overview</h1></div><div class="inline-actions"><a href="/admin/members" class="button button-outline">Find members</a><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div></div>
     <section class="panel admin-readiness">
         <div><span class="section-label">Operating mode</span><h2>{{ $prelaunch ? 'Private prelaunch' : 'Prelaunch mode disabled' }}</h2><p>{{ $prelaunch ? 'Application configuration indicates prelaunch mode is enabled. External access and infrastructure require separate verification.' : 'Review production access controls and launch readiness separately.' }}</p></div>
         <a class="button button-outline" href="/admin/readiness">Launch readiness</a><span class="admin-mode-icon"><x-icon name="shield" size="28"/></span>
@@ -10,7 +10,7 @@
         @endforeach
     </div>
     @can('manage-theme')
-        <section class="admin-overview-section"><div class="section-heading"><div><p class="section-label">Configure the network</p><h2>Settings &amp; experience</h2><p class="field-note">Edit configuration drafts and review before publishing.</p></div></div>
+        <section class="admin-overview-section"><div class="section-heading"><div><h2>Settings &amp; experience</h2></div></div>
             <div class="admin-settings-grid">
                 @foreach([['/admin/settings','Global settings','Modules, installation and registration','settings'],['/admin/theme','Theme & appearance','Light and dark palettes, previews and rollback','moon'],['/admin/local-context','Local time & weather','Clock format and weather credentials','clock'],['/admin/publication-policy','Moderation policy','Manual review or optional auto approval','shield']] as [$href,$label,$description,$icon])
                     <a class="panel admin-settings-card" href="{{ $href }}"><x-icon :name="$icon" size="22"/><h3>{{ $label }}</h3><p>{{ $description }}</p></a>
@@ -18,7 +18,7 @@
             </div>
         </section>
     @endcan
-    <section class="admin-overview-section"><div class="section-heading"><div><p class="section-label">Review workload</p><h2>Moderation queues</h2><p class="field-note">Counts reflect your review permissions and exclude your own community submissions and conflicting business and Marketplace records.</p></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
+    <section class="admin-overview-section"><div class="section-heading"><div><h2>Moderation queues</h2><details class="field-note"><summary>About queue counts</summary>Counts reflect your review permissions and exclude your own community submissions and conflicting business and Marketplace records.</details></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
         <nav class="inline-actions mb-4" aria-label="Moderation queue filter">
             <a class="button button-outline" href="/admin" @unless($attentionOnly) aria-current="page" @endunless>All queues</a>
             <a class="button button-outline" href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>

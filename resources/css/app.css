@@ -2105,3 +2105,14 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .owner-search-disclosure .seller-status-tile strong { font-size:.9rem; order:2; }
 .owner-search-disclosure .seller-status-tile span { font-size:.85rem; }
 .owner-search-disclosure > form { margin-top:8px; }
+
+/* Compact activity and settings layouts retain all destinations and controls. */
+.compact-activity-overview { gap:8px; margin:12px 0 18px; }
+.compact-activity-overview .activity-card { padding:12px; gap:10px; }
+.compact-activity-overview .activity-icon { width:34px; height:34px; flex-basis:34px; border-radius:8px; }
+.compact-activity-overview .activity-card h2 { font-size:1rem; margin-bottom:3px; }
+.compact-activity-overview .activity-card .text-link { margin-top:5px; }
+.compact-activity-overview .activity-card-links { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:5px; }
+.compact-account-settings > .panel { margin-bottom:10px; padding:14px; }
+.compact-account-settings > .panel > h2 { font-size:1.06rem; }
+.compact-account-settings .form-stack { gap:10px; }

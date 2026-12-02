@@ -1,5 +1,5 @@
 <x-layouts.site title="My settings">
-    <div class="container page-shell narrow">
+    <div class="container page-shell narrow compact-account-settings">
         <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>My settings</h1></div></div>
         <form class="panel form-stack" method="post" action="/account/settings">
             @csrf
@@ -16,7 +16,7 @@
                 <?php $settingsSite = request()->attributes->get("site"); $savedCommunity = \App\Support\LocationScope::preferred($settingsSite, request()->cookie(\App\Support\LocationScope::PREFERENCE_COOKIE)); ?>
                 <strong>Preferred community</strong>
                 <p>{{ $settingsSite->isNetwork() ? ($savedCommunity?->name ?? "All Manitoba") : $settingsSite->location?->name }}</p>
-                <a class="text-link" href="{{ $settingsSite->isNetwork() ? '/communities' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Manage preferred community <x-icon name="arrow" size="16"/></a>
+                <a class="text-link" href="{{ $settingsSite->isNetwork() ? '/communities' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Change community <x-icon name="arrow" size="16"/></a>
             </div>
             <label>Appearance
                 <select id="theme-choice-settings">
@@ -39,7 +39,7 @@
             @endif
             
             <a class="text-link" href="/account/profile">View my public profile</a>
-            <a class="text-link" href="/account/notifications">Notifications and preferences</a>
+            <a class="text-link" href="/account/notifications">Notifications</a>
             <a class="text-link" href="/account/data-export">Download my data</a>
             @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="/account/privacy-requests">Request account deletion or data review</a>@endif
         </div>

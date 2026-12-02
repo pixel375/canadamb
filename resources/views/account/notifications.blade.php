@@ -3,7 +3,7 @@
         <div class="page-intro">
             <div><h1>Notifications</h1></div>
         </div>
-        <div class="activity-overview">
+        <div class="activity-overview compact-activity-overview">
             <section class="activity-card" aria-labelledby="account-message-title">
                 <span class="activity-icon"><x-icon name="messages" size="23"/></span>
                 <div class="activity-card-body">
@@ -170,7 +170,7 @@
             </section>
         @endif
         @if($preferencesEnabled)
-            <section class="panel form-stack"><h2>Notification preferences</h2>
+            <section class="panel form-stack"><h2>Discussion alerts</h2>
                 <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/preferences') }}">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\NotificationPreferences::version($preferences) }}">
                     <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>

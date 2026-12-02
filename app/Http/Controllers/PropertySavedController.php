@@ -54,7 +54,7 @@ class PropertySavedController extends Controller
     public function search(Request $request)
     {
         $site = $request->attributes->get('site');
-        abort_unless(PropertySaves::enabled($site), 404);
+        abort_unless(PropertySaves::searchesEnabled($site), 404);
         $name = $request->validate(['name' => 'required|string|max:80'])['name'];
         $filters = RealEstateSearch::filters($request);
         if (($filters['sort'] ?? null) === 'newest') {

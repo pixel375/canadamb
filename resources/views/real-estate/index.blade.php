@@ -107,6 +107,7 @@
 
         @auth
             @if(auth()->user()->hasVerifiedEmail() && \App\Support\PropertySaves::enabled($site))
+                @if(\App\Support\PropertySaves::searchesEnabled($site))
                 <details class="panel mb-4" @if($errors->has('name')) open @endif><summary>Save this property search</summary>
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/searches') }}" class="form-stack mt-2">@csrf
                         @foreach($filters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
@@ -115,6 +116,9 @@
                     </form>
                     <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties') }}">Saved properties and searches</a>
                 </details>
+                @else
+                    <p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties') }}">Saved properties</a></p>
+                @endif
             @endif
         @endauth
         <section aria-labelledby="property-results-heading">

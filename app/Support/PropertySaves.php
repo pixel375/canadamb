@@ -15,6 +15,11 @@ final class PropertySaves
         return self::manageable() && PublicProperties::enabled($site);
     }
 
+    public static function searchesEnabled(Site $site): bool
+    {
+        return (bool) config('network.property_searches') && self::enabled($site);
+    }
+
     public static function manageable(): bool
     {
         return (bool) config('network.property_saves') && Schema::hasColumns('property_saved_items', ['id', 'user_id', 'site_id', 'kind', 'item_key', 'property_listing_id', 'name', 'filters', 'created_at']);
