@@ -27,15 +27,15 @@ Mapping: A–M; independent first
 - [x] DEV-01 Verify latest deployment and independent production audits. **Baseline receipt:** Pass 01 above; refresh after subsequent commits.
 - [ ] DEV-02 Final cross-domain audit of mirrored records, actions, notifications and navigation.
 - [x] DEV-03 Verify persistent community selection, explicit overrides and fixed local scope. **Pass 02:** exact d591a2b6 CI and live receipt below.
-- [ ] DEV-04 Review required fields, accessible validation and unnecessary form copy.
-- [ ] DEV-05 Desktop/mobile and light/dark visual consistency.
+- [x] DEV-04 Review required fields, accessible validation and unnecessary form copy. **Targeted automated/live acceptance:** e5b858ff and 12c1701c; real assistive technology and device acceptance remain QA-13.
+- [x] DEV-05 Desktop/mobile and light/dark visual consistency. **Targeted automated/live acceptance:** e5b858ff and 12c1701c; owner visual and physical device acceptance remain QA-01/02.
 - [x] DEV-06 Marketplace filters, attributes, gallery, seller dashboard, renewals and sold handling. Targeted acceptance verified in e215ebc9; device acceptance remains Pass 15.
 - [x] DEV-07 Discussion replies, event linkage, recurrence, cancellation and calendar exports. Targeted acceptance verified in e7caa0b8; device acceptance remains Pass 15.
 - [x] DEV-08 Inbox, messaging, attachments, block/report and mobile composer. **Targeted automated/live acceptance:** c4e2a71f; physical keyboard/device acceptance remains Pass 15.
 - [x] DEV-09 Notification wording, unified feed, navigation, read state and preferences. **Targeted automated/live acceptance:** c4e2a71f; saved-search alerts retired from production at owner direction; external delivery and device acceptance remain separately gated.
 - [x] DEV-10 Business claims, transfers, disputes, branches, media and employer tools. **Targeted automated/live acceptance:** 8585f69a; physical device and external-service acceptance remain separately gated.
 - [x] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics. **Targeted automated/live acceptance:** 531e7324; independent host-service and physical-device checks remain separate.
-- [ ] DEV-12 Final security, dependencies, accessibility and SEO regressions.
+- [x] DEV-12 Final security, dependencies, accessibility and SEO regressions. **Targeted automated/live acceptance:** 12c1701c; independent security, real assistive technology and external indexing acceptance remain separate.
 - [ ] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation.
 
 ### Phase 2 — Manitoba locations and content
@@ -97,15 +97,15 @@ Mapping: K01, A–J; exact approved subset only
 - [ ] ACT-01 Freeze staged manifest and selected feature scope.
 - [ ] ACT-02 Prepare independently reviewed schema-only production procedure.
 - [ ] ACT-03 Verify fresh database, media and configuration backups.
-- [ ] ACT-04 Apply only approved migrations in controlled maintenance window.
-- [ ] ACT-05 Independently verify resulting schema and preserved existing data.
+- [x] ACT-04 Apply only approved migrations in controlled maintenance window. Integrated private activation 6c417dc9, deployment 46850876788; latest audit 143831365981 confirms all 31 recorded schemas present. Do not reapply.
+- [ ] ACT-05 Independently verify resulting schema and preserved existing data. Latest audit 143831365981 confirms 31 recorded schemas and zero blockers; full preserved-data acceptance remains separate.
 - [ ] ACT-06 Activate selected signup locations, restrictions and privacy intake.
 - [ ] ACT-07 Activate selected reporting and local moderation.
 - [ ] ACT-08 Activate selected reply links, event linkage/date-only/recurrence.
 - [ ] ACT-09 Activate selected extended Marketplace/business/job inquiries and archives.
 - [ ] ACT-10 Activate selected direct messaging and private photo/text attachments.
 - [ ] ACT-11 Activate selected business ownership/invitations/transfers/disputes/media.
-- [ ] ACT-12 Marketplace/job saved searches and in-site alerts — **retired from production at owner direction; retain data and ordinary bookmarks. Do not reactivate.**
+- [ ] ACT-12 Marketplace/job saved searches and in-site alerts — **not applicable / retired from production at owner direction; retain data and ordinary bookmarks. Do not reactivate.** Exclude from required activation work.
 - [ ] ACT-13 Activate selected preferences and approved in-site announcements.
 - [ ] ACT-14 Activate approved news candidate review/publishing tools.
 - [ ] ACT-15 Verify dependencies, selected feature behavior and disabled-feature behavior.
@@ -142,7 +142,7 @@ Mapping: A09, B–J, L01, M05; physical devices
 - [ ] QA-07 Messaging, keyboard, upload, block/report.
 - [ ] QA-08 Discussions, replies, events and moderation.
 - [ ] QA-09 Businesses, claims and jobs.
-- [ ] QA-10 Notifications, saved searches and selected delivery.
+- [ ] QA-10 Notifications, ordinary bookmarks and selected delivery; verify retired saved-search controls remain unavailable in production.
 - [ ] QA-11 Restrictions, appeals, admin permissions and privacy requests.
 - [ ] QA-12 Newcomer guides/discussions if selected.
 - [ ] QA-13 Keyboard, screen reader and narrow-screen usability.
@@ -379,3 +379,8 @@ Exact 88c7b355 backend 46978976077 and Chromium 46978975989 passed; all five pro
 ## DEV-12 — browser selector repair and SEO directive parity (2026-12-02)
 
 Exact 666a2046 backend 46980929492 passed (341 tests / 9,863 assertions on both SQLite and MariaDB; Composer no advisories and npm zero vulnerabilities). Chromium 46980929671 passed public responsive navigation but failed login at exact Password label lookup, before testing reveal actions. Generated required marker text makes exact label-text matching brittle. Corrected test to target password inputs by stable name, separately check associated label and accessible reveal action. Retained keyboard/pagehide regressions. Aligned authenticated site HTML robots metadata with existing HTTP noindex policy; unfiltered anonymous page eligibility and canonical host remain unchanged. Added both-host regression. Last verified live 88c7b355; no bypass of failed browser gate. DEV-12 remains open; DEV-02/04/05 remain separately open. New exact CI/live pending. No migrations, production settings, activations or data changes.
+
+
+## DEV-12 closeout / DEV-13 consolidated reconciliation (2026-12-02)
+
+Exact 12c1701c backend 46982347888 (342 tests / 9,879 assertions on each SQLite and MariaDB), Composer audit no advisories, npm audit zero vulnerabilities, Chromium 46982347915 passed, including password keyboard/reveal, required-field feedback, responsive public and authenticated workflows, both-host appearance and scoped navigation. All five deployment jobs 46983466652 passed; independent audit 143831365981 verified exact live SHA at 22:18:59 UTC; PWA/access 143831366005 and retention 143831520147 passed. Both HTTP403 gates intact. All 31 proposals recorded with schema present (29 core/2 commercial), no blockers; public registration/indexing/property/checkout/weather off, private test registration enabled, two active portals, support unconfigured, queue empty. Scheduler log age 54s is not execution proof. DEV-04/05 targeted acceptance already recorded at e5b858ff and refreshed with current verification; DEV-12 targeted complete. Physical devices, screen readers, independent security review, operational acceptance and external indexing remain outstanding. DEV-02 remains open for final cross-domain audit; DEV-13 reconciles retired saved-search scope and recorded schema status in master TODO and register, preserving historical evidence and stable IDs. Do not reapply recorded migrations or reactivate retired features. No application code, database, settings, provider or access changes in this reconciliation. Exact documentation commit CI/live pending.
