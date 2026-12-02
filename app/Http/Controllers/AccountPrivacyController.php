@@ -77,12 +77,14 @@ class AccountPrivacyController extends Controller
             fn ($query) => $query->whereIn('status', ['pending', 'in-review']))
             ->orderBy('id')->paginate(20)->appends($filters);
 
-        return view('admin.privacy-requests', compact('items', 'filters', 'counts'));
+        return response()->view('admin.privacy-requests', compact('items', 'filters', 'counts'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function inspect(Request $request, int $privacy)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
+        $returnFilters = $this->queueReturnFilters($request, keepPage: true);
         $inspection = DB::transaction(function () use ($request, $privacy) {
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
@@ -94,12 +96,16 @@ class AccountPrivacyController extends Controller
             return ['reference' => $target->id, 'counts' => $counts, 'erasure_plan' => $target->kind === 'deletion' ? PrivacyImpact::erasurePlan($counts) : null];
         }, attempts: 3);
 
-        return response()->view('admin.privacy-impact', compact('inspection'))->header('Cache-Control', 'private, no-store');
+        $returnUrl = $this->queueReturnPath($returnFilters ?: ['reference' => $privacy]);
+
+        return response()->view('admin.privacy-impact', compact('inspection', 'returnUrl'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $privacy)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
+        $returnFilters = $this->queueReturnFilters($request);
         DB::transaction(function () use ($request, $privacy) {
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
@@ -125,7 +131,34 @@ class AccountPrivacyController extends Controller
             Audit::record($responded ? 'user.privacy-response-recorded' : 'user.privacy-review-started', $request->user()->id, context: ['request' => $privacy]);
         }, attempts: 3);
 
-        return redirect('/admin/privacy-requests')->with('status', 'Review recorded. No account data has been deleted.');
+        return redirect($this->queueReturnPath($returnFilters))->with('status', 'Review recorded. No account data has been deleted.');
+    }
+
+    private function queueReturnFilters(Request $request, bool $keepPage = false): array
+    {
+        $rules = [
+            'status' => 'nullable|in:pending,in-review,withdrawn,responded',
+            'kind' => 'nullable|in:deletion,data-review',
+            'reference' => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1|max:1000000',
+        ];
+        $nested = ['return_filters' => 'nullable|array'];
+        foreach ($rules as $key => $rule) {
+            $nested['return_filters.'.$key] = $rule;
+        }
+        $filters = array_intersect_key($request->validate($nested)['return_filters'] ?? [], $rules);
+        if (! $keepPage) {
+            unset($filters['page']);
+        }
+
+        return array_filter($filters, fn ($value) => $value !== null && $value !== '');
+    }
+
+    private function queueReturnPath(array $filters): string
+    {
+        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
+
+        return '/admin/privacy-requests'.($query === '' ? '' : '?'.$query);
     }
 
     private function confirmPassword(User $user, string $password): void

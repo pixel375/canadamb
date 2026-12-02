@@ -123,17 +123,28 @@ class AccountPrivacyTest extends TestCase
         $this->assertSame(0, $filtered->viewData('counts')->sum());
         $filtered = $this->get($queue.'?reference='.($id + 1))->assertOk();
         $this->assertSame(0, $filtered->viewData('counts')->sum());
-        $this->get($queue.'?reference='.$id)->assertOk()->assertSee('href="/admin/privacy-requests?status=withdrawn&amp;reference='.$id.'"', false);
+        $this->get($queue.'?reference='.$id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('href="/admin/privacy-requests?status=withdrawn&amp;reference='.$id.'"', false)
+            ->assertSee('name="return_filters[reference]" value="'.$id.'"', false)
+            ->assertSee('class="search-disclosure"', false)->assertDontSee('class="search-disclosure" open', false);
         $this->get($queue.'?inspect='.$id)->assertOk()->assertDontSee('Record impact · request');
         $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-impact-inspected']);
         $this->get($queue.'/'.$id.'/inspect')->assertStatus(405);
         $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertSee('OAuth authorization codes')->assertSee('OAuth refresh tokens linked to member access tokens')
             ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertSee('Erasure planning')->assertSee('Execution is not available')->assertDontSee($member->email);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-impact-inspected', 'actor_id' => $admin->id]);
+        $returnFilters = ['status' => 'pending', 'kind' => 'deletion', 'reference' => $id, 'page' => 2, 'redirect' => 'https://example.test'];
+        $this->post($queue.'/'.$id.'/inspect', ['return_filters' => $returnFilters])->assertOk()
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('href="/admin/privacy-requests?status=pending&amp;kind=deletion&amp;reference='.$id.'&amp;page=2"', false)
+            ->assertDontSee('https://example.test');
         $note = 'Check shared records before arranging a response.';
         $version = PrivacyRequests::reviewVersion(DB::table('account_privacy_requests')->where('id', $id)->first());
         $this->post($queue.'/'.$id, ['note' => $note, 'current_password' => 'password'])->assertSessionHasErrors('version');
-        $this->post($queue.'/'.$id, ['note' => $note, 'current_password' => 'password', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($queue.'/'.$id, ['note' => $note, 'current_password' => 'password', 'version' => $version, 'return_filters' => ['status' => 'invalid']])->assertSessionHasErrors('return_filters.status');
+        $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'pending']);
+        $this->post($queue.'/'.$id, ['note' => $note, 'current_password' => 'password', 'version' => $version, 'return_filters' => $returnFilters])
+            ->assertRedirect('/admin/privacy-requests?status=pending&kind=deletion&reference='.$id)->assertSessionHasNoErrors();
         $this->post($queue.'/'.$id, ['note' => 'Stale review must not overwrite progress.', 'current_password' => 'password', 'version' => $version])->assertSessionHasErrors('version');
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'review_note' => $note]);
         $this->actingAs($member)->get($url)->assertSee('In review')->assertDontSee($note);
