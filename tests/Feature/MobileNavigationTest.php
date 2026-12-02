@@ -20,6 +20,8 @@ class MobileNavigationTest extends TestCase
                 ->assertSee('id="site-menu-open"', false)
                 ->assertSee('id="site-drawer"', false)
                 ->assertSee('class="site-drawer-search"', false)
+                ->assertSee('class="search-disclosure home-search-disclosure"', false)
+                ->assertDontSee('class="search-disclosure home-search-disclosure" open', false)
                 ->assertSee('class="button button-primary site-drawer-post"', false)
                 ->assertSee('class="desktop-real-estate"', false)
                 ->assertSee('class="mobile-tab-bar"', false)
@@ -41,7 +43,7 @@ class MobileNavigationTest extends TestCase
             ->assertSee('href="/account/settings"', false);
     }
 
-    public function test_search_filters_are_collapsed_initially_and_reopened_when_query_is_present(): void
+    public function test_search_filters_are_collapsed_initially_and_with_query_present(): void
     {
         foreach (['marketplace', 'businesses', 'jobs', 'news', 'community', 'events'] as $page) {
             $empty = $this->get('https://canadamb.ca/'.$page)->assertOk()->getContent();
@@ -52,7 +54,8 @@ class MobileNavigationTest extends TestCase
             $response = $this->get('https://canadamb.ca/'.$page.'?q=test')->assertOk()->getContent();
             preg_match('/<details class="search-disclosure(?: browse-sidebar)?"([^>]*)>/', $response, $filtered);
             $this->assertArrayHasKey(1, $filtered);
-            $this->assertMatchesRegularExpression('/\bopen\b/', $filtered[1]);
+            $this->assertDoesNotMatchRegularExpression('/\bopen\b/', $filtered[1], $page);
+            $this->assertStringContainsString('value="test"', $response, $page.' must retain the submitted query');
         }
     }
 

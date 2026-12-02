@@ -80,7 +80,8 @@ class DiscussionHubTest extends TestCase
             ->assertSee('aria-label="Discussion categories"', false)
             ->assertSee('href="/community?category=help" aria-current="page"', false)
             ->assertSee('No upcoming events posted yet.')
-            ->assertSee('class="search-disclosure" open', false);
+            ->assertSee('class="search-disclosure"', false)
+            ->assertDontSee('class="search-disclosure" open', false);
 
         $this->get('https://brandonmb.ca/community')
             ->assertOk()

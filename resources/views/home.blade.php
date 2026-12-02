@@ -17,12 +17,9 @@
     <div class="container">
         @php($businessesEnabled = app(\App\Support\BusinessDirectory::class)->enabled($site))
         @if($enabled || $businessesEnabled || ($homeModules['community'] ?? false) || ($homeModules['jobs'] ?? false) || $newsEnabled || $eventsEnabled)
+            <details class="search-disclosure home-search-disclosure">
+                <summary><x-icon name="search" size="18"/> Search {{ $place }} <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <section class="home-unified-search" aria-label="Search your community">
-                <div class="home-search-heading">
-                    
-                    <h2>Search {{ $place }}</h2>
-                    
-                </div>
                 <div class="home-search-tools">
                     <fieldset class="home-search-modes">
                         <legend class="sr-only">Choose what to search</legend>
@@ -83,6 +80,7 @@
                     </div>
                 </div>
             </section>
+            </details>
         @endif
         <div class="home-lead-grid">
         <section class="hero{{ $hero ? ' hero-photo' : '' }}" aria-labelledby="hero-title">

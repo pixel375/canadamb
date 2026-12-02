@@ -66,7 +66,7 @@ class DiscussionThreadExperienceTest extends TestCase
             ->assertSee('id="reply-composer"', false)
             ->assertSee('action="/community/'.$thread->id.'/replies"', false)
             ->assertSee('Follow discussion')
-            ->assertSee('5–3,000 characters');
+            ->assertSee('minlength="5" maxlength="3000"', false);
 
         $this->actingAs($author)->get($url)->assertOk()->assertSee('Edit my discussion')->assertDontSee('Manage linked event');
         $this->actingAs($member)->post($url.'/follow')->assertRedirect('/community/'.$thread->id);
@@ -86,7 +86,7 @@ class DiscussionThreadExperienceTest extends TestCase
         $this->get($url)
             ->assertOk()
             ->assertSee('Discussion closed')
-            ->assertSee('This discussion is closed to new replies.')
+            ->assertSee('This discussion is locked and is no longer accepting replies.')
             ->assertDontSee('id="reply-composer"', false);
     }
 

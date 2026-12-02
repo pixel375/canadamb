@@ -2095,3 +2095,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 
 .compact-search-disclosure > form { margin-top:8px; }
 .compact-search-disclosure > summary { min-height:44px; font-size:.9rem; }
+
+/* One compact homepage search disclosure; keep all mode forms in the same group. */
+.home-search-disclosure > .home-unified-search { grid-template-columns: minmax(0,1fr); margin: 8px 0 0; }

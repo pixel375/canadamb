@@ -85,6 +85,10 @@ const fs = require('node:fs');
                 // The homepage search switches between genuine server-side GET routes.
                 // Each mode has an independent form; switching requires no JavaScript.
                 const homeSearch = page.locator('.home-unified-search');
+                const homeDisclosure = page.locator('details.home-search-disclosure');
+                check(await homeDisclosure.isVisible() && !(await homeDisclosure.evaluate(el => el.open)), 'Homepage search must start collapsed: ' + host + ' ' + width);
+                check(await homeSearch.locator('form.home-search-form:visible').count() === 0, 'Collapsed homepage search exposed a form');
+                await homeDisclosure.locator(':scope > summary').click();
                 check(await homeSearch.isVisible(), 'Homepage local search missing: ' + host + ' ' + width);
                 check(await homeSearch.locator('input[name="home-search-mode"]').count() === 6,
                     'Enabled search modes are missing: ' + host);
@@ -108,6 +112,8 @@ const fs = require('node:fs');
                         has: page.locator('input[value="marketplace"]')
                     }).click();
                 }
+                await homeDisclosure.locator(':scope > summary').click();
+                check(!(await homeDisclosure.evaluate(el => el.open)), 'Homepage search failed to close');
                 check(await page.getByRole('heading', { name: /Around (Manitoba|Brandon)/ }).isVisible(),
                     'Homepage community activity heading missing at ' + host + ' ' + width);
                 check(await page.locator('.home-community-card').count() === 3,
