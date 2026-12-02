@@ -38,6 +38,38 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_review_inventory_distinguishes_administrative_records_and_ambiguous_names_without_writes(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $before = DB::table('locations')->orderBy('id')->get()->toArray();
+        $sourceCount = DB::table('location_sources')->count();
+        try {
+            file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,Review Place,Locality,50.1,-99.1,Manitoba\n"
+                ."TST02,review  place,Rural Municipality,50.2,-99.2,Manitoba\n"
+                ."TST03,Review Place,Indian Reserve,50.3,-99.3,Manitoba\n"
+                ."TST04,Other Place,Northern Community,55.1,-99.1,Manitoba\n"
+                ."TST05,Other Place,Settlement,55.2,-99.2,Manitoba\n"
+                ."TST06,Separate District,Local Urban District,50.4,-99.4,Manitoba\n"
+                ."TST07,Excluded Lake,Lake,50.1,-99.1,Manitoba\n"
+                ."TST08,Outside Place,Town,52.1,-99.1,Saskatchewan\n");
+            $this->artisan('locations:import-cgn', ['file' => $file])
+                ->expectsOutput('6 eligible Manitoba place records.')
+                ->expectsOutput('Review inventory (source records, not approved communities):')
+                ->expectsOutput('settlement candidate: 3')
+                ->expectsOutput('municipal or district record: 2')
+                ->expectsOutput('First Nation administrative or reserve record: 1')
+                ->expectsOutput('Repeated normalized name groups: 2')
+                ->expectsOutput('Records in repeated name groups: 5')
+                ->expectsOutput('Repeated names across review classes: 1')
+                ->assertSuccessful();
+            $this->assertEquals($before, DB::table('locations')->orderBy('id')->get()->toArray());
+            $this->assertDatabaseCount('location_sources', $sourceCount);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_long_imported_slug_fits_existing_public_filter_limits(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');

@@ -23,6 +23,13 @@ class ImportManitobaPlaces extends Command
         'Settlement' => 'settlement',
     ];
 
+    // Review classifications are not publication decisions. A reserve or
+    // administrative record may correspond to an inhabited community, but
+    // that relationship requires evidence rather than name matching.
+    private const ADMINISTRATIVE = ['rural municipality', 'local government district', 'local urban district'];
+
+    private const FIRST_NATION_ADMINISTRATIVE = ['First Nation administrative location', 'First Nation reserve'];
+
     private const SOURCE = 'Natural Resources Canada · Canadian Geographical Names Database (Manitoba)';
 
     private const STARTERS = [
@@ -67,6 +74,7 @@ class ImportManitobaPlaces extends Command
             $this->line($type.': '.$count);
         }
         if (! $this->option('apply')) {
+            $this->reviewInventory($rows);
             try {
                 $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
                 foreach ($rows as $key => $record) {
@@ -91,6 +99,32 @@ class ImportManitobaPlaces extends Command
         $this->info('Imported selected places and preserved existing starter location IDs.');
 
         return self::SUCCESS;
+    }
+
+    private function reviewInventory(array $rows): void
+    {
+        $classes = ['settlement candidate' => 0, 'municipal or district record' => 0, 'First Nation administrative or reserve record' => 0];
+        $names = [];
+        foreach ($rows as $record) {
+            $class = match (true) {
+                in_array($record['type'], self::ADMINISTRATIVE, true) => 'municipal or district record',
+                in_array($record['type'], self::FIRST_NATION_ADMINISTRATIVE, true) => 'First Nation administrative or reserve record',
+                default => 'settlement candidate',
+            };
+            $classes[$class]++;
+            $name = Str::lower(Str::squish($record['name']));
+            $names[$name][] = $class;
+        }
+        $ambiguous = array_filter($names, fn (array $group) => count($group) > 1);
+        $crossClass = array_filter($ambiguous, fn (array $group) => count(array_unique($group)) > 1);
+        $this->line('Review inventory (source records, not approved communities):');
+        foreach ($classes as $class => $count) {
+            $this->line($class.': '.$count);
+        }
+        $this->line('Repeated normalized name groups: '.count($ambiguous));
+        $this->line('Records in repeated name groups: '.array_sum(array_map('count', $ambiguous)));
+        $this->line('Repeated names across review classes: '.count($crossClass));
+        $this->line('Name and boundary review required; no records merged or approved by this inventory.');
     }
 
     private function read($stream): array
