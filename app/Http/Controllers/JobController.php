@@ -160,7 +160,7 @@ class JobController extends Controller
         abort_unless($this->jobs->enabled($site), 404);
         $employer = $this->managedBusiness($request, $business);
         $filters = $this->employerReturnFilters($request, $employer);
-        DB::transaction(function () use ($request, $employer, $job) {
+        $changed = DB::transaction(function () use ($request, $employer, $job) {
             Business::lockForUpdate()->findOrFail($employer->id);
             $this->managedBusiness($request, $employer->id);
             $item = $this->managedJob($request, $employer->id, $job, lock: true);
@@ -183,10 +183,14 @@ class JobController extends Controller
                 }
                 $item->save();
                 Audit::record('jobs.revised', $request->user()->id, context: ['job' => $job]);
+
+                return true;
             }
+
+            return false;
         });
 
-        return redirect($this->employerReturnPath($business, $filters))->with('status', 'Job saved. Changed content requires review.');
+        return redirect($this->employerReturnPath($business, $filters))->with('status', $changed ? 'Job submitted for review.' : 'No changes. Your posting status is unchanged.');
     }
 
     public function withdraw(Request $request, int $business, int $job)

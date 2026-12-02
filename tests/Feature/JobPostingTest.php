@@ -339,6 +339,10 @@ class JobPostingTest extends TestCase
             ->assertSee('name="return_filters[q]" value="0"', false)
             ->assertSee('href="/account/businesses/'.$business->id.'/jobs?q=0&amp;sort=oldest"', false);
         $oldVersion = $job->fresh()->reviewVersion();
+        $this->put("$url/$job->id", $input + ['version' => $oldVersion])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'No changes. Your posting status is unchanged.');
+        $this->assertSame('approved', $job->fresh()->status);
+        $this->assertSame($oldVersion, $job->fresh()->reviewVersion());
         $this->put("$url/$job->id", array_replace($input, ['title' => 'Senior storefront supervisor', 'version' => $oldVersion, 'return_filters' => ['q' => '0', 'sort' => 'oldest']]))
             ->assertRedirect('/account/businesses/'.$business->id.'/jobs?q=0&sort=oldest')->assertSessionHasNoErrors();
         $this->get("https://brandonmb.ca/jobs/$job->id")->assertNotFound();

@@ -38,9 +38,8 @@
             @if($item->public_email)<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="contact"><button class="button button-outline">Request contact verification</button></form>@endif
         </section>@endif
         <section class="panel form-stack" id="change-history"><h2>Change request history</h2>
-            <form method="get" action="/account/businesses/{{ $item->
+            <form method="get" action="/account/businesses/{{ $item->id }}/changes#change-history" class="form-stack">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
-id }}/changes#change-history" class="form-stack">
                 <div class="form-grid"><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending','approved','rejected','withdrawn','stale'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label>
                 <label>Request type<select name="kind"><option value="">All types</option>@foreach(['branch-add','branch-address','branch-close','branch-reopen','branch-relocate','contact'] as $kind)@if($kind !== 'contact' || $isOwner)<option value="{{ $kind }}" @selected(($filters['kind'] ?? '') === $kind)>{{ ucfirst(str_replace('-', ' ', $kind)) }}</option>@endif @endforeach</select></label>
                 <label>Reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label></div>

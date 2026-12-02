@@ -471,7 +471,12 @@ class BusinessDirectoryTest extends TestCase
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('approved') === 1);
         $this->get($manage.'?q=Unmatched')->assertOk()
             ->assertViewHas('counts', fn ($counts) => $counts->isEmpty());
-        $this->put($manage.'/'.$update, $revision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put($manage.'/'.$update, ['type' => $record->type, 'title' => $record->title, 'body' => $record->body, 'version' => $version])
+            ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your update status is unchanged.');
+        $this->assertSame('approved', $record->fresh()->status);
+        $this->assertSame($version, $record->fresh()->reviewVersion());
+        $this->put($manage.'/'.$update, $revision)->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Business update submitted for review.');
         $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Sunday')->assertDontSee('Workshop opens Saturday');
         $this->actingAs($admin)->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Old approval attempt.', 'version' => $version])->assertConflict();
         $this->post("https://canadamb.ca/admin/business-updates/$update", ['version' => $version])->assertConflict();

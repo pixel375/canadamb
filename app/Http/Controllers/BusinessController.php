@@ -295,7 +295,7 @@ class BusinessController extends Controller
 
     public function reviseUpdate(Request $request, int $business, int $update)
     {
-        DB::transaction(function () use ($request, $business, $update) {
+        $changed = DB::transaction(function () use ($request, $business, $update) {
             $record = $this->lockedUpdate($request, $business, $update);
             abort_unless($record->branch->isOpen() && $record->branch->business->status === 'active'
                 && in_array($record->status, ['pending', 'approved', 'rejected'], true), 409);
@@ -308,10 +308,14 @@ class BusinessController extends Controller
             if ($record->isDirty() || $record->status === 'rejected') {
                 $record->forceFill(['status' => 'pending', 'published_at' => null])->save();
                 Audit::record('business.update-revised', $request->user()->id, context: ['business' => $business, 'update' => $update]);
+
+                return true;
             }
+
+            return false;
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', 'Business update saved.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', $changed ? 'Business update submitted for review.' : 'No changes. Your update status is unchanged.');
     }
 
     public function withdrawUpdate(Request $request, int $business, int $update)
