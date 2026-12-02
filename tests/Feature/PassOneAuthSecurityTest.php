@@ -109,6 +109,29 @@ class PassOneAuthSecurityTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.profile-updated', 'actor_id' => $user->id]);
     }
 
+    public function test_invalid_recovery_form_does_not_flash_secrets_into_session(): void
+    {
+        config(['network.prelaunch' => false]);
+        $origin = 'https://canadamb.ca';
+        $this->from($origin.'/reset-password/recovery-fixture')->post($origin.'/reset-password', [
+            'email' => 'member@example.test',
+            'token' => ['recovery-secret-fixture'],
+            'password' => 'Replacement-test-42',
+            'password_confirmation' => 'Replacement-test-42',
+            'preview_password' => 'preview-secret-fixture',
+            'weather_api_key' => 'weather-secret-fixture',
+            'contact_confirmation' => 'trap-fixture',
+        ])->assertRedirect()->assertSessionHasErrors('token')
+            ->assertSessionHas('_old_input.email', 'member@example.test')
+            ->assertSessionMissing('_old_input.token')
+            ->assertSessionMissing('_old_input.password')
+            ->assertSessionMissing('_old_input.password_confirmation')
+            ->assertSessionMissing('_old_input.preview_password')
+            ->assertSessionMissing('_old_input.weather_api_key')
+            ->assertSessionMissing('_old_input.contact_confirmation');
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
     public function test_malformed_credentials_render_validation_and_login_is_throttled(): void
     {
         $url = 'https://canadamb.ca/login';

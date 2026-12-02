@@ -34,7 +34,7 @@ Mapping: A–M; independent first
 - [x] DEV-08 Inbox, messaging, attachments, block/report and mobile composer. **Targeted automated/live acceptance:** c4e2a71f; physical keyboard/device acceptance remains Pass 15.
 - [x] DEV-09 Notification wording, unified feed, navigation, read state and preferences. **Targeted automated/live acceptance:** c4e2a71f; saved-search alerts retired from production at owner direction; external delivery and device acceptance remain separately gated.
 - [x] DEV-10 Business claims, transfers, disputes, branches, media and employer tools. **Targeted automated/live acceptance:** 8585f69a; physical device and external-service acceptance remain separately gated.
-- [ ] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics.
+- [x] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics. **Targeted automated/live acceptance:** 531e7324; independent host-service and physical-device checks remain separate.
 - [ ] DEV-12 Final security, dependencies, accessibility and SEO regressions.
 - [ ] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation.
 
@@ -364,3 +364,8 @@ Exact c44045d6 Chromium 46967018224 and SQLite (339 tests, 9,790 assertions) pas
 ## DEV-12 — correct API scope regression and keyboard navigation (2026-12-02)
 
 Exact 2f46ddee Chromium 46975047138 passed; backend 46975047059 failed one newly added SEO test (340 tests, 9,840 assertions) because the test expected HTTP 200 for the deliberately network-only locations API on BrandonMB. Corrected fixture to assert HTTP 404 there, successful listing JSON on both hosts and successful location JSON on CanadaMB only. No access rules changed. Queue alias fix remains included; full MariaDB stage and dependency audits not yet confirmed for this release. Last independently verified live db7a26ce. Mobile navigation drawer now announces expanded/collapsed state, restores focus to the visible opener (or brand on desktop breakpoint), and includes keyboard-open, Escape, initial-focus and restored-focus browser regressions. Existing skip link/main landmark checked in both-host feature tests. DEV-11 remains open until exact production confirmation; DEV-12 is in progress. No migrations, feature activations, production settings or data changes. New CI/live pending.
+
+
+## DEV-11 closeout / DEV-12 authentication data minimization (2026-12-02)
+
+Exact 531e7324 backend 46977106924 (340 tests / 9,850 assertions on each SQLite and MariaDB), Composer audit no advisories, npm audit zero vulnerabilities, Chromium 46977106952 passed. Hostinger deployment 46978437831 all five jobs passed, including independent production/database audit 143813198555, PWA/access audit 143813198567 and retention 143813354552. DEV-11 targeted closeout complete; earlier MariaDB queue-alias regression and API host-scope test resolved. DEV-12 excludes recovery tokens and preview passwords from flashed old input during validation failure. Added regression covering malformed token, retained ordinary email input, absence of password/credential data in session and no reset token creation. No changes to password policy, authentication boundaries, OAuth continuation, actual mail or registration settings. New exact CI/live pending; DEV-12 remains open. No migrations or activation.
