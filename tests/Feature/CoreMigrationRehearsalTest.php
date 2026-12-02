@@ -11,8 +11,10 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CoreMigrationRehearsalTest extends TestCase
@@ -96,6 +98,91 @@ class CoreMigrationRehearsalTest extends TestCase
         $this->assertSame($history, DB::table('migrations')->count());
         $this->assertDatabaseCount('messages', 1);
         $this->assertDatabaseCount('marketplace_searches', 1);
+    }
+
+    public function test_requested_comment_and_attachment_subset_works_without_other_proposals(): void
+    {
+        $seller = User::factory()->create();
+        $buyer = User::factory()->create();
+        $place = Location::where('slug', 'brandon')->sole()->id;
+        $stamp = now()->subDay()->toDateTimeString();
+        $timestamps = ['created_at' => $stamp, 'updated_at' => $stamp];
+        $listing = DB::table('listings')->insertGetId(['user_id' => $seller->id, 'location_id' => $place,
+            'category' => 'furniture', 'title' => 'Existing listing', 'description' => 'Preserve this listing.',
+            'price_cents' => 12000, 'condition' => 'good', 'status' => 'active'] + $timestamps);
+        $conversation = DB::table('conversations')->insertGetId(['listing_id' => $listing, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id] + $timestamps);
+        $message = DB::table('messages')->insertGetId(['conversation_id' => $conversation, 'sender_id' => $buyer->id, 'body' => 'Existing private chat fixture.'] + $timestamps);
+        DB::table('conversations')->where('id', $conversation)->update(['seller_last_read_id' => $message]);
+        $thread = DB::table('community_threads')->insertGetId(['author_id' => $seller->id, 'location_id' => $place, 'title' => 'Existing discussion', 'body' => 'Original discussion.', 'category' => 'general', 'status' => 'approved'] + $timestamps);
+        $reply = DB::table('community_replies')->insertGetId(['thread_id' => $thread, 'author_id' => $seller->id, 'body' => 'Original comment.', 'status' => 'approved'] + $timestamps);
+        $baseline = [];
+        foreach (['users', 'listings', 'conversations', 'messages', 'community_threads', 'community_replies', 'network_configuration'] as $table) {
+            $baseline[$table] = DB::table($table)->get()->map(fn ($row) => (array) $row)->all();
+        }
+        $selected = [
+            '2026_11_25_000010_create_message_attachments_and_inquiry_settings',
+            '2026_11_26_000016_create_community_reply_links',
+            '2026_11_27_000022_create_message_documents',
+        ];
+        $flags = ['message_attachments', 'reply_links', 'message_documents'];
+        $paths = array_map(fn ($name) => 'database/proposed-migrations/'.$name.'.php', $selected);
+        $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
+        foreach ($baseline as $table => $rows) {
+            $this->assertEquals($rows, DB::table($table)->get()->map(fn ($row) => (array) $row)->all(), $table);
+        }
+        $plan = StagedActivationPlan::inspect();
+        $this->assertSame([], $plan['blockers']);
+        foreach ($plan['migrations'] as $name => $migration) {
+            $this->assertSame(in_array($name, $selected, true), $migration['schema_ready'], $name);
+            foreach ($migration['flags'] as $flag) {
+                $this->assertFalse($flag['configured']);
+            }
+        }
+        $history = DB::table('migrations')->count();
+        $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
+        $this->assertSame($history, DB::table('migrations')->count());
+        $chat = '/account/messages/'.$conversation;
+        $discussion = '/community/'.$thread;
+        $this->actingAs($buyer)->get('https://canadamb.ca'.$chat)->assertOk()
+            ->assertDontSee('name="photo"', false)->assertDontSee('name="document"', false);
+        $this->get('https://canadamb.ca'.$discussion)->assertOk()->assertDontSee('data-reply-to=', false);
+        foreach ($flags as $flag) {
+            config(['network.'.$flag => true]);
+        }
+        $this->artisan('network:staged-plan')->assertSuccessful();
+        foreach ($flags as $flag) {
+            $this->assertTrue(StagedFeatures::inspect()[$flag]['ready']);
+        }
+        $this->assertFalse(config('network.extended_messaging'));
+        $this->assertFalse(config('network.business_inquiry_controls'));
+        $this->assertFalse(Schema::hasTable('content_reports'));
+        $this->assertFalse(Schema::hasTable('advertising_campaigns'));
+        Storage::fake('message-private');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.$chat)->assertOk()->assertSee('Existing private chat fixture.')
+                ->assertSee('name="photo"', false)->assertSee('name="document"', false);
+            $this->get($host.$discussion)->assertOk()->assertSee('data-reply-to="'.$reply.'"', false);
+        }
+        $this->post('https://brandonmb.ca'.$discussion.'/replies', ['body' => 'A reply to the existing comment.', 'parent_reply_id' => $reply])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('community_reply_links', ['parent_reply_id' => $reply]);
+        $this->post('https://brandonmb.ca'.$chat, ['body' => 'Photo fixture', 'photo' => UploadedFile::fake()->image('photo.png')])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('https://canadamb.ca'.$chat, ['body' => 'Document fixture', 'document' => UploadedFile::fake()->createWithContent('notes.txt', 'Plain text attachment fixture.')])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $photo = DB::table('message_attachments')->sole();
+        $document = DB::table('message_documents')->sole();
+        $this->actingAs($seller)->get('https://brandonmb.ca'.$chat.'/attachments/'.$photo->message_id)->assertOk();
+        $this->get('https://canadamb.ca'.$chat.'/documents/'.$document->message_id)->assertOk()->assertSee('Plain text attachment fixture.');
+        $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$chat.'/attachments/'.$photo->message_id)->assertNotFound();
+        $this->get('https://brandonmb.ca'.$chat.'/documents/'.$document->message_id)->assertNotFound();
+        foreach ($flags as $flag) {
+            config(['network.'.$flag => false]);
+        }
+        $this->actingAs($buyer)->get('https://canadamb.ca'.$chat)->assertOk()->assertDontSee('name="photo"', false)->assertDontSee('name="document"', false);
+        $this->assertDatabaseCount('message_attachments', 1);
+        $this->assertDatabaseCount('message_documents', 1);
+        $this->assertDatabaseCount('community_reply_links', 1);
     }
 
     public function test_recorded_schema_with_missing_foreign_key_is_drift_even_with_flags_off(): void
