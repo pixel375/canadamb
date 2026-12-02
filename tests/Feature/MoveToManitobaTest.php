@@ -172,7 +172,9 @@ class MoveToManitobaTest extends TestCase
             ->assertSee('Manila, Philippines')->assertSee('Seoul');
         $this->get('https://canadamb.ca/move-to-manitoba?q=Republic%20of%20Korea')->assertOk()
             ->assertSee('href="/move-to-manitoba/countries/south-korea"', false);
+        $this->travelTo('2026-12-01 18:00:00 UTC');
         $this->get($base.'nigeria')->assertOk()->assertSee('Temporary residents: Nairobi, Kenya; permanent residents: Accra, Ghana');
+        $this->travelTo('2026-11-28 18:00:00 UTC');
         $this->get('https://canadamb.ca/move-to-manitoba?q=UK')->assertOk()->assertSee('href="/move-to-manitoba/countries/united-kingdom"', false);
         $this->get($base.'russia')->assertOk()->assertSee('Service restriction:')->assertSee('do not accept passports or documents');
         $this->travelTo('2026-12-05 18:00:00 UTC');
@@ -180,6 +182,45 @@ class MoveToManitobaTest extends TestCase
             ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory')
             ->assertDontSee('Düsseldorf')->assertSee('Stored centre information is unavailable or due for review');
         $this->get($base.'russia')->assertOk()->assertDontSee('Service restriction:')->assertSee('Find current visa application centres and service notices');
+    }
+
+    public function test_independently_refreshed_office_snapshots_and_procedure_notes_expire_on_both_hosts(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $countries = ['bangladesh', 'india', 'japan', 'nigeria', 'pakistan', 'philippines', 'ukraine', 'united-states'];
+        $this->travelTo('2026-12-01 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            foreach ($countries as $slug) {
+                $record = config('newcomers.countries.'.$slug);
+                $this->assertSame('2026-12-01', $record['contact_checked_on']);
+                $this->assertSame('2026-12-08', $record['contact_review_due']);
+                $this->get($base.'/countries/'.$slug)->assertOk()
+                    ->assertSee($record['office'])->assertSee('City listings checked 2026-12-01')
+                    ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            }
+            $this->get($base.'/countries/japan')->assertOk()->assertSee('Tokyo')->assertSee('Osaka');
+            $this->get($base.'/countries/united-states')->assertOk()
+                ->assertSee('Biometrics collection in the United States')
+                ->assertSee('https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics/where-to-give.html', false);
+            $this->get($base.'/contacts')->assertOk()->assertSee('Submitting your passport to a visa application centre');
+            $this->get($base.'/pathways/study-permits')->assertOk()->assertSee('Local visa office document instructions');
+        }
+        $this->travelTo('2026-12-08 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/move-to-manitoba';
+            foreach ($countries as $slug) {
+                $this->get($base.'/countries/'.$slug)->assertOk()
+                    ->assertSee('The stored office listing is due for review')
+                    ->assertSee('Find current visa application centres and service notices')
+                    ->assertDontSee('City listings checked 2026-12-01');
+            }
+            $this->get($base.'/countries/japan')->assertOk()->assertDontSee('Osaka');
+            $this->get($base.'/countries/united-states')->assertOk()->assertDontSee('Biometrics collection in the United States');
+            $this->get($base.'/contacts')->assertOk()->assertDontSee('Submitting your passport to a visa application centre');
+            $this->get($base.'/pathways/study-permits')->assertOk()->assertDontSee('Local visa office document instructions');
+        }
     }
 
     public function test_contact_snapshots_require_valid_recent_review_dates_for_each_country(): void
