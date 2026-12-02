@@ -1,0 +1,50 @@
+name: Recover verified December 2 interface cleanup
+
+# One-time recovery for the already green cleanup release. It is intentionally
+# limited to a push introducing this file, not routine application pushes.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hostinger-recover-cleanup.yml']
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+concurrency:
+  group: canadamb-automatic-deploy-dispatch
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.repository == 'pixel375/canadamb' && github.event.before == 'd3ad72e91daa6a667a7725f5fb7ede5362b68f74'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_SHA: d3ad72e91daa6a667a7725f5fb7ede5362b68f74
+      VERIFY_RUN: '46930818366'
+      BROWSER_RUN: '46930818369'
+    steps:
+      - name: Verify exact green candidate and dispatch normal guarded deployment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          latest=$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$latest" == "$GITHUB_SHA" ]] || { echo 'Main advanced; refusing stale recovery.'; exit 1; }
+          for pair in "$VERIFY_RUN:Verify CanadaMB" "$BROWSER_RUN:Prelaunch desktop navigation hotfix browser QA"; do
+            id=${pair%%:*}
+            name=${pair#*:}
+            gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$TARGET_SHA" --arg name "$name" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .name == $name and .head_branch == "main" and
+              .head_repository.full_name == $repo and .event == "push" and
+              .status == "completed" and .conclusion == "success"
+            ' >/dev/null
+          done
+          gh api "/repos/$GITHUB_REPOSITORY/compare/$TARGET_SHA...$GITHUB_SHA" | jq -e --arg path '.github/workflows/hostinger-recover-cleanup.yml' '
+            .status == "ahead" and .ahead_by == 1 and (.files | length == 1 and .[0].filename == $path and .[0].status == "added")
+          ' >/dev/null
+          gh workflow run hostinger-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f commit_sha="$TARGET_SHA" -f allow_reviewed_database_changes=false -f reviewed_feature_manifest=''
+          echo "Recovery dispatched normal guarded deployment for $TARGET_SHA."
