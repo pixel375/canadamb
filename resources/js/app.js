@@ -35,12 +35,24 @@ function theme(value) {
     updateSystemBarTheme(value);
 }
 
-try {
-    const preference = localStorage.getItem('canadamb-theme') ?? 'system';
-    theme(modes.includes(preference) ? preference : 'system');
-} catch {
-    theme('system');
-}
+const applyStoredTheme = () => {
+    try {
+        const preference = localStorage.getItem('canadamb-theme') ?? 'system';
+        theme(modes.includes(preference) ? preference : 'system');
+    } catch {
+        theme('system');
+    }
+};
+applyStoredTheme();
+// Storage is origin-local: open tabs on the same portal stay synchronized,
+// without sharing preferences or account information between domains.
+window.addEventListener('storage', event => {
+    if (event.key !== 'canadamb-theme' && event.key !== null) return;
+    applyStoredTheme();
+});
+window.addEventListener('pageshow', event => {
+    if (event.persisted) applyStoredTheme();
+});
 
 // Keep installed PWA chrome aligned when the device's dark mode changes.
 // An explicit Light/Dark selection always takes precedence over the OS.
@@ -78,14 +90,15 @@ Alpine.data('themeEditor', (palettes, current, selected) => ({
             .map(([key, value]) => ['--sample-' + key.replace('_', '-'), value]));
     },
     contrast(mode) {
-        const { text, page, button, button_text: buttonText } = this.current[mode];
+        const { text, page, card, muted, link, button, button_text: buttonText } = this.current[mode];
         const luminance = hex => {
             if (!/^#[\da-f]{6}$/i.test(hex)) return NaN;
             const values = hex.slice(1).match(/.{2}/g).map(value => parseInt(value, 16) / 255)
                 .map(value => value <= 0.04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
             return values[0] * .2126 + values[1] * .7152 + values[2] * .0722;
         };
-        return [[text, page], [buttonText, button]].some(pair => {
+        // Match the saved-palette warning checks in ThemeController.
+        return [[text, page], [text, card], [muted, card], [link, page], [buttonText, button]].some(pair => {
             const values = pair.map(luminance);
             return (Math.max(...values) + .05) / (Math.min(...values) + .05) < 4.5;
         });

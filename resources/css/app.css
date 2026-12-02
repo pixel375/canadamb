@@ -2057,3 +2057,12 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
         font-size: max(16px, 1em);
     }
 }
+
+/* Preserve a distinct keyboard focus ring on invalid inputs in either theme. */
+[aria-invalid="true"]:focus-visible { outline: 3px solid var(--validation-danger); outline-offset: 3px; }
+@media (forced-colors: active) {
+    .required-marker, .native-field-error::before { color: CanvasText; }
+    [aria-invalid="true"] { border-color: CanvasText !important; outline: 1px dashed CanvasText; }
+    [aria-invalid="true"]:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+    .invalid-field-label { text-decoration-color: CanvasText; }
+}

@@ -29,6 +29,52 @@ const fs = require('node:fs');
             }
             console.log('PASS: per-domain standalone manifest and active network-only service worker: ' + host);
 
+            // Exercise real light/dark/system choices and PWA chrome on both
+            // origins. The second page shares only this browser context.
+            const otherTab = await page.context().newPage();
+            try {
+                await otherTab.goto(host);
+                await page.setViewportSize({ width: 320, height: 844 });
+                await page.goto(host);
+                for (const scheme of ['dark', 'light']) {
+                    await page.evaluate(value => {
+                        const choice = document.getElementById('theme-choice-mobile');
+                        choice.value = value;
+                        choice.dispatchEvent(new Event('change', { bubbles: true }));
+                    }, scheme);
+                    await otherTab.waitForFunction(value => document.documentElement.dataset.theme === value, scheme);
+                    check(await otherTab.locator('#theme-choice').inputValue() === scheme, 'Second-tab appearance selector did not update');
+                    for (const width of [320, 1440]) {
+                        await page.setViewportSize({ width, height: 844 });
+                        for (const route of ['/', '/marketplace?view=all', '/community', '/jobs', '/businesses', '/events', '/news']) {
+                            await page.goto(host + route);
+                            check(await page.evaluate(value => document.documentElement.dataset.theme === value && getComputedStyle(document.documentElement).colorScheme === value, scheme), 'Appearance not retained: ' + host + route);
+                            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Theme layout overflow: ' + host + route + ' ' + width + ' ' + scheme);
+                            const meta = page.locator('meta[name="theme-color"]');
+                            check((await meta.getAttribute('content')).toLowerCase() === (await meta.getAttribute('data-' + scheme + '-color')).toLowerCase(), 'PWA theme colour mismatch');
+                        }
+                    }
+                }
+                await page.evaluate(() => {
+                    const choice = document.getElementById('theme-choice');
+                    choice.value = 'system';
+                    choice.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                await otherTab.waitForFunction(() => !document.documentElement.dataset.theme);
+                for (const colorScheme of ['dark', 'light']) {
+                    await page.emulateMedia({ colorScheme });
+                    await page.waitForFunction(value => getComputedStyle(document.documentElement).colorScheme === value, colorScheme);
+                    await page.waitForFunction(value => {
+                        const meta = document.querySelector('meta[name="theme-color"]');
+                        return meta.content.toLowerCase() === meta.getAttribute('data-' + value + '-color').toLowerCase();
+                    }, colorScheme);
+                }
+                await page.emulateMedia({ colorScheme: null });
+            } finally {
+                await otherTab.close();
+            }
+            console.log('PASS: both appearance modes, same-origin tab synchronization, system colour scheme and responsive public modules: ' + host);
+
             for (const width of [320, 390, 768, 1024, 1280, 1440]) {
                 await page.setViewportSize({ width, height: 900 });
                 await page.goto(host);
