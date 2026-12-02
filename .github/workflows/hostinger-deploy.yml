@@ -253,18 +253,30 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          # OpenSSH joins command arguments into a remote shell command; an empty
+          # argument disappears. Use a nonempty, shell-safe sentinel for normal updates.
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ && ( "$ALLOW_DATABASE_CHANGES" == true || "$ALLOW_DATABASE_CHANGES" == false ) ]] || exit 1
+          manifest_arg=none
+          if [[ -n "$REVIEWED_FEATURE_MANIFEST" ]]; then
+            [[ "$ALLOW_DATABASE_CHANGES" == true && "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
+            manifest_arg="$REVIEWED_FEATURE_MANIFEST"
+          fi
           ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
-              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$REVIEWED_FEATURE_MANIFEST" <<'REMOTE'
+              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE'
           set -Eeuo pipefail
           umask 077
+          [[ $# -eq 3 ]] || { echo "Invalid deployment argument count." >&2; exit 1; }
           sha=$1
           allow=$2
           manifest=$3
           [[ "$sha" =~ ^[0-9a-f]{40}$ && ( "$allow" == true || "$allow" == false ) ]] || exit 1
-          if [[ -n "$manifest" ]]; then
-            [[ "$allow" == true && "$manifest" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          unset CANADAMB_APPROVED_FEATURE_MANIFEST
+          if [[ "$manifest" == none ]]; then
+            manifest=
+          else
+            [[ "$allow" == true && "$manifest" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
             export CANADAMB_APPROVED_FEATURE_MANIFEST="$manifest"
           fi
           site="$HOME/domains/canadamb.ca"
