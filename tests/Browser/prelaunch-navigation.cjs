@@ -287,7 +287,16 @@ const fs = require('node:fs');
                         check(!!described && await fixture.locator('[id="' + described + '"]').count() === 1, 'Native error description missing');
                         await field.fill('Valid');
                         check(await field.getAttribute('aria-invalid') === null, 'Corrected field retained invalid state');
+                        await field.fill('');
+                        await field.evaluate(input => input.reportValidity());
+                        await field.evaluate(input => { input.closest('details').querySelector('input').disabled = true; });
+                        await fixture.locator('.native-field-error').waitFor({ state: 'detached' });
+                        check(await field.getAttribute('aria-invalid') === null, 'Disabled field retained native invalid state');
+                        check(await field.getAttribute('aria-describedby') === null, 'Disabled field retained obsolete error description');
+                        await field.evaluate(input => { input.disabled = false; input.reportValidity(); });
+                        await fixture.locator('.native-field-error').waitFor({ state: 'attached' });
                         await field.evaluate(input => input.remove());
+                        await fixture.locator('.native-field-error').waitFor({ state: 'detached' });
                         await fixture.locator('label .required-marker').waitFor({ state: 'detached' });
                         await fixture.evaluate(form => form.remove());
                     }

@@ -26,7 +26,7 @@ Mapping: A–M; independent first
 
 - [x] DEV-01 Verify latest deployment and independent production audits. **Baseline receipt:** Pass 01 above; refresh after subsequent commits.
 - [ ] DEV-02 Final cross-domain audit of mirrored records, actions, notifications and navigation.
-- [ ] DEV-03 Verify persistent community selection, explicit overrides and fixed local scope.
+- [x] DEV-03 Verify persistent community selection, explicit overrides and fixed local scope. **Pass 02:** exact d591a2b6 CI and live receipt below.
 - [ ] DEV-04 Review required fields, accessible validation and unnecessary form copy.
 - [ ] DEV-05 Desktop/mobile and light/dark visual consistency.
 - [ ] DEV-06 Marketplace filters, attributes, gallery, seller dashboard, renewals and sold handling.
@@ -203,8 +203,8 @@ Current draft claims expire after seven days; this is an editorial guard, not a 
 | Pass | Target | Status |
 |---|---|---|
 | 01 | Latest deployment verification and master TODO reconciliation | Baseline verified; register recorded; new commit receipt pending |
-| 02 | Cross-domain navigation and geographic scope | Targeted implementation started; exact verification pending |
-| 03 | Core UX, forms and mobile responsiveness | Open |
+| 02 | Cross-domain navigation and geographic scope | Completed targeted pass; exact live verified d591a2b6 |
+| 03 | Core UX, forms and mobile responsiveness | Started; native validation lifecycle regression pending CI |
 | 04 | Marketplace, discussions, events and messaging acceptance | Open |
 | 05 | Administration, moderation, security and privacy | Open |
 | 06 | Authoritative Manitoba locations and business data | Open |
@@ -235,3 +235,7 @@ At initial inspection b340f810 backend 46821727032 and Chromium 46821727007 runn
 ## Pass 02 — business and report entry/return paths (2026-12-02)
 
 b340f810 backend 46821727032 job 143256848945 formatting 340 files and 326 tests / 9,230 assertions each SQLite/MariaDB passed; browser 46821727007 passed. 7de43f8a browser 46821962491 passed; backend 46821962499 still running at inspection. Last independent live receipt remains 4cf2ccf6. Preserve temporary browse on business claims/profile intake, business management index and primary profile edit/return, public business link, disputes, report intake/history, profile shortcuts to supported activity screens and notification links to saved alerts. Regression covers report same-host return, local denial, and unchanged preference; added local dispute override assertion. No authorization or publication rules changed. Deep owner management subworkflows (teams/media/changes/employer and settings) remain their own private operations; not claiming all private management routes preserve scope. Exact new CI/live pending; finish consolidated verification before marking DEV-02/03 or advancing to Pass 03. No production settings or migrations changed.
+
+## Pass 02 closeout / Pass 03 opening (2026-12-02)
+
+Exact d591a2b66cf0729f824dc7222025fd7192cbae4b: backend 46822494617 job 143259417136 formatting 340 files, 327 tests / 9,257 assertions on each SQLite and MariaDB; browser 46822494687 passed. Deploy 46823263824 all five jobs green, independent job 143262309813 verified live exact SHA 06:16:40 UTC; PWA 143262309775 and retention 143262405714 passed. Both external HTTP 403 gates intact; 29 core + 2 commercial proposals unapplied, manifest unchanged, no blockers, queue empty; 2 releases and 2 verified backup sets, 22,294 release entries after reclaiming 11,147, no unverified entries. Marketplace media 2 rows/4 files, no missing/invalid. Public registration/indexing off, staged flags off, support unconfigured. Scheduler log age 35 seconds is not execution proof; account quota and actual production restore remain unverified. Pass 02 targeted work complete; DEV-03 checked; DEV-02 stays open for full per-module/owner-action acceptance in Passes 04/05/13/15. Prior candidates superseded by newer main before dispatch; no failure hidden. Pass 03 first defect: stale native error descriptions and label styling when a conditional field becomes disabled or is removed; clear obsolete native feedback without erasing an independent server rejection, preserve radio-group rejection until group selection changes. Added isolated browser regression for disabling/re-enabling/removing invalid controls. New CI/live pending. No schema, production setting or public-access changes.

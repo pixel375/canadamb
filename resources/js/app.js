@@ -1014,6 +1014,9 @@ const syncRequiredMarkers = () => {
 // Retain server validation feedback until the rejected value actually changes.
 const serverRejectedValues = new WeakMap();
 const fieldValue = control => {
+    if (control.type === 'radio' && control.name && control.form) {
+        return JSON.stringify([...control.form.elements].filter(field => field.type === 'radio' && field.name === control.name && !field.matches(':disabled')).map(field => [field.value, field.checked]));
+    }
     if (control.type === 'checkbox' || control.type === 'radio') return control.checked;
     if (control.type === 'file') return JSON.stringify([...control.files].map(file => [file.name, file.size, file.lastModified]));
     if (control.multiple && control.tagName === 'SELECT') return JSON.stringify([...control.selectedOptions].map(option => option.value));
@@ -1051,7 +1054,7 @@ const formStateObserver = new MutationObserver(records => {
 });
 formStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['required', 'disabled', 'readonly', 'form', 'for', 'id', 'name', 'type'] });
 // Native errors also have persistent visible text, not just a coloured border.
-const nativeErrors = new WeakMap();
+const nativeErrors = new Map();
 let nativeErrorSequence = 0;
 const showNativeError = control => {
     let message = nativeErrors.get(control);
@@ -1124,9 +1127,9 @@ for (const error of document.querySelectorAll('[data-validation-field]')) {
         }
     }
 }
-const clearFieldError = control => {
-    if (!control.validity.valid || control.getAttribute('aria-invalid') !== 'true') return;
-    if (serverRejectedValues.has(control) && serverRejectedValues.get(control) === fieldValue(control)) return;
+const clearFieldError = (control, force = false) => {
+    if (!force && (!control.validity.valid || control.getAttribute('aria-invalid') !== 'true')) return;
+    if (!force && serverRejectedValues.has(control) && serverRejectedValues.get(control) === fieldValue(control)) return;
     serverRejectedValues.delete(control);
     control.removeAttribute('aria-invalid');
     const invalid = fieldsOnPage().filter(field => field.getAttribute('aria-invalid') === 'true');
@@ -1153,6 +1156,34 @@ const clearCorrectedField = event => {
 };
 document.addEventListener('input', clearCorrectedField);
 document.addEventListener('change', clearCorrectedField);
+// Conditional fields can become disabled or be removed without an input event.
+// Remove obsolete native feedback, even when its label survives the control.
+const clearInactiveNativeErrors = () => {
+    for (const [control, message] of nativeErrors) {
+        if (control.isConnected && control.form && control.willValidate) continue;
+        const labels = [...(control.labels || [])];
+        const parentLabel = message.closest('label');
+        if (parentLabel) labels.push(parentLabel);
+        // Do not erase an independent server rejection merely because a
+        // conditional field has temporarily become disabled.
+        if (control.isConnected && serverRejectedValues.has(control)) {
+            message.remove();
+            nativeErrors.delete(control);
+            const ids = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== message.id);
+            if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
+            else control.removeAttribute('aria-describedby');
+        } else {
+            clearFieldError(control, true);
+        }
+        for (const label of labels) {
+            if (!fieldsOnPage().some(field => field.getAttribute('aria-invalid') === 'true' && [...(field.labels || [])].includes(label))) label.classList.remove('invalid-field-label');
+        }
+    }
+};
+const nativeStateObserver = new MutationObserver(records => {
+    if (nativeErrors.size && records.some(record => record.type === 'attributes' || record.removedNodes.length)) clearInactiveNativeErrors();
+});
+nativeStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'readonly', 'form', 'type'] });
 
 
 // Explicit opt-in only. Never request permission on page load or login.
