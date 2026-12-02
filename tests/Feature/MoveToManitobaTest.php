@@ -167,17 +167,16 @@ class MoveToManitobaTest extends TestCase
             $this->get($base.$slug)->assertOk()->assertSee($record['police'], false)
                 ->assertSee($record['office'])->assertSee($record['vac_cities'][0]);
         }
-        $this->travelTo('2026-11-28 18:00:00 UTC');
+        $this->travelTo('2026-12-01 18:00:00 UTC');
         $this->get($base.'south-korea')->assertOk()->assertSee('police-certificates/how/korea-south.html', false)
             ->assertSee('Manila, Philippines')->assertSee('Seoul');
         $this->get('https://canadamb.ca/move-to-manitoba?q=Republic%20of%20Korea')->assertOk()
             ->assertSee('href="/move-to-manitoba/countries/south-korea"', false);
         $this->travelTo('2026-12-01 18:00:00 UTC');
         $this->get($base.'nigeria')->assertOk()->assertSee('Temporary residents: Nairobi, Kenya; permanent residents: Accra, Ghana');
-        $this->travelTo('2026-11-28 18:00:00 UTC');
         $this->get('https://canadamb.ca/move-to-manitoba?q=UK')->assertOk()->assertSee('href="/move-to-manitoba/countries/united-kingdom"', false);
         $this->get($base.'russia')->assertOk()->assertSee('Service restriction:')->assertSee('do not accept passports or documents');
-        $this->travelTo('2026-12-05 18:00:00 UTC');
+        $this->travelTo('2026-12-08 18:00:00 UTC');
         $this->get($base.'germany')->assertOk()->assertDontSee('Vienna, Austria')
             ->assertSee('The stored office listing is due for review')->assertSee('Check the current IRCC visa-office directory')
             ->assertDontSee('Düsseldorf')->assertSee('Stored centre information is unavailable or due for review');
@@ -188,7 +187,8 @@ class MoveToManitobaTest extends TestCase
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
-        $countries = ['bangladesh', 'india', 'japan', 'nigeria', 'pakistan', 'philippines', 'ukraine', 'united-states'];
+        $countries = array_keys(config('newcomers.countries'));
+        $this->assertCount(19, $countries);
         $this->travelTo('2026-12-01 18:00:00 UTC');
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $base = $host.'/move-to-manitoba';
@@ -201,6 +201,10 @@ class MoveToManitobaTest extends TestCase
                     ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
             $this->get($base.'/countries/japan')->assertOk()->assertSee('Tokyo')->assertSee('Osaka');
+            $this->get($base.'/countries/germany')->assertOk()->assertSee('Certificate language and overseas applications');
+            $this->get($base.'/countries/france')->assertOk()->assertSee('French overseas territories and IEC');
+            $this->get($base.'/countries/united-kingdom')->assertOk()->assertSee('Additional evidence for an ACRO certificate');
+            $this->get($base.'/countries/russia')->assertOk()->assertSee('Service restriction:');
             $this->get($base.'/countries/united-states')->assertOk()
                 ->assertSee('Biometrics collection in the United States')
                 ->assertSee('https://www.canada.ca/en/immigration-refugees-citizenship/services/biometrics/where-to-give.html', false);
@@ -217,6 +221,10 @@ class MoveToManitobaTest extends TestCase
                     ->assertDontSee('City listings checked 2026-12-01');
             }
             $this->get($base.'/countries/japan')->assertOk()->assertDontSee('Osaka');
+            $this->get($base.'/countries/germany')->assertOk()->assertDontSee('Certificate language and overseas applications');
+            $this->get($base.'/countries/france')->assertOk()->assertDontSee('French overseas territories and IEC');
+            $this->get($base.'/countries/united-kingdom')->assertOk()->assertDontSee('Additional evidence for an ACRO certificate');
+            $this->get($base.'/countries/russia')->assertOk()->assertDontSee('Service restriction:');
             $this->get($base.'/countries/united-states')->assertOk()->assertDontSee('Biometrics collection in the United States');
             $this->get($base.'/contacts')->assertOk()->assertDontSee('Submitting your passport to a visa application centre');
             $this->get($base.'/pathways/study-permits')->assertOk()->assertDontSee('Local visa office document instructions');
@@ -242,6 +250,7 @@ class MoveToManitobaTest extends TestCase
         }
         config(['newcomers.countries.germany.contact_checked_on' => '2026-12-06', 'newcomers.countries.germany.contact_review_due' => '2026-12-13']);
         $this->get($base.'germany')->assertOk()->assertSee('Vienna, Austria')->assertSee('City listings checked 2026-12-06');
+        config(['newcomers.countries.russia.contact_checked_on' => '2026-11-28', 'newcomers.countries.russia.contact_review_due' => '2026-12-05']);
         $this->get($base.'russia')->assertOk()->assertDontSee('Warsaw, Poland')->assertDontSee('Service restriction:');
     }
 
@@ -451,7 +460,7 @@ class MoveToManitobaTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get($base)->assertForbidden();
         $admin = User::factory()->create(['role' => 'network_admin']);
         $this->actingAs($admin);
-        $this->travelTo('2026-11-28 18:00:00 UTC');
+        $this->travelTo('2026-12-01 18:00:00 UTC');
         $this->get($base)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('Newcomer source review')->assertSee('Read-only repository inventory')
             ->assertSee('Brazil')->assertSee('Current snapshot');
@@ -459,7 +468,8 @@ class MoveToManitobaTest extends TestCase
         $this->getJson($base.'?status=unknown')->assertUnprocessable();
         $this->travelTo('2026-12-06 18:00:00 UTC');
         config(['newcomers.countries.germany.contact_checked_on' => '2026-12-06', 'newcomers.countries.germany.contact_review_due' => '2026-12-13']);
-        config(['newcomers.countries.russia.contact_checked_on' => 'invalid']);
+        config(['newcomers.countries.russia.contact_checked_on' => 'invalid',
+            'newcomers.countries.brazil.contact_checked_on' => '2026-11-28', 'newcomers.countries.brazil.contact_review_due' => '2026-12-05']);
         $this->get($base.'?status=expired')->assertOk()->assertSee('data-review-country="brazil"', false)
             ->assertDontSee('data-review-country="germany"', false)->assertDontSee('data-review-country="russia"', false);
         $this->get($base.'?status=invalid')->assertOk()->assertSee('data-review-country="russia"', false);
