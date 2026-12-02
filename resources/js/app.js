@@ -923,12 +923,22 @@ for (const field of document.querySelectorAll('[data-character-count]')) {
 for (const toggle of document.querySelectorAll('[data-password-toggle]')) {
     const field = document.getElementById(toggle.getAttribute('aria-controls'));
     if (!field) continue;
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => {
-        const visible = field.type === 'password';
+    const setVisible = visible => {
         field.type = visible ? 'text' : 'password';
         toggle.textContent = visible ? 'Hide' : 'Show';
-        toggle.setAttribute('aria-pressed', String(visible));
+        toggle.setAttribute('aria-label', toggle.textContent + ' ' + (toggle.dataset.passwordLabel || 'password'));
+    };
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => setVisible(field.type === 'password'));
+    // Do not leave an exposed credential in a background tab or restored page.
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && field.type !== 'password') setVisible(false);
+    });
+    window.addEventListener('pagehide', () => {
+        if (field.type !== 'password') setVisible(false);
+    });
+    field.form?.addEventListener('submit', () => {
+        if (field.type !== 'password') setVisible(false);
     });
 }
 

@@ -4,7 +4,7 @@
     <label for="{{ $fieldId }}">{{ $label }}</label>
     <div class="password-input-wrap">
         <input id="{{ $fieldId }}" name="{{ $name }}" type="password" required autocomplete="{{ $autocomplete }}" @if($describedBy) aria-describedby="{{ $describedBy }}" @endif @if($minimum) minlength="{{ $minimum }}" @endif>
-        <button type="button" class="button button-outline password-visibility" data-password-toggle aria-controls="{{ $fieldId }}" aria-pressed="false" hidden>Show</button>
+        <button type="button" class="button button-outline password-visibility" data-password-toggle data-password-label="{{ \Illuminate\Support\Str::lower($label) }}" aria-controls="{{ $fieldId }}" aria-label="Show {{ \Illuminate\Support\Str::lower($label) }}" hidden>Show</button>
     </div>
     @error($name)<small class="field-note" role="alert">{{ $message }}</small>@enderror
 </div>

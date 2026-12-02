@@ -99,7 +99,9 @@ class PassOneAuthSecurityTest extends TestCase
         $user = User::factory()->create(['name' => 'Original Name']);
         $path = 'https://canadamb.ca/account/settings';
         $version = $user->profileVersion();
-        $this->actingAs($user)->get($path)->assertOk()->assertSee($version)->assertSee('At least 8 characters');
+        $this->actingAs($user)->get($path)->assertOk()->assertSee($version)->assertSee('At least 8 characters')
+            ->assertSee('aria-label="Show current password"', false)
+            ->assertSee('aria-controls="password-field-current_password"', false);
         $this->post($path, ['name' => 'Missing version'])->assertSessionHasErrors('version');
         $this->post($path, ['name' => 'Original Name', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('audit_logs', ['action' => 'user.profile-updated']);
