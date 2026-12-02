@@ -459,6 +459,37 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/marketplace')->assertRedirect('/marketplace?location=winnipeg');
     }
 
+    public function test_active_listing_with_missing_deadline_can_be_reviewed_without_becoming_public(): void
+    {
+        $this->freezeSecond();
+        $seller = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $place = Location::where('slug', 'brandon')->sole();
+        $item = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id,
+            'title' => 'Missing deadline fixture', 'description' => 'A legacy listing without an expiry date.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
+        $item->forceFill(['published_at' => now()->subDays(30), 'expires_at' => null])->save();
+        $base = self::CITY.'/account/listings';
+        $this->actingAs($seller)->get(self::CITY.'/marketplace/'.$item->id)->assertNotFound();
+        $this->get($base.'?status=active')->assertOk()->assertDontSee('Missing deadline fixture');
+        $this->get($base.'?status=expired&expiry=ended')->assertOk()
+            ->assertSee('Missing deadline fixture')->assertSee('Publication deadline missing')
+            ->assertSee('data-status="expired"', false);
+        $this->get($base.'/'.$item->id.'/history')->assertOk()->assertSee('The publication deadline is missing.');
+        $this->assertSame('active', $item->fresh()->status);
+        $this->post($base.'/'.$item->id.'/status', ['status' => 'sold', 'version' => $item->fresh()->reviewVersion()])->assertConflict();
+        $this->artisan('marketplace:expire')->assertSuccessful();
+        $this->artisan('marketplace:expire')->assertSuccessful();
+        $this->assertSame('expired', $item->fresh()->status);
+        $this->assertDatabaseHas('listing_status_history', ['listing_id' => $item->id, 'status' => 'expired', 'reason' => 'Missing publication deadline; listing was not public.']);
+        $this->assertDatabaseCount('listing_status_history', 1);
+        $this->post($base.'/'.$item->id.'/status', ['status' => 'pending', 'version' => $item->fresh()->reviewVersion()])->assertRedirect();
+        $this->get(self::CITY.'/marketplace/'.$item->id)->assertNotFound();
+        $this->actingAs($admin)->post(self::MAIN.'/admin/moderation/'.$item->id, ['status' => 'active', 'version' => $item->fresh()->reviewVersion()])->assertRedirect();
+        $this->assertSame(now()->addDays(7)->timestamp, $item->fresh()->expires_at->timestamp);
+        $this->get(self::CITY.'/marketplace/'.$item->id)->assertOk();
+    }
+
     private function listing(string $title): array
     {
         return ['title' => $title, 'description' => 'Includes the table and chairs.', 'category' => 'furniture',

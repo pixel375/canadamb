@@ -151,7 +151,7 @@ class MarketplaceController extends Controller
         abort_unless($this->marketplace->enabled($site), 404);
         $statuses = ['active', 'pending', 'expired', 'rejected', 'sold'];
         $asOf = now();
-        $effectiveStatus = "CASE WHEN status = 'active' AND expires_at <= ? THEN 'expired' ELSE status END";
+        $effectiveStatus = "CASE WHEN status = 'active' AND (expires_at IS NULL OR expires_at <= ?) THEN 'expired' ELSE status END";
         $filters = $request->validate($this->sellerFilterRules());
         if ($site->location_id !== null && isset($filters['location']) && (int) $filters['location'] !== $site->location_id) {
             throw ValidationException::withMessages(['location' => 'Use CanadaMB to manage listings in another community.']);
@@ -280,7 +280,7 @@ class MarketplaceController extends Controller
     public function status(Request $request, int $listing)
     {
         abort_unless($this->marketplace->enabled($request->attributes->get('site')), 404);
-        $filters = DB::transaction(function () use ($request, $listing) {
+        [$filters, $previouslyPublished] = DB::transaction(function () use ($request, $listing) {
             $item = $this->owned($request, $listing, true);
             $data = $request->validate(['status' => ['required', Rule::in(['removed', 'sold', 'pending'])], 'version' => 'required|string|size:64']);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Listing changed. Reload before changing status.');
@@ -288,12 +288,14 @@ class MarketplaceController extends Controller
             $filters = $this->sellerReturnFilters($request);
             $this->marketplace->changeStatus($item, $data['status'], $request->user()->id);
 
-            return $filters;
+            return [$filters, $item->published_at !== null];
         });
 
         $message = match ($request->input('status')) {
             'sold' => 'Listing marked sold and removed from Marketplace.',
-            'pending' => 'Renewal submitted for review. Once approved, the listing is available for another 7 days.',
+            'pending' => $previouslyPublished
+                ? 'Renewal submitted for review. Once approved, the listing is available for another 7 days.'
+                : 'Listing submitted for review. Publication begins once approved.',
             'removed' => 'Listing removed from your dashboard and Marketplace.',
         };
 

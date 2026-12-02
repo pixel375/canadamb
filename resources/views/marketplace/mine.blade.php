@@ -69,7 +69,7 @@
                                 @else Publication period ended. Renew for 7 days after review. @endif
                                 @break
                             @case('pending') Awaiting moderator approval. Your listing is not public yet. @break
-                            @case('expired') No longer public. Renew for 7 days after review. @break
+                            @case('expired') @if($item->expires_at === null) Publication deadline missing. @endif No longer public. Renew after review. @break
                             @case('rejected') Not approved. Edit the listing before submitting it again. @break
                             @case('sold') Marked sold. No longer visible in Marketplace. @break
                         @endswitch

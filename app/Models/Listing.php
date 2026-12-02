@@ -50,10 +50,10 @@ class Listing extends Model
         return hash('sha256', $this->media()->pluck('id')->implode(','));
     }
 
-    // A deadline takes effect before the hourly expiry task records history.
+    // Missing or elapsed publication deadlines are already non-public.
     public function sellerStatus(?\DateTimeInterface $at = null): string
     {
-        return $this->status === 'active' && $this->expires_at !== null && $this->expires_at->lte($at ?? now())
+        return $this->status === 'active' && ($this->expires_at === null || $this->expires_at->lte($at ?? now()))
             ? 'expired' : $this->status;
     }
 
@@ -61,7 +61,7 @@ class Listing extends Model
     {
         return match ($status) {
             'sold' => $this->status === 'active' && $this->expires_at !== null && $this->expires_at->isFuture(),
-            'pending' => $this->status === 'expired' || ($this->status === 'active' && $this->expires_at !== null && $this->expires_at->lte(now())),
+            'pending' => $this->sellerStatus() === 'expired',
             'removed' => in_array($this->status, ['active', 'pending', 'expired', 'rejected', 'sold'], true),
             default => false,
         };

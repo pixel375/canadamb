@@ -53,11 +53,11 @@ Artisan::command('network:admin {email}', function (string $email) {
 })->purpose('Create a network administrator interactively');
 
 Artisan::command('marketplace:expire', function (Marketplace $marketplace) {
-    Listing::where('status', 'active')->where('expires_at', '<=', now())->eachById(function (Listing $item) use ($marketplace) {
+    Listing::where('status', 'active')->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '<=', now()))->eachById(function (Listing $item) use ($marketplace) {
         DB::transaction(function () use ($item, $marketplace) {
             $listing = Listing::lockForUpdate()->find($item->id);
-            if ($listing && $listing->status === 'active' && $listing->expires_at <= now()) {
-                $marketplace->changeStatus($listing, 'expired', null);
+            if ($listing && $listing->status === 'active' && $listing->sellerStatus() === 'expired') {
+                $marketplace->changeStatus($listing, 'expired', null, $listing->expires_at === null ? 'Missing publication deadline; listing was not public.' : null);
             }
         });
     });
