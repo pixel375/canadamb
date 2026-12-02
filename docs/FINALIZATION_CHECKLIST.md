@@ -31,8 +31,8 @@ Mapping: A–M; independent first
 - [ ] DEV-05 Desktop/mobile and light/dark visual consistency.
 - [x] DEV-06 Marketplace filters, attributes, gallery, seller dashboard, renewals and sold handling. Targeted acceptance verified in e215ebc9; device acceptance remains Pass 15.
 - [x] DEV-07 Discussion replies, event linkage, recurrence, cancellation and calendar exports. Targeted acceptance verified in e7caa0b8; device acceptance remains Pass 15.
-- [ ] DEV-08 Inbox, messaging, attachments, block/report and mobile composer.
-- [ ] DEV-09 Notification wording, navigation, read state, preferences and saved-search alerts.
+- [x] DEV-08 Inbox, messaging, attachments, block/report and mobile composer. **Targeted automated/live acceptance:** c4e2a71f; physical keyboard/device acceptance remains Pass 15.
+- [x] DEV-09 Notification wording, unified feed, navigation, read state and preferences. **Targeted automated/live acceptance:** c4e2a71f; saved-search alerts retired from production at owner direction; external delivery and device acceptance remain separately gated.
 - [ ] DEV-10 Business claims, transfers, disputes, branches, media and employer tools.
 - [ ] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics.
 - [ ] DEV-12 Final security, dependencies, accessibility and SEO regressions.
@@ -105,7 +105,7 @@ Mapping: K01, A–J; exact approved subset only
 - [ ] ACT-09 Activate selected extended Marketplace/business/job inquiries and archives.
 - [ ] ACT-10 Activate selected direct messaging and private photo/text attachments.
 - [ ] ACT-11 Activate selected business ownership/invitations/transfers/disputes/media.
-- [ ] ACT-12 Activate selected Marketplace/job saved searches and in-site alerts.
+- [ ] ACT-12 Marketplace/job saved searches and in-site alerts — **retired from production at owner direction; retain data and ordinary bookmarks. Do not reactivate.**
 - [ ] ACT-13 Activate selected preferences and approved in-site announcements.
 - [ ] ACT-14 Activate approved news candidate review/publishing tools.
 - [ ] ACT-15 Verify dependencies, selected feature behavior and disabled-feature behavior.
@@ -324,3 +324,8 @@ Owner explicitly approved the database migration and temporary isolated producti
 ## Owner-requested mobile simplification pass (2026-12-02)
 
 Exact integrated release 6c417dc9 deployment 46850876788 all five jobs passed. Owner screenshots confirm live features. Cleanup 3d8832ad and follow-up fc05ed25: compact chat attachment icons and optional message, authenticated thumbnail previews, individual archive confirmation, collapsed preferences, simplified discussion actions, retired saved-search production switches (existing data and saved listings/jobs preserved). First candidate CI found expected old text/control assertions; updated accessible labels and new control checks, no relaxation of authorization. Browse and advanced filters start closed on desktop/mobile even with active values; additional GET filter forms use details enhancement. Quick-search entry points retained. Latest CI/live pending. More thorough website-wide copy, icon consistency, remaining admin layout and mobile acceptance to follow before resuming regular checklist. Owner explicitly waived separate quota review; two releases/backups retained.
+
+
+## Pass 04 — cleanup closeout and DEV-10 opening (2026-12-02)
+
+Exact c4e2a71f backend 46954672286 (336 tests / 9,701 assertions per SQLite and MariaDB), Chromium 46954672063, deployment 46955610311 all five jobs passed; independent live audit 143729761403 (19:46:57 UTC), retention 143729929814 passed, both HTTP403 gates intact. Owner confirmed appearance and authorized regular development. Targeted DEV-08/09 complete; physical device checks and external services remain separate. Production saved searches retired, not a future activation target. DEV-10 starts with temporary browsing context through team, invitations, branch/contact requests, media, inquiry preferences, updates and employer job management; no change to publication geography or membership authorization. New regression exercises provincial temporary override, explicit province-wide return, fixed local navigation and nonmember denial. New exact CI/live pending. No schema changes, flags, external sends or production data changes.

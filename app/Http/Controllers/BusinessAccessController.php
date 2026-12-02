@@ -9,6 +9,7 @@ use App\Support\BusinessAccess;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -35,7 +36,7 @@ class BusinessAccessController extends Controller
             'completed', 'declined', 'rejected', 'cancelled' => $items->where('business_access_requests.status', $filters['status']),
             default => null,
         };
-        $items = $items->latest('business_access_requests.id')->paginate(20)->appends($filters);
+        $items = $items->latest('business_access_requests.id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
         return response()->view('business.access', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -215,6 +216,6 @@ class BusinessAccessController extends Controller
 
     private function done()
     {
-        return redirect('/account/business-access')->with('status', 'Access request updated.');
+        return redirect(LocationScope::detailUrl('/account/business-access'))->with('status', 'Access request updated.');
     }
 }

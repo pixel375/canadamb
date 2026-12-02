@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Business;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -84,7 +85,7 @@ class BusinessTeamController extends Controller
             Audit::record('business.member-left', $member, context: ['business' => $business, 'role' => $target->pivot->role]);
         }, attempts: 3);
 
-        return redirect('/account/businesses')->with('status', 'You left the business team. Your management access has ended.');
+        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'You left the business team. Your management access has ended.');
     }
 
     private function checkRole(User $member, string $expected): void
@@ -109,6 +110,6 @@ class BusinessTeamController extends Controller
 
     private function success(int $business)
     {
-        return redirect('/account/businesses/'.$business.'/team')->with('status', 'Business team updated.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/team'))->with('status', 'Business team updated.');
     }
 }

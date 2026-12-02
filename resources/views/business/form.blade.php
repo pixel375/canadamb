@@ -5,15 +5,15 @@
         @if($business->exists)
             <section class="panel form-stack" aria-label="Business overview">
                 <div class="inline-actions"><span class="member-listing-status" data-status="{{ $business->status }}">{{ ucfirst($business->status) }}</span><span class="field-note">{{ $business->status !== 'active' ? 'This profile is not currently public.' : (!$directoryEnabled ? 'The business directory is disabled on this portal.' : ($branches->contains(fn ($branch) => $branch->isOpen()) ? 'Your profile is public on this portal.' : 'Your profile is approved but has no open branches on this portal.')) }}</span></div>
-                <div class="inline-actions"><a class="button button-outline" href="/account/businesses/{{ $business->id }}/team">Business team and permissions</a>
-                @if(\App\Support\BusinessMedia::enabled())<a class="button button-outline" href="/account/businesses/{{ $business->id }}/media">Logo, cover and photos</a>@endif</div>
+                <div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/team') }}">Business team and permissions</a>
+                @if(\App\Support\BusinessMedia::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/media') }}">Logo, cover and photos</a>@endif</div>
                 @if(\App\Support\CommercialRecords::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists())<a class="button button-outline" href="/account/businesses/{{ $business->id }}/advertising">Advertising requests</a>@endif
                 @if(\App\Support\BusinessChanges::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
-                    <a class="button button-outline" href="/account/businesses/{{ $business->id }}/changes">Manage branches and contact verification</a>
+                    <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/changes') }}">Manage branches and contact verification</a>
                 @endif
                 @if(\App\Support\BusinessInquirySettings::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists())
                     @php($inquiryPreferences = \App\Support\BusinessInquirySettings::preferences($business, auth()->id()))
-                    <form class="form-stack" method="post" action="/account/businesses/{{ $business->id }}/inquiry-settings">@csrf
+                    <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/inquiry-settings') }}">@csrf
                         <input type="hidden" name="version" value="{{ \App\Support\BusinessInquirySettings::version($business, auth()->id(), $inquiryPreferences) }}">
                         <h2>Private inquiries</h2><p class="field-note">New inquiries go to your account. Existing conversations stay available.</p>
                         <label>Business inquiries<select name="business_inquiries"><option value="0">Off</option><option value="1" @selected($inquiryPreferences['business_inquiries'])>On</option></select></label>
@@ -51,10 +51,10 @@
         </form>
         @if($business->status === 'active' && app(\App\Support\JobBoard::class)->enabled($site)
             && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
-            <div class="panel"><a href="/account/businesses/{{ $business->id }}/jobs" class="button button-outline">Manage job postings</a></div>
+            <div class="panel"><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}" class="button button-outline">Manage job postings</a></div>
         @endif
         @if($business->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
-            <form class="panel form-stack" method="post" action="/account/businesses/{{ $business->id }}/updates">@csrf
+            <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">@csrf
                 <x-shared-publication-note/>
                 <h2>Publish a business update</h2>
                 <label>Branch<select name="business_location_id" required>@foreach($branches->filter(fn ($branch) => $branch->isOpen()) as $branch)<option value="{{ $branch->id }}" @selected((int) old('business_location_id') === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
@@ -64,12 +64,12 @@
                 <div><button class="button button-primary">Submit update for review</button></div>
             </form>
         @endif
-        @if($business->exists)<div class="panel"><a class="button button-outline" href="/account/businesses/{{ $business->id }}/updates">Manage all business updates</a></div>@endif
+        @if($business->exists)<div class="panel"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">Manage all business updates</a></div>@endif
         @if($business->exists && ($recentUpdates ?? collect())->isNotEmpty())
             <section class="panel mt-4"><h2>Recent business updates</h2><p class="field-note">Public visibility also depends on the profile, branch and portal availability.</p>
                 @foreach($recentUpdates as $update)<article class="item-row"><div><h3>{{ $update->title }}</h3><p>{{ ucfirst($update->type) }} · {{ $update->branch->location->name }} · {{ $update->created_at->format('M j, Y') }}</p>
                     <x-business-update-visibility :update="$update" :business="$business" :directory-enabled="$directoryEnabled"/>
-                    <a class="text-link" href="/account/businesses/{{ $business->id }}/updates?reference={{ $update->id }}">Manage update</a></div><span class="member-listing-status" data-status="{{ $update->status }}">{{ ucfirst($update->status) }}</span></article>@endforeach
+                    <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates', ['reference' => $update->id]) }}">Manage update</a></div><span class="member-listing-status" data-status="{{ $update->status }}">{{ ucfirst($update->status) }}</span></article>@endforeach
             </section>
         @endif
     </div>

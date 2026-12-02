@@ -32,7 +32,7 @@ class BusinessChangeController extends Controller
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
-            ->latest('id')->paginate(20)->withQueryString();
+            ->latest('id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
         return response()->view('business.changes', compact('item', 'branches', 'places', 'isOwner', 'items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -277,6 +277,6 @@ class BusinessChangeController extends Controller
 
     private function done(int $business)
     {
-        return redirect('/account/businesses/'.$business.'/changes')->with('status', 'Business change request updated.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/changes'))->with('status', 'Business change request updated.');
     }
 }

@@ -93,7 +93,7 @@ class JobController extends Controller
             'oldest' => $items->orderBy('id'),
             default => $items->latest('id'),
         };
-        $items = $items->paginate(12)->appends($filters);
+        $items = $items->paginate(12)->appends($filters + LocationScope::detailParams());
 
         return response()->view('jobs.business', compact('employer', 'branches', 'openBranches', 'items', 'statuses', 'filters', 'counts'))->header('Cache-Control', 'private, no-store');
     }
@@ -388,9 +388,7 @@ class JobController extends Controller
 
     private function employerReturnPath(int $business, array $filters): string
     {
-        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/businesses/'.$business.'/jobs'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/businesses/'.$business.'/jobs', $filters);
     }
 
     private function savedFilters(Request $request): array

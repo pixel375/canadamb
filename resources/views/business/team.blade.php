@@ -1,16 +1,16 @@
 <x-layouts.site :title="$item->name.' team'">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="/account/businesses/{{ $item->id }}">Business dashboard</a><h1>{{ $item->name }} team</h1><p>Team access applies to the business profile across its branches.</p></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>{{ $item->name }} team</h1><p>Team access applies to the business profile across its branches.</p></div></div>
         <section class="panel form-stack"><h2>Team members ({{ $members->count() }})</h2>
             @foreach($members as $member)
                 <article class="item-row business-team-row"><div><strong>{{ $member->name }}</strong><p>{{ ucfirst($member->pivot->role) }} @if($member->id === auth()->id()) · You @endif</p></div>
                 @if($isOwner && $item->status === 'active' && in_array($member->pivot->role, ['manager','editor'], true))
-                    <details><summary>Manage access</summary><form class="form-stack mt-2" method="post" action="/account/businesses/{{ $item->id }}/team/{{ $member->id }}">@csrf @method('PUT')<input type="hidden" name="expected_role" value="{{ $member->pivot->role }}"><label>Role<select name="role"><option value="manager" @selected($member->pivot->role === 'manager')>Manager</option><option value="editor" @selected($member->pivot->role === 'editor')>Editor</option></select></label><button class="button button-outline">Save role</button></form>
-                    <form class="form-stack mt-3" method="post" action="/account/businesses/{{ $item->id }}/team/{{ $member->id }}">@csrf @method('DELETE')<input type="hidden" name="expected_role" value="{{ $member->pivot->role }}"><p class="field-note">Removal immediately revokes business access.</p><button class="button button-outline">Confirm remove member</button></form></details>
+                    <details><summary>Manage access</summary><form class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team/'.$member->id) }}">@csrf @method('PUT')<input type="hidden" name="expected_role" value="{{ $member->pivot->role }}"><label>Role<select name="role"><option value="manager" @selected($member->pivot->role === 'manager')>Manager</option><option value="editor" @selected($member->pivot->role === 'editor')>Editor</option></select></label><button class="button button-outline">Save role</button></form>
+                    <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team/'.$member->id) }}">@csrf @method('DELETE')<input type="hidden" name="expected_role" value="{{ $member->pivot->role }}"><p class="field-note">Removal immediately revokes business access.</p><button class="button button-outline">Confirm remove member</button></form></details>
                 @endif
                 @if($member->id === auth()->id() && in_array($member->pivot->role, ['manager', 'editor'], true))
                     <details><summary>Leave business team</summary>
-                        <form method="post" action="/account/businesses/{{ $item->id }}/team/leave" class="form-stack mt-2">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team/leave') }}" class="form-stack mt-2">@csrf
                             <input type="hidden" name="expected_role" value="{{ $member->pivot->role }}">
                             <p class="field-note">Leaving revokes your management access. Existing authored records and conversations are not deleted or reassigned.</p>
                             <label class="checkbox-line"><input type="checkbox" name="confirm_leave" value="1" required> Confirm leaving this team</label>
@@ -23,9 +23,9 @@
         </section>
         <section class="panel form-stack"><h2>Permissions</h2><dl class="job-detail-facts"><div><dt>Owner</dt><dd>Manage team, profile, updates and jobs.</dd></div><div><dt>Manager</dt><dd>Manage profile, updates and jobs.</dd></div><div><dt>Editor</dt><dd>Manage profile and updates only.</dd></div></dl><p class="field-note">Ownership changes and disputes require independent review. Owners cannot be removed or demoted here.</p><a class="text-link" href="/contact?topic=business">Contact about ownership</a></section>
         @if(\App\Support\BusinessAccess::enabled())
-            <section class="panel form-stack"><h2>Access requests</h2><a class="text-link" href="/account/business-access">My invitations and transfers</a>
+            <section class="panel form-stack"><h2>Access requests</h2><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">My invitations and transfers</a>
                 @if($isOwner && $item->status === 'active')
-                    <form method="post" action="/account/businesses/{{ $item->id }}/access-requests" class="form-stack">@csrf
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/access-requests') }}" class="form-stack">@csrf
                         <label>Verified account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
                         <label>Request type<select name="kind"><option value="editor">Invite editor</option><option value="manager">Invite manager</option><option value="transfer">Transfer ownership</option></select></label>
                         <p class="field-note">The recipient must accept in their account. Transfers also require independent review and remove your own membership on approval. Requests expire in seven days.</p>
@@ -36,7 +36,7 @@
             </section>
         @elseif(!config('network.business_access_requests') && $isOwner && $item->status === 'active')
             <section class="panel form-stack"><h2>Add a team member</h2><p>Grant access to an existing verified CanadaMB account. Confirm the account holder agrees before granting access. No invitation email is sent.</p>
-                <form method="post" action="/account/businesses/{{ $item->id }}/team" class="form-stack">@csrf
+                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team') }}" class="form-stack">@csrf
                     <label>Account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
                     <label>Role<select name="role"><option value="editor">Editor</option><option value="manager">Manager</option></select></label>
                     <label class="checkbox"><input name="consent" type="checkbox" value="1" required> I have confirmed this account holder agrees to the role.</label>

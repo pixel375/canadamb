@@ -268,7 +268,7 @@ class BusinessController extends Controller
             Audit::record('business.update-submitted', $request->user()->id, context: ['business' => $locked->id, 'update' => $update->id]);
         });
 
-        return redirect('/account/businesses/'.$business)->with('status', 'Business update submitted for review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', 'Business update submitted for review.');
     }
 
     public function manageUpdates(Request $request, int $business)
@@ -285,7 +285,7 @@ class BusinessController extends Controller
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']));
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $updates = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters);
+            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters + LocationScope::detailParams());
         $canManageAll = $item->members()->whereKey($request->user()->id)->wherePivotIn('role', ['owner', 'manager'])->exists();
 
         $directoryEnabled = $this->directory->enabled($site);
@@ -311,7 +311,7 @@ class BusinessController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/updates')->with('status', 'Business update saved.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', 'Business update saved.');
     }
 
     public function withdrawUpdate(Request $request, int $business, int $update)
@@ -325,7 +325,7 @@ class BusinessController extends Controller
             Audit::record('business.update-withdrawn', $request->user()->id, context: ['business' => $business, 'update' => $update]);
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/updates')->with('status', 'Business update withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', 'Business update withdrawn.');
     }
 
     public function withdrawSelectedUpdates(Request $request, int $business)
@@ -356,7 +356,7 @@ class BusinessController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/updates')->with('status', count($data['updates']).' business updates withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', count($data['updates']).' business updates withdrawn.');
     }
 
     private function lockedUpdate(Request $request, int $business, int $update): BusinessUpdate

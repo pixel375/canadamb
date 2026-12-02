@@ -8,6 +8,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +20,7 @@ class BusinessMediaController extends Controller
     public function index(Request $request, int $business)
     {
         $item = $this->managed($request, $business);
-        $items = DB::table('business_profile_media')->where('business_id', $business)->latest('id')->paginate(20);
+        $items = DB::table('business_profile_media')->where('business_id', $business)->latest('id')->paginate(20)->appends(LocationScope::detailParams());
 
         return response()->view('business.media', compact('item', 'items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -54,7 +55,7 @@ class BusinessMediaController extends Controller
             throw $e;
         }
 
-        return redirect('/account/businesses/'.$business.'/media')->with('status', 'Photo submitted for independent review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media'))->with('status', 'Photo submitted for independent review.');
     }
 
     public function withdraw(Request $request, int $business, int $media)
@@ -70,7 +71,7 @@ class BusinessMediaController extends Controller
             Audit::record('business.media-withdrawn', $request->user()->id, context: ['business' => $business, 'media' => $media]);
         });
 
-        return redirect('/account/businesses/'.$business.'/media')->with('status', 'Photo withdrawn. Retained privately pending retention review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media'))->with('status', 'Photo withdrawn. Retained privately pending retention review.');
     }
 
     public function queue(Request $request)

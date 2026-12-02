@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Business;
 use App\Support\Audit;
 use App\Support\BusinessInquirySettings;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,6 @@ class BusinessInquirySettingsController extends Controller
             Audit::record('business.inquiry-preferences', $id, context: ['business' => $business]);
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business)->with('status', 'Inquiry preferences saved.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', 'Inquiry preferences saved.');
     }
 }

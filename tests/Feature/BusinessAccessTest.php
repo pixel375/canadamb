@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Business;
+use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -23,6 +24,41 @@ class BusinessAccessTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_business_management_keeps_temporary_browsing_scope_without_granting_access(): void
+    {
+        config(['network.business_access_requests' => true]);
+        $owner = User::factory()->create();
+        $recipient = User::factory()->create();
+        $stranger = User::factory()->create();
+        $business = Business::create(['slug' => 'scoped-team', 'name' => 'Scoped Team', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '10 Team Road']);
+        $base = 'https://canadamb.ca';
+        $dashboard = '/account/businesses/'.$business->id;
+        $this->actingAs($owner)->withCookie('canadamb_community', 'winnipeg')
+            ->get($base.$dashboard.'?browse=elkhorn')->assertOk()
+            ->assertSee('href="'.$dashboard.'/team?browse=elkhorn"', false);
+        $this->get($base.$dashboard.'/team?browse=elkhorn')->assertOk()
+            ->assertSee('href="'.$dashboard.'?browse=elkhorn"', false)
+            ->assertSee('action="'.$dashboard.'/access-requests?browse=elkhorn"', false);
+        $this->post($base.$dashboard.'/access-requests?browse=elkhorn', [
+            'email' => $recipient->email, 'kind' => 'manager', 'current_password' => 'password',
+        ])->assertRedirect('/account/business-access?browse=elkhorn')->assertSessionHasNoErrors();
+        $id = DB::table('business_access_requests')->value('id');
+        $this->get($base.'/account/business-access?browse=elkhorn')->assertOk()
+            ->assertSee('name="browse" value="elkhorn"', false)
+            ->assertSee('action="/account/business-access/'.$id.'/cancel?browse=elkhorn"', false);
+        $this->post($base.'/account/business-access/'.$id.'/cancel?browse=')
+            ->assertRedirect('/account/business-access?browse=');
+        $this->actingAs($stranger)->get($base.$dashboard.'/team?browse=elkhorn')->assertNotFound();
+        $this->post($base.$dashboard.'/access-requests?browse=elkhorn', [
+            'email' => $recipient->email, 'kind' => 'manager', 'current_password' => 'password',
+        ])->assertNotFound();
+        $this->actingAs($owner)->get('https://brandonmb.ca'.$dashboard.'/team?browse=elkhorn')->assertOk()
+            ->assertSee('href="'.$dashboard.'"', false)
+            ->assertDontSee('action="'.$dashboard.'/access-requests?browse=elkhorn"', false);
     }
 
     public function test_transfer_waits_for_open_dispute_and_current_verified_owner(): void

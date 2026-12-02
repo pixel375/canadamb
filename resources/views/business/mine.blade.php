@@ -2,7 +2,7 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My businesses</h1></div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}"><x-icon name="plus" size="18"/> Add a business</a></div>
         <div class="inline-actions mb-4">
-        @if(\App\Support\BusinessAccess::enabled())<a class="button button-outline" href="/account/business-access">Invitations and ownership transfers</a>@endif
+        @if(\App\Support\BusinessAccess::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">Invitations and ownership transfers</a>@endif
         @if(\App\Support\BusinessDisputes::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes') }}">My ownership disputes</a>@endif
         </div>
         <?php $site = request()->attributes->get('site'); ?>
@@ -27,12 +27,12 @@
                     <p class="seller-lifecycle-note">{{ $business->status === 'active' ? 'Profile approved. Manage your business information and publish updates.' : 'This profile is not currently public. Open the profile to manage its details.' }}</p>
                     <div class="inline-actions seller-listing-actions">
                         <a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}">Manage profile</a>
-                        <a class="button button-outline" href="/account/businesses/{{ $business->id }}/team">Team</a>
+                        <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/team') }}">Team</a>
                         @if($business->locations->contains(fn ($branch) => $site->isNetwork() || $branch->location_id === $site->location_id))
-                            <a class="button button-outline" href="/account/businesses/{{ $business->id }}/updates">Manage updates</a>
+                            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">Manage updates</a>
                         @endif
                         @if($business->status === 'active' && in_array($role, ['owner','manager'], true) && app(\App\Support\JobBoard::class)->enabled($site))
-                            <a class="button button-outline" href="/account/businesses/{{ $business->id }}/jobs"><x-icon name="briefcase" size="17"/> Manage jobs</a>
+                            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}"><x-icon name="briefcase" size="17"/> Manage jobs</a>
                         @endif
                         @if($business->status === 'active' && app(\App\Support\BusinessDirectory::class)->enabled($site) && $business->locations->contains(fn ($branch) => $branch->isOpen() && ($site->isNetwork() || $branch->location_id === $site->location_id)))
                             <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>
