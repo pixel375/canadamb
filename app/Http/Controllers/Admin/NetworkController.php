@@ -17,6 +17,7 @@ use App\Support\Audit;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDisputes;
+use App\Support\BusinessMedia;
 use App\Support\CommercialRecords;
 use App\Support\ContentReports;
 use App\Support\KeywordSearch;
@@ -78,6 +79,10 @@ class NetworkController extends Controller
                 $query->where('kind', 'transfer')->where('recipient_id', '!=', $reviewer)->where('expires_at', '>', now());
             }
             $queues[] = ['label' => $label, 'count' => $query->count(), 'url' => $url, 'icon' => $icon];
+        }
+        if (BusinessMedia::enabled()) {
+            $queues[] = ['label' => 'Business media', 'count' => BusinessMedia::reviewableBy($reviewer)->where('business_profile_media.status', 'pending')->count(),
+                'url' => '/admin/business-media', 'icon' => 'photo'];
         }
         if (auth()->user()->can('manage-theme')) {
             if (PrivacyRequests::enabled()) {

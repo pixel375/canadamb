@@ -43,10 +43,24 @@ class BusinessMediaTest extends TestCase
         $base = 'https://canadamb.ca/account/businesses/'.$business->id.'/media';
         $public = 'https://brandonmb.ca/businesses/'.$business->slug;
         $this->actingAs($owner)->get($base)->assertNotFound();
+        $this->get('https://canadamb.ca/admin')->assertOk()->assertDontSee('href="/admin/business-media"', false);
         config(['network.business_profile_media' => true]);
         $this->actingAs($stranger)->get($base)->assertNotFound();
         $this->actingAs($owner)->post($base, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo.jpg', 300, 200)])->assertRedirect()->assertSessionHasNoErrors();
         $row = DB::table('business_profile_media')->sole();
+        $overview = 'https://canadamb.ca/admin';
+        $this->get($overview)->assertOk()->assertSee('href="/admin/business-media"', false)
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
+        $this->get($overview.'?queue=attention')->assertOk()
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
+        $this->actingAs($reviewer)->get($overview.'?queue=attention')->assertOk()
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 1);
+        $business->members()->attach($reviewer->id, ['role' => 'editor']);
+        $this->get($overview)->assertOk()
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
+        $this->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee('No matching media.');
+        $business->members()->detach($reviewer->id);
+        $this->actingAs($owner);
         Storage::disk('local')->assertExists($row->image_path);
         $url = $public.'/media/'.$row->id;
         $admin = 'https://canadamb.ca/admin/business-media/'.$row->id;
@@ -59,6 +73,8 @@ class BusinessMediaTest extends TestCase
         $this->actingAs($reviewer)->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
         $this->get($admin.'?size=full')->assertOk();
         $this->post($admin, $input)->assertRedirect();
+        $this->get($overview.'?queue=attention')->assertOk()
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
         $this->get($public)->assertOk()->assertSee('/media/'.$row->id);
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
         Storage::disk('local')->put($row->thumbnail_path, 'changed bytes');

@@ -33,7 +33,7 @@ Mapping: A–M; independent first
 - [x] DEV-07 Discussion replies, event linkage, recurrence, cancellation and calendar exports. Targeted acceptance verified in e7caa0b8; device acceptance remains Pass 15.
 - [x] DEV-08 Inbox, messaging, attachments, block/report and mobile composer. **Targeted automated/live acceptance:** c4e2a71f; physical keyboard/device acceptance remains Pass 15.
 - [x] DEV-09 Notification wording, unified feed, navigation, read state and preferences. **Targeted automated/live acceptance:** c4e2a71f; saved-search alerts retired from production at owner direction; external delivery and device acceptance remain separately gated.
-- [ ] DEV-10 Business claims, transfers, disputes, branches, media and employer tools.
+- [x] DEV-10 Business claims, transfers, disputes, branches, media and employer tools. **Targeted automated/live acceptance:** 8585f69a; physical device and external-service acceptance remain separately gated.
 - [ ] DEV-11 Admin navigation, settings, moderation, privacy and operations diagnostics.
 - [ ] DEV-12 Final security, dependencies, accessibility and SEO regressions.
 - [ ] DEV-13 Resolve discovered defects and reconcile obsolete/contradictory roadmap documentation.
@@ -339,3 +339,8 @@ Exact 9a947ebc backend 46956979024 failed nine tests (337 executed); Chromium 46
 ## Pass 04 — DEV-10 live verification and pending publication safeguards (2026-12-02)
 
 Exact c99528e8 backend 46958604484, Chromium 46958605056 and all five deployment jobs 46959509834 passed; independent live audit 143744137131 (20:07:43 UTC), retention 143744406361 two releases, two verified backup sets, 22,307 entries remaining, 11,152 reclaimed, both HTTP403 gates intact. Reviewed transfer and branch approval, which already revalidate current authority; media approval similarly checks current membership. Corrected gap in business update and single/bulk job approval: current verified, unrestricted original author must retain appropriate business role under the business row lock. Invalid or removed authors cannot be approved, including a mixed batch (atomic rejection); rejection remains available. Existing public content is not automatically removed, no authorship reassignment or permission expansion. Authorized teams can withdraw/reuse or create fresh submissions when necessary. New regression tests cover revoked/demoted/unverified submitters and valid approval. Exact new CI/live pending; DEV-10 remains open. No schema, settings or production data changes.
+
+
+## Pass 04 closeout / DEV-11 administration opening (2026-12-02)
+
+Exact 8585f69a application 46960501878 (339 tests / 9,749 assertions on each SQLite and MariaDB) and Chromium 46960502050 passed. Deployment 46961420476: exact asset build, Hostinger activation, independent database/backup audit 143751021826 at 20:17:39 UTC, PWA/private-access audit 143751022021 passed; both external HTTP403 gates intact. Retention job 143751206985 passed. Targeted DEV-10 complete; DEV-11 opens with missing business-media moderation navigation and overview workload count. Shared reviewableBy query aligns count and list exclusions for own submissions and business affiliations; the module remains hidden when disabled and review authorization is unchanged. Regression checks visibility, conflicts, pending/approved transition and attention-only filtering. New exact CI/live pending; no migrations, settings changes, provider access or live data writes.

@@ -30,6 +30,7 @@ final class AdminNavigation
             $groups['Business management'] = array_values(array_filter([
                 ['/admin/business-review', 'Business review', 'building'],
                 ['/admin/business-ownership', 'Ownership directory', 'person'],
+                BusinessMedia::enabled() ? ['/admin/business-media', 'Business media review', 'photo'] : null,
                 BusinessChanges::enabled() ? ['/admin/business-changes', 'Change requests', 'settings'] : null,
                 BusinessAccess::enabled() ? ['/admin/business-transfers', 'Access transfers', 'person'] : null,
                 BusinessDisputes::enabled() ? ['/admin/business-disputes', 'Ownership disputes', 'shield'] : null,

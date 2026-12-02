@@ -79,9 +79,8 @@ class BusinessMediaController extends Controller
         abort_unless(BusinessMedia::enabled(), 404);
         $filters = $request->validate(['status' => 'nullable|in:pending,approved']);
         $status = $filters['status'] ?? 'pending';
-        $items = DB::table('business_profile_media')->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
-            ->where('business_profile_media.status', $status)->where('author_id', '!=', $request->user()->id)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_profile_media.business_id')->where('user_id', $request->user()->id))
+        $items = BusinessMedia::reviewableBy($request->user()->id)->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
+            ->where('business_profile_media.status', $status)
             ->select('business_profile_media.*', 'businesses.name')->orderBy('business_profile_media.id')->paginate(20)->appends($filters);
 
         return response()->view('admin.business-media', compact('items', 'status'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
