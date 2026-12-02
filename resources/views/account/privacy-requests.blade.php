@@ -11,11 +11,13 @@
             </form>
         </section>
         <section class="panel form-stack"><h2>Request history</h2><p>{{ $openCount }} open {{ \Illuminate\Support\Str::plural('request', $openCount) }} across your account.</p>
+            <details class="search-disclosure" @if($errors->any()) open @endif><summary>Filter history <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
             <form method="get" action="/account/privacy-requests" class="form-stack">
                 <div class="form-grid"><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending', 'in-review', 'withdrawn', 'responded'] as $state)<option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ ucfirst(str_replace('-', ' ', $state)) }}</option>@endforeach</select></label>
                 <label>Request type<select name="kind"><option value="">All types</option><option value="deletion" @selected(($filters['kind'] ?? '') === 'deletion')>Account deletion</option><option value="data-review" @selected(($filters['kind'] ?? '') === 'data-review')>Data review</option></select></label></div>
                 <div class="inline-actions"><button class="button button-primary">Filter history</button><a class="button button-outline" href="/account/privacy-requests">Reset filters</a></div>
             </form>
+            </details>
             @forelse($items as $item)
             <article class="admin-review-card form-stack"><h3>{{ $item->kind === 'deletion' ? 'Account deletion' : 'Data review' }}</h3><p>Reference #{{ $item->id }} · {{ ucfirst(str_replace('-', ' ', $item->status)) }}</p><p class="field-note">Submitted {{ \Illuminate\Support\Carbon::parse($item->created_at, config('app.timezone'))->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }} · Updated {{ \Illuminate\Support\Carbon::parse($item->updated_at, config('app.timezone'))->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p>
                 @if(in_array($item->status, ['pending', 'in-review'], true))<details><summary>Withdraw request</summary><form class="form-stack mt-2" method="post" action="/account/privacy-requests/{{ $item->id }}/withdraw">@csrf
