@@ -114,9 +114,10 @@ const fs = require('node:fs');
 
         // Opening a notification is an explicit POST, not a mutation caused
         // by a prefetch or a GET to a public reply permalink.
-        const notice = page.locator('.discussion-notification-row.is-unread').first();
-        const noticeTitle = await notice.locator('.notification-open-link').innerText();
-        await notice.getByRole('button', { name: 'View reply', exact: true }).click();
+        await page.goto(host + '/account/notifications?view=unread');
+        const notice = page.locator('.notification-feed-item.is-unread').first();
+        const noticeTitle = await notice.locator('.notification-feed-copy strong').innerText();
+        await notice.locator('.notification-feed-row').click();
         await page.waitForURL(url => url.origin === host && /^\/community\/\d+$/.test(url.pathname) && url.hash.startsWith('#reply-'));
         check(await page.getByRole('heading', { name: noticeTitle, exact: true }).isVisible(), 'Notification did not open its approved discussion on Manitoba');
         const mirroredPath = new URL(page.url()).pathname;

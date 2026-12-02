@@ -719,10 +719,10 @@ if (chatPanel) {
         if (item.has_attachment && Number.isSafeInteger(item.id) && Number.isSafeInteger(conversation) && conversation > 0) {
             const attachment = document.createElement('a');
             attachment.className = 'chat-photo';
-            attachment.href = '/account/messages/' + conversation + '/attachments/' + item.id;
+            attachment.href = '/account/messages/' + conversation + '/attachments/' + item.id + '?inline=1';
             attachment.setAttribute('aria-label', 'View photo attachment');
             const image = document.createElement('img');
-            image.src = attachment.href + '?preview=1';
+            image.src = attachment.href.replace('?inline=1', '?preview=1');
             image.alt = 'Photo attachment';
             image.loading = 'lazy';
             image.decoding = 'async';
@@ -1359,8 +1359,10 @@ if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
         if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         photoOpener = link;
-        chatPhotoDialog.querySelector('[data-chat-photo-preview]').src = link.querySelector('img').src;
-        chatPhotoDialog.querySelector('[data-chat-photo-download]').href = link.href;
+        chatPhotoDialog.querySelector('[data-chat-photo-preview]').src = link.href;
+        const downloadUrl = new URL(link.href);
+        downloadUrl.searchParams.delete('inline');
+        chatPhotoDialog.querySelector('[data-chat-photo-download]').href = downloadUrl.href;
         chatPhotoDialog.showModal();
         chatPhotoDialog.querySelector('[data-chat-photo-close]').focus();
     });

@@ -11,7 +11,6 @@ use App\Support\Community;
 use App\Support\EventDiscussions;
 use App\Support\JobSearches;
 use App\Support\LocationScope;
-use App\Support\MarketplaceSearches;
 use App\Support\NotificationPreferences;
 use App\Support\OwnerNotifications;
 use App\Support\PushDelivery;
@@ -204,7 +203,7 @@ final class AccountNotificationsController extends Controller
                 ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
                 ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')))
                 ->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
-                ->paginate(self::PAGE_SIZE, ['*'], 'page', $request->integer('page') ?: (int) ($filters['updates'] ?? $filters['announcements'] ?? 1))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
+                ->paginate(self::PAGE_SIZE, ['*'], 'page', max(1, $request->integer('page') ?: (int) ($filters['updates'] ?? $filters['announcements'] ?? 1)))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
         }
         $items = collect($feed?->items() ?? []);
         $replyItems = $items->where('source', 'reply');
@@ -223,10 +222,8 @@ final class AccountNotificationsController extends Controller
         $preferences = NotificationPreferences::forMember($user->id);
         $jobAlertsEnabled = JobSearches::enabled($site) && $preferences['job_summary'];
         $matchingSearches = $jobAlertsEnabled ? JobSearches::alertingSearchCount($user->id, $site) : 0;
-        $marketplaceAlertsAvailable = MarketplaceSearches::alertsAvailable($site);
-        $marketplaceMatches = $marketplaceAlertsAvailable ? MarketplaceSearches::alertingSearchCount($user->id, $site) : 0;
 
-        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobAlertsEnabled', 'matchingSearches', 'marketplaceAlertsAvailable', 'marketplaceMatches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn'))
+        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

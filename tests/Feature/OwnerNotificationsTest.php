@@ -37,8 +37,10 @@ class OwnerNotificationsTest extends TestCase
         $member = User::factory()->create();
         $author = User::factory()->create();
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
-            'title' => 'Notification link fixture', 'body' => 'A visible discussion for the comment link.', 'category' => 'general', 'status' => 'approved']);
-        $reply = $thread->replies()->create(['author_id' => $member->id, 'body' => 'A published comment.', 'status' => 'approved']);
+            'title' => 'Notification link fixture', 'body' => 'A visible discussion for the comment link.', 'category' => 'general']);
+        $thread->forceFill(['status' => 'approved'])->save();
+        $reply = $thread->replies()->create(['author_id' => $member->id, 'body' => 'A published comment.']);
+        $reply->forceFill(['status' => 'approved'])->save();
         OwnerNotifications::record($member->id, 'reply', $reply->id, 'approved');
         $alert = DB::table('owner_notifications')->sole();
         $base = 'https://brandonmb.ca';

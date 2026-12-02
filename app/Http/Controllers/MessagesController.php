@@ -519,6 +519,7 @@ class MessagesController extends Controller
         $thread = Conversation::forMember($request->user()->id)->findOrFail($conversation);
         $item = $thread->messages()->findOrFail($message)->attachment()->firstOrFail();
         $preview = $request->boolean('preview');
+        $inline = $preview || $request->boolean('inline');
         $path = $preview ? $item->thumbnail_path : $item->image_path;
         abort_unless(MessageAttachments::readable($path, $preview), 404);
         $disk = Storage::disk(MessageAttachments::DISK);
@@ -527,7 +528,7 @@ class MessagesController extends Controller
             'Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
             'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ], $preview ? 'inline' : 'attachment');
+        ], $inline ? 'inline' : 'attachment');
     }
 
     public function document(Request $request, int $conversation, int $message)
