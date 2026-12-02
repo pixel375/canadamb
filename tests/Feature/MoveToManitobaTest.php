@@ -424,6 +424,39 @@ class MoveToManitobaTest extends TestCase
         }
     }
 
+    public function test_settlement_research_uses_official_sources_and_expiration_on_both_hosts(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $titles = ['Renting a home safely', 'Do not pay for a job offer', 'Know your working hours and overtime',
+            'Open a bank account', 'Your first tax year in Manitoba', 'School enrolment and temporary status',
+            'Find licensed childcare and confirm a place'];
+        $this->travelTo('2026-12-02 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $response = $this->get($host.'/move-to-manitoba/settle')->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                ->assertSee('data-newcomer-research-details', false)
+                ->assertSee('https://www.edu.gov.mb.ca/k12/finance/temprespolicy.html', false);
+            foreach ($titles as $title) {
+                $response->assertSee($title);
+            }
+        }
+        $registry = config('newcomers.sources');
+        config(['newcomers.sources.school-funding.url' => 'https://www.edu.gov.mb.ca.example.invalid/']);
+        $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()
+            ->assertDontSee('Children of qualifying work or study permit holders');
+        config(['newcomers.sources' => $registry]);
+        $this->travelTo('2026-12-09 18:00:00 UTC');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $response = $this->get($host.'/move-to-manitoba/settle')->assertOk()
+                ->assertSee('Stored research note withheld')
+                ->assertSee('https://www.edu.gov.mb.ca/k12/finance/temprespolicy.html', false);
+            foreach ($titles as $title) {
+                $response->assertDontSee($title);
+            }
+        }
+    }
+
     public function test_new_medical_and_passport_notes_expire_independently(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);

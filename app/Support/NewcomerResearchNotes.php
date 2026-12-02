@@ -20,7 +20,7 @@ final class NewcomerResearchNotes
             // Research claims may link only to the registered official Canadian
             // or Manitoba authorities, including Manitoba Public Insurance; invalid metadata has no clickable fallback.
             $trusted = is_array($parts) && ($parts['scheme'] ?? null) === 'https'
-                && in_array($parts['host'] ?? null, ['www.canada.ca', 'immigratemanitoba.com', 'www.gov.mb.ca', 'gov.mb.ca', 'www.mpi.mb.ca'], true)
+                && in_array($parts['host'] ?? null, ['www.canada.ca', 'immigratemanitoba.com', 'www.gov.mb.ca', 'gov.mb.ca', 'www.mpi.mb.ca', 'www.edu.gov.mb.ca'], true)
                 && ! isset($parts['user']) && ! isset($parts['pass'])
                 && (! isset($parts['port']) || $parts['port'] === 443)
                 && is_string($source['title'] ?? null) && filled($source['title']);

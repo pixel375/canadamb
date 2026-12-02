@@ -33,9 +33,11 @@ class Response(io.BytesIO):
 class SourceMonitorTest(unittest.TestCase):
     def test_host_allowlist_and_redirect_policy(self):
         self.assertTrue(monitor.allowed(URL))
+        self.assertTrue(monitor.allowed("https://www.edu.gov.mb.ca/k12/finance/temprespolicy.html"))
         for url in (
             "http://www.canada.ca/example",
             "https://www.canada.ca.example.org/",
+            "https://www.edu.gov.mb.ca.example.org/",
             "https://www.canada.ca@evil.example/",
             "https://user@www.canada.ca/",
             "https://www.canada.ca:444/",
