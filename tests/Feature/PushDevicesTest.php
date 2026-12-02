@@ -37,7 +37,7 @@ class PushDevicesTest extends TestCase
         $other = User::factory()->create();
         $this->actingAs($member)->postJson($url, $data)->assertNotFound();
         config(['network.push_devices' => true, 'network.push_public_key' => $point]);
-        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Register this device')->assertSee('Delivery is not available yet');
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Register this device')->assertSee('Delivery not available yet');
         foreach (['http://fcm.googleapis.com/test', 'https://fcm.googleapis.com.evil.test/test', 'https://127.0.0.1/test', 'https://fcm.googleapis.com:443/test'] as $endpoint) {
             $this->postJson($url, array_replace($data, ['endpoint' => $endpoint]))->assertUnprocessable();
         }

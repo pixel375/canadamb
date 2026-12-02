@@ -138,7 +138,7 @@
             </section>
         @endif
         @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
-            <details class="search-disclosure notification-settings"><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
+            <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
         @if($broadcastEnabled)
             <section class="panel form-stack">
                 <h2>Announcements</h2>
@@ -174,7 +174,7 @@
                 <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/preferences') }}">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\NotificationPreferences::version($preferences) }}">
                     <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>
-                    <label>Job alerts in this dashboard<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>
+                    @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))<label>Job alerts<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>@else<input type="hidden" name="job_summary" value="{{ $preferences['job_summary'] ? '1' : '0' }}">@endif
                     
                     <button class="button button-primary" aria-label="Save notification preferences">Save</button>
                 </form>

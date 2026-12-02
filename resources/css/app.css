@@ -2092,3 +2092,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .notification-settings { margin-top:20px; }
 .notification-settings > .panel { margin-top:8px; }
 @media(max-width:960px) { .discussion-thread-layout { grid-template-areas:"post" "replies" "composer" "aside"; } }
+
+.compact-search-disclosure > form { margin-top:8px; }
+.compact-search-disclosure > summary { min-height:44px; font-size:.9rem; }

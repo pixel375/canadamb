@@ -1,6 +1,17 @@
 import Alpine from 'alpinejs';
 
 // Search and filter disclosures start closed on every viewport.
+// Progressive enhancement for management/search forms not already in details.
+for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {
+    if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search')) continue;
+    if (!form.querySelector('input[type="search"], input[name="q"], select[name="sort"], select[name="status"], select[name="category"], input[name="reference"], select[name="location"]')) continue;
+    const disclosure = document.createElement('details');
+    disclosure.className = 'search-disclosure compact-search-disclosure';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Search & filters';
+    form.before(disclosure);
+    disclosure.append(summary, form);
+}
 
 
 const modes = ['system', 'light', 'dark'];

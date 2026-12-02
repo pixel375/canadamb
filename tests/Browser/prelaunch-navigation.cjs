@@ -268,6 +268,8 @@ const fs = require('node:fs');
                     'Subcategory did not preserve legacy listing URL');
                 if (width === 390) {
                     const categoryForm = page.locator('form.filter-bar[action="/marketplace"]');
+                    const openFilters = async () => { const details = page.locator('details.search-disclosure').filter({ has: categoryForm }); check(!(await details.evaluate(el => el.open)), 'Filters should start collapsed'); await details.locator(':scope > summary').click(); };
+                    await openFilters();
                     const mileage = categoryForm.locator('input[name="mileage_max"]');
                     await mileage.waitFor({ state: 'visible' });
                     await mileage.fill('80000');
@@ -275,11 +277,13 @@ const fs = require('node:fs');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('mileage_max') === '80000');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Vehicle detail filters overflow mobile');
+                    await openFilters();
                     await categoryForm.locator('select[name="category"]').selectOption('furniture');
                     check(await mileage.isDisabled(), 'Unrelated category must disable mileage filter');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('category') === 'furniture');
                     check(!new URL(page.url()).searchParams.has('mileage_max'), 'Unrelated vehicle filter was submitted');
+                    await openFilters();
                     await categoryForm.locator('select[name="category"]').selectOption('gaming');
                     const platform = categoryForm.locator('input[name="platform"]');
                     await platform.waitFor({ state: 'visible' });
@@ -290,7 +294,7 @@ const fs = require('node:fs');
                     await categoryForm.locator('select[name="condition"]').selectOption('good');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('platform') === 'PlayStation' && url.searchParams.get('condition') === 'good');
-                    check(await advanced.evaluate(el => el.open), 'Active advanced filter must reopen');
+                    check(!(await advanced.evaluate(el => el.open)), 'Active advanced filter should stay collapsed');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Gaming filters overflow mobile');
                 }
                 if (width === 320 || width === 390 || width === 1440) {
@@ -312,11 +316,9 @@ const fs = require('node:fs');
                         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Expanded filters overflow: ' + host + path + ' ' + width);
                     }
                     await page.goto(host + '/jobs?sort=deadline');
-                    check(await page.locator('form.filter-bar[action="/jobs"] .more-filters').evaluate(el => el.open),
-                        'Non-default job sort did not reopen advanced filters');
+                    check(!(await page.locator('form.filter-bar[action="/jobs"] .more-filters').evaluate(el => el.open)), 'Active advanced filters should start closed');
                     await page.goto(host + '/news?period=7');
-                    check(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open),
-                        'Active news period did not reopen advanced filters');
+                    check(!(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open)), 'Active advanced filters should start closed');
                     if (width === 390) {
                         // Use an isolated DOM-only fixture with real site JS; no request or data mutation.
                         await page.evaluate(() => {
