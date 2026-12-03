@@ -1,52 +1,15 @@
 <x-layouts.site title="Notifications">
     <div class="container page-shell narrow notification-feed">
         <div class="page-intro"><div><h1>Notifications</h1></div></div>
-        <nav class="notification-feed-filter" aria-label="Notifications filter">
-            @foreach(['all' => 'All', 'unread' => 'Unread'] as $mode => $label)
-                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $mode === 'unread' ? ['view' => 'unread'] : []) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
-            @endforeach
-        </nav>
-        <div class="panel activity-panel notification-list">
-            @forelse($items as $notice)
-                @php($isOwner = $notice->source === 'owner')
-                @php($isAnnouncement = $notice->source === 'announcement')
-                @php($target = $isOwner ? ($ownerDestinations[$notice->id] ?? \App\Support\OwnerNotifications::destination($notice->kind, (int) $notice->target_id)) : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id : '/community/'.$notice->thread_id.'/replies/'.$notice->target_id))
-                @php($action = $isOwner ? '/account/notifications/updates/'.$notice->id.'/open' : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id.'/read' : '/account/community-notifications/'.$notice->id.'/open'))
-                <article class="item-row notification-feed-item @if(!$notice->read_at) is-unread @endif">
-                    @if($notice->read_at)
-                        <a class="notification-feed-row" href="{{ \App\Support\OwnerNotifications::scopedDestination($target) }}">
-                    @else
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($action) }}">@csrf
-                            @if($isAnnouncement)<input type="hidden" name="open" value="1">@endif
-                            <button class="notification-feed-row" type="submit">
-                    @endif
-                        <span class="notification-feed-icon"><x-icon :name="$isAnnouncement ? 'bell' : ($isOwner ? 'check' : 'messages')" size="20"/></span>
-                        <span class="notification-feed-copy">
-                            <strong>{{ $isOwner ? \App\Support\OwnerNotifications::description($notice->kind, $notice->decision) : $notice->title }}</strong>
-                            @if(!$isOwner && !$isAnnouncement)<span>{{ $notice->actor_name }} {{ in_array($notice->target_id, $directReplies, true) ? 'replied to your comment.' : (in_array((int) $notice->thread_id, $eventThreads, true) ? 'commented on this event.' : 'posted a reply in this discussion.') }}</span>@endif
-                            @if($isAnnouncement)<span>{{ \Illuminate\Support\Str::limit($notice->body, 160) }}</span>@endif
-                            <small>{{ \Illuminate\Support\Carbon::parse($notice->created_at)->diffForHumans() }}</small>
-                        </span>
-                        @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
-                    @if($notice->read_at)</a>@else</button></form>@endif
-                </article>
-            @empty
-                <p class="notification-empty">{{ $view === 'unread' ? 'No unread notifications.' : 'No notifications yet.' }}</p>
-            @endforelse
-        </div>
-        @if($feed){{ $feed->links() }}@endif
-        @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
-            <p class="field-note">{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
-        @endif
         @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
             <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
         @if($broadcastEnabled)
             <section class="panel form-stack">
-                <h2>Announcements</h2>
+                <h2>Member announcements</h2>
                 
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/announcement-consent') }}" class="form-stack">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\BroadcastConsent::version($broadcastOptedIn) }}">
-                    <label>Announcements<select name="opted_in"><option value="0" @selected(!$broadcastOptedIn)>Do not receive announcements</option><option value="1" @selected($broadcastOptedIn)>Receive announcements</option></select></label>
+                    <label>Announcements in your notifications<select name="opted_in"><option value="0" @selected(!$broadcastOptedIn)>Do not receive announcements</option><option value="1" @selected($broadcastOptedIn)>Receive announcements</option></select></label>
                     <button class="button button-primary" aria-label="Save announcement preference">Save</button>
                 </form>
             </section>
@@ -83,6 +46,43 @@
         @endif
 
             </details>
+        @endif
+        <nav class="notification-feed-filter" aria-label="Notifications filter">
+            @foreach(['all' => 'All', 'unread' => 'Unread'] as $mode => $label)
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $mode === 'unread' ? ['view' => 'unread'] : []) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
+            @endforeach
+        </nav>
+        <div class="panel activity-panel notification-list">
+            @forelse($items as $notice)
+                @php($isOwner = $notice->source === 'owner')
+                @php($isAnnouncement = $notice->source === 'announcement')
+                @php($target = $isOwner ? ($ownerDestinations[$notice->id] ?? \App\Support\OwnerNotifications::destination($notice->kind, (int) $notice->target_id)) : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id : '/community/'.$notice->thread_id.'/replies/'.$notice->target_id))
+                @php($action = $isOwner ? '/account/notifications/updates/'.$notice->id.'/open' : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id.'/read' : '/account/community-notifications/'.$notice->id.'/open'))
+                <article class="item-row notification-feed-item @if(!$notice->read_at) is-unread @endif">
+                    @if($notice->read_at)
+                        <a class="notification-feed-row" href="{{ \App\Support\OwnerNotifications::scopedDestination($target) }}">
+                    @else
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($action) }}">@csrf
+                            @if($isAnnouncement)<input type="hidden" name="open" value="1">@endif
+                            <button class="notification-feed-row" type="submit">
+                    @endif
+                        <span class="notification-feed-icon"><x-icon :name="$isAnnouncement ? 'bell' : ($isOwner ? 'check' : 'messages')" size="20"/></span>
+                        <span class="notification-feed-copy">
+                            <strong>{{ $isOwner ? \App\Support\OwnerNotifications::description($notice->kind, $notice->decision) : $notice->title }}</strong>
+                            @if(!$isOwner && !$isAnnouncement)<span>{{ $notice->actor_name }} {{ in_array($notice->target_id, $directReplies, true) ? 'replied to your comment.' : (in_array((int) $notice->thread_id, $eventThreads, true) ? 'commented on this event.' : 'posted a reply in this discussion.') }}</span>@endif
+                            @if($isAnnouncement)<span>{{ \Illuminate\Support\Str::limit($notice->body, 160) }}</span>@endif
+                            <small>{{ \Illuminate\Support\Carbon::parse($notice->created_at)->diffForHumans() }}</small>
+                        </span>
+                        @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
+                    @if($notice->read_at)</a>@else</button></form>@endif
+                </article>
+            @empty
+                <p class="notification-empty">{{ $view === 'unread' ? 'No unread notifications.' : 'No notifications yet.' }}</p>
+            @endforelse
+        </div>
+        @if($feed){{ $feed->links() }}@endif
+        @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
+            <p class="field-note">{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
         @endif
     </div>
 </x-layouts.site>

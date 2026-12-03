@@ -1,5 +1,5 @@
 <x-layouts.admin title="Notifications">
-    <div class="page-intro"><div><p class="section-label">Experience &amp; configuration</p><h1>Notification centre</h1><p>Review in-site notification activity across the shared network.</p></div></div>
+    <div class="page-intro"><div><p class="section-label">Experience &amp; configuration</p><h1>Notification centre</h1><p>Review in-site notification activity across the shared network.</p></div><a class="button button-outline" href="/admin/announcements">Site announcements</a></div>
     <form method="get" action="/admin/notifications" class="panel saved-search mb-4">
         <label>Reporting period<select name="days">@foreach([7,30,90] as $period)<option value="{{ $period }}" @selected($days === $period)>Last {{ $period }} days</option>@endforeach</select></label>
         <button class="button button-primary">Update report</button>
@@ -15,8 +15,8 @@
     </section>
     @if($broadcastEnabled)
         <section class="panel form-stack">
-            <h2>Preview a network announcement</h2>
-            <p>Only verified members who separately opted into announcements are counted. This is an audited preview, not a send operation.</p>
+            <h2>Preview a member announcement</h2>
+            <p>Only verified members who separately opted into announcements are counted. This is an audited preview, not a send operation. Site banners are managed separately.</p>
             <form method="post" action="/admin/notifications/preview" class="form-stack">@csrf
                 <label>Title<input name="title" required maxlength="120" value="{{ old('title') }}"></label>
                 <label>Message<textarea name="body" required maxlength="1000" rows="5">{{ old('body') }}</textarea></label>

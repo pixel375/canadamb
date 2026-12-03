@@ -557,3 +557,6 @@ Other/Custom verification: exact 9d529f93 dedicated browser 47176039278 passed. 
 
 
 Other/Custom follow-up: afc2ea23 verified deployed 47177517704 (all five jobs). Extended member/admin numeric location filters and removed legacy admin-review requirement from pending signup self-service while preserving member consent before making historical private labels public. No mass conversion, schema changes or production data writes. New CI pending; verify and return to availability review.
+
+
+Live availability pass 05: exact 39cd7bb6 all CI and deploy 47186218887 (five jobs) green. Other/Custom follow-up technically complete; owner visual acceptance outstanding. Moved collapsed member notification preferences above feed and differentiated member announcements from site banners; linked separate admin page and expanded feature-enabled browser acceptance. No production setting, permission, delivery or schema changes. Fresh CI pending.

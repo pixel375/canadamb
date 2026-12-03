@@ -139,6 +139,33 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         check(await member.locator('select[name=member_messages]').inputValue() === '1', 'Explicit consent did not persist');
         check(await member.locator('select[name=official_messages]').inputValue() === '0', 'Member consent unexpectedly changed official consent');
         console.log('PASS: messaging preference discoverability and independent explicit consent');
+
+        for (const width of [390, 1440]) {
+            await member.setViewportSize({ width, height: 900 });
+            await visit(member, '/account/notifications');
+            const preferences = member.locator('details.notification-settings');
+            check(await preferences.count() === 1, 'Notification settings unavailable');
+            check(await preferences.evaluate(el => !el.open && !!(el.compareDocumentPosition(document.querySelector('.notification-list')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'Settings must be collapsed and before the feed');
+            await preferences.locator('summary').click();
+            await preferences.getByRole('heading', { name: 'Member announcements', exact: true }).waitFor({ state: 'visible' });
+            check(await preferences.locator('select[name=opted_in]').inputValue() === '0', 'Announcement consent default changed');
+            check(await preferences.locator('select[name=job_summary]').count() === 0, 'Retired job-search preferences exposed');
+            check(await preferences.locator('[data-push-register]').count() === 0, 'Device registration offered without key');
+            await preferences.locator('select[name=discussion_replies]').selectOption(width === 390 ? '0' : '1');
+            await preferences.getByRole('button', { name: 'Save notification preferences', exact: true }).click();
+            await member.getByText('Notification preferences saved across the network.', { exact: true }).waitFor();
+            await visit(member, '/account/notifications');
+            await member.locator('details.notification-settings summary').click();
+            check(await member.locator('select[name=discussion_replies]').inputValue() === (width === 390 ? '0' : '1'), 'Discussion preference not persisted');
+            check(await member.locator('select[name=opted_in]').inputValue() === '0', 'Discussion preference altered broadcast consent');
+            await member.screenshot({ path: 'test-results/notification-settings-' + width + '.png' });
+        }
+        await visit(admin, '/admin/notifications');
+        await admin.getByRole('heading', { name: 'Preview a member announcement', exact: true }).waitFor({ state: 'visible' });
+        await admin.getByText('In-site delivery: Disabled', { exact: true }).waitFor({ state: 'visible' });
+        await admin.getByRole('link', { name: 'Site announcements', exact: true }).last().click();
+        await admin.waitForURL(url => url.pathname === '/admin/announcements');
+        console.log('PASS: compact notification settings, independent consent, disabled external delivery and separate admin banner navigation');
     } catch (error) {
         for (const [label, page] of [['member', member], ['admin', admin], ['guest', guest]]) {
             try {
