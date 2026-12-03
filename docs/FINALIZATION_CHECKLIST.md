@@ -560,3 +560,5 @@ Other/Custom follow-up: afc2ea23 verified deployed 47177517704 (all five jobs). 
 
 
 Live availability pass 05: exact 39cd7bb6 all CI and deploy 47186218887 (five jobs) green. Other/Custom follow-up technically complete; owner visual acceptance outstanding. Moved collapsed member notification preferences above feed and differentiated member announcements from site banners; linked separate admin page and expanded feature-enabled browser acceptance. No production setting, permission, delivery or schema changes. Fresh CI pending.
+
+Urgent search/history recovery pass: 158889b1 verified all CI and deploy 47189609624. Owner reported raw 422, worker JavaScript and missing conditional field after Back. Fixed shared custom validation recovery, document session history, sessionless PWA endpoints, calendar date validation, and pageshow synchronization. Expanded regression tests including enabled service worker. No new migrations, live data changes or access-gate relaxation. Verification pending.

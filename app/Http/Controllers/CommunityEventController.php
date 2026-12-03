@@ -56,7 +56,9 @@ class CommunityEventController extends Controller
         }
         if (isset($filters['day'])) {
             $day = CarbonImmutable::createFromFormat('!Y-m-d', $filters['day'], 'America/Winnipeg');
-            abort_if($month && $day->format('Y-m') !== $month->format('Y-m'), 422);
+            if ($month && $day->format('Y-m') !== $month->format('Y-m')) {
+                throw ValidationException::withMessages(['day' => 'Choose a day within the selected month.']);
+            }
             $this->community->overlapping($query, $day, $day->addDay());
         }
         $items = $query->orderBy('starts_at')->orderBy('id')->paginate(24)->appends(LocationScope::preserveAll($filters));
@@ -110,7 +112,9 @@ class CommunityEventController extends Controller
         }
         if (isset($filters['day'])) {
             $day = CarbonImmutable::createFromFormat('!Y-m-d', $filters['day'], 'America/Winnipeg');
-            abort_if(isset($filters['month']) && $day->format('Y-m') !== $filters['month'], 422);
+            if (isset($filters['month']) && $day->format('Y-m') !== $filters['month']) {
+                throw ValidationException::withMessages(['day' => 'Choose a day within the selected month.']);
+            }
             $this->community->overlapping($query, $day, $day->addDay());
         }
         $events = $query->orderBy('starts_at')->orderBy('id')->limit(50)->get();

@@ -117,6 +117,22 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await customText.waitFor({ state: 'visible' });
         check(await customText.evaluate(el => !el.disabled && el.required), 'Custom field not restored on Back');
         console.log('PASS: actual mobile filter form, invalid name recovery, empty search and restored custom controls');
+
+        // Exercise the installed-app request path too; the main fixture blocks workers.
+        const workerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
+        try {
+            await visit(workerPage, '/marketplace?view=all');
+            await workerPage.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+            await workerPage.evaluate(() => fetch('/sw.js', { cache: 'no-store' }).then(response => response.text()));
+            await visit(workerPage, '/marketplace?view=all&location=other-rural&custom_community=Unknown+worker+fixture');
+            check(new URL(workerPage.url()).pathname === '/marketplace', 'Validation navigated to a background resource');
+            await workerPage.getByText('No matching community. Enter the full name or choose a listed community.', { exact: true }).first().waitFor();
+            await visit(workerPage, '/marketplace?view=all&q=&location=&category=&min_price=&max_price=');
+            check(await workerPage.locator('h1').count() > 0, 'Empty installed-app search did not render HTML');
+        } finally {
+            await workerPage.close();
+        }
+        console.log('PASS: active service worker, invalid and empty search remain on normal HTML pages');
         await visit(member, '/community/new');
         await checkKnown(member);
         await visit(member, '/community/new?type=event');
