@@ -65,7 +65,7 @@ final class AdminNavigation
         if ($network) {
             $groups['Operations & privacy'] = array_values(array_filter([
                 ['/admin/readiness', 'Launch readiness', 'shield'],
-                CommunitySuggestions::enabled() ? ['/admin/community-suggestions', 'Community suggestions', 'map'] : null,
+                CommunitySuggestions::enabled() ? ['/admin/community-suggestions', 'Custom communities', 'map'] : null,
                 ['/admin/audit', 'Audit log', 'news'],
                 $settings ? ['/admin/media-inventory', 'Media inventory', 'photo'] : null,
                 $settings && PrivacyRequests::enabled() ? ['/admin/privacy-requests', 'Privacy requests', 'shield'] : null,

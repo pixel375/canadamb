@@ -549,3 +549,5 @@ Dedicated e2c38f76 browser 47172149753 failed at attachment-only assertion befor
 ## Other/Custom revised scope
 
 Owner changed requirements after verified 04869899 deployment 47173643681. Immediate custom location creation/use with hidden dropdown membership and promotion-only admin, normalization, registration/posting and central preference integration, no new migration. Existing legacy pending signup data preserved; filter/read paths, tests and live verification must be completed before closure. No production test data or external send.
+
+Other/Custom core, public filters and browser/feature test updates prepared. Existing historical review service is retained for legacy data compatibility; public admin routes now only promote. Unknown search-only names do not create database records. Remaining audit: legacy pending signup reconciliation, account/admin-specific filters and full test/live verification.

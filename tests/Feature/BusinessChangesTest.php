@@ -39,18 +39,17 @@ class BusinessChangesTest extends TestCase
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($manager->id, ['role' => 'manager']);
         $brandon = Location::where('slug', 'brandon')->sole();
-        $elkhorn = Location::where('slug', 'elkhorn')->sole();
         $branch = $business->locations()->create(['location_id' => $brandon->id, 'address' => '1 Original Road']);
         $url = 'https://canadamb.ca/account/businesses/'.$business->id.'/changes';
         $data = ['kind' => 'branch-relocate', 'branch_id' => $branch->id, 'location_id' => 'other-rural', 'custom_community' => 'Unlisted branch fixture', 'address' => '2 New Road'];
         $this->actingAs($manager)->postJson($url, $data)->assertNotFound();
         $this->assertDatabaseCount('community_suggestions', 0);
-        $this->actingAs($owner)->get($url)->assertOk()->assertSee('Other / Rural');
-        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('Other / Custom');
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('community_suggestions', 1);
-        $this->assertDatabaseCount('business_change_requests', 0);
-        $this->post($url, array_replace($data, ['custom_community' => '  eLkHoRn  ']))->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-relocate', 'location_id' => $elkhorn->id, 'status' => 'pending']);
+        $place = Location::where('name', 'Unlisted Branch Fixture')->sole();
+        $this->assertFalse((bool) $place->selectable);
+        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-relocate', 'location_id' => $place->id, 'status' => 'pending']);
         $this->assertDatabaseCount('business_locations', 1);
         $this->assertSame($brandon->id, $branch->fresh()->location_id);
         $this->assertTrue($branch->fresh()->isOpen());
@@ -70,11 +69,11 @@ class BusinessChangesTest extends TestCase
         $data = ['kind' => 'branch-add', 'location_id' => 'other-rural', 'custom_community' => 'Unknown add fixture', 'address' => '2 New Road'];
         $this->actingAs($manager)->postJson('https://brandonmb.ca'.$url, $data)->assertUnprocessable()->assertJsonValidationErrors('location_id');
         $this->assertDatabaseCount('community_suggestions', 0);
-        $this->postJson('https://canadamb.ca'.$url, $data)->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+        $this->post('https://canadamb.ca'.$url, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('community_suggestions', 1);
-        $this->assertDatabaseCount('business_change_requests', 0);
-        $this->post('https://canadamb.ca'.$url, array_replace($data, ['custom_community' => 'Elkhorn']))->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-add', 'location_id' => Location::where('slug', 'elkhorn')->sole()->id, 'status' => 'pending']);
+        $place = Location::where('name', 'Unknown Add Fixture')->sole();
+        $this->assertFalse((bool) $place->selectable);
+        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-add', 'location_id' => $place->id, 'status' => 'pending']);
         $this->assertDatabaseCount('business_locations', 1);
     }
 

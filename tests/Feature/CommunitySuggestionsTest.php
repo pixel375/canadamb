@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
+use App\Support\CustomCommunities;
 use App\Support\RetentionInventory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -68,70 +69,68 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertDatabaseCount('community_suggestion_members', 0);
     }
 
-    public function test_admin_queue_and_review_actions_are_gated_and_create_only_explicitly_reviewed_locations(): void
+    public function test_admin_can_promote_a_hidden_location_without_changing_its_identity(): void
     {
         $member = User::factory()->create();
         $admin = User::factory()->create(['role' => 'network_admin']);
-        $id = CommunitySuggestions::submit($member, 'Review fixture')['suggestion_id'];
+        $place = CustomCommunities::useName($member, '  rEVIEW fixture  ');
+        $this->assertSame('Review Fixture', $place->name);
+        $this->assertFalse((bool) $place->selectable);
+        $this->assertSame($place->id, CustomCommunities::useName($member, 'REVIEW FIXTURE')->id);
+        $this->assertDatabaseCount('community_suggestion_members', 1);
+        $id = DB::table('community_suggestions')->where('location_id', $place->id)->value('id');
         $url = 'https://canadamb.ca/admin/community-suggestions';
         $this->actingAs($admin)->get($url)->assertNotFound();
         config(['network.community_suggestions' => true]);
         $this->actingAs($member)->get($url)->assertForbidden();
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Review fixture')->assertDontSee($member->email);
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Review Fixture')->assertDontSee($member->email);
         $this->get('https://brandonmb.ca/admin/community-suggestions')->assertNotFound();
-        $this->postJson($url.'/'.$id, ['action' => 'add'])->assertUnprocessable();
-        $this->assertDatabaseMissing('locations', ['name' => 'Review fixture']);
-        $data = ['action' => 'add', 'review_note' => 'Verified Manitoba community against an official source.', 'confirm' => '1'];
-        $this->post($url.'/'.$id, $data)->assertRedirect($url)->assertSessionHasNoErrors();
-        $location = Location::where('name', 'Review fixture')->sole();
-        $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'location_id' => $location->id, 'status' => 'approved']);
-        $this->assertSame(['location_id' => $location->id, 'suggestion_id' => null], CommunitySuggestions::submit($member, 'REVIEW fixture'));
-        $this->post($url.'/'.$id, $data)->assertStatus(409);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'community-suggestion.reviewed', 'actor_id' => $admin->id]);
-        $other = CommunitySuggestions::submit($member, 'Alternate fixture')['suggestion_id'];
-        $this->post($url.'/'.$other, array_replace($data, ['action' => 'link', 'location_id' => $location->id]))->assertRedirect($url)->assertSessionHasNoErrors();
-        $this->assertSame(['location_id' => $location->id, 'suggestion_id' => null], CommunitySuggestions::submit($member, 'alternate fixture'));
-        $this->assertSame(1, Location::where('name', 'Review fixture')->count());
+        $this->postJson($url.'/'.$id, ['action' => 'reject'])->assertUnprocessable();
+        $this->post($url.'/'.$id, ['action' => 'add'])->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $place->fresh()->selectable);
+        $this->assertSame($place->id, CustomCommunities::useName($member, 'review fixture')->id);
+        $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'location_id' => $place->id, 'status' => 'approved']);
+        $this->post($url.'/'.$id, ['action' => 'add'])->assertStatus(409);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'community-suggestion.promoted', 'actor_id' => $admin->id]);
     }
 
-    public function test_direct_review_cannot_bypass_verified_member_ranking(): void
+    public function test_distinct_member_ranking_does_not_require_location_verification(): void
     {
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
-        $id = CommunitySuggestions::submit($member, 'Private unverified fixture')['suggestion_id'];
-        $member->forceFill(['email_verified_at' => null])->save();
-        config(['network.community_suggestions' => true]);
-        $url = 'https://canadamb.ca/admin/community-suggestions';
-        $this->actingAs($admin)->get($url)->assertOk()->assertDontSee('Private unverified fixture');
-        $data = ['action' => 'add', 'review_note' => 'Verified Manitoba community against an official source.', 'confirm' => '1'];
-        $this->postJson($url.'/'.$id, $data)->assertNotFound();
-        $member->delete();
-        $this->postJson($url.'/'.$id, $data)->assertNotFound();
-        $this->assertDatabaseMissing('locations', ['name' => 'Private unverified fixture']);
-        $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'status' => 'pending']);
+        $first = User::factory()->create();
+        $second = User::factory()->create(['email_verified_at' => null]);
+        $place = CustomCommunities::useName($first, 'ranking fixture');
+        CustomCommunities::useName($first, 'RANKING FIXTURE');
+        CustomCommunities::useName($second, 'Ranking Fixture');
+        $this->assertSame(2, (int) CustomCommunities::ranked()->first()->request_count);
+        $this->assertFalse((bool) $place->fresh()->selectable);
+        $this->assertSame($place->id, CustomCommunities::lookup('ranking fixture')->id);
     }
 
-    public function test_verified_member_can_request_a_community_without_changing_browse_scope(): void
+    public function test_custom_preference_and_public_filters_use_hidden_location(): void
     {
         $member = User::factory()->create();
         $url = 'https://canadamb.ca/communities';
-        $data = ['location' => 'other-rural', 'custom_community' => 'Rural preference fixture'];
-        $this->actingAs($member)->get($url)->assertOk()->assertDontSee('Other / Rural');
+        $data = ['location' => 'other-rural', 'custom_community' => 'rural preference fixture'];
+        $this->actingAs($member)->get($url)->assertOk()->assertDontSee('Other / Custom');
         $this->post($url.'/preference', $data)->assertForbidden();
         config(['network.community_suggestions' => true]);
-        $this->get($url)->assertOk()->assertSee('Other / Rural');
+        $this->get($url)->assertOk()->assertSee('Other / Custom');
         $this->post($url.'/preference', ['location' => 'other-rural'])->assertSessionHasErrors('custom_community');
-        $this->post($url.'/preference', array_replace($data, ['custom_community' => '  bRaNdOn  ']))
-            ->assertRedirect('/?location=brandon');
-        $this->post($url.'/preference', $data)->assertRedirect('/communities')->assertSessionHasNoErrors()
-            ->assertSessionHas('status', 'Community requested. Your current browsing location is unchanged.');
-        $this->assertDatabaseCount('community_suggestions', 1);
-        $this->assertDatabaseMissing('locations', ['name' => 'Rural preference fixture']);
-        $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
-        $unverified = User::factory()->create(['email_verified_at' => null]);
-        $this->actingAs($unverified)->get($url)->assertOk()->assertDontSee('Other / Rural');
-        $this->post($url.'/preference', $data)->assertForbidden();
+        $this->post($url.'/preference', array_replace($data, ['custom_community' => '  bRaNdOn  ']))->assertRedirect('/?location=brandon');
+        $response = $this->post($url.'/preference', $data);
+        $place = Location::where('name', 'Rural Preference Fixture')->sole();
+        $response->assertRedirect('/?location='.$place->slug)->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $place->selectable);
         $this->assertDatabaseCount('community_suggestion_members', 1);
+        foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news'] as $path) {
+            $value = $path === 'jobs' ? 'place:'.$place->slug : $place->slug;
+            $query = http_build_query(['location' => 'other-rural', 'custom_community' => 'RURAL preference fixture'], '', '&', PHP_QUERY_RFC3986);
+            $this->get('https://canadamb.ca/'.$path.'?'.$query)->assertRedirect('/'.$path.'?'.http_build_query(['location' => $value], '', '&', PHP_QUERY_RFC3986));
+            $this->get('https://canadamb.ca/'.$path.'?'.http_build_query(['location' => $value]))->assertOk();
+        }
+        $this->get('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')->assertStatus(422);
+        $this->assertDatabaseMissing('locations', ['name' => 'Unknown Unused Fixture']);
+        $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
     }
 
     public function test_community_request_export_is_private_and_works_when_intake_is_disabled(): void
@@ -148,17 +147,16 @@ class CommunitySuggestionsTest extends TestCase
             ->assertJsonMissingPath('records.0.review_note')->assertDontSee('Private other fixture');
     }
 
-    public function test_publication_custom_names_never_fall_back_to_province_wide_or_create_unreviewed_content(): void
+    public function test_publication_custom_names_use_immediately_available_hidden_location(): void
     {
         config(['network.community_suggestions' => true, 'network.property_drafts' => true]);
         $member = User::factory()->create();
         $main = 'https://canadamb.ca';
-        $brandon = Location::where('slug', 'brandon')->sole();
         $this->actingAs($member);
         foreach (['/marketplace/new', '/community/new', '/community/new?type=event', '/account/properties/new'] as $path) {
-            $this->get($main.$path)->assertOk()->assertSee('Other / Rural');
+            $this->get($main.$path)->assertOk()->assertSee('Other / Custom');
         }
-        $this->get('https://brandonmb.ca/marketplace/new')->assertOk()->assertDontSee('Other / Rural');
+        $this->get('https://brandonmb.ca/marketplace/new')->assertOk()->assertDontSee('Other / Custom');
         $forms = [
             '/marketplace' => ['listings', ['title' => 'Rural table fixture', 'description' => 'A solid wood table.', 'category' => 'furniture', 'condition' => 'good', 'price' => '20']],
             '/community' => ['community_threads', ['title' => 'Rural discussion fixture', 'body' => 'A sufficiently long discussion body.', 'category' => 'general']],
@@ -166,16 +164,15 @@ class CommunitySuggestionsTest extends TestCase
             '/account/properties' => ['property_listings', ['title' => 'Rural property fixture', 'description' => 'A sufficiently long property description.', 'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price' => '100000']],
         ];
         foreach ($forms as $path => [$table, $data]) {
-            $this->postJson($main.$path, $data + ['location_id' => 'other-rural', 'custom_community' => 'Unlisted publication fixture'])
-                ->assertUnprocessable()->assertJsonValidationErrors('custom_community');
-            $this->assertDatabaseCount($table, 0);
-            $this->post($main.$path, $data + ['location_id' => 'other-rural', 'custom_community' => '  bRaNdOn  '])
+            $this->post($main.$path, $data + ['location_id' => 'other-rural', 'custom_community' => 'Unlisted publication fixture'])
                 ->assertRedirect()->assertSessionHasNoErrors();
-            $this->assertDatabaseHas($table, ['title' => $data['title'], 'location_id' => $brandon->id]);
+            $place = Location::where('name', 'Unlisted Publication Fixture')->sole();
+            $this->assertFalse((bool) $place->selectable);
+            $this->assertDatabaseHas($table, ['title' => $data['title'], 'location_id' => $place->id]);
         }
         $this->assertDatabaseCount('community_suggestions', 1);
         $this->assertDatabaseCount('community_suggestion_members', 1);
-        $this->assertDatabaseMissing('locations', ['name' => 'Unlisted publication fixture']);
+        $this->assertSame(1, Location::where('name', 'Unlisted Publication Fixture')->count());
     }
 
     public function test_publication_custom_names_are_rejected_on_local_portals_and_when_disabled(): void
@@ -205,8 +202,8 @@ class CommunitySuggestionsTest extends TestCase
         $this->postJson($url, ['custom_community' => '  bRaNdOn  '])->assertOk()
             ->assertJsonPath('status', 'available')->assertJsonPath('location_id', $brandon->id)->assertJsonPath('exact', true);
         $this->postJson($url, ['custom_community' => 'Inline rural fixture', 'title' => 'Do not persist this', 'user_id' => 99999])
-            ->assertOk()->assertExactJson(['status' => 'pending'])->assertHeader('Cache-Control', 'no-store, private');
-        $this->postJson($url, ['custom_community' => 'INLINE rural fixture'])->assertOk()->assertExactJson(['status' => 'pending']);
+            ->assertOk()->assertJsonPath('status', 'available')->assertJsonPath('name', 'Inline Rural Fixture')->assertHeader('Cache-Control', 'no-store, private');
+        $this->postJson($url, ['custom_community' => 'INLINE rural fixture'])->assertOk()->assertJsonPath('status', 'available')->assertJsonPath('name', 'Inline Rural Fixture');
         $this->assertDatabaseCount('community_suggestions', 1);
         $this->assertDatabaseCount('community_suggestion_members', 1);
         $this->assertDatabaseCount('community_threads', 0);
@@ -223,17 +220,15 @@ class CommunitySuggestionsTest extends TestCase
         $member = User::factory()->create();
         $this->actingAs($member);
         $url = 'https://canadamb.ca/account/businesses';
-        $this->get($url.'/new')->assertOk()->assertSee('Other / Rural')->assertSee('Request community');
-        $this->get('https://brandonmb.ca/account/businesses/new')->assertOk()->assertDontSee('Other / Rural');
+        $this->get($url.'/new')->assertOk()->assertSee('Other / Custom');
+        $this->get('https://brandonmb.ca/account/businesses/new')->assertOk()->assertDontSee('Other / Custom');
         $data = ['name' => 'Rural business fixture', 'category' => 'services', 'address' => '123 Fixture Road', 'location_id' => 'other-rural'];
-        $this->postJson($url, $data + ['custom_community' => 'Unlisted business fixture'])
-            ->assertUnprocessable()->assertJsonValidationErrors('custom_community');
-        $this->assertDatabaseCount('businesses', 0);
-        $this->assertDatabaseCount('business_locations', 0);
+        $this->post($url, $data + ['custom_community' => 'Unlisted business fixture'])->assertRedirect()->assertSessionHasNoErrors();
+        $place = Location::where('name', 'Unlisted Business Fixture')->sole();
+        $this->assertFalse((bool) $place->selectable);
         $this->assertDatabaseCount('community_suggestions', 1);
-        $this->post($url, $data + ['custom_community' => '  bRaNdOn  '])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('businesses', ['name' => $data['name'], 'status' => 'pending']);
-        $this->assertDatabaseHas('business_locations', ['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => $data['address']]);
+        $this->assertDatabaseHas('business_locations', ['location_id' => $place->id, 'address' => $data['address']]);
         $this->assertDatabaseCount('community_suggestion_members', 1);
     }
 

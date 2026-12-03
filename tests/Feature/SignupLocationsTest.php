@@ -178,40 +178,24 @@ class SignupLocationsTest extends TestCase
             ->assertDontSee('Signup community: Brandon');
     }
 
-    public function test_other_rural_signup_stays_private_until_verified_reviewed_and_confirmed(): void
+    public function test_custom_signup_immediately_records_consented_hidden_location(): void
     {
         Notification::fake();
         config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
         $url = 'https://canadamb.ca/register';
-        $this->get($url)->assertOk()->assertSee('Other / Rural');
+        $this->get($url)->assertOk()->assertSee('Other / Custom');
         $data = ['name' => 'Rural signup', 'email' => 'rural-signup@example.test', 'password' => 'Test4567',
             'password_confirmation' => 'Test4567', 'location_id' => 'other-rural', 'location_public' => '1'];
         $this->post($url, $data)->assertSessionHasErrors('custom_community');
         $this->assertDatabaseCount('users', 0);
-        $this->post($url, $data + ['custom_community' => 'Private rural signup fixture'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->post($url, $data + ['custom_community' => 'rural signup fixture'])->assertSessionHasNoErrors()->assertRedirect();
         $user = User::where('email', $data['email'])->sole();
-        $this->assertDatabaseCount('user_signup_locations', 0);
-        $this->assertNull(SignupLocations::publicName($user->id));
-        $this->assertCount(0, CommunitySuggestions::ranked()->get());
-        $pending = DB::table('pending_signup_communities')->where('user_id', $user->id)->sole();
-        $this->actingAs($user)->get('https://canadamb.ca/account/settings')->assertOk()->assertSee('Private rural signup fixture');
-        $user->forceFill(['email_verified_at' => now()])->save();
-        $this->assertSame(1, (int) CommunitySuggestions::ranked()->first()->request_count);
-        $this->actingAs($user)->get('https://canadamb.ca/users/'.$user->id)->assertOk()->assertDontSee('Private rural signup fixture');
-        $brandon = Location::where('slug', 'brandon')->sole();
-        $confirm = 'https://canadamb.ca/account/settings/signup-community';
-        $this->postJson($confirm, ['location_id' => $brandon->id, 'location_public' => '1'])->assertUnprocessable();
-        $admin = User::factory()->create(['role' => 'network_admin']);
-        CommunitySuggestions::review($admin, $pending->suggestion_id, ['action' => 'link', 'location_id' => $brandon->id, 'review_note' => 'Reviewed against official source.']);
-        $this->assertNull(SignupLocations::publicName($user->id));
-        $this->post('https://canadamb.ca/account/data-export', ['section' => 'profile', 'current_password' => 'Test4567'])
-            ->assertOk()->assertJsonPath('records.0.pending_signup_community.name', 'Private rural signup fixture');
-        $this->postJson($confirm, ['location_id' => $brandon->id])->assertUnprocessable();
-        $this->postJson($confirm, ['location_id' => Location::where('slug', 'winnipeg')->sole()->id, 'location_public' => '1'])->assertUnprocessable();
-        $this->post($confirm, ['location_id' => $brandon->id, 'location_public' => '1'])->assertRedirect('/account/settings');
-        $this->assertSame('Brandon', SignupLocations::publicName($user->id));
+        $place = Location::where('name', 'Rural Signup Fixture')->sole();
+        $this->assertFalse((bool) $place->selectable);
+        $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $place->id]);
+        $this->assertSame('Rural Signup Fixture', SignupLocations::publicName($user->id));
         $this->assertDatabaseCount('pending_signup_communities', 0);
-        $this->postJson($confirm, ['location_id' => $brandon->id, 'location_public' => '1'])->assertStatus(409);
+        $this->assertNotContains($place->id, SignupLocations::choices()->pluck('id')->all());
     }
 
     public function test_other_rural_signup_resolves_existing_name_without_creating_request(): void
@@ -227,7 +211,7 @@ class SignupLocationsTest extends TestCase
         $this->assertDatabaseCount('pending_signup_communities', 0);
     }
 
-    public function test_previously_linked_alternate_signup_name_requires_confirmation(): void
+    public function test_previously_linked_alternate_signup_name_reuses_existing_location(): void
     {
         Notification::fake();
         config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
@@ -240,9 +224,8 @@ class SignupLocationsTest extends TestCase
             'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_id' => 'other-rural',
             'custom_community' => 'Alternate signup fixture', 'location_public' => '1'])->assertRedirect()->assertSessionHasNoErrors();
         $user = User::where('email', 'alternate-rural@example.test')->sole();
-        $this->assertNull(SignupLocations::publicName($user->id));
-        $this->assertDatabaseHas('pending_signup_communities', ['user_id' => $user->id, 'suggestion_id' => $suggestion]);
-        $this->assertSame('Brandon', SignupLocations::pending($user->id)->approved_name);
+        $this->assertSame('Brandon', SignupLocations::publicName($user->id));
+        $this->assertDatabaseCount('pending_signup_communities', 0);
     }
 
     public function test_prelaunch_gate_and_legacy_profile_remain_safe(): void

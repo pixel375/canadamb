@@ -53,45 +53,35 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             console.log('PASS: repeated Marketplace canonical match at width ' + width);
         }
         await member.setViewportSize({ width: 390, height: 844 });
-        await chooseCustom(member);
-        await member.locator('input[name=title]').fill('Unsubmitted browser listing fixture');
-        const photo = member.locator('input[type=file][name="photos[]"]');
-        await photo.setInputFiles({
-            name: 'fixture.png', mimeType: 'image/png',
-            buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV9sAAAAASUVORK5CYII=', 'base64'),
-        });
+        // Actual preference POST creates a usable hidden location without review.
+        await visit(member, '/communities');
+        await member.locator('select[name=location]').selectOption('other-rural');
+        await input(member).fill('disposable browser rural fixture');
+        await input(member).press('Tab');
         const name = 'Disposable Browser Rural Fixture';
-        await input(member).fill(name);
-        const request = member.waitForRequest(r => r.url().endsWith('/communities/request') && r.method() === 'POST');
-        await member.getByRole('button', { name: 'Request community', exact: true }).click();
-        const sent = (await request).postDataJSON();
-        check(Object.keys(sent).length === 1 && sent.custom_community === name, 'Inline request transmitted other form data');
-        await member.getByText('Requested. Choose an existing community or return after approval.', { exact: true }).waitFor();
-        check(new URL(member.url()).pathname === '/marketplace/new', 'Inline request navigated away');
-        check(await member.locator('input[name=title]').inputValue() === 'Unsubmitted browser listing fixture', 'Inline request lost text');
-        check(await photo.evaluate(el => el.files.length) === 1, 'Inline request lost selected photo');
-        await member.screenshot({ path: 'test-results/other-rural-pending-mobile.png', fullPage: true });
-        console.log('PASS: real inline request preserves text and photo without transmitting them');
-
+        check(await input(member).inputValue() === name, 'Custom location capitalization not normalized');
+        await member.getByRole('button', { name: 'Set location', exact: true }).click();
+        await member.waitForURL(url => url.pathname === '/' && url.searchParams.get('location')?.startsWith('custom-'));
+        const slug = new URL(member.url()).searchParams.get('location');
+        for (const path of ['/marketplace?view=all', '/businesses', '/business-updates', '/community', '/events', '/jobs', '/news', '/real-estate']) {
+            await visit(member, path + (path.includes('?') ? '&' : '?') + 'location=other-rural&custom_community=' + encodeURIComponent(name.toUpperCase()));
+            check(new URL(member.url()).searchParams.get('location') === (path === '/jobs' ? 'place:' + slug : slug), 'Custom filter did not resolve on ' + path);
+            check(await member.locator('select[name=location] option[value=other-rural]').count() === 1, 'Custom choice missing on ' + path);
+            check(await member.locator('select[name=location] option').filter({hasText: name}).count() === 0, 'Unlisted community leaked into standard dropdown');
+        }
         await login(admin, 'browser-admin@example.test', 'browser-qa-admin-password-only');
         await visit(admin, '/admin/community-suggestions');
         const card = admin.locator('article').filter({ has: admin.getByRole('heading', { name, exact: true }) });
-        check(await card.count() === 1, 'Requested community missing or duplicated in administrator queue');
-        await card.getByText('1 requests', { exact: true }).waitFor();
-        await card.locator('summary').click();
-        await card.locator('select[name=action]').selectOption('add');
-        await card.locator('textarea[name=review_note]').fill('Disposable isolated browser QA verification fixture.');
-        await card.locator('input[name=confirm]').check();
-        await card.getByRole('button', { name: 'Submit review' }).click();
+        await card.getByText('1 member', { exact: true }).waitFor();
+        await card.getByRole('button', { name: 'Add to list', exact: true }).click();
         await card.waitFor({ state: 'detached' });
-        await member.getByRole('button', { name: 'Request community', exact: true }).click();
-        await field(member).waitFor({ state: 'hidden' });
-        check(await select(member).locator('option:checked').textContent() === name, 'Reviewed community was not added to the open selector');
-        check(await photo.evaluate(el => el.files.length) === 1, 'Approval lookup lost selected photo');
-        check(await member.locator('input[name=title]').inputValue() === 'Unsubmitted browser listing fixture', 'Approval lookup lost text');
-        console.log('PASS: administrator approval updates an already open form without publication');
-        await visit(member, '/account/listings');
-        check(!(await member.getByText('Unsubmitted browser listing fixture', { exact: true }).count()), 'Request accidentally created content');
+        await visit(member, '/communities');
+        check(await member.locator('select[name=location] option:checked').textContent() === name, 'Promotion did not preserve the selected location');
+        check(await member.locator('select[name=location]').inputValue() === slug, 'Promotion changed the location identity');
+        await member.locator('select[name=location]').selectOption('');
+        await member.getByRole('button', { name: 'Set location', exact: true }).click();
+        await member.waitForURL(url => url.pathname === '/' && !url.searchParams.has('location'));
+        console.log('PASS: immediate custom location, all public filters, promotion preserving identity');
         await visit(member, '/community/new');
         await checkKnown(member);
         await visit(member, '/community/new?type=event');
