@@ -499,3 +499,8 @@ Exact 2403e8a5 standard browser 47044949608 and feature-enabled browser 47044949
 ## Other/Rural controlled activation implementation
 
 Exact e33e91a4 backend 47045474848 passed both engines (363 tests / 10,244 assertions each), standard browser 47045474806 and dedicated browser 47045474885 passed, deployment 47046326361 completed successfully. Added separate hash-pinned review release service and private marker, guarded console phases, additive schema rehearsal and guarded Hostinger shell integration. Exact review manifest 921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3. No approval receipt file or workflow dispatch wiring yet; normal deployment remains unchanged. No production database mutation or feature activation. Verify new CI before adding explicit workflow input transport and approval gate.
+
+
+## Other/Rural activation service formatting correction
+
+Exact 1f0143d0 standard browser 47046883853 and dedicated browser 47046883871 passed. Backend 47046883838 (job 144048740186) stopped at Pint for one import ordering issue in routes/console.php. Applied exact reported correction. Independently recomputed review file SHA-256 values and manifest hash 921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3; matches implementation. No behavioral changes, no production migration, activation or approval receipt. Both database activation rehearsals and deployment checks must pass before adding workflow input transport. Last independently verified live e33e91a4.
