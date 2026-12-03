@@ -7,7 +7,7 @@
             <label>Role<select name="role"><option value="">All roles</option>@foreach($roles as $key => $label)<option value="{{ $key }}" @selected(($filters['role'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <label>Verification<select name="verification"><option value="">All accounts</option><option value="verified" @selected(($filters['verification'] ?? '') === 'verified')>Verified</option><option value="unverified" @selected(($filters['verification'] ?? '') === 'unverified')>Unverified</option></select></label>
             @if($signupLocationsEnabled)
-                <label>Signup community<select name="signup_location"><option value="">All communities</option>@foreach($signupChoices as $place)<option value="{{ $place->id }}" @selected((int) ($filters['signup_location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                <x-community-id-filter :places="$signupChoices" :selected="$filters['signup_location'] ?? null" field="signup_location" label="Signup community" empty-label="All communities"/>
             @endif
             <label>Sort by<select name="sort">@foreach(['newest' => 'Newest', 'oldest' => 'Oldest', 'name' => 'Display name'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
         </div>

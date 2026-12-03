@@ -9,6 +9,6 @@
     </nav>
     <form class="panel seller-listing-search" method="get" action="{{ $path }}">
         @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
-        <label class="sr-only" for="queue-search">{{ $searchLabel }}</label><input id="queue-search" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="{{ $searchLabel }}">@if($places !== null)<label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>@endif<button class="button button-primary">Search</button><a class="text-link" href="{{ $path }}">Reset</a>
+        <label class="sr-only" for="queue-search">{{ $searchLabel }}</label><input id="queue-search" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="{{ $searchLabel }}">@if($places !== null)<x-community-id-filter :places="$places" :selected="$filters['location'] ?? null" field="location" label="Community" empty-label="All communities"/>@endif<button class="button button-primary">Search</button><a class="text-link" href="{{ $path }}">Reset</a>
     </form>
 </details>

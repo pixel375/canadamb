@@ -198,6 +198,22 @@ class SignupLocationsTest extends TestCase
         $this->assertNotContains($place->id, SignupLocations::choices()->pluck('id')->all());
     }
 
+    public function test_legacy_pending_signup_can_be_confirmed_without_administrator_approval(): void
+    {
+        config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
+        $member = User::factory()->create();
+        $id = CommunitySuggestions::submit($member, 'legacy rural fixture')['suggestion_id'];
+        DB::table('pending_signup_communities')->insert(['user_id' => $member->id, 'suggestion_id' => $id, 'created_at' => now()]);
+        $this->assertNull(SignupLocations::publicName($member->id));
+        $url = 'https://canadamb.ca/account/settings/signup-community';
+        $this->actingAs($member)->get('https://canadamb.ca/account/settings')->assertOk()->assertSee('Other / Custom')->assertDontSee('Awaiting review');
+        $this->postJson($url, ['location_id' => 'other-rural', 'custom_community' => 'legacy rural fixture'])->assertUnprocessable();
+        $this->post($url, ['location_id' => 'other-rural', 'custom_community' => 'legacy rural fixture', 'location_public' => '1'])->assertRedirect('/account/settings')->assertSessionHasNoErrors();
+        $this->assertSame('Legacy Rural Fixture', SignupLocations::publicName($member->id));
+        $this->assertDatabaseCount('pending_signup_communities', 0);
+        $this->assertFalse((bool) Location::where('name', 'Legacy Rural Fixture')->sole()->selectable);
+    }
+
     public function test_other_rural_signup_resolves_existing_name_without_creating_request(): void
     {
         Notification::fake();

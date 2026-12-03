@@ -554,3 +554,6 @@ Other/Custom core, public filters and browser/feature test updates prepared. Exi
 
 
 Other/Custom verification: exact 9d529f93 dedicated browser 47176039278 passed. Backend 47176039313/job 144502030983 stopped at Pint (two style issues, database suites not run). Applied exact reported import and blank-line corrections. No runtime changes in this correction. Recheck both DB suites, standard browser and deployment before historical reconciliation and remaining account/admin filters.
+
+
+Other/Custom follow-up: afc2ea23 verified deployed 47177517704 (all five jobs). Extended member/admin numeric location filters and removed legacy admin-review requirement from pending signup self-service while preserving member consent before making historical private labels public. No mass conversion, schema changes or production data writes. New CI pending; verify and return to availability review.

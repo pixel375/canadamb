@@ -1388,7 +1388,7 @@ if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
 // Other/Rural fields also work without JavaScript: the server independently
 // validates the selected option and resolves exact normalized community names.
 for (const form of document.querySelectorAll('[data-other-rural-form]')) {
-    const select = form.querySelector('select[name=location], select[name=location_id]');
+    const select = form.querySelector('select[name=location], select[name=location_id], select[name=signup_location]');
     const field = form.querySelector('[data-other-rural-field]');
     const input = field?.querySelector('input');
     if (!select || !input) continue;

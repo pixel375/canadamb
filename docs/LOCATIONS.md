@@ -151,3 +151,6 @@ Supersedes the approval-before-use workflow above. User-entered names are immedi
 Central public filters now resolve typed names to exact existing hidden or standard location slugs; all eight module forms show Other / Custom. Unknown GET-only names return no matching community validation (no anonymous GET writes); explicit Communities preference or content/signup submission creates it. Scope stays on the selected host. Updated legacy approval-dependent tests and browser fixtures; no claim of successful CI yet.
 
 Initial dedicated browser workflow 47176039278 passed at 9d529f93; backend stopped on two style corrections before DB tests. Formatting-only correction follows. Production remains on last verified release until deployment passes.
+
+
+Follow-up: exact afc2ea23 all CI 47176540313/47176540346/47176540290 and deployment 47177517704 all five jobs green. Other/Custom active. Added reusable numeric ID filter to member listings, events, properties, administrator member search and queue filters. Hidden names are not standard dropdown choices; typed known names resolve to IDs without writes. Historical pending signup records are not automatically made public, honoring previous private presentation: members can set a custom community themselves with explicit public-profile consent, no admin approval. New registrations remain immediate. Fresh CI pending.

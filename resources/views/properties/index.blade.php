@@ -19,7 +19,7 @@
             <label>Transaction<select name="transaction"><option value="">All transactions</option><option value="sale" @selected(($filters['transaction'] ?? '') === 'sale')>For sale</option><option value="rent" @selected(($filters['transaction'] ?? '') === 'rent')>For rent</option></select></label>
             <label>Property type<select name="property_type"><option value="">All property types</option>@foreach(\App\Models\PropertyListing::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['property_type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             @if(request()->attributes->get('site')->isNetwork())
-                <label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                <x-community-id-filter :places="$places" :selected="$filters['location'] ?? null" field="location" label="Community" empty-label="All communities"/>
             @endif
             <label>Minimum price (CAD)<input name="min_price" type="number" min="0" max="1000000000" step="0.01" value="{{ $filters['min_price'] ?? '' }}"></label>
             <label>Maximum price (CAD)<input name="max_price" type="number" min="0" max="1000000000" step="0.01" value="{{ $filters['max_price'] ?? '' }}"></label>

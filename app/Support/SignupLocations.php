@@ -48,19 +48,22 @@ final class SignupLocations
             ->first(['suggestion.name', 'suggestion.status', 'suggestion.location_id', 'location.name as approved_name', 'location.selectable', 'location.province', 'pending.created_at']);
     }
 
-    public static function confirmPending(User $member, int $locationId): void
+    public static function confirmPending(User $member, int $locationId, ?string $customName = null): void
     {
         abort_unless(self::otherRuralEnabled(), 404);
-        DB::transaction(function () use ($member, $locationId) {
+        DB::transaction(function () use ($member, $locationId, $customName) {
             $locked = User::lockForUpdate()->findOrFail($member->id);
             abort_unless($locked->hasVerifiedEmail() && ! AccountRestrictions::blocked($locked->id, true), 403);
             Location::where('slug', 'manitoba')->lockForUpdate()->firstOrFail();
             $pending = self::pending($locked->id);
             abort_unless($pending && ! DB::table('user_signup_locations')->where('user_id', $locked->id)->exists(), 409);
-            $location = Location::selectable()->whereKey($locationId)->lockForUpdate()->first();
-            if (! $location || ($pending->status !== 'rejected' && ($pending->status !== 'approved' || (int) $pending->location_id !== $locationId))) {
-                throw ValidationException::withMessages(['location_id' => 'Choose the reviewed community, or select an available community if your request was rejected.']);
+            $location = $customName !== null
+                ? CustomCommunities::useName($locked, $customName)
+                : Location::usable()->whereKey($locationId)->lockForUpdate()->first();
+            if (! $location) {
+                throw ValidationException::withMessages(['location_id' => 'Choose a Manitoba community.']);
             }
+            $locationId = $location->id;
             DB::table('user_signup_locations')->insert(['user_id' => $locked->id, 'location_id' => $locationId, 'created_at' => now()]);
             DB::table('pending_signup_communities')->where('user_id', $locked->id)->delete();
             Audit::record('identity.signup-community-confirmed', $locked->id, context: ['location_id' => $locationId]);

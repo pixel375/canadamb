@@ -27,6 +27,23 @@ class ApplyPreferredCommunity
             return $next($request);
         }
 
+        if ($site?->isNetwork() && $request->isMethod('GET')) {
+            $field = $request->is('admin/members') ? 'signup_location' : 'location';
+            if ($request->is('admin/*', 'account/listings', 'account/events', 'account/properties')
+                && $request->query($field) === 'other-rural') {
+                abort_unless(CommunitySuggestions::enabled(), 404);
+                abort_unless($request->user() && (! $request->is('admin/*') || in_array($request->user()->role, ['network_admin', 'super_admin'], true)), 403);
+                $place = CustomCommunities::lookup($request->query('custom_community'));
+                abort_unless($place, 422, 'No matching community.');
+                $query = $request->query->all();
+                unset($query['custom_community']);
+                $query[$field] = $place->id;
+
+                return redirect('/'.ltrim($request->path(), '/').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986))
+                    ->header('Cache-Control', 'private, no-store');
+            }
+        }
+
         if ($site?->isNetwork() && $request->isMethod('GET')
             && $request->is('/', 'marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'events/calendar', 'news')
             && $request->query('location') === 'other-rural') {

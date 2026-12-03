@@ -92,8 +92,10 @@ class UserProfileController extends Controller
     public function confirmSignupCommunity(Request $request): RedirectResponse
     {
         abort_unless($request->attributes->get('site')->isNetwork() && SignupLocations::otherRuralEnabled(), 404);
-        $data = $request->validate(['location_id' => 'required|integer|min:1', 'location_public' => 'accepted']);
-        SignupLocations::confirmPending($request->user(), (int) $data['location_id']);
+        $custom = $request->input('location_id') === 'other-rural';
+        $data = $request->validate(['location_id' => $custom ? 'required|in:other-rural' : 'required|integer|min:1',
+            'custom_community' => 'required_if:location_id,other-rural|nullable|string|max:150', 'location_public' => 'accepted']);
+        SignupLocations::confirmPending($request->user(), $custom ? 0 : (int) $data['location_id'], $custom ? $data['custom_community'] : null);
 
         return redirect('/account/settings')->with('status', 'Signup community confirmed.');
     }

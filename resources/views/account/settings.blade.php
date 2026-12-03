@@ -35,29 +35,19 @@
             <div><strong>Email address</strong><p>{{ $member->email }} (visible only to you)</p></div>
             @if(\App\Support\SignupLocations::enabled())
                 @php($signupCommunity = \App\Support\SignupLocations::publicName($member->id))
-                <div><strong>Signup community</strong><p>{{ $signupCommunity ?? ($pendingCommunity ? 'Pending community confirmation' : 'Not recorded') }}</p>@if($signupCommunity)<a class="text-link" href="{{ \App\Support\PrivacyRequests::enabled() ? '/account/privacy-requests' : '/contact?topic=privacy' }}">Request a privacy review</a>@endif</div>
+                <div><strong>Signup community</strong><p>{{ $signupCommunity ?? ($pendingCommunity ? 'Not yet set' : 'Not recorded') }}</p>@if($signupCommunity)<a class="text-link" href="{{ \App\Support\PrivacyRequests::enabled() ? '/account/privacy-requests' : '/contact?topic=privacy' }}">Request a privacy review</a>@endif</div>
             @endif
             @if($pendingCommunity)
-                <div><strong>Requested signup community (private)</strong><p>{{ $pendingCommunity->name }}</p>
-                    @if($pendingCommunity->status === 'pending')
-                        <p class="field-note">Awaiting review.</p>
-                    @elseif($pendingCommunity->status === 'approved' && $pendingCommunity->selectable && $pendingCommunity->province === 'MB')
-                        <p>Approved: {{ $pendingCommunity->approved_name }}</p>
-                    @else
-                        <p>Unavailable. @if($pendingCommunity->status !== 'rejected')Contact support.@endif</p>
-                    @endif
-                    @if($member->hasVerifiedEmail() && \App\Support\SignupLocations::otherRuralEnabled() && in_array($pendingCommunity->status, ['approved', 'rejected'], true))
+                <div><strong>Signup community</strong>
+                    @if(\App\Support\SignupLocations::otherRuralEnabled())
                         @if(!$settingsSite->isNetwork())
-                            <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/settings') }}">Confirm on CanadaMB.ca</a>
-                        @elseif($pendingCommunity->status === 'rejected' || ($pendingCommunity->selectable && $pendingCommunity->province === 'MB'))
-                            <form method="post" action="/account/settings/signup-community" class="form-stack">@csrf
-                                @if($pendingCommunity->status === 'approved')
-                                    <input type="hidden" name="location_id" value="{{ $pendingCommunity->location_id }}">
-                                @else
-                                    <label>Choose a Manitoba community<select name="location_id" required><option value="">Choose community</option>@foreach(\App\Support\SignupLocations::choices() as $choice)<option value="{{ $choice->id }}">{{ $choice->name }}</option>@endforeach</select></label>
-                                @endif
+                            <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/settings') }}">Set community on CanadaMB.ca</a>
+                        @elseif($member->hasVerifiedEmail())
+                            <form method="post" action="/account/settings/signup-community" class="form-stack" data-other-rural-form>@csrf
+                                <label>Location<select name="location_id" required><option value="">Choose community</option>@foreach(\App\Support\SignupLocations::choices() as $choice)<option value="{{ $choice->id }}" @selected((string) old('location_id', 'other-rural') === (string) $choice->id)>{{ $choice->name }}</option>@endforeach<option value="other-rural" @selected(old('location_id', 'other-rural') === 'other-rural')>Other / Custom</option></select></label>
+                                <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ old('custom_community', $pendingCommunity->name) }}" autocomplete="off"></label></div>
                                 <label class="checkbox-line"><input type="checkbox" name="location_public" value="1" required> Show this community on my public profile</label>
-                                <button class="button button-primary">Confirm community</button>
+                                <button class="button button-primary">Set community</button>
                             </form>
                         @endif
                     @endif

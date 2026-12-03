@@ -133,6 +133,21 @@ class CommunitySuggestionsTest extends TestCase
         $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
     }
 
+    public function test_account_and_admin_filters_resolve_existing_custom_ids_without_creating_locations(): void
+    {
+        config(['network.community_suggestions' => true, 'network.signup_locations' => true]);
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $place = CustomCommunities::useName($admin, 'hidden filter fixture');
+        $this->actingAs($admin);
+        foreach (['/account/listings', '/account/events', '/account/properties', '/admin/moderation', '/admin/members'] as $path) {
+            $field = $path === '/admin/members' ? 'signup_location' : 'location';
+            $this->get('https://canadamb.ca'.$path.'?'.$field.'=other-rural&custom_community=HIDDEN+FILTER+FIXTURE')
+                ->assertRedirect($path.'?'.$field.'='.$place->id);
+        }
+        $this->assertSame(1, Location::where('name', 'Hidden Filter Fixture')->count());
+        $this->assertFalse((bool) $place->fresh()->selectable);
+    }
+
     public function test_community_request_export_is_private_and_works_when_intake_is_disabled(): void
     {
         $member = User::factory()->create();
