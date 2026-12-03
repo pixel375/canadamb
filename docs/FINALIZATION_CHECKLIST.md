@@ -454,3 +454,8 @@ Registration consent follow-up: a previously approved alternate name now creates
 ## Other/Rural publication entry
 
 Exact be88c390 backend 47020632037 passed both engines (354 tests / 10,073 assertions each), Chromium 47020632095 and deployment 47021249721 all five jobs passed; independent audit 143963743893, PWA/access 143963743788, retention 143963874044 green. Added central web creation selector and independent server canonical resolution for listings, discussions, events and private property drafts; unknown names create request only and reject content persistence (no null/province fallback, no upload storage), linked alternate names require explicit choice. Added four-flow known/unknown and fixed-host/flag regressions. Existing edit/API/search/branch flows unchanged. Durable drafts, business branch handling, retention, physical browser QA with staged flags and activation remain open. No production schema or configuration changes. New exact CI pending.
+
+
+## Other/Rural publication verification correction
+
+Exact df6cb5ae Chromium 47035136172 passed; backend 47035136157 stopped at Pint (PropertyDraftController import ordering, job 144009316894), before either database test suite. Applied exact reported import order. No behavioral, schema or flag changes; no deployment of failed SHA. Last independently verified live be88c390. Do not extend pending-content or business workflows until the four publication entry regressions execute successfully. Exact corrected CI pending; no owner action required.
