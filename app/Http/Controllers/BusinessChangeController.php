@@ -10,6 +10,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\LocationScope;
+use App\Support\PublicationCommunity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,14 +40,27 @@ class BusinessChangeController extends Controller
 
     public function store(Request $request, int $business)
     {
-        $this->managed($request, $business);
+        $managed = $this->managed($request, $business);
+        $custom = $request->input('location_id') === 'other-rural'
+            && in_array($request->input('kind'), ['branch-add', 'branch-relocate'], true)
+            && PublicationCommunity::available($request);
         $data = $request->validate([
             'kind' => 'required|in:branch-add,branch-address,branch-close,branch-reopen,branch-relocate,contact',
             'branch_id' => 'nullable|required_if:kind,branch-address,branch-close,branch-reopen,branch-relocate|integer',
-            'location_id' => 'nullable|required_if:kind,branch-relocate|integer',
+            'location_id' => $custom ? PublicationCommunity::rules($request, true) : 'nullable|required_if:kind,branch-relocate|integer',
             'address' => 'nullable|required_if:kind,branch-add,branch-address,branch-relocate|string|max:255',
             'reason' => 'nullable|required_if:kind,branch-close,branch-reopen|string|min:10|max:255',
         ]);
+        if ($custom) {
+            // The independent request must commit before content validation
+            // rejects an unresolved name. Never bypass ownership checks.
+            if ($data['kind'] === 'branch-relocate') {
+                abort_unless($managed->members()->whereKey($request->user()->id)->wherePivot('role', 'owner')->exists(), 404);
+                $branch = $managed->locations()->findOrFail($data['branch_id']);
+                abort_unless($branch->isOpen(), 409);
+            }
+            $data['location_id'] = PublicationCommunity::resolve($request, $data['location_id']);
+        }
         DB::transaction(function () use ($request, $business, $data) {
             $item = Business::lockForUpdate()->findOrFail($business);
             $this->managed($request, $business);

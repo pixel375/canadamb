@@ -3,9 +3,9 @@
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Branches and contact review</h1><p>{{ $item->name }}</p></div></div>
         <section class="panel form-stack"><h2>Add a branch</h2><p>New addresses require independent review before appearing publicly.</p>
             <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="branch-add">
-                @if(request()->attributes->get('site')->isNetwork())<label>Community<select name="location_id" required><option value="">Choose a community</option>@foreach($places as $place)<option value="{{ $place->id }}">{{ $place->name }}</option>@endforeach</select></label>
+                @if(request()->attributes->get('site')->isNetwork())<x-community-location :places="$places" :allow-custom="true" form-kind="branch-add"/>
                 @else<p>{{ request()->attributes->get('site')->location->name }}</p>@endif
-                <label>Public business address<input name="address" maxlength="255" required></label><button class="button button-primary">Request new branch</button>
+                <label>Public business address<input name="address" maxlength="255" required value="{{ old('kind') === 'branch-add' && is_string(old('address')) ? old('address') : '' }}"></label><button class="button button-primary">Request new branch</button>
             </form>
         </section>
         <section class="panel form-stack"><h2>Manage existing branches</h2><p>Correct addresses within the same community. Owners may request closure, reopening or, from CanadaMB, relocation.</p>
@@ -20,8 +20,8 @@
                     </form>
                     @if(request()->attributes->get('site')->isNetwork())
                         <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="branch-relocate"><input type="hidden" name="branch_id" value="{{ $branch->id }}">
-                            <label>New community<select name="location_id" required><option value="">Choose a community</option>@foreach($places->where('id', '!=', $branch->location_id) as $place)<option value="{{ $place->id }}">{{ $place->name }}</option>@endforeach</select></label>
-                            <label>New public address<input name="address" maxlength="255" required></label><p class="field-note">Approval creates a new branch and closes the old one. Jobs and updates are not moved.</p><button class="button button-outline">Request relocation</button>
+                            <x-community-location :places="$places->where('id', '!=', $branch->location_id)" :allow-custom="true" form-kind="branch-relocate" :branch-ref="$branch->id" :excluded-id="$branch->location_id"/>
+                            <label>New public address<input name="address" maxlength="255" required value="{{ old('kind') === 'branch-relocate' && is_scalar(old('branch_id')) && (string) old('branch_id') === (string) $branch->id && is_string(old('address')) ? old('address') : '' }}"></label><p class="field-note">Approval creates a new branch and closes the old one. Jobs and updates are not moved.</p><button class="button button-outline">Request relocation</button>
                         </form>
                     @endif
                 @endif

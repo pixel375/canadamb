@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
+use App\Support\RetentionInventory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -216,6 +218,27 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertDatabaseHas('businesses', ['name' => $data['name'], 'status' => 'pending']);
         $this->assertDatabaseHas('business_locations', ['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => $data['address']]);
         $this->assertDatabaseCount('community_suggestion_members', 1);
+    }
+
+    public function test_retention_inventory_counts_old_requests_without_removing_records(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $orphan = CommunitySuggestions::submit($member, 'Orphan rural fixture')['suggestion_id'];
+        $linked = CommunitySuggestions::submit($other, 'Referenced rural fixture')['suggestion_id'];
+        DB::table('community_suggestions')->update(['created_at' => now()->subDays(91)]);
+        DB::table('community_suggestion_members')->update(['created_at' => now()->subDays(91)]);
+        DB::table('pending_signup_communities')->insert(['user_id' => $other->id, 'suggestion_id' => $linked, 'created_at' => now()->subDays(91)]);
+        $member->delete();
+        $other->forceFill(['email_verified_at' => null])->save();
+        DB::table('community_suggestion_members')->where('user_id', $other->id)->delete();
+        $counts = RetentionInventory::inspect(90);
+        $this->assertSame(2, $counts['Pending community suggestions']);
+        $this->assertSame(1, $counts['Pending community suggestions without member or signup references']);
+        $this->assertSame(1, $counts['Pending signup community references']);
+        $this->assertDatabaseHas('community_suggestions', ['id' => $orphan]);
+        $this->assertDatabaseHas('community_suggestions', ['id' => $linked]);
+        $this->assertDatabaseHas('pending_signup_communities', ['user_id' => $other->id, 'suggestion_id' => $linked]);
     }
 
     public function test_request_limit_and_cascade_removal(): void

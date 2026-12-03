@@ -469,3 +469,8 @@ Exact 2d884bdb browser 47036434850 passed; backend 47036434849 (job 144013683435
 ## Independent community request and business onboarding
 
 Exact 675c71c7 backend 47037139070 succeeded (356 tests / 10,129 assertions each engine), browser 47037139034 succeeded; deployment 47037764497 was still in progress when inspected. Added a dedicated central verified-member CSRF-protected JSON request route and progressive enhancement for publication selectors, preserving live form state and uploads without transmitting them, explicit alternate-name choice, and safe fallback. Added initial business profile creation to canonical-only publication guard; no change to branch authorization or job association. Added endpoint/privacy and business regressions. Browser verification with staged flags, branch-change integration, durable draft decision, retention and activation remain open. No production schema or flags changed.
+
+
+## Other/Rural branch management and retention inventory
+
+Exact 63eb5444 backend 47037971104 passed both engines (358 tests / 10,169 assertions each), browser 47037970879 passed and deploy 47038583396 all five jobs passed. Added branch-add and owner-only relocation Other/Rural support with pre-intake permission checks, transactional rechecks, excluded current community, scoped form restoration, and canonical-only independent business review. Added non-destructive retention counts and three targeted regressions. No automatic pruning, production migration or flag changes. Feature-enabled browser testing, activation procedure and final privacy/retention decisions remain open. New exact CI pending.

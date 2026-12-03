@@ -1451,6 +1451,11 @@ for (const container of document.querySelectorAll('[data-other-rural-form]')) {
                 status.textContent = 'Requested. Choose an existing community or return after approval.';
             } else if (data.status === 'available' && Number.isSafeInteger(data.location_id) && typeof data.name === 'string') {
                 const value = String(data.location_id);
+                if (container.dataset.excludedLocation === value) {
+                    pendingName = submittedName;
+                    status.textContent = 'Choose a different community for relocation.';
+                    return;
+                }
                 if (![...select.options].some(option => option.value === value)) {
                     select.add(new Option(data.name, value), select.options[select.options.length - 1]);
                 }

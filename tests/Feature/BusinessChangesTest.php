@@ -21,11 +21,61 @@ class BusinessChangesTest extends TestCase
     {
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-migrations'])->assertSuccessful();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_custom_branch_location_requires_canonical_community_and_preserves_review(): void
+    {
+        config(['network.business_changes' => true, 'network.community_suggestions' => true]);
+        $owner = User::factory()->create();
+        $manager = User::factory()->create();
+        $business = Business::create(['slug' => 'rural-branch-fixture', 'name' => 'Rural Branch Fixture', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->members()->attach($manager->id, ['role' => 'manager']);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $elkhorn = Location::where('slug', 'elkhorn')->sole();
+        $branch = $business->locations()->create(['location_id' => $brandon->id, 'address' => '1 Original Road']);
+        $url = 'https://canadamb.ca/account/businesses/'.$business->id.'/changes';
+        $data = ['kind' => 'branch-relocate', 'branch_id' => $branch->id, 'location_id' => 'other-rural', 'custom_community' => 'Unlisted branch fixture', 'address' => '2 New Road'];
+        $this->actingAs($manager)->postJson($url, $data)->assertNotFound();
+        $this->assertDatabaseCount('community_suggestions', 0);
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('Other / Rural');
+        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseCount('business_change_requests', 0);
+        $this->post($url, array_replace($data, ['custom_community' => '  eLkHoRn  ']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-relocate', 'location_id' => $elkhorn->id, 'status' => 'pending']);
+        $this->assertDatabaseCount('business_locations', 1);
+        $this->assertSame($brandon->id, $branch->fresh()->location_id);
+        $this->assertTrue($branch->fresh()->isOpen());
+    }
+
+    public function test_custom_branch_add_does_not_create_branch_until_review(): void
+    {
+        config(['network.business_changes' => true, 'network.community_suggestions' => true]);
+        $owner = User::factory()->create();
+        $manager = User::factory()->create();
+        $business = Business::create(['slug' => 'rural-add-fixture', 'name' => 'Rural Add Fixture', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $business->members()->attach($manager->id, ['role' => 'manager']);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $business->locations()->create(['location_id' => $brandon->id, 'address' => '1 Original Road']);
+        $url = '/account/businesses/'.$business->id.'/changes';
+        $data = ['kind' => 'branch-add', 'location_id' => 'other-rural', 'custom_community' => 'Unknown add fixture', 'address' => '2 New Road'];
+        $this->actingAs($manager)->postJson('https://brandonmb.ca'.$url, $data)->assertUnprocessable()->assertJsonValidationErrors('location_id');
+        $this->assertDatabaseCount('community_suggestions', 0);
+        $this->postJson('https://canadamb.ca'.$url, $data)->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseCount('business_change_requests', 0);
+        $this->post('https://canadamb.ca'.$url, array_replace($data, ['custom_community' => 'Elkhorn']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('business_change_requests', ['kind' => 'branch-add', 'location_id' => Location::where('slug', 'elkhorn')->sole()->id, 'status' => 'pending']);
+        $this->assertDatabaseCount('business_locations', 1);
     }
 
     public function test_branch_requests_are_reviewed_and_contact_approval_is_invalidated_on_change(): void

@@ -24,6 +24,25 @@ final class RetentionInventory
                 : null;
         }
 
+        // Review-only inventory: neither old requests nor references to a
+        // pending signup are automatically eligible for removal.
+        $suggestions = Schema::hasColumns('community_suggestions', ['id', 'status', 'created_at', 'reviewed_at']);
+        $members = Schema::hasColumns('community_suggestion_members', ['suggestion_id', 'user_id', 'created_at']);
+        $signup = Schema::hasColumns('pending_signup_communities', ['user_id', 'suggestion_id', 'created_at']);
+        $counts['Pending community suggestions'] = $suggestions
+            ? DB::table('community_suggestions')->where('status', 'pending')->where('created_at', '<', $cutoff)->count() : null;
+        $counts['Reviewed community suggestions'] = $suggestions
+            ? DB::table('community_suggestions')->whereIn('status', ['approved', 'rejected'])->whereNotNull('reviewed_at')->where('reviewed_at', '<', $cutoff)->count() : null;
+        $counts['Pending community suggestions without member or signup references'] = $suggestions && $members && $signup
+            ? DB::table('community_suggestions')->where('status', 'pending')->where('created_at', '<', $cutoff)
+                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('community_suggestion_members')->whereColumn('suggestion_id', 'community_suggestions.id'))
+                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('pending_signup_communities')->whereColumn('suggestion_id', 'community_suggestions.id'))->count() : null;
+        $counts['Community requests from unverified accounts'] = $members
+            ? DB::table('community_suggestion_members as request')->join('users as member', 'member.id', '=', 'request.user_id')
+                ->whereNull('member.email_verified_at')->where('request.created_at', '<', $cutoff)->count() : null;
+        $counts['Pending signup community references'] = $signup
+            ? DB::table('pending_signup_communities')->where('created_at', '<', $cutoff)->count() : null;
+
         // Missing evidence remains a preservation/reconciliation concern, not a deletion candidate.
         $counts['Pending private reports with missing participant evidence (all ages)'] = Schema::hasColumns('content_reports', ['target_type', 'target_id', 'reporter_id', 'status'])
             ? DB::table('content_reports')->where('status', 'pending')->whereIn('target_type', ['message', 'message-photo', 'message-document'])
