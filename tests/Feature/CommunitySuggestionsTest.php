@@ -130,7 +130,8 @@ class CommunitySuggestionsTest extends TestCase
         }
         $this->get('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')
             ->assertRedirect('/news?location=')->assertSessionHasErrors('custom_community');
-        $this->get('https://canadamb.ca/news?location=')->assertOk()->assertSee('Unknown unused fixture');
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get('https://canadamb.ca/news?location=')->assertOk()->assertSee('Unknown unused fixture')->assertSee('No matching community.');
         $this->getJson('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')->assertUnprocessable();
         $this->assertDatabaseMissing('locations', ['name' => 'Unknown Unused Fixture']);
         $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
@@ -144,8 +145,9 @@ class CommunitySuggestionsTest extends TestCase
             $response = $this->withSession(['_previous' => ['url' => $main.'/sw.js']])
                 ->get($main.'/'.$path.'?location=other-rural&custom_community=Unmatched+partial');
             $response->assertRedirect($path === 'marketplace' ? '/marketplace?location=&view=all' : '/'.$path.'?location=')
-                ->assertSessionHasErrors('custom_community');
-            $this->get($response->headers->get('Location'))->assertOk()->assertSee('Unmatched partial')->assertSee('No matching community.');
+                ->assertSessionHasErrors('custom_community')->assertSessionHasInput('custom_community', 'Unmatched partial');
+            $this->withCookie(config('session.cookie'), session()->getId())
+                ->get($response->headers->get('Location'))->assertOk()->assertSee('Unmatched partial')->assertSee('No matching community.');
         }
         $this->withSession(['_previous' => ['url' => $main.'/sw.js']])->get($main.'/marketplace?view=all&location=other-rural')
             ->assertRedirect('/marketplace?view=all&location=')->assertSessionHasErrors('custom_community');
@@ -166,9 +168,10 @@ class CommunitySuggestionsTest extends TestCase
         }
         $response = $this->get($main.'/marketplace?view=all&location=other-rural&custom_community=Unmatched+partial&min_price=100&max_price=1');
         $response->assertRedirect()->assertSessionHasErrors('custom_community');
-        $second = $this->get($response->headers->get('Location'));
+        $second = $this->withCookie(config('session.cookie'), session()->getId())->get($response->headers->get('Location'));
         $second->assertRedirect()->assertSessionHasErrors(['custom_community', 'max_price']);
-        $this->get($second->headers->get('Location'))->assertOk()->assertSee('Unmatched partial');
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get($second->headers->get('Location'))->assertOk()->assertSee('Unmatched partial');
     }
 
     public function test_pwa_resources_do_not_replace_the_previous_document(): void

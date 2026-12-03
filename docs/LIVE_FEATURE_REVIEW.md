@@ -48,3 +48,7 @@ Owner screenshots after successful 158889b1 deployment 47189609624: custom incom
 ## Deep stability pass 01
 
 Initial hotfix 97c1544b blocked by CI. Session-lock resolver and nested Blade compilation caused 500s in disposable fixtures; corrected both. Added secondary-error recovery preservation, excessive page-number guard, malformed-array and local portal regressions. Existing calendar export test now distinguishes recoverable browser navigation from JSON validation errors. No deployment or authenticated live acceptance claim. Next inspect exact CI and continue deeper route/form testing.
+
+## Deep stability pass 02
+
+Exact b73fd68e: standard browser 47192743613 and dedicated browser 47192743966 passed; dedicated logs explicitly confirm actual mobile invalid-name/empty-search/Back recovery and active service-worker navigation. Backend 47192744085/job 144562406444 ran 371 tests, 10340 assertions, two failures (both follow-up HTML requests missing flashed custom input and errors). The original redirect assertions passed; browser retains flash state. Correct feature tests to carry the actual session ID in the cookie when following redirects, using existing SSO test convention, and assert flashed input before follow-up. No runtime changes; hypothesis must be confirmed by fresh CI. Last verified live remains 158889b1. Do not bypass CI. Once deployed, continue malformed inputs, expired sessions, duplicate submissions and authentication audit.
