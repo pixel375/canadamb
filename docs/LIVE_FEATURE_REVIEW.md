@@ -20,3 +20,7 @@ Owner reports implemented features not visible. Prioritize actual member/admin c
 | O | Move to Manitoba | Private editorial standby per owner; do not expand research or publish during visibility review |
 
 Mark each existing master item only when appropriate evidence is captured. Old TODO remaining text about unapplied 000015/000016/000010 etc. is historical, not current live truth; reconcile individually rather than bulk checking incomplete manual/legal gates.
+
+## Pass 02 — diagnostic fixture repair and C/E source audit
+
+Backend 47169551864 / job 144478827798 ran 367 tests: 15 errors and 12 failures downstream, all consistent with missing shared location/site fixtures after the new FeatureAvailabilityTest manually seeded within RefreshDatabase's transaction rather than setting the established $seed = true baseline. The diagnostic test itself passed; no production failure inferred. Correct test seeding convention and rerun both engines before deploying. Source inspection: per-comment Reply links require enabled schema, verified member, unlocked approved discussion; photo/text attachment controls require enabled schema and a writable conversation; direct compose requires recipient opt-in (both default false), verified members, restriction and blocking checks. Preferences are under account settings. No automatic opt-in or weakening of permissions. Next add targeted fully enabled browser acceptance and improve discoverability only where necessary; actual production report pending.

@@ -529,3 +529,8 @@ Exact 1c4b8556 three push workflows 47163836772, 47163836765, 47163836742 passed
 ## Live availability review pass 01
 
 Exact cff2634e verified via CI 47167241270 / 47167241147 / 47167241563 and deployment 47168491213 all five jobs passed; owner confirmed site announcement works. Live audit 144475987933 confirmed Other/Rural remains active and no staged blockers. Registration audit explicitly reports password-protected testing enabled, public registration switch off. Added non-secret read-only effective availability report to existing launch assessment and regression for portal override and prelaunch guard distinctions. See LIVE_FEATURE_REVIEW.md for A–O work order. No configuration changes, feature activation, new migrations or production test records. Exact new CI/live report pending; next inspect actual production report and target C/E rendered controls. No broad completion claim.
+
+
+## Live availability review pass 02
+
+Exact b35d581c backend 47169551864 failed with missing seeded sites/locations in downstream tests. Corrected diagnostic test to use established RefreshDatabase $seed=true baseline, no runtime changes. C/E source audit confirms comment replies and attachment controls depend on eligibility, and direct messaging is recipient-opt-in by default. Do not bypass consent or create live test records. Next verify exact CI and production report, then feature-enabled UI acceptance on disposable fixtures.
