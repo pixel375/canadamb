@@ -6,13 +6,14 @@ on:
       - '.github/workflows/manitoba-location-source-review.yml'
       - 'app/Console/Commands/ImportManitobaPlaces.php'
       - 'tests/Feature/LocationImportTest.php'
+      - 'scripts/geography/**'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       APP_ENV: testing
       DB_CONNECTION: sqlite
@@ -71,9 +72,20 @@ jobs:
           assert all(r['decision'] == 'unreviewed' and r['evidence'] == [] for r in records)
           assert all(set(r['repeated_name_ids']) <= set(ids) for r in records)
           print('Local review file validated:', len(ids), 'unreviewed identifiers; no names or records published.')
-          path.unlink()
           PY
           echo 'Snapshot parsing and aggregate candidate classification only. No production data or human name/boundary review performed.'
+
+      - name: Rehearse municipal boundary crosswalk (read-only)
+        run: |
+          python3 -m venv /tmp/canadamb-geo-venv
+          /tmp/canadamb-geo-venv/bin/pip install --disable-pip-version-check --only-binary=:all: shapely==2.1.2
+          /tmp/canadamb-geo-venv/bin/python -m unittest discover -s scripts/geography -p 'test_*.py'
+          base='https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/MUNICIPALITY/FeatureServer/0/query'
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 1000000 "$base?where=1%3D1&returnCountOnly=true&f=json" -o /tmp/mb-boundary-count.json
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --max-filesize 60000000 "$base?where=1%3D1&outFields=MUNI_NO%2CMUNI_NAME%2CMUNI_TYPE&returnGeometry=true&outSR=4326&f=geojson" -o /tmp/mb-boundaries.json
+          count=$(python3 -c 'import json; n=json.load(open("/tmp/mb-boundary-count.json"))["count"]; assert type(n) is int and 0<n<=2000; print(n)')
+          /tmp/canadamb-geo-venv/bin/python scripts/geography/municipality_crosswalk.py /tmp/manitoba-candidate-review.json /tmp/mb-boundaries.json /tmp/mb-crosswalk.json --expected-count "$count"
+          rm -f /tmp/manitoba-candidate-review.json /tmp/mb-crosswalk.json /tmp/mb-boundaries.json /tmp/mb-boundary-count.json
 
       - name: Rehearse repeat import in disposable database only
         run: |
