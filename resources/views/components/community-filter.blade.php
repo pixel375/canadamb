@@ -4,17 +4,20 @@
     $custom = $site->isNetwork() && \App\Support\CommunitySuggestions::enabled();
     $current = \App\Support\LocationScope::forBrowsing($site, $selected, $jobs);
     $hidden = $custom && $current && !$current->selectable;
+    $retryCustom = $custom && $errors->has('custom_community') && old('location') === 'other-rural';
+    $customSelected = $hidden || $retryCustom;
+    $customText = $retryCustom ? old('custom_community', '') : ($hidden ? $current->name : '');
 @endphp
 <div @if($custom) data-other-rural-form @endif>
     <label>{{ $label }}<select name="location">
         <option value="">All Manitoba</option>
         @if($jobs)
-            @if(filled($selected) && !$places->has($selected) && !$hidden)<option value="{{ $selected }}" selected>{{ $selected }} (text search)</option>@endif
-            @foreach($places as $value => $name)<option value="{{ $value }}" @selected(!$hidden && (string) $selected === (string) $value)>{{ $name }}</option>@endforeach
+            @if(filled($selected) && !$places->has($selected) && !$customSelected)<option value="{{ $selected }}" selected>{{ $selected }} (text search)</option>@endif
+            @foreach($places as $value => $name)<option value="{{ $value }}" @selected(!$customSelected && (string) $selected === (string) $value)>{{ $name }}</option>@endforeach
         @else
-            @foreach($places as $place)<option value="{{ $place->slug }}" @selected(!$hidden && $selected === $place->slug)>{{ $place->name }}</option>@endforeach
+            @foreach($places as $place)<option value="{{ $place->slug }}" @selected(!$customSelected && $selected === $place->slug)>{{ $place->name }}</option>@endforeach
         @endif
-        @if($custom)<option value="other-rural" @selected($hidden)>Other / Custom</option>@endif
+        @if($custom)<option value="other-rural" @selected($customSelected)>Other / Custom</option>@endif
     </select></label>
-    @if($custom)<div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ $hidden ? $current->name : '' }}" autocomplete="off"></label></div>@endif
+    @if($custom)<div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ $customText }}" autocomplete="off"></label>@if($retryCustom)@error('custom_community')<p class="field-note" role="alert">{{ $message }}</p>@enderror@endif</div>@endif
 </div>

@@ -128,9 +128,43 @@ class CommunitySuggestionsTest extends TestCase
             $this->get('https://canadamb.ca/'.$path.'?'.$query)->assertRedirect('/'.$path.'?'.http_build_query(['location' => $value], '', '&', PHP_QUERY_RFC3986));
             $this->get('https://canadamb.ca/'.$path.'?'.http_build_query(['location' => $value]))->assertOk();
         }
-        $this->get('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')->assertStatus(422);
+        $this->get('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')
+            ->assertRedirect('/news?location=')->assertSessionHasErrors('custom_community');
+        $this->get('https://canadamb.ca/news?location=')->assertOk()->assertSee('Unknown unused fixture');
+        $this->getJson('https://canadamb.ca/news?location=other-rural&custom_community=Unknown+unused+fixture')->assertUnprocessable();
         $this->assertDatabaseMissing('locations', ['name' => 'Unknown Unused Fixture']);
         $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
+    }
+
+    public function test_invalid_html_filters_recover_on_the_same_page_without_asset_redirects(): void
+    {
+        config(['network.community_suggestions' => true]);
+        $main = 'https://canadamb.ca';
+        foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news'] as $path) {
+            $response = $this->withSession(['_previous' => ['url' => $main.'/sw.js']])
+                ->get($main.'/'.$path.'?location=other-rural&custom_community=Unmatched+partial');
+            $response->assertRedirect($path === 'marketplace' ? '/marketplace?location=&view=all' : '/'.$path.'?location=')
+                ->assertSessionHasErrors('custom_community');
+            $this->get($response->headers->get('Location'))->assertOk()->assertSee('Unmatched partial')->assertSee('No matching community.');
+        }
+        $this->withSession(['_previous' => ['url' => $main.'/sw.js']])->get($main.'/marketplace?view=all&location=other-rural')
+            ->assertRedirect('/marketplace?view=all&location=')->assertSessionHasErrors('custom_community');
+        $this->get($main.'/marketplace?view=all&location=')->assertOk();
+        $this->withSession(['_previous' => ['url' => $main.'/sw.js']])->get($main.'/marketplace?min_price=100&max_price=1')
+            ->assertRedirect('/marketplace?location=&view=all')->assertSessionHasErrors('max_price');
+        $this->get($main.'/marketplace?location=&view=all')->assertOk();
+        $this->get($main.'/marketplace?view=all&q=&location=&category=&min_price=&max_price=')->assertOk();
+        $this->assertDatabaseMissing('locations', ['name' => 'Unmatched Partial']);
+    }
+
+    public function test_pwa_resources_do_not_replace_the_previous_document(): void
+    {
+        $main = 'https://canadamb.ca';
+        $this->get($main.'/marketplace?view=all')->assertOk();
+        foreach (['/sw.js', '/app.webmanifest', '/pwa/icon/192.png'] as $path) {
+            $this->get($main.$path)->assertOk();
+        }
+        $this->assertSame($main.'/marketplace?view=all', session()->previousUrl());
     }
 
     public function test_account_and_admin_filters_resolve_existing_custom_ids_without_creating_locations(): void

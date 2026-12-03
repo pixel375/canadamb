@@ -45,6 +45,7 @@
                         @if($marketPlace || \App\Support\LocationScope::explicitAll(request()->attributes->get('site')))<input type="hidden" name="location" value="{{ $filters['location'] ?? '' }}">@endif
                         <x-icon name="search" size="19"/>
                         <label class="sr-only" for="marketplace-quick-query">Search all classifieds</label>
+                        <input type="hidden" name="view" value="all">
                         <input id="marketplace-quick-query" type="search" name="q" placeholder="Search listings" maxlength="100">
                         <button type="submit" class="button button-primary">Search listings</button>
                     </form>

@@ -82,6 +82,41 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await member.getByRole('button', { name: 'Set location', exact: true }).click();
         await member.waitForURL(url => url.pathname === '/' && !url.searchParams.has('location'));
         console.log('PASS: immediate custom location, all public filters, promotion preserving identity');
+
+        await member.setViewportSize({ width: 390, height: 844 });
+        await visit(member, '/marketplace?view=all');
+        const marketForm = member.locator('form.filter-bar[action="/marketplace"]');
+        await marketForm.locator('xpath=ancestor::details[1]/summary').click();
+        const communitySelect = marketForm.locator('select[name=location]');
+        const customText = marketForm.locator('input[name=custom_community]');
+        await communitySelect.selectOption('other-rural');
+        await customText.fill('Incomplete fixture name');
+        await marketForm.getByRole('button', { name: 'Search', exact: true }).click();
+        await member.waitForURL(url => url.pathname === '/marketplace' && url.searchParams.get('location') === '');
+        await member.getByText('No matching community. Enter the full name or choose a listed community.', { exact: true }).first().waitFor();
+        check(await communitySelect.inputValue() === 'other-rural', 'Custom selection lost after validation');
+        await customText.waitFor({ state: 'visible' });
+        check(await customText.inputValue() === 'Incomplete Fixture Name', 'Typed custom name lost after validation');
+        await communitySelect.selectOption('');
+        await marketForm.getByRole('button', { name: 'Search', exact: true }).click();
+        await member.waitForURL(url => url.pathname === '/marketplace' && url.searchParams.get('view') === 'all');
+        check(await member.locator('h1').count() > 0, 'Empty search did not return a normal page');
+        await visit(member, '/marketplace?view=all');
+        await marketForm.locator('xpath=ancestor::details[1]/summary').click();
+        await communitySelect.selectOption('other-rural');
+        await customText.fill('Back navigation fixture');
+        await visit(member, '/communities');
+        await member.goBack();
+        // Simulate late browser restoration without an input/change event.
+        await marketForm.evaluate(form => {
+            const select = form.querySelector('select[name=location]');
+            select.value = 'other-rural';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        if (!await marketForm.isVisible()) await marketForm.locator('xpath=ancestor::details[1]/summary').click();
+        await customText.waitFor({ state: 'visible' });
+        check(await customText.evaluate(el => !el.disabled && el.required), 'Custom field not restored on Back');
+        console.log('PASS: actual mobile filter form, invalid name recovery, empty search and restored custom controls');
         await visit(member, '/community/new');
         await checkKnown(member);
         await visit(member, '/community/new?type=event');

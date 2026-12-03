@@ -4,9 +4,10 @@ import Alpine from 'alpinejs';
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {
     if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search')) continue;
-    if (!form.querySelector('input[type="search"], input[name="q"], select[name="sort"], select[name="status"], select[name="category"], input[name="reference"], select[name="location"]')) continue;
+    if (!form.querySelector('input[type="search"], input[name="q"], select[name="sort"], select[name="status"], select[name="category"], input[name="reference"], select[name="location"], select[name="signup_location"]')) continue;
     const disclosure = document.createElement('details');
     disclosure.className = 'search-disclosure compact-search-disclosure';
+    disclosure.open = !!document.querySelector('[data-validation-field]');
     const summary = document.createElement('summary');
     summary.textContent = 'Search & filters';
     form.before(disclosure);
@@ -1393,15 +1394,21 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
     const input = field?.querySelector('input');
     if (!select || !input) continue;
     const normalize = value => value.trim().replace(/\s+/gu, ' ').toLowerCase();
-    const update = () => {
+    const update = (clear = false) => {
         const custom = select.value === 'other-rural';
         field.hidden = !custom;
         input.disabled = !custom;
         input.required = custom;
-        // Do not retain an old typed name when returning to the custom choice.
-        if (!custom) input.value = '';
+        if (!custom && clear) input.value = '';
     };
-    select.addEventListener('change', update);
+    select.addEventListener('change', () => update(true));
+    select.addEventListener('input', () => update());
+    form.addEventListener('focusin', () => update());
+    window.addEventListener('pageshow', () => {
+        update();
+        requestAnimationFrame(() => update());
+        setTimeout(() => update(), 0);
+    });
     const resolveKnown = () => {
         if (select.value !== 'other-rural') return;
         const name = normalize(input.value);
