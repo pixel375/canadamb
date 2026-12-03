@@ -59,9 +59,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/local-weather/{location}', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
-Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
-Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.worker');
-Route::get('/pwa/icon/{size}.png', [PwaController::class, 'icon'])->whereIn('size', ['180', '192', '512'])->name('pwa.icon');
+Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
+Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->withoutMiddleware('web')->name('pwa.worker');
+Route::get('/pwa/icon/{size}.png', [PwaController::class, 'icon'])->whereIn('size', ['180', '192', '512'])->withoutMiddleware('web')->name('pwa.icon');
 Route::view('/photo-credits', 'photo-credits');
 Route::view('/about', 'pages.about');
 Route::view('/faq', 'pages.faq');

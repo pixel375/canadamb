@@ -7,6 +7,7 @@ use App\Support\CustomCommunities;
 use App\Support\LocationScope;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class ApplyPreferredCommunity
@@ -34,7 +35,9 @@ class ApplyPreferredCommunity
                 abort_unless(CommunitySuggestions::enabled(), 404);
                 abort_unless($request->user() && (! $request->is('admin/*') || in_array($request->user()->role, ['network_admin', 'super_admin'], true)), 403);
                 $place = CustomCommunities::lookup($request->query('custom_community'));
-                abort_unless($place, 422, 'No matching community.');
+                if (! $place) {
+                    throw ValidationException::withMessages(['custom_community' => 'No matching community. Enter the full name or choose a listed community.']);
+                }
                 $query = $request->query->all();
                 unset($query['custom_community']);
                 $query[$field] = $place->id;
@@ -49,7 +52,9 @@ class ApplyPreferredCommunity
             && $request->query('location') === 'other-rural') {
             abort_unless(CommunitySuggestions::enabled(), 404);
             $place = CustomCommunities::lookup($request->query('custom_community'));
-            abort_unless($place, 422, 'No matching community has been used yet. Choose another community.');
+            if (! $place) {
+                throw ValidationException::withMessages(['custom_community' => 'No matching community. Enter the full name or choose a listed community.']);
+            }
             $query = $request->query->all();
             unset($query['custom_community']);
             $query['location'] = $request->is('jobs') ? LocationScope::jobValue($place) : $place->slug;
