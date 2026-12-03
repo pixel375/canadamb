@@ -65,7 +65,8 @@ class EventSeriesTest extends TestCase
         $this->get($url.'/calendar?month=2026-03&q=Weekly')->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=UTF-8')
             ->assertSee('UID:event-'.$events[0]->id.'@canadamb.ca')->assertDontSee('UID:event-'.$events[1]->id.'@canadamb.ca');
         $this->get($url.'/calendar?month=2026-04')->assertOk()->assertDontSee('BEGIN:VEVENT');
-        $this->get($url.'/calendar?month=2026-03&day=2026-04-01')->assertUnprocessable();
+        $this->get($url.'/calendar?month=2026-03&day=2026-04-01')->assertRedirect('/events')->assertSessionHasErrors('day');
+        $this->getJson($url.'/calendar?month=2026-03&day=2026-04-01')->assertUnprocessable()->assertJsonValidationErrors('day');
         $this->actingAs($member)->post('https://brandonmb.ca/account/events/'.$events[0]->id.'/cancel', ['version' => $events[0]->fresh()->contentVersion()])->assertRedirect();
         $this->get($file)->assertNotFound();
         $this->get($url.'/calendar?month=2026-03')->assertOk()->assertDontSee('BEGIN:VEVENT');

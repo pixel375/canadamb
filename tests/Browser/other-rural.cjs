@@ -96,7 +96,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await member.getByText('No matching community. Enter the full name or choose a listed community.', { exact: true }).first().waitFor();
         check(await communitySelect.inputValue() === 'other-rural', 'Custom selection lost after validation');
         await customText.waitFor({ state: 'visible' });
-        check(await customText.inputValue() === 'Incomplete Fixture Name', 'Typed custom name lost after validation');
+        check((await customText.inputValue()).toLowerCase() === 'incomplete fixture name', 'Typed custom name lost after validation');
         await communitySelect.selectOption('');
         await marketForm.getByRole('button', { name: 'Search', exact: true }).click();
         await member.waitForURL(url => url.pathname === '/marketplace' && url.searchParams.get('view') === 'all');

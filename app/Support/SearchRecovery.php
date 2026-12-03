@@ -33,6 +33,7 @@ final class SearchRecovery
         $custom = $request->query($field) === 'other-rural' && isset($error->errors()['custom_community']);
         $query = [];
         $old = [];
+        $messages = $error->errors();
         if ($custom) {
             $query = array_filter($request->query->all(), fn ($value) => is_string($value) && strlen($value) <= 600);
             unset($query[$field], $query['custom_community'], $query['page']);
@@ -41,6 +42,17 @@ final class SearchRecovery
             }
             $typed = $request->query('custom_community');
             $old = [$field => 'other-rural', 'custom_community' => is_string($typed) && mb_check_encoding($typed, 'UTF-8') ? mb_substr($typed, 0, 150) : ''];
+        }
+        // A second invalid filter after a failed custom lookup must not erase
+        // the typed location during the final recovery redirect.
+        if (! $custom && $request->session()->getOldInput($field) === 'other-rural'
+            && $request->session()->has('errors')) {
+            $previous = $request->session()->get('errors')->getBag('default')->get('custom_community');
+            $typed = $request->session()->getOldInput('custom_community');
+            if ($previous && is_string($typed)) {
+                $old = [$field => 'other-rural', 'custom_community' => mb_substr($typed, 0, 150)];
+                $messages['custom_community'] = $previous;
+            }
         }
         if ($public && $request->attributes->get('site')?->isNetwork()) {
             $query['location'] = '';
@@ -53,7 +65,7 @@ final class SearchRecovery
             return null;
         }
 
-        return redirect($destination)->withErrors($error->errors())->withInput($old)
+        return redirect($destination)->withErrors($messages)->withInput($old)
             ->header('Cache-Control', 'private, no-store');
     }
 }

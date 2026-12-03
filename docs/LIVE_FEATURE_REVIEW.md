@@ -44,3 +44,7 @@ Exact 39cd7bb6 all three CI workflows 47185277567 / 47185277663 / 47185277576 pa
 ## Urgent search/history recovery
 
 Owner screenshots after successful 158889b1 deployment 47189609624: custom incomplete name 422; raw worker JavaScript on empty search; stale conditional field on Back. Confirmed raw abort(422) and missing history synchronization; unsafe previous-URL tracking is a plausible mechanism for worker redirect, not proven from production logs. Safe same-page HTML GET validation recovery across public and account/admin search routes, preserve custom selection and typed value; JSON/API errors and permissions unchanged. PWA resources sessionless with global preview gate unchanged; document-only session previous URL tracking excludes background assets. Calendar month/day mismatch corrected. Regression tests cover real mobile form, back restoration, active service worker, invalid and blank searches. Fresh CI and production confirmation required before resuming admin review.
+
+## Deep stability pass 01
+
+Initial hotfix 97c1544b blocked by CI. Session-lock resolver and nested Blade compilation caused 500s in disposable fixtures; corrected both. Added secondary-error recovery preservation, excessive page-number guard, malformed-array and local portal regressions. Existing calendar export test now distinguishes recoverable browser navigation from JSON validation errors. No deployment or authenticated live acceptance claim. Next inspect exact CI and continue deeper route/form testing.

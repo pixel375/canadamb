@@ -15,6 +15,13 @@ class ApplyPreferredCommunity
     public function handle(Request $request, Closure $next): Response
     {
         $site = $request->attributes->get('site');
+        if ($request->isMethod('GET') && ! $request->expectsJson()
+            && $request->is('/', 'marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'events/calendar', 'news')) {
+            $page = $request->query('page');
+            if ($page !== null && $page !== '' && (! is_string($page) || ! preg_match('/^[1-9][0-9]{0,6}$/D', $page))) {
+                throw ValidationException::withMessages(['page' => 'Choose a valid results page.']);
+            }
+        }
         // Dedicated portals have a fixed geographic scope. Ignore foreign,
         // stale or malformed public location filters before validation.
         if ($site && ! $site->isNetwork() && $request->isMethod('GET')

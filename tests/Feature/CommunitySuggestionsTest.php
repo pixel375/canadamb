@@ -155,6 +155,20 @@ class CommunitySuggestionsTest extends TestCase
         $this->get($main.'/marketplace?location=&view=all')->assertOk();
         $this->get($main.'/marketplace?view=all&q=&location=&category=&min_price=&max_price=')->assertOk();
         $this->assertDatabaseMissing('locations', ['name' => 'Unmatched Partial']);
+        foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news'] as $path) {
+            $response = $this->get($main.'/'.$path.'?q%5B%5D=fixture');
+            $response->assertRedirect()->assertSessionHasErrors('q');
+            $this->get($response->headers->get('Location'))->assertOk();
+            $response = $this->get($main.'/'.$path.'?page=999999999999999999999999');
+            $response->assertRedirect()->assertSessionHasErrors('page');
+            $this->get($response->headers->get('Location'))->assertOk();
+            $this->get('https://brandonmb.ca/'.$path.'?location=other-rural&custom_community=Unmatched+partial')->assertOk();
+        }
+        $response = $this->get($main.'/marketplace?view=all&location=other-rural&custom_community=Unmatched+partial&min_price=100&max_price=1');
+        $response->assertRedirect()->assertSessionHasErrors('custom_community');
+        $second = $this->get($response->headers->get('Location'));
+        $second->assertRedirect()->assertSessionHasErrors(['custom_community', 'max_price']);
+        $this->get($second->headers->get('Location'))->assertOk()->assertSee('Unmatched partial');
     }
 
     public function test_pwa_resources_do_not_replace_the_previous_document(): void
