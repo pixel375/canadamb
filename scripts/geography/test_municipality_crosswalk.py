@@ -35,6 +35,21 @@ class CrosswalkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             crosswalk(review((-99, 51)), dict(source, crs={"name": "EPSG:3857"}), 1)
 
+    def test_explicit_wgs84_declaration_is_accepted_but_projected_coordinates_are_not(self):
+        source = {"type": "FeatureCollection", "features": [polygon(1, -100, -98)]}
+        for name in ("urn:ogc:def:crs:OGC:1.3:CRS84", "EPSG:4326", "urn:ogc:def:crs:EPSG::4326"):
+            tagged = dict(source, crs={"type": "name", "properties": {"name": name}})
+            self.assertEqual(crosswalk(review((-99, 51)), tagged, 1)[0]["status"], "single_interior_candidate")
+        for name in ("EPSG:3857", "EPSG:26914", "unknown"):
+            with self.assertRaises(ValueError):
+                crosswalk(review((-99, 51)), dict(source, crs={"type": "name", "properties": {"name": name}}), 1)
+        with self.assertRaises(ValueError):
+            crosswalk(review((-99, 51)), dict(source, crs={"type": "name", "properties": {"name": []}}), 1)
+        projected = {"type": "FeatureCollection", "features": [polygon(1, -11000000, -10900000)],
+                     "crs": {"type": "name", "properties": {"name": "EPSG:4326"}}}
+        with self.assertRaises(ValueError):
+            crosswalk(review((-99, 51)), projected, 1)
+
     def test_duplicate_geometry_for_same_municipality_not_two_municipalities(self):
         source = {"type": "FeatureCollection", "features": [polygon(1, -100, -98), polygon(1, -99, -97)]}
         self.assertEqual(crosswalk(review((-98.5, 51)), source, 2)[0]["status"], "single_interior_candidate")

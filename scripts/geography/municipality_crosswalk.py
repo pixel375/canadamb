@@ -24,9 +24,27 @@ def read_json(path, limit):
 def crosswalk(review, boundaries, expected_count):
     if boundaries.get("type") != "FeatureCollection" or boundaries.get("exceededTransferLimit"):
         raise ValueError("Expected a complete GeoJSON feature collection")
-    # RFC 7946 longitude/latitude; reject other explicit coordinate systems.
-    if boundaries.get("crs") is not None:
-        raise ValueError("Expected WGS84 GeoJSON without a legacy CRS declaration")
+    # ArcGIS can include a legacy named CRS even with outSR=4326.
+    # GeoJSON positions remain longitude/latitude; accept only explicit
+    # WGS84 identifiers and retain the independent Manitoba extent check.
+    crs = boundaries.get("crs")
+    if crs is not None:
+        allowed = {
+            "urn:ogc:def:crs:OGC:1.3:CRS84",
+            "urn:ogc:def:crs:OGC::CRS84",
+            "OGC:CRS84",
+            "CRS84",
+            "EPSG:4326",
+            "urn:ogc:def:crs:EPSG::4326",
+            "urn:ogc:def:crs:EPSG:6.6:4326",
+            "http://www.opengis.net/def/crs/EPSG/0/4326",
+            "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+        }
+        if (not isinstance(crs, dict) or crs.get("type") != "name"
+                or not isinstance(crs.get("properties"), dict)
+                or not isinstance(crs["properties"].get("name"), str)
+                or crs["properties"]["name"] not in allowed):
+            raise ValueError("Expected WGS84 longitude/latitude GeoJSON; unsupported CRS declaration")
     features = boundaries["features"]
     if not 1 <= expected_count <= 2000 or len(features) != expected_count:
         raise ValueError("Boundary count does not match source count")
