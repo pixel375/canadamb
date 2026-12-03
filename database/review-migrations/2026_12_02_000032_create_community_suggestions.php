@@ -18,6 +18,7 @@ return new class extends Migration
             $table->foreignId('location_id')->nullable()->constrained('locations')->restrictOnDelete();
             $table->foreignId('reviewer_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();
+            $table->text('review_note')->nullable();
             $table->timestamp('created_at');
         });
         Schema::create('community_suggestion_members', function (Blueprint $table) {

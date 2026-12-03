@@ -8,7 +8,6 @@ use App\Support\CommunitySuggestions;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -65,6 +64,32 @@ class CommunitySuggestionsTest extends TestCase
         }
         $this->assertDatabaseCount('community_suggestions', 0);
         $this->assertDatabaseCount('community_suggestion_members', 0);
+    }
+
+    public function test_admin_queue_and_review_actions_are_gated_and_create_only_explicitly_reviewed_locations(): void
+    {
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $id = CommunitySuggestions::submit($member, 'Review fixture')['suggestion_id'];
+        $url = 'https://canadamb.ca/admin/community-suggestions';
+        $this->actingAs($admin)->get($url)->assertNotFound();
+        config(['network.community_suggestions' => true]);
+        $this->actingAs($member)->get($url)->assertForbidden();
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Review fixture')->assertDontSee($member->email);
+        $this->get('https://brandonmb.ca/admin/community-suggestions')->assertNotFound();
+        $this->postJson($url.'/'.$id, ['action' => 'add'])->assertUnprocessable();
+        $this->assertDatabaseMissing('locations', ['name' => 'Review fixture']);
+        $data = ['action' => 'add', 'review_note' => 'Verified Manitoba community against an official source.', 'confirm' => '1'];
+        $this->post($url.'/'.$id, $data)->assertRedirect($url)->assertSessionHasNoErrors();
+        $location = Location::where('name', 'Review fixture')->sole();
+        $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'location_id' => $location->id, 'status' => 'approved']);
+        $this->assertSame(['location_id' => $location->id, 'suggestion_id' => null], CommunitySuggestions::submit($member, 'REVIEW fixture'));
+        $this->post($url.'/'.$id, $data)->assertStatus(409);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'community-suggestion.reviewed', 'actor_id' => $admin->id]);
+        $other = CommunitySuggestions::submit($member, 'Alternate fixture')['suggestion_id'];
+        $this->post($url.'/'.$other, array_replace($data, ['action' => 'link', 'location_id' => $location->id]))->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->assertSame(['location_id' => $location->id, 'suggestion_id' => null], CommunitySuggestions::submit($member, 'alternate fixture'));
+        $this->assertSame(1, Location::where('name', 'Review fixture')->count());
     }
 
     public function test_request_limit_and_cascade_removal(): void

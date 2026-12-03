@@ -16,6 +16,7 @@ $settings = [
     'development_hosts' => env('CANADAMB_DEVELOPMENT_HOSTS', false),
     'sso_enabled' => env('CANADAMB_SSO_ENABLED', true),
     'signup_locations' => env('CANADAMB_SIGNUP_LOCATIONS', false),
+    'community_suggestions' => env('CANADAMB_COMMUNITY_SUGGESTIONS', false),
     'local_moderation' => env('CANADAMB_LOCAL_MODERATION', false),
     'account_restrictions' => env('CANADAMB_ACCOUNT_RESTRICTIONS', false),
     'news_ingest_token' => env('CANADAMB_NEWS_INGEST_TOKEN'),

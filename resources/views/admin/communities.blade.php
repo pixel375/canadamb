@@ -1,5 +1,6 @@
 <x-layouts.admin title="Community websites">
     <div class="page-intro"><div><h1>Community websites</h1><p>Review portal settings, appearance, moderation and deployment readiness.</p></div><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div>
+    @if(\App\Support\CommunitySuggestions::enabled())<p><a class="text-link" href="/admin/community-suggestions">Requested communities</a></p>@endif
     <section class="panel form-stack">
         <form method="get" action="/admin/communities" class="form-stack">
             <div class="form-grid">

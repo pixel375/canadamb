@@ -324,13 +324,14 @@ class ImportManitobaPlaces extends Command
 
     private function persist(array $rows): void
     {
+        // Serialize new location writes with the staged administrator review.
+        $province = Location::where('slug', 'manitoba')->lockForUpdate()->firstOrFail();
         $reference = ['name' => self::SOURCE];
         DB::table('location_sources')->insertOrIgnore($reference + [
             'url' => 'https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-canada/download-geographical-names-data',
             'license' => 'Open Government Licence – Canada', 'imported_at' => now(),
         ]);
         $source = DB::table('location_sources')->where($reference)->lockForUpdate()->firstOrFail();
-        $province = Location::where('slug', 'manitoba')->firstOrFail();
         $records = [];
         foreach ($rows as $key => $record) {
             $record += [

@@ -6,11 +6,17 @@ use App\Models\Location;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class CommunitySuggestions
 {
+    public static function enabled(): bool
+    {
+        return (bool) config('network.community_suggestions') && Schema::hasTable('community_suggestions') && Schema::hasTable('community_suggestion_members');
+    }
+
     public static function name(mixed $value): string
     {
         if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > 150
@@ -59,6 +65,9 @@ final class CommunitySuggestions
                 return ['location_id' => $matches->first()->id, 'suggestion_id' => null];
             }
             $suggestion = DB::table('community_suggestions')->where('name_key', $key)->lockForUpdate()->first();
+            if ($suggestion?->status === 'approved' && Location::selectable()->whereKey($suggestion->location_id)->exists()) {
+                return ['location_id' => (int) $suggestion->location_id, 'suggestion_id' => null];
+            }
             if ($suggestion && $suggestion->status !== 'pending') {
                 throw ValidationException::withMessages(['custom_community' => 'This community name has already been reviewed. Choose an available community or contact support.']);
             }
@@ -77,13 +86,58 @@ final class CommunitySuggestions
         });
     }
 
+    public static function review(User $reviewer, int $id, array $data): void
+    {
+        DB::transaction(function () use ($reviewer, $id, $data) {
+            $actor = User::lockForUpdate()->findOrFail($reviewer->id);
+            abort_unless($actor->hasVerifiedEmail() && in_array($actor->role, ['super_admin', 'network_admin'], true) && ! AccountRestrictions::blocked($actor->id, true), 403);
+            $province = Location::where('slug', 'manitoba')->lockForUpdate()->firstOrFail();
+            $suggestion = DB::table('community_suggestions')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($suggestion, 404);
+            abort_unless($suggestion->status === 'pending', 409);
+            $location = null;
+            if ($data['action'] === 'link') {
+                $location = Location::selectable()->whereKey($data['location_id'] ?? null)->lockForUpdate()->first();
+                if (! $location) {
+                    throw ValidationException::withMessages(['location_id' => 'Select an available Manitoba community.']);
+                }
+            } elseif ($data['action'] === 'add') {
+                $name = self::name($suggestion->name);
+                $key = self::key($name);
+                if (Location::where('province', 'MB')->get(['name'])->contains(fn (Location $place) => self::key($place->name) === $key)) {
+                    throw ValidationException::withMessages(['action' => 'A Manitoba location already uses this name. Review it and link instead.']);
+                }
+                $source = DB::table('location_sources')->where('name', 'CanadaMB editorial community review')->first();
+                $sourceId = $source?->id ?? DB::table('location_sources')->insertGetId([
+                    'name' => 'CanadaMB editorial community review', 'license' => 'Independently verified community name; evidence recorded per review', 'imported_at' => now(),
+                ]);
+                $slug = (rtrim(substr(Str::slug($name), 0, 75), '-') ?: 'community').'-review-'.$id;
+                if (Location::where('slug', $slug)->exists()) {
+                    throw ValidationException::withMessages(['action' => 'Location identifier conflicts with an existing record. Review before adding.']);
+                }
+                $location = Location::create(['source_id' => $sourceId, 'source_key' => 'suggestion-'.$id,
+                    'parent_id' => $province->id, 'name' => $name, 'slug' => $slug, 'type' => 'rural community',
+                    'province' => 'MB', 'selectable' => true]);
+            } elseif ($data['action'] !== 'reject') {
+                throw ValidationException::withMessages(['action' => 'Choose a review action.']);
+            }
+            DB::table('community_suggestions')->where('id', $id)->update([
+                'status' => $location ? 'approved' : 'rejected', 'location_id' => $location?->id,
+                'reviewer_id' => $actor->id, 'reviewed_at' => now(), 'review_note' => $data['review_note'],
+            ]);
+            Audit::record('community-suggestion.reviewed', $actor->id, null, [
+                'suggestion_id' => $id, 'action' => $data['action'], 'location_id' => $location?->id,
+            ]);
+        });
+    }
+
     public static function ranked()
     {
         return DB::table('community_suggestions as suggestion')
             ->join('community_suggestion_members as request', 'request.suggestion_id', '=', 'suggestion.id')
             ->join('users as member', 'member.id', '=', 'request.user_id')
             ->where('suggestion.status', 'pending')->whereNotNull('member.email_verified_at')
-            ->when(\Illuminate\Support\Facades\Schema::hasTable('account_restrictions'), fn ($query) => $query->whereNotExists(fn ($blocked) => $blocked
+            ->when(Schema::hasTable('account_restrictions'), fn ($query) => $query->whereNotExists(fn ($blocked) => $blocked
                 ->selectRaw('1')->from('account_restrictions')->whereColumn('account_restrictions.user_id', 'member.id')->whereIn('account_restrictions.status', ['suspended', 'banned'])))
             ->groupBy('suggestion.id', 'suggestion.name', 'suggestion.created_at')
             ->select('suggestion.id', 'suggestion.name', 'suggestion.created_at')->selectRaw('COUNT(*) as request_count')

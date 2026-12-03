@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\BusinessEntitlementController;
 use App\Http\Controllers\Admin\BusinessReviewController;
 use App\Http\Controllers\Admin\CommercialController;
 use App\Http\Controllers\Admin\CommunityController;
+use App\Http\Controllers\Admin\CommunitySuggestionController;
 use App\Http\Controllers\Admin\CommunityModerationController;
 use App\Http\Controllers\Admin\ContentReportReviewController;
 use App\Http\Controllers\Admin\EditorialController;
@@ -381,6 +382,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::post('/theme/rollback', [ThemeController::class, 'rollback']);
     });
     Route::view('/photo-credits', 'photo-credits');
+    Route::get('/community-suggestions', [CommunitySuggestionController::class, 'index']);
+    Route::post('/community-suggestions/{suggestion}', [CommunitySuggestionController::class, 'review'])->whereNumber('suggestion')->middleware('throttle:10,1,community-suggestion-review');
     Route::get('/communities', [CommunityController::class, 'index']);
     Route::get('/communities/new', [CommunityController::class, 'create']);
     Route::post('/communities', [CommunityController::class, 'store']);
