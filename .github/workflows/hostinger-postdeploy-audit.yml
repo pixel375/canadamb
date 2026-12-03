@@ -90,6 +90,12 @@ jobs:
           (cd "$backup" && sha256sum -c --status checksums.sha256)
           tar -tzf "$backup/storage.tar.gz" >/dev/null
           /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
+          # The consumed activation approval is separate from the ongoing read-only requirement.
+          expectation="$actual/deploy/required-other-rural-manifest"
+          if [[ -e "$expectation" || -L "$expectation" ]]; then
+            [[ -f "$expectation" && ! -L "$expectation" && $(cat "$expectation") == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1
+            require_other_rural=true
+          fi
           if [[ "$require_other_rural" == true ]]; then
             marker="$app/shared/storage/app/private/other-rural-v1"
             [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1

@@ -106,6 +106,15 @@ class ApprovalReceiptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "manifest=\nallow=false")
 
+    def test_consumed_receipt_removal_keeps_ordinary_dispatch(self):
+        self.receipt()
+        (self.repo / "deploy/approved-other-rural-manifest").unlink()
+        self.commit("consume approval")
+        result = self.resolve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "manifest=\nallow=false")
+        self.assertNotEqual(self.resolve("true", OTHER_RURAL).returncode, 0)
+
     def test_bad_receipt_and_stale_main_are_refused(self):
         self.receipt("b" * 64)
         self.assertNotEqual(self.resolve().returncode, 0)
