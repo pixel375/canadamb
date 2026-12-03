@@ -459,3 +459,8 @@ Exact be88c390 backend 47020632037 passed both engines (354 tests / 10,073 asser
 ## Other/Rural publication verification correction
 
 Exact df6cb5ae Chromium 47035136172 passed; backend 47035136157 stopped at Pint (PropertyDraftController import ordering, job 144009316894), before either database test suite. Applied exact reported import order. No behavioral, schema or flag changes; no deployment of failed SHA. Last independently verified live be88c390. Do not extend pending-content or business workflows until the four publication entry regressions execute successfully. Exact corrected CI pending; no owner action required.
+
+
+## Other/Rural publication regression isolation
+
+Exact 2d884bdb browser 47036434850 passed; backend 47036434849 (job 144013683435) passed Pint and executed SQLite: 355 tests, 10,118 assertions, one failure. All four known/unknown publication form checks and deduplication assertions executed successfully; the subsequent local portal check hit the shared per-member throttle (429 instead of 422). Separate the portal/flag isolation test into its own database lifecycle and fresh member; keep all application rate limits intact. Additional assertions ensure neither forbidden attempt creates a suggestion, membership or thread. MariaDB, release rehearsal and production deployment remain unverified for the new publication changes. Last verified deployed SHA be88c390; no schema or flag activation.

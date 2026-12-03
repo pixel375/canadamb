@@ -157,13 +157,22 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertDatabaseCount('community_suggestions', 1);
         $this->assertDatabaseCount('community_suggestion_members', 1);
         $this->assertDatabaseMissing('locations', ['name' => 'Unlisted publication fixture']);
-        $discussion = $forms['/community'][1];
-        $this->postJson('https://brandonmb.ca/community', $discussion + ['location_id' => 'other-rural', 'custom_community' => 'Local bypass fixture'])
+    }
+
+    public function test_publication_custom_names_are_rejected_on_local_portals_and_when_disabled(): void
+    {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        config(['network.community_suggestions' => true]);
+        $discussion = ['title' => 'Rural bypass fixture', 'body' => 'A sufficiently long discussion body.', 'category' => 'general', 'location_id' => 'other-rural', 'custom_community' => 'Local bypass fixture'];
+        $this->postJson('https://brandonmb.ca/community', $discussion)
             ->assertUnprocessable()->assertJsonValidationErrors('location_id');
         config(['network.community_suggestions' => false]);
-        $this->postJson($main.'/community', $discussion + ['location_id' => 'other-rural', 'custom_community' => 'Disabled bypass fixture'])
+        $this->postJson('https://canadamb.ca/community', array_replace($discussion, ['custom_community' => 'Disabled bypass fixture']))
             ->assertUnprocessable()->assertJsonValidationErrors('location_id');
-        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseCount('community_suggestions', 0);
+        $this->assertDatabaseCount('community_suggestion_members', 0);
+        $this->assertDatabaseCount('community_threads', 0);
     }
 
     public function test_request_limit_and_cascade_removal(): void
