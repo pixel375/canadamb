@@ -38,7 +38,8 @@ class HomeDiscoveryNavigationTest extends TestCase
         $portal->domain()->create(['host' => 'virdenmb.ca']);
         Site::where('code', 'winnipeg')->sole()->update(['name' => 'Winnipeg draft portal', 'status' => 'draft']);
         $this->get('https://canadamb.ca/?location=virden')->assertOk()->assertSee('Dedicated community websites')
-            ->assertSee('https://virdenmb.ca')->assertSee('VirdenMB')->assertDontSee('wpgmb.ca')->assertDontSee('Winnipeg draft portal')
+            ->assertSee('class="panel home-portal-link" href="https://virdenmb.ca/"', false)
+            ->assertSee('class="panel home-portal-link" href="https://brandonmb.ca/"', false)->assertSee('VirdenMB')->assertDontSee('wpgmb.ca')->assertDontSee('Winnipeg draft portal')
             ->assertSee('href="/marketplace?view=all&amp;location=virden"', false);
         $this->get('https://canadamb.ca/communities?portal=dedicated')->assertOk()->assertSee('Visit VirdenMB')->assertSee('Visit BrandonMB')->assertDontSee('wpgmb.ca');
         $this->get('https://canadamb.ca/communities')->assertOk()->assertSee('Set location')->assertDontSee('Find a community');

@@ -135,7 +135,9 @@ p { color: var(--muted); }
 .form-grid, .filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); align-items: end; gap: 12px; }
 .filter-bar { margin-bottom: 20px; }
 .form-stack label,.form-grid label,.filter-bar label { display: grid; gap: 4px; font-weight: 700; font-size: .88rem; }
-.form-stack label.checkbox { display: flex; align-items: center; gap: 7px; }
+.form-stack label.checkbox, .form-stack label.checkbox-line { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: fit-content; max-width: 100%; }
+.form-stack label.checkbox-line input[type=checkbox] { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; }
+.form-stack label.checkbox-line > span { min-width: 0; }
 input,select,textarea { font: inherit; color: var(--text); accent-color: var(--primary); }
 input:not([type=checkbox],[type=radio],[type=hidden]), select, textarea { border: 1px solid var(--border); border-radius: 7px; min-height: 41px; padding: 8px 10px; background: var(--card); }
 input[type=color] { width: 46px; }

@@ -12,6 +12,17 @@ const fs = require('node:fs');
         for (const host of hosts) {
             await page.setViewportSize({ width: 390, height: 900 });
             await page.goto(host);
+            if (host === hosts[0]) {
+                for (const width of [390, 1440]) {
+                    await page.setViewportSize({ width, height: 900 });
+                    const portal = page.locator('.home-portal-directory .home-portal-link').filter({ hasText: 'BrandonMB' });
+                    check(await portal.getAttribute('href') === hosts[1] + '/', 'Homepage dedicated portal card must link directly to BrandonMB');
+                    await portal.click();
+                    await page.waitForURL(hosts[1] + '/');
+                    await page.goto(host);
+                }
+                await page.setViewportSize({ width: 390, height: 900 });
+            }
             await page.waitForFunction(async () => {
                 if (!navigator.serviceWorker) return false;
                 const registration = await navigator.serviceWorker.getRegistration('/');

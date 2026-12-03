@@ -13,6 +13,22 @@ const fs = require('node:fs');
         // Normal central sign-in against a disposable local SQLite account.
         // No test authentication endpoints are shipped to production.
         await page.goto(host + '/login');
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            const remember = page.getByRole('checkbox', { name: 'Keep me signed in' });
+            check(await remember.isChecked(), 'Remember preference must remain checked by default');
+            const aligned = await remember.evaluate(input => {
+                const a = input.getBoundingClientRect();
+                const b = input.closest('label').querySelector('span').getBoundingClientRect();
+                return b.left - a.right >= 0 && b.left - a.right <= 12
+                    && Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) <= 4;
+            });
+            check(aligned, 'Remember checkbox is visually separated from its label at width ' + width);
+            await page.getByText('Keep me signed in', { exact: true }).click();
+            check(!(await remember.isChecked()), 'Clicking remember label must toggle checkbox off');
+            await page.getByText('Keep me signed in', { exact: true }).click();
+            check(await remember.isChecked(), 'Clicking remember label must toggle checkbox on');
+        }
         await page.locator('label .required-marker').first().waitFor({ state: 'visible' });
         check(await page.locator('label .required-marker').count() >= 2, 'Required login fields not marked');
         await page.getByRole('button', { name: 'Sign in' }).click();

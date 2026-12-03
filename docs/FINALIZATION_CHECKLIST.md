@@ -45,6 +45,7 @@ Mapping: B10, C10, H01/H04, I01–03, M04; source approvals last
 - [ ] DATA-01 Research authoritative Manitoba locations including northern and Indigenous communities. **In progress:** refreshed official source inventory in LOCATIONS.md; record-level review and current dataset rehearsal remain.
 - [ ] DATA-02 Review municipalities, geography, relationships, boundaries and names.
 - [ ] DATA-03 Prepare reviewed production location import; approve before applying.
+- [ ] DATA-03a Owner-requested Other/Rural community selection and private admin suggestion ranking/approval; see B15 and LOCATIONS.md. Independent implementation and migration rehearsal before production activation.
 - [ ] DATA-04 Identify legitimately reusable Manitoba business sources, especially Brandon.
 - [ ] DATA-05 Resolve dataset format, reuse rights, dedupe and branch mapping.
 - [ ] DATA-06 Prepare genuine business records and approved import preview.
@@ -416,3 +417,8 @@ Exact 1702bb7b backend 46996706238, Chromium 46996706176, source rehearsal 46996
 ## Phase 2 — municipal source CRS compatibility repair
 
 Exact 2ce77829 backend 47000521476 and Chromium 47000521461 passed; all five deployment jobs 47001199950 passed, independent audit 143894563963, PWA/access 143894563686 and retention 143894688600 green. Separate official geographic workflow 47000521503 failed: 1,884 candidate records validated and three synthetic tests passed, official GeoJSON rejected solely at legacy CRS presence check before geometry processing. Verified source layer metadata and retained explicit outSR=4326; allow only known WGS84/CRS84 named declarations, preserve bounds, completeness, topology and ambiguity checks. Added synthetic accepted/rejected CRS and mislabeled projected-coordinate tests. Exact source response CRS value unavailable in prior logs; actual spatial results remain pending. DATA-01/02/03 open. No production import, migrations, configuration or access changes. New exact CI/source/live pending.
+
+
+## Owner UI follow-up / Phase 2 geographic repair
+
+Exact b3e3aa24 backend 47003277459 and Chromium 47003277355 passed; deployment 47003915977 all five jobs green, independent audit 143904238880, PWA/access 143904238728, retention 143904357974 passed. Geographic rehearsal 47003277411 failed at invalid polygon after four synthetic tests and CRS compatibility passed. Quarantine invalid topology using extent only to flag uncertain candidates, never as a municipal match; reject missing/nonpolygonal or invalid extent, add regression for overlaps with valid municipality. Owner reports homepage dedicated card incorrectly opens Communities, and remember checkbox separated from text. Correct dynamic portal link to NetworkUrl::to; move hidden remember field out of label, compact checkbox flex layout, add actual two-width portal click and three-width checkbox layout/label interaction regressions. Owner-requested Other/Rural workflow tracked B15/DATA-03a; implementation pending, requires reviewed schema and lifecycle. New exact CI/source/live pending; no production data, schema, settings or activation changed.

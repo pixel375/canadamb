@@ -50,6 +50,16 @@ class CrosswalkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             crosswalk(review((-99, 51)), projected, 1)
 
+    def test_invalid_polygon_quarantines_extent_without_claiming_containment(self):
+        bad = polygon(1, -100, -98)
+        bad["geometry"]["coordinates"] = [[[-100, 50], [-98, 52], [-100, 52], [-98, 50], [-100, 50]]]
+        source = {"type": "FeatureCollection", "features": [bad, polygon(2, -99, -97)]}
+        rows = crosswalk(review((-98.5, 51), (-99.5, 51), (-97.5, 51), (-96, 51)), source, 2)
+        self.assertEqual([r["status"] for r in rows], ["invalid_geometry_review", "invalid_geometry_review", "single_interior_candidate", "unmatched"])
+        self.assertEqual(rows[0]["invalid_geometry_ids"], ["1"])
+        self.assertEqual(rows[1]["municipal_candidates"], [])
+        self.assertEqual(rows[0]["municipal_candidates"][0]["municipality_id"], "2")
+
     def test_duplicate_geometry_for_same_municipality_not_two_municipalities(self):
         source = {"type": "FeatureCollection", "features": [polygon(1, -100, -98), polygon(1, -99, -97)]}
         self.assertEqual(crosswalk(review((-98.5, 51)), source, 2)[0]["status"], "single_interior_candidate")

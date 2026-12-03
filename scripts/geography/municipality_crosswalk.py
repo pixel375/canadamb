@@ -48,7 +48,7 @@ def crosswalk(review, boundaries, expected_count):
     features = boundaries["features"]
     if not 1 <= expected_count <= 2000 or len(features) != expected_count:
         raise ValueError("Boundary count does not match source count")
-    geometries, municipalities, metadata = [], [], {}
+    geometries, municipalities, metadata, invalid = [], [], {}, set()
     for feature in features:
         p = feature["properties"]
         number = p["MUNI_NO"]
@@ -61,13 +61,19 @@ def crosswalk(review, boundaries, expected_count):
             raise ValueError("Conflicting metadata for one municipality identifier")
         metadata[key] = entry
         geometry = shape(feature["geometry"])
-        if geometry.geom_type not in ("Polygon", "MultiPolygon") or geometry.is_empty or not geometry.is_valid:
-            raise ValueError("Invalid municipality polygon; review source geometry")
+        if geometry.geom_type not in ("Polygon", "MultiPolygon") or geometry.is_empty:
+            raise ValueError("Missing or nonpolygonal municipality geometry; review source geometry")
         west, south, east, north = geometry.bounds
         if not all(math.isfinite(x) for x in geometry.bounds) or not (-103 <= west <= east <= -88 and 48 <= south <= north <= 61):
             raise ValueError("Unexpected geometry extent or coordinate reference system")
+        # An invalid topology cannot prove containment. Its envelope is
+        # only a conservative uncertainty filter, never a municipal match.
+        if not geometry.is_valid:
+            invalid.add(len(geometries))
+            geometry = geometry.envelope
         geometries.append(geometry)
         municipalities.append(key)
+    print('Invalid topology features quarantined:', len(invalid))
     index = STRtree(geometries)
     if not re.fullmatch(r"[0-9a-f]{64}", review["csv_sha256"]):
         raise ValueError("Missing candidate source checksum")
@@ -86,16 +92,21 @@ def crosswalk(review, boundaries, expected_count):
         if not (-102.1 <= lon <= -88.8 and 48.9 <= lat <= 60.1):
             raise ValueError("Invalid Manitoba candidate coordinate")
         point = Point(lon, lat)
-        covered, interior, edge = set(), set(), set()
+        covered, interior, edge, uncertain = set(), set(), set(), set()
         for i in index.query(point):
             polygon, key = geometries[i], municipalities[i]
+            if i in invalid:
+                uncertain.add(key)
+                continue
             if polygon.covers(point):
                 covered.add(key)
                 if polygon.contains(point):
                     interior.add(key)
                 else:
                     edge.add(key)
-        if not covered:
+        if uncertain:
+            status = "invalid_geometry_review"
+        elif not covered:
             status = "unmatched"
         elif len(covered) > 1:
             status = "multiple_municipalities"
@@ -107,6 +118,7 @@ def crosswalk(review, boundaries, expected_count):
             "id": identifier,
             "status": status,
             "municipal_candidates": [metadata[key] for key in sorted(covered)],
+            "invalid_geometry_ids": sorted(uncertain),
             "decision": "unreviewed",
         })
     return result
