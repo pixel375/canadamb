@@ -27,6 +27,7 @@ final class PublicationCommunity
             return $value === null ? null : (int) $value;
         }
         abort_unless($request->isMethod('POST') && self::available($request), 403);
+
         return CustomCommunities::useName($request->user(), $request->input('custom_community'))->id;
     }
 }

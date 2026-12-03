@@ -23,6 +23,7 @@ use App\Support\ContentReports;
 use App\Support\KeywordSearch;
 use App\Support\LaunchAssessment;
 use App\Support\LocalModeration;
+use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\MessageFileInventory;
 use App\Support\NetworkSettings;
@@ -179,7 +180,7 @@ class NetworkController extends Controller
             'role' => ['nullable', Rule::in(array_keys($roles))], 'verification' => 'nullable|in:verified,unverified', 'sort' => 'nullable|in:newest,oldest,name'];
         if ($signupLocationsEnabled) {
             $rules['signup_location'] = ['bail', 'nullable', 'integer', 'min:1',
-                \App\Support\LocationScope::filterRule('id')];
+                LocationScope::filterRule('id')];
         }
         $filters = array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
         $members = User::query()->select(['id', 'name', 'role', 'email_verified_at', 'created_at', 'session_version'])
