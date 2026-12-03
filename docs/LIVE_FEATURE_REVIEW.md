@@ -1,0 +1,22 @@
+# CanadaMB — live availability review (2026-12-03)
+
+Owner reports implemented features not visible. Prioritize actual member/admin controls over new feature development. Keep both portals password-protected; no public registration/indexing, external messages or payments. The owner confirmed the site announcement banner works. Baseline exact cff2634e, three push workflows 47167241270, 47167241147, 47167241563 succeeded, deployment 47168491213 all five jobs green, audit 144475987933 confirms exact SHA, Other/Rural active, no staged blockers. The actual live registration mode is **password-protected testing enabled**, public registration switch off. Do not confuse the two.
+
+## Evidence standard
+- Configured flag, recorded schema and dependency readiness, actual runtime guards, portal module settings, role/record eligibility, rendered control, authenticated owner acceptance are distinct.
+- Read-only feature availability report now included in network:launch-assessment and independent production audits. Reports only flags, operational module states, non-secret readiness and banner counts; no content, account IDs, passwords, key material, private records or writes. No claim of authenticated production UI testing from configuration.
+- A disabled module may be an intentional owner setting; record before changing it. Do not re-enable retired saved searches, alerts, incomplete public property publication, live payments, unsolicited broadcasts or external sends.
+- Existing configuration and schema remain unchanged by this pass. Next read actual live report from exact successful deployment.
+
+## Review sequence and outstanding acceptance
+| Sections | Review target | Current status |
+| --- | --- | --- |
+| A/B | signup, profile, SSO, communities, local scope, admin queue | Other/Rural deployed and admin navigation added; A/B full authenticated controls and actual signup/SSO acceptance pending |
+| C/E | specific-comment replies, linked events, recurring dates, direct/inquiry messaging, photo/text uploads, archive | Integrated profile enabled; compare actual runtime guards and render controls on both hosts next |
+| D/J | notifications, preferences, reports, restrictions, announcements, admin navigation | Banner owner-confirmed; member broadcast sending and external push remain separately gated; review admin roles and hidden navigation |
+| F/H | Marketplace, business claims/access/media/branches, employer jobs and bookmarks | Review module overrides, role and record states, missing links; saved searches intentionally retired |
+| G/I/N | private property drafts, news candidate tools, commercial planning | Separate incomplete public listing/payment/external polling prerequisites; do not imply public availability |
+| K/L/M | approved schema/flags, PWA, local utilities, operations and launch | Schema installed; weather disabled, support unconfigured, physical acceptance and operational prerequisites separate |
+| O | Move to Manitoba | Private editorial standby per owner; do not expand research or publish during visibility review |
+
+Mark each existing master item only when appropriate evidence is captured. Old TODO remaining text about unapplied 000015/000016/000010 etc. is historical, not current live truth; reconcile individually rather than bulk checking incomplete manual/legal gates.

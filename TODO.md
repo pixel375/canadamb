@@ -20,6 +20,8 @@ Use [the finalization register](docs/FINALIZATION_CHECKLIST.md) for current exec
 
 Owner retired saved searches and matching alerts from production in the interface cleanup; do not reactivate these on Marketplace, jobs or property. Retain existing records and ordinary bookmarks; staged CI may exercise legacy functionality. Any historical instruction to activate saved searches is superseded. Manual acceptance still applies to enabled workflows only. Owner waived a separate quota review, not the need for safe capacity monitoring.
 
+**2026-12-03 live feature review:** [LIVE_FEATURE_REVIEW.md](docs/LIVE_FEATURE_REVIEW.md) supersedes stale activation-only notes below; all 31 reviewed proposals and separate Other/Rural schema are installed. Do not infer authenticated usability from configured flags. Site banners deployed and owner-confirmed. Individual manual, policy and feature acceptance gates remain open.
+
 ## A — Registration and identity (P0)
 - [ ] A01 Separate signup UX on provincial and each local host; retain one network-wide identity/account and safe SSO. No separate user databases. **Remaining:** migration 000015 approval, flag activation and real cross-host acceptance; existing code and staged tests are present.
 - [ ] A02 Require selectable Manitoba signup location on CanadaMB; local signup permits only that site's fixed location, enforced server-side. Note other residents should register at CanadaMB.ca. **Remaining:** reviewed 000015 activation and physical signup acceptance; server-side rules implemented.

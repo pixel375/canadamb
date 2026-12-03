@@ -45,6 +45,7 @@ final class LaunchAssessment
             'mode' => 'read-only; no approval or activation',
             'configuration' => $this->configuration(),
             'staged' => ['core_count' => $plan['core_count'], 'commercial_count' => $plan['commercial_count'], 'blockers' => $plan['blockers']],
+            'availability' => app(FeatureAvailability::class)->inspect($plan),
             'queue' => $queue,
             'operations' => app(OperationalObservations::class)->inspect($queue),
             'media' => app(PropertyMediaInventory::class)->inspect(100),
