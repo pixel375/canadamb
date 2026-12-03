@@ -9,10 +9,7 @@
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())
-                <label>Location<select name="location"><option value="">All Manitoba</option>
-                    @if(filled($filters['location'] ?? null) && !$places->has($filters['location']))<option value="{{ $filters['location'] }}" selected>{{ $filters['location'] }} (text search)</option>@endif
-                    @foreach($places as $value => $label)<option value="{{ $value }}" @selected(($filters['location'] ?? '') === (string) $value)>{{ $label }}</option>@endforeach
-                </select></label>
+                <x-community-filter :places="$places" :selected="$filters['location'] ?? null" :jobs="true"/>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">

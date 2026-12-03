@@ -30,7 +30,7 @@
             <label>Period<select name="period"><option value="">All upcoming</option>@foreach(['today' => 'Today', 'week' => 'Next 7 days', 'weekend' => 'This weekend', 'month' => 'Next 30 days'] as $key => $label)<option value="{{ $key }}" @selected(($filters['period'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <label>Calendar month<input type="month" name="month" value="{{ $filters['month'] ?? '' }}"></label>
             <label>Specific date<input type="date" name="day" value="{{ $filters['day'] ?? '' }}"></label>
-            @if($places->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $option)<option value="{{ $option->slug }}" @selected($place?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></label>@endif
+            @if($places->isNotEmpty())<x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>@endif
             <button class="button button-primary">Filter events</button>
         </form>
         </details>

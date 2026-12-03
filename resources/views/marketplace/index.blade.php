@@ -10,7 +10,7 @@
 
             return '/marketplace'.($query === '' ? '' : '?'.$query);
         };
-        $marketPlace = isset($filters['location']) ? $locations->firstWhere('slug', $filters['location'])?->name : null;
+        $marketPlace = isset($filters['location']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'])?->name : null;
         $postParams = \App\Support\LocationScope::preserveAll(array_intersect_key($filters, ['category' => true, 'location' => true]));
         $postUrl = '/marketplace/new'.($postParams ? '?'.http_build_query($postParams) : '');
     @endphp
@@ -137,7 +137,7 @@
                 @if($selectedGroup)
                     <a class="text-link" href="{{ $marketLink(array_diff_key($filters, ['group' => true]) + ['view' => 'all']) }}">Search across all categories</a>
                 @endif
-                @if($locations->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($locations as $place)<option value="{{ $place->slug }}" @selected(($filters['location'] ?? '') === $place->slug)>{{ $place->name }}</option>@endforeach</select></label>@endif
+                @if($locations->isNotEmpty())<x-community-filter :places="$locations" :selected="$filters['location'] ?? null"/>@endif
                 <x-marketplace-detail-filters :filters="$filters"/>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>

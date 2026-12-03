@@ -7,7 +7,7 @@
             <form method="get" action="/news" class="panel filter-bar">
             <label>Search news<input type="search" name="q" maxlength="100" value="{{ $filter['q'] ?? '' }}" placeholder="Search headlines and articles"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\News::CATEGORIES as $id => $label)<option value="{{ $id }}" @selected(($filter['category'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            @if($places->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $option)<option value="{{ $option->slug }}" @selected($place?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></label>@endif
+            @if($places->isNotEmpty())<x-community-filter :places="$places" :selected="$filter['location'] ?? null"/>@endif
             <x-more-filters :filters="$filter" :fields="['source', 'period']">
             <label>Source<select name="source"><option value="">All published sources</option>@foreach($sources as $source)<option value="{{ $source->id }}" @selected((string) ($filter['source'] ?? '') === (string) $source->id)>{{ $source->name }}</option>@endforeach</select></label>
             <label>Published<select name="period"><option value="">Any time</option>@foreach([7,30,90] as $days)<option value="{{ $days }}" @selected((string) ($filter['period'] ?? '') === (string) $days)>Last {{ $days }} days</option>@endforeach</select></label>

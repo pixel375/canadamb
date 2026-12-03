@@ -7,7 +7,7 @@
                 <form class="panel filter-bar" action="/business-updates" method="get">
                     <label>Search updates<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Offers, news and announcements"></label>
                     <label>Type<select name="type"><option value="">All updates</option>@foreach(['announcement' => 'Announcements', 'promotion' => 'Promotions', 'update' => 'General updates'] as $value => $label)<option value="{{ $value }}" @selected(($filters['type'] ?? '') === $value)>{{ $label }}</option>@endforeach</select></label>
-                    @if($places->isNotEmpty())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $option)<option value="{{ $option->slug }}" @selected($place?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></label>@endif
+                    @if($places->isNotEmpty())<x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>@endif
                     <button class="button button-primary" type="submit">Filter updates</button>
                 </form>
             </details>

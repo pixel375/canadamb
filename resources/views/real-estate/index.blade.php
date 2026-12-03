@@ -75,14 +75,7 @@
                     </select>
                 </label>
                 @if($site->isNetwork())
-                    <label>Community
-                        <select name="location">
-                            <option value="">All Manitoba</option>
-                            @foreach($locations as $place)
-                                <option value="{{ $place->slug }}" @selected(($filters['location'] ?? '') === $place->slug)>{{ $place->name }}</option>
-                            @endforeach
-                        </select>
-                    </label>
+                    <x-community-filter :places="$locations" :selected="$filters['location'] ?? null" label="Community"/>
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
