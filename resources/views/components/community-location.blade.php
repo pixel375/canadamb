@@ -11,7 +11,7 @@
             @if($custom)<option value="other-rural" @selected($selected === 'other-rural')>Other / Rural</option>@endif
         </select></label>
         @if($custom)
-            <div data-other-rural-field class="form-stack"><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label><small class="field-note">Unlisted? We will request review instead of saving this post. Photos will need to be selected again.</small></div>
+            <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label><small class="field-note">Unlisted? We will request review instead of saving this post. Photos will need to be selected again.</small></div>
             <noscript><small class="field-note">Enter a name only when choosing Other / Rural.</small></noscript>
         @endif
     </div>
