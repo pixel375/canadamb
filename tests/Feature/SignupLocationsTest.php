@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
 use App\Support\OtherRuralSchema;
+use App\Support\PrelaunchFeatureRelease;
 use App\Support\SignupLocations;
 use App\Support\StagedActivationPlan;
 use Database\Seeders\DatabaseSeeder;
@@ -39,7 +40,7 @@ class SignupLocationsTest extends TestCase
         $plan = StagedActivationPlan::inspect();
         $this->assertSame(29, $plan['core_count']);
         $this->assertSame(2, $plan['commercial_count']);
-        $this->assertSame(\App\Support\PrelaunchFeatureRelease::MANIFEST, $plan['manifest_sha256']);
+        $this->assertSame(PrelaunchFeatureRelease::MANIFEST, $plan['manifest_sha256']);
         $this->assertSame([], $plan['blockers']);
         $this->assertTrue($plan['other_rural_review']['schema_ready']);
         $this->assertTrue($plan['other_rural_review']['configured']);

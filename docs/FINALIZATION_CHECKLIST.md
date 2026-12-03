@@ -489,3 +489,8 @@ Exact dab10051 standard backend 47042039558 and browser 47042039574 passed; prel
 ## Other/Rural activation inventory
 
 Exact 3479ecef all three push workflows passed: backend 47044079665, standard browser 47044079743, dedicated browser 47044079613. Dedicated logs confirmed registration, mobile and desktop repeated matching, actual request-only payload, retained photo/text, administrator approval, live selector refresh and all central creation selectors. Hostinger deployment 47044681376 was still undergoing independent verification at last inspection. Added separate OtherRuralSchema inventory to staged plan; frozen Section K counts and manifest unchanged. Added regression for recorded schema and drift, plus direct-review verification eligibility guard. No production migrations or flag changes. Next: review exact activation transport, maintenance backup and marker handling after CI. Production activation remains explicitly withheld.
+
+
+## Other/Rural activation inventory formatting correction
+
+Exact 2403e8a5 standard browser 47044949608 and feature-enabled browser 47044949618 passed; backend 47044949637 (job 144042288323) stopped at Pint, one issue in SignupLocationsTest (fully qualified class reference/import order). Applied exact reported import correction; no functional or schema changes. Both database suites remain unverified for the new inventory and direct-review guard. Last independently verified deployment 3479ecef. No production activation; recheck exact corrected CI before proceeding.
