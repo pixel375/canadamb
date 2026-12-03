@@ -432,3 +432,8 @@ Exact 2b1712db backend 47004992672 (345 tests / 9,922 assertions each engine), C
 ## Other/Rural administrator queue preparation
 
 Exact d0f9a22b Chromium 47007588541 passed; backend 47007588446 stopped at Pint (qualified Schema import and unused DB import); guarded dispatcher did not deploy. Fixed formatting. Added gated central administrator queue, link/add/reject review with confirmation and evidence note, transactional status/replay guard, audit, existing-name duplicate refusal and shared province lock with source importer. Review migration remains isolated, flag false; no public selectors, signup pending assignment, production migration or activation. Tests cover admin gating, local host denial, explicit review and linked-name resolution; exact backend/browser pending. Verified live remains 2b1712db until next guarded deployment. DATA-03a/B15 open.
+
+
+## Other/Rural administrator verification correction
+
+Exact 35eed5e4 Chromium 47013582378 and geographic rehearsal 47013582340 passed; backend 47013582338 failed before runtime tests solely on routes/web.php ordered_imports (CommunityModerationController must precede CommunitySuggestionController). Corrected the exact Pint diff; no behavioral or schema changes. Guarded dispatch did not deploy; verified live remains 2b1712db. Do not claim runtime acceptance or extend signup behavior until both-engine admin/intake tests execute successfully. No owner intervention required at this stage; review migration and default-off flag unchanged. Exact new CI pending.
