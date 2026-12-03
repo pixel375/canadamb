@@ -5,6 +5,7 @@ No network access, credentials, remote files or production changes.
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -57,6 +58,69 @@ class SSHArgumentsTest(unittest.TestCase):
         ]:
             with self.subTest(allow=allow, manifest=manifest, sha=sha):
                 self.assertNotEqual(self.run_prefix(allow, manifest, sha).returncode, 0)
+
+
+class ApprovalReceiptTest(unittest.TestCase):
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
+
+    def commit(self, message):
+        self.git("add", ".")
+        self.git("commit", "-qm", message)
+        sha = self.git("rev-parse", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/main", sha)
+        return sha
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.repo = Path(directory.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "QA")
+        self.git("config", "user.email", "qa@example.test")
+        (self.repo / "deploy").mkdir()
+        (self.repo / "README").write_text("disposable test")
+        self.base = self.commit("baseline")
+
+    def resolve(self, allow="false", manifest="", sha=None):
+        return subprocess.run(
+            ["bash", str(ROOT / "deploy/resolve-feature-approval.sh")],
+            cwd=self.repo,
+            env=dict(os.environ, DEPLOY_SHA=sha or self.git("rev-parse", "HEAD"),
+                     ALLOW_DATABASE_CHANGES=allow, REVIEWED_FEATURE_MANIFEST=manifest),
+            capture_output=True, text=True)
+
+    def receipt(self, value=OTHER_RURAL):
+        (self.repo / "deploy/approved-other-rural-manifest").write_text(value + "\n")
+        return self.commit("approval")
+
+    def test_only_fresh_exact_receipt_activates_ordinary_dispatch(self):
+        self.assertEqual(self.resolve().stdout.strip(), "manifest=\nallow=false")
+        self.receipt()
+        result = self.resolve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "manifest=" + OTHER_RURAL + "\nallow=true")
+        (self.repo / "README").write_text("next ordinary release")
+        self.commit("ordinary update")
+        result = self.resolve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "manifest=\nallow=false")
+
+    def test_bad_receipt_and_stale_main_are_refused(self):
+        self.receipt("b" * 64)
+        self.assertNotEqual(self.resolve().returncode, 0)
+        self.receipt()
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.assertNotEqual(self.resolve().returncode, 0)
+
+    def test_explicit_conflicting_or_unapproved_inputs_are_refused(self):
+        self.assertNotEqual(self.resolve("true", OTHER_RURAL).returncode, 0)
+        self.receipt()
+        self.assertNotEqual(self.resolve("true", MANIFEST).returncode, 0)
+        self.assertNotEqual(self.resolve("false", OTHER_RURAL).returncode, 0)
+        result = self.resolve("true", OTHER_RURAL)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "manifest=" + OTHER_RURAL + "\nallow=true")
 
 
 if __name__ == "__main__":

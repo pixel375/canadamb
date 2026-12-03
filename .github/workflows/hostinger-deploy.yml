@@ -34,6 +34,9 @@ jobs:
     name: Verify SHA, CI and build exact assets without production secrets
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      reviewed_feature_manifest: ${{ steps.review.outputs.manifest }}
+      allow_reviewed_database_changes: ${{ steps.review.outputs.allow }}
     env:
       DEPLOY_SHA: ${{ inputs.commit_sha }}
       GH_TOKEN: ${{ github.token }}
@@ -68,15 +71,30 @@ jobs:
           done
           bash -n deploy/hostinger-upgrade.sh
           bash -n deploy/hostinger-release.sh
-          case "$REVIEWED_FEATURE_MANIFEST" in
-            '') ;;
-            '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d')
-              [[ "$ALLOW_DATABASE_CHANGES" == true && $(cat deploy/approved-integrated-feature-manifest) == "$REVIEWED_FEATURE_MANIFEST" ]] || exit 1 ;;
-            '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3')
-              [[ "$ALLOW_DATABASE_CHANGES" == true && $(cat deploy/approved-other-rural-manifest) == "$REVIEWED_FEATURE_MANIFEST" ]] || exit 1
-              [[ "$(git rev-parse refs/remotes/origin/main)" == "$DEPLOY_SHA" ]] || { echo 'Other/Rural activation requires exact current main.'; exit 1; } ;;
-            *) echo 'Unrecognized activation manifest.'; exit 1 ;;
-          esac
+      - name: Resolve commit-bound activation approval
+        id: review
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Historical release candidates without this helper remain ordinary updates.
+          if [[ -f deploy/resolve-feature-approval.sh ]]; then
+            bash -n deploy/resolve-feature-approval.sh
+            approval=$(bash deploy/resolve-feature-approval.sh)
+          else
+            [[ ! -e deploy/approved-other-rural-manifest ]] || exit 1
+            case "$REVIEWED_FEATURE_MANIFEST" in
+              '') ;;
+              '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d')
+                [[ "$ALLOW_DATABASE_CHANGES" == true && $(cat deploy/approved-integrated-feature-manifest) == "$REVIEWED_FEATURE_MANIFEST" ]] || exit 1 ;;
+              *) exit 1 ;;
+            esac
+            approval=$(printf 'manifest=%s\nallow=%s\n' "$REVIEWED_FEATURE_MANIFEST" "$ALLOW_DATABASE_CHANGES")
+          fi
+          manifest=$(sed -n 's/^manifest=//p' <<<"$approval")
+          allow=$(sed -n 's/^allow=//p' <<<"$approval")
+          [[ ( -z "$manifest" || "$manifest" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' || "$manifest" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ) && ( "$allow" == true || "$allow" == false ) ]] || exit 1
+          printf 'manifest=%s\nallow=%s\n' "$manifest" "$allow" >> "$GITHUB_OUTPUT"
+          printf 'REVIEWED_FEATURE_MANIFEST=%s\nALLOW_DATABASE_CHANGES=%s\n' "$manifest" "$allow" >> "$GITHUB_ENV"
       - name: Require successful verification and browser QA on exact SHA
         shell: bash
         run: |
@@ -139,8 +157,8 @@ jobs:
     environment: hostinger-prelaunch
     env:
       DEPLOY_SHA: ${{ inputs.commit_sha }}
-      ALLOW_DATABASE_CHANGES: ${{ inputs.allow_reviewed_database_changes }}
-      REVIEWED_FEATURE_MANIFEST: ${{ inputs.reviewed_feature_manifest }}
+      ALLOW_DATABASE_CHANGES: ${{ needs.build.outputs.allow_reviewed_database_changes }}
+      REVIEWED_FEATURE_MANIFEST: ${{ needs.build.outputs.reviewed_feature_manifest }}
       SSH_HOST: ${{ vars.HOSTINGER_HOST }}
       SSH_PORT: ${{ vars.HOSTINGER_PORT }}
       SSH_USER: ${{ vars.HOSTINGER_USER }}
@@ -175,7 +193,7 @@ jobs:
           done
           echo "Trusted source and asset archive verified."
       - name: Verify recoverability of retained production backup before approved feature activation
-        if: inputs.reviewed_feature_manifest != ''
+        if: needs.build.outputs.reviewed_feature_manifest != ''
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -427,11 +445,11 @@ jobs:
 
   verify_private:
     name: Independent exact-SHA database, backup and prelaunch audit
-    needs: deploy
+    needs: [build, deploy]
     uses: ./.github/workflows/hostinger-postdeploy-audit.yml
     with:
       commit_sha: ${{ inputs.commit_sha }}
-      require_other_rural: ${{ inputs.reviewed_feature_manifest == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' }}
+      require_other_rural: ${{ needs.build.outputs.reviewed_feature_manifest == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' }}
     secrets: inherit
 
   verify_public:

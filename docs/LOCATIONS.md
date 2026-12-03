@@ -132,3 +132,7 @@ The separate OtherRuralRelease service pins the exact two-file review manifest, 
 ### Protected deployment transport
 
 The production workflow accepts only the known integrated hash or separate Other/Rural hash, requires matching candidate approval and for Other/Rural requires current main and three green exact-SHA workflows. It restores the retained checksummed backup using the established protected isolated restore step, takes a fresh backup in maintenance, and transports only one approved manifest over SSH. The independent audit verifies the private marker, recorded complete schema and enabled flag. Normal updates retain their existing behavior. No approval receipt or activation in this pass.
+
+### One-time activation candidate
+
+The approval receipt is added for the exact Other/Rural manifest. The deployment resolver treats a new receipt on exact current main as an explicit one-time approval even if the ordinary dispatcher provides no manifest. A descendant ordinary update does not repeat that approval. Explicit Other/Rural dispatch still requires current main, matching receipt and approved database changes. The workflow requires all three green checks, restores a retained backup, creates a fresh backup and applies the two additive migrations only during maintenance, then verifies the private feature marker and recorded schema. Public launch remains closed.
