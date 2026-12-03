@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
+use App\Support\OtherRuralRelease;
 use App\Support\OtherRuralSchema;
 use App\Support\PrelaunchFeatureRelease;
 use App\Support\SignupLocations;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Tests\TestCase;
 
 class SignupLocationsTest extends TestCase
@@ -27,7 +29,9 @@ class SignupLocationsTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/review-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
-            $this->artisan('migrate:rollback', ['--path' => 'database/review-migrations'])->assertSuccessful();
+            foreach (array_reverse(array_keys(OtherRuralSchema::MIGRATIONS)) as $migration) {
+                $this->artisan('migrate:rollback', ['--path' => ['database/review-migrations/'.$migration.'.php'], '--step' => 1])->assertSuccessful();
+            }
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
@@ -53,6 +57,25 @@ class SignupLocationsTest extends TestCase
         } finally {
             DB::table('migrations')->insert(['migration' => array_key_last(OtherRuralSchema::MIGRATIONS), 'batch' => DB::table('migrations')->max('batch')]);
         }
+    }
+
+    public function test_other_rural_release_rehearses_exact_schema_without_enabling_feature(): void
+    {
+        config(['network.signup_locations' => true, 'network.community_suggestions' => false]);
+        $this->artisan('migrate:rollback', ['--path' => 'database/review-migrations'])->assertSuccessful();
+        try {
+            OtherRuralRelease::migrateReviewed(str_repeat('0', 64));
+            $this->fail('Unapproved manifest accepted.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('manifest', $exception->getMessage());
+        }
+        $this->assertFalse(OtherRuralSchema::inspect()['schema_ready']);
+        OtherRuralRelease::migrateReviewed(OtherRuralRelease::MANIFEST);
+        OtherRuralRelease::migrateReviewed(OtherRuralRelease::MANIFEST);
+        $this->assertTrue(OtherRuralSchema::inspect()['schema_ready']);
+        $this->assertFalse(config('network.community_suggestions'));
+        $this->assertFalse(OtherRuralRelease::markerPresent());
+        $this->artisan('network:staged-plan')->assertSuccessful();
     }
 
     public function test_registration_bot_trap_rejects_filled_or_malformed_values_on_both_portals(): void

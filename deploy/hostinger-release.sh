@@ -226,6 +226,15 @@ case "$action" in
             artisan "$release" config:cache
             artisan "$release" network:staged-plan
         fi
+        if [[ -n ${CANADAMB_APPROVED_OTHER_RURAL_MANIFEST:-} ]]; then
+            [[ "$mode" == production-update && -z ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} && "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1
+            [[ $(cat "$release/deploy/approved-other-rural-manifest") == "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" ]] || exit 1
+            artisan "$release" network:reviewed-other-rural-release schema "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
+            artisan "$release" network:staged-plan
+            artisan "$release" network:reviewed-other-rural-release enable "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
+            artisan "$release" config:cache
+            artisan "$release" network:staged-plan
+        fi
         artisan "$release" db:seed --force
         if [[ ! -f "$shared/storage/oauth-private.key" && ! -f "$shared/storage/oauth-public.key" ]]; then
             artisan "$release" passport:keys --no-interaction

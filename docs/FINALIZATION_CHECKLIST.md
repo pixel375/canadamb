@@ -494,3 +494,8 @@ Exact 3479ecef all three push workflows passed: backend 47044079665, standard br
 ## Other/Rural activation inventory formatting correction
 
 Exact 2403e8a5 standard browser 47044949608 and feature-enabled browser 47044949618 passed; backend 47044949637 (job 144042288323) stopped at Pint, one issue in SignupLocationsTest (fully qualified class reference/import order). Applied exact reported import correction; no functional or schema changes. Both database suites remain unverified for the new inventory and direct-review guard. Last independently verified deployment 3479ecef. No production activation; recheck exact corrected CI before proceeding.
+
+
+## Other/Rural controlled activation implementation
+
+Exact e33e91a4 backend 47045474848 passed both engines (363 tests / 10,244 assertions each), standard browser 47045474806 and dedicated browser 47045474885 passed, deployment 47046326361 completed successfully. Added separate hash-pinned review release service and private marker, guarded console phases, additive schema rehearsal and guarded Hostinger shell integration. Exact review manifest 921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3. No approval receipt file or workflow dispatch wiring yet; normal deployment remains unchanged. No production database mutation or feature activation. Verify new CI before adding explicit workflow input transport and approval gate.

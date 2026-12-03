@@ -9,6 +9,7 @@ use App\Support\Identity;
 use App\Support\JobBoard;
 use App\Support\LaunchAssessment;
 use App\Support\Marketplace;
+use App\Support\OtherRuralRelease;
 use App\Support\MessageFileInventory;
 use App\Support\OwnerNotifications;
 use App\Support\PrelaunchFeatureRelease;
@@ -115,6 +116,22 @@ Artisan::command('network:reviewed-feature-release {phase : schema or enable} {m
 
     return 0;
 })->purpose('Exact owner-approved schema and feature activation inside guarded private deployment maintenance only');
+
+Artisan::command('network:reviewed-other-rural-release {phase : schema or enable} {manifest}', function (string $phase, string $manifest) {
+    PrelaunchFeatureRelease::requireProductionMaintenance();
+    if ($phase === 'schema') {
+        OtherRuralRelease::migrateReviewed($manifest);
+    } elseif ($phase === 'enable') {
+        OtherRuralRelease::enableReviewed($manifest);
+    } else {
+        $this->error('Select schema or enable.');
+
+        return 1;
+    }
+    $this->info('Reviewed Other/Rural release phase completed: '.$phase);
+
+    return 0;
+})->purpose('Exact approved Other/Rural schema and activation during private production maintenance only');
 
 Artisan::command('messages:attachment-inventory {--limit=500}', function (MessageFileInventory $inventory) {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5000]]);

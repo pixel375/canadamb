@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\OtherRuralRelease;
 use App\Support\PrelaunchFeatureRelease;
 
 $settings = [
@@ -71,6 +72,10 @@ if (env('APP_ENV') === 'production' && PrelaunchFeatureRelease::markerPresent())
         'marketplace_searches' => false,
         'marketplace_search_alerts' => false,
     ]);
+}
+
+if (env('APP_ENV') === 'production' && OtherRuralRelease::markerPresent()) {
+    $settings['community_suggestions'] = true;
 }
 
 return $settings;

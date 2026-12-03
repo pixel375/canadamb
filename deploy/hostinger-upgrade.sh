@@ -19,6 +19,10 @@ assets=$(cd "$3" && pwd -P)
 allow_database_changes=${4:-false}
 [[ "$allow_database_changes" == false || "$allow_database_changes" == true ]] || usage
 approved_manifest=${CANADAMB_APPROVED_FEATURE_MANIFEST:-}
+other_rural_manifest=${CANADAMB_APPROVED_OTHER_RURAL_MANIFEST:-}
+if [[ -n "$other_rural_manifest" ]]; then
+    [[ -z "$approved_manifest" && "$allow_database_changes" == true && "$other_rural_manifest" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || usage
+fi
 if [[ -n "$approved_manifest" ]]; then
     [[ "$allow_database_changes" == true && "$approved_manifest" =~ ^[a-f0-9]{64}$ ]] || usage
 fi
@@ -64,6 +68,10 @@ if [[ -n "$approved_manifest" ]]; then
     [[ $(git -C "$source" show "$sha:deploy/approved-integrated-feature-manifest") == "$approved_manifest" ]] || { echo 'Manifest not approved by exact candidate.' >&2; exit 1; }
     # Explicit approved proposal batch is not blanket approval of unrelated standard migrations.
     [[ -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/migrations/ database/seeders/) ]] || { echo 'Unexpected standard migration/seeder change in feature activation.' >&2; exit 1; }
+fi
+if [[ -n "$other_rural_manifest" ]]; then
+    [[ $(git -C "$source" show "$sha:deploy/approved-other-rural-manifest") == "$other_rural_manifest" ]] || { echo 'Other/Rural manifest not approved by exact candidate.' >&2; exit 1; }
+    [[ -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/migrations/ database/seeders/ database/proposed-migrations/) ]] || { echo 'Unexpected unrelated schema or seeder change.' >&2; exit 1; }
 fi
 [[ $(git -C "$source" cat-file -s "$sha:deploy/hostinger-release.sh") -gt 10000 ]] || exit 1
 
