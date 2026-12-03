@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\PropertyReviewController;
 use App\Http\Controllers\Admin\PublicationPolicyController;
 use App\Http\Controllers\Admin\SeoController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SiteAnnouncementController;
 use App\Http\Controllers\Admin\TestAccountController;
 use App\Http\Controllers\Admin\ThemeController;
 use App\Http\Controllers\AdvertisingController;
@@ -325,6 +326,9 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/', [NetworkController::class, 'index']);
     Route::get('/audit', [NetworkController::class, 'audit']);
     Route::get('/readiness', [NetworkController::class, 'readiness']);
+    Route::get('/announcements', [SiteAnnouncementController::class, 'index']);
+    Route::post('/announcements', [SiteAnnouncementController::class, 'publish'])->middleware('throttle:8,1,site-announcement');
+    Route::post('/announcements/{announcement}/remove', [SiteAnnouncementController::class, 'remove'])->middleware('throttle:8,1,site-announcement');
     Route::get('/members', [NetworkController::class, 'members'])->middleware('throttle:30,1,admin-members');
     Route::post('/members/{member}/access', [AccountRestrictionController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-access']);
     Route::post('/members/{member}/local-moderator', [LocalModeratorController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,local-moderator']);

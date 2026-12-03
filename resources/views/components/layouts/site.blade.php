@@ -212,6 +212,20 @@
     </div>
     <div class="site-accent" aria-hidden="true"></div>
 </header>
+@if(!$isPreview && ! request()->is('admin', 'admin/*'))
+    @php($siteAnnouncements = \App\Support\SiteAnnouncements::visible($networkSettings, $site))
+    @if($siteAnnouncements !== [])
+        <div class="container site-announcements" aria-label="Site announcements">
+            @foreach($siteAnnouncements as $announcement)
+                <aside class="site-announcement" data-site-announcement>
+                    <span class="site-announcement-label">{{ $announcement['label'] }}</span>
+                    @if(filled($announcement['title']))<strong>{{ $announcement['title'] }}</strong>@endif
+                    <p>{{ $announcement['body'] }}</p>
+                </aside>
+            @endforeach
+        </div>
+    @endif
+@endif
 @unless($isPreview)
 <dialog id="site-drawer" class="site-drawer" aria-label="All sections">
     <div class="site-drawer-head">

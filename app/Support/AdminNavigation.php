@@ -18,6 +18,7 @@ final class AdminNavigation
                 ['/admin', 'Network overview', 'home'],
                 ['/admin/communities', 'Community websites', 'map'],
                 ['/admin/members', 'Members', 'person'],
+                ['/admin/announcements', 'Site announcements', 'news'],
             ];
             $groups['Content & safety'] = array_values(array_filter([
                 ['/admin/moderation', 'Marketplace review', 'marketplace'],
@@ -64,6 +65,7 @@ final class AdminNavigation
         if ($network) {
             $groups['Operations & privacy'] = array_values(array_filter([
                 ['/admin/readiness', 'Launch readiness', 'shield'],
+                CommunitySuggestions::enabled() ? ['/admin/community-suggestions', 'Community suggestions', 'map'] : null,
                 ['/admin/audit', 'Audit log', 'news'],
                 $settings ? ['/admin/media-inventory', 'Media inventory', 'photo'] : null,
                 $settings && PrivacyRequests::enabled() ? ['/admin/privacy-requests', 'Privacy requests', 'shield'] : null,

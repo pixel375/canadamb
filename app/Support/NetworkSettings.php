@@ -160,6 +160,38 @@ final class NetworkSettings
         }, attempts: 3);
     }
 
+    public function updateSiteAnnouncements(int $actor, string $expected, Closure $change): void
+    {
+        DB::transaction(function () use ($actor, $expected, $change) {
+            $state = $this->lockedState();
+            $this->checkState($state, $expected);
+            $published = $this->revision($state->published_id);
+            $announcements = $change($published['site_announcements'] ?? []);
+            $pointers = [];
+            $replacements = [];
+            foreach (['published_id', 'draft_id', 'previous_id'] as $pointer) {
+                $id = $state->$pointer;
+                if ($id === null) {
+                    continue;
+                }
+                if (! isset($replacements[$id])) {
+                    $settings = $this->revision($id);
+                    $settings['site_announcements'] = $announcements;
+                    $replacements[$id] = DB::table('configuration_revisions')->insertGetId([
+                        'actor_id' => $actor,
+                        'settings' => json_encode($settings, JSON_THROW_ON_ERROR),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                $pointers[$pointer] = $replacements[$id];
+            }
+            DB::table('network_configuration')->where('id', 1)->update($pointers + ['version' => $state->version + 1]);
+            Audit::record('site-announcements.updated', $actor, context: ['active_count' => count($announcements)]);
+        }, attempts: 3);
+        request()->attributes->remove('published_network_settings');
+    }
+
     private function lockedState(): stdClass
     {
         return DB::table('network_configuration')->where('id', 1)->lockForUpdate()->firstOrFail();
