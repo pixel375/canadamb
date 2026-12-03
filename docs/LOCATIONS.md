@@ -120,3 +120,7 @@ The existing super-admin retention inventory now counts old pending and reviewed
 ### Feature-enabled browser verification
 
 The separate Other Rural feature-enabled browser QA workflow applies both review migrations only to a disposable local SQLite database, uses existing local-only fixture seeding, and exercises real HTTP interactions on loopback. It does not access production secrets or authorize activation. Successful exact-SHA feature-enabled QA is an explicit prerequisite of activation.
+
+### Activation inventory and final review guard
+
+OtherRuralSchema now independently identifies the two review-only migrations by name, hashes their files, and inspects recorded history, expected columns, unique keys and foreign-key delete rules. The main staged plan recognizes these specific migration records but keeps the frozen 29 core/2 commercial inventory and hash intact. A missing/partial schema, unexpected review file, duplicate migration path or enabled feature without signup dependency blocks activation. No migration is applied by this read-only inventory. Direct administrator review is restricted to suggestions still visible in the verified-member ranking. Activation transport and owner-approved exact review-manifest execution are still required; ordinary deployment must not run review migrations.

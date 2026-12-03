@@ -117,6 +117,9 @@ final class CommunitySuggestions
             $suggestion = DB::table('community_suggestions')->where('id', $id)->lockForUpdate()->first();
             abort_unless($suggestion, 404);
             abort_unless($suggestion->status === 'pending', 409);
+            // Direct review must have the same verified-member eligibility
+            // as the administrator queue, including after member removal.
+            abort_unless(self::ranked()->where('suggestion.id', $id)->first(), 404);
             $location = null;
             if ($data['action'] === 'link') {
                 $location = Location::selectable()->whereKey($data['location_id'] ?? null)->lockForUpdate()->first();

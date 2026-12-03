@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
+use App\Support\OtherRuralSchema;
 use App\Support\SignupLocations;
+use App\Support\StagedActivationPlan;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -29,6 +31,27 @@ class SignupLocationsTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_review_schema_is_recognized_without_changing_frozen_proposal_manifest(): void
+    {
+        config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
+        $plan = StagedActivationPlan::inspect();
+        $this->assertSame(29, $plan['core_count']);
+        $this->assertSame(2, $plan['commercial_count']);
+        $this->assertSame(\App\Support\PrelaunchFeatureRelease::MANIFEST, $plan['manifest_sha256']);
+        $this->assertSame([], $plan['blockers']);
+        $this->assertTrue($plan['other_rural_review']['schema_ready']);
+        $this->assertTrue($plan['other_rural_review']['configured']);
+        $this->assertCount(2, $plan['other_rural_review']['migrations']);
+        $this->artisan('network:staged-plan')->assertSuccessful();
+        DB::table('migrations')->where('migration', array_key_last(OtherRuralSchema::MIGRATIONS))->delete();
+        try {
+            $this->assertNotEmpty(OtherRuralSchema::inspect()['blockers']);
+            $this->artisan('network:staged-plan')->assertFailed();
+        } finally {
+            DB::table('migrations')->insert(['migration' => array_key_last(OtherRuralSchema::MIGRATIONS), 'batch' => DB::table('migrations')->max('batch')]);
+        }
     }
 
     public function test_registration_bot_trap_rejects_filled_or_malformed_values_on_both_portals(): void

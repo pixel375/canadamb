@@ -10,8 +10,9 @@ final class StagedActivationPlan
     public static function inspect(): array
     {
         $features = StagedFeatures::inspect();
+        $review = OtherRuralSchema::inspect();
         $migrations = [];
-        $blockers = [];
+        $blockers = $review['blockers'];
         $files = [];
         foreach (glob(database_path('proposed-migrations/*.php')) ?: [] as $path) {
             $name = basename($path, '.php');
@@ -73,7 +74,7 @@ final class StagedActivationPlan
             if (array_intersect($standard, array_keys($migrations)) !== []) {
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
             }
-            $known = array_merge(array_keys($migrations), $standard);
+            $known = array_merge(array_keys($migrations), array_keys(OtherRuralSchema::MIGRATIONS), $standard);
             if (array_diff($history, $known) !== []) {
                 $blockers[] = 'Unrecognized recorded migration; reconcile history';
             }
@@ -88,6 +89,7 @@ final class StagedActivationPlan
             'commercial_count' => count(array_filter($migrations, fn ($item) => $item['group'] === 'commercial')),
             'manifest_sha256' => hash('sha256', json_encode($files, JSON_THROW_ON_ERROR)),
             'migrations' => $migrations,
+            'other_rural_review' => $review,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }

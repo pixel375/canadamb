@@ -94,6 +94,23 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertSame(1, Location::where('name', 'Review fixture')->count());
     }
 
+    public function test_direct_review_cannot_bypass_verified_member_ranking(): void
+    {
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $id = CommunitySuggestions::submit($member, 'Private unverified fixture')['suggestion_id'];
+        $member->forceFill(['email_verified_at' => null])->save();
+        config(['network.community_suggestions' => true]);
+        $url = 'https://canadamb.ca/admin/community-suggestions';
+        $this->actingAs($admin)->get($url)->assertOk()->assertDontSee('Private unverified fixture');
+        $data = ['action' => 'add', 'review_note' => 'Verified Manitoba community against an official source.', 'confirm' => '1'];
+        $this->postJson($url.'/'.$id, $data)->assertNotFound();
+        $member->delete();
+        $this->postJson($url.'/'.$id, $data)->assertNotFound();
+        $this->assertDatabaseMissing('locations', ['name' => 'Private unverified fixture']);
+        $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'status' => 'pending']);
+    }
+
     public function test_verified_member_can_request_a_community_without_changing_browse_scope(): void
     {
         $member = User::factory()->create();
