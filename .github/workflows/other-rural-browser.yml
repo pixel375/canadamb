@@ -1,0 +1,78 @@
+name: Other Rural feature-enabled browser QA
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      APP_URL: http://canadamb.localhost:8000
+      CANADAMB_COMMUNITY_SUGGESTIONS: 'true'
+      CANADAMB_SIGNUP_LOCATIONS: 'true'
+      CANADAMB_PROPERTY_DRAFTS_ENABLED: 'true'
+      CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS: 'false'
+      CANADAMB_COMMERCIAL_PLANNING_RECORDS: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, dom, exif, fileinfo, gd, mbstring, openssl, pdo_sqlite, sodium, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build isolated SQLite fixture and install Chromium
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.56.1
+          installed=0
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 -qq && npx playwright install --with-deps chromium; then
+              installed=1
+              break
+            fi
+            sleep 5
+          done
+          test "$installed" = 1
+          cp .env.example .env
+          php artisan key:generate --force
+          touch database/database.sqlite
+          php artisan migrate:fresh --seed --force
+          php artisan migrate --path=database/proposed-migrations --force
+          php artisan migrate --path=database/review-migrations --force
+          php tests/Browser/seed-notification-fixtures.php
+          git rev-parse HEAD > public/build/source-commit
+      - name: Verify Other Rural with staged flags on a loopback server
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 --no-reload > other-rural-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8000/ >/dev/null; then
+              node tests/Browser/other-rural.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat other-rural-server.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: other-rural-browser-${{ github.sha }}
+          path: |
+            test-results/
+            other-rural-server.log
+          if-no-files-found: warn

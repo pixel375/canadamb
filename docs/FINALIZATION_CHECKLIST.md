@@ -474,3 +474,8 @@ Exact 675c71c7 backend 47037139070 succeeded (356 tests / 10,129 assertions each
 ## Other/Rural branch management and retention inventory
 
 Exact 63eb5444 backend 47037971104 passed both engines (358 tests / 10,169 assertions each), browser 47037970879 passed and deploy 47038583396 all five jobs passed. Added branch-add and owner-only relocation Other/Rural support with pre-intake permission checks, transactional rechecks, excluded current community, scoped form restoration, and canonical-only independent business review. Added non-destructive retention counts and three targeted regressions. No automatic pruning, production migration or flag changes. Feature-enabled browser testing, activation procedure and final privacy/retention decisions remain open. New exact CI pending.
+
+
+## Other/Rural feature-enabled browser QA
+
+Exact 4a7d72e5 backend 47040839350 passed both engines (361 tests / 10,220 assertions each), existing Chromium 47040839351 passed; deployment 47041696617 queued at initial inspection. Added independent loopback-only SQLite/Chromium QA workflow with both staged flags and review migrations explicitly applied in disposable CI. Covers registration matching, desktop/mobile visibility, real request payload isolation, retained text/photos, admin approval, dynamic canonical selection and all central creation selectors. New browser run must pass before any production activation. Existing production deployment manifests and flags unchanged; dedicated workflow does not itself authorize production migration.
