@@ -70,9 +70,10 @@ class PassOneAuthSecurityTest extends TestCase
         $cookie = collect($unlock->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === '__Host-canadamb-preview');
         $this->assertNotNull($cookie);
         $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
-        $this->post('https://canadamb.ca/register', [])->assertStatus(419)
-            ->assertSee('This form has expired')->assertSee('Return to the website')
-            ->assertHeader('Cache-Control', 'private, no-store');
+        $expired = $this->post('https://canadamb.ca/register', [])->assertStatus(419)
+            ->assertSee('This form has expired')->assertSee('Return to the website');
+        $this->assertTrue($expired->headers->hasCacheControlDirective('private'));
+        $this->assertTrue($expired->headers->hasCacheControlDirective('no-store'));
         $this->actingAs($admin)->post("https://canadamb.ca/admin/test-accounts/$account->id/verify", ['_token' => 'forged'])->assertStatus(419)
             ->assertSee('This form has expired');
         $this->assertFalse($account->fresh()->hasVerifiedEmail());

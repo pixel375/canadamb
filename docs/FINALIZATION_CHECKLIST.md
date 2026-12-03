@@ -568,3 +568,5 @@ Deep stability pass 01: exact 97c1544b blocked by all CI (47191777520 / 47191777
 Deep stability pass 02: b73fd68e browser QA both green (47192743613, 47192743966), including reported bugs with an active worker; backend 47192744085 failed only two redirect-follow HTML assertions (371 tests / 10340 assertions). Added explicit session-cookie continuity and flash input assertion in tests; no weakening of browser acceptance or application changes. CI and deployment still pending.
 
 Deep stability pass 03: baa79697 all CI and deploy 47198950002 green (five jobs), prior user search bugs technically deployed. Corrected hidden cross-section search scope; bcrypt-invalid password checks and expired-form 419 recovery UI added; permissions/CSRF remain enforced. Fresh CI pending.
+
+Deep stability pass 04: exact 665d24cf browser suites green; backend 47200788376 failed only cache directive order (373 tests / 10524 assertions). Semantic directive checks replace exact order assertion, no runtime changes. Source audit identified chat reply duplicate submission gap; next pass after successful release. Fresh CI required; last verified live baa79697.
