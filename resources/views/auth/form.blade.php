@@ -25,7 +25,7 @@
                 @endif
             </div>
         @else
-        <form class="panel form-stack" method="post" action="{{ $action }}">
+        <form class="panel form-stack" method="post" action="{{ $action }}" @if($mode === 'register' && ($signupOtherRural ?? false)) data-other-rural-form @endif>
             @csrf
             @if($continuation && in_array($mode, ['login', 'register'], true))<input type="hidden" name="continuation" value="{{ $continuation }}">@endif
             @if($mode === 'register' && $registrationCommunity)<input type="hidden" name="community" value="{{ $registrationCommunity }}">@endif
@@ -38,7 +38,11 @@
             @endif
             @if($mode === 'register' && ($signupLocationsEnabled ?? false))
                 @if($site->isNetwork())
-                    <label>Signup community<select name="location_id" required><option value="">Select a Manitoba community</option>@foreach($signupChoices as $choice)<option value="{{ $choice->id }}" @selected(is_scalar(old('location_id')) && (string) old('location_id') === (string) $choice->id)>{{ $choice->name }}</option>@endforeach</select></label>
+                    <label>Signup community<select name="location_id" required><option value="">Select a Manitoba community</option>@foreach($signupChoices as $choice)<option value="{{ $choice->id }}" @selected(is_scalar(old('location_id')) && (string) old('location_id') === (string) $choice->id)>{{ $choice->name }}</option>@endforeach @if($signupOtherRural ?? false)<option value="other-rural" @selected(old('location_id') === 'other-rural')>Other / Rural</option>@endif</select></label>
+                    @if($signupOtherRural ?? false)
+                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label><small class="field-note">Unlisted communities remain private until reviewed and confirmed by you.</small></div>
+                        <noscript><small class="field-note">Enter a name only when choosing Other / Rural.</small></noscript>
+                    @endif
                 @else
                     <label>Signup community<input value="{{ $site->location->name }}" readonly></label>
                     <p class="field-note">This signup is for {{ $site->location->name }}. Live elsewhere? <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register') }}">Register at CanadaMB.ca</a>.</p>

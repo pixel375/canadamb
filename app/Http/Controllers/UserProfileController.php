@@ -86,7 +86,16 @@ class UserProfileController extends Controller
 
     public function settings(Request $request): View
     {
-        return view('account.settings', ['member' => $request->user()]);
+        return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id)]);
+    }
+
+    public function confirmSignupCommunity(Request $request): RedirectResponse
+    {
+        abort_unless($request->attributes->get('site')->isNetwork() && SignupLocations::otherRuralEnabled(), 404);
+        $data = $request->validate(['location_id' => 'required|integer|min:1', 'location_public' => 'accepted']);
+        SignupLocations::confirmPending($request->user(), (int) $data['location_id']);
+
+        return redirect('/account/settings')->with('status', 'Signup community confirmed.');
     }
 
     public function changePassword(Request $request): RedirectResponse

@@ -46,16 +46,28 @@ final class CommunitySuggestions
             ->filter(fn (Location $location) => self::key($location->name) === $key)->values();
     }
 
-    // Internal preparation only. No HTTP routes or production activation
-    // until the additive schema and pending signup/publication flow are reviewed.
     public static function submit(User $member, mixed $value): array
+    {
+        return self::intake($member, $value, false);
+    }
+
+    // Only called inside creation of a new account. Unverified requests
+    // never count toward the administrator ranking until email verification.
+    public static function submitRegistration(User $member, mixed $value): array
+    {
+        abort_unless(SignupLocations::otherRuralEnabled() && ! $member->hasVerifiedEmail(), 403);
+
+        return self::intake($member, $value, true);
+    }
+
+    private static function intake(User $member, mixed $value, bool $registration): array
     {
         $name = self::name($value);
         $key = self::key($name);
 
-        return DB::transaction(function () use ($member, $name, $key) {
+        return DB::transaction(function () use ($member, $name, $key, $registration) {
             $locked = User::lockForUpdate()->findOrFail($member->id);
-            abort_unless($locked->hasVerifiedEmail() && ! AccountRestrictions::blocked($locked->id, true), 403);
+            abort_unless(($registration ? ! $locked->hasVerifiedEmail() : $locked->hasVerifiedEmail()) && ! AccountRestrictions::blocked($locked->id, true), 403);
             Location::where('slug', 'manitoba')->lockForUpdate()->firstOrFail();
             $matches = self::matches($name);
             if ($matches->count() > 1) {

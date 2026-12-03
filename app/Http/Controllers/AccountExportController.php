@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\SignupLocations;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -184,6 +185,9 @@ class AccountExportController extends Controller
             $profile = $user->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at']);
             if (Schema::hasTable('user_signup_locations')) {
                 $profile['signup_location_id'] = DB::table('user_signup_locations')->where('user_id', $user->id)->value('location_id');
+            }
+            if ($pending = SignupLocations::pending($user->id)) {
+                $profile['pending_signup_community'] = ['name' => $pending->name, 'status' => $pending->status, 'location_id' => $pending->location_id, 'created_at' => $pending->created_at];
             }
             if (Schema::hasTable('account_restrictions')) {
                 $profile['account_access'] = DB::table('account_restrictions')->where('user_id', $user->id)->first(['status', 'reason', 'updated_at']);

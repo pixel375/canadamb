@@ -442,3 +442,8 @@ Exact 35eed5e4 Chromium 47013582378 and geographic rehearsal 47013582340 passed;
 ## Other/Rural member preference and privacy
 
 Exact 5cfb90d8 backend 47014935320 passed both engines (349 tests / 9,977 assertions each), Chromium 47014935219 passed. New staged central Communities Other / Rural selector, conditional field and exact-name browser/server resolution; verified-member unknown requests keep previous browsing scope unchanged. Account export includes only own request memberships, even when intake is disabled. Added backend regressions for gating, known/unknown, local isolation and export privacy. Registration and publication flows intentionally unchanged pending separate consent/pending lifecycle; schema and flag remain default-off. No production migration, imported data or activation. New exact CI and live verification pending.
+
+
+## Other/Rural registration lifecycle
+
+Exact 59378644 backend 47016543636 passed both engines (351 tests / 10,012 assertions each), Chromium 47016543548 passed; deployment 47017215547 all five jobs passed, including independent audit 143950077520, PWA/access 143950077583 and retention 143950210805. Added staged central signup option, transactional private pending reference, verified-only ranking, explicit member confirmation of reviewed canonical location and consent, rejected-name fallback, private profile export, and signup regressions. Review-only schema 000033 remains outside deployment manifests. No production migration, registration activation, or publishing changes. Exact new CI pending; DATA-03a/B15 open.

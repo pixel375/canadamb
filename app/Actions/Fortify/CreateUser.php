@@ -36,9 +36,13 @@ class CreateUser implements CreatesNewUsers
 
         try {
             return DB::transaction(function () use ($data, $input) {
-                $location = SignupLocations::forRegistration($input, request()->attributes->get('site'));
+                $site = request()->attributes->get('site');
+                $custom = SignupLocations::customRegistration($input, $site);
+                $location = $custom ? null : SignupLocations::forRegistration($input, $site);
                 $user = User::create($data);
-                if ($location !== null) {
+                if ($custom) {
+                    SignupLocations::recordCustomRegistration($user, $input);
+                } elseif ($location !== null) {
                     DB::table('user_signup_locations')->insert(['user_id' => $user->id, 'location_id' => $location, 'created_at' => now()]);
                 }
                 if (config('network.prelaunch')) {

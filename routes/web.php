@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/data-export', [AccountExportController::class, 'index']);
     Route::post('/account/data-export', [AccountExportController::class, 'download'])->middleware('throttle:6,1,account-export')->block(8, 8);
     Route::post('/account/settings', [UserProfileController::class, 'update'])->middleware('throttle:8,1');
+    Route::post('/account/settings/signup-community', [UserProfileController::class, 'confirmSignupCommunity'])->middleware(['verified', 'throttle:5,1'])->block(8, 8);
     Route::post('/account/settings/password', [UserProfileController::class, 'changePassword'])->middleware('throttle:5,1')->block(8, 8);
 });
 Route::get('/communities', [PublicController::class, 'communities']);

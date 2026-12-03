@@ -100,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
                 'mode' => 'register',
                 'registrationCommunity' => $locationsEnabled ? null : Identity::registrationCommunity($request->query->all()['community'] ?? old('community'))?->id,
                 'signupLocationsEnabled' => $locationsEnabled,
+                'signupOtherRural' => $site->isNetwork() && SignupLocations::otherRuralEnabled(),
                 'signupChoices' => $locationsEnabled && $site->isNetwork() ? SignupLocations::choices() : collect(),
             ]);
         });
