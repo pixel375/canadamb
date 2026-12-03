@@ -78,6 +78,16 @@ final class CommunitySuggestions
             }
             $suggestion = DB::table('community_suggestions')->where('name_key', $key)->lockForUpdate()->first();
             if ($suggestion?->status === 'approved' && Location::selectable()->whereKey($suggestion->location_id)->exists()) {
+                if ($registration) {
+                    // An administrator-linked alternate spelling/name may differ
+                    // from the public label. Require explicit member confirmation.
+                    DB::table('community_suggestion_members')->insertOrIgnore([
+                        'suggestion_id' => $suggestion->id, 'user_id' => $locked->id, 'created_at' => now(),
+                    ]);
+
+                    return ['location_id' => null, 'suggestion_id' => $suggestion->id];
+                }
+
                 return ['location_id' => (int) $suggestion->location_id, 'suggestion_id' => null];
             }
             if ($suggestion && $suggestion->status !== 'pending') {

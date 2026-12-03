@@ -180,6 +180,24 @@ class SignupLocationsTest extends TestCase
         $this->assertDatabaseCount('pending_signup_communities', 0);
     }
 
+    public function test_previously_linked_alternate_signup_name_requires_confirmation(): void
+    {
+        Notification::fake();
+        config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $suggestion = CommunitySuggestions::submit($member, 'Alternate signup fixture')['suggestion_id'];
+        CommunitySuggestions::review($admin, $suggestion, ['action' => 'link', 'location_id' => $brandon->id, 'review_note' => 'Reviewed against official source.']);
+        $this->post('https://canadamb.ca/register', ['name' => 'Rural signup', 'email' => 'alternate-rural@example.test',
+            'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_id' => 'other-rural',
+            'custom_community' => 'Alternate signup fixture', 'location_public' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $user = User::where('email', 'alternate-rural@example.test')->sole();
+        $this->assertNull(SignupLocations::publicName($user->id));
+        $this->assertDatabaseHas('pending_signup_communities', ['user_id' => $user->id, 'suggestion_id' => $suggestion]);
+        $this->assertSame('Brandon', SignupLocations::pending($user->id)->approved_name);
+    }
+
     public function test_prelaunch_gate_and_legacy_profile_remain_safe(): void
     {
         config(['network.signup_locations' => true, 'network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10']]);

@@ -447,3 +447,5 @@ Exact 5cfb90d8 backend 47014935320 passed both engines (349 tests / 9,977 assert
 ## Other/Rural registration lifecycle
 
 Exact 59378644 backend 47016543636 passed both engines (351 tests / 10,012 assertions each), Chromium 47016543548 passed; deployment 47017215547 all five jobs passed, including independent audit 143950077520, PWA/access 143950077583 and retention 143950210805. Added staged central signup option, transactional private pending reference, verified-only ranking, explicit member confirmation of reviewed canonical location and consent, rejected-name fallback, private profile export, and signup regressions. Review-only schema 000033 remains outside deployment manifests. No production migration, registration activation, or publishing changes. Exact new CI pending; DATA-03a/B15 open.
+
+Registration consent follow-up: a previously approved alternate name now creates a private pending confirmation rather than silently assigning a different canonical label. Added focused regression; exact CI pending.
