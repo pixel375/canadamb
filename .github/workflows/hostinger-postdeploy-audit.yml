@@ -5,12 +5,21 @@ on:
       commit_sha:
         required: true
         type: string
+      require_other_rural:
+        type: boolean
+        required: false
+        default: false
   workflow_dispatch:
     inputs:
       commit_sha:
         description: 'Full 40-character release SHA to audit'
         required: true
         type: string
+      require_other_rural:
+        description: 'Require active Other/Rural schema and private feature receipt'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
   actions: read
@@ -40,9 +49,11 @@ jobs:
         shell: bash
         env:
           AUDIT_SHA: ${{ steps.expected.outputs.sha }}
+          REQUIRE_OTHER_RURAL: ${{ inputs.require_other_rural }}
         run: |
           set -Eeuo pipefail
           [[ "$AUDIT_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ "$REQUIRE_OTHER_RURAL" == true || "$REQUIRE_OTHER_RURAL" == false ]] || exit 1
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
              "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
           umask 077
@@ -55,6 +66,8 @@ jobs:
           cat > "$dir/audit.sh" <<'REMOTE'
           set -Eeuo pipefail
           sha=$1
+          require_other_rural=$2
+          [[ "$require_other_rural" == true || "$require_other_rural" == false ]] || exit 1
           site="$HOME/domains/canadamb.ca"
           app="$site/canadamb-app"
           web="$site/public_html"
@@ -77,7 +90,14 @@ jobs:
           (cd "$backup" && sha256sum -c --status checksums.sha256)
           tar -tzf "$backup/storage.tar.gz" >/dev/null
           /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
-          /usr/bin/php "$actual/artisan" network:staged-plan
+          if [[ "$require_other_rural" == true ]]; then
+            marker="$app/shared/storage/app/private/other-rural-v1"
+            [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1
+            /usr/bin/php "$actual/artisan" network:staged-plan | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $r=$p["other_rural_review"] ?? []; exit(($p["blockers"] ?? null) === [] && ($r["configured"] ?? false) === true && ($r["schema_ready"] ?? false) === true && ($r["manifest_sha256"] ?? "") === "921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3" ? 0 : 1);'
+            echo 'Other/Rural recorded schema and active feature independently verified.'
+          else
+            /usr/bin/php "$actual/artisan" network:staged-plan
+          fi
           /usr/bin/php "$actual/artisan" network:launch-assessment
           # Timestamp observation only; do not read or print private scheduler output.
           log="$app/shared/storage/logs/scheduler.log"
@@ -98,7 +118,7 @@ jobs:
           for attempt in 1 2 3; do
             if ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" \
-              "$SSH_USER@$SSH_HOST" bash -se -- "$AUDIT_SHA" < "$dir/audit.sh"; then
+              "$SSH_USER@$SSH_HOST" bash -se -- "$AUDIT_SHA" "$REQUIRE_OTHER_RURAL" < "$dir/audit.sh"; then
               break
             else
               code=$?

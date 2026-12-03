@@ -504,3 +504,8 @@ Exact e33e91a4 backend 47045474848 passed both engines (363 tests / 10,244 asser
 ## Other/Rural activation service formatting correction
 
 Exact 1f0143d0 standard browser 47046883853 and dedicated browser 47046883871 passed. Backend 47046883838 (job 144048740186) stopped at Pint for one import ordering issue in routes/console.php. Applied exact reported correction. Independently recomputed review file SHA-256 values and manifest hash 921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3; matches implementation. No behavioral changes, no production migration, activation or approval receipt. Both database activation rehearsals and deployment checks must pass before adding workflow input transport. Last independently verified live e33e91a4.
+
+
+## Other/Rural deployment transport
+
+Exact 32c736ec backend 47064985798, standard browser 47064985758, dedicated browser 47064985873 and deployment 47065931646 passed. Added exact-hash selection, activation-specific third workflow gate, current-main and candidate approval guards, existing protected backup restore rehearsal for the separate marker, mutually exclusive SSH activation variables, separate marker verification and independent postdeploy schema/flag verification. Expanded existing OpenSSH argument simulation for normal, integrated, Other/Rural and refused inputs. No approval receipt yet: this commit is transport infrastructure only, not authorization to activate. No production schema or flags changed. Verify before preparing fresh approved activation candidate and dispatch, avoiding ordinary-deploy race.

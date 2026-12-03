@@ -15,7 +15,7 @@ on:
         required: true
         default: false
       reviewed_feature_manifest:
-        description: "Explicit reviewed 64-character proposal manifest for integrated private activation; empty for ordinary updates"
+        description: "Exact reviewed integrated or Other/Rural manifest; empty for ordinary updates"
         required: false
         type: string
         default: ''
@@ -37,6 +37,8 @@ jobs:
     env:
       DEPLOY_SHA: ${{ inputs.commit_sha }}
       GH_TOKEN: ${{ github.token }}
+      ALLOW_DATABASE_CHANGES: ${{ inputs.allow_reviewed_database_changes }}
+      REVIEWED_FEATURE_MANIFEST: ${{ inputs.reviewed_feature_manifest }}
     steps:
       - name: Reject incorrect SHA or repository
         shell: bash
@@ -66,6 +68,15 @@ jobs:
           done
           bash -n deploy/hostinger-upgrade.sh
           bash -n deploy/hostinger-release.sh
+          case "$REVIEWED_FEATURE_MANIFEST" in
+            '') ;;
+            '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d')
+              [[ "$ALLOW_DATABASE_CHANGES" == true && $(cat deploy/approved-integrated-feature-manifest) == "$REVIEWED_FEATURE_MANIFEST" ]] || exit 1 ;;
+            '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3')
+              [[ "$ALLOW_DATABASE_CHANGES" == true && $(cat deploy/approved-other-rural-manifest) == "$REVIEWED_FEATURE_MANIFEST" ]] || exit 1
+              [[ "$(git rev-parse refs/remotes/origin/main)" == "$DEPLOY_SHA" ]] || { echo 'Other/Rural activation requires exact current main.'; exit 1; } ;;
+            *) echo 'Unrecognized activation manifest.'; exit 1 ;;
+          esac
       - name: Require successful verification and browser QA on exact SHA
         shell: bash
         run: |
@@ -87,14 +98,17 @@ jobs:
             [[ "$id" =~ ^[0-9]+$ ]] || exit 1
             gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
           done <<<"$ids" | jq -s '{workflow_runs: .}')
-          jq -e --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" '
+          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA"]'
+          if [[ "$REVIEWED_FEATURE_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]]; then
+            required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA"]'
+          fi
+          jq -e --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson required "$required" '
             [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
-              .head_repository.full_name == $repo and
-              (.name == "Verify CanadaMB" or .name == "Prelaunch desktop navigation hotfix browser QA"))]
+              .head_repository.full_name == $repo and (.name as $name | $required | index($name) != null))]
             | group_by(.name) | map(max_by([.run_number,.run_attempt]))
-            | length == 2 and all(.[]; .status == "completed" and .conclusion == "success")
+            | length == ($required | length) and all(.[]; .status == "completed" and .conclusion == "success")
           ' <<<"$runs" >/dev/null || {
-            echo "::error::Both exact-SHA verification and browser QA must pass."; exit 1;
+            echo "::error::All required exact-SHA verification workflows must pass."; exit 1;
           }
       - uses: actions/setup-node@v5
         with:
@@ -166,7 +180,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           umask 077
-          [[ "$ALLOW_DATABASE_CHANGES" == true && "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
+          [[ "$ALLOW_DATABASE_CHANGES" == true && ( "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' || "$REVIEWED_FEATURE_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ) ]] || exit 1
           dir=$(mktemp -d)
           dbcontainer="canadamb-feature-restore-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           cleanup() {
@@ -188,8 +202,12 @@ jobs:
           flock -w 90 8
           current=$(readlink -e "$app/current")
           [[ "$current" == "$app/releases/"* && -s "$current/artisan" && ! -e "$app/update.pause" && ! -e "$current/storage/framework/down" ]] || exit 1
-          marker="$app/shared/storage/app/private/integrated-features-v1"
-          if [[ -e "$marker" ]]; then
+          case "$manifest" in
+            '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d') marker="$app/shared/storage/app/private/integrated-features-v1" ;;
+            '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3') marker="$app/shared/storage/app/private/other-rural-v1" ;;
+            *) exit 1 ;;
+          esac
+          if [[ -e "$marker" || -L "$marker" ]]; then
             [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || exit 1
             printf 'ALREADY-ACTIVE\n'
             exit 0
@@ -276,7 +294,7 @@ jobs:
           [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ && ( "$ALLOW_DATABASE_CHANGES" == true || "$ALLOW_DATABASE_CHANGES" == false ) ]] || exit 1
           manifest_arg=none
           if [[ -n "$REVIEWED_FEATURE_MANIFEST" ]]; then
-            [[ "$ALLOW_DATABASE_CHANGES" == true && "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
+            [[ "$ALLOW_DATABASE_CHANGES" == true && ( "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' || "$REVIEWED_FEATURE_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ) ]] || exit 1
             manifest_arg="$REVIEWED_FEATURE_MANIFEST"
           fi
           ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
@@ -290,12 +308,21 @@ jobs:
           allow=$2
           manifest=$3
           [[ "$sha" =~ ^[0-9a-f]{40}$ && ( "$allow" == true || "$allow" == false ) ]] || exit 1
-          unset CANADAMB_APPROVED_FEATURE_MANIFEST
+          unset CANADAMB_APPROVED_FEATURE_MANIFEST CANADAMB_APPROVED_OTHER_RURAL_MANIFEST
+          marker_name=
           if [[ "$manifest" == none ]]; then
             manifest=
           else
-            [[ "$allow" == true && "$manifest" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || exit 1
-            export CANADAMB_APPROVED_FEATURE_MANIFEST="$manifest"
+            [[ "$allow" == true ]] || exit 1
+            case "$manifest" in
+              '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d')
+                export CANADAMB_APPROVED_FEATURE_MANIFEST="$manifest"
+                marker_name=integrated-features-v1 ;;
+              '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3')
+                export CANADAMB_APPROVED_OTHER_RURAL_MANIFEST="$manifest"
+                marker_name=other-rural-v1 ;;
+              *) exit 1 ;;
+            esac
           fi
           site="$HOME/domains/canadamb.ca"
           app="$site/canadamb-app"
@@ -307,6 +334,10 @@ jobs:
               '+refs/heads/main:refs/remotes/origin/main'
           git -C "$app/source" cat-file -e "$sha^{commit}"
           git -C "$app/source" merge-base --is-ancestor "$sha" refs/remotes/origin/main
+          if [[ "$marker_name" == other-rural-v1 ]]; then
+            [[ $(git -C "$app/source" rev-parse refs/remotes/origin/main) == "$sha" ]] || exit 1
+            [[ $(git -C "$app/source" show "$sha:deploy/approved-other-rural-manifest") == "$manifest" ]] || exit 1
+          fi
 
           # Repair/verify retention before creating another complete release or
           # snapshot. A failed or unknown prior backup must not accumulate
@@ -320,7 +351,7 @@ jobs:
           if [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]]; then
             [[ ! -f "$app/releases/$sha/storage/framework/down" && ! -e "$app/update.pause" ]] || exit 1
             if [[ -n "$manifest" ]]; then
-              marker="$app/shared/storage/app/private/integrated-features-v1"
+              marker="$app/shared/storage/app/private/$marker_name"
               [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || { echo 'Feature activation requires a fresh reviewed release; refusing to skip requested migration.'; exit 1; }
             fi
             echo "Exact SHA already active; proceeding to independent audits without another release."
@@ -348,6 +379,10 @@ jobs:
           bash "$incoming/hostinger-upgrade.sh" "$site" "$sha" "$incoming" "$allow"
           [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]] || exit 1
           [[ ! -f "$app/releases/$sha/storage/framework/down" && ! -e "$app/update.pause" ]] || exit 1
+          if [[ -n "$manifest" ]]; then
+            marker="$app/shared/storage/app/private/$marker_name"
+            [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || exit 1
+          fi
           echo "Deployment receipt verified for $sha."
           REMOTE
       - name: Check both production hosts remain prelaunch-gated
@@ -396,6 +431,7 @@ jobs:
     uses: ./.github/workflows/hostinger-postdeploy-audit.yml
     with:
       commit_sha: ${{ inputs.commit_sha }}
+      require_other_rural: ${{ inputs.reviewed_feature_manifest == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' }}
     secrets: inherit
 
   verify_public:

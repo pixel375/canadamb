@@ -128,3 +128,7 @@ OtherRuralSchema now independently identifies the two review-only migrations by 
 ### Controlled activation implementation
 
 The separate OtherRuralRelease service pins the exact two-file review manifest, checks the original integrated schema and signup dependency, applies only missing reviewed migrations in order, verifies after each and writes a separate private activation receipt only under the existing production maintenance guard. Ordinary release paths do not activate it. The shell upgrade path requires an exact candidate approval file and forbids unrelated migration/seed changes. The activation approval receipt and workflow input transport are deliberately not present yet. No automatic rollback after schema changes; preserve records, backups and maintenance if a migration fails.
+
+### Protected deployment transport
+
+The production workflow accepts only the known integrated hash or separate Other/Rural hash, requires matching candidate approval and for Other/Rural requires current main and three green exact-SHA workflows. It restores the retained checksummed backup using the established protected isolated restore step, takes a fresh backup in maintenance, and transports only one approved manifest over SSH. The independent audit verifies the private marker, recorded complete schema and enabled flag. Normal updates retain their existing behavior. No approval receipt or activation in this pass.
