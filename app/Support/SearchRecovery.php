@@ -36,6 +36,9 @@ final class SearchRecovery
         if ($custom) {
             $query = array_filter($request->query->all(), fn ($value) => is_string($value) && strlen($value) <= 600);
             unset($query[$field], $query['custom_community'], $query['page']);
+            foreach (array_keys($error->errors()) as $invalid) {
+                unset($query[$invalid]);
+            }
             $typed = $request->query('custom_community');
             $old = [$field => 'other-rural', 'custom_community' => is_string($typed) && mb_check_encoding($typed, 'UTF-8') ? mb_substr($typed, 0, 150) : ''];
         }

@@ -14,5 +14,7 @@
         @foreach($choices as $place)<option value="{{ $place->id }}" @selected(!$customSelected && (int) $selected === $place->id)>{{ $place->name }}</option>@endforeach
         @if($custom)<option value="other-rural" @selected($customSelected)>Other / Custom</option>@endif
     </select></label>
-    @if($custom)<div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ $customText }}" autocomplete="off"></label>@if($retryCustom)@error('custom_community')<p class="field-note" role="alert">{{ $message }}</p>@enderror@endif</div>@endif
+    @if($custom)<div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ $customText }}" autocomplete="off"></label>@if($retryCustom)
+        <p class="field-note" role="alert">{{ $errors->first('custom_community') }}</p>
+    @endif</div>@endif
 </div>

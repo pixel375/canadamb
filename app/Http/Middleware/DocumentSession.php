@@ -2,11 +2,18 @@
 
 namespace App\Http\Middleware;
 
+use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Session\SessionManager;
 
 class DocumentSession extends StartSession
 {
+    public function __construct(SessionManager $manager, Factory $cache)
+    {
+        parent::__construct($manager, fn () => $cache);
+    }
+
     protected function storeCurrentUrl(Request $request, $session)
     {
         $destination = $request->header('Sec-Fetch-Dest');
