@@ -14,7 +14,7 @@
                         @if($otherRural)<option value="other-rural" @selected(old('location') === 'other-rural')>Other / Rural</option>@endif
                     </select>
                     @if($otherRural)
-                        <label data-other-rural-field>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label>
+                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label></div>
                         <noscript><small class="field-note">Enter a community name only when selecting Other / Rural.</small></noscript>
                     @endif
                     <button class="button button-primary">Set location</button>
