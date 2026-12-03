@@ -16,6 +16,7 @@ use App\Support\EventSeriesIdentity;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
+use App\Support\PublicationCommunity;
 use App\Support\PublicationPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -210,7 +211,7 @@ class CommunityEventController extends Controller
         EventSchedule::normalize($request);
         $data = $request->validate([
             'title' => 'required|string|max:140', 'body' => 'required|string|min:10|max:5000',
-            'category' => ['required', Rule::in(array_keys(Community::EVENTS))], 'location_id' => 'nullable|integer',
+            'category' => ['required', Rule::in(array_keys(Community::EVENTS))], 'location_id' => PublicationCommunity::rules($request),
             'organizer' => 'required|string|max:150', 'venue' => 'required|string|max:180', 'event_url' => 'nullable|url:https|max:1024',
             ...EventSchedule::rules(),
         ]);
@@ -221,7 +222,7 @@ class CommunityEventController extends Controller
         $frequency = $repeat['repeat'] ?? 'none';
         $count = $frequency === 'none' ? 1 : (int) ($repeat['occurrences'] ?? 2);
         abort_unless($count === 1 || config('network.recurring_events'), 404);
-        $data['location_id'] = LocationScope::forPublication($site, isset($data['location_id']) ? (int) $data['location_id'] : null);
+        $data['location_id'] = LocationScope::forPublication($site, PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         $dates = EventSeries::dates($this->community, $data['starts_at'], $data['ends_at'] ?? null, $frequency, $count);
         if (! EventSchedule::upcoming($dates[0])) {
             throw ValidationException::withMessages(['starts_at' => 'Choose an upcoming date within the next year.']);

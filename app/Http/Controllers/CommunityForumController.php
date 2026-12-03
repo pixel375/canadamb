@@ -13,6 +13,7 @@ use App\Support\EventDiscussions;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
+use App\Support\PublicationCommunity;
 use App\Support\PublicationPolicy;
 use App\Support\ReplyLinks;
 use App\Support\ReplyPublication;
@@ -382,9 +383,9 @@ class CommunityForumController extends Controller
         abort_unless($this->community->enabled($site, 'community'), 404);
         $data = $request->validate([
             'title' => 'required|string|max:140', 'body' => 'required|string|min:10|max:5000',
-            'category' => ['required', Rule::in(array_keys(Community::FORUMS))], 'location_id' => 'nullable|integer',
+            'category' => ['required', Rule::in(array_keys(Community::FORUMS))], 'location_id' => PublicationCommunity::rules($request),
         ]);
-        $requested = isset($data['location_id']) ? (int) $data['location_id'] : null;
+        $requested = PublicationCommunity::resolve($request, $data['location_id'] ?? null);
         $data['location_id'] = $site->isNetwork() && $requested === null ? null : LocationScope::forPublication($site, $requested);
         $item = DB::transaction(function () use ($request, $data) {
             $author = $request->user()->id;

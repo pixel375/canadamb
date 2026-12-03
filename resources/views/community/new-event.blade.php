@@ -5,7 +5,7 @@
             <x-shared-publication-note/>
             <label>Title<input name="title" required maxlength="140" value="{{ old('title', $source?->title) }}"></label>
             <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::EVENTS as $id => $label)<option value="{{ $id }}" @selected(old('category', $source?->category) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <x-community-location :places="$places" :suggested-location="$suggestedLocation"/>
+            <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-custom="true"/>
             <label>Venue or address<input name="venue" required maxlength="180" value="{{ old('venue', $source?->venue) }}"></label>
             <label>Organizer<input name="organizer" required maxlength="150" value="{{ old('organizer', $source?->organizer) }}"></label>
             <x-event-schedule-fields/>

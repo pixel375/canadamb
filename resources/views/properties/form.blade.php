@@ -19,7 +19,7 @@
                 <label>Seller role<select name="seller_type" required><option value="">Choose a role</option>@foreach(\App\Models\PropertyListing::SELLERS as $id => $label)<option value="{{ $id }}" @selected(old('seller_type', $item->seller_type) === $id)>{{ $label }}</option>@endforeach</select></label>
             </div>
             @if(request()->attributes->get('site')->isNetwork())
-                <label>Location<select name="location_id" required><option value="">Choose a Manitoba community</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((string) old('location_id', $item->location_id ?? $suggestedLocation?->id) === (string) $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                <x-community-location :places="$places" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else <p>Location · {{ request()->attributes->get('site')->location->name }}</p> @endif
             <label>Price or monthly rent (CAD)<input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
             </section>

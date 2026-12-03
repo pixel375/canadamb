@@ -81,7 +81,7 @@
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-location-heading">
                 <h2 id="listing-location-heading">4. Location</h2>
             @if($site->isNetwork())
-                <label>Location<select name="location_id" required><option value="">Choose a Manitoba community</option>@foreach($locations as $place)<option value="{{ $place->id }}" @selected((int) old('location_id', $item->location_id ?? $suggestedLocation?->id) === $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                <x-community-location :places="$locations" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else
                 <label>Location<input value="{{ $site->location->name }}" readonly></label>
                 <p class="field-note">Posting for another Manitoba location? <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/marketplace/new') }}">Visit CanadaMB.ca to choose your community.</a></p>

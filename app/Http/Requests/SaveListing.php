@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Listing;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\PublicationCommunity;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,7 @@ class SaveListing extends FormRequest
             'condition' => ['required', Rule::in(array_keys(Marketplace::CONDITIONS))],
             'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,9999999.99'],
             'negotiable' => ['nullable', 'boolean'],
-            'location_id' => [$this->attributes->get('site')->isNetwork() ? 'required' : 'nullable', 'integer'],
+            'location_id' => PublicationCommunity::rules($this, $this->attributes->get('site')->isNetwork()),
             'details' => ['sometimes', 'array', 'max:10'],
             'photos' => ['sometimes', 'array', 'list', 'max:5'],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
@@ -71,7 +72,7 @@ class SaveListing extends FormRequest
     {
         $data = $this->validated();
         $site = $this->attributes->get('site');
-        $data['location_id'] = LocationScope::forPublication($site, isset($data['location_id']) ? (int) $data['location_id'] : null);
+        $data['location_id'] = LocationScope::forPublication($site, PublicationCommunity::resolve($this, $data['location_id'] ?? null));
         $data['price_cents'] = (int) round((float) $data['price'] * 100);
         $data['negotiable'] = (bool) ($data['negotiable'] ?? false);
         $fields = Marketplace::FIELDS[$data['category']] ?? [];

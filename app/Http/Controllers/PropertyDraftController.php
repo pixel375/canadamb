@@ -9,6 +9,7 @@ use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
 use App\Support\PublicProperties;
+use App\Support\PublicationCommunity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -414,7 +415,7 @@ class PropertyDraftController extends Controller
     private function draftData(Request $request): array
     {
         $data = $request->validate([
-            'location_id' => 'nullable|integer',
+            'location_id' => PublicationCommunity::rules($request),
             'title' => 'required|string|max:140', 'description' => 'required|string|min:20|max:6000',
             'transaction' => 'required|in:sale,rent',
             'property_type' => ['required', Rule::in(array_keys(PropertyListing::TYPES))],
@@ -432,7 +433,7 @@ class PropertyDraftController extends Controller
             'photos' => 'nullable|array|list|max:6',
             'photos.*' => 'image|mimes:jpeg,jpg,png,webp|max:5120',
         ]);
-        $data['location_id'] = LocationScope::forPublication($request->attributes->get('site'), isset($data['location_id']) ? (int) $data['location_id'] : null);
+        $data['location_id'] = LocationScope::forPublication($request->attributes->get('site'), PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         $data['price_cents'] = (int) round($data['price'] * 100);
         unset($data['price'], $data['photos']);
 

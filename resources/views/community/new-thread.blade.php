@@ -28,7 +28,7 @@
                 <x-shared-publication-note/>
                 <label>Event title<input name="title" required maxlength="140" value="{{ old('title', $source?->title) }}"></label>
                 <label>Event category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::EVENTS as $key => $label)<option value="{{ $key }}" @selected(old('category', $source?->category) === $key)>{{ $label }}</option>@endforeach</select></label>
-                <x-community-location :places="$places" :suggested-location="$suggestedLocation"/>
+                <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-custom="true"/>
                 <div class="form-grid">
                     <label>Venue or address<input name="venue" required maxlength="180" value="{{ old('venue', $source?->venue) }}"></label>
                     <label>Organizer<input name="organizer" required maxlength="150" value="{{ old('organizer', $source?->organizer) }}"></label>
@@ -49,7 +49,7 @@
                 @endif
                 <label>Discussion title<input name="title" required maxlength="140" value="{{ old('title') }}"></label>
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
-                <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-network="true"/>
+                <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-custom="true" :allow-network="true"/>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit</button></div>
             </form>

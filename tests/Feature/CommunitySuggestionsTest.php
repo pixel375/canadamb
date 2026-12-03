@@ -129,6 +129,43 @@ class CommunitySuggestionsTest extends TestCase
             ->assertJsonMissingPath('records.0.review_note')->assertDontSee('Private other fixture');
     }
 
+    public function test_publication_custom_names_never_fall_back_to_province_wide_or_create_unreviewed_content(): void
+    {
+        config(['network.community_suggestions' => true, 'network.property_drafts' => true]);
+        $member = User::factory()->create();
+        $main = 'https://canadamb.ca';
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $this->actingAs($member);
+        foreach (['/marketplace/new', '/community/new', '/community/new?type=event', '/account/properties/new'] as $path) {
+            $this->get($main.$path)->assertOk()->assertSee('Other / Rural');
+        }
+        $this->get('https://brandonmb.ca/marketplace/new')->assertOk()->assertDontSee('Other / Rural');
+        $forms = [
+            '/marketplace' => ['listings', ['title' => 'Rural table fixture', 'description' => 'A solid wood table.', 'category' => 'furniture', 'condition' => 'good', 'price' => '20']],
+            '/community' => ['community_threads', ['title' => 'Rural discussion fixture', 'body' => 'A sufficiently long discussion body.', 'category' => 'general']],
+            '/events' => ['community_events', ['title' => 'Rural event fixture', 'body' => 'A sufficiently long event description.', 'category' => 'community', 'organizer' => 'Fixture organizer', 'venue' => 'Fixture hall', 'starts_at' => now('America/Winnipeg')->addWeek()->setTime(12, 0)->format('Y-m-d\\TH:i')]],
+            '/account/properties' => ['property_listings', ['title' => 'Rural property fixture', 'description' => 'A sufficiently long property description.', 'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price' => '100000']],
+        ];
+        foreach ($forms as $path => [$table, $data]) {
+            $this->postJson($main.$path, $data + ['location_id' => 'other-rural', 'custom_community' => 'Unlisted publication fixture'])
+                ->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+            $this->assertDatabaseCount($table, 0);
+            $this->post($main.$path, $data + ['location_id' => 'other-rural', 'custom_community' => '  bRaNdOn  '])
+                ->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertDatabaseHas($table, ['title' => $data['title'], 'location_id' => $brandon->id]);
+        }
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseCount('community_suggestion_members', 1);
+        $this->assertDatabaseMissing('locations', ['name' => 'Unlisted publication fixture']);
+        $discussion = $forms['/community'][1];
+        $this->postJson('https://brandonmb.ca/community', $discussion + ['location_id' => 'other-rural', 'custom_community' => 'Local bypass fixture'])
+            ->assertUnprocessable()->assertJsonValidationErrors('location_id');
+        config(['network.community_suggestions' => false]);
+        $this->postJson($main.'/community', $discussion + ['location_id' => 'other-rural', 'custom_community' => 'Disabled bypass fixture'])
+            ->assertUnprocessable()->assertJsonValidationErrors('location_id');
+        $this->assertDatabaseCount('community_suggestions', 1);
+    }
+
     public function test_request_limit_and_cascade_removal(): void
     {
         $member = User::factory()->create();
