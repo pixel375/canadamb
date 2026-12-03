@@ -2,9 +2,7 @@
 
 namespace App\Support;
 
-use App\Models\Location;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 final class PublicationCommunity
 {
@@ -29,16 +27,6 @@ final class PublicationCommunity
             return $value === null ? null : (int) $value;
         }
         abort_unless($request->isMethod('POST') && self::available($request), 403);
-        $name = CommunitySuggestions::name($request->input('custom_community'));
-        $result = CommunitySuggestions::submit($request->user(), $name);
-        if ($result['location_id'] === null) {
-            throw ValidationException::withMessages(['custom_community' => 'Community requested. Your post has not been saved or published. Choose an existing community or return after approval.']);
-        }
-        $location = Location::selectable()->findOrFail($result['location_id']);
-        if (CommunitySuggestions::key($location->name) !== CommunitySuggestions::key($name)) {
-            throw ValidationException::withMessages(['custom_community' => 'This name was linked to '.$location->name.'. Select that community explicitly to continue.']);
-        }
-
-        return $location->id;
+        return CustomCommunities::useName($request->user(), $request->input('custom_community'))->id;
     }
 }

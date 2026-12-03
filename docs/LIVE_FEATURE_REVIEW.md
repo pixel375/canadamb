@@ -32,3 +32,7 @@ Exact 1d5169fb all three CI workflows 47170053947 / 47170053778 / 47170054178 pa
 ## Pass 04 — attachment-only browser assertion correction
 
 Exact e2c38f76 dedicated browser run 47172149753/job 144488108504 passed Other/Rural and reached the C/E test at 390px: reply select/cancel, inbox shortcut, photo and document icon visibility all executed before the failure. The test incorrectly expected the empty body to be optional before any file was selected. Existing app.js deliberately sets body.required = !file; leave application behavior unchanged. Correct the test to verify empty-message rejection, optional text with selected document or photo, mutually exclusive files, and restored required text after removing the attachment. No real message sent. Rerun exact CI before extending cross-host checks. Last independently verified live 1d5169fb.
+
+## Other/Custom owner revision
+
+04869899 passed all three CI workflows (47172606634, 47172606373, 47172606512) and live deployment 47173643681. Owner replaces approval-based Other/Rural with immediately usable, hidden Other/Custom entries, automatic capitalization, promotion-only admin and all selectors/filters. Implement core first with existing schema and guarded scoped use; extend filter coverage and tests in the same development batch. Never change public registration or content moderation policy. Existing prior pending references need separate reconciliation. New commit not live until verified.

@@ -544,3 +544,8 @@ Exact 1d5169fb all CI and five deployment jobs green (47171361918); independent 
 ## Live availability review pass 04
 
 Dedicated e2c38f76 browser 47172149753 failed at attachment-only assertion before any file was chosen. Earlier mobile comment selection/cancel and attachment icon checks reached successfully. Corrected test to cover both attachment types and file replacement/removal state, preserving existing empty-message validation. No application or production configuration changes. Fresh CI pending; next complete C/E cross-host acceptance.
+
+
+## Other/Custom revised scope
+
+Owner changed requirements after verified 04869899 deployment 47173643681. Immediate custom location creation/use with hidden dropdown membership and promotion-only admin, normalization, registration/posting and central preference integration, no new migration. Existing legacy pending signup data preserved; filter/read paths, tests and live verification must be completed before closure. No production test data or external send.

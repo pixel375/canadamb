@@ -15,6 +15,14 @@ class Location extends Model
         return $this->hasOne(Site::class);
     }
 
+    public const CUSTOM_TYPE = 'custom community';
+
+    public function scopeUsable(Builder $query): Builder
+    {
+        return $query->where('province', 'MB')->where(fn ($places) => $places->where('selectable', true)
+            ->orWhere(fn ($custom) => $custom->where('type', self::CUSTOM_TYPE)->where('source_key', 'like', 'custom-community-%')));
+    }
+
     public function scopeSelectable(Builder $query): Builder
     {
         return $query->where('province', 'MB')->where('selectable', true);

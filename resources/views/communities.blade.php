@@ -11,11 +11,11 @@
                         @foreach($choices as $choice)
                             <option value="{{ $choice->slug }}" @selected(old('location', $preferredCommunity?->slug) === $choice->slug)>{{ $choice->name }}</option>
                         @endforeach
-                        @if($otherRural)<option value="other-rural" @selected(old('location') === 'other-rural')>Other / Rural</option>@endif
+                        @if($otherRural)<option value="other-rural" @selected(old('location', $preferredCommunity && !$preferredCommunity->selectable ? 'other-rural' : null) === 'other-rural')>Other / Custom</option>@endif
                     </select>
                     @if($otherRural)
-                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label></div>
-                        <noscript><small class="field-note">Enter a community name only when selecting Other / Rural.</small></noscript>
+                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : ($preferredCommunity && !$preferredCommunity->selectable ? $preferredCommunity->name : '') }}" autocomplete="off"></label></div>
+                        <noscript><small class="field-note">Enter a community name only when selecting Other / Custom.</small></noscript>
                     @endif
                     <button class="button button-primary">Set location</button>
                 </form>

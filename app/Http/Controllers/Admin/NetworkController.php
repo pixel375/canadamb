@@ -202,7 +202,7 @@ class NetworkController extends Controller
         $signupNames = $signupLocationsEnabled ? DB::table('user_signup_locations')
             ->join('locations', 'locations.id', '=', 'user_signup_locations.location_id')
             ->whereIn('user_signup_locations.user_id', $members->getCollection()->modelKeys())
-            ->where('locations.province', 'MB')->where('locations.selectable', true)
+            ->whereIn('locations.id', Location::usable()->select('id'))
             ->pluck('locations.name', 'user_signup_locations.user_id') : collect();
 
         $restrictionsEnabled = AccountRestrictions::enabled() && $request->user()->role === 'super_admin';

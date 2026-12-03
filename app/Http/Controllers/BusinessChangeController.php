@@ -208,7 +208,7 @@ class BusinessChangeController extends Controller
 
             return;
         }
-        abort_unless(Location::selectable()->whereKey($row->location_id)->exists(), 409);
+        abort_unless(Location::usable()->whereKey($row->location_id)->exists(), 409);
         $branch = $row->branch_id ? $business->locations()->lockForUpdate()->findOrFail($row->branch_id) : null;
         if ($branch) {
             abort_unless($branch->isOpen() === ($row->kind !== 'branch-reopen'), 409);

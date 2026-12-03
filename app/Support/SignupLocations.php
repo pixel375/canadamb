@@ -31,12 +31,8 @@ final class SignupLocations
     public static function recordCustomRegistration(User $user, array $input): void
     {
         Validator::make($input, ['location_public' => 'accepted'])->validate();
-        $result = CommunitySuggestions::submitRegistration($user, $input['custom_community'] ?? null);
-        if ($result['location_id'] !== null) {
-            DB::table('user_signup_locations')->insert(['user_id' => $user->id, 'location_id' => $result['location_id'], 'created_at' => now()]);
-        } else {
-            DB::table('pending_signup_communities')->insert(['user_id' => $user->id, 'suggestion_id' => $result['suggestion_id'], 'created_at' => now()]);
-        }
+        $location = CustomCommunities::useName($user, $input['custom_community'] ?? null);
+        DB::table('user_signup_locations')->insert(['user_id' => $user->id, 'location_id' => $location->id, 'created_at' => now()]);
     }
 
     public static function pending(int $member): ?object
@@ -104,6 +100,6 @@ final class SignupLocations
         }
 
         return DB::table('user_signup_locations')->join('locations', 'locations.id', '=', 'user_signup_locations.location_id')
-            ->where('user_signup_locations.user_id', $member)->where('locations.province', 'MB')->where('locations.selectable', true)->value('locations.name');
+            ->where('user_signup_locations.user_id', $member)->whereIn('locations.id', Location::usable()->select('id'))->value('locations.name');
     }
 }

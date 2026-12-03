@@ -25,9 +25,9 @@ final class LocationScope
         }
 
         if ($byName && str_starts_with($value, 'place:')) {
-            return Location::selectable()->where('slug', substr($value, 6))->first();
+            return Location::usable()->where('slug', substr($value, 6))->first();
         }
-        $matches = Location::selectable()->where($byName ? 'name' : 'slug', $value)->limit(2)->get();
+        $matches = Location::usable()->where($byName ? 'name' : 'slug', $value)->limit(2)->get();
 
         return $matches->count() === 1 ? $matches->first() : null;
     }
@@ -40,7 +40,7 @@ final class LocationScope
             return '';
         }
 
-        return Location::selectable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
+        return Location::usable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
             ? 'place:'.$place->slug : $place->name;
     }
 
@@ -132,7 +132,7 @@ final class LocationScope
             throw ValidationException::withMessages(['location_id' => 'Use CanadaMB to post outside this community.']);
         }
 
-        if (! Location::selectable()->whereKey($requested)->exists()) {
+        if (! Location::usable()->whereKey($requested)->exists()) {
             throw ValidationException::withMessages(['location_id' => 'Choose a supported Manitoba location.']);
         }
 
