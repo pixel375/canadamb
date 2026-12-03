@@ -338,8 +338,7 @@
                 $searchLocation = request()->query('location');
                 $searchPlace = null;
                 if ($site->isNetwork() && is_string($searchLocation) && trim($searchLocation) !== '') {
-                    $searchPlace = \App\Models\Location::selectable()
-                        ->where($searchSection === 'jobs' ? 'name' : 'slug', $searchLocation)->first();
+                    $searchPlace = \App\Support\LocationScope::forBrowsing($site, $searchLocation, $searchSection === 'jobs');
                 }
                 $searchScopeUnknown = $site->isNetwork() && is_string($searchLocation) && trim($searchLocation) !== '' && ! $searchPlace;
             ?>

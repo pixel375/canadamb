@@ -57,6 +57,9 @@ final class Identity
                 if (is_string($value) && strlen($value) > 72) {
                     $fail('The password may not exceed 72 bytes.');
                 }
+                if (is_string($value) && str_contains($value, "\0")) {
+                    $fail('The password must not contain a null character.');
+                }
             }];
     }
 

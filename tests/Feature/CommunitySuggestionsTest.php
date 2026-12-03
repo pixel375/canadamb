@@ -184,6 +184,25 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertSame($main.'/marketplace?view=all', session()->previousUrl());
     }
 
+    public function test_cross_section_search_links_keep_hidden_community_scope(): void
+    {
+        config(['network.community_suggestions' => true]);
+        $member = User::factory()->create();
+        $place = CustomCommunities::useName($member, 'cross section fixture');
+        $main = 'https://canadamb.ca';
+        $slug = $place->slug;
+        $this->get($main.'/marketplace?view=all&q=fixture&location='.$slug)->assertOk()
+            ->assertSee('Cross Section Fixture')
+            ->assertSee('href="/news?q=fixture&amp;location='.$slug.'"', false)
+            ->assertSee('href="/jobs?q=fixture&amp;location=place%3A'.$slug.'"', false)
+            ->assertDontSee('Your location filter could not be matched');
+        $this->get($main.'/jobs?q=fixture&location=place%3A'.$slug)->assertOk()
+            ->assertSee('href="/marketplace?q=fixture&amp;location='.$slug.'"', false)
+            ->assertSee('href="/news?q=fixture&amp;location='.$slug.'"', false)
+            ->assertDontSee('Your location filter could not be matched');
+        $this->assertFalse((bool) $place->fresh()->selectable);
+    }
+
     public function test_account_and_admin_filters_resolve_existing_custom_ids_without_creating_locations(): void
     {
         config(['network.community_suggestions' => true, 'network.signup_locations' => true]);

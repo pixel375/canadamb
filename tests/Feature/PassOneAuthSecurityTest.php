@@ -70,8 +70,11 @@ class PassOneAuthSecurityTest extends TestCase
         $cookie = collect($unlock->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === '__Host-canadamb-preview');
         $this->assertNotNull($cookie);
         $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
-        $this->post('https://canadamb.ca/register', [])->assertStatus(419);
-        $this->actingAs($admin)->post("https://canadamb.ca/admin/test-accounts/$account->id/verify", ['_token' => 'forged'])->assertStatus(419);
+        $this->post('https://canadamb.ca/register', [])->assertStatus(419)
+            ->assertSee('This form has expired')->assertSee('Return to the website')
+            ->assertHeader('Cache-Control', 'private, no-store');
+        $this->actingAs($admin)->post("https://canadamb.ca/admin/test-accounts/$account->id/verify", ['_token' => 'forged'])->assertStatus(419)
+            ->assertSee('This form has expired');
         $this->assertFalse($account->fresh()->hasVerifiedEmail());
         $this->assertDatabaseCount('users', 2);
     }
@@ -132,6 +135,22 @@ class PassOneAuthSecurityTest extends TestCase
             ->assertSessionMissing('_old_input.weather_api_key')
             ->assertSessionMissing('_old_input.contact_confirmation');
         $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
+    public function test_password_input_shapes_and_bcrypt_byte_limits_are_validated_without_flashing_secrets(): void
+    {
+        $url = 'https://canadamb.ca/login';
+        foreach ([['invalid'], "Password123\0", str_repeat('a', 73)] as $invalid) {
+            $this->from($url)->post($url, ['email' => 'fixture@example.test', 'password' => $invalid])
+                ->assertSessionHasErrors('password')->assertSessionMissing('_old_input.password');
+        }
+        $this->assertGuest();
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('https://canadamb.ca/account/settings/password', [
+            'current_password' => 'password', 'password' => "Change12\0", 'password_confirmation' => "Change12\0",
+        ])->assertSessionHasErrors('password')->assertSessionMissing('_old_input.password');
+        $this->assertTrue(Hash::check('password', $user->fresh()->password));
+        $this->assertSame(0, $user->fresh()->session_version);
     }
 
     public function test_malformed_credentials_render_validation_and_login_is_throttled(): void

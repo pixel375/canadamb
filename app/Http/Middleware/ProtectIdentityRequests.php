@@ -32,7 +32,14 @@ class ProtectIdentityRequests
             $request->validate(['email' => 'sometimes|required|string|max:254']);
             if ($request->is('login')) {
                 $request->mergeIfMissing(['remember' => true]);
-                $request->validate(['remember' => 'boolean']);
+                $request->validate([
+                    'remember' => 'boolean',
+                    'password' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
+                        if (is_string($value) && (strlen($value) > 72 || str_contains($value, "\0"))) {
+                            $fail('Enter a valid password.');
+                        }
+                    }],
+                ]);
             }
             if ($request->is('reset-password')) {
                 $request->validate(['token' => 'required|string|max:255']);
