@@ -21,6 +21,7 @@ use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
+use App\Support\MessageSubmission;
 use App\Support\MessagingExtensions;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -464,9 +465,20 @@ class MessagesController extends Controller
         $returnFilters = $this->conversationReturnFilters($request);
         $enabled = MessageAttachments::enabled();
         $data = $request->validate(['body' => 'nullable|required_without_all:photo,document|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
-            'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited']);
+            'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited',
+            'submission' => 'nullable|string|max:160']);
         abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403);
         $document = $request->hasFile('document') ? MessageDocuments::inspect($request->file('document')) : null;
+        $receipt = MessageSubmission::receipt($id, $conversation, $data['submission'] ?? null);
+        $photoHash = $request->hasFile('photo') ? hash_file('sha256', $request->file('photo')->getPathname()) : null;
+        if ($photoHash === false) {
+            throw ValidationException::withMessages(['photo' => 'Unable to read the uploaded photo. Select it again.']);
+        }
+        $fingerprint = MessageSubmission::fingerprint($data['body'] ?? '', $photoHash, $document['sha256'] ?? null);
+        $destination = LocationScope::detailUrl('/account/messages/'.$conversation, $returnFilters);
+        if (MessageSubmission::alreadySent($receipt, $fingerprint)) {
+            return redirect($destination)->with('status', 'Message already sent.');
+        }
         $media = [];
         try {
             if ($request->hasFile('photo')) {
@@ -482,13 +494,16 @@ class MessagesController extends Controller
                     throw ValidationException::withMessages(['photo' => $exception->validator->errors()->first()]);
                 }
             }
-            DB::transaction(function () use ($id, $conversation, $data, $media, $document) {
+            $sent = DB::transaction(function () use ($id, $conversation, $data, $media, $document, $receipt, $fingerprint) {
                 $thread = Conversation::forMember($id)->findOrFail($conversation);
                 if ($thread->inquiry_business_id) {
                     Business::lockForUpdate()->findOrFail($thread->inquiry_business_id);
                 }
                 $this->lockParticipants($id, $thread->other($id));
                 abort_if($this->isBlocked($id, $thread->other($id), lock: true) || ! MessagingExtensions::canReply($thread, lock: true), 403, 'Messaging is blocked for this conversation.');
+                if (MessageSubmission::alreadySent($receipt, $fingerprint, lock: true)) {
+                    return false;
+                }
                 if ($media && (! MessageAttachments::enabled() || MessageAttachments::quotaExceeded($id, $conversation, lock: true))) {
                     throw ValidationException::withMessages(['photo' => 'Photo attachments are unavailable or the limit has been reached.']);
                 }
@@ -504,13 +519,21 @@ class MessagesController extends Controller
                         'image_path' => $media[0]['image_path'], 'thumbnail_path' => $media[0]['thumbnail_path'],
                     ]);
                 }
+                MessageSubmission::record($receipt, $fingerprint, $id);
+
+                return true;
             }, attempts: 3);
         } catch (Throwable $exception) {
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
             throw $exception;
         }
+        if (! $sent) {
+            $photos->delete($media, MessageAttachments::DISK, 'attachments');
 
-        return redirect(LocationScope::detailUrl('/account/messages/'.$conversation, $returnFilters));
+            return redirect($destination)->with('status', 'Message already sent.');
+        }
+
+        return redirect($destination);
     }
 
     public function attachment(Request $request, int $conversation, int $message)

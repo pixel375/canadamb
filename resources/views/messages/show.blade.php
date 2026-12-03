@@ -58,6 +58,7 @@
             @if($latestPage)<div class="chat-update-bar"><p class="chat-sync-status field-note" data-chat-status role="status" aria-live="polite"></p></div>@endif
             @if(!$blocked)
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, $returnFilters) }}" class="chat-composer form-stack" enctype="multipart/form-data">@csrf
+                    <input type="hidden" name="submission" value="{{ \App\Support\MessageSubmission::issue(auth()->id(), $thread->id) }}">
                     <div class="chat-composer-fields">
                         <label><span class="sr-only" id="chat-reply-label">Message</span><textarea data-character-count name="body" maxlength="2000" rows="2" @if(!\App\Support\MessageAttachments::enabled() && !\App\Support\MessageDocuments::enabled()) required @endif aria-labelledby="chat-reply-label" placeholder="Write a message…">{{ old('body') }}</textarea><small id="chat-reply-count" class="sr-only" data-character-feedback></small></label>
                         <div class="chat-selected-file" data-chat-selected-file hidden><span data-chat-file-name></span><button type="button" class="compact-icon" data-chat-clear-file aria-label="Remove attachment" title="Remove attachment"><x-icon name="close" size="18"/></button></div>

@@ -570,3 +570,5 @@ Deep stability pass 02: b73fd68e browser QA both green (47192743613, 47192743966
 Deep stability pass 03: baa79697 all CI and deploy 47198950002 green (five jobs), prior user search bugs technically deployed. Corrected hidden cross-section search scope; bcrypt-invalid password checks and expired-form 419 recovery UI added; permissions/CSRF remain enforced. Fresh CI pending.
 
 Deep stability pass 04: exact 665d24cf browser suites green; backend 47200788376 failed only cache directive order (373 tests / 10524 assertions). Semantic directive checks replace exact order assertion, no runtime changes. Source audit identified chat reply duplicate submission gap; next pass after successful release. Fresh CI required; last verified live baa79697.
+
+Deep stability pass 05: 3163d962 all CI and deploy 47202795533 green. Added scoped, signed chat-form replay protection with transactional bounded receipt in existing cache table, browser submit guard and back recovery. New regression tests; legacy clients compatible. Cache clearing can shorten deduplication window. No migrations or live data changes; candidate verification pending.

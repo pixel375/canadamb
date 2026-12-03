@@ -1343,6 +1343,16 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
     const selected = composer.querySelector('[data-chat-selected-file]');
     const name = composer.querySelector('[data-chat-file-name]');
     const body = composer.querySelector('textarea[name=body]');
+    let submitting = false;
+    composer.addEventListener('submit', event => {
+        if (event.defaultPrevented) return;
+        if (submitting) {
+            event.preventDefault();
+            return;
+        }
+        submitting = true;
+        composer.setAttribute('aria-busy', 'true');
+    });
     const update = () => {
         const file = files.find(input => input.files.length)?.files[0];
         if (selected) selected.hidden = !file;
@@ -1355,6 +1365,11 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
     });
     composer.querySelector('[data-chat-clear-file]')?.addEventListener('click', () => {
         for (const input of files) input.value = '';
+        update();
+    });
+    window.addEventListener('pageshow', () => {
+        submitting = false;
+        composer.removeAttribute('aria-busy');
         update();
     });
     update();

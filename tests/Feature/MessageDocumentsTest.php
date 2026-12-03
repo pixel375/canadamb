@@ -6,11 +6,14 @@ use App\Models\Conversation;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\MessageAttachments;
+use App\Support\MessageSubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MessageDocumentsTest extends TestCase
@@ -28,6 +31,48 @@ class MessageDocumentsTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_chat_submission_tokens_prevent_replays_without_suppressing_intentional_repeats(): void
+    {
+        config(['network.message_documents' => true, 'network.message_attachments' => true]);
+        Storage::fake(MessageAttachments::DISK);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Submission fixture', 'description' => 'Private message fixture.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $url = 'https://brandonmb.ca/account/messages/'.$thread->id;
+        $this->actingAs($buyer)->get($url)->assertOk()->assertSee('name="submission"', false);
+        $token = MessageSubmission::issue($buyer->id, $thread->id);
+        $input = ['submission' => $token, 'body' => 'Identical message'];
+        $this->post($url, $input)->assertRedirect();
+        $this->post($url, $input)->assertRedirect()->assertSessionHas('status', 'Message already sent.');
+        $this->assertDatabaseCount('messages', 1);
+        $this->postJson($url, array_replace($input, ['body' => 'Changed message']))->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->post($url, array_replace($input, ['submission' => MessageSubmission::issue($buyer->id, $thread->id)]))->assertRedirect();
+        $this->assertDatabaseCount('messages', 2);
+
+        $documentToken = MessageSubmission::issue($buyer->id, $thread->id);
+        $this->postJson($url, ['submission' => $documentToken, 'document' => UploadedFile::fake()->createWithContent('invalid.pdf', 'invalid')])
+            ->assertUnprocessable()->assertJsonValidationErrors('document');
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->post($url, ['submission' => $documentToken, 'document' => UploadedFile::fake()->createWithContent('notes.txt', 'Valid text fixture')])->assertRedirect();
+        }
+        $this->assertDatabaseCount('message_documents', 1);
+        $photoToken = MessageSubmission::issue($buyer->id, $thread->id);
+        $photo = UploadedFile::fake()->image('photo.png');
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->post($url, ['submission' => $photoToken, 'photo' => $photo])->assertRedirect();
+        }
+        $this->assertDatabaseCount('message_attachments', 1);
+        $this->assertCount(2, Storage::disk(MessageAttachments::DISK)->allFiles('attachments'));
+        $this->assertDatabaseCount('messages', 4);
+        $this->actingAs($seller)->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->actingAs($buyer)->travel(25)->hours();
+        $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->assertDatabaseCount('messages', 4);
     }
 
     public function test_plain_text_documents_are_bounded_private_and_individually_reportable(): void
