@@ -145,6 +145,14 @@ class AccountExportController extends Controller
             $sections['received-text-attachment-metadata'] = DB::query()->fromSub($received, 'export_records');
         }
 
+        if (Schema::hasTable('community_suggestions') && Schema::hasTable('community_suggestion_members')) {
+            $requests = DB::table('community_suggestion_members as request')
+                ->join('community_suggestions as suggestion', 'suggestion.id', '=', 'request.suggestion_id')
+                ->where('request.user_id', $member)
+                ->selectRaw('suggestion.id AS export_id, suggestion.name, suggestion.status, suggestion.location_id, request.created_at');
+            $sections['community-requests'] = DB::query()->fromSub($requests, 'export_records');
+        }
+
         if (Schema::hasTable('event_series_occurrences')) {
             $occurrences = DB::table('event_series_occurrences')->join('community_events', 'community_events.id', '=', 'event_series_occurrences.event_id')
                 ->where('community_events.author_id', $member)

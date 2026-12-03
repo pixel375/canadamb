@@ -437,3 +437,8 @@ Exact d0f9a22b Chromium 47007588541 passed; backend 47007588446 stopped at Pint 
 ## Other/Rural administrator verification correction
 
 Exact 35eed5e4 Chromium 47013582378 and geographic rehearsal 47013582340 passed; backend 47013582338 failed before runtime tests solely on routes/web.php ordered_imports (CommunityModerationController must precede CommunitySuggestionController). Corrected the exact Pint diff; no behavioral or schema changes. Guarded dispatch did not deploy; verified live remains 2b1712db. Do not claim runtime acceptance or extend signup behavior until both-engine admin/intake tests execute successfully. No owner intervention required at this stage; review migration and default-off flag unchanged. Exact new CI pending.
+
+
+## Other/Rural member preference and privacy
+
+Exact 5cfb90d8 backend 47014935320 passed both engines (349 tests / 9,977 assertions each), Chromium 47014935219 passed. New staged central Communities Other / Rural selector, conditional field and exact-name browser/server resolution; verified-member unknown requests keep previous browsing scope unchanged. Account export includes only own request memberships, even when intake is disabled. Added backend regressions for gating, known/unknown, local isolation and export privacy. Registration and publication flows intentionally unchanged pending separate consent/pending lifecycle; schema and flag remain default-off. No production migration, imported data or activation. New exact CI and live verification pending.

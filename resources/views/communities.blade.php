@@ -4,14 +4,19 @@
         @if($site->isNetwork())
             <section class="panel form-stack community-selector">
                 <h2>Browse CanadaMB by location</h2>
-                <form method="post" action="/communities/preference" class="form-stack">@csrf
+                <form method="post" action="/communities/preference" class="form-stack" @if($otherRural) data-other-rural-form @endif>@csrf
                     <label for="community-location">Location</label>
                     <select id="community-location" name="location">
                         <option value="">All Manitoba</option>
                         @foreach($choices as $choice)
-                            <option value="{{ $choice->slug }}" @selected($preferredCommunity?->id === $choice->id)>{{ $choice->name }}</option>
+                            <option value="{{ $choice->slug }}" @selected(old('location', $preferredCommunity?->slug) === $choice->slug)>{{ $choice->name }}</option>
                         @endforeach
+                        @if($otherRural)<option value="other-rural" @selected(old('location') === 'other-rural')>Other / Rural</option>@endif
                     </select>
+                    @if($otherRural)
+                        <label data-other-rural-field>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label>
+                        <noscript><small class="field-note">Enter a community name only when selecting Other / Rural.</small></noscript>
+                    @endif
                     <button class="button button-primary">Set location</button>
                 </form>
             </section>

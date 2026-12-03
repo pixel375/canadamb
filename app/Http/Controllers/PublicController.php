@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Models\Site;
 use App\Support\BusinessDirectory;
 use App\Support\Community;
+use App\Support\CommunitySuggestions;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -36,6 +37,16 @@ class PublicController extends Controller
         abort_unless($site->isNetwork(), 404);
         $data = $request->validate(['location' => 'nullable|string|max:150']);
         $slug = $data['location'] ?? null;
+        if ($slug === 'other-rural') {
+            abort_unless(CommunitySuggestions::enabled() && $request->user()?->hasVerifiedEmail(), 403);
+            $result = CommunitySuggestions::submit($request->user(), $request->input('custom_community'));
+            if ($result['location_id'] === null) {
+                return redirect('/communities')->with('status', 'Community requested. Your current browsing location is unchanged.')
+                    ->header('Cache-Control', 'private, no-store');
+            }
+            $slug = Location::selectable()->whereKey($result['location_id'])->value('slug');
+            abort_unless($slug, 409);
+        }
         $place = LocationScope::preferred($site, $slug);
         if ($slug !== null && ! $place) {
             throw ValidationException::withMessages(['location' => 'Choose a supported Manitoba community.']);
@@ -93,7 +104,9 @@ class PublicController extends Controller
             $choices = $site->isNetwork() ? Location::selectable()->orderBy('name')->orderBy('id')->get() : collect();
             $preferredCommunity = LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE));
 
-            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity'));
+            $otherRural = $site->isNetwork() && $request->user()?->hasVerifiedEmail() && CommunitySuggestions::enabled();
+
+            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'otherRural'));
         }
         abort_unless($site->isNetwork(), 404);
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'type' => 'nullable|string|max:40',

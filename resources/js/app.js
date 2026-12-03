@@ -1383,3 +1383,31 @@ if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
     chatPhotoDialog.addEventListener('click', event => { if (event.target === chatPhotoDialog) chatPhotoDialog.close(); });
     chatPhotoDialog.addEventListener('close', () => { chatPhotoDialog.querySelector('[data-chat-photo-preview]').removeAttribute('src'); photoOpener?.focus(); });
 }
+
+
+// Other/Rural fields also work without JavaScript: the server independently
+// validates the selected option and resolves exact normalized community names.
+for (const form of document.querySelectorAll('[data-other-rural-form]')) {
+    const select = form.querySelector('select[name=location], select[name=location_id]');
+    const field = form.querySelector('[data-other-rural-field]');
+    const input = field?.querySelector('input');
+    if (!select || !input) continue;
+    const normalize = value => value.trim().replace(/\s+/gu, ' ').toLowerCase();
+    const update = () => {
+        const custom = select.value === 'other-rural';
+        field.hidden = !custom;
+        input.disabled = !custom;
+        input.required = custom;
+    };
+    select.addEventListener('change', update);
+    input.addEventListener('change', () => {
+        if (select.value !== 'other-rural') return;
+        const name = normalize(input.value);
+        const matches = [...select.options].filter(option => option.value && option.value !== 'other-rural' && normalize(option.textContent) === name);
+        if (matches.length === 1) {
+            select.value = matches[0].value;
+            update();
+        }
+    });
+    update();
+}

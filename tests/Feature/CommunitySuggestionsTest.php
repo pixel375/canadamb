@@ -92,6 +92,43 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertSame(1, Location::where('name', 'Review fixture')->count());
     }
 
+    public function test_verified_member_can_request_a_community_without_changing_browse_scope(): void
+    {
+        $member = User::factory()->create();
+        $url = 'https://canadamb.ca/communities';
+        $data = ['location' => 'other-rural', 'custom_community' => 'Rural preference fixture'];
+        $this->actingAs($member)->get($url)->assertOk()->assertDontSee('Other / Rural');
+        $this->post($url.'/preference', $data)->assertForbidden();
+        config(['network.community_suggestions' => true]);
+        $this->get($url)->assertOk()->assertSee('Other / Rural');
+        $this->post($url.'/preference', ['location' => 'other-rural'])->assertSessionHasErrors('custom_community');
+        $this->post($url.'/preference', array_replace($data, ['custom_community' => '  bRaNdOn  ']))
+            ->assertRedirect('/?location=brandon');
+        $this->post($url.'/preference', $data)->assertRedirect('/communities')->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Community requested. Your current browsing location is unchanged.');
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseMissing('locations', ['name' => 'Rural preference fixture']);
+        $this->post('https://brandonmb.ca/communities/preference', $data)->assertNotFound();
+        $unverified = User::factory()->create(['email_verified_at' => null]);
+        $this->actingAs($unverified)->get($url)->assertOk()->assertDontSee('Other / Rural');
+        $this->post($url.'/preference', $data)->assertForbidden();
+        $this->assertDatabaseCount('community_suggestion_members', 1);
+    }
+
+    public function test_community_request_export_is_private_and_works_when_intake_is_disabled(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $mine = CommunitySuggestions::submit($member, 'My rural fixture')['suggestion_id'];
+        CommunitySuggestions::submit($other, 'Private other fixture');
+        $url = 'https://canadamb.ca/account/data-export';
+        $this->actingAs($member)->get($url)->assertOk()->assertSee('Community requests (1)');
+        $this->post($url, ['section' => 'community-requests', 'current_password' => 'password', 'user_id' => $other->id])
+            ->assertOk()->assertJsonCount(1, 'records')->assertJsonPath('records.0.export_id', $mine)
+            ->assertJsonPath('records.0.name', 'My rural fixture')->assertJsonMissingPath('records.0.reviewer_id')
+            ->assertJsonMissingPath('records.0.review_note')->assertDontSee('Private other fixture');
+    }
+
     public function test_request_limit_and_cascade_removal(): void
     {
         $member = User::factory()->create();
