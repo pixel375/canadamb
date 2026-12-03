@@ -1,6 +1,10 @@
 <x-layouts.site title="Messages">
     <div class="container page-shell message-workspace">
-        <div class="page-intro"><div><h1>Messages</h1></div></div>
+        <div class="page-intro"><div><h1>Messages</h1></div>
+            @if(auth()->user()->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
+                <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="20"/></a>
+            @endif
+        </div>
         <?php
             $unreadOnly = ($filters['view'] ?? null) === 'unread';
             $archived = ($filters['view'] ?? null) === 'archived';

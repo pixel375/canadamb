@@ -101,6 +101,45 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await visit(member, '/account/businesses/new');
         await checkKnown(member);
         console.log('PASS: all central creation selectors share conditional matching');
+
+        // Explicitly exercise the rendered controls of previously hidden features.
+        // Only disposable browser fixtures; never write to live member preferences.
+        for (const width of [390, 1440]) {
+            await member.setViewportSize({ width, height: 900 });
+            await visit(member, '/community');
+            await member.getByRole('link', { name: 'Community garden neighbours', exact: true }).first().click();
+            await member.locator('[data-reply-to]').first().waitFor({ state: 'visible' });
+            const parent = await member.locator('[data-reply-to]').first().getAttribute('data-reply-to');
+            await member.locator('[data-reply-to]').first().click();
+            await member.locator('[data-reply-selection]').waitFor({ state: 'visible' });
+            check(await member.locator('input[name=parent_reply_id]').inputValue() === parent, 'Wrong selected parent comment');
+            await member.locator('[data-reply-cancel]').click();
+            await member.locator('[data-reply-selection]').waitFor({ state: 'hidden' });
+            check(await member.locator('input[name=parent_reply_id]').inputValue() === '', 'Parent selection not cleared');
+            await visit(member, '/account/messages');
+            await member.getByRole('link', { name: 'Messaging preferences', exact: true }).waitFor({ state: 'visible' });
+            await member.locator('a.message-thread').filter({ hasText: 'Browser QA oak bookshelf' }).first().click();
+            await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=photo]') }).waitFor({ state: 'visible' });
+            await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=document]') }).waitFor({ state: 'visible' });
+            check(await member.locator('textarea[name=body]').evaluate(el => !el.required), 'Attachment-only message unexpectedly requires text');
+            await member.locator('input[name=document]').setInputFiles({ name: 'qa.txt', mimeType: 'text/plain', buffer: Buffer.from('Disposable text attachment fixture') });
+            await member.locator('[data-chat-selected-file]').waitFor({ state: 'visible' });
+            await member.locator('[data-chat-clear-file]').click();
+            check(await member.locator('input[name=document]').evaluate(el => el.files.length === 0), 'Clearing attachment did not clear input');
+            await member.screenshot({ path: 'test-results/enabled-chat-' + width + '.png' });
+            console.log('PASS: per-comment reply and attachment controls at width ' + width);
+        }
+        await visit(member, '/account/messages');
+        await member.getByRole('link', { name: 'Messaging preferences', exact: true }).click();
+        await member.locator('#direct-messaging-preferences').waitFor({ state: 'visible' });
+        check(await member.locator('select[name=member_messages]').inputValue() === '0', 'Member consent should default off');
+        await member.locator('select[name=member_messages]').selectOption('1');
+        await member.getByRole('button', { name: 'Save messaging preferences', exact: true }).click();
+        await member.getByText('Direct messaging preferences saved.', { exact: true }).waitFor();
+        await visit(member, '/account/settings');
+        check(await member.locator('select[name=member_messages]').inputValue() === '1', 'Explicit consent did not persist');
+        check(await member.locator('select[name=official_messages]').inputValue() === '0', 'Member consent unexpectedly changed official consent');
+        console.log('PASS: messaging preference discoverability and independent explicit consent');
     } catch (error) {
         for (const [label, page] of [['member', member], ['admin', admin], ['guest', guest]]) {
             try {

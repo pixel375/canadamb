@@ -71,8 +71,8 @@
         </div>
         @if($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
             @php($directPreferences = \App\Support\DirectMessaging::preferences($member->id))
-            <section class="panel form-stack">
-                <h2>Direct messaging preferences</h2>
+            <section id="direct-messaging-preferences" class="panel form-stack" aria-labelledby="direct-messaging-heading">
+                <h2 id="direct-messaging-heading">Direct messaging preferences</h2>
                 <p>Choose who can message you directly. Existing conversations stay available.</p>
                 <form method="post" action="/account/messages/preferences" class="form-stack">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\DirectMessaging::version($directPreferences) }}">

@@ -534,3 +534,8 @@ Exact cff2634e verified via CI 47167241270 / 47167241147 / 47167241563 and deplo
 ## Live availability review pass 02
 
 Exact b35d581c backend 47169551864 failed with missing seeded sites/locations in downstream tests. Corrected diagnostic test to use established RefreshDatabase $seed=true baseline, no runtime changes. C/E source audit confirms comment replies and attachment controls depend on eligibility, and direct messaging is recipient-opt-in by default. Do not bypass consent or create live test records. Next verify exact CI and production report, then feature-enabled UI acceptance on disposable fixtures.
+
+
+## Live availability review pass 03
+
+Exact 1d5169fb all CI and five deployment jobs green (47171361918); independent audit 144486136902 confirms no approved flags off, no retired flags on, both active portals' six modules enabled, runtime C/E controls enabled, external guards/keys still as intended. See LIVE_FEATURE_REVIEW.md. Added compact inbox-to-messaging-preferences shortcut and dedicated enabled C/E browser assertions, no consent changes to existing users or new migration. Exact new CI/live pending.
