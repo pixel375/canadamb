@@ -212,7 +212,7 @@
     </div>
     <div class="site-accent" aria-hidden="true"></div>
 </header>
-@if(!$isPreview && ! request()->is('admin', 'admin/*'))
+@if(!$isPreview && request()->is('/'))
     @php($siteAnnouncements = \App\Support\SiteAnnouncements::visible($networkSettings, $site))
     @if($siteAnnouncements !== [])
         <div class="container site-announcements" aria-label="Site announcements">

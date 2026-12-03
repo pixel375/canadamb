@@ -1,0 +1,120 @@
+name: CanadaMB read-only intermittent 503 diagnostics
+
+# This file deliberately lives on the default branch. It has NO deploy/write path.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hostinger-503-diagnostic.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canadamb-hostinger-503-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  connection:
+    name: Classify recent server errors without private log content
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: hostinger-prelaunch
+    env:
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+    steps:
+      - name: Validate configuration and connect read-only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "${SSH_HOST:-}" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "::error::Set HOSTINGER_HOST environment variable"; exit 1; }
+          [[ "${SSH_USER:-}" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "::error::Set HOSTINGER_USER environment variable"; exit 1; }
+          [[ "${SSH_PORT:-}" =~ ^[0-9]{1,5}$ ]] && (( SSH_PORT >= 1 && SSH_PORT <= 65535 )) || {
+            echo "::error::Set a valid HOSTINGER_PORT environment variable"; exit 1;
+          }
+          [[ -n "${SSH_PRIVATE_KEY:-}" && -n "${SSH_KNOWN_HOSTS:-}" ]] || {
+            echo "::error::Set HOSTINGER_SSH_PRIVATE_KEY and HOSTINGER_KNOWN_HOSTS environment secrets"; exit 1;
+          }
+
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          ssh-keygen -y -P '' -f "$dir/key" >/dev/null || {
+            echo "::error::The SSH key must be an unencrypted OpenSSH private key"; exit 1;
+          }
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o ConnectionAttempts=1 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known_hosts" \
+              -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" \
+              "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          current=$(readlink -e "$app/current")
+          sha=$(basename "$current")
+          [[ "$current" == "$app/releases/"* && "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          date -u '+Diagnostic UTC: %Y-%m-%dT%H:%M:%SZ'
+          printf 'Active SHA: %s\n' "$sha"
+          for marker in "$current/storage/framework/down" "$current/storage/framework/maintenance.php" "$app/update.pause"; do
+            if [[ -e "$marker" ]]; then printf 'Marker present: %s\n' "$(basename "$marker")"; else printf 'Marker absent: %s\n' "$(basename "$marker")"; fi
+          done
+          df -Pk "$app" | awk 'NR==2 {print "Filesystem free KiB:",$4}'
+          df -Pi "$app" | awk 'NR==2 {print "Filesystem free inodes:",$4}'
+          shopt -s nullglob
+          count_errors() {
+            local file=$1
+            tail -n 2000 -- "$file" | awk '
+              BEGIN { IGNORECASE=1 }
+              { s=tolower($0); if(s ~ /maintenance|service unavailable/) maintenance++;
+                if(s ~ /cannot allocate memory|allowed memory size|out of memory|oom/) memory++;
+                if(s ~ /too many connections|sqlstate|server has gone away/) database++;
+                if(s ~ /no space left|disk quota|inode/) storage++;
+                if(s ~ /resource temporarily unavailable|process limit|max children|lsapi|backend.*timeout|upstream.*timeout/) process++;
+                if(s ~ /php fatal|uncaught|permission denied/) fatal++ }
+              END { printf "Sample lines=%d maintenance=%d memory=%d database=%d storage=%d process/backend=%d fatal/permission=%d\n",NR,maintenance,memory,database,storage,process,fatal }'
+          }
+          scanned=0
+          for file in "$app/shared/storage/logs/laravel.log" "$app/shared/storage/logs"/laravel-*.log; do
+            [[ -f "$file" && ! -L "$file" && -r "$file" ]] || continue
+            if (( $(date +%s) - $(stat -c %Y "$file") > 172800 )); then continue; fi
+            printf 'Recent Laravel log sample %d\n' "$((++scanned))"
+            count_errors "$file"
+          done
+          printf 'Recent readable Laravel logs: %d\n' "$scanned"
+          for domain in canadamb.ca brandonmb.ca; do
+            root="$HOME/domains/$domain"
+            printf 'Domain: %s\n' "$domain"
+            accesses=0
+            errors=0
+            for file in "$root"/logs/* "$root"/access-logs/* "$root"/public_html/error_log "$root"/error_log "$HOME"/logs/"$domain"*; do
+              [[ -f "$file" && -r "$file" && ! -L "$file" ]] || continue
+              case "$file" in *.gz|*.zip|*.bz2) continue;; esac
+              if (( $(date +%s) - $(stat -c %Y "$file") > 172800 )); then continue; fi
+              case "$(basename "$file")" in
+                *error*|*stderr*)
+                  printf 'Server error sample %d\n' "$((++errors))"
+                  count_errors "$file"
+                  ;;
+                *access*|*.log|"$domain"|"$domain"-ssl_log)
+                  printf 'Possible access-log sample %d (last 10000 lines)\n' "$((++accesses))"
+                  tail -n 10000 -- "$file" | awk -F '"' '
+                    $3 ~ /^[[:space:]]+[1-5][0-9][0-9][[:space:]]/ {
+                      n++; status=$3; sub(/^[[:space:]]+/,"",status); status=substr(status,1,3);
+                      if(status ~ /^5/) counts[status]++;
+                      if(status=="503" && match($1,/\[[0-9][0-9]\/[A-Za-z][A-Za-z][A-Za-z]\/[0-9][0-9][0-9][0-9]:[0-9][0-9]:[0-9][0-9]/)) {
+                        minute=substr($1,RSTART+1,RLENGTH-1); if(match($1,/[+-][0-9][0-9][0-9][0-9]\]/)) minute=minute " " substr($1,RSTART,5); buckets[minute]++;
+                      }
+                    }
+                    END { printf "Parsed requests=%d HTTP 500=%d 502=%d 503=%d 504=%d\n",n,counts["500"],counts["502"],counts["503"],counts["504"]; for(m in buckets) if(++printed<=60) printf "503 minute %s count=%d\n",m,buckets[m] }'
+                  ;;
+              esac
+            done
+            printf 'Readable candidate access logs=%d error logs=%d\n' "$accesses" "$errors"
+          done
+          echo 'Read-only bounded classification complete; no raw log lines, URLs, IPs, credentials or request bodies emitted.'
+          REMOTE

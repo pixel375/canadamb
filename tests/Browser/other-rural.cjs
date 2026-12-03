@@ -158,7 +158,13 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await member.locator('[data-reply-selection]').waitFor({ state: 'hidden' });
             check(await member.locator('input[name=parent_reply_id]').inputValue() === '', 'Parent selection not cleared');
             await visit(member, '/account/messages');
-            await member.getByRole('link', { name: 'Messaging preferences', exact: true }).waitFor({ state: 'visible' });
+            const settingsLink = member.getByRole('link', { name: 'Messaging preferences', exact: true });
+            await settingsLink.waitFor({ state: 'visible' });
+            check(await settingsLink.evaluate(el => {
+                const icon = el.getBoundingClientRect();
+                const heading = document.querySelector('.message-inbox-heading h1').getBoundingClientRect();
+                return icon.left >= heading.right && Math.abs((icon.top + icon.bottom) - (heading.top + heading.bottom)) <= 4 && icon.width >= 44 && icon.height >= 44;
+            }), 'Messaging settings must align on the same row, right of the title at ' + width);
             await member.locator('a.message-thread').filter({ hasText: 'Browser QA oak bookshelf' }).first().click();
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=photo]') }).waitFor({ state: 'visible' });
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=document]') }).waitFor({ state: 'visible' });

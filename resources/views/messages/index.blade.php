@@ -1,8 +1,8 @@
 <x-layouts.site title="Messages">
     <div class="container page-shell message-workspace">
-        <div class="page-intro"><div><h1>Messages</h1></div>
+        <div class="page-intro message-inbox-heading"><h1>Messages</h1>
             @if(auth()->user()->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
-                <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="20"/></a>
+                <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
             @endif
         </div>
         <?php

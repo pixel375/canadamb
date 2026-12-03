@@ -58,6 +58,10 @@ class SiteAnnouncementsTest extends TestCase
         $this->post($url, $data)->assertRedirect('/admin/announcements')->assertSessionHasNoErrors();
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $this->get('https://'.$host.'/')->assertSee('All portals fixture');
+            $this->get('https://'.$host.'/?location=brandon')->assertOk()->assertSee('All portals fixture');
+            foreach (['/marketplace', '/account/messages', '/account/settings', '/account/notifications'] as $path) {
+                $this->get('https://'.$host.$path)->assertOk()->assertDontSee('All portals fixture')->assertDontSee('data-site-announcement', false);
+            }
         }
     }
 }

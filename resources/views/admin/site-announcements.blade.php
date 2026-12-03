@@ -6,7 +6,7 @@
         <label>Label<input name="label" maxlength="24" required value="{{ old('label', 'Announcement') }}" placeholder="Announcement, Update, Notice"></label>
         <label>Title (optional)<input name="title" maxlength="100" value="{{ old('title') }}"></label>
         <label>Message<textarea name="body" maxlength="500" required rows="3">{{ old('body') }}</textarea></label>
-        <label>Display on<select name="audience"><option value="all" @selected(old('audience', 'all') === 'all')>All websites</option><option value="selected" @selected(old('audience') === 'selected')>Selected websites</option></select></label>
+        <label>Display on homepage of<select name="audience"><option value="all" @selected(old('audience', 'all') === 'all')>All websites</option><option value="selected" @selected(old('audience') === 'selected')>Selected websites</option></select></label>
         <fieldset><legend>Selected websites</legend>
             @foreach($sites as $site)<label class="checkbox-row"><input type="checkbox" name="site_ids[]" value="{{ $site->id }}" @checked(in_array((string) $site->id, (array) old('site_ids', []), true))> {{ $site->name }}</label>@endforeach
         </fieldset>
