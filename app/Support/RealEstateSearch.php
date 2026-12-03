@@ -29,7 +29,7 @@ final class RealEstateSearch
             'sort' => 'nullable|in:newest,price_asc,price_desc,largest',
         ];
         if ($site->isNetwork()) {
-            $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
         }
 
         return array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
@@ -38,7 +38,7 @@ final class RealEstateSearch
     public static function matching(Site $site, array $filters): Builder
     {
         $query = PublicProperties::visible($site)
-            ->when(isset($filters['location']) && $site->isNetwork(), fn (Builder $query) => $query->whereHas('location', fn (Builder $place) => $place->selectable()->where('slug', $filters['location'])))
+            ->when(isset($filters['location']) && $site->isNetwork(), fn (Builder $query) => $query->whereHas('location', fn (Builder $place) => $place->usable()->where('slug', $filters['location'])))
             ->when(filled($filters['q'] ?? null), fn (Builder $query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
             ->when($filters['transaction'] ?? null, fn (Builder $query, string $value) => $query->where('transaction', $value))
             ->when($filters['property_type'] ?? null, fn (Builder $query, string $value) => $query->where('property_type', $value))

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Location;
 use App\Models\Site;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final class LocationScope
@@ -32,6 +33,12 @@ final class LocationScope
         return $matches->count() === 1 ? $matches->first() : null;
     }
 
+    public static function filterRule(string $column = 'slug')
+    {
+        return Rule::exists('locations', $column)->where(fn ($query) => $query->where('province', 'MB')->where(fn ($places) => $places->where('selectable', true)
+            ->orWhere(fn ($custom) => $custom->where('type', Location::CUSTOM_TYPE)->where('source_key', 'like', 'custom-community-%'))));
+    }
+
     // Preserve existing name-based job URLs for unique names, but identify
     // same-named communities by canonical slug rather than an arbitrary row.
     public static function jobValue(?Location $place): string
@@ -40,7 +47,7 @@ final class LocationScope
             return '';
         }
 
-        return Location::usable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
+        return ! $place->selectable || Location::usable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
             ? 'place:'.$place->slug : $place->name;
     }
 

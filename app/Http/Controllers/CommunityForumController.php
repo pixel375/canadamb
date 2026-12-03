@@ -36,7 +36,7 @@ class CommunityForumController extends Controller
         $rules = ['q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:recent,newest,replies,trending',
             'topics' => 'nullable|in:open,unanswered,following', 'activity' => 'nullable|in:7,30'];
         if ($site->isNetwork()) {
-            $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
         }
         $filters = $request->validate($rules);
         $matching = $this->community->threads($site->location_id)

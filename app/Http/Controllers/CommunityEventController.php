@@ -77,7 +77,7 @@ class CommunityEventController extends Controller
             'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::EVENTS))],
         ];
         if ($site->isNetwork()) {
-            $rules['location'] = ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)];
+            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
         }
         $filters = $request->validate($rules);
         $place = ! $site->isNetwork() ? $site->location : ($request->query->has('location')

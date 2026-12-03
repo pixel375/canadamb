@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\CommunitySuggestions;
+use App\Support\CustomCommunities;
 use App\Support\LocationScope;
 use Closure;
 use Illuminate\Http\Request;
@@ -19,9 +21,24 @@ class ApplyPreferredCommunity
             if ($request->query->has('location')) {
                 $request->attributes->set('ignored_public_location_filter', true);
                 $request->query->remove('location');
+                $request->query->remove('custom_community');
             }
 
             return $next($request);
+        }
+
+        if ($site?->isNetwork() && $request->isMethod('GET')
+            && $request->is('/', 'marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'events/calendar', 'news')
+            && $request->query('location') === 'other-rural') {
+            abort_unless(CommunitySuggestions::enabled(), 404);
+            $place = CustomCommunities::lookup($request->query('custom_community'));
+            abort_unless($place, 422, 'No matching community has been used yet. Choose another community.');
+            $query = $request->query->all();
+            unset($query['custom_community']);
+            $query['location'] = $request->is('jobs') ? LocationScope::jobValue($place) : $place->slug;
+
+            return redirect('/'.ltrim($request->path(), '/').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986))
+                ->header('Cache-Control', 'private, no-store');
         }
 
         if ($site?->isNetwork() && $request->isMethod('GET')

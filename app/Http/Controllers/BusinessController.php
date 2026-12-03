@@ -29,7 +29,7 @@ class BusinessController extends Controller
         abort_unless($this->directory->enabled($site), 404);
         $filters = $request->validate([
             'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
-            'location' => ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)],
+            'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
             'contact' => 'nullable|in:website,phone,email',
             'sort' => 'nullable|in:name,name-desc,newest',
         ]);
@@ -90,7 +90,7 @@ class BusinessController extends Controller
         abort_unless($this->directory->enabled($site), 404);
 
         $filters = $request->validate([
-            'location' => ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)],
+            'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
             'q' => 'nullable|string|max:100',
             'type' => 'nullable|in:announcement,promotion,update',
         ]);

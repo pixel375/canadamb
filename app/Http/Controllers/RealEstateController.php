@@ -19,7 +19,7 @@ class RealEstateController extends Controller
         $site = $request->attributes->get('site');
         $locations = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
         $selectedLocation = $site->isNetwork() && isset($filters['location'])
-            ? $locations->firstWhere('slug', $filters['location'])
+            ? LocationScope::forBrowsing($site, $filters['location'])
             : null;
         if ($site->isNetwork() === false) {
             unset($filters['location']);

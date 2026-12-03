@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\ListingCategory;
-use App\Models\Location;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -32,7 +31,7 @@ final class MarketplaceSearch
             'sort' => ['nullable', 'string', Rule::in(array_keys(self::SORT_OPTIONS))],
         ];
         if ($site->isNetwork()) {
-            $rules['location'] = ['bail', 'nullable', 'string', 'max:100', Rule::exists(Location::class, 'slug')->where('province', 'MB')->where('selectable', true)];
+            $rules['location'] = ['bail', 'nullable', 'string', 'max:100', LocationScope::filterRule()];
         }
         $filters = MarketplaceDetailFilters::normalize(array_filter($request->validate($rules + MarketplaceDetailFilters::rules()), fn ($value) => $value !== null && $value !== ''));
         if (($filters['sort'] ?? null) === 'newest') {
@@ -89,7 +88,7 @@ final class MarketplaceSearch
             ->when(($filters['negotiable'] ?? null) === 'yes', fn ($query) => $query->where('negotiable', true))
             ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
             ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)))
-            ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->selectable()->where('slug', $filters['location'])));
+            ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->usable()->where('slug', $filters['location'])));
         MarketplaceDetailFilters::apply($query, $filters);
         if (isset($filters['sort'])) {
             $query->orderBy('price_cents', $filters['sort'] === 'price_asc' ? 'asc' : 'desc');

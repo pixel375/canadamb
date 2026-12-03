@@ -69,10 +69,10 @@ class JobBoard
                 } else {
                     // Legacy name/text URLs remain compatible; an ambiguous exact
                     // name matches all selectable records with that name.
-                    $exact = Location::selectable()->where('name', $filters['location'])->exists();
+                    $exact = Location::usable()->where('name', $filters['location'])->exists();
                     $query->whereHas('branch.location', fn ($location) => $exact
-                        ? $location->selectable()->where('name', $filters['location'])
-                        : KeywordSearch::apply($location->selectable(), $filters['location'], ['name']));
+                        ? $location->usable()->where('name', $filters['location'])
+                        : KeywordSearch::apply($location->usable(), $filters['location'], ['name']));
                 }
             });
     }

@@ -22,7 +22,7 @@ class NewsController extends Controller
             'category' => ['nullable', Rule::in(array_keys(News::CATEGORIES))],
             'source' => 'nullable|integer|min:1',
             'period' => 'nullable|in:7,30,90',
-            'location' => ['nullable', 'string', 'max:100', Rule::exists('locations', 'slug')->where('province', 'MB')->where('selectable', true)],
+            'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
         ]);
         $place = LocationScope::forBrowsing($site, $filter['location'] ?? null);
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
