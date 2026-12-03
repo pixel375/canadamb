@@ -27,6 +27,7 @@ class MessageDocumentsTest extends TestCase
         $this->beforeApplicationDestroyed(function () {
             DB::table('account_restrictions')->delete();
             DB::table('message_documents')->delete();
+            DB::table('message_attachments')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
