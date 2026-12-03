@@ -2154,3 +2154,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .notification-feed-copy > span,.notification-feed-copy small { color:var(--muted); font-size:.79rem; }
 .notification-unread-dot { flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--link); margin-top:8px; }
 .notification-empty { padding:16px; color:var(--muted); }
+
+/* Keep conditional community fields hidden even inside grid-based editors. */
+[data-other-rural-field][hidden], [data-community-request-controls][hidden] { display: none !important; }

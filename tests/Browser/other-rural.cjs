@@ -27,12 +27,14 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await select(page).selectOption('other-rural');
         await field(page).waitFor({ state: 'visible' });
         check(await input(page).evaluate(el => el.required && !el.disabled), 'Custom field not required and enabled');
+        check(await input(page).inputValue() === '', 'Custom input retained previous selection');
     };
     const checkKnown = async page => {
         await chooseCustom(page);
         await input(page).fill('  bRaNdOn  ');
         await input(page).press('Tab');
-        await field(page).waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => document.querySelector('[data-other-rural-form] select[name=location_id]').value !== 'other-rural', null, { timeout: 5000 });
+        await field(page).waitFor({ state: 'hidden', timeout: 5000 });
         check(await select(page).locator('option:checked').textContent() === 'Brandon', 'Known community was not selected');
         check(await input(page).evaluate(el => el.disabled && !el.required), 'Hidden custom input still participates in submission');
     };
@@ -48,6 +50,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await member.setViewportSize({ width, height: 900 });
             await checkKnown(member);
             check(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Location form overflows at ' + width);
+            console.log('PASS: repeated Marketplace canonical match at width ' + width);
         }
         await member.setViewportSize({ width: 390, height: 844 });
         await chooseCustom(member);
@@ -98,6 +101,13 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await visit(member, '/account/businesses/new');
         await checkKnown(member);
         console.log('PASS: all central creation selectors share conditional matching');
+    } catch (error) {
+        for (const [label, page] of [['member', member], ['admin', admin], ['guest', guest]]) {
+            try {
+                await page.screenshot({ path: 'test-results/other-rural-failure-' + label + '.png', fullPage: true, timeout: 5000 });
+            } catch { /* retain original failure */ }
+        }
+        throw error;
     } finally {
         await browser.close();
     }

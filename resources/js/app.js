@@ -1398,17 +1398,21 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
         field.hidden = !custom;
         input.disabled = !custom;
         input.required = custom;
+        // Do not retain an old typed name when returning to the custom choice.
+        if (!custom) input.value = '';
     };
     select.addEventListener('change', update);
-    input.addEventListener('change', () => {
+    const resolveKnown = () => {
         if (select.value !== 'other-rural') return;
         const name = normalize(input.value);
         const matches = [...select.options].filter(option => option.value && option.value !== 'other-rural' && normalize(option.textContent) === name);
         if (matches.length === 1) {
             select.value = matches[0].value;
-            update();
+            select.dispatchEvent(new Event('change', {bubbles: true}));
         }
-    });
+    };
+    input.addEventListener('change', resolveKnown);
+    input.addEventListener('blur', resolveKnown);
     update();
 }
 
