@@ -121,11 +121,20 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await member.locator('a.message-thread').filter({ hasText: 'Browser QA oak bookshelf' }).first().click();
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=photo]') }).waitFor({ state: 'visible' });
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=document]') }).waitFor({ state: 'visible' });
-            check(await member.locator('textarea[name=body]').evaluate(el => !el.required), 'Attachment-only message unexpectedly requires text');
+            const body = member.locator('.chat-composer textarea[name=body]');
+            check(await body.evaluate(el => el.required && el.validity.valueMissing), 'Empty message without an attachment must be rejected');
             await member.locator('input[name=document]').setInputFiles({ name: 'qa.txt', mimeType: 'text/plain', buffer: Buffer.from('Disposable text attachment fixture') });
             await member.locator('[data-chat-selected-file]').waitFor({ state: 'visible' });
+            check(await body.evaluate(el => !el.required && el.validity.valid), 'Selected text attachment should allow empty message');
+            await member.locator('input[name=photo]').setInputFiles({
+                name: 'qa.png', mimeType: 'image/png',
+                buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV9sAAAAASUVORK5CYII=', 'base64'),
+            });
+            check(await body.evaluate(el => !el.required && el.validity.valid), 'Selected photo attachment should allow empty message');
+            check(await member.locator('input[name=document]').evaluate(el => el.files.length === 0), 'Selecting a photo did not clear the previous text attachment');
             await member.locator('[data-chat-clear-file]').click();
-            check(await member.locator('input[name=document]').evaluate(el => el.files.length === 0), 'Clearing attachment did not clear input');
+            check(await member.locator('input[name=photo]').evaluate(el => el.files.length === 0), 'Clearing attachment did not clear input');
+            check(await body.evaluate(el => el.required && el.validity.valueMissing), 'Removing attachment must restore required message validation');
             await member.screenshot({ path: 'test-results/enabled-chat-' + width + '.png' });
             console.log('PASS: per-comment reply and attachment controls at width ' + width);
         }

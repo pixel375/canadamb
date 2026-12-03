@@ -539,3 +539,8 @@ Exact b35d581c backend 47169551864 failed with missing seeded sites/locations in
 ## Live availability review pass 03
 
 Exact 1d5169fb all CI and five deployment jobs green (47171361918); independent audit 144486136902 confirms no approved flags off, no retired flags on, both active portals' six modules enabled, runtime C/E controls enabled, external guards/keys still as intended. See LIVE_FEATURE_REVIEW.md. Added compact inbox-to-messaging-preferences shortcut and dedicated enabled C/E browser assertions, no consent changes to existing users or new migration. Exact new CI/live pending.
+
+
+## Live availability review pass 04
+
+Dedicated e2c38f76 browser 47172149753 failed at attachment-only assertion before any file was chosen. Earlier mobile comment selection/cancel and attachment icon checks reached successfully. Corrected test to cover both attachment types and file replacement/removal state, preserving existing empty-message validation. No application or production configuration changes. Fresh CI pending; next complete C/E cross-host acceptance.
