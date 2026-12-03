@@ -12,6 +12,7 @@ use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
+use App\Support\PublicationCommunity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -185,9 +186,9 @@ class BusinessController extends Controller
         abort_unless($this->directory->enabled($site), 404);
         $data = $request->validate($this->profileRules() + [
             'name' => 'required|string|max:140', 'category' => ['required', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
-            'address' => 'required|string|max:255', 'location_id' => 'nullable|integer',
+            'address' => 'required|string|max:255', 'location_id' => PublicationCommunity::rules($request),
         ]);
-        $place = LocationScope::forPublication($site, isset($data['location_id']) ? (int) $data['location_id'] : null);
+        $place = LocationScope::forPublication($site, PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         try {
             DB::transaction(function () use ($request, $data, $place) {
                 $branch = [

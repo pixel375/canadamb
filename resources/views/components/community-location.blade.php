@@ -11,8 +11,8 @@
             @if($custom)<option value="other-rural" @selected($selected === 'other-rural')>Other / Rural</option>@endif
         </select></label>
         @if($custom)
-            <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label><small class="field-note">Unlisted? We will request review instead of saving this post. Photos will need to be selected again.</small></div>
-            <noscript><small class="field-note">Enter a name only when choosing Other / Rural.</small></noscript>
+            <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : '' }}" autocomplete="off"></label><div data-community-request-controls hidden><button type="button" class="button button-outline" data-community-request>Request community</button><p role="status" aria-live="polite" class="field-note" data-community-request-status></p></div></div>
+            <noscript><small class="field-note">An unlisted name requests review instead of saving your submission. Files need to be selected again.</small></noscript>
         @endif
     </div>
 @else

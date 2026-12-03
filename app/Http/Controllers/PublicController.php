@@ -31,6 +31,22 @@ class PublicController extends Controller
         return view('home', $this->homeData($site, $marketplace, $request->query('location')));
     }
 
+    public function requestCommunity(Request $request)
+    {
+        abort_unless($request->attributes->get('site')->isNetwork() && CommunitySuggestions::enabled(), 404);
+        $name = CommunitySuggestions::name($request->input('custom_community'));
+        $result = CommunitySuggestions::submit($request->user(), $name);
+        if ($result['location_id'] === null) {
+            return response()->json(['status' => 'pending'])->header('Cache-Control', 'private, no-store');
+        }
+        $location = Location::selectable()->findOrFail($result['location_id']);
+
+        return response()->json([
+            'status' => 'available', 'location_id' => $location->id, 'name' => $location->name,
+            'exact' => CommunitySuggestions::key($location->name) === CommunitySuggestions::key($name),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function rememberCommunity(Request $request)
     {
         $site = $request->attributes->get('site');

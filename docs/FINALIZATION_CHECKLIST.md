@@ -464,3 +464,8 @@ Exact df6cb5ae Chromium 47035136172 passed; backend 47035136157 stopped at Pint 
 ## Other/Rural publication regression isolation
 
 Exact 2d884bdb browser 47036434850 passed; backend 47036434849 (job 144013683435) passed Pint and executed SQLite: 355 tests, 10,118 assertions, one failure. All four known/unknown publication form checks and deduplication assertions executed successfully; the subsequent local portal check hit the shared per-member throttle (429 instead of 422). Separate the portal/flag isolation test into its own database lifecycle and fresh member; keep all application rate limits intact. Additional assertions ensure neither forbidden attempt creates a suggestion, membership or thread. MariaDB, release rehearsal and production deployment remain unverified for the new publication changes. Last verified deployed SHA be88c390; no schema or flag activation.
+
+
+## Independent community request and business onboarding
+
+Exact 675c71c7 backend 47037139070 succeeded (356 tests / 10,129 assertions each engine), browser 47037139034 succeeded; deployment 47037764497 was still in progress when inspected. Added a dedicated central verified-member CSRF-protected JSON request route and progressive enhancement for publication selectors, preserving live form state and uploads without transmitting them, explicit alternate-name choice, and safe fallback. Added initial business profile creation to canonical-only publication guard; no change to branch authorization or job association. Added endpoint/privacy and business regressions. Browser verification with staged flags, branch-change integration, durable draft decision, retention and activation remain open. No production schema or flags changed.

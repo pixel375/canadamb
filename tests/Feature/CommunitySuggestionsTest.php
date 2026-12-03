@@ -175,6 +175,49 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertDatabaseCount('community_threads', 0);
     }
 
+    public function test_inline_request_only_returns_canonical_choice_or_pending_without_content(): void
+    {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $url = 'https://canadamb.ca/communities/request';
+        $this->postJson($url, ['custom_community' => 'Inline rural fixture'])->assertNotFound();
+        config(['network.community_suggestions' => true]);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $this->postJson($url, ['custom_community' => '  bRaNdOn  '])->assertOk()
+            ->assertJsonPath('status', 'available')->assertJsonPath('location_id', $brandon->id)->assertJsonPath('exact', true);
+        $this->postJson($url, ['custom_community' => 'Inline rural fixture', 'title' => 'Do not persist this', 'user_id' => 99999])
+            ->assertOk()->assertExactJson(['status' => 'pending'])->assertHeader('Cache-Control', 'no-store, private');
+        $this->postJson($url, ['custom_community' => 'INLINE rural fixture'])->assertOk()->assertExactJson(['status' => 'pending']);
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->assertDatabaseCount('community_suggestion_members', 1);
+        $this->assertDatabaseCount('community_threads', 0);
+        $this->assertDatabaseCount('listings', 0);
+        $this->postJson('https://brandonmb.ca/communities/request', ['custom_community' => 'Local inline fixture'])->assertNotFound();
+        $unverified = User::factory()->create(['email_verified_at' => null]);
+        $this->actingAs($unverified)->postJson($url, ['custom_community' => 'Unverified inline fixture'])->assertForbidden();
+        $this->assertDatabaseCount('community_suggestions', 1);
+    }
+
+    public function test_new_business_uses_only_canonical_reviewed_communities(): void
+    {
+        config(['network.community_suggestions' => true]);
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $url = 'https://canadamb.ca/account/businesses';
+        $this->get($url.'/new')->assertOk()->assertSee('Other / Rural')->assertSee('Request community');
+        $this->get('https://brandonmb.ca/account/businesses/new')->assertOk()->assertDontSee('Other / Rural');
+        $data = ['name' => 'Rural business fixture', 'category' => 'services', 'address' => '123 Fixture Road', 'location_id' => 'other-rural'];
+        $this->postJson($url, $data + ['custom_community' => 'Unlisted business fixture'])
+            ->assertUnprocessable()->assertJsonValidationErrors('custom_community');
+        $this->assertDatabaseCount('businesses', 0);
+        $this->assertDatabaseCount('business_locations', 0);
+        $this->assertDatabaseCount('community_suggestions', 1);
+        $this->post($url, $data + ['custom_community' => '  bRaNdOn  '])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('businesses', ['name' => $data['name'], 'status' => 'pending']);
+        $this->assertDatabaseHas('business_locations', ['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => $data['address']]);
+        $this->assertDatabaseCount('community_suggestion_members', 1);
+    }
+
     public function test_request_limit_and_cascade_removal(): void
     {
         $member = User::factory()->create();

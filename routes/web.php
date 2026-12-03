@@ -124,6 +124,7 @@ Route::get('/marketplace/{listing}/photo/{photo}', [ListingEngagementController:
 Route::get('/marketplace/{listing}/thumbnail/{photo}', [ListingEngagementController::class, 'photo'])
     ->whereNumber(['listing', 'photo'])->defaults('thumbnail', true);
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('/communities/request', [PublicController::class, 'requestCommunity'])->middleware('throttle:8,1,community-request');
     Route::post('/account/notifications/preferences', [AccountNotificationsController::class, 'preferences'])->middleware('throttle:8,1,notification-preferences');
     Route::get('/account/notifications', [AccountNotificationsController::class, 'index']);
     Route::post('/account/notifications/announcement-consent', [AccountNotificationsController::class, 'announcementConsent'])->middleware('throttle:8,1,broadcast-consent');

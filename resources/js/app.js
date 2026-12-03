@@ -1411,3 +1411,74 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
     });
     update();
 }
+
+
+// A request is independent of content submission: never send the surrounding
+// form, private address, text, or selected uploads to the community endpoint.
+for (const container of document.querySelectorAll('[data-other-rural-form]')) {
+    const button = container.querySelector('[data-community-request]');
+    const controls = container.querySelector('[data-community-request-controls]');
+    const status = container.querySelector('[data-community-request-status]');
+    const select = container.querySelector('select[name=location_id]');
+    const input = container.querySelector('input[name=custom_community]');
+    const form = container.closest('form');
+    const token = form?.querySelector('input[name=_token]')?.value;
+    if (!button || !controls || !status || !select || !input || !form || !token) continue;
+    controls.hidden = false;
+    let checking = false;
+    let pendingName = '';
+    const reset = () => { pendingName = ''; status.textContent = ''; };
+    input.addEventListener('input', reset);
+    select.addEventListener('change', reset);
+    button.addEventListener('click', async () => {
+        if (checking || select.value !== 'other-rural' || !input.reportValidity()) return;
+        const submittedName = input.value;
+        checking = true;
+        button.disabled = true;
+        status.textContent = 'Checking community…';
+        try {
+            const response = await fetch('/communities/request', {
+                method: 'POST', credentials: 'same-origin',
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token},
+                body: JSON.stringify({custom_community: submittedName}),
+            });
+            const data = await response.json();
+            if (input.value !== submittedName || select.value !== 'other-rural') return;
+            if (!response.ok) {
+                status.textContent = data.errors?.custom_community?.[0] || 'Unable to request community. Try again later.';
+            } else if (data.status === 'pending') {
+                pendingName = submittedName;
+                status.textContent = 'Requested. Choose an existing community or return after approval.';
+            } else if (data.status === 'available' && Number.isSafeInteger(data.location_id) && typeof data.name === 'string') {
+                const value = String(data.location_id);
+                if (![...select.options].some(option => option.value === value)) {
+                    select.add(new Option(data.name, value), select.options[select.options.length - 1]);
+                }
+                if (data.exact === true) {
+                    select.value = value;
+                    select.dispatchEvent(new Event('change', {bubbles: true}));
+                } else {
+                    pendingName = submittedName;
+                    status.textContent = 'Select '+data.name+' from the list to continue.';
+                }
+            } else {
+                status.textContent = 'Unable to confirm community. Try again.';
+            }
+        } catch {
+            if (input.value === submittedName && select.value === 'other-rural') status.textContent = 'Unable to request community. Try again.';
+        } finally {
+            checking = false;
+            button.disabled = false;
+        }
+    });
+    form.addEventListener('submit', event => {
+        if (select.value !== 'other-rural') return;
+        if (checking || pendingName === input.value) {
+            event.preventDefault();
+            status.textContent = checking ? 'Community check in progress.' : 'Choose an existing community or return after approval.';
+        } else {
+            event.preventDefault();
+            button.click();
+        }
+    });
+}
