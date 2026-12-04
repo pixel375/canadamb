@@ -385,6 +385,28 @@ const fs = require('node:fs');
                         await fixture.locator('.native-field-error').waitFor({ state: 'detached' });
                         await fixture.locator('label .required-marker').waitFor({ state: 'detached' });
                         await fixture.evaluate(form => form.remove());
+                        // Required radio groups must follow their owning form,
+                        // including external fields and disabled fieldsets.
+                        await page.evaluate(() => {
+                            const wrapper = document.createElement('div');
+                            wrapper.id = 'radio-marker-fixture';
+                            wrapper.innerHTML = '<form id="radio-owner-a"><fieldset><label id="radio-required-label">Required<input id="radio-required" type="radio" name="choice" value="a" required></label></fieldset><label id="radio-peer-label">Peer<input type="radio" name="choice" value="b"></label></form><label id="radio-external-label">External<input form="radio-owner-a" type="radio" name="choice" value="c"></label><form id="radio-owner-b"><label id="radio-unrelated-label">Other form<input type="radio" name="choice" value="d"></label></form>';
+                            document.querySelector('main').append(wrapper);
+                        });
+                        const radioFixture = page.locator('#radio-marker-fixture');
+                        for (const label of ['#radio-required-label', '#radio-peer-label', '#radio-external-label']) {
+                            await radioFixture.locator(label + ' .required-marker').waitFor({ state: 'attached' });
+                        }
+                        check(await radioFixture.locator('#radio-unrelated-label .required-marker').count() === 0, 'Radio marker leaked between forms');
+                        await radioFixture.locator('fieldset').evaluate(fieldset => { fieldset.disabled = true; });
+                        await radioFixture.locator('.required-marker').first().waitFor({ state: 'detached' });
+                        check(await radioFixture.locator('.required-marker').count() === 0, 'Disabled required radio still marked its group');
+                        await radioFixture.locator('fieldset').evaluate(fieldset => { fieldset.disabled = false; });
+                        await radioFixture.locator('#radio-external-label .required-marker').waitFor({ state: 'attached' });
+                        await radioFixture.locator('#radio-required').evaluate(input => { input.required = false; });
+                        await radioFixture.locator('#radio-peer-label .required-marker').waitFor({ state: 'detached' });
+                        check(await radioFixture.locator('.required-marker').count() === 0, 'Optional radio group retained markers');
+                        await radioFixture.evaluate(wrapper => wrapper.remove());
                     }
                 }
                 // Discussion hub and its vertical, expandable events calendar

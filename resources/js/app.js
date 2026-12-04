@@ -1019,11 +1019,14 @@ if (localClocks.length) {
     const updateClocks = () => {
         clearTimeout(clockTimer);
         const now = new Date();
+        const timeText = timeFormat.format(now);
+        const dateText = dateFormat.format(now);
+        const timestamp = now.toISOString();
         for (const clock of localClocks) {
-            clock.textContent = timeFormat.format(now);
-            clock.dateTime = now.toISOString();
+            clock.textContent = timeText;
+            clock.dateTime = timestamp;
         }
-        for (const date of document.querySelectorAll('[data-manitoba-date]')) date.textContent = dateFormat.format(now);
+        for (const date of document.querySelectorAll('[data-manitoba-date]')) date.textContent = dateText;
         if (!document.hidden) clockTimer = setTimeout(updateClocks, 60000 - Date.now() % 60000 + 50);
     };
     document.addEventListener('visibilitychange', updateClocks);
@@ -1102,10 +1105,20 @@ if (weatherWidgets.length) {
 const fieldsOnPage = () => [...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea')].filter(control => control.form);
 const syncRequiredMarkers = () => {
     const labels = new Map();
-    for (const control of fieldsOnPage()) {
+    const fields = fieldsOnPage();
+    // Index required radio groups once per synchronization, including controls
+    // associated via the form attribute. Names are scoped to their form owner.
+    const requiredRadioGroups = new Map();
+    for (const control of fields) {
+        if (control.type !== 'radio' || !control.name || !control.required || control.matches(':disabled')) continue;
+        if (!requiredRadioGroups.has(control.form)) requiredRadioGroups.set(control.form, new Set());
+        requiredRadioGroups.get(control.form).add(control.name);
+    }
+    for (const control of fields) {
+        const radioRequired = control.type === 'radio' && control.name && requiredRadioGroups.get(control.form)?.has(control.name);
+        const required = (control.required || radioRequired) && !control.matches(':disabled') && !control.readOnly;
         for (const label of control.labels || []) {
-            const radioRequired = control.type === 'radio' && control.name && [...control.form.elements].some(field => field.type === 'radio' && field.name === control.name && field.required && !field.matches(':disabled'));
-            labels.set(label, labels.get(label) || ((control.required || radioRequired) && !control.matches(':disabled') && !control.readOnly));
+            labels.set(label, labels.get(label) || required);
         }
     }
     // A label can survive removal or reassociation of its last control.
@@ -1232,8 +1245,9 @@ document.addEventListener('invalid', event => {
         showNativeError(control);
     }
 }, true);
-const validationFields = fieldsOnPage();
-for (const error of document.querySelectorAll('[data-validation-field]')) {
+const validationErrors = document.querySelectorAll('[data-validation-field]');
+const validationFields = validationErrors.length ? fieldsOnPage() : [];
+for (const error of validationErrors) {
     const name = error.dataset.validationField;
     const [root, ...parts] = name.split('.');
     const bracketName = root + parts.map(part => '[' + part + ']').join('');
