@@ -361,12 +361,34 @@ const password = 'New-browser-qa-42';
         try {
             // Inject one controlled polling response, without writing synthetic messages to the database.
             // The server's real archive-version/participant checks are covered by ExtendedMessagingTest.
+            await pollPage.clock.install({ time: new Date() });
             await visit(pollPage, conversation + '?browse=elkhorn');
             await pollPage.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor({ state: 'visible' });
             await pollPage.locator('textarea[name="body"]').fill('Draft retained during refresh');
             const panel = pollPage.locator('[data-chat-sync]');
             const nextMessageId = Number(await panel.getAttribute('data-chat-cursor')) + 1;
             const syncPath = conversation + '/sync';
+            // Hold the first request indefinitely at the network boundary.
+            // Advance the browser clock, not wall time; verify the actual
+            // AbortController releases the pending state for another refresh.
+            let releaseStall;
+            const stalled = route => new Promise(resolve => {
+                releaseStall = resolve;
+            }).then(() => route.abort().catch(() => {}));
+            const isSync = url => url.pathname === syncPath;
+            await pollPage.route(isSync, stalled);
+            try {
+                await Promise.all([
+                    pollPage.waitForRequest(request => isSync(new URL(request.url()))),
+                    pollPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+                ]);
+                await pollPage.clock.fastForward(16000);
+                await panel.getByText('Could not refresh messages. Retrying automatically.', { exact: true }).waitFor();
+                check(await pollPage.locator('textarea[name="body"]').inputValue() === 'Draft retained during refresh', 'Timed-out refresh discarded draft');
+            } finally {
+                releaseStall?.();
+                await pollPage.unroute(isSync, stalled);
+            }
             let injected = false;
             const fakePoll = async route => {
                 if (injected) return route.abort();

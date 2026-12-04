@@ -124,8 +124,8 @@ jobs:
                 [[ -n "$asset" ]] || continue
                 # Capture only cache/encoding headers and numeric timings.
                 # Diagnostics are non-blocking; existing deployment checks remain mandatory.
-                if result=$(curl --silent --show-error --max-time 10 --proto '=https' -D - -o /dev/null -w 'PERF_ASSET status=%{http_code} ttfb_s=%{time_starttransfer} total_s=%{time_total} bytes=%{size_download}\n' "https://$host/build/$asset"); then
-                  printf 'PERF_ASSET %s %s\n' "$host" "$asset"
+                if result=$(curl --compressed --silent --show-error --max-time 10 --proto '=https' -D - -o /dev/null -w 'PERF_ASSET status=%{http_code} ttfb_s=%{time_starttransfer} total_s=%{time_total} bytes=%{size_download}\n' "https://$host/build/$asset"); then
+                  printf 'PERF_ASSET %s %s negotiated_encoding=client_supported\n' "$host" "$asset"
                   printf '%s\n' "$result" | awk 'tolower($0) ~ /^(cache-control|content-encoding|content-type|etag|last-modified|vary):/ || /^PERF_ASSET / {sub(/\r$/,""); print}'
                 else
                   echo "PERF_ASSET unavailable: $host $asset"

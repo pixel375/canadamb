@@ -834,9 +834,11 @@ if (chatPanel) {
         if (pending || stopped || document.hidden) return;
         pending = true;
         const seen = latestVisible();
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 15000);
         try {
             const response = await fetch(chatPanel.dataset.chatSync, {
-                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json',
                     'X-CSRF-TOKEN': chatPanel.dataset.chatToken },
                 body: JSON.stringify({ after: cursor, seen }),
@@ -879,6 +881,7 @@ if (chatPanel) {
             status.textContent = 'Could not refresh messages. Retrying automatically.';
             delay = Math.min(delay * 2, 120000);
         } finally {
+            clearTimeout(deadline);
             pending = false;
             schedule();
         }
@@ -928,9 +931,11 @@ if (activityEndpoint && !chatPanel) {
     async function refresh() {
         if (running || stopped || document.hidden || !activityEnabled) return;
         running = true;
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 15000);
         try {
             const response = await fetch(activityEndpoint, {
-                credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+                credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal,
             });
             if (response.redirected || [401, 403, 404, 419].includes(response.status)) {
                 stopped = true;
@@ -942,6 +947,7 @@ if (activityEndpoint && !chatPanel) {
         } catch {
             delay = Math.min(delay * 2, 180000);
         } finally {
+            clearTimeout(deadline);
             running = false;
             schedule();
         }
