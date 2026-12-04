@@ -144,6 +144,45 @@ Alpine.data('accentEditor', (type, colors, size, direction, radius, shadow) => (
 }));
 
 
+// Keep image loading feedback local to the current viewer request. A replaced
+// or closed image cannot complete an earlier request and overwrite its state.
+function photoViewer(preview) {
+    const status = document.createElement('p');
+    status.className = 'photo-viewer-status';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    preview.before(status);
+    preview.decoding = 'async';
+    let generation = 0;
+    const clear = () => {
+        generation++;
+        preview.onload = preview.onerror = null;
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        status.hidden = true;
+    };
+    const show = (url, alt) => {
+        clear();
+        const current = generation;
+        preview.alt = alt;
+        status.textContent = 'Loading photo…';
+        status.hidden = false;
+        const finish = success => {
+            if (generation !== current) return;
+            preview.hidden = !success;
+            status.hidden = success;
+            if (!success) status.textContent = 'Could not load photo. Reopen to retry.';
+        };
+        if (typeof preview.decode !== 'function') {
+            preview.onload = () => finish(true);
+            preview.onerror = () => finish(false);
+        }
+        preview.src = url;
+        if (typeof preview.decode === 'function') preview.decode().then(() => finish(true), () => finish(false));
+    };
+    return { show, clear };
+}
+
 /**
  * Photo viewer progressively enhances full-image links. Without JavaScript or
  * native <dialog> support, every photo opens as a normal accessible image URL.
@@ -154,6 +193,7 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
     if (!dialog || typeof dialog.showModal !== 'function' || links.length === 0) continue;
 
     const preview = dialog.querySelector('[data-gallery-preview]');
+    const viewer = photoViewer(preview);
     const counter = dialog.querySelector('[data-gallery-counter]');
     const previous = dialog.querySelector('[data-gallery-prev]');
     const next = dialog.querySelector('[data-gallery-next]');
@@ -164,8 +204,7 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
 
     const display = index => {
         active = (index + links.length) % links.length;
-        preview.src = links[active].href;
-        preview.alt = links[active].querySelector('img')?.alt ?? 'Listing photo';
+        viewer.show(links[active].href, links[active].querySelector('img')?.alt ?? 'Listing photo');
         counter.textContent = (active + 1) + ' of ' + links.length;
         previous.hidden = next.hidden = links.length < 2;
     };
@@ -184,6 +223,7 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
     next.addEventListener('click', () => display(active + 1));
     close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
+        viewer.clear();
         document.documentElement.classList.remove('listing-lightbox-open');
         opener?.focus();
     });
@@ -1014,7 +1054,9 @@ if (weatherWidgets.length) {
             observedAt = 0;
             hideWeather();
         }
-        if (!visible() || pending) return;
+        // Weather is optional; leave initial navigation and its images/assets
+        // uncontended. A visible drawer still fetches immediately after load.
+        if (document.readyState !== 'complete' || !visible() || pending) return;
         if (lastAttempt && now - lastAttempt < 45 * 60 * 1000) { schedule(); return; }
         pending = true;
         lastAttempt = now;
@@ -1043,6 +1085,7 @@ if (weatherWidgets.length) {
     desktop.addEventListener('change', loadWeather);
     document.addEventListener('visibilitychange', loadWeather);
     window.addEventListener('pageshow', loadWeather);
+    window.addEventListener('load', loadWeather, { once: true });
     if (drawer) new MutationObserver(loadWeather).observe(drawer, { attributes: true, attributeFilter: ['open'] });
     loadWeather();
 }
@@ -1404,12 +1447,13 @@ document.addEventListener('submit', event => {
 const chatPhotoDialog = document.querySelector('[data-chat-photo-dialog]');
 if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
     let photoOpener = null;
+    const viewer = photoViewer(chatPhotoDialog.querySelector('[data-chat-photo-preview]'));
     document.addEventListener('click', event => {
         const link = event.target.closest('.chat-photo');
         if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         photoOpener = link;
-        chatPhotoDialog.querySelector('[data-chat-photo-preview]').src = link.href;
+        viewer.show(link.href, 'Photo attachment');
         const downloadUrl = new URL(link.href);
         downloadUrl.searchParams.delete('inline');
         chatPhotoDialog.querySelector('[data-chat-photo-download]').href = downloadUrl.href;
@@ -1418,7 +1462,7 @@ if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
     });
     chatPhotoDialog.querySelector('[data-chat-photo-close]').addEventListener('click', () => chatPhotoDialog.close());
     chatPhotoDialog.addEventListener('click', event => { if (event.target === chatPhotoDialog) chatPhotoDialog.close(); });
-    chatPhotoDialog.addEventListener('close', () => { chatPhotoDialog.querySelector('[data-chat-photo-preview]').removeAttribute('src'); photoOpener?.focus(); });
+    chatPhotoDialog.addEventListener('close', () => { viewer.clear(); photoOpener?.focus(); });
 }
 
 
