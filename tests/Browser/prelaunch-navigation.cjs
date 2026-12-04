@@ -174,8 +174,19 @@ const fs = require('node:fs');
                 } else {
                     const desktopClock = page.locator('.local-context-bar [data-manitoba-clock]');
                     check(await desktopClock.isVisible(), 'Desktop local clock missing at ' + width);
-                    const expectedTime = await page.evaluate(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date()));
-                    check((await desktopClock.innerText()).trim().toLowerCase() === expectedTime.toLowerCase(), 'Desktop local clock has the wrong timezone');
+                    // Compare the label and its own timestamp in one browser evaluation.
+                    // Separate wall-clock reads can straddle the minute update boundary.
+                    await page.waitForFunction(() => {
+                        const clock = document.querySelector('.local-context-bar [data-manitoba-clock]');
+                        if (!clock) return false;
+                        const timestamp = Date.parse(clock.dateTime);
+                        const age = Date.now() - timestamp;
+                        if (!Number.isFinite(timestamp) || age < -1000 || age > 65000) return false;
+                        const expected = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(timestamp));
+                        return clock.innerText.trim().toLowerCase() === expected.toLowerCase();
+                    }, null, { timeout: 5000 }).catch(error => {
+                        throw new Error('Desktop local clock is stale or has the wrong Manitoba time: ' + error.message);
+                    });
                     const groups = page.locator('.desktop-nav-group');
                     check(await groups.count() === 2, 'Expected Businesses and Discussions desktop menus');
                     check(await page.locator('.navigation a.desktop-real-estate').isVisible(),

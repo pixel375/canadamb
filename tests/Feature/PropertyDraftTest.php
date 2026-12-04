@@ -40,7 +40,7 @@ class PropertyDraftTest extends TestCase
         $this->actingAs(User::factory()->create())->postJson($base, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
         $this->actingAs($owner)->postJson('https://canadamb.ca/account/properties', $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
         $this->assertDatabaseCount('property_listings', 1);
-        $site = Site::where('domain', 'brandonmb.ca')->sole();
+        $site = Site::where('code', 'brandon')->sole();
         $fresh = PropertySubmission::issue($owner->id, $site->id);
         $this->post($base, array_replace($data, ['submission' => $fresh]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('property_listings', 2);
