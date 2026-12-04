@@ -749,7 +749,9 @@ if (chatPanel) {
     let cursor = Number(chatPanel.dataset.chatCursor);
     let pending = false;
     let stopped = false;
+    let suspended = false;
     let delay = 15000;
+    let nextRefresh = Date.now() + delay;
     let timer;
     const defaultStatus = '';
     const latestVisible = () => {
@@ -828,10 +830,12 @@ if (chatPanel) {
     };
     const schedule = () => {
         clearTimeout(timer);
-        if (!stopped && !document.hidden) timer = setTimeout(refresh, delay);
+        if (!pending && !stopped && !suspended && !document.hidden) {
+            timer = setTimeout(refresh, Math.max(0, Math.min(delay, nextRefresh - Date.now())));
+        }
     };
     async function refresh() {
-        if (pending || stopped || document.hidden) return;
+        if (pending || stopped || suspended || document.hidden) return;
         pending = true;
         const seen = latestVisible();
         const controller = new AbortController();
@@ -883,12 +887,20 @@ if (chatPanel) {
         } finally {
             clearTimeout(deadline);
             pending = false;
+            nextRefresh = Date.now() + delay;
             schedule();
         }
     }
-    document.addEventListener('visibilitychange', () => {
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('pagehide', () => {
+        suspended = true;
         clearTimeout(timer);
-        if (!document.hidden) refresh();
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            suspended = false;
+            schedule();
+        }
     });
     schedule();
 }

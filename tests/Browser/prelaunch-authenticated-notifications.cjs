@@ -845,6 +845,76 @@ const fs = require('node:fs');
         check(Math.abs(newTop - anchorTop) < 50, 'Loading history displaced the visible anchor');
         check(await page.locator('textarea[name="body"]').inputValue() === 'Thanks for confirming.', 'History loading discarded draft');
         console.log('PASS: incremental chat history, scroll anchor and unsent draft');
+
+        // Use a separate authenticated context and intercepted sync responses so
+        // the fake clock cannot mark real fixture messages read or affect drafts.
+        const chatPollingContext = await browser.newContext({
+            storageState: await page.context().storageState(),
+            viewport: { width: 1440, height: 900 },
+            serviceWorkers: 'block',
+        });
+        try {
+            const chatPollingPage = await chatPollingContext.newPage();
+            await chatPollingPage.clock.install();
+            await chatPollingPage.addInitScript(() => {
+                window.qaChatHidden = false;
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.qaChatHidden });
+            });
+            await chatPollingPage.goto(chatUrl);
+            const syncPath = await chatPollingPage.locator('[data-chat-sync]').getAttribute('data-chat-sync');
+            const syncUrl = new URL(syncPath, chatUrl).href;
+            let chatRequests = 0;
+            await chatPollingPage.route(url => url.href === syncUrl, async route => {
+                chatRequests++;
+                await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+            });
+            const draft = chatPollingPage.locator('textarea[name="body"]');
+            await draft.fill('Draft survives refresh failures');
+            const toggleChatVisibility = () => chatPollingPage.evaluate(() => {
+                for (let i = 0; i < 4; i++) {
+                    window.qaChatHidden = true;
+                    document.dispatchEvent(new Event('visibilitychange'));
+                    window.qaChatHidden = false;
+                    document.dispatchEvent(new Event('visibilitychange'));
+                }
+            });
+            await toggleChatVisibility();
+            await chatPollingPage.clock.runFor(100);
+            check(chatRequests === 0, 'Rapid tab switching triggered premature chat sync');
+            const firstChatSync = chatPollingPage.waitForResponse(response => response.url() === syncUrl);
+            await chatPollingPage.clock.fastForward(15000);
+            await firstChatSync;
+            await chatPollingPage.locator('[data-chat-status]').filter({ hasText: 'Could not refresh messages' }).waitFor();
+            await chatPollingPage.clock.runFor(100);
+            check(chatRequests === 1, 'Scheduled chat sync did not run exactly once');
+            await toggleChatVisibility();
+            await chatPollingPage.clock.runFor(100);
+            check(chatRequests === 1, 'Tab switching bypassed chat failure backoff');
+            await chatPollingPage.evaluate(() => {
+                window.qaChatHidden = true;
+                document.dispatchEvent(new Event('visibilitychange'));
+                window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+            });
+            await chatPollingPage.clock.fastForward(35000);
+            check(chatRequests === 1, 'Hidden chat sent a sync request');
+            await chatPollingPage.evaluate(() => {
+                window.qaChatHidden = false;
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await chatPollingPage.clock.runFor(100);
+            check(chatRequests === 1, 'Suspended chat synced before pageshow');
+            const resumedChatSync = chatPollingPage.waitForResponse(response => response.url() === syncUrl);
+            await chatPollingPage.evaluate(() => {
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            });
+            await chatPollingPage.clock.runFor(100);
+            await resumedChatSync;
+            check(chatRequests === 2, 'Overdue chat sync did not resume exactly once');
+            check(await draft.inputValue() === 'Draft survives refresh failures', 'Chat polling discarded the draft');
+        } finally {
+            await chatPollingContext.close();
+        }
+        console.log('PASS: chat polling respects deadlines, failure backoff and page restoration');
         await page.locator('.chat-actions summary').click();
         await page.keyboard.press('Escape');
         check(!(await page.locator('.chat-actions').evaluate(el => el.open)), 'Escape did not dismiss chat options');
