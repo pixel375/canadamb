@@ -134,7 +134,10 @@ jobs:
             fi
           done
           for host in canadamb.ca brandonmb.ca; do
-            status=$(curl -sS --max-time 15 --retry 2 --retry-delay 3 --retry-max-time 50 -o /dev/null -w '%{http_code}' "https://$host/")
+            result=$(curl -sS --max-time 15 --retry 2 --retry-delay 3 --retry-max-time 50 -o /dev/null -w '%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total} %{size_download}' "https://$host/")
+            read -r status dns connect tls ttfb total bytes <<< "$result"
             [[ "$status" == 403 ]] || exit 1
             echo "$host: external HTTP 403 gate intact"
+            printf 'PERF_GATE %s status=%s dns_s=%s connect_s=%s tls_s=%s ttfb_s=%s total_s=%s bytes=%s\n' "$host" "$status" "$dns" "$connect" "$tls" "$ttfb" "$total" "$bytes"
           done
+          echo 'PERF_GATE measures only the password gate, not unlocked page latency.'

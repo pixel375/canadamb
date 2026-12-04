@@ -76,7 +76,14 @@ class BusinessMediaTest extends TestCase
         $this->get($overview.'?queue=attention')->assertOk()
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
         $this->get($public)->assertOk()->assertSee('/media/'.$row->id);
-        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertSame($row->id, BusinessMedia::approvedPhoto($business->id, $row->id)->id);
+        $this->assertNull(BusinessMedia::approvedPhoto($business->id, $row->id + 1000));
+        $this->assertNull(BusinessMedia::approvedPhoto($business->id + 1000, $row->id));
+        config(['network.business_profile_media' => false]);
+        $this->assertNull(BusinessMedia::approvedPhoto($business->id, $row->id));
+        $this->get($url)->assertNotFound();
+        config(['network.business_profile_media' => true]);
         Storage::disk('local')->put($row->thumbnail_path, 'changed bytes');
         $this->get($url)->assertNotFound();
         $this->get($url.'?size=full')->assertOk();

@@ -137,12 +137,11 @@ class BusinessMediaController extends Controller
 
     public function publicMedia(Request $request, string $slug, int $media)
     {
-        abort_unless(BusinessMedia::enabled(), 404);
         $site = $request->attributes->get('site');
         $directory = app(BusinessDirectory::class);
         abort_unless($directory->enabled($site), 404);
         $business = $directory->visible($site)->where('slug', $slug)->firstOrFail();
-        $row = BusinessMedia::approved($business->id)->firstWhere('id', $media);
+        $row = BusinessMedia::approvedPhoto($business->id, $media);
         abort_unless($row, 404);
 
         return $this->image($row, $request->query('size') === 'full');

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -22,8 +23,18 @@ final class BusinessMedia
 
     public static function approved(int $business): Collection
     {
-        return self::enabled() ? DB::table('business_profile_media')->where('business_id', $business)->where('status', 'approved')
-            ->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id')->orderBy('id')->get() : collect();
+        return self::enabled() ? self::approvedQuery($business)->orderBy('id')->get() : collect();
+    }
+
+    public static function approvedPhoto(int $business, int $media): ?object
+    {
+        return self::enabled() ? self::approvedQuery($business)->where('id', $media)->first() : null;
+    }
+
+    private static function approvedQuery(int $business): Builder
+    {
+        return DB::table('business_profile_media')->where('business_id', $business)->where('status', 'approved')
+            ->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id');
     }
 
     public static function version(object $row): string
