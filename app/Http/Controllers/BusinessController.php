@@ -255,21 +255,32 @@ class BusinessController extends Controller
         $branch = $item->openLocations()->findOrFail($data['business_location_id']);
         LocationScope::forPublication($request->attributes->get('site'), $branch->location_id);
 
-        DB::transaction(function () use ($request, $item, $data) {
+        $created = DB::transaction(function () use ($request, $item, $data) {
             $locked = Business::lockForUpdate()->findOrFail($item->id);
             $this->managed($request, $locked->id);
             abort_unless($locked->status === 'active', 409);
             $branch = $locked->openLocations()->findOrFail($data['business_location_id']);
             LocationScope::forPublication($request->attributes->get('site'), $branch->location_id);
+            $author = $request->user()->id;
+            // Match only identical recent submissions by this member and branch.
+            // Compare text exactly, independent of database collation.
+            $recent = BusinessUpdate::where('business_location_id', $branch->id)->where('author_id', $author)
+                ->where('created_at', '>=', now()->subMinute())->whereIn('status', ['pending', 'approved'])
+                ->where('type', $data['type'])->where('title', $data['title'])->get(['title', 'body', 'type']);
+            if ($recent->contains(fn (BusinessUpdate $row) => $row->title === $data['title'] && $row->body === $data['body'] && $row->type === $data['type'])) {
+                return false;
+            }
             if (DB::table('business_updates')->whereIn('business_location_id', $locked->locations()->select('id'))
                 ->where('created_at', '>=', now()->subDay())->count() >= 5) {
                 throw ValidationException::withMessages(['title' => 'This profile has reached its daily update limit.']);
             }
-            $update = BusinessUpdate::create($data + ['author_id' => $request->user()->id, 'status' => 'pending']);
-            Audit::record('business.update-submitted', $request->user()->id, context: ['business' => $locked->id, 'update' => $update->id]);
-        });
+            $update = BusinessUpdate::create($data + ['author_id' => $author, 'status' => 'pending']);
+            Audit::record('business.update-submitted', $author, context: ['business' => $locked->id, 'update' => $update->id]);
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', 'Business update submitted for review.');
+            return true;
+        }, attempts: 3);
+
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', $created ? 'Business update submitted for review.' : 'This update was already submitted.');
     }
 
     public function manageUpdates(Request $request, int $business)

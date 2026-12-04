@@ -18,6 +18,31 @@ class BusinessDirectoryTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_business_update_retries_do_not_duplicate_posts_or_consume_daily_limit(): void
+    {
+        $owner = User::factory()->create();
+        $business = Business::create(['slug' => 'retry-workshop', 'name' => 'Retry Workshop', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Retry Road']);
+        $url = 'https://brandonmb.ca/account/businesses/'.$business->id.'/updates';
+        $data = ['business_location_id' => $branch->id, 'type' => 'announcement', 'title' => 'Workshop hours', 'body' => 'Open from nine to five.'];
+        $this->actingAs($owner)->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'This update was already submitted.');
+        $this->assertDatabaseCount('business_updates', 1);
+        $this->post($url, array_replace($data, ['body' => 'Open from Nine to five.']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('business_updates', 2);
+        $this->travel(2)->minutes();
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, array_replace($data, ['type' => 'promotion']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, array_replace($data, ['title' => 'Weekend hours']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('business_updates', 5);
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'This update was already submitted.');
+        $this->post($url, array_replace($data, ['title' => 'Another announcement']))->assertSessionHasErrors('title');
+        $this->assertDatabaseCount('business_updates', 5);
+        $this->actingAs(User::factory()->create())->post($url, $data)->assertNotFound();
+        $this->assertDatabaseCount('business_updates', 5);
+    }
+
     public function test_public_directory_update_and_job_pagination_preserves_explicit_provincial_scope(): void
     {
         $owner = User::factory()->create();
