@@ -7,7 +7,7 @@
     @else
         <a class="listing-image" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id) }}" aria-label="View {{ $item->title }}">
             @if($image = $item->media->first())
-                <img src="/marketplace/{{ $item->id }}/thumbnail/{{ $image->id }}" alt="" loading="lazy">
+                <img src="/marketplace/{{ $item->id }}/thumbnail/{{ $image->id }}" alt="" loading="lazy" decoding="async">
             @else
                 <x-icon name="tag" size="30"/>
             @endif

@@ -1,5 +1,26 @@
 import Alpine from 'alpinejs';
 
+// Immediate feedback for ordinary same-origin navigation; never intercept links,
+// prefetch private pages, or delay the browser's default navigation.
+let navigationFeedbackTimer;
+const clearNavigationFeedback = () => {
+    clearTimeout(navigationFeedbackTimer);
+    document.documentElement.removeAttribute('data-navigation-pending');
+};
+window.addEventListener('pageshow', clearNavigationFeedback);
+window.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+    const destination = new URL(link.href, location.href);
+    if (destination.origin !== location.origin || !['http:', 'https:'].includes(destination.protocol)) return;
+    if (destination.pathname === location.pathname && destination.search === location.search) return;
+    document.documentElement.setAttribute('data-navigation-pending', '');
+    clearTimeout(navigationFeedbackTimer);
+    // If a browser cancels the navigation, never leave the old page busy indefinitely.
+    navigationFeedbackTimer = setTimeout(clearNavigationFeedback, 10000);
+});
+
 // Search and filter disclosures start closed on every viewport.
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {

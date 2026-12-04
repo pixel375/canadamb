@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Location;
 use App\Models\Site;
+use Closure;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -25,12 +26,31 @@ final class LocationScope
             return null;
         }
 
-        if ($byName && str_starts_with($value, 'place:')) {
-            return Location::usable()->where('slug', substr($value, 6))->first();
-        }
-        $matches = Location::usable()->where($byName ? 'name' : 'slug', $value)->limit(2)->get();
+        return self::rememberBrowsing('location:'.($byName ? 'name:' : 'slug:').$value, function () use ($value, $byName) {
+            if ($byName && str_starts_with($value, 'place:')) {
+                return Location::usable()->where('slug', substr($value, 6))->first();
+            }
+            $matches = Location::usable()->where($byName ? 'name' : 'slug', $value)->limit(2)->get();
 
-        return $matches->count() === 1 ? $matches->first() : null;
+            return $matches->count() === 1 ? $matches->first() : null;
+        });
+    }
+
+    // Request-local only: no shared cache or stale location permissions on writes.
+    // A null result is also memoized, since unknown names can occur in old cookies.
+    private static function rememberBrowsing(string $key, Closure $resolve): mixed
+    {
+        $request = request();
+        if (! $request->isMethodSafe() || ! $request->attributes->has('site')) {
+            return $resolve();
+        }
+        $memo = $request->attributes->get('browsing_location_memo', []);
+        if (! array_key_exists($key, $memo)) {
+            $memo[$key] = $resolve();
+            $request->attributes->set('browsing_location_memo', $memo);
+        }
+
+        return $memo[$key];
     }
 
     public static function filterRule(string $column = 'slug')
@@ -47,7 +67,7 @@ final class LocationScope
             return '';
         }
 
-        return ! $place->selectable || Location::usable()->where('name', $place->name)->whereKeyNot($place->id)->exists()
+        return ! $place->selectable || self::rememberBrowsing('job-name:'.$place->id.':'.$place->name, fn () => Location::usable()->where('name', $place->name)->whereKeyNot($place->id)->exists())
             ? 'place:'.$place->slug : $place->name;
     }
 

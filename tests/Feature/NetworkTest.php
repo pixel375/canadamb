@@ -6,9 +6,11 @@ use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\LocationScope;
 use App\Support\NetworkSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -17,6 +19,43 @@ class NetworkTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public function test_browsing_location_lookups_are_memoized_only_within_safe_requests(): void
+    {
+        $site = Site::where('code', 'network')->sole();
+        $original = request();
+        $request = Request::create('https://canadamb.ca/marketplace?location=brandon', 'GET');
+        $request->attributes->set('site', $site);
+        $this->app->instance('request', $request);
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            for ($index = 0; $index < 30; $index++) {
+                $place = LocationScope::currentBrowsing($site);
+                $this->assertSame('brandon', $place->slug);
+                $this->assertSame('Brandon', LocationScope::jobValue($place));
+                $this->assertNull(LocationScope::forBrowsing($site, 'nonexistent-fixture'));
+            }
+            $this->assertCount(3, DB::getQueryLog());
+            $second = Request::create('https://canadamb.ca/marketplace?location=winnipeg', 'GET');
+            $second->attributes->set('site', $site);
+            $this->app->instance('request', $second);
+            DB::flushQueryLog();
+            $this->assertSame('winnipeg', LocationScope::currentBrowsing($site)->slug);
+            $this->assertCount(1, DB::getQueryLog());
+            $post = Request::create('https://canadamb.ca/marketplace', 'POST');
+            $post->attributes->set('site', $site);
+            $this->app->instance('request', $post);
+            DB::flushQueryLog();
+            LocationScope::forBrowsing($site, 'brandon');
+            LocationScope::forBrowsing($site, 'brandon');
+            $this->assertCount(2, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+            $this->app->instance('request', $original);
+        }
+    }
 
     public function test_manitoba_clock_uses_local_timezone_and_both_navigation_surfaces(): void
     {
