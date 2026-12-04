@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\AccountActivity;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessInquirySettings;
 use App\Support\ContentReports;
@@ -35,6 +36,7 @@ class MessagesController extends Controller
     public function index(Request $request)
     {
         $id = $request->user()->id;
+        BoundedPages::validate($request);
         $filters = $this->inboxFilters($request);
         $unread = fn ($messages) => $messages->where('sender_id', '!=', $id)
             ->whereRaw('messages.id > CASE WHEN conversations.buyer_id = ? THEN conversations.buyer_last_read_id ELSE conversations.seller_last_read_id END', [$id]);

@@ -8,6 +8,7 @@ use App\Models\CommunityReply;
 use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\LocalModeration;
 use App\Support\OwnerNotifications;
@@ -26,6 +27,7 @@ class CommunityModerationController extends Controller
         $reviewer = $request->user();
         $scope = LocalModeration::scope($reviewer);
         abort_if($scope !== null && $location !== null && (int) $location !== $scope, 403);
+        BoundedPages::validate($request, 'threads', 'replies', 'events');
         $location = $scope ?? $location;
         if ($scope !== null) {
             $filters['location'] = $scope;

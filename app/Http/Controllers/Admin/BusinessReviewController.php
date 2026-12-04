@@ -7,6 +7,7 @@ use App\Models\Business;
 use App\Models\BusinessUpdate;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
@@ -21,6 +22,7 @@ class BusinessReviewController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate($this->filterRules());
+        BoundedPages::validate($request, 'page', 'claims_page', 'updates_page', 'imports_page');
         $history = ($filters['history'] ?? 'pending') === 'completed';
         $pages = [];
         foreach (['page', 'claims_page', 'updates_page', 'imports_page'] as $name) {
@@ -63,6 +65,7 @@ class BusinessReviewController extends Controller
 
     public function ownership(Request $request)
     {
+        BoundedPages::validate($request);
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'ownership' => 'nullable|in:claimed,unclaimed,ambiguous',
             'status' => 'nullable|in:active,pending,rejected', 'location' => 'nullable|integer|exists:locations,id', 'reference' => 'nullable|integer|min:1',
             'member' => 'nullable|integer|min:1']);

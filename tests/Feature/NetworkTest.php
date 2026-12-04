@@ -186,6 +186,28 @@ class NetworkTest extends TestCase
             ->assertSee('Prelaunch password gate')->assertDontSee('Approved IP entries');
     }
 
+    public function test_management_pagination_rejects_malformed_offsets_without_bypassing_roles(): void
+    {
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->actingAs($member);
+            foreach (['/account/messages' => 'page', '/account/businesses' => 'claims_page'] as $path => $field) {
+                $this->get($host.$path.'?'.$field.'=9223372036854775807')->assertRedirect($path)->assertSessionHasErrors($field);
+                $this->getJson($host.$path.'?'.$field.'%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors($field);
+                $this->get($host.$path.'?'.$field.'=2')->assertOk();
+            }
+        }
+        $this->actingAs($member)->get('https://canadamb.ca/admin/moderation?reports_page=99999999')->assertForbidden();
+        $this->actingAs($admin);
+        foreach (['/admin/moderation' => 'reports_page', '/admin/business-review' => 'claims_page', '/admin/community' => 'threads',
+            '/admin/business-ownership' => 'page', '/admin/audit' => 'page', '/admin/members' => 'page'] as $path => $field) {
+            $this->get('https://canadamb.ca'.$path.'?'.$field.'=99999999')->assertRedirect($path)->assertSessionHasErrors($field);
+            $this->getJson('https://canadamb.ca'.$path.'?'.$field.'=-1')->assertUnprocessable()->assertJsonValidationErrors($field);
+            $this->get('https://canadamb.ca'.$path.'?'.$field.'=2')->assertOk();
+        }
+    }
+
     public function test_admin_dashboard_and_review_filters_remain_role_protected(): void
     {
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca/admin/moderation?status=pending')->assertForbidden();

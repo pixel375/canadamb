@@ -14,6 +14,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDisputes;
@@ -174,6 +175,7 @@ class NetworkController extends Controller
 
     public function members(Request $request)
     {
+        BoundedPages::validate($request);
         $roles = ['member' => 'Member', 'news_editor' => 'News editor', 'network_admin' => 'Network administrator', 'super_admin' => 'Super administrator'];
         $signupLocationsEnabled = SignupLocations::enabled();
         $rules = ['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
@@ -224,6 +226,7 @@ class NetworkController extends Controller
             'site' => ['nullable', Rule::in(array_merge(['network'], Site::pluck('id')->map(fn ($id) => (string) $id)->all()))],
             'actor' => 'nullable|in:system,member', 'actor_id' => 'nullable|integer|min:1|prohibits:actor', 'member_id' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']);
         abort_if(isset($filters['member_id']) && $request->user()->can('manage-theme') === false, 403);
+        BoundedPages::validate($request);
         $sites = Site::orderBy('name')->get(['id', 'name']);
         $entries = DB::table('audit_logs')->select('audit_logs.id', 'audit_logs.action', 'audit_logs.site_id', 'audit_logs.actor_id', 'audit_logs.created_at', 'users.name', 'sites.name as site_name')
             ->leftJoin('sites', 'sites.id', '=', 'audit_logs.site_id')
@@ -250,6 +253,7 @@ class NetworkController extends Controller
 
     public function moderation(Request $request)
     {
+        BoundedPages::validate($request, 'page', 'reports_page');
         $filters = $request->validate(['status' => 'nullable|in:pending,active,rejected,expired,sold,removed', 'q' => 'nullable|string|max:100',
             'location' => 'nullable|integer|exists:locations,id', 'report_status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1']);
         $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])->where('user_id', '!=', $request->user()->id)

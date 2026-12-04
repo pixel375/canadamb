@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\BusinessUpdate;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\JobBoard;
@@ -150,6 +151,7 @@ class BusinessController extends Controller
     public function mine(Request $request)
     {
         $user = $request->user()->id;
+        BoundedPages::validate($request, 'page', 'claims_page');
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'role' => 'nullable|in:owner,manager,editor',
             'claim_status' => 'nullable|in:pending,approved,rejected,withdrawn,superseded', 'claim_reference' => 'nullable|integer|min:1']);
         $owned = Business::managedBy($user);
@@ -286,6 +288,7 @@ class BusinessController extends Controller
     public function manageUpdates(Request $request, int $business)
     {
         $item = $this->managed($request, $business);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',
             'type' => 'nullable|in:announcement,promotion,update', 'branch' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1', 'sort' => 'nullable|in:newest,oldest']);
