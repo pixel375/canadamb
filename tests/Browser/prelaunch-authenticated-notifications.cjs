@@ -541,7 +541,12 @@ const fs = require('node:fs');
 
         // An isolated page with the existing authenticated session and no real
         // activity traffic. Advance the browser clock without waiting 45s.
-        const pollingPage = await page.context().newPage();
+        const pollingContext = await browser.newContext({
+            storageState: await page.context().storageState(),
+            viewport: { width: 1440, height: 900 },
+            serviceWorkers: 'block',
+        });
+        const pollingPage = await pollingContext.newPage();
         let activityRequests = 0;
         try {
             await pollingPage.clock.install();
@@ -589,7 +594,7 @@ const fs = require('node:fs');
             await second;
             check(activityRequests === 2, 'Overdue activity refresh did not resume once visible');
         } finally {
-            await pollingPage.close();
+            await pollingContext.close();
         }
         console.log('PASS: activity polling respects visibility, deadlines and failure backoff');
 
