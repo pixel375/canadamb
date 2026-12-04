@@ -378,10 +378,9 @@ const password = 'New-browser-qa-42';
             const isSync = url => url.pathname === syncPath;
             await pollPage.route(isSync, stalled);
             try {
-                await Promise.all([
-                    pollPage.waitForRequest(request => isSync(new URL(request.url()))),
-                    pollPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
-                ]);
+                const firstSync = pollPage.waitForRequest(request => isSync(new URL(request.url())));
+                await pollPage.clock.fastForward(15000);
+                await firstSync;
                 await pollPage.clock.fastForward(16000);
                 await panel.getByText('Could not refresh messages. Retrying automatically.', { exact: true }).waitFor();
                 check(await pollPage.locator('textarea[name="body"]').inputValue() === 'Draft retained during refresh', 'Timed-out refresh discarded draft');
@@ -402,6 +401,9 @@ const password = 'New-browser-qa-42';
             };
             await pollPage.route(url => url.pathname === syncPath, fakePoll);
             await pollPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+            await pollPage.clock.runFor(100);
+            check(!injected, 'Visibility change bypassed the chat retry deadline');
+            await pollPage.clock.fastForward(30000);
             const received = pollPage.locator('article[data-message-id="' + nextMessageId + '"]');
             await received.getByText('Controlled polling fixture', { exact: true }).waitFor({ state: 'attached' });
             check(injected, 'Chat polling response was not exercised');
