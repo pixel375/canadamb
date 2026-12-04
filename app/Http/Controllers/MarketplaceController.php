@@ -9,6 +9,7 @@ use App\Models\ListingCategory;
 use App\Models\Location;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
@@ -149,6 +150,7 @@ class MarketplaceController extends Controller
         $site = $request->attributes->get('site');
 
         abort_unless($this->marketplace->enabled($site), 404);
+        BoundedPages::validate($request);
         $statuses = ['active', 'pending', 'expired', 'rejected', 'sold'];
         $asOf = now();
         $effectiveStatus = "CASE WHEN status = 'active' AND (expires_at IS NULL OR expires_at <= ?) THEN 'expired' ELSE status END";

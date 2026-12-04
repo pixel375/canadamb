@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\ContentReports;
 use App\Support\LocationScope;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ class ContentReportController extends Controller
     public function index(Request $request)
     {
         abort_unless(ContentReports::enabled(), 404);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $filters = $request->validate(['status' => 'nullable|in:pending,resolved',
             'type' => ['nullable', Rule::in(array_keys(ContentReports::TYPES))], 'reference' => 'nullable|integer|min:1']);

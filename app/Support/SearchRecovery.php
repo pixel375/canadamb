@@ -19,7 +19,7 @@ final class SearchRecovery
         $management = $request->is('account/listings', 'account/events', 'account/properties', 'account/messages',
             'account/notifications', 'account/community-notifications', 'account/businesses', 'account/discussions', 'account/replies',
             'account/followed-discussions', 'account/saved', 'account/saved-jobs', 'account/saved-properties', 'account/content-reports',
-            'account/listing-reports', 'account/business-disputes', 'account/business-access',
+            'account/listing-reports', 'account/business-disputes', 'account/business-access', 'account/blocked-members', 'account/properties/history',
             'account/businesses/*/jobs', 'account/businesses/*/updates', 'account/businesses/*/changes',
             'admin/members', 'admin/moderation', 'admin/community', 'admin/jobs', 'admin/properties', 'admin/content-reports',
             'admin/business-review', 'admin/business-ownership', 'admin/business-media', 'admin/business-changes',

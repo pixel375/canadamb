@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Listing;
 use App\Models\ListingCategory;
 use App\Models\Location;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
@@ -68,6 +69,7 @@ class ListingEngagementController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->marketplace->enabled($site), 404);
+        BoundedPages::validate($request, 'page', 'unavailable_page');
         $filters = $this->savedFilters($request);
         $unavailable = DB::table('listing_favourites')->join('listings', 'listings.id', '=', 'listing_favourites.listing_id')
             ->where('listing_favourites.user_id', $request->user()->id)
@@ -133,6 +135,7 @@ class ListingEngagementController extends Controller
     public function reports(Request $request)
     {
         $site = $request->attributes->get('site');
+        BoundedPages::validate($request);
         $filters = $request->validate(['status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1']);
         $owned = DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')
             ->where('listing_reports.reporter_id', $request->user()->id)

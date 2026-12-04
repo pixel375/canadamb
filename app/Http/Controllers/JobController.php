@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\JobPosting;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -66,6 +67,7 @@ class JobController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($this->jobs->enabled($site), 404);
         $employer = $this->managedBusiness($request, $business);
+        BoundedPages::validate($request);
         $branches = $employer->locations()->with('location')->when($site->location_id, fn ($query, $location) => $query->where('location_id', $location))->get();
         $openBranches = $branches->filter(fn ($branch) => $branch->isOpen());
         $statuses = ['pending', 'approved', 'rejected', 'expired', 'withdrawn'];
@@ -320,6 +322,7 @@ class JobController extends Controller
         $matching = $this->visible($request)->whereIn('id', DB::table('job_posting_bookmarks')
             ->where('user_id', $request->user()->id)->select('job_posting_id'));
         $filters = $this->savedFilters($request);
+        BoundedPages::validate($request, 'page', 'unavailable_page');
         $total = (clone $matching)->count();
         $items = $this->jobs->filter($matching, $site, $filters);
         if (($filters['sort'] ?? 'recent') === 'closing') {

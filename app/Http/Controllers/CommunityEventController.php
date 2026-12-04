@@ -7,6 +7,7 @@ use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\CalendarExport;
 use App\Support\Community;
 use App\Support\EventDiscussions;
@@ -272,6 +273,7 @@ class CommunityEventController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'events'), 404);
+        BoundedPages::validate($request);
         $statuses = ['pending', 'approved', 'rejected', 'cancelled', 'withdrawn'];
         $filters = $request->validate($this->ownerFilterRules($request) + ['series' => 'nullable|uuid']);
         abort_if(isset($filters['series']) && ! EventSeriesIdentity::enabled(), 404);

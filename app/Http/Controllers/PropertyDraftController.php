@@ -6,12 +6,13 @@ use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
 use App\Support\PropertySubmission;
-use App\Support\PublicationCommunity;
 use App\Support\PublicProperties;
+use App\Support\PublicationCommunity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class PropertyDraftController extends Controller
     public function index(Request $request)
     {
         $this->owned($request);
+        BoundedPages::validate($request);
         $filters = $request->validate($this->ownerFilterRules($request));
         $statuses = ['draft', 'submitted', 'changes_requested', 'reviewed'];
         $owned = $this->owned($request);
@@ -53,6 +55,7 @@ class PropertyDraftController extends Controller
     public function history(Request $request)
     {
         abort_unless(config('network.property_drafts'), 404);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1']);
         $returnFilters = $this->ownerReturnFilters($request);

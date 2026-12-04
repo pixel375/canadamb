@@ -586,6 +586,7 @@ class MessagesController extends Controller
 
     public function blockedMembers(Request $request)
     {
+        BoundedPages::validate($request);
         $filters = $request->validate(['q' => 'nullable|string|max:100']);
         $query = User::whereIn('id', DB::table('user_blocks')->where('user_id', $request->user()->id)->select('blocked_id'));
         $total = (clone $query)->count();

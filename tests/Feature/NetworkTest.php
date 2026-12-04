@@ -186,6 +186,27 @@ class NetworkTest extends TestCase
             ->assertSee('Prelaunch password gate')->assertDontSee('Approved IP entries');
     }
 
+    public function test_member_content_pagination_recovers_on_both_portals(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            foreach (['/account/listings' => 'page', '/account/events' => 'page', '/account/discussions' => 'page',
+                '/account/replies' => 'page', '/account/followed-discussions' => 'page', '/account/community-notifications' => 'page',
+                '/account/saved' => 'unavailable_page', '/account/saved-jobs' => 'unavailable_page', '/account/listing-reports' => 'page',
+                '/account/blocked-members' => 'page'] as $path => $field) {
+                $this->get($host.$path.'?'.$field.'=99999999')->assertRedirect($path)->assertSessionHasErrors($field);
+                $this->getJson($host.$path.'?'.$field.'%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors($field);
+                $this->get($host.$path.'?'.$field.'=2')->assertOk();
+            }
+        }
+        config(['network.property_drafts' => false, 'network.content_reports' => false]);
+        $this->get('https://canadamb.ca/account/properties?page=99999999')->assertNotFound();
+        $this->get('https://canadamb.ca/account/content-reports?page=99999999')->assertNotFound();
+        config(['network.property_drafts' => true]);
+        $this->get('https://canadamb.ca/account/properties/history?page=99999999')->assertRedirect('/account/properties/history')->assertSessionHasErrors('page');
+        $this->getJson('https://canadamb.ca/account/properties?page=-1')->assertUnprocessable()->assertJsonValidationErrors('page');
+    }
+
     public function test_management_pagination_rejects_malformed_offsets_without_bypassing_roles(): void
     {
         $member = User::factory()->create();

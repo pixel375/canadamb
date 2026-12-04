@@ -8,6 +8,7 @@ use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\Community;
 use App\Support\EventDiscussions;
 use App\Support\KeywordSearch;
@@ -130,6 +131,7 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
+        BoundedPages::validate($request);
         $statuses = ['pending', 'approved', 'rejected', 'withdrawn'];
         $filters = $request->validate(['status' => ['nullable', Rule::in($statuses)], 'q' => 'nullable|string|max:100',
             'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:newest,oldest,replies',
@@ -230,6 +232,7 @@ class CommunityForumController extends Controller
         $filters = $request->validate(['status' => ['nullable', Rule::in($statuses)], 'q' => 'nullable|string|max:100',
             'sort' => 'nullable|in:newest,oldest', 'thread' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']);
         $owned = $this->ownedReplyQuery($request);
+        BoundedPages::validate($request);
         $owned->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']))
             ->when($filters['thread'] ?? null, fn ($query, $thread) => $query->where('thread_id', $thread)->whereHas('thread', fn ($parent) => $parent->where('status', 'approved')));
@@ -326,6 +329,7 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
+        BoundedPages::validate($request);
 
         $filters = $this->followFilters($request);
         $follows = DB::table('community_thread_follows')->where('user_id', $request->user()->id);
@@ -518,6 +522,7 @@ class CommunityForumController extends Controller
         $filters = $request->validate(['view' => 'sometimes|in:all,unread,read', 'q' => 'nullable|string|max:100', 'period' => 'nullable|in:7,30,90']);
         $view = $filters['view'] ?? 'all';
         $unread = $this->visibleNotifications($request)->whereNull('notifications.read_at');
+        BoundedPages::validate($request);
         $unreadCount = (clone $unread)->count();
         $readCutoff = $unread->max('notifications.id');
         $notifications = $this->matchingNotifications($request, $filters)->orderByRaw('CASE WHEN notifications.read_at IS NULL THEN 0 ELSE 1 END')
