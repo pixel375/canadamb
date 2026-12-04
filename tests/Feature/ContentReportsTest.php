@@ -72,8 +72,19 @@ class ContentReportsTest extends TestCase
         $this->get('https://canadamb.ca'.$report)->assertNotFound();
         config(['network.content_reports' => true]);
         $this->get('https://canadamb.ca'.$report)->assertOk();
-        $this->get('https://canadamb.ca/account/report/reply/'.$own->id)->assertNotFound();
-        $this->get('https://brandonmb.ca'.$path)->assertOk()->assertSee('href="'.$report.'"', false);
+        $payload = ['reason' => 'other', 'explanation' => 'Report ownership regression.'];
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->actingAs($reader)->get($host.'/account/report/reply/'.$own->id)->assertNotFound();
+            $this->post($host.'/account/report/reply/'.$own->id, $payload)->assertNotFound();
+            $this->get($host.$path)->assertOk()->assertSee('href="'.$report.'"', false);
+            $this->get($host.'/account/report/reply/'.$replies->first()->id)->assertOk();
+            $this->actingAs($author)->get($host.$report)->assertNotFound();
+            $this->post($host.$report, $payload)->assertNotFound();
+            $this->get($host.$path)->assertOk()->assertDontSee('href="'.$report.'"', false);
+        }
+        $this->assertDatabaseCount('content_reports', 0);
+        $this->actingAs($reader)->post('https://brandonmb.ca/account/report/reply/'.$replies->first()->id, $payload)->assertRedirect('/account/content-reports')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('content_reports', ['target_type' => 'reply', 'target_id' => $replies->first()->id, 'reporter_id' => $reader->id]);
     }
 
     public function test_newcomer_reports_reuse_existing_moderation_without_expanding_portal_scope(): void

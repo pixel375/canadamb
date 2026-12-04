@@ -51,8 +51,11 @@ final class ContentReports
         abort_unless($community->enabled($site, $module), 404);
 
         return match ($type) {
-            'discussion' => $community->threads($site->location_id)->findOrFail($id),
-            'reply' => CommunityReply::where('status', 'approved')->whereHas('thread', fn ($query) => $query->where('status', 'approved')
+            'discussion' => $community->threads($site->location_id)
+                ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $member))->findOrFail($id),
+            'reply' => CommunityReply::where('status', 'approved')
+                ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $member))
+                ->whereHas('thread', fn ($query) => $query->where('status', 'approved')
                 ->when($site->location_id, fn ($thread, $location) => $thread->where('location_id', $location)))->findOrFail($id),
             'event' => $community->events($site->location_id)->whereIn('status', ['approved', 'cancelled'])->findOrFail($id),
             'job' => app(JobBoard::class)->visible($site->location_id)->findOrFail($id),
