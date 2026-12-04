@@ -17,7 +17,12 @@ final class DirectMessaging
 
     public static function preferences(int $member, bool $lock = false): array
     {
-        $row = self::enabled() ? DB::table('direct_message_preferences')->where('user_id', $member)->when($lock, fn ($query) => $query->lockForUpdate())->first() : null;
+        return self::enabled() ? self::enabledPreferences($member, $lock) : ['member_messages' => false, 'official_messages' => false];
+    }
+
+    private static function enabledPreferences(int $member, bool $lock): array
+    {
+        $row = DB::table('direct_message_preferences')->where('user_id', $member)->when($lock, fn ($query) => $query->lockForUpdate())->first();
 
         return ['member_messages' => (bool) ($row->member_messages ?? false), 'official_messages' => (bool) ($row->official_messages ?? false)];
     }
@@ -29,7 +34,14 @@ final class DirectMessaging
 
     public static function allows(User $sender, User $recipient, string $kind, bool $lock = false): bool
     {
-        if (! self::enabled() || $sender->id === $recipient->id || ! $sender->hasVerifiedEmail() || ! $recipient->hasVerifiedEmail()) {
+        return self::enabled() && self::allowsWhenEnabled($sender, $recipient, $kind, $lock);
+    }
+
+    // Private helpers share only the feature check performed by the current
+    // public call. Never cache consent, restrictions or availability.
+    private static function allowsWhenEnabled(User $sender, User $recipient, string $kind, bool $lock): bool
+    {
+        if ($sender->id === $recipient->id || ! $sender->hasVerifiedEmail() || ! $recipient->hasVerifiedEmail()) {
             return false;
         }
         if (AccountRestrictions::blocked($sender->id, $lock) || AccountRestrictions::blocked($recipient->id, $lock)) {
@@ -42,7 +54,7 @@ final class DirectMessaging
             return false;
         }
 
-        return self::preferences($recipient->id, $lock)[$kind === 'official' ? 'official_messages' : 'member_messages'];
+        return self::enabledPreferences($recipient->id, $lock)[$kind === 'official' ? 'official_messages' : 'member_messages'];
     }
 
     public static function canReply(Conversation $thread, bool $lock = false): bool
@@ -53,7 +65,7 @@ final class DirectMessaging
         $sender = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->buyer_id);
         $recipient = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->seller_id);
 
-        return $sender && $recipient && self::allows($sender, $recipient, $thread->direct_kind, $lock);
+        return $sender && $recipient && self::allowsWhenEnabled($sender, $recipient, $thread->direct_kind, $lock);
     }
 
     public static function key(int $sender, int $recipient, string $kind): string

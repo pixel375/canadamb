@@ -28,6 +28,61 @@ class DirectMessagingTest extends TestCase
         });
     }
 
+    public function test_direct_reply_checks_feature_schema_once_and_rechecks_consent_on_each_call(): void
+    {
+        config(['network.extended_messaging' => true, 'network.direct_messaging' => true]);
+        $sender = User::factory()->create();
+        $recipient = User::factory()->create();
+        DB::table('direct_message_preferences')->insert([
+            'user_id' => $recipient->id, 'member_messages' => true, 'official_messages' => false, 'updated_at' => now(),
+        ]);
+        $thread = Conversation::create([
+            'buyer_id' => $sender->id, 'seller_id' => $recipient->id, 'direct_kind' => 'member',
+            'inquiry_key' => DirectMessaging::key($sender->id, $recipient->id, 'member'),
+            'inquiry_title' => 'Direct member conversation',
+        ]);
+
+        $schemaChecks = fn () => collect(DB::getQueryLog())->filter(function (array $query) {
+            $sql = strtolower($query['query']);
+            $details = strtolower($query['query'].' '.json_encode($query['bindings']));
+
+            return (str_contains($sql, 'pragma') || str_contains($sql, 'information_schema') || str_contains($sql, 'sqlite_master') || str_contains($sql, 'sqlite_schema'))
+                && (str_contains($details, 'conversations') || str_contains($details, 'direct_message_preferences'));
+        })->count();
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $this->assertTrue(DirectMessaging::enabled());
+            $expected = $schemaChecks();
+            $this->assertGreaterThan(0, $expected);
+
+            foreach ([false, true] as $lock) {
+                DB::flushQueryLog();
+                $this->assertTrue(DirectMessaging::canReply($thread, $lock));
+                $this->assertSame($expected, $schemaChecks(), 'One reply check must not repeat direct messaging feature schema queries.');
+                DB::flushQueryLog();
+                $this->assertTrue(DirectMessaging::allows($sender, $recipient, 'member', $lock));
+                $this->assertSame($expected, $schemaChecks());
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        DB::table('direct_message_preferences')->where('user_id', $recipient->id)->update(['member_messages' => false]);
+        $this->assertFalse(DirectMessaging::canReply($thread));
+        $this->assertFalse(DirectMessaging::allows($sender, $recipient, 'member'));
+        DB::table('direct_message_preferences')->where('user_id', $recipient->id)->update(['member_messages' => true]);
+        $this->assertTrue(DirectMessaging::canReply($thread));
+
+        config(['network.direct_messaging' => false]);
+        $this->assertFalse(DirectMessaging::canReply($thread));
+        $this->assertFalse(DirectMessaging::allows($sender, $recipient, 'member'));
+        $this->assertSame(['member_messages' => false, 'official_messages' => false], DirectMessaging::preferences($recipient->id));
+        config(['network.direct_messaging' => true]);
+        $this->assertTrue(DirectMessaging::canReply($thread));
+    }
+
     public function test_member_and_official_threads_require_consent_and_participant_access(): void
     {
         $sender = User::factory()->create();
