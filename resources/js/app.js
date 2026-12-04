@@ -154,8 +154,10 @@ function photoViewer(preview) {
     preview.before(status);
     preview.decoding = 'async';
     let generation = 0;
+    let timer;
     const clear = () => {
         generation++;
+        clearTimeout(timer);
         preview.onload = preview.onerror = null;
         preview.removeAttribute('src');
         preview.hidden = true;
@@ -169,10 +171,19 @@ function photoViewer(preview) {
         status.hidden = false;
         const finish = success => {
             if (generation !== current) return;
+            generation++;
+            clearTimeout(timer);
+            preview.onload = preview.onerror = null;
             preview.hidden = !success;
             status.hidden = success;
-            if (!success) status.textContent = 'Could not load photo. Reopen to retry.';
+            if (!success) {
+                preview.removeAttribute('src');
+                status.textContent = 'Could not load photo. Reopen to retry.';
+            }
         };
+        // Bound stalled image transfers and decoding. Late completion must
+        // not replace an error or interfere with a subsequent photo.
+        timer = setTimeout(() => finish(false), 20000);
         if (typeof preview.decode !== 'function') {
             preview.onload = () => finish(true);
             preview.onerror = () => finish(false);

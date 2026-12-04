@@ -510,6 +510,66 @@ const fs = require('node:fs');
                 && privateResponse.headers()['cache-control'].includes('no-store'), 'Private full property photo response is invalid');
             check((await page.request.get(host + '/real-estate/' + propertyId)).status() === 404, 'Private draft reachable on public detail route');
             check((await page.request.get(host + '/real-estate/' + propertyId + '/photo/' + photoId + '?size=full')).status() === 404, 'Private draft photo reachable on public route');
+
+            if (width === 1440) {
+                // Isolate the simulated clock and stalled private image request
+                // from the rest of the authenticated browser suite.
+                const photoContext = await browser.newContext({
+                    storageState: await page.context().storageState(),
+                    viewport: { width: 1440, height: 900 },
+                    serviceWorkers: 'block',
+                });
+                try {
+                    const photoPage = await photoContext.newPage();
+                    await photoPage.clock.install();
+                    await photoPage.goto(page.url());
+                    const links = photoPage.locator('[data-gallery-item]');
+                    const photoDialog = photoPage.locator('[data-gallery-dialog]');
+                    const photoPreview = photoDialog.locator('[data-gallery-preview]');
+                    const photoStatus = photoDialog.locator('.photo-viewer-status');
+                    const fullUrl = await links.first().evaluate(el => el.href);
+                    const matchesFull = url => url.href === fullUrl;
+                    let releasePhoto;
+                    const stalledPhoto = route => new Promise(resolve => {
+                        releasePhoto = resolve;
+                    }).then(() => route.abort().catch(() => {}));
+                    await photoPage.route(matchesFull, stalledPhoto);
+                    try {
+                        await Promise.all([
+                            photoPage.waitForRequest(request => matchesFull(new URL(request.url()))),
+                            links.first().click(),
+                        ]);
+                        await photoStatus.filter({ hasText: 'Loading photo' }).waitFor({ state: 'visible' });
+                        await photoPage.clock.fastForward(21000);
+                        await photoStatus.filter({ hasText: 'Could not load photo' }).waitFor({ state: 'visible' });
+                        check(await photoPreview.getAttribute('src') === null, 'Timed-out image still has a source');
+                        check(!(await photoPreview.isVisible()), 'Timed-out image remains visible');
+                    } finally {
+                        releasePhoto?.();
+                        await photoPage.unroute(matchesFull, stalledPhoto);
+                    }
+                    await photoPage.keyboard.press('Escape');
+                    await photoDialog.waitFor({ state: 'hidden' });
+                    await links.first().click();
+                    await photoPage.waitForFunction(() => {
+                        const image = document.querySelector('[data-gallery-preview]');
+                        return !image.hidden && image.complete && image.naturalWidth === 320;
+                    });
+                    await photoPage.keyboard.press('ArrowRight');
+                    await photoPage.waitForFunction(() => {
+                        const image = document.querySelector('[data-gallery-preview]');
+                        return !image.hidden && image.complete && image.naturalWidth === 200;
+                    });
+                    await photoPage.clock.fastForward(21000);
+                    check(await photoPreview.isVisible() && !(await photoStatus.isVisible()), 'Expired image timer affected a successful photo');
+                    await photoPage.keyboard.press('Escape');
+                    await photoDialog.waitFor({ state: 'hidden' });
+                    check(await links.first().evaluate(el => el === document.activeElement), 'Photo timeout recovery lost focus restoration');
+                    console.log('PASS: stalled full photo timeout, reopen, next image and focus restoration');
+                } finally {
+                    await photoContext.close();
+                }
+            }
             await page.goto(host + '/account/properties');
             await page.getByRole('link', { name: 'Archived history' }).click();
             await page.getByRole('heading', { name: 'Archived property history' }).waitFor();
