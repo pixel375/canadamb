@@ -911,6 +911,38 @@ const fs = require('node:fs');
             await resumedChatSync;
             check(chatRequests === 2, 'Overdue chat sync did not resume exactly once');
             check(await draft.inputValue() === 'Draft survives refresh failures', 'Chat polling discarded the draft');
+
+            // Hold an older-history request past its deadline. The same link
+            // must remain usable after a timeout, without losing the composer.
+            const historyLink = chatPollingPage.locator('[data-chat-older]');
+            const historyUrl = await historyLink.evaluate(el => el.href);
+            const historyMatches = url => url.href === historyUrl;
+            const historyCount = await chatPollingPage.locator('article[data-message-id]').count();
+            let releaseHistory;
+            const stalledHistory = route => new Promise(resolve => {
+                releaseHistory = resolve;
+            }).then(() => route.abort().catch(() => {}));
+            await chatPollingPage.route(historyMatches, stalledHistory);
+            try {
+                await Promise.all([
+                    chatPollingPage.waitForRequest(request => historyMatches(new URL(request.url()))),
+                    historyLink.click(),
+                ]);
+                check(await historyLink.getAttribute('aria-busy') === 'true', 'Pending history request was not marked busy');
+                await chatPollingPage.clock.fastForward(16000);
+                await chatPollingPage.locator('[data-chat-older-status]').filter({ hasText: 'Could not load older messages' }).waitFor();
+                check(await historyLink.getAttribute('aria-busy') === null, 'Timed-out history request remained busy');
+                check(await chatPollingPage.locator('article[data-message-id]').count() === historyCount, 'History timeout altered messages');
+                check(await draft.inputValue() === 'Draft survives refresh failures', 'History timeout discarded the draft');
+            } finally {
+                releaseHistory?.();
+                await chatPollingPage.unroute(historyMatches, stalledHistory);
+            }
+            await historyLink.click();
+            await chatPollingPage.locator('[data-chat-older-status]').filter({ hasText: 'Beginning of conversation' }).waitFor();
+            check(await chatPollingPage.locator('article[data-message-id]').count() === 35, 'History retry lost or duplicated messages');
+            check(await draft.inputValue() === 'Draft survives refresh failures', 'History retry discarded the draft');
+            console.log('PASS: older chat history timeout and retry preserve messages and draft');
         } finally {
             await chatPollingContext.close();
         }

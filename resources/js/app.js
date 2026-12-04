@@ -710,9 +710,11 @@ if (chatPanel) {
         loadingOlder = true;
         older.setAttribute('aria-busy', 'true');
         const url = new URL(older.href);
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 15000);
         try {
             if (url.origin !== location.origin || url.pathname !== location.pathname) throw new Error('Invalid history link');
-            const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store', redirect: 'error'});
+            const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal});
             if (!response.ok) throw new Error('History unavailable');
             const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
             const previous = parsed.querySelector('[data-chat-history]');
@@ -742,6 +744,7 @@ if (chatPanel) {
             // Keep history errors separate from the periodic message refresh status.
             olderStatus.textContent = 'Could not load older messages. Select Older messages to retry.';
         } finally {
+            clearTimeout(deadline);
             loadingOlder = false;
             older.removeAttribute('aria-busy');
         }
