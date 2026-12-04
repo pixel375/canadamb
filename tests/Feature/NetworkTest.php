@@ -187,6 +187,32 @@ class NetworkTest extends TestCase
             ->assertSee('Prelaunch password gate')->assertDontSee('Approved IP entries');
     }
 
+    public function test_editorial_directory_and_location_api_pagination_bounds(): void
+    {
+        $base = 'https://canadamb.ca';
+        $this->getJson($base.'/api/v1/locations?page=99999999')->assertUnprocessable()->assertJsonValidationErrors('page');
+        $this->getJson($base.'/api/v1/locations?page%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors('page');
+        $this->getJson($base.'/api/v1/locations?page=1')->assertOk()->assertJsonPath('meta.page', 1);
+        $this->getJson('https://brandonmb.ca/api/v1/locations?page=99999999')->assertNotFound();
+        $this->actingAs(User::factory()->create())->get($base.'/admin/news?feeds=99999999')->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'news_editor']));
+        foreach (['/admin/news' => 'feeds', '/admin/news/feed-health' => 'page'] as $path => $field) {
+            $this->get($base.$path.'?'.$field.'=99999999')->assertRedirect($path)->assertSessionHasErrors($field);
+            $this->getJson($base.$path.'?'.$field.'%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors($field);
+            $this->get($base.$path.'?'.$field.'=2')->assertOk();
+        }
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+        $this->get($base.'/admin/communities?page=99999999')->assertRedirect('/admin/communities')->assertSessionHasErrors('page');
+        $this->get($base.'/admin/communities?page=2')->assertOk();
+        config(['network.commercial_planning_records' => false, 'network.business_disputes' => false,
+            'network.business_access_requests' => false, 'network.content_reports' => false, 'network.community_suggestions' => false]);
+        foreach (['/admin/entitlements?business_page=99999999', '/admin/advertising?page=99999999',
+            '/admin/business-disputes?page=99999999', '/admin/business-transfers?page=99999999',
+            '/admin/content-reports?page=99999999', '/admin/community-suggestions?page=99999999'] as $path) {
+            $this->get($base.$path)->assertNotFound();
+        }
+    }
+
     public function test_detail_pagination_preserves_visibility_and_admin_queue_bounds(): void
     {
         $member = User::factory()->create();

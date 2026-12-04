@@ -9,6 +9,7 @@ use App\Models\NewsSource;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\News;
 use App\Support\NewsFeeds\FeedUrl;
@@ -24,6 +25,7 @@ class EditorialController extends Controller
 {
     public function index(Request $request)
     {
+        BoundedPages::validate($request, 'page', 'feeds');
         $input = $request->validate([
             'candidate' => 'nullable|integer|min:1', 'status' => 'nullable|in:draft,published,withdrawn',
             'q' => 'nullable|string|max:100', 'source_id' => 'nullable|integer|exists:news_sources,id',
@@ -59,6 +61,7 @@ class EditorialController extends Controller
 
     public function feedHealth(Request $request)
     {
+        BoundedPages::validate($request);
         $filters = $request->validate([
             'source_id' => 'nullable|integer|exists:news_sources,id',
             'status' => 'nullable|in:success,failed', 'period' => 'nullable|in:1,7,30,90',
@@ -266,9 +269,10 @@ class EditorialController extends Controller
         return redirect('/admin/news?status=draft')->with('status', 'Editorial draft saved without publication.');
     }
 
-    public function history(int $article)
+    public function history(Request $request, int $article)
     {
         $item = NewsArticle::with('source')->findOrFail($article);
+        BoundedPages::validate($request);
         $revisions = DB::table('news_revisions')->where('article_id', $article)->latest('id')
             ->paginate(15, ['id', 'snapshot', 'created_at']);
         $revisions->through(function ($revision) {

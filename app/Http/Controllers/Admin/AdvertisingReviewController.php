@@ -8,6 +8,7 @@ use App\Models\Business;
 use App\Models\Site;
 use App\Support\AdvertisingSchedule;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\CommercialCatalog;
 use App\Support\CommercialRecords;
 use App\Support\KeywordSearch;
@@ -21,6 +22,7 @@ class AdvertisingReviewController extends Controller
     public function index(Request $request)
     {
         abort_unless(CommercialRecords::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate($this->filterRules());
         $portals = Site::orderBy('name')->get(['id', 'name']);
         $items = AdvertisingCampaign::with(['business', 'site'])

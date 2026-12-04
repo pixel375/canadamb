@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\ContentReports;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
@@ -19,6 +20,7 @@ class ContentReportReviewController extends Controller
     public function index(Request $request)
     {
         abort_unless(ContentReports::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = array_filter($request->validate([
             'status' => 'nullable|in:pending,resolved',
             'type' => ['required_with:target_reference', 'nullable', Rule::in(array_keys(ContentReports::TYPES))],

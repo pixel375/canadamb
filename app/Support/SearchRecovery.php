@@ -24,11 +24,12 @@ final class SearchRecovery
             'admin/members', 'admin/moderation', 'admin/community', 'admin/jobs', 'admin/properties', 'admin/content-reports',
             'admin/business-review', 'admin/business-ownership', 'admin/business-media', 'admin/business-changes',
             'admin/business-disputes', 'admin/business-transfers', 'admin/audit', 'admin/news', 'admin/notifications',
-            'admin/advertising', 'admin/entitlements', 'admin/privacy-requests', 'admin/test-accounts');
+            'admin/advertising', 'admin/entitlements', 'admin/privacy-requests', 'admin/test-accounts',
+            'admin/news/feed-health', 'admin/communities', 'admin/community-suggestions');
         // Detail recovery is limited to the page parameter on known paginated
         // views. Do not reinterpret other validation failures or private IDs.
         $detailPage = isset($error->errors()['page'])
-            && (bool) preg_match('~^(?:community/[1-9][0-9]*|businesses/[^/]+|account/listings/[1-9][0-9]*/history|account/job-searches/[1-9][0-9]*|account/businesses/[1-9][0-9]*/(?:media|advertising))$~D', $request->path());
+            && (bool) preg_match('~^(?:community/[1-9][0-9]*|businesses/[^/]+|account/listings/[1-9][0-9]*/history|admin/news/[1-9][0-9]*/history|account/job-searches/[1-9][0-9]*|account/businesses/[1-9][0-9]*/(?:media|advertising))$~D', $request->path());
         if (! $public && ! $management && ! $detailPage) {
             return null;
         }

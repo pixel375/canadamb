@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
@@ -17,6 +18,7 @@ class BusinessDisputeController extends Controller
     public function index(Request $request)
     {
         abort_unless(BusinessDisputes::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate(['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1']);
         $items = $this->records()->where('claimant_id', $request->user()->id)
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status))
@@ -76,6 +78,7 @@ class BusinessDisputeController extends Controller
     public function queue(Request $request)
     {
         abort_unless(BusinessDisputes::enabled(), 404);
+        BoundedPages::validate($request);
         $id = $request->user()->id;
         $filters = $request->validate(['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1']);
         $items = $this->records()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\CommercialRecords;
 use App\Support\KeywordSearch;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class BusinessEntitlementController extends Controller
     public function index(Request $request)
     {
         abort_unless(CommercialRecords::enabled(), 404);
+        BoundedPages::validate($request, 'page', 'business_page');
         $filters = $request->validate(['status' => 'nullable|in:active,expired,revoked,scheduled', 'q' => 'nullable|string|max:100',
             'business_q' => 'nullable|string|max:100']);
         $id = $request->user()->id;

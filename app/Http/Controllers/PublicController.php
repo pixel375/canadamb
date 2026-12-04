@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\Site;
+use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
 use App\Support\Community;
 use App\Support\CommunitySuggestions;
@@ -116,6 +117,7 @@ class PublicController extends Controller
             return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'otherRural'));
         }
         abort_unless($site->isNetwork(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate(['q' => 'nullable|string|max:100', 'type' => 'nullable|string|max:40',
             'portal' => 'nullable|in:dedicated,network']);
         $locations = Location::selectable()->with('site.domain');

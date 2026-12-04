@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Business;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessAccess;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
@@ -21,6 +22,7 @@ class BusinessAccessController extends Controller
     public function index(Request $request)
     {
         abort_unless(BusinessAccess::enabled(), 404);
+        BoundedPages::validate($request);
         $id = $request->user()->id;
         $filters = $request->validate(['direction' => 'nullable|in:sent,received', 'status' => 'nullable|in:open,expired,completed,declined,rejected,cancelled',
             'kind' => 'nullable|in:editor,manager,transfer', 'reference' => 'nullable|integer|min:1']);
@@ -124,6 +126,7 @@ class BusinessAccessController extends Controller
     public function reviewQueue(Request $request)
     {
         abort_unless(BusinessAccess::enabled(), 404);
+        BoundedPages::validate($request);
         $id = $request->user()->id;
         $items = $this->records()
             ->where('kind', 'transfer')

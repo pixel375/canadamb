@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class TestAccountController extends Controller
     public function index(Request $request)
     {
         abort_unless(config('network.prelaunch'), 404);
+        BoundedPages::validate($request);
 
         $filters = $request->validate(['status' => 'nullable|in:pending,verified,all', 'q' => 'nullable|string|max:100']);
         $eligible = $this->testAccounts();

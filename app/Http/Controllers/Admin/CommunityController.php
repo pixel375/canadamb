@@ -8,6 +8,7 @@ use App\Models\Domain;
 use App\Models\Location;
 use App\Models\Site;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\Identity;
 use App\Support\Marketplace;
 use App\Support\NetworkSettings;
@@ -24,6 +25,7 @@ class CommunityController extends Controller
 {
     public function index(Request $request, NetworkSettings $settings)
     {
+        BoundedPages::validate($request);
         $filters = $request->validate([
             'q' => 'nullable|string|max:100',
             'status' => ['nullable', Rule::in(Site::STATUSES)],
