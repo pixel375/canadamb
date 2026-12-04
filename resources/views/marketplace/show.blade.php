@@ -75,6 +75,7 @@
                             @else
                             <form class="form-stack seller-contact" method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/message') }}">
                                 @csrf
+                                <input type="hidden" name="submission" value="{{ \App\Support\MessageSubmission::issue(auth()->id(), \App\Support\MessageSubmission::inquiryScope('/marketplace/'.$item->id.'/message', $item->user_id)) }}">
                                 <label>Message the seller<textarea name="body" maxlength="2000" rows="3" required placeholder="Hi, is this still available?">{{ old('body') }}</textarea></label>
                                 <button class="button button-primary">Send message</button>
                             </form>

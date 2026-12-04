@@ -7,6 +7,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\Marketplace;
+use App\Support\MessageSubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -19,6 +20,33 @@ class MarketplaceEngagementTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public function test_marketplace_first_contact_submission_is_scoped_and_replay_safe(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'First contact fixture', 'description' => 'A private message fixture.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'pending']);
+        app(Marketplace::class)->changeStatus($item, 'active', null);
+        $path = '/marketplace/'.$item->id.'/message';
+        $url = 'https://brandonmb.ca'.$path;
+        $page = $this->actingAs($buyer)->get('https://brandonmb.ca/marketplace/'.$item->id)->assertOk();
+        $this->assertSame(1, preg_match('/name="submission" value="([^"]+)"/', $page->getContent(), $match));
+        $data = ['body' => 'Is it available?', 'submission' => $match[1]];
+        $this->post($url, $data)->assertRedirect();
+        $thread = Conversation::sole();
+        $this->post($url, $data)->assertRedirect('/account/messages/'.$thread->id);
+        $this->assertDatabaseCount('messages', 1);
+        $this->postJson($url, array_replace($data, ['body' => 'Changed question']))->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->postJson('https://brandonmb.ca/account/messages/'.$thread->id, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $fresh = MessageSubmission::issue($buyer->id, MessageSubmission::inquiryScope($path, $seller->id));
+        $this->post($url, array_replace($data, ['submission' => $fresh]))->assertRedirect();
+        $this->assertDatabaseCount('messages', 2);
+        $this->actingAs(User::factory()->create())->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->assertDatabaseCount('conversations', 1);
+        $this->assertDatabaseCount('messages', 2);
+    }
 
     public function test_chat_history_cursor_stays_stable_when_new_messages_arrive(): void
     {

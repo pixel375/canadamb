@@ -209,9 +209,11 @@ class MessagesController extends Controller
             abort_if($item->user_id === $id, 403);
             $this->lockParticipants($id, $item->user_id);
             abort_if($this->isBlocked($id, $item->user_id, lock: true), 403, 'Messaging is blocked for this conversation.');
-            $data = $request->validate(['body' => 'required|string|max:2000']);
+            $data = $request->validate(['body' => 'required|string|max:2000', 'submission' => 'nullable|string|max:160']);
+            $scope = MessageSubmission::inquiryScope('/marketplace/'.$item->id.'/message', $item->user_id);
+            $receipt = MessageSubmission::receipt($id, $scope, $data['submission'] ?? null);
             $thread = Conversation::firstOrCreate(['buyer_id' => $id, 'listing_id' => $item->id], ['seller_id' => $item->user_id]);
-            $this->write($thread, $id, $data['body']);
+            $this->writeInquiryOnce($thread, $id, $data['body'], $receipt);
 
             return $thread;
         }, attempts: 3);
@@ -262,16 +264,28 @@ class MessagesController extends Controller
         $this->lockParticipants($id, $recipient);
         abort_unless(User::lockForUpdate()->findOrFail($recipient)->hasVerifiedEmail(), 404);
         abort_if($this->isBlocked($id, $recipient, lock: true), 403, 'Messaging is blocked for this conversation.');
-        $data = $request->validate(['body' => 'required|string|max:2000']);
+        $data = $request->validate(['body' => 'required|string|max:2000', 'submission' => 'nullable|string|max:160']);
+        $path = $job ? '/jobs/'.$job->id.'/message' : '/businesses/'.$business->id.'/message';
+        $receipt = MessageSubmission::receipt($id, MessageSubmission::inquiryScope($path, $recipient), $data['submission'] ?? null);
         $key = hash('sha256', implode(':', [$job ? 'job' : 'business', $job?->id ?? $business->id, $id, $recipient]));
         $thread = Conversation::firstOrCreate(['inquiry_key' => $key], [
             'buyer_id' => $id, 'seller_id' => $recipient, 'inquiry_business_id' => $business->id,
             'inquiry_job_id' => $job?->id, 'inquiry_title' => $job?->title ?? $business->name,
         ]);
         abort_unless(MessagingExtensions::canReply($thread, lock: true), 403);
-        $this->write($thread, $id, $data['body']);
+        $this->writeInquiryOnce($thread, $id, $data['body'], $receipt);
 
         return $thread;
+    }
+
+    // Call only within the existing participant-locked transaction.
+    private function writeInquiryOnce(Conversation $thread, int $sender, string $body, ?array $receipt): void
+    {
+        $fingerprint = MessageSubmission::fingerprint($body, null, null);
+        if (! MessageSubmission::alreadySent($receipt, $fingerprint, lock: true)) {
+            $this->write($thread, $sender, $body);
+            MessageSubmission::record($receipt, $fingerprint, $sender);
+        }
     }
 
     public function archiveSelected(Request $request)

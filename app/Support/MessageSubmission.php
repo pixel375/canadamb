@@ -10,14 +10,14 @@ final class MessageSubmission
 {
     private const PREFIX = 'canadamb:message-submission:';
 
-    public static function issue(int $sender, int $conversation): string
+    public static function issue(int $sender, int|string $conversation): string
     {
         $value = now()->addDay()->timestamp.'.'.Str::random(40);
 
         return $value.'.'.self::sign($sender, $conversation, $value);
     }
 
-    public static function receipt(int $sender, int $conversation, ?string $token): ?array
+    public static function receipt(int $sender, int|string $conversation, ?string $token): ?array
     {
         // Compatibility with earlier clients that do not supply a form token.
         if ($token === null) {
@@ -30,6 +30,11 @@ final class MessageSubmission
         }
 
         return ['key' => self::PREFIX.$sender.':'.hash('sha256', $token), 'expiration' => (int) $parts[1]];
+    }
+
+    public static function inquiryScope(string $path, int $recipient): string
+    {
+        return 'inquiry:'.$path.':'.$recipient;
     }
 
     public static function fingerprint(string $body, ?string $photo, ?string $document): string
@@ -65,7 +70,7 @@ final class MessageSubmission
         DB::table('cache')->insert($receipt + ['value' => $fingerprint]);
     }
 
-    private static function sign(int $sender, int $conversation, string $value): string
+    private static function sign(int $sender, int|string $conversation, string $value): string
     {
         return hash_hmac('sha256', 'message-submission|'.$sender.'|'.$conversation.'|'.$value, (string) config('app.key'));
     }

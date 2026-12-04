@@ -8,6 +8,7 @@ use App\Models\JobPosting;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\MessageSubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -30,6 +31,43 @@ class ExtendedMessagingTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_initial_inquiry_replays_are_scoped_to_target_sender_and_owner(): void
+    {
+        config(['network.extended_messaging' => true, 'network.business_inquiry_controls' => true]);
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $replacement = User::factory()->create();
+        $business = Business::create(['slug' => 'replay-inquiry', 'name' => 'Replay Inquiry', 'category' => 'services', 'status' => 'active']);
+        $business->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Inquiry Road']);
+        $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Local helper', 'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/apply', 'closing_on' => today()->addWeek()->toDateString()]);
+        $job->forceFill(['status' => 'approved', 'published_at' => now()])->save();
+        DB::table('business_inquiry_settings')->insert(['business_id' => $business->id, 'owner_id' => $owner->id, 'business_inquiries' => true, 'job_inquiries' => true, 'updated_at' => now()]);
+        $base = 'https://brandonmb.ca';
+        $businessPath = '/businesses/'.$business->id.'/message';
+        $jobPath = '/jobs/'.$job->id.'/message';
+        $this->actingAs($member);
+        $page = $this->get($base.'/businesses/'.$business->slug)->assertOk();
+        $this->assertSame(1, preg_match('/name="submission" value="([^"]+)"/', $page->getContent(), $match));
+        $data = ['body' => 'Business question', 'submission' => $match[1]];
+        $this->post($base.$businessPath, $data)->assertRedirect();
+        $this->post($base.$businessPath, $data)->assertRedirect();
+        $this->postJson($base.$jobPath, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $token = MessageSubmission::issue($member->id, MessageSubmission::inquiryScope($jobPath, $owner->id));
+        $jobData = ['body' => 'Job question', 'submission' => $token];
+        $this->post($base.$jobPath, $jobData)->assertRedirect();
+        $this->post($base.$jobPath, $jobData)->assertRedirect();
+        $this->assertDatabaseCount('messages', 2);
+        $this->assertDatabaseCount('conversations', 2);
+        $business->members()->detach($owner->id);
+        $business->members()->attach($replacement->id, ['role' => 'owner']);
+        DB::table('business_inquiry_settings')->where('business_id', $business->id)->update(['owner_id' => $replacement->id]);
+        $this->postJson($base.$businessPath, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->postJson($base.$jobPath, $jobData)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->assertDatabaseCount('conversations', 2);
+        $this->assertDatabaseCount('messages', 2);
     }
 
     public function test_marketplace_messages_reopen_archives_even_during_a_feature_pause(): void
