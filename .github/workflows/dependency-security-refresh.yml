@@ -1,6 +1,9 @@
-name: Resolve targeted Symfony security updates
+name: Resolve targeted Laravel security update
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dependency-security-refresh.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,7 +25,7 @@ jobs:
       - name: Resolve compatible security patches without scripts or installation
         run: |
           cp composer.lock /tmp/original.lock
-          composer update symfony/http-kernel symfony/mailer symfony/routing symfony/serializer --with-all-dependencies --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
+          composer update 'laravel/framework:13.44.1' --with-all-dependencies --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
           composer validate --strict
           composer audit --locked
       - name: Emit only resolved package metadata and lock checksum
