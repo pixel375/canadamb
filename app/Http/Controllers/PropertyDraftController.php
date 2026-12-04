@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
+use App\Support\PropertySubmission;
 use App\Support\PublicationCommunity;
 use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
@@ -93,22 +95,38 @@ class PropertyDraftController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
         $returnFilters = $this->ownerReturnFilters($request);
+        $owner = $request->user()->id;
+        $token = $request->validate(['submission' => 'nullable|string|max:160'])['submission'] ?? null;
+        $receipt = PropertySubmission::receipt($owner, $request->attributes->get('site')->id, $token);
         $data = $this->draftData($request);
-        $paths = $photos->store($request->file('photos', []), 'property-drafts', 'local');
+        $files = $request->file('photos', []);
+        $fingerprint = $receipt ? PropertySubmission::fingerprint($data, $files) : '';
+        $paths = $photos->store($files, 'property-drafts', 'local');
         try {
-            $item = DB::transaction(function () use ($request, $data, $paths) {
-                $item = PropertyListing::create($data + ['owner_id' => $request->user()->id]);
+            [$property, $created] = DB::transaction(function () use ($request, $owner, $data, $paths, $receipt, $fingerprint) {
+                User::lockForUpdate()->findOrFail($owner);
+                if (($existing = PropertySubmission::existing($receipt, $fingerprint)) !== null) {
+                    return [$this->owned($request)->find($existing)?->id, false];
+                }
+                $item = PropertyListing::create($data + ['owner_id' => $owner]);
                 $item->photos()->createMany($paths);
-                Audit::record('property-draft.created', $request->user()->id, context: ['property' => $item->id]);
+                Audit::record('property-draft.created', $owner, context: ['property' => $item->id]);
+                PropertySubmission::record($receipt, $fingerprint, $owner, $item->id);
 
-                return $item;
-            });
+                return [$item->id, true];
+            }, attempts: 3);
         } catch (Throwable $exception) {
             $photos->delete($paths, 'local', 'property-drafts');
             throw $exception;
         }
+        if (! $created) {
+            $photos->delete($paths, 'local', 'property-drafts');
 
-        return redirect($this->ownerDetailPath($item->id, $returnFilters))->with('status', 'Private property draft saved.');
+            return redirect($property ? $this->ownerDetailPath($property, $returnFilters) : $this->ownerReturnPath($returnFilters))
+                ->with('status', 'This draft was already saved.');
+        }
+
+        return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Private property draft saved.');
     }
 
     public function edit(Request $request, int $property)

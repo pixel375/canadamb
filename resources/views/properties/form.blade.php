@@ -6,6 +6,9 @@
         @if($duplicating ?? false)<p class="notice">Copied property details only. Private address, legal land description, availability date, photos and review declarations are not copied. Review the information before saving a new private draft.</p>@endif
         <form method="post" enctype="multipart/form-data" action="/account/properties{{ $item->exists ? '/'.$item->id : '' }}" class="form-stack">@csrf
             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
+            @unless($item->exists)
+                <input type="hidden" name="submission" value="{{ $errors->has('submission') ? \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id) : old('submission', \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id)) }}">
+            @endunless
             @if($item->exists)
                 @method('PUT')
                 <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">

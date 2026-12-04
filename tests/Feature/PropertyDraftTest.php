@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\Site;
 use App\Models\User;
+use App\Support\PropertySubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +18,34 @@ class PropertyDraftTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public function test_property_creation_receipts_prevent_duplicate_drafts_and_photos(): void
+    {
+        config(['network.property_drafts' => true]);
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $base = 'https://brandonmb.ca/account/properties';
+        $page = $this->actingAs($owner)->get($base.'/new')->assertOk();
+        $this->assertSame(1, preg_match('/name="submission" value="([^"]+)"/', $page->getContent(), $match));
+        $data = ['title' => 'Replay acreage', 'description' => 'A private property draft fixture with photos.',
+            'transaction' => 'sale', 'property_type' => 'acreage', 'seller_type' => 'owner', 'price' => '310000',
+            'submission' => $match[1], 'photos' => [UploadedFile::fake()->image('acreage.jpg')]];
+        $this->post($base, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $item = PropertyListing::sole();
+        $this->post($base, $data)->assertRedirect('/account/properties/'.$item->id)->assertSessionHas('status', 'This draft was already saved.');
+        $this->assertDatabaseCount('property_listings', 1);
+        $this->assertCount(2, Storage::disk('local')->allFiles('property-drafts'));
+        $this->postJson($base, array_replace($data, ['title' => 'Changed acreage']))->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->assertCount(2, Storage::disk('local')->allFiles('property-drafts'));
+        $this->actingAs(User::factory()->create())->postJson($base, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->actingAs($owner)->postJson('https://canadamb.ca/account/properties', $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->assertDatabaseCount('property_listings', 1);
+        $site = Site::where('domain', 'brandonmb.ca')->sole();
+        $fresh = PropertySubmission::issue($owner->id, $site->id);
+        $this->post($base, array_replace($data, ['submission' => $fresh]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('property_listings', 2);
+        $this->assertCount(4, Storage::disk('local')->allFiles('property-drafts'));
+    }
 
     public function test_private_property_drafts_are_location_scoped_and_cannot_be_published_by_review(): void
     {
