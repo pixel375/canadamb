@@ -87,8 +87,26 @@ class ExtendedMessagingTest extends TestCase
         }
         $this->assertNotNull($thread->fresh()->buyer_archived_at);
         $this->assertNotNull($thread->fresh()->seller_archived_at);
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $this->get('https://brandonmb.ca/account/messages?view=archived')->assertOk()
+                ->assertViewHas('readCutoff', null)->assertViewHas('extended', true)->assertSee('Archive pause fixture')
+                ->assertDontSee('Mark all messages as read');
+            $queries = collect(DB::getQueryLog())->filter(function (array $query) {
+                $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                return str_contains($sql, 'max(id)') && str_contains($sql, 'from messages') && str_contains($sql, 'where conversation_id in');
+            });
+            $this->assertCount(0, $queries, 'Archived inbox must not calculate an unused read cutoff.');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         config(['network.extended_messaging' => false]);
-        $this->actingAs($buyer)->post($url, ['body' => 'New question during feature pause.'])->assertRedirect();
+        $this->actingAs($buyer)->get('https://brandonmb.ca/account/messages?view=archived')->assertNotFound();
+        $this->get('https://brandonmb.ca/account/messages')->assertOk()->assertViewHas('extended', false)->assertViewHas('direct', false);
+        $this->post($url, ['body' => 'New question during feature pause.'])->assertRedirect();
         $this->assertNull($thread->fresh()->buyer_archived_at);
         $this->assertNull($thread->fresh()->seller_archived_at);
         config(['network.extended_messaging' => true]);

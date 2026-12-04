@@ -12,8 +12,8 @@ final class MessagingExtensions
 {
     public static function enabled(): bool
     {
-        return (bool) config('network.extended_messaging') && Schema::hasColumn('conversations', 'inquiry_key')
-            && Schema::hasColumn('conversations', 'buyer_archived_at') && Schema::hasColumn('conversations', 'seller_archived_at');
+        return (bool) config('network.extended_messaging')
+            && Schema::hasColumns('conversations', ['inquiry_key', 'buyer_archived_at', 'seller_archived_at']);
     }
 
     public static function canReply(Conversation $thread, bool $lock = false): bool

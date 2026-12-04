@@ -37,10 +37,12 @@ class MessagesController extends Controller
     {
         $id = $request->user()->id;
         BoundedPages::validate($request);
-        $filters = $this->inboxFilters($request);
+        // Reuse these read-only feature checks for this inbox rendering only.
+        $extended = MessagingExtensions::enabled();
+        $direct = $extended && DirectMessaging::enabled();
+        $filters = $this->inboxFilters($request, $extended, $direct);
         $unread = fn ($messages) => $messages->where('sender_id', '!=', $id)
             ->whereRaw('messages.id > CASE WHEN conversations.buyer_id = ? THEN conversations.buyer_last_read_id ELSE conversations.seller_last_read_id END', [$id]);
-        $extended = MessagingExtensions::enabled();
         $threads = Conversation::forMember($id)
             ->when(($filters['role'] ?? null) === 'sent', fn ($query) => $query->where('buyer_id', $id))
             ->when(($filters['role'] ?? null) === 'received', fn ($query) => $query->where('seller_id', $id))
@@ -71,19 +73,24 @@ class MessagesController extends Controller
             ->orderBy('updated_at', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')
             ->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(10)->appends($filters + LocationScope::detailParams());
 
-        $unreadThreads = $this->activeInbox($id)->whereHas('messages', $unread);
-        $readCutoff = Message::whereIn('conversation_id', $unreadThreads->select('id'))->where('sender_id', '!=', $id)->max('id');
+        $readCutoff = null;
+        if (($filters['view'] ?? null) !== 'archived') {
+            $unreadThreads = $this->activeInbox($id, $extended)->whereHas('messages', $unread);
+            $readCutoff = Message::whereIn('conversation_id', $unreadThreads->select('id'))->where('sender_id', '!=', $id)->max('id');
+        }
 
-        return response()->view('messages.index', ['threads' => $threads, 'member' => $id, 'filters' => $filters, 'readCutoff' => $readCutoff])
+        return response()->view('messages.index', ['threads' => $threads, 'member' => $id, 'filters' => $filters, 'readCutoff' => $readCutoff,
+            'extended' => $extended, 'direct' => $direct])
             ->header('Cache-Control', 'private, no-store');
     }
 
-    private function inboxFilters(Request $request): array
+    private function inboxFilters(Request $request, ?bool $extended = null, ?bool $direct = null): array
     {
         $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official',
             'role' => 'nullable|in:sent,received', 'sort' => 'nullable|in:recent,oldest']);
-        abort_if(! MessagingExtensions::enabled() && (($filters['view'] ?? null) === 'archived' || in_array($filters['kind'] ?? null, ['business', 'job'], true)), 404);
-        abort_if(! DirectMessaging::enabled() && in_array($filters['kind'] ?? null, ['member', 'official'], true), 404);
+        abort_if((($filters['view'] ?? null) === 'archived' || in_array($filters['kind'] ?? null, ['business', 'job'], true))
+            && ! ($extended ?? MessagingExtensions::enabled()), 404);
+        abort_if(in_array($filters['kind'] ?? null, ['member', 'official'], true) && ! ($direct ?? DirectMessaging::enabled()), 404);
 
         return $filters;
     }
@@ -109,9 +116,9 @@ class MessagesController extends Controller
         return array_filter($filters, fn ($value) => $value !== null && $value !== '');
     }
 
-    private function activeInbox(int $member)
+    private function activeInbox(int $member, ?bool $extended = null)
     {
-        return Conversation::forMember($member)->when(MessagingExtensions::enabled(), fn ($query) => $query
+        return Conversation::forMember($member)->when($extended ?? MessagingExtensions::enabled(), fn ($query) => $query
             ->whereRaw('CASE WHEN buyer_id = ? THEN buyer_archived_at ELSE seller_archived_at END IS NULL', [$member]));
     }
 

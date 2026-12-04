@@ -64,7 +64,12 @@ class DirectMessagingTest extends TestCase
         $officialPath = '/account/messages/'.$official->id;
         $this->assertDatabaseHas('audit_logs', ['action' => 'message.official-started', 'actor_id' => $admin->id]);
         $this->get($base.$path)->assertNotFound();
-        $this->actingAs($recipient)->get($base.'/account/messages?kind=official')->assertOk()->assertSee('Official administrator')->assertDontSee('Direct member conversation');
+        $this->actingAs($recipient)->get($base.'/account/messages?kind=official')->assertOk()->assertViewHas('direct', true)->assertSee('Official administrator')->assertDontSee('Direct member conversation');
+        config(['network.direct_messaging' => false]);
+        $this->get($base.'/account/messages?kind=official')->assertNotFound();
+        $this->get($base.'/account/messages')->assertOk()->assertViewHas('extended', true)->assertViewHas('direct', false)->assertDontSee('Messaging preferences');
+        config(['network.direct_messaging' => true]);
+        $this->get($base.'/account/messages?kind=official')->assertOk()->assertViewHas('direct', true)->assertSee('Messaging preferences');
         $this->get($base.$officialPath)->assertOk()->assertSee('Started by a CanadaMB administrator');
         DB::table('account_restrictions')->insert(['user_id' => $sender->id, 'status' => 'suspended', 'reason' => 'review', 'updated_by' => $admin->id, 'updated_at' => now()]);
         $this->postJson($base.$path.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);

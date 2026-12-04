@@ -1,7 +1,7 @@
 <x-layouts.site title="Messages">
     <div class="container page-shell message-workspace">
         <div class="page-intro message-inbox-heading"><h1>Messages</h1>
-            @if(auth()->user()->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
+            @if(auth()->user()->hasVerifiedEmail() && $direct)
                 <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
             @endif
         </div>
@@ -22,7 +22,7 @@
                 @foreach(\App\Support\LocationScope::detailParams() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                 @if($unreadOnly || $archived)<input type="hidden" name="view" value="{{ $archived ? 'archived' : 'unread' }}">@endif
                 <input type="search" name="q" maxlength="100" value="{{ $keyword }}" placeholder="Search messages" aria-label="Search conversations">
-                @if(\App\Support\MessagingExtensions::enabled())<label class="message-kind-filter"><span>Conversation type</span><select name="kind"><option value="">All types</option>@foreach(['marketplace' => 'Marketplace', 'business' => 'Business inquiries', 'job' => 'Job inquiries'] + (\App\Support\DirectMessaging::enabled() ? ['member' => 'Direct member', 'official' => 'Official administrator'] : []) as $key => $label)<option value="{{ $key }}" @selected($kind === $key)>{{ $label }}</option>@endforeach</select></label>@endif
+                @if($extended)<label class="message-kind-filter"><span>Conversation type</span><select name="kind"><option value="">All types</option>@foreach(['marketplace' => 'Marketplace', 'business' => 'Business inquiries', 'job' => 'Job inquiries'] + ($direct ? ['member' => 'Direct member', 'official' => 'Official administrator'] : []) as $key => $label)<option value="{{ $key }}" @selected($kind === $key)>{{ $label }}</option>@endforeach</select></label>@endif
                 <label class="message-kind-filter"><span>My role</span><select name="role"><option value="">Any conversation</option><option value="sent" @selected(($filters['role'] ?? '') === 'sent')>I contacted someone</option><option value="received" @selected(($filters['role'] ?? '') === 'received')>Received inquiries</option></select></label>
                 <label class="message-kind-filter"><span>Sort</span><select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Recent activity</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest activity</option></select></label>
                 <button class="button button-primary" type="submit"><x-icon name="search" size="18"/> Search</button>
@@ -30,7 +30,7 @@
             <nav class="message-filter-tabs" aria-label="Message filters">
                 <a href="{{ $allUrl }}" @if(!$unreadOnly && !$archived) aria-current="page" @endif>All messages</a>
                 <a href="{{ $unreadUrl }}" @if($unreadOnly) aria-current="page" @endif>Unread</a>
-                @if(\App\Support\MessagingExtensions::enabled())<a href="{{ $urlFor(['view' => 'archived']) }}" @if($archived) aria-current="page" @endif>Archived</a>@endif
+                @if($extended)<a href="{{ $urlFor(['view' => 'archived']) }}" @if($archived) aria-current="page" @endif>Archived</a>@endif
                 @if($params)<a href="{{ \App\Support\LocationScope::detailUrl('/account/messages', $currentView ? ['view' => $currentView] : []) }}">Clear search</a>@endif
             </nav>
             @if($readCutoff && !$archived)
@@ -54,7 +54,7 @@
                         <span class="message-thread-copy">
                             <span class="message-thread-name">{{ $other->name }} @if($thread->blocked_by_me)<small class="field-note"> · Blocked</small>@endif</span>
                             <strong>{{ $thread->title() }}</strong>
-                            @if(\App\Support\MessagingExtensions::enabled())<span class="message-thread-kind @if($thread->currentOfficialInitiator()) official-message-label @endif">{{ $thread->kindLabel() }}</span>@endif
+                            @if($extended)<span class="message-thread-kind @if($thread->currentOfficialInitiator()) official-message-label @endif">{{ $thread->kindLabel() }}</span>@endif
                             @if($thread->latestMessage)
                                 <span class="message-thread-preview">{{ $thread->latestMessage->sender_id === $member ? 'You: ' : '' }}{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($thread->latestMessage->body), 100) }}</span>
                             @endif
@@ -64,7 +64,7 @@
                             @if($thread->unread)<span class="message-unread-count">{{ $thread->unread }} unread</span>@endif
                         </span>
                     </a>
-                    @if(\App\Support\MessagingExtensions::enabled())
+                    @if($extended)
                         <form class="inbox-archive" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id.'/archive', array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}" data-confirm-action="{{ $archived ? 'Restore conversation?' : 'Archive conversation?' }}">@csrf
                             @if($archived)@method('DELETE')@endif
                             <input type="hidden" name="version" value="{{ $thread->archiveVersion($member, (int) $thread->latestMessage?->id) }}">
