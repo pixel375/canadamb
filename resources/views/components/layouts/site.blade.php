@@ -376,6 +376,7 @@
         <div>
             <strong>{{ $site->name }}</strong>
             <p>Independent Manitoba community network.</p>
+            @unless($isPreview)<small class="site-build-version" data-build-version="{{ config('release.version') }}">v{{ config('release.version') }}</small>@endunless
         </div>
         @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
             <div class="pwa-install" id="pwa-install" hidden>

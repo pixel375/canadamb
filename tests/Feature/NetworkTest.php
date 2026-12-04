@@ -20,6 +20,20 @@ class NetworkTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_both_portals_display_the_same_release_local_build_version(): void
+    {
+        $version = config('release.version');
+        $this->assertIsString($version);
+        $this->assertMatchesRegularExpression('/^[0-9]+\.[0-9]+\.[0-9]+$/D', $version);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $origin) {
+            foreach (['/', '/marketplace', '/community'] as $path) {
+                $this->get($origin.$path)->assertOk()
+                    ->assertSee('data-build-version="'.$version.'"', false)
+                    ->assertSee('v'.$version);
+            }
+        }
+    }
+
     public function test_browsing_location_lookups_are_memoized_only_within_safe_requests(): void
     {
         $site = Site::where('code', 'network')->sole();

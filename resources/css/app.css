@@ -115,6 +115,7 @@ p { color: var(--muted); }
 .footer-inner { display: flex; justify-content: space-between; gap: 22px; padding-block: 26px; font-size: .84rem; }
 .footer-inner strong { font: 850 1.1rem var(--display); }
 .footer-inner p { margin-top: 3px; }
+.site-build-version { display: block; margin-top: 4px; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .footer-inner nav { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
 .footer-inner nav a { color: var(--link); font-weight: 650; }
 .page-shell { padding-block: 32px 60px; min-height: 56vh; }
