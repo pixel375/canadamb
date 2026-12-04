@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JobSearch;
 use App\Models\User;
+use App\Support\BoundedPages;
 use App\Support\JobBoard;
 use App\Support\JobSearches;
 use App\Support\LocationScope;
@@ -53,6 +54,7 @@ class JobSearchController extends Controller
     public function show(Request $request, int $search)
     {
         $item = $this->owned($request)->findOrFail($search);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $filters = $request->validate(['view' => 'nullable|in:new,all']);
         $onlyNew = $item->alerts && ($filters['view'] ?? 'new') === 'new';

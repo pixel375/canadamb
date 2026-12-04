@@ -69,8 +69,12 @@ class JobSearchesTest extends TestCase
         $this->artisan('notifications:search-alert-preview', ['--limit' => 51])->assertFailed();
         $this->get($base)->assertOk()->assertSee('1 new match')->assertSee('Keywords: clerk')->assertSee('Employer: Alert employer')->assertSee('Minimum pay: $25.00');
         $this->get($url)->assertOk()->assertSee('Matching clerk')->assertDontSee('Pending clerk')->assertDontSee('Other city clerk')->assertDontSee('Low pay clerk')->assertDontSee('Unrelated employer clerk');
-        $this->get('https://canadamb.ca/account/job-searches/'.$search->id)->assertNotFound();
-        $this->actingAs($stranger)->get($url)->assertNotFound();
+        $this->get($url.'?page=99999999')->assertRedirect('/account/job-searches/'.$search->id)->assertSessionHasErrors('page');
+        $this->getJson($url.'?page%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors('page');
+        $this->get($url.'?page=1')->assertOk()->assertSee('Matching clerk');
+        $this->get('https://canadamb.ca/account/job-searches/'.$search->id.'?page=99999999')->assertNotFound();
+        $this->actingAs($stranger)->get($url.'?page=99999999')->assertNotFound();
+        $this->get($url)->assertNotFound();
         $this->post($url.'/read')->assertNotFound();
         // The displayed cutoff must exclude a posting published in the same second
         // after the page was rendered. The single and batch actions share this boundary.

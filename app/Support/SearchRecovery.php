@@ -19,13 +19,17 @@ final class SearchRecovery
         $management = $request->is('account/listings', 'account/events', 'account/properties', 'account/messages',
             'account/notifications', 'account/community-notifications', 'account/businesses', 'account/discussions', 'account/replies',
             'account/followed-discussions', 'account/saved', 'account/saved-jobs', 'account/saved-properties', 'account/content-reports',
-            'account/listing-reports', 'account/business-disputes', 'account/business-access', 'account/blocked-members', 'account/properties/history',
+            'account/listing-reports', 'account/business-disputes', 'account/business-access', 'account/blocked-members', 'account/properties/history', 'account/privacy-requests',
             'account/businesses/*/jobs', 'account/businesses/*/updates', 'account/businesses/*/changes',
             'admin/members', 'admin/moderation', 'admin/community', 'admin/jobs', 'admin/properties', 'admin/content-reports',
             'admin/business-review', 'admin/business-ownership', 'admin/business-media', 'admin/business-changes',
             'admin/business-disputes', 'admin/business-transfers', 'admin/audit', 'admin/news', 'admin/notifications',
             'admin/advertising', 'admin/entitlements', 'admin/privacy-requests', 'admin/test-accounts');
-        if (! $public && ! $management) {
+        // Detail recovery is limited to the page parameter on known paginated
+        // views. Do not reinterpret other validation failures or private IDs.
+        $detailPage = isset($error->errors()['page'])
+            && (bool) preg_match('~^(?:community/[1-9][0-9]*|businesses/[^/]+|account/listings/[1-9][0-9]*/history|account/job-searches/[1-9][0-9]*|account/businesses/[1-9][0-9]*/(?:media|advertising))$~D', $request->path());
+        if (! $public && ! $management && ! $detailPage) {
             return null;
         }
         $path = $request->is('events/calendar') ? '/events' : '/'.ltrim($request->path(), '/');

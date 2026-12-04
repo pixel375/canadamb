@@ -66,6 +66,7 @@ class BusinessController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
         $business = $this->directory->visible($site)->with('openLocations.location')->where('slug', $slug)->firstOrFail();
+        BoundedPages::validate($request);
         $owner = $this->directory->canonicalSite($business);
         $canonical = NetworkUrl::to($owner, '/businesses/'.$business->slug);
         $multiCommunity = $business->openLocations->pluck('location_id')->unique()->count() > 1;

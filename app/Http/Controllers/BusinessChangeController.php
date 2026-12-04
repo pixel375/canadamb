@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
@@ -21,6 +22,7 @@ class BusinessChangeController extends Controller
     public function index(Request $request, int $business)
     {
         $item = $this->managed($request, $business);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $branches = $item->locations()->with('location')->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->get();
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
@@ -150,6 +152,7 @@ class BusinessChangeController extends Controller
     public function queue(Request $request)
     {
         abort_unless(BusinessChanges::enabled(), 404);
+        BoundedPages::validate($request);
         $id = $request->user()->id;
         $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn,stale', 'reference' => 'nullable|integer|min:1', 'kind' => 'nullable|in:branch-add,branch-address,branch-close,branch-reopen,branch-relocate,contact']);
         $items = DB::table('business_change_requests')

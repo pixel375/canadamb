@@ -193,6 +193,7 @@ class MarketplaceController extends Controller
         abort_unless($this->marketplace->enabled($site), 404);
         $item = Listing::with('location')->where('user_id', $request->user()->id)
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->findOrFail($listing);
+        BoundedPages::validate($request);
         $filters = $this->sellerReturnFilters($request);
         $returnUrl = $this->sellerReturnPath($filters);
         $history = DB::table('listing_status_history')->where('listing_id', $item->id)

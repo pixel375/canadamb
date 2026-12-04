@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class AccountPrivacyController extends Controller
     public function index(Request $request)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate(['status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review']);
         $owned = DB::table('account_privacy_requests')->where('user_id', $request->user()->id);
         $openCount = (clone $owned)->whereIn('status', ['pending', 'in-review'])->count();
@@ -65,6 +67,7 @@ class AccountPrivacyController extends Controller
     public function queue(Request $request)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate([
             'status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review',
             'reference' => 'nullable|integer|min:1',

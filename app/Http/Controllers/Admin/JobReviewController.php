@@ -7,6 +7,7 @@ use App\Models\Business;
 use App\Models\JobPosting;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
@@ -20,6 +21,7 @@ class JobReviewController extends Controller
     public function index(Request $request, JobBoard $board)
     {
         $filters = $request->validate($this->filterRules());
+        BoundedPages::validate($request);
         $matching = $board->scope(isset($filters['location']) ? (int) $filters['location'] : null)->whereIn('status', ['pending', 'approved', 'rejected', 'expired', 'withdrawn'])
             ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
             ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))

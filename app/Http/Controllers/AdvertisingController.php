@@ -6,6 +6,7 @@ use App\Models\AdvertisingCampaign;
 use App\Models\Business;
 use App\Models\Site;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\CommercialCatalog;
 use App\Support\CommercialRecords;
 use App\Support\KeywordSearch;
@@ -20,6 +21,7 @@ class AdvertisingController extends Controller
     public function index(Request $request, int $business)
     {
         $item = $this->owned($request, $business);
+        BoundedPages::validate($request);
         $locations = $item->openLocations()->pluck('location_id');
         $portals = Site::where('status', 'active')->where(fn ($query) => $query->whereNull('location_id')->orWhereIn('location_id', $locations))->orderBy('name')->get();
         $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',

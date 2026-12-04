@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
@@ -20,6 +21,7 @@ class BusinessMediaController extends Controller
     public function index(Request $request, int $business)
     {
         $item = $this->managed($request, $business);
+        BoundedPages::validate($request);
         $items = DB::table('business_profile_media')->where('business_id', $business)->latest('id')->paginate(20)->appends(LocationScope::detailParams());
 
         return response()->view('business.media', compact('item', 'items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
@@ -77,6 +79,7 @@ class BusinessMediaController extends Controller
     public function queue(Request $request)
     {
         abort_unless(BusinessMedia::enabled(), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate(['status' => 'nullable|in:pending,approved']);
         $status = $filters['status'] ?? 'pending';
         $items = BusinessMedia::reviewableBy($request->user()->id)->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')

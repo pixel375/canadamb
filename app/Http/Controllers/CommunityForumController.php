@@ -99,6 +99,7 @@ class CommunityForumController extends Controller
     public function thread(Request $request, int $thread)
     {
         $item = $this->visible($request)->findOrFail($thread);
+        BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $canonical = NetworkUrl::to($this->community->canonicalSite($item, 'community'), '/community/'.$item->id);
 

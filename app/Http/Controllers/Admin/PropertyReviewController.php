@@ -9,6 +9,7 @@ use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,7 @@ class PropertyReviewController extends Controller
     public function index(Request $request)
     {
         abort_unless(config('network.property_drafts'), 404);
+        BoundedPages::validate($request);
         $filters = $request->validate($this->filterRules());
         $matching = $this->reviewable($request)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))

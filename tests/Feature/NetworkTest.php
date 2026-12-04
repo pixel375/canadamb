@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
@@ -184,6 +185,31 @@ class NetworkTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
             ->assertOk()->assertSee('Read-only configuration indicators')->assertSee('Separate acceptance required')
             ->assertSee('Prelaunch password gate')->assertDontSee('Approved IP entries');
+    }
+
+    public function test_detail_pagination_preserves_visibility_and_admin_queue_bounds(): void
+    {
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $thread = CommunityThread::create(['author_id' => $member->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Detail pagination fixture', 'body' => 'Community information.', 'category' => 'general']);
+        $thread->forceFill(['status' => 'approved'])->save();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $url = $host.'/community/'.$thread->id;
+            $this->actingAs($member)->get($url.'?page=99999999')->assertRedirect('/community/'.$thread->id)->assertSessionHasErrors('page');
+            $this->getJson($url.'?page%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors('page');
+            $this->get($url.'?page=2')->assertOk();
+        }
+        $thread->forceFill(['status' => 'pending'])->save();
+        $this->actingAs(User::factory()->create())->get('https://canadamb.ca/community/'.$thread->id.'?page=99999999')->assertNotFound();
+        $this->get('https://canadamb.ca/admin/jobs?page=99999999')->assertForbidden();
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/jobs?page=99999999')->assertRedirect('/admin/jobs')->assertSessionHasErrors('page');
+        $this->getJson('https://canadamb.ca/admin/jobs?page=-1')->assertUnprocessable()->assertJsonValidationErrors('page');
+        $this->get('https://canadamb.ca/admin/jobs?page=2')->assertOk();
+        config(['network.property_drafts' => false]);
+        $this->get('https://canadamb.ca/admin/properties?page=99999999')->assertNotFound();
+        config(['network.property_drafts' => true]);
+        $this->get('https://canadamb.ca/admin/properties?page=99999999')->assertRedirect('/admin/properties')->assertSessionHasErrors('page');
     }
 
     public function test_member_content_pagination_recovers_on_both_portals(): void
