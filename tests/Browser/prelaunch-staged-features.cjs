@@ -7,7 +7,8 @@ const password = 'New-browser-qa-42';
 (async () => {
     fs.mkdirSync('test-results', { recursive: true });
     const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    // This suite injects request failures; the separate local-utilities suite tests real workers.
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const admin = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const visit = async (p, path) => {
         const response = await p.goto(host + path);
@@ -171,21 +172,34 @@ const password = 'New-browser-qa-42';
         await photoGallery.waitFor();
         check((await page.request.get(host + publicImage)).ok(), 'Approved business image not public');
         const galleryLink = photoGallery.locator('[data-gallery-item]').first();
-        const fullPhoto = new URL(await galleryLink.getAttribute('href'), host).href;
-        const failPhoto = route => route.fulfill({ status: 503, body: 'Temporarily unavailable' });
-        await page.route(fullPhoto, failPhoto);
+        const originalHref = await galleryLink.getAttribute('href');
+        // The first gallery image already uses the full-size URL. A unique
+        // fixture URL prevents Chromium reusing its decoded image in memory.
+        const failureUrl = new URL(originalHref, page.url());
+        failureUrl.searchParams.set('qa_failure', '1');
+        let failedPhotoRequests = 0;
+        const failPhoto = route => {
+            failedPhotoRequests++;
+            return route.fulfill({ status: 503, headers: { 'Cache-Control': 'no-store' }, body: 'Temporarily unavailable' });
+        };
+        await page.route(failureUrl.href, failPhoto);
+        await galleryLink.evaluate((link, url) => { link.href = url; }, failureUrl.href);
         await galleryLink.click();
         const photoDialog = photoGallery.locator('[data-gallery-dialog]');
         await photoDialog.waitFor({ state: 'visible' });
         await photoDialog.getByText('Could not load photo. Reopen to retry.', { exact: true }).waitFor();
+        check(failedPhotoRequests === 1, 'Simulated full-image failure was not intercepted exactly once');
         check(await photoDialog.locator('[data-gallery-preview]').isHidden(), 'Failed image remained visible');
         await page.keyboard.press('Escape');
         await photoDialog.waitFor({ state: 'hidden' });
-        await page.unroute(fullPhoto, failPhoto);
+        await page.unroute(failureUrl.href, failPhoto);
+        // Retry the same image URL, now served by the actual disposable backend.
         await galleryLink.click();
         await photoDialog.locator('[data-gallery-preview]').waitFor({ state: 'visible' });
         check(await photoDialog.locator('.photo-viewer-status').isHidden(), 'Loaded image retained error status');
+        check(await photoDialog.locator('[data-gallery-preview]').evaluate(image => image.complete && image.naturalWidth > 0), 'Retry did not decode a real image');
         await page.keyboard.press('Escape');
+        await galleryLink.evaluate((link, href) => { link.setAttribute('href', href); }, originalHref);
         await visit(page, mediaPath);
         await mediaCard.getByRole('button', { name: 'Withdraw image' }).click();
         await mediaCard.getByText('Withdrawn', { exact: true }).waitFor();
