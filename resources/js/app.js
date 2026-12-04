@@ -924,9 +924,14 @@ if (activityEndpoint && !chatPanel) {
     let stopped = false;
     let timer;
     let delay = 45000;
+    // Initial HTML already contains the counts. Preserve the next refresh
+    // deadline when changing tabs; visibility must not defeat failure backoff.
+    let nextRefresh = Date.now() + delay;
     const schedule = () => {
         clearTimeout(timer);
-        if (!document.hidden && !stopped && activityEnabled) timer = setTimeout(refresh, delay);
+        if (!running && !document.hidden && !stopped && activityEnabled) {
+            timer = setTimeout(refresh, Math.max(0, Math.min(delay, nextRefresh - Date.now())));
+        }
     };
     async function refresh() {
         if (running || stopped || document.hidden || !activityEnabled) return;
@@ -949,13 +954,13 @@ if (activityEndpoint && !chatPanel) {
         } finally {
             clearTimeout(deadline);
             running = false;
+            nextRefresh = Date.now() + delay;
             schedule();
         }
     }
-    document.addEventListener('visibilitychange', () => {
-        clearTimeout(timer);
-        if (!document.hidden) refresh();
-    });
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('pagehide', () => clearTimeout(timer));
+    window.addEventListener('pageshow', event => { if (event.persisted) schedule(); });
     document.addEventListener('activity-preference-changed', schedule);
     window.addEventListener('storage', event => {
         if (event.key !== 'canadamb-activity-refresh') return;

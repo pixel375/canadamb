@@ -539,6 +539,60 @@ const fs = require('node:fs');
         await page.locator('#theme-choice-settings').selectOption('system');
         console.log('PASS: account device preferences persist and activity polling is restricted to verified pages');
 
+        // An isolated page with the existing authenticated session and no real
+        // activity traffic. Advance the browser clock without waiting 45s.
+        const pollingPage = await page.context().newPage();
+        let activityRequests = 0;
+        try {
+            await pollingPage.clock.install();
+            await pollingPage.addInitScript(() => {
+                window.qaActivityHidden = false;
+                Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.qaActivityHidden });
+            });
+            await pollingPage.route('**/account/activity-counts', async route => {
+                activityRequests++;
+                await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+            });
+            await pollingPage.goto(host + '/account/settings');
+            const toggleVisibility = () => pollingPage.evaluate(() => {
+                for (let i = 0; i < 4; i++) {
+                    window.qaActivityHidden = true;
+                    document.dispatchEvent(new Event('visibilitychange'));
+                    window.qaActivityHidden = false;
+                    document.dispatchEvent(new Event('visibilitychange'));
+                }
+            });
+            await toggleVisibility();
+            await pollingPage.clock.runFor(100);
+            check(activityRequests === 0, 'Rapid tab switching triggered an immediate activity request');
+            const first = pollingPage.waitForResponse(response => response.url().endsWith('/account/activity-counts'));
+            await pollingPage.clock.fastForward(45000);
+            await first;
+            // Allow the fetch rejection path to finish and schedule its backoff.
+            await pollingPage.clock.runFor(100);
+            check(activityRequests === 1, 'Scheduled activity refresh did not run exactly once');
+            await toggleVisibility();
+            await pollingPage.clock.runFor(100);
+            check(activityRequests === 1, 'Tab switching bypassed activity failure backoff');
+            await pollingPage.evaluate(() => {
+                window.qaActivityHidden = true;
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await pollingPage.clock.fastForward(95000);
+            check(activityRequests === 1, 'Hidden activity page sent a request');
+            const second = pollingPage.waitForResponse(response => response.url().endsWith('/account/activity-counts'));
+            await pollingPage.evaluate(() => {
+                window.qaActivityHidden = false;
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await pollingPage.clock.runFor(100);
+            await second;
+            check(activityRequests === 2, 'Overdue activity refresh did not resume once visible');
+        } finally {
+            await pollingPage.close();
+        }
+        console.log('PASS: activity polling respects visibility, deadlines and failure backoff');
+
 
 
 
