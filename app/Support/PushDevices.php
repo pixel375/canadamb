@@ -21,8 +21,19 @@ final class PushDevices
 
     public static function available(Site $site): bool
     {
-        return self::enabled() && self::publicKey() !== null
-            && (app(NetworkSettings::class)->forSite($site)['pwa_install_enabled'] ?? true);
+        return self::registrationState($site)['key'] !== null;
+    }
+
+    /** @return array{enabled:bool, key:?string} */
+    public static function registrationState(Site $site): array
+    {
+        $enabled = self::enabled();
+        $key = $enabled ? self::publicKey() : null;
+        if ($key !== null && ! (app(NetworkSettings::class)->forSite($site)['pwa_install_enabled'] ?? true)) {
+            $key = null;
+        }
+
+        return ['enabled' => $enabled, 'key' => $key];
     }
 
     public static function keyValid(string $value, int $length, bool $point = false): bool

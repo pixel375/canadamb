@@ -128,7 +128,7 @@ final class AccountNotificationsController extends Controller
     private function viewFilters(Request $request): array
     {
         return $request->validate(['submission_view' => 'nullable|in:all,unread', 'announcement_view' => 'nullable|in:all,unread',
-            'updates' => 'nullable|integer|min:1', 'announcements' => 'nullable|integer|min:1']);
+            'updates' => 'nullable|integer|min:1|max:9999999', 'announcements' => 'nullable|integer|min:1|max:9999999']);
     }
 
     private function clampPage(array $filters, string $key, int $remaining): array
@@ -176,6 +176,8 @@ final class AccountNotificationsController extends Controller
         $site = $request->attributes->get('site');
         $user = $request->user();
         $filters = $this->viewFilters($request);
+        $navigation = $request->validate(['view' => 'nullable|in:all,unread', 'page' => 'nullable|integer|min:1|max:9999999']);
+        $view = $navigation['view'] ?? 'all';
         $counts = $activity->counts($user, $site);
         // The layout displays these same counts. Share only this request's
         // read snapshot, never a cross-request cache of private activity.
@@ -183,7 +185,6 @@ final class AccountNotificationsController extends Controller
             'member' => $user->id, 'site' => $site->id, 'counts' => $counts,
         ]);
         $discussionsEnabled = app(Community::class)->enabled($site, 'community');
-        $view = $request->validate(['view' => 'nullable|in:all,unread'])['view'] ?? 'all';
         // Old notification links may still contain a section-specific page number.
         $legacyPage = isset($filters['announcement_view']) && ! isset($filters['submission_view'])
             ? ($filters['announcements'] ?? 1) : ($filters['updates'] ?? 1);
@@ -211,27 +212,31 @@ final class AccountNotificationsController extends Controller
                 ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
                 ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')))
                 ->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
-                ->paginate(self::PAGE_SIZE, ['*'], 'page', max(1, $request->integer('page') ?: (int) $legacyPage))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
+                ->paginate(self::PAGE_SIZE, ['*'], 'page', (int) ($navigation['page'] ?? $legacyPage))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
         }
         $items = collect($feed?->items() ?? []);
         $replyItems = $items->where('source', 'reply');
         $ownerDestinations = OwnerNotifications::recordDestinations($items->where('source', 'owner'));
-        $broadcastEnabled = BroadcastConsent::enabled();
-        $broadcastOptedIn = BroadcastConsent::optedIn($user->id);
-        $pushEnabled = PushDevices::enabled();
+        $broadcast = BroadcastConsent::memberState($user->id);
+        $broadcastEnabled = $broadcast['enabled'];
+        $broadcastOptedIn = $broadcast['opted_in'];
+        $push = PushDevices::registrationState($site);
+        $pushEnabled = $push['enabled'];
+        $pushKey = $push['key'];
         $pushDelivery = PushDelivery::available($site);
-        $pushKey = PushDevices::available($site) ? PushDevices::publicKey() : null;
         $pushDevices = $pushEnabled ? DB::table('push_devices')->join('sites', 'sites.id', '=', 'push_devices.site_id')
             ->where('push_devices.user_id', $user->id)->orderByDesc('push_devices.id')
             ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.created_at']) : collect();
         $directReplies = ReplyLinks::directNotificationIds($user->id, $replyItems->pluck('target_id')->all());
         $eventThreads = EventDiscussions::publicThreadIds($site, $replyItems->pluck('thread_id')->all());
-        $preferencesEnabled = NotificationPreferences::enabled();
-        $preferences = NotificationPreferences::forMember($user->id);
-        $jobAlertsEnabled = JobSearches::enabled($site) && $preferences['job_summary'];
+        $preferenceState = NotificationPreferences::memberState($user->id);
+        $preferencesEnabled = $preferenceState['enabled'];
+        $preferences = $preferenceState['preferences'];
+        $jobSearchesEnabled = JobSearches::enabled($site);
+        $jobAlertsEnabled = $jobSearchesEnabled && $preferences['job_summary'];
         $matchingSearches = $jobAlertsEnabled ? JobSearches::alertingSearchCount($user->id, $site) : 0;
 
-        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn'))
+        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobSearchesEnabled', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

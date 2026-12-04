@@ -27,6 +27,20 @@ class NotificationPreferencesTest extends TestCase
         });
     }
 
+    public function test_preference_state_is_fresh_and_respects_feature_availability(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        DB::table('notification_preferences')->insert(['user_id' => $member->id, 'discussion_replies' => false, 'job_summary' => false, 'updated_at' => now()]);
+        config(['network.notification_preferences' => false]);
+        $this->assertSame(['enabled' => false, 'preferences' => ['discussion_replies' => true, 'job_summary' => true]], NotificationPreferences::memberState($member->id));
+        config(['network.notification_preferences' => true]);
+        $this->assertSame(['enabled' => true, 'preferences' => ['discussion_replies' => false, 'job_summary' => false]], NotificationPreferences::memberState($member->id));
+        $this->assertSame(['discussion_replies' => true, 'job_summary' => true], NotificationPreferences::forMember($other->id));
+        DB::table('notification_preferences')->where('user_id', $member->id)->update(['discussion_replies' => true]);
+        $this->assertSame(['discussion_replies' => true, 'job_summary' => false], NotificationPreferences::forMember($member->id));
+    }
+
     public function test_account_preferences_preserve_follows_and_apply_across_portals(): void
     {
         $member = User::factory()->create();

@@ -38,7 +38,7 @@
                 <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/preferences') }}">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\NotificationPreferences::version($preferences) }}">
                     <label>Discussion replies and event comments<select name="discussion_replies"><option value="1" @selected($preferences['discussion_replies'])>Notify me</option><option value="0" @selected(!$preferences['discussion_replies'])>Pause new notifications</option></select></label>
-                    @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))<label>Job alerts<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>@else<input type="hidden" name="job_summary" value="{{ $preferences['job_summary'] ? '1' : '0' }}">@endif
+                    @if($jobSearchesEnabled)<label>Job alerts<select name="job_summary"><option value="1" @selected($preferences['job_summary'])>Show summary</option><option value="0" @selected(!$preferences['job_summary'])>Hide summary</option></select></label>@else<input type="hidden" name="job_summary" value="{{ $preferences['job_summary'] ? '1' : '0' }}">@endif
                     
                     <button class="button button-primary" aria-label="Save notification preferences">Save</button>
                 </form>
@@ -81,7 +81,7 @@
             @endforelse
         </div>
         @if($feed){{ $feed->links() }}@endif
-        @if(\App\Support\JobSearches::enabled(request()->attributes->get('site')))
+        @if($jobSearchesEnabled)
             <p class="field-note">{{ $jobAlertsEnabled ? ($matchingSearches ? $matchingSearches.' saved searches have new matches.' : 'No saved searches have new matches on this portal.') : 'Job alert summaries are hidden by your preferences.' }}</p>
         @endif
     </div>

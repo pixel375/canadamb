@@ -15,7 +15,15 @@ final class BroadcastConsent
 
     public static function optedIn(int $member): bool
     {
-        return self::enabled() && (bool) DB::table('broadcast_consents')->where('user_id', $member)->value('opted_in');
+        return self::memberState($member)['opted_in'];
+    }
+
+    /** @return array{enabled:bool, opted_in:bool} */
+    public static function memberState(int $member): array
+    {
+        $enabled = self::enabled();
+
+        return ['enabled' => $enabled, 'opted_in' => $enabled && (bool) DB::table('broadcast_consents')->where('user_id', $member)->value('opted_in')];
     }
 
     public static function version(bool $optedIn): string

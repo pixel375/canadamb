@@ -72,7 +72,7 @@ final class ReplyLinks
 
     public static function directNotificationIds(int $member, array $ids): array
     {
-        if (! self::enabled() || $ids === []) {
+        if ($ids === [] || ! self::enabled()) {
             return [];
         }
 

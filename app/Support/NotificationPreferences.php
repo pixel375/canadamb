@@ -19,11 +19,18 @@ final class NotificationPreferences
 
     public static function forMember(int $member): array
     {
-        $row = self::enabled() ? DB::table('notification_preferences')->where('user_id', $member)->first() : null;
+        return self::memberState($member)['preferences'];
+    }
 
-        return [
+    /** @return array{enabled:bool, preferences:array{discussion_replies:bool, job_summary:bool}} */
+    public static function memberState(int $member): array
+    {
+        $enabled = self::enabled();
+        $row = $enabled ? DB::table('notification_preferences')->where('user_id', $member)->first() : null;
+
+        return ['enabled' => $enabled, 'preferences' => [
             'discussion_replies' => (bool) ($row->discussion_replies ?? true),
             'job_summary' => (bool) ($row->job_summary ?? true),
-        ];
+        ]];
     }
 }

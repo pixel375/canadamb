@@ -46,6 +46,22 @@ class AccountActivityNavigationTest extends TestCase
         $this->getJson('https://canadamb.ca/account/activity-counts')->assertOk()->assertExactJson(['messages' => 0, 'notifications' => 0]);
     }
 
+    public function test_notification_pagination_recovers_from_invalid_and_oversized_values(): void
+    {
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $url = $host.'/account/notifications';
+            foreach (['page=9223372036854775807' => 'page', 'page%5B%5D=2' => 'page', 'page=-1' => 'page',
+                'updates=99999999' => 'updates', 'announcements=99999999' => 'announcements'] as $query => $field) {
+                $this->get($url.'?'.$query)->assertRedirect('/account/notifications')->assertSessionHasErrors($field);
+                $this->getJson($url.'?'.$query)->assertUnprocessable()->assertJsonValidationErrors($field);
+            }
+            $this->get($url.'?page=2&view=unread')->assertOk();
+            $this->get($url.'?updates=2&submission_view=unread')->assertOk();
+        }
+    }
+
     public function test_notifications_layout_reuses_only_the_current_member_and_portal_counts(): void
     {
         $buyer = User::factory()->create();
