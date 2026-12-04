@@ -58,8 +58,9 @@ class ListingPhotos
             return [];
         }
         $disk ??= config('network.media_disk');
+        $field = in_array($directory, ['attachments', 'business-media'], true) ? 'photo' : 'photos';
         if (! self::safeDirectory($disk, $directory)) {
-            throw ValidationException::withMessages(['photos' => 'Photo storage is temporarily unavailable.']);
+            throw ValidationException::withMessages([$field => 'Photo storage is temporarily unavailable.']);
         }
         $paths = [];
         try {
@@ -76,6 +77,13 @@ class ListingPhotos
             }
         } catch (Throwable $exception) {
             $this->delete($paths, $disk, $directory);
+            if ($exception instanceof ValidationException && $field !== 'photos') {
+                throw ValidationException::withMessages([$field => $exception->validator->errors()->first()]);
+            }
+            if ($exception instanceof RuntimeException) {
+                report($exception);
+                throw ValidationException::withMessages([$field => 'Could not save the photo. Please select it again and retry.']);
+            }
             throw $exception;
         }
 
@@ -92,7 +100,15 @@ class ListingPhotos
             foreach (['image_path' => false, 'thumbnail_path' => true] as $key => $thumbnail) {
                 $path = $photo[$key] ?? null;
                 if (is_string($path) && self::readablePath($disk, $directory, $path, $thumbnail)) {
-                    Storage::disk($disk)->delete($path);
+                    try {
+                        if (! Storage::disk($disk)->delete($path)) {
+                            report(new RuntimeException('Could not remove a generated photo file.'));
+                        }
+                    } catch (RuntimeException $exception) {
+                        // Preserve the original submission failure or committed update.
+                        // The existing media inventory can identify leftover files.
+                        report($exception);
+                    }
                 }
             }
         }

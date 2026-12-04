@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\ListingPhotos;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -264,6 +265,9 @@ class MarketplaceTest extends TestCase
             ->assertRedirect('/account/listings?q=0&sort=oldest')->assertSessionHas('status', 'No changes. Your listing status is unchanged.');
         $this->assertSame('active', $item->fresh()->status);
         $this->put($path, array_replace($data, ['title' => 'Revised desk', 'version' => $version]))->assertRedirect()->assertSessionHas('status', 'Listing submitted for review.');
+        $this->mock(ListingPhotos::class, function ($mock) {
+            $mock->shouldNotReceive('store');
+        });
         $this->put($path, ['version' => $version])->assertConflict();
         $this->put($path, $data)->assertSessionHasErrors('version');
         $this->post($path.'/status', ['status' => 'removed', 'version' => $version])->assertConflict();

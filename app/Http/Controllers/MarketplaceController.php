@@ -219,8 +219,13 @@ class MarketplaceController extends Controller
     public function update(SaveListing $request, int $listing, ListingPhotos $photos)
     {
         abort_unless($this->marketplace->enabled($request->attributes->get('site')), 404);
+        $editable = $this->owned($request, $listing);
+        abort_unless(in_array($editable->status, ['pending', 'active', 'expired', 'rejected'], true), 409);
+        abort_unless(hash_equals($editable->reviewVersion(), $request->validated('version')), 409, 'Listing changed. Reload before editing.');
+        if ($request->boolean('manage_photos') && ! hash_equals($editable->photoVersion(), (string) $request->validated('photo_version'))) {
+            throw ValidationException::withMessages(['photos' => 'The existing photos changed. Reload the editor before trying again.']);
+        }
         $data = $request->attributesForPersistence();
-        $this->owned($request, $listing);
         $filters = $this->sellerReturnFilters($request);
         $media = $photos->store($request->file('photos', []));
         try {
