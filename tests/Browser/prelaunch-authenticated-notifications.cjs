@@ -653,6 +653,30 @@ const fs = require('node:fs');
             await pollingPage.clock.runFor(100);
             await second;
             check(activityRequests === 2, 'Overdue activity refresh did not resume once visible');
+            await pollingPage.clock.runFor(100);
+            await pollingPage.evaluate(() => {
+                window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+                // Simulate a preference changed elsewhere while this page was suspended.
+                localStorage.setItem('canadamb-activity-refresh', 'off');
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await pollingPage.clock.fastForward(185000);
+            check(activityRequests === 2, 'Suspended activity page resumed before pageshow');
+            await pollingPage.evaluate(() => {
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            });
+            await pollingPage.clock.runFor(100);
+            check(!(await pollingPage.locator('#activity-refresh-setting').isChecked()), 'Restored page ignored persisted activity opt-out');
+            check(activityRequests === 2, 'Restored opted-out page sent an activity request');
+            const third = pollingPage.waitForResponse(response => response.url().endsWith('/account/activity-counts'));
+            await pollingPage.evaluate(() => {
+                localStorage.clear();
+                window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }));
+            });
+            await pollingPage.clock.runFor(100);
+            await third;
+            check(activityRequests === 3, 'Cleared preference did not restore default activity polling');
+            check(await pollingPage.locator('#activity-refresh-setting').isChecked(), 'Cleared preference left checkbox stale');
         } finally {
             await pollingContext.close();
         }

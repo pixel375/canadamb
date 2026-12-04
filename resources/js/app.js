@@ -948,6 +948,7 @@ if (activitySetting) {
 if (activityEndpoint && !chatPanel) {
     let running = false;
     let stopped = false;
+    let suspended = false;
     let timer;
     let delay = 45000;
     // Initial HTML already contains the counts. Preserve the next refresh
@@ -955,12 +956,12 @@ if (activityEndpoint && !chatPanel) {
     let nextRefresh = Date.now() + delay;
     const schedule = () => {
         clearTimeout(timer);
-        if (!running && !document.hidden && !stopped && activityEnabled) {
+        if (!running && !document.hidden && !stopped && !suspended && activityEnabled) {
             timer = setTimeout(refresh, Math.max(0, Math.min(delay, nextRefresh - Date.now())));
         }
     };
     async function refresh() {
-        if (running || stopped || document.hidden || !activityEnabled) return;
+        if (running || stopped || suspended || document.hidden || !activityEnabled) return;
         running = true;
         const controller = new AbortController();
         const deadline = setTimeout(() => controller.abort(), 15000);
@@ -984,14 +985,29 @@ if (activityEndpoint && !chatPanel) {
             schedule();
         }
     }
+    const syncActivityPreference = () => {
+        try {
+            activityEnabled = localStorage.getItem('canadamb-activity-refresh') !== 'off';
+        } catch {
+            // Retain the in-page preference if persistent storage is unavailable.
+        }
+        if (activitySetting) activitySetting.checked = activityEnabled;
+    };
     document.addEventListener('visibilitychange', schedule);
-    window.addEventListener('pagehide', () => clearTimeout(timer));
-    window.addEventListener('pageshow', event => { if (event.persisted) schedule(); });
+    window.addEventListener('pagehide', () => {
+        suspended = true;
+        clearTimeout(timer);
+    });
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        suspended = false;
+        syncActivityPreference();
+        schedule();
+    });
     document.addEventListener('activity-preference-changed', schedule);
     window.addEventListener('storage', event => {
-        if (event.key !== 'canadamb-activity-refresh') return;
-        activityEnabled = event.newValue !== 'off';
-        if (activitySetting) activitySetting.checked = activityEnabled;
+        if (event.key !== 'canadamb-activity-refresh' && event.key !== null) return;
+        syncActivityPreference();
         schedule();
     });
     schedule();
