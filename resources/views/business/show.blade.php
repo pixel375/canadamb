@@ -1,4 +1,5 @@
 @php
+    $reportsEnabled = auth()->check() && auth()->user()->hasVerifiedEmail() && \App\Support\ContentReports::enabled();
     // A multi-community profile identifies an organization, not one storefront.
     $structured = ['@context' => 'https://schema.org', '@type' => $multiCommunity ? 'Organization' : 'LocalBusiness', 'name' => $business->name, 'url' => $canonical];
     if (!$multiCommunity) {
@@ -35,14 +36,14 @@
                 @if($updates->isNotEmpty())
                     <section class="panel">
                         <h2>Business updates</h2>
-                        @foreach($updates as $update)<article class="item-row"><div><p class="section-label">{{ ucfirst($update->type) }} · {{ $update->branch->location->name }} · {{ $update->published_at->format('M j, Y') }}</p><h3>{{ $update->title }}</h3><p class="prose-text">{{ $update->body }}</p><x-content-report-link type="business-update" :target="$update->id"/></div></article>@endforeach
+                        @foreach($updates as $update)<article class="item-row"><div><p class="section-label">{{ ucfirst($update->type) }} · {{ $update->branch->location->name }} · {{ $update->published_at->format('M j, Y') }}</p><h3>{{ $update->title }}</h3><p class="prose-text">{{ $update->body }}</p><x-content-report-link type="business-update" :target="$update->id" :reports-enabled="$reportsEnabled"/></div></article>@endforeach
                         {{ $updates->links() }}
                     </section>
                 @endif
             </div>
             <aside class="public-profile-aside">
                 <section class="panel form-stack">
-                    <h2>Contact and locations</h2><x-content-report-link type="business" :target="$business->id"/>
+                    <h2>Contact and locations</h2><x-content-report-link type="business" :target="$business->id" :reports-enabled="$reportsEnabled"/>
                     @if($multiCommunity && !request()->attributes->get('site')->isNetwork())<p class="field-note">Showing only branches in this community.</p>@endif
                     @foreach($branches as $branch)<div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>{{ $branch->location->name }}</h3><p>{{ $branch->address }}</p>@if($source = $sources->get($branch->source_id))<p class="field-note">Source: <a rel="nofollow ugc" href="{{ $source->url }}">{{ $source->name }}</a> · {{ $source->license }}. Imported {{ $branch->imported_at ? \Illuminate\Support\Carbon::parse($branch->imported_at)->format('M Y') : 'previously' }}; confirm current details with the business.</p>@endif</div></div>@endforeach
                     @if($business->hours)<div class="business-contact-row"><x-icon name="clock" size="20"/><div><h3>Business-wide hours and service area</h3><p class="whitespace-pre-line">{{ $business->hours }}</p></div></div>@endif
@@ -50,7 +51,7 @@
                     @if($business->phone)<div><strong>Phone</strong><p>{{ $business->phone }}</p></div>@endif
                     @if($business->public_email)<a class="button button-outline" href="mailto:{{ $business->public_email }}">Email business</a>@endif
                 </section>
-                @if($claimed && !$managesProfile && \App\Support\MessagingExtensions::enabled() && \App\Support\BusinessInquirySettings::accepts($business, false) && auth()->check() && auth()->user()->hasVerifiedEmail())
+                @if($claimed && !$managesProfile && auth()->check() && auth()->user()->hasVerifiedEmail() && \App\Support\MessagingExtensions::enabled() && \App\Support\BusinessInquirySettings::accepts($business, false))
                     <x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$business->members()->wherePivot('role', 'owner')->value('users.id')" label="Message business"/>
                 @endif
                 @if($claimed && \App\Support\BusinessDisputes::enabled())

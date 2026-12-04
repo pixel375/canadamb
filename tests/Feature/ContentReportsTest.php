@@ -31,6 +31,51 @@ class ContentReportsTest extends TestCase
         });
     }
 
+    public function test_discussion_reporting_display_reuses_availability_without_weakening_report_checks(): void
+    {
+        config(['network.content_reports' => true]);
+        $author = User::factory()->create();
+        $reader = User::factory()->create();
+        $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'category' => 'general', 'title' => 'Report links fixture', 'body' => 'A public discussion.']);
+        $thread->forceFill(['status' => 'approved'])->save();
+        $replies = collect();
+        for ($i = 0; $i < 8; $i++) {
+            $reply = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Public reply '.$i]);
+            $reply->forceFill(['status' => 'approved'])->save();
+            $replies->push($reply);
+        }
+        $own = $thread->replies()->create(['author_id' => $reader->id, 'body' => 'My own reply']);
+        $own->forceFill(['status' => 'approved'])->save();
+        $path = '/community/'.$thread->id;
+        $report = '/account/report/discussion/'.$thread->id;
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertDontSee('href="'.$report.'"', false);
+        $this->actingAs($reader);
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $page = $this->get($host.$path)->assertOk()->assertSee('href="'.$report.'"', false);
+                foreach ($replies as $reply) {
+                    $page->assertSee('href="/account/report/reply/'.$reply->id.'"', false);
+                }
+                $page->assertDontSee('href="/account/report/reply/'.$own->id.'"', false);
+                $checks = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains(strtolower($query['query'].' '.json_encode($query['bindings'])), 'content_reports'));
+                $this->assertCount(1, $checks, 'Report link rendering must reuse the feature availability check.');
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        config(['network.content_reports' => false]);
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertDontSee('href="'.$report.'"', false);
+        $this->get('https://canadamb.ca'.$report)->assertNotFound();
+        config(['network.content_reports' => true]);
+        $this->get('https://canadamb.ca'.$report)->assertOk();
+        $this->get('https://canadamb.ca/account/report/reply/'.$own->id)->assertNotFound();
+        $this->get('https://brandonmb.ca'.$path)->assertOk()->assertSee('href="'.$report.'"', false);
+    }
+
     public function test_newcomer_reports_reuse_existing_moderation_without_expanding_portal_scope(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null, 'network.content_reports' => true]);

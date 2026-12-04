@@ -1,5 +1,6 @@
 @php($currentSite = request()->attributes->get('site'))
 @php($canParticipate = auth()->check() && auth()->user()->hasVerifiedEmail())
+@php($reportsEnabled = $canParticipate && \App\Support\ContentReports::enabled())
 <x-layouts.site :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical">
     <div class="container page-shell discussion-thread-shell">
         <nav class="discussion-breadcrumb" aria-label="Discussion navigation">
@@ -16,7 +17,7 @@
         <div class="discussion-thread-layout">
             <article class="panel discussion-original" aria-labelledby="discussion-title">
                 <div class="discussion-thread-labels">
-                    @unless($ownsDiscussion)<span class="discussion-report"><x-content-report-link type="discussion" :target="$item->id" compact/></span>@endunless
+                    @unless($ownsDiscussion)<span class="discussion-report"><x-content-report-link type="discussion" :target="$item->id" :reports-enabled="$reportsEnabled" compact/></span>@endunless
                     <span class="discussion-thread-category">{{ \App\Support\Community::FORUMS[$item->category] }}</span>
                     <span class="discussion-thread-location"><x-icon name="pin" size="14"/> {{ $item->location?->name ?? 'Manitoba' }}</span>
                     @if($item->pinned)
@@ -90,7 +91,7 @@
                 </header>
                 @forelse($replies as $reply)
                     <article class="discussion-reply" id="reply-{{ $reply->id }}">
-                        @if((int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" compact/></span>@endif
+                        @if((int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" :reports-enabled="$reportsEnabled" compact/></span>@endif
                         <span class="discussion-avatar discussion-reply-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($reply->author?->name ?? 'M', 0, 1)) }}</span>
                         <div class="discussion-reply-content">
                             <div class="discussion-reply-byline" data-reply-byline>
