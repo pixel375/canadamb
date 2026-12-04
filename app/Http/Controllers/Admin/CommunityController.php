@@ -163,6 +163,7 @@ class CommunityController extends Controller
     public function preview(Request $request, Site $site, PublicController $public, Marketplace $marketplace)
     {
         $request->attributes->set('site', $site->load(['domain', 'location']));
+        $request->attributes->set('community_preview', true);
 
         return response()->view('home', $public->homeData($site, $marketplace) + ['preview' => true])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');

@@ -68,7 +68,7 @@ class AppServiceProvider extends ServiceProvider
                 $settings = app(NetworkSettings::class)->forSite($site);
                 $user = request()->user();
                 $navCounts = ['messages' => 0, 'notifications' => 0];
-                if ($user && $user->hasVerifiedEmail()) {
+                if ($user && $user->hasVerifiedEmail() && ! request()->attributes->get('community_preview', false)) {
                     $snapshot = request()->attributes->get('notification_index_activity', []);
                     $navCounts = request()->isMethod('GET') && request()->is('account/notifications')
                         && ($snapshot['member'] ?? null) === $user->id && ($snapshot['site'] ?? null) === $site->id

@@ -316,7 +316,20 @@ class NetworkTest extends TestCase
             'accent_thickness' => 4, 'accent_direction' => 90,
         ])->assertRedirect();
         $id = Site::where('name', 'VirdenMB')->value('id');
-        $this->get("$base/$id/preview")->assertOk()->assertSee('VirdenMB');
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $this->get("$base/$id/preview")->assertOk()->assertSee('VirdenMB')->assertDontSee('data-activity-counts', false);
+            $queries = collect(DB::getQueryLog())->filter(function (array $query) {
+                $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                return str_contains($sql, 'count(') && str_contains($sql, 'from messages as message');
+            });
+            $this->assertCount(0, $queries, 'A preview without activity navigation must not query unread messages.');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get('https://virdenmb.ca/')->assertNotFound();
         $this->post("$base/$id/status", ['status' => 'active'])->assertSessionHasErrors('status');
         $this->assertDatabaseHas('sites', ['id' => $id, 'status' => 'draft']);

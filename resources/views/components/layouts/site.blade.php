@@ -96,7 +96,14 @@
     $quickTerm = request()->query('q');
     $quickTerm = request()->path() === $quickSection && is_string($quickTerm) ? \Illuminate\Support\Str::limit($quickTerm, 100, '') : '';
 ?>
-<?php $registerLink = app(\App\Support\NetworkSettings::class)->registrationAllowed() ? ($site->isNetwork() || \App\Support\SignupLocations::enabled() ? '/register' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register?community='.$site->id)) : null; ?>
+<?php
+    // These links appear in both the desktop and mobile menus. Evaluate the
+    // display permissions once; route gates and write checks remain independent.
+    $navigationUser = $isPreview ? null : auth()->user();
+    $showNetworkAdmin = $navigationUser && $navigationUser->can('manage-network');
+    $showLocalModeration = $navigationUser && !$showNetworkAdmin && $navigationUser->can('moderate-community');
+    $registerLink = !$isPreview && !$navigationUser && app(\App\Support\NetworkSettings::class)->registrationAllowed() ? ($site->isNetwork() || \App\Support\SignupLocations::enabled() ? '/register' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register?community='.$site->id)) : null;
+?>
 @if($isPreview)<aside class="preview-notice">Preview of {{ $site->name }} <a href="/admin/communities/{{ $site->id }}">Return to community settings</a></aside>@endif
 <header class="site-header">
     @unless($isPreview)
@@ -152,11 +159,11 @@
                                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}"><x-icon name="marketplace" size="17"/> My listings</a>
                                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}"><x-icon name="tag" size="17"/> Saved listings</a>
                             @endif
-                            @can('manage-network')
+                            @if($showNetworkAdmin)
                                 <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="17"/> Administration</a>
-                            @elsecan('moderate-community')
+                            @elseif($showLocalModeration)
                                 <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="17"/> Local moderation</a>
-                            @endcan
+                            @endif
                             <form method="post" action="/account/logout">
                                 @csrf
                                 <button type="submit"><x-icon name="close" size="17"/> Sign out</button>
@@ -280,7 +287,7 @@
         @auth
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}"><x-icon name="person" size="20"/> My Profile</a>
             <a href="/account/settings"><x-icon name="settings" size="20"/> Settings</a>
-            @can('manage-network')<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@elsecan('moderate-community')<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="20"/> Local moderation</a>@endcan
+            @if($showNetworkAdmin)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@elseif($showLocalModeration)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="20"/> Local moderation</a>@endif
         @else
             <a href="{{ $site->isNetwork() ? '/login' : '/auth/start' }}"><x-icon name="person" size="20"/> Sign in</a>
             @if($registerLink)<a href="{{ $registerLink }}"><x-icon name="plus" size="20"/> Create account</a>@endif

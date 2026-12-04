@@ -57,6 +57,23 @@ class SectionJModerationTest extends TestCase
         $this->actingAs($admin)->post($assign, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($assign, $payload)->assertSessionHasErrors('version');
         $this->actingAs($local->fresh())->get($base.'/community')->assertOk()->assertSee('Local review fixture')->assertDontSee('Foreign review fixture')->assertDontSee('Own review fixture');
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $page = $this->get($host.'/about')->assertOk();
+                $this->assertSame(2, substr_count($page->getContent(), 'href="https://canadamb.ca/admin/community"'));
+                $queries = collect(DB::getQueryLog())->filter(function (array $query) {
+                    $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                    return str_contains($sql, 'from local_moderators') && str_contains($sql, 'user_id');
+                });
+                $this->assertCount(1, $queries, 'Desktop and mobile navigation must share the display permission result.');
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get($base.'/community?location='.$other)->assertForbidden();
         $this->get($base.'/members')->assertForbidden();
         $this->get($base.'/content-reports')->assertForbidden();
@@ -85,6 +102,8 @@ class SectionJModerationTest extends TestCase
         $current = DB::table('local_moderators')->where('user_id', $local->id)->first();
         $this->actingAs($admin)->post($assign, array_replace($payload, ['location_id' => null, 'version' => LocalModeration::version($local->id, $current)]))->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($local->fresh())->get($base.'/community')->assertForbidden();
+        $this->get('https://canadamb.ca/about')->assertOk()->assertDontSee('Local moderation');
+        $this->get('https://brandonmb.ca/about')->assertOk()->assertDontSee('Local moderation');
     }
 
     public function test_suspension_revokes_delegated_authority_even_with_feature_disabled(): void
