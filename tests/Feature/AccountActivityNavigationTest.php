@@ -46,6 +46,39 @@ class AccountActivityNavigationTest extends TestCase
         $this->getJson('https://canadamb.ca/account/activity-counts')->assertOk()->assertExactJson(['messages' => 0, 'notifications' => 0]);
     }
 
+    public function test_notifications_layout_reuses_only_the_current_member_and_portal_counts(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'category' => 'furniture', 'title' => 'Count reuse fixture', 'description' => 'A local table.', 'condition' => 'good', 'price_cents' => 100]);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $message = $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'One unread message.']);
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $this->actingAs($seller)->get($host.'/account/notifications')->assertOk()
+                    ->assertSee('aria-label="1 unread messages"', false);
+                $queries = collect(DB::getQueryLog())->filter(function (array $query) {
+                    $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                    return str_contains($sql, 'count(') && str_contains($sql, 'from messages as message');
+                });
+                $this->assertCount(1, $queries, 'Notification page must not recount the same private activity in its layout.');
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->actingAs($buyer)->get('https://canadamb.ca/account/notifications')->assertOk()
+            ->assertDontSee('aria-label="1 unread messages"', false);
+        $thread->forceFill(['seller_last_read_id' => $message->id])->save();
+        $this->actingAs($seller)->get('https://brandonmb.ca/account/notifications')->assertOk()
+            ->assertDontSee('aria-label="1 unread messages"', false);
+        $this->getJson('https://canadamb.ca/account/activity-counts')->assertOk()->assertJsonPath('messages', 0);
+    }
+
     public function test_only_message_participants_receive_unread_counts_and_read_markers_clear_them(): void
     {
         $buyer = User::factory()->create();

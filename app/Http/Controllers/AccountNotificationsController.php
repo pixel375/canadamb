@@ -177,6 +177,11 @@ final class AccountNotificationsController extends Controller
         $user = $request->user();
         $filters = $this->viewFilters($request);
         $counts = $activity->counts($user, $site);
+        // The layout displays these same counts. Share only this request's
+        // read snapshot, never a cross-request cache of private activity.
+        $request->attributes->set('notification_index_activity', [
+            'member' => $user->id, 'site' => $site->id, 'counts' => $counts,
+        ]);
         $discussionsEnabled = app(Community::class)->enabled($site, 'community');
         $view = $request->validate(['view' => 'nullable|in:all,unread'])['view'] ?? 'all';
         // Old notification links may still contain a section-specific page number.

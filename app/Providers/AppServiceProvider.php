@@ -67,9 +67,14 @@ class AppServiceProvider extends ServiceProvider
             if ($site) {
                 $settings = app(NetworkSettings::class)->forSite($site);
                 $user = request()->user();
-                $navCounts = $user && $user->hasVerifiedEmail()
-                    ? app(AccountActivity::class)->counts($user, $site)
-                    : ['messages' => 0, 'notifications' => 0];
+                $navCounts = ['messages' => 0, 'notifications' => 0];
+                if ($user && $user->hasVerifiedEmail()) {
+                    $snapshot = request()->attributes->get('notification_index_activity', []);
+                    $navCounts = request()->isMethod('GET') && request()->is('account/notifications')
+                        && ($snapshot['member'] ?? null) === $user->id && ($snapshot['site'] ?? null) === $site->id
+                        ? $snapshot['counts']
+                        : app(AccountActivity::class)->counts($user, $site);
+                }
                 $view->with(['site' => $site, 'networkSettings' => $settings, 'navCounts' => $navCounts]);
             }
         });
