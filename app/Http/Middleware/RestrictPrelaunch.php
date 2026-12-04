@@ -23,6 +23,7 @@ class RestrictPrelaunch
             return $next($request);
         }
 
+        $started = hrtime(true);
         $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow'];
         if ($request->is('robots.txt')) {
             return response("User-agent: *\nDisallow: /\n", 200, $headers + ['Content-Type' => 'text/plain; charset=UTF-8']);
@@ -62,6 +63,13 @@ class RestrictPrelaunch
 
         $response = $next($request);
         $response->headers->add($headers);
+        // Preview-authorized HTML only. Expose one aggregate duration for
+        // browser diagnostics, never query details, identities or credentials.
+        if ($request->isMethod('GET') && $response->isSuccessful()
+            && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+            $milliseconds = (hrtime(true) - $started) / 1_000_000;
+            $response->headers->set('Server-Timing', sprintf('canadamb;dur=%.1F', $milliseconds));
+        }
 
         return $response;
     }

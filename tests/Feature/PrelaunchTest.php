@@ -21,16 +21,17 @@ class PrelaunchTest extends TestCase
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.11'])
                 ->get("https://$host/", ['X-Forwarded-For' => '192.0.2.10'])
-                ->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+                ->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeaderMissing('Server-Timing');
             foreach (['/safety', '/privacy-overview', '/contact', '/policies', '/admin/readiness', '/sitemap.xml'] as $path) {
                 $this->get("https://$host".$path)->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
-            $this->call('HEAD', "https://$host/app.webmanifest")->assertOk();
+            $this->call('HEAD', "https://$host/app.webmanifest")->assertOk()->assertHeaderMissing('Server-Timing');
             $this->call('OPTIONS', "https://$host/app.webmanifest")->assertForbidden();
             $this->get("https://$host/robots.txt")
                 ->assertOk()->assertSee('Disallow: /', false)->assertDontSee('Sitemap:', false);
-            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+            $response = $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
                 ->get("https://$host/")->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+            $this->assertMatchesRegularExpression('/^canadamb;dur=[0-9]+[.][0-9]$/D', $response->headers->get('Server-Timing'));
             $this->get("https://$host/safety")->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
 
@@ -40,7 +41,7 @@ class PrelaunchTest extends TestCase
         $this->post('https://canadamb.ca/register', [])->assertNotFound();
 
         config(['network.prelaunch' => false]);
-        $this->get('https://canadamb.ca/register')->assertOk();
+        $this->get('https://canadamb.ca/register')->assertOk()->assertHeaderMissing('Server-Timing');
     }
 
     public function test_password_gate_replaces_ip_access_and_uses_host_bound_secure_cookie(): void
@@ -66,7 +67,7 @@ class PrelaunchTest extends TestCase
         $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue())
             ->get('https://canadamb.ca/')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->get('https://canadamb.ca/register')->assertNotFound();
-        $this->get('https://brandonmb.ca/')->assertForbidden();
+        $this->get('https://brandonmb.ca/')->assertForbidden()->assertHeaderMissing('Server-Timing');
         $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue().'x')->get('https://canadamb.ca/')->assertForbidden();
         $this->post('https://brandonmb.ca/prelaunch-access', ['preview_password' => 'preview-fixture', 'return_to' => '//external.example/'])
             ->assertStatus(303)->assertRedirect('/');

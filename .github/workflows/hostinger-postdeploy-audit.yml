@@ -116,6 +116,25 @@ jobs:
           df -Pk "$app" | awk 'NR==2 {print "total=" $2 ", used=" $3 ", available=" $4}'
           echo "Shared filesystem inode observation:"
           df -Pi "$app" | awk 'NR==2 {print "total=" $2 ", used=" $3 ", available=" $4}'
+          # Read only the two public Vite entry paths from the active manifest.
+          # Do not send credentials, follow redirects, or sample private media.
+          if asset_paths=$(/usr/bin/php -r '$m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach(["resources/css/app.css"=>"css","resources/js/app.js"=>"js"] as $entry=>$ext){$p=$m[$entry]["file"]??"";if(!preg_match("~^assets/[A-Za-z0-9_-]+[.]".$ext."$~D",$p)){exit(1);} echo $p,PHP_EOL;}' "$actual/public/build/manifest.json"); then
+            for host in canadamb.ca brandonmb.ca; do
+              while IFS= read -r asset; do
+                [[ -n "$asset" ]] || continue
+                # Capture only cache/encoding headers and numeric timings.
+                # Diagnostics are non-blocking; existing deployment checks remain mandatory.
+                if result=$(curl --silent --show-error --max-time 10 --proto '=https' -D - -o /dev/null -w 'PERF_ASSET status=%{http_code} ttfb_s=%{time_starttransfer} total_s=%{time_total} bytes=%{size_download}\n' "https://$host/build/$asset"); then
+                  printf 'PERF_ASSET %s %s\n' "$host" "$asset"
+                  printf '%s\n' "$result" | awk 'tolower($0) ~ /^(cache-control|content-encoding|content-type|etag|last-modified|vary):/ || /^PERF_ASSET / {sub(/\r$/,""); print}'
+                else
+                  echo "PERF_ASSET unavailable: $host $asset"
+                fi
+              done <<< "$asset_paths"
+            done
+          else
+            echo 'PERF_ASSET unavailable: manifest entries not recognized'
+          fi
           echo "LIVE POSTDEPLOY VERIFIED $sha"
           echo "Private backup and stable cron wrapper verified; original public_html inode preserved"
           REMOTE
