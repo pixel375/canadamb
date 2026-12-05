@@ -44,12 +44,15 @@ class CommunityModerationController extends Controller
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body', 'venue']));
         $counts = collect();
-        foreach ([$threads, $replies, $events] as $query) {
-            foreach ((clone $query)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status') as $status => $count) {
-                $counts[$status] = ($counts[$status] ?? 0) + $count;
+        $totals = [];
+        $status = $filters['status'] ?? null;
+        foreach (['threads' => $threads, 'replies' => $replies, 'events' => $events] as $name => $query) {
+            $breakdown = (clone $query)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+            $totals[$name] = $status === null ? (int) $breakdown->sum() : (int) ($breakdown[$status] ?? 0);
+            foreach ($breakdown as $key => $count) {
+                $counts[$key] = ($counts[$key] ?? 0) + $count;
             }
         }
-        $status = $filters['status'] ?? null;
         $pages = [];
         foreach (['threads', 'replies', 'events'] as $name) {
             $page = filter_var($request->query($name), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
@@ -61,10 +64,10 @@ class CommunityModerationController extends Controller
         return view('admin.community', [
             'filters' => $filters, 'counts' => $counts, 'localScope' => $scope, 'pages' => $pages, 'places' => Location::selectable()->when($scope !== null, fn ($query) => $query->whereKey($scope))->orderBy('name')->get(['id', 'name']),
             'threads' => $threads->when($status, fn ($query) => $query->where('status', $status))->with(['location', 'author'])
-                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'threads')->appends($filters + array_diff_key($pages, ['threads' => true]))->fragment('threads'),
-            'replies' => $replies->when($status, fn ($query) => $query->where('status', $status))->with(['thread', 'author'])->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'replies')->appends($filters + array_diff_key($pages, ['replies' => true]))->fragment('replies'),
+                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'threads', total: $totals['threads'])->appends($filters + array_diff_key($pages, ['threads' => true]))->fragment('threads'),
+            'replies' => $replies->when($status, fn ($query) => $query->where('status', $status))->with(['thread', 'author'])->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'replies', total: $totals['replies'])->appends($filters + array_diff_key($pages, ['replies' => true]))->fragment('replies'),
             'events' => $events->when($status, fn ($query) => $query->where('status', $status))->with('location')
-                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'events')->appends($filters + array_diff_key($pages, ['events' => true]))->fragment('events'),
+                ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'events', total: $totals['events'])->appends($filters + array_diff_key($pages, ['events' => true]))->fragment('events'),
         ]);
     }
 

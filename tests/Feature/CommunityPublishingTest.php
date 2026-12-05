@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CommunityPublishingTest extends TestCase
@@ -108,6 +109,29 @@ class CommunityPublishingTest extends TestCase
         ])->assertRedirect();
         $this->get($city)->assertOk()->assertDontSee('I can donate some vegetable seeds.');
         $queue = 'https://canadamb.ca/admin/community';
+        DB::enableQueryLog();
+        try {
+            foreach ([
+                ['', 1, 1], ['?status=approved', 1, 0], ['?status=rejected', 0, 1],
+                ['?status=pending', 0, 0], ['?location='.$winnipeg, 0, 0],
+                ['?threads=2&replies=2&events=2', 1, 1],
+            ] as [$suffix, $threadTotal, $replyTotal]) {
+                DB::flushQueryLog();
+                $page = $this->get($queue.$suffix)->assertOk();
+                $this->assertSame($threadTotal, $page->viewData('threads')->total());
+                $this->assertSame($replyTotal, $page->viewData('replies')->total());
+                $this->assertSame(0, $page->viewData('events')->total());
+                $this->assertSame($suffix === '?location='.$winnipeg ? 0 : 2, (int) $page->viewData('counts')->sum());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                foreach (['community_threads', 'community_replies', 'community_events'] as $table) {
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from '.$table)));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from '.$table)));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get($queue.'?status=rejected&location='.$thread->location_id)->assertOk()
             ->assertSee('I can donate some vegetable seeds.')->assertSee('Historical record')
             ->assertDontSee('action="/admin/community/replies/'.$reply->id.'"', false);

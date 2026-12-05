@@ -261,6 +261,20 @@ class JobPostingTest extends TestCase
         $this->actingAs($owner)->post($url, $input)->assertForbidden();
         $this->post('https://canadamb.ca/admin/jobs/'.$items[0]->id)->assertForbidden();
         $this->actingAs($reviewer)->get('https://canadamb.ca/admin/jobs')->assertOk()->assertSee('Review selected job postings');
+        DB::enableQueryLog();
+        try {
+            foreach (['' => 2, '?status=pending' => 2, '?status=approved' => 0, '?q=0' => 1, '?page=2' => 2] as $suffix => $expected) {
+                DB::flushQueryLog();
+                $page = $this->get('https://canadamb.ca/admin/jobs'.$suffix)->assertOk()->assertDontSee('Job review fixture 2');
+                $this->assertSame($expected, $page->viewData('items')->total());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from job_postings')));
+                $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from job_postings')));
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->post($url, array_replace($input, ['jobs' => [$items[0]->id, $items[2]->id]]))->assertForbidden();
         $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('jobs');
         $business->members()->attach($reviewer->id, ['role' => 'editor']);
