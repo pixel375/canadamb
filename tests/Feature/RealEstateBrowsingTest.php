@@ -186,6 +186,45 @@ class RealEstateBrowsingTest extends TestCase
             ->assertViewHas('items', fn ($items) => $items->total() === 18);
     }
 
+    public function test_property_detail_only_checks_bookmarks_for_verified_members_when_available(): void
+    {
+        $verified = User::factory()->create();
+        $unverified = User::factory()->create(['email_verified_at' => null]);
+        $listed = $this->property('brandon', 'Save availability fixture', 'published');
+        $this->approve($listed);
+        config(['network.real_estate_public_listings' => true, 'network.property_saves' => true]);
+        $detail = '/real-estate/'.$listed->id;
+        $action = '/account/saved-properties/properties/'.$listed->id;
+        $saveQueries = fn () => collect(DB::getQueryLog())->filter(fn (array $query) => str_contains(strtolower($query['query'].' '.json_encode($query['bindings'])), 'property_saved_items'));
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $this->actingAs($unverified)->get($host.$detail)->assertOk()
+                    ->assertViewHas('canSave', false)->assertViewHas('saved', false)->assertDontSee('Save property');
+                $this->assertCount(0, $saveQueries(), 'Unverified visitor must not query property bookmarks.');
+                DB::flushQueryLog();
+                $this->actingAs($verified)->get($host.$detail)->assertOk()
+                    ->assertViewHas('canSave', true)->assertViewHas('saved', false)->assertSee('Save property');
+                // One availability check, one independent owned() guard,
+                // and one scoped bookmark existence query.
+                $this->assertCount(3, $saveQueries(), 'Property detail must reuse save availability.');
+                $this->post($host.$action)->assertRedirect();
+                $this->get($host.$detail)->assertOk()->assertViewHas('saved', true)->assertSee('Remove saved property');
+            }
+            config(['network.property_saves' => false]);
+            DB::flushQueryLog();
+            $this->get('https://brandonmb.ca'.$detail)->assertOk()
+                ->assertViewHas('canSave', false)->assertViewHas('saved', false)->assertDontSee('Remove saved property');
+            $this->assertCount(0, $saveQueries());
+            $this->post('https://brandonmb.ca'.$action)->assertNotFound();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertDatabaseCount('property_saved_items', 2);
+    }
+
     public function test_saved_properties_and_searches_are_private_portal_scoped_and_expiry_safe(): void
     {
         $member = User::factory()->create();

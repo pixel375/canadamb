@@ -43,9 +43,12 @@ class RealEstateController extends Controller
         $related = $this->visible($request)->whereKeyNot($item->id)->where('transaction', $item->transaction)
             ->where('location_id', $item->location_id)->orderByRaw('CASE WHEN property_type = ? THEN 0 ELSE 1 END', [$item->property_type])
             ->latest('approved_at')->orderByDesc('id')->limit(4)->get();
-        $saved = $request->user() && PropertySaves::enabled($site) && PropertySaves::owned($request)->where('kind', 'property')->where('property_listing_id', $item->id)->exists();
+        // Only verified members see the save action; reuse its display
+        // availability instead of checking the feature again in Blade.
+        $canSave = $request->user()?->hasVerifiedEmail() && PropertySaves::enabled($site);
+        $saved = $canSave && PropertySaves::owned($request)->where('kind', 'property')->where('property_listing_id', $item->id)->exists();
 
-        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved'))
+        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
