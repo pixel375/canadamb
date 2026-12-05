@@ -124,8 +124,10 @@ class CommunityPublishingTest extends TestCase
                 $this->assertSame($suffix === '?location='.$winnipeg ? 0 : 2, (int) $page->viewData('counts')->sum());
                 $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
                 foreach (['community_threads', 'community_replies', 'community_events'] as $table) {
-                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from '.$table)));
-                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from '.$table)));
+                    // Match the outer aggregate, not a related-table EXISTS
+                    // subquery inside another moderation queue's aggregate.
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select count(*) as aggregate from '.$table.' ')), 'Redundant pagination count for '.$table);
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select status, count(*) as total from '.$table.' ')), 'Expected one grouped status query for '.$table);
                 }
             }
         } finally {
