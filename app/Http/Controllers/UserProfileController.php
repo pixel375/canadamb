@@ -51,7 +51,7 @@ class UserProfileController extends Controller
         if ($marketEnabled) {
             $inventory = $marketplace->visible($site)->where('user_id', $user->id);
             $listingCount = (clone $inventory)->count();
-            $categoryIds = (clone $inventory)->reorder()->select('category')->distinct()->pluck('category');
+            $categoryIds = (clone $inventory)->reorder()->select('category')->distinct();
             $categories = ListingCategory::whereIn('slug', $categoryIds)->orderBy('name')->pluck('name', 'slug');
             if ($site->isNetwork()) {
                 $locationIds = (clone $inventory)->reorder()->select('location_id')->distinct();
@@ -68,7 +68,10 @@ class UserProfileController extends Controller
                 'price-high' => $matching->orderByDesc('price_cents'),
                 default => null,
             };
-            $listings = $matching->latest('published_at')->latest('id')->paginate(12, pageName: 'listing_page')->appends($filters + LocationScope::detailParams());
+            // Sorting does not change the matching total. Reuse the public
+            // inventory count unless filters actually narrow the result set.
+            $matchingTotal = array_diff_key($filters, ['sort' => true]) === [] ? $listingCount : null;
+            $listings = $matching->latest('published_at')->latest('id')->paginate(12, pageName: 'listing_page', total: $matchingTotal)->appends($filters + LocationScope::detailParams());
         }
 
         return view('account.profile', [

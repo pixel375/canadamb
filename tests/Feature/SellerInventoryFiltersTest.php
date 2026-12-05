@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SellerInventoryFiltersTest extends TestCase
@@ -35,6 +36,27 @@ class SellerInventoryFiltersTest extends TestCase
 
         $url = 'https://canadamb.ca/users/'.$seller->id;
         $this->get($url)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca' => 4, 'https://brandonmb.ca' => 1] as $host => $total) {
+                $profile = $host.'/users/'.$seller->id;
+                foreach (['', '?sort=price-high', '?listing_page=2', '?condition=good'] as $suffix) {
+                    DB::flushQueryLog();
+                    $page = $this->get($profile.$suffix)->assertOk()->assertViewHas('listingCount', $total);
+                    $filtered = $suffix === '?condition=good';
+                    $this->assertSame($filtered && $total === 4 ? 3 : $total, $page->viewData('listings')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $counts = $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from listings'));
+                    $this->assertCount($filtered ? 2 : 1, $counts, 'Only narrowed inventory needs a second count.');
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select distinct category from listings')), 'Category lookup must use a subquery.');
+                    $this->assertSame(['furniture'], $page->viewData('categories')->keys()->all());
+                    $page->assertDontSee('Hidden pending table')->assertDontSee('Hidden expired table');
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good&max_price=0')
             ->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Elkhorn free table')->assertDontSee('Brandon free table')
             ->assertDontSee('Elkhorn priced table')->assertDontSee('Elkhorn worn table')
