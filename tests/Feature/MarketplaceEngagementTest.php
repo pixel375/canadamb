@@ -21,6 +21,56 @@ class MarketplaceEngagementTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_listing_detail_skips_unused_buyer_queries_without_bypassing_blocks(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Buyer actions fixture', 'description' => 'A private message fixture.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'pending']);
+        app(Marketplace::class)->changeStatus($item, 'active', null);
+        $path = '/marketplace/'.$item->id;
+        $hosts = ['https://canadamb.ca', 'https://brandonmb.ca'];
+        $queriesFor = fn (string $table) => collect(DB::getQueryLog())->filter(function (array $query) use ($table) {
+            $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+            return str_contains($sql, 'from '.$table);
+        });
+        DB::enableQueryLog();
+        try {
+            foreach ($hosts as $host) {
+                DB::flushQueryLog();
+                $this->actingAs($seller)->get($host.$path)->assertOk()
+                    ->assertSee('Edit listing')->assertDontSee('Message the seller')->assertDontSee('Report listing');
+                foreach (['listing_favourites', 'listing_reports', 'user_blocks'] as $table) {
+                    $this->assertCount(0, $queriesFor($table), 'Seller detail must skip unused buyer query: '.$table);
+                }
+            }
+            DB::table('user_blocks')->insert(['user_id' => $seller->id, 'blocked_id' => $buyer->id]);
+            foreach ($hosts as $host) {
+                DB::flushQueryLog();
+                $this->actingAs($buyer)->get($host.$path)->assertOk()
+                    ->assertSee('New messages are unavailable between these accounts.')
+                    ->assertDontSee('Message the seller')->assertSee('Save listing')->assertSee('Report listing');
+                $this->assertCount(1, $queriesFor('user_blocks'));
+            }
+            $thread = Conversation::create(['listing_id' => $item->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+            $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'Existing conversation fixture.']);
+            foreach ($hosts as $host) {
+                DB::flushQueryLog();
+                $this->get($host.$path)->assertOk()->assertSee('Continue conversation')
+                    ->assertDontSee('Message the seller');
+                $this->assertCount(0, $queriesFor('user_blocks'), 'Existing conversation link does not need a display-only block check.');
+                $this->get($host.'/account/messages/'.$thread->id)->assertOk()->assertSee('New messages are blocked for this conversation.');
+                $this->post($host.'/account/messages/'.$thread->id, ['body' => 'Blocked reply'])->assertForbidden();
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertDatabaseCount('messages', 1);
+    }
+
     public function test_marketplace_first_contact_submission_is_scoped_and_replay_safe(): void
     {
         $buyer = User::factory()->create();

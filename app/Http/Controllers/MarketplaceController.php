@@ -80,12 +80,16 @@ class MarketplaceController extends Controller
             ->latest('published_at')->limit(4)->get();
 
         $member = $request->user();
-        $saved = $member && DB::table('listing_favourites')->where(['user_id' => $member->id, 'listing_id' => $item->id])->exists();
-        $conversation = $member && $member->id !== $item->user_id
+        // These buyer actions are not displayed to guests or the seller.
+        $isBuyer = $member && $member->id !== $item->user_id;
+        $saved = $isBuyer && DB::table('listing_favourites')->where(['user_id' => $member->id, 'listing_id' => $item->id])->exists();
+        $conversation = $isBuyer
             ? Conversation::where(['buyer_id' => $member->id, 'listing_id' => $item->id])->first()
             : null;
-        $reported = $member && DB::table('listing_reports')->where(['listing_id' => $item->id, 'reporter_id' => $member->id])->exists();
-        $messagingBlocked = $member && (AccountRestrictions::blocked($item->user_id)
+        $reported = $isBuyer && DB::table('listing_reports')->where(['listing_id' => $item->id, 'reporter_id' => $member->id])->exists();
+        // Existing conversations remain accessible for history; the chat and
+        // message submission endpoints independently enforce current blocks.
+        $messagingBlocked = $isBuyer && ! $conversation && (AccountRestrictions::blocked($item->user_id)
             || DB::table('user_blocks')->where(fn ($query) => $query->where(['user_id' => $member->id, 'blocked_id' => $item->user_id])->orWhere(['user_id' => $item->user_id, 'blocked_id' => $member->id]))->exists());
         $sellerListingCount = $this->marketplace->visible($site)->where('user_id', $item->user_id)->count();
 
