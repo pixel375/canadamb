@@ -53,7 +53,9 @@ class BusinessController extends Controller
             'newest' => $query->latest('created_at')->latest('id'),
             default => $query->orderBy('name')->orderBy('id'),
         };
-        $businesses = $query->paginate(18)->appends(LocationScope::preserveAll($filters));
+        // The category breakdown already counts the same filtered directory.
+        $total = isset($filters['category']) ? (int) ($categoryCounts[$filters['category']] ?? 0) : (int) $categoryCounts->sum();
+        $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
         return view('business.index', compact('businesses', 'filters', 'categoryCounts') + [
             'categories' => BusinessDirectory::CATEGORIES,

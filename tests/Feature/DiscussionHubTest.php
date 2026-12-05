@@ -152,6 +152,24 @@ class DiscussionHubTest extends TestCase
         $this->get($base.'?topics=open&activity=7')->assertOk()->assertSee('Open unanswered fixture')->assertDontSee('Answered fixture');
         $this->get($base.'?topics=following')->assertForbidden();
         $this->actingAs($member)->get($base.'?topics=following')->assertOk()->assertSee('Open unanswered fixture')->assertDontSee('Private followed fixture')->assertDontSee('Remote followed fixture');
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca' => 2, 'https://brandonmb.ca' => 1] as $host => $total) {
+                foreach (['', '&category=help', '&category=general', '&page=2'] as $suffix) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/community?topics=following&sort=trending'.$suffix)->assertOk()
+                        ->assertDontSee('Private followed fixture');
+                    $this->assertSame($total, (int) $page->viewData('categoryCounts')->sum());
+                    $this->assertSame($suffix === '&category=general' ? 0 : $total, $page->viewData('threads')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from community_threads')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'category, count(*) as total') && str_contains($sql, 'from community_threads')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->actingAs($other)->get($base.'?topics=following')->assertOk()->assertDontSee('Open unanswered fixture');
     }
 

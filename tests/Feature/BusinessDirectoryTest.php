@@ -59,6 +59,24 @@ class BusinessDirectoryTest extends TestCase
                 'apply_url' => 'https://example.test/apply', 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
             $job->forceFill(['status' => 'approved', 'published_at' => now()])->save();
         }
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca' => 19, 'https://brandonmb.ca' => 18] as $host => $total) {
+                foreach (['', '&category=services', '&category=health', '&page=2'] as $suffix) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/businesses?q=Scope&location=&sort=newest'.$suffix)->assertOk();
+                    $this->assertSame($total, (int) $page->viewData('categoryCounts')->sum());
+                    $this->assertSame($suffix === '&category=health' ? 0 : $total, $page->viewData('businesses')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from businesses')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'category, count(*) as total') && str_contains($sql, 'from businesses')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
         $this->withCookie('canadamb_community', 'brandon');
         foreach (['businesses' => 'businesses', 'business-updates' => 'updates', 'jobs' => 'items'] as $path => $variable) {
             $page = $this->get('https://canadamb.ca/'.$path.'?q=Scope&location=&unused=1')->assertOk();

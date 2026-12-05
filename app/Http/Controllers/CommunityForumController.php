@@ -70,7 +70,9 @@ class CommunityForumController extends Controller
             'trending' => $threads->orderByDesc('recent_replies_count')->orderByDesc('last_activity_at'),
             default => $threads->orderByDesc('last_activity_at'),
         };
-        $threads = $threads->orderByDesc('id')->paginate(18)->appends(LocationScope::preserveAll($filters));
+        // Sorting and the display-only reply counts do not narrow this total.
+        $total = isset($filters['category']) ? (int) ($categoryCounts[$filters['category']] ?? 0) : (int) $categoryCounts->sum();
+        $threads = $threads->orderByDesc('id')->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
         // The Discussions hub includes an optional, day-grouped event timeline.
         // No hidden or out-of-scope events are exposed.
