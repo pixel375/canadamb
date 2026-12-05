@@ -36,11 +36,12 @@ class ContentReportReviewController extends Controller
             ->when($filters['target_reference'] ?? null, fn ($query, $reference) => $query->where('target_id', $reference))
             ->when($filters['reason'] ?? null, fn ($query, $reason) => $query->where('reason', $reason));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->when(($filters['sort'] ?? 'priority') === 'priority', fn ($query) => $query->orderByRaw("CASE WHEN reason IN ('harassment', 'privacy') THEN 0 WHEN reason = 'spam' THEN 1 ELSE 2 END"))
             ->orderBy('id', in_array($filters['sort'] ?? 'priority', ['priority', 'oldest'], true) ? 'asc' : 'desc')
-            ->paginate(20)->appends($filters);
+            ->paginate(20, total: $total)->appends($filters);
         // The queue must not fetch or display private message bodies. Evidence
         // is available only through an explicit, audited pending-report action.
         $targets = $items->getCollection()->mapWithKeys(fn ($item) => [$item->id => ContentReports::privateType($item->target_type)

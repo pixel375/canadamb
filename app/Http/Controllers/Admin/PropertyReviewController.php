@@ -27,8 +27,9 @@ class PropertyReviewController extends Controller
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->orderByRaw("CASE WHEN status = 'submitted' THEN 0 ELSE 1 END")->latest('id')->paginate(20)->appends($filters);
+            ->orderByRaw("CASE WHEN status = 'submitted' THEN 0 ELSE 1 END")->latest('id')->paginate(20, total: $total)->appends($filters);
 
         $places = Location::selectable()->orderBy('name')->get(['id', 'name']);
 

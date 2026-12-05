@@ -273,6 +273,22 @@ class ContentReportsTest extends TestCase
         $url = 'https://canadamb.ca/admin/content-reports';
         $this->actingAs($admin)->get($url)->assertOk()->assertSeeInOrder(['Urgent privacy fixture.', 'Routine concern fixture.']);
         $this->get($url.'?sort=oldest')->assertOk()->assertSeeInOrder(['Routine concern fixture.', 'Urgent privacy fixture.']);
+        DB::enableQueryLog();
+        try {
+            foreach (['' => 2, '?status=pending' => 2, '?status=resolved' => 0, '?reason=privacy' => 1,
+                '?type=profile&target_reference='.$target->id => 1, '?sort=oldest&page=2' => 2] as $suffix => $expected) {
+                DB::flushQueryLog();
+                $page = $this->get($url.$suffix)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+                    ->assertHeader('Referrer-Policy', 'no-referrer');
+                $this->assertSame($expected, $page->viewData('items')->total());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select count(*) as aggregate from content_reports ')));
+                $this->assertCount(1, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select status, count(*) as total from content_reports ')));
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->assertDatabaseCount('content_reports', 2);
         $this->assertSame(2, DB::table('content_reports')->where('status', 'pending')->count());
     }

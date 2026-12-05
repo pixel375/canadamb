@@ -10,6 +10,7 @@ use App\Support\PropertySubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -119,6 +120,22 @@ class PropertyDraftTest extends TestCase
         $this->get('https://canadamb.ca/admin/properties?status=submitted&q=outbuilding&location='.$draft->location_id)->assertOk()->assertSee($draft->title);
         $this->get('https://canadamb.ca/admin/properties?status=submitted&location='.$outside)->assertOk()->assertDontSee($draft->title);
         $this->get('https://canadamb.ca/admin/properties?status=reviewed')->assertOk()->assertDontSee($draft->title);
+        DB::enableQueryLog();
+        try {
+            foreach (['' => 1, '?status=submitted' => 1, '?status=reviewed' => 0, '?q=unmatched' => 0,
+                '?location='.$outside => 0, '?page=2' => 1] as $suffix => $expected) {
+                DB::flushQueryLog();
+                $page = $this->get('https://canadamb.ca/admin/properties'.$suffix)->assertOk()
+                    ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
+                $this->assertSame($expected, $page->viewData('items')->total());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select count(*) as aggregate from property_listings ')));
+                $this->assertCount(1, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select status, count(*) as total from property_listings ')));
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->post($review, ['version' => $draft->fresh()->contentVersion(), 'action' => 'publish'])->assertSessionHasErrors('action');
         $this->post($review, ['version' => $draft->fresh()->contentVersion(), 'action' => 'review', 'note' => 'The draft has the required internal fields.'])
             ->assertSessionHasErrors(['owner_authority_checked', 'seller_role_checked',
