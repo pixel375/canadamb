@@ -261,10 +261,12 @@ class NetworkController extends Controller
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
+
         return view('admin.moderation', ['filters' => $filters, 'counts' => $counts, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'items' => $matching->with(['location', 'seller', 'categoryRecord', 'media'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'active' THEN 1 ELSE 2 END")
-            ->latest('updated_at')->latest('id')->paginate(25)->withQueryString(), 'reports' => DB::table('listing_reports')
+            ->latest('updated_at')->latest('id')->paginate(25, total: $total)->withQueryString(), 'reports' => DB::table('listing_reports')
             ->join('listings', 'listings.id', '=', 'listing_reports.listing_id')
             ->when(($filters['report_status'] ?? 'pending') === 'resolved', fn ($query) => $query->whereNotNull('listing_reports.resolved_at'), fn ($query) => $query->whereNull('listing_reports.resolved_at'))
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('listings.location_id', $id))

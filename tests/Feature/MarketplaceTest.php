@@ -326,6 +326,22 @@ class MarketplaceTest extends TestCase
         $data = ['status' => 'active', 'listings' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_review' => '1'];
         $this->actingAs($seller)->post($url, $data)->assertForbidden();
         $this->actingAs($reviewer)->get(self::MAIN.'/admin/moderation')->assertOk()->assertSee('Review selected listings');
+        DB::enableQueryLog();
+        try {
+            foreach (['' => 2, '?status=pending' => 2, '?status=active' => 0, '?q=unmatched' => 0,
+                '?location='.$location => 2, '?page=2&reports_page=2' => 2] as $suffix => $expected) {
+                DB::flushQueryLog();
+                $page = $this->get(self::MAIN.'/admin/moderation'.$suffix)->assertOk();
+                $this->assertSame($expected, $page->viewData('items')->total());
+                $this->assertSame(0, $page->viewData('reports')->total());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select count(*) as aggregate from listings ')));
+                $this->assertCount(1, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select status, count(*) as total from listings ')));
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->post($url, array_replace($data, ['listings' => [$items[0]->id, $items[2]->id]]))->assertForbidden();
         $this->post($url, array_replace($data, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('listings');
         $this->post($url, array_replace($data, ['status' => 'rejected']))->assertSessionHasErrors('reason');

@@ -72,8 +72,9 @@ class EditorialController extends Controller
             ->where('news_feed_checks.created_at', '>=', now()->subDays($period))
             ->when($filters['source_id'] ?? null, fn ($query, $id) => $query->where('news_feed_checks.source_id', $id));
         $counts = (clone $query)->selectRaw('news_feed_checks.status, COUNT(*) AS total')->groupBy('news_feed_checks.status')->pluck('total', 'status');
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $checks = $query->when($filters['status'] ?? null, fn ($query, $status) => $query->where('news_feed_checks.status', $status))
-            ->latest('news_feed_checks.id')->paginate(25, ['news_feed_checks.id', 'news_feed_checks.status', 'news_feed_checks.new_candidates', 'news_feed_checks.created_at', 'news_sources.name'])->appends($filters);
+            ->latest('news_feed_checks.id')->paginate(25, ['news_feed_checks.id', 'news_feed_checks.status', 'news_feed_checks.new_candidates', 'news_feed_checks.created_at', 'news_sources.name'], total: $total)->appends($filters);
         $polling = (bool) config('network.news_polling') && ! config('network.prelaunch');
         $lastSuccess = DB::table('news_feed_checks')->where('status', 'success')->selectRaw('source_id, MAX(created_at) AS last_success')->groupBy('source_id')->pluck('last_success', 'source_id');
 

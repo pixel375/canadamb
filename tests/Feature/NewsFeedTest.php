@@ -81,6 +81,22 @@ class NewsFeedTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get($url.'?source_id='.$source->id.'&period=7&status=failed')
             ->assertOk()->assertSee('1 successful checks')->assertSee('1 failed checks')->assertSee('Retry source')->assertDontSee('Connection failed');
         $this->get($url.'?status=success')->assertOk()->assertSee('New candidates');
+        DB::enableQueryLog();
+        try {
+            foreach (['' => 2, '?status=success' => 1, '?status=failed' => 1,
+                '?source_id='.$source->id.'&period=1' => 2, '?page=2' => 2] as $suffix => $expected) {
+                DB::flushQueryLog();
+                $page = $this->get($url.$suffix)->assertOk()->assertDontSee('Connection failed');
+                $this->assertSame($expected, $page->viewData('checks')->total());
+                $this->assertSame(2, (int) $page->viewData('counts')->sum());
+                $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                $this->assertCount(0, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select count(*) as aggregate from news_feed_checks ')));
+                $this->assertCount(1, $queries->filter(fn (string $sql) => str_starts_with($sql, 'select news_feed_checks.status, count(*) as total from news_feed_checks ')));
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->assertDatabaseCount('news_feed_checks', 2);
     }
 
