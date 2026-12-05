@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\PropertySaves;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -198,6 +199,12 @@ class RealEstateBrowsingTest extends TestCase
         $saveQueries = fn () => collect(DB::getQueryLog())->filter(fn (array $query) => str_contains(strtolower($query['query'].' '.json_encode($query['bindings'])), 'property_saved_items'));
         DB::enableQueryLog();
         try {
+            // Schema introspection differs by database driver. Measure a
+            // single guard independently rather than hard-code SQLite's count.
+            DB::flushQueryLog();
+            $this->assertTrue(PropertySaves::manageable());
+            $guardQueries = $saveQueries()->count();
+            $this->assertGreaterThan(0, $guardQueries);
             foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
                 DB::flushQueryLog();
                 $this->actingAs($unverified)->get($host.$detail)->assertOk()
@@ -208,7 +215,13 @@ class RealEstateBrowsingTest extends TestCase
                     ->assertViewHas('canSave', true)->assertViewHas('saved', false)->assertSee('Save property');
                 // One availability check, one independent owned() guard,
                 // and one scoped bookmark existence query.
-                $this->assertCount(3, $saveQueries(), 'Property detail must reuse save availability.');
+                $this->assertCount(2 * $guardQueries + 1, $saveQueries(), 'Property detail must reuse save availability.');
+                $bookmarkQueries = $saveQueries()->filter(function (array $query) {
+                    $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                    return str_contains($sql, 'from property_saved_items') && str_contains($sql, 'user_id') && str_contains($sql, 'site_id');
+                });
+                $this->assertCount(1, $bookmarkQueries, 'Only one scoped bookmark lookup is needed.');
                 $this->post($host.$action)->assertRedirect();
                 $this->get($host.$detail)->assertOk()->assertViewHas('saved', true)->assertSee('Remove saved property');
             }
