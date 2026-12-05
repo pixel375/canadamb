@@ -8,6 +8,7 @@ use App\Models\NewsSource;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class NewsTest extends TestCase
@@ -77,6 +78,24 @@ class NewsTest extends TestCase
                 'title' => 'Pagination notice '.$i, 'body' => 'An independently reviewed public notice.',
                 'category' => 'municipal', 'status' => 'published', 'published_at' => now(),
             ]);
+        }
+
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca' => 19, 'https://brandonmb.ca' => 18] as $host => $total) {
+                foreach (['', '&category=municipal', '&category=roads', '&page=2'] as $suffix) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/news?location=&q=Pagination&period=7&source='.$source->id.$suffix)->assertOk();
+                    $this->assertSame($total, (int) $page->viewData('categoryCounts')->sum());
+                    $this->assertSame($suffix === '&category=roads' ? 0 : $total, $page->viewData('items')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from news_articles')), 'News pagination must reuse topic totals.');
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'category, count(*) as total') && str_contains($sql, 'from news_articles')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
         }
 
         $page = $this->withCookie('canadamb_community', 'brandon')

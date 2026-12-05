@@ -34,8 +34,11 @@ class NewsController extends Controller
             ->when($filter['source'] ?? null, fn ($query, $source) => $query->where('source_id', $source))
             ->when($filter['period'] ?? null, fn ($query, $period) => $query->where('published_at', '>=', now()->subDays((int) $period)));
         $categoryCounts = (clone $matching)->reorder()->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category');
+        // The topic counts already reflect the same source, date, location
+        // and keyword filters as the article list. Avoid recounting them.
+        $total = isset($filter['category']) ? (int) ($categoryCounts[$filter['category']] ?? 0) : (int) $categoryCounts->sum();
         $items = $matching->when($filter['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
-            ->paginate(18)->appends(LocationScope::preserveAll($filter));
+            ->paginate(18, total: $total)->appends(LocationScope::preserveAll($filter));
 
         return view('news.index', compact('items', 'filter', 'place', 'places', 'sources', 'categoryCounts'));
     }
