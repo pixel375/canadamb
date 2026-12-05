@@ -34,6 +34,62 @@ class MessageDocumentsTest extends TestCase
         });
     }
 
+    public function test_chat_display_reuses_attachment_and_report_availability_per_request(): void
+    {
+        config(['network.message_attachments' => true, 'network.message_documents' => true, 'network.content_reports' => true]);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Chat availability fixture', 'description' => 'Private message fixture.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $message = $thread->messages()->create(['sender_id' => $seller->id, 'body' => 'Incoming fixture']);
+        $path = '/account/messages/'.$thread->id;
+        $report = '/account/report/message/'.$message->id;
+        $this->actingAs($buyer);
+
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $this->get($host.$path)->assertOk()
+                    ->assertSee('aria-label="Attach a photo"', false)
+                    ->assertSee('aria-label="Attach a text document"', false)
+                    ->assertSee('href="'.$report.'"', false)
+                    ->assertSee('data-chat-reportable="1"', false);
+                $schemaQueries = collect(DB::getQueryLog())->filter(function (array $query) {
+                    $sql = strtolower($query['query']);
+
+                    return str_contains($sql, 'pragma') || str_contains($sql, 'information_schema') || str_contains($sql, 'sqlite_master') || str_contains($sql, 'sqlite_schema');
+                });
+                foreach (['message_attachments', 'message_documents', 'content_reports'] as $table) {
+                    $checks = $schemaQueries->filter(fn (array $query) => str_contains(strtolower($query['query'].' '.json_encode($query['bindings'])), $table));
+                    $this->assertCount(1, $checks, 'Chat must reuse display availability for '.$table.'.');
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        config(['network.message_attachments' => false, 'network.message_documents' => false, 'network.content_reports' => false]);
+        $this->get('https://brandonmb.ca'.$path)->assertOk()
+            ->assertDontSee('aria-label="Attach a photo"', false)
+            ->assertDontSee('aria-label="Attach a text document"', false)
+            ->assertDontSee('href="'.$report.'"', false)
+            ->assertSee('data-chat-reportable="0"', false);
+        $this->postJson('https://brandonmb.ca'.$path, ['body' => 'Paused upload', 'photo' => UploadedFile::fake()->image('photo.png')])
+            ->assertUnprocessable()->assertJsonValidationErrors('photo');
+        $this->get('https://brandonmb.ca'.$report)->assertNotFound();
+        config(['network.message_attachments' => true, 'network.message_documents' => true, 'network.content_reports' => true]);
+        $this->get('https://canadamb.ca'.$path)->assertOk()
+            ->assertSee('aria-label="Attach a photo"', false)
+            ->assertSee('aria-label="Attach a text document"', false)
+            ->assertSee('href="'.$report.'"', false);
+        $this->get('https://canadamb.ca'.$report)->assertOk();
+        $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$path)->assertNotFound();
+    }
+
     public function test_chat_submission_tokens_prevent_replays_without_suppressing_intentional_repeats(): void
     {
         config(['network.message_documents' => true, 'network.message_attachments' => true]);

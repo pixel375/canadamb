@@ -388,9 +388,12 @@ class MessagesController extends Controller
                 && is_bool($parameters['_pointsToNextItems'] ?? null), 404);
             $cursor = new Cursor(['id' => $parameters['id']], $parameters['_pointsToNextItems']);
         }
+        // Reuse display availability for this history query and its composer.
+        $attachmentsEnabled = MessageAttachments::enabled();
+        $documentsEnabled = MessageDocuments::enabled();
         $messages = $thread->messages()->with('sender:id,name')
-            ->when(MessageAttachments::enabled(), fn ($query) => $query->withExists('attachment'))
-            ->when(MessageDocuments::enabled(), fn ($query) => $query->withExists('document'))
+            ->when($attachmentsEnabled, fn ($query) => $query->withExists('attachment'))
+            ->when($documentsEnabled, fn ($query) => $query->withExists('document'))
             ->latest('id')->cursorPaginate(30, ['*'], 'history', $cursor)->appends($returnFilters + LocationScope::detailParams());
         $latestPage = $cursor === null;
         if ($latestPage && $latest = $messages->first()?->id) {
@@ -399,11 +402,12 @@ class MessagesController extends Controller
         }
         $mine = DB::table('user_blocks')->where(['user_id' => $id, 'blocked_id' => $thread->other($id)])->exists();
         $context = $this->publicContext($request, $thread);
-        $reportMessage = $request->user()->hasVerifiedEmail() && ContentReports::enabled()
-            ? $thread->messages()->where('sender_id', '!=', $id)->latest('id')->value('id') : null;
+        $messageReports = $request->user()->hasVerifiedEmail() && ContentReports::enabled();
+        $reportMessage = $messageReports ? $thread->messages()->where('sender_id', '!=', $id)->latest('id')->value('id') : null;
 
         return response()->view('messages.show', ['thread' => $thread, 'messages' => $messages, 'blocked' => $this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 'myBlock' => $mine,
-            'context' => $context, 'reportMessage' => $reportMessage, 'latestPage' => $latestPage, 'returnFilters' => $returnFilters])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+            'context' => $context, 'reportMessage' => $reportMessage, 'latestPage' => $latestPage, 'returnFilters' => $returnFilters,
+            'attachmentsEnabled' => $attachmentsEnabled, 'documentsEnabled' => $documentsEnabled, 'messageReports' => $messageReports])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     private function publicContext(Request $request, Conversation $thread): ?array
