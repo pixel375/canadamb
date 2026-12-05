@@ -1,7 +1,11 @@
 name: CanadaMB protected guest page timing
 
-# Owner-triggered only. No production SSH keys, deploy or schema changes.
+# Explicit workflow updates or owner dispatch only; no recurring schedule.
+# No production SSH keys, deploy or schema changes.
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hostinger-preview-timing.yml']
   workflow_dispatch:
 
 permissions:
