@@ -1573,7 +1573,15 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 
 /* Listing details: separate discovery from the seller's primary actions. */
 .listing-detail-recommendations { grid-column: 1 / -1; display: grid; gap: 16px; min-width: 0; }
-.listing-detail-recommendations .listing-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+/* Keep empty column slots: sparse recommendations must not enlarge cards. */
+.listing-detail-recommendations .listing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.listing-detail-recommendations .listing-card { min-width: 0; }
+@media (max-width: 1050px) {
+    .listing-detail-recommendations .listing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    .listing-detail-recommendations .listing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .listing-detail-recommendations .listing-suggestions h2 { margin-bottom: 12px; }
 .listing-key-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .listing-key-facts span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: .82rem; background: var(--soft); }
@@ -1586,8 +1594,6 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .listing-safety h2 { display: flex; align-items: center; gap: 6px; font-size: 1rem; }
 .listing-safety p { margin-top: 8px; font-size: .85rem; line-height: 1.5; }
 @media (max-width: 580px) {
-    .listing-detail-recommendations .listing-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .listing-detail-recommendations .listing-grid:has(> :only-child) { grid-template-columns: minmax(0,1fr); }
     .seller-contact textarea { font-size: 16px; }
 }
 

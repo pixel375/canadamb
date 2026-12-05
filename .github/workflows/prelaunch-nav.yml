@@ -132,6 +132,10 @@ jobs:
         run: |
           php tests/Browser/seed-local-utilities.php
           node tests/Browser/prelaunch-local-utilities.cjs
+      - name: Verify sparse Marketplace recommendations on both portals
+        run: |
+          php tests/Browser/seed-recommendation-fixtures.php
+          node tests/Browser/prelaunch-recommendations.cjs
       - name: Preserve screenshots and local logs
         if: always()
         uses: actions/upload-artifact@v4
