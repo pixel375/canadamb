@@ -8,6 +8,7 @@ use App\Models\JobPosting;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\BusinessInquirySettings;
 use App\Support\MessageSubmission;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -48,6 +49,33 @@ class ExtendedMessagingTest extends TestCase
         $base = 'https://brandonmb.ca';
         $businessPath = '/businesses/'.$business->id.'/message';
         $jobPath = '/jobs/'.$job->id.'/message';
+        $this->assertSame($owner->id, BusinessInquirySettings::recipient($business, true));
+        $this->assertSame($owner->id, BusinessInquirySettings::recipient($business, false));
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $this->get($base.'/jobs/'.$job->id)->assertOk()->assertDontSee('Ask about this job');
+            $consentQueries = fn () => collect(DB::getQueryLog())->filter(fn (array $query) => str_contains(strtolower($query['query'].' '.json_encode($query['bindings'])), 'business_inquiry_settings'));
+            $this->assertCount(0, $consentQueries(), 'Guest job detail must not query inquiry consent.');
+            $this->actingAs($member);
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                DB::flushQueryLog();
+                $this->get($host.'/jobs/'.$job->id)->assertOk()->assertSee('Ask about this job');
+                $ownerQueries = collect(DB::getQueryLog())->filter(function (array $query) {
+                    $sql = strtolower($query['query']);
+
+                    return str_contains($sql, 'business_memberships') && in_array('owner', $query['bindings'], true);
+                });
+                $this->assertCount(1, $ownerQueries, 'Job inquiry must reuse the owner resolved by consent.');
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->actingAs($owner)->get($base.'/jobs/'.$job->id)->assertOk()->assertDontSee('Ask about this job');
+        config(['network.business_inquiry_controls' => false]);
+        $this->assertNull(BusinessInquirySettings::recipient($business, true));
+        config(['network.business_inquiry_controls' => true]);
         $this->actingAs($member);
         $page = $this->get($base.'/businesses/'.$business->slug)->assertOk();
         $this->assertSame(1, preg_match('/name="submission" value="([^"]+)"/', $page->getContent(), $match));
@@ -63,7 +91,9 @@ class ExtendedMessagingTest extends TestCase
         $this->assertDatabaseCount('conversations', 2);
         $business->members()->detach($owner->id);
         $business->members()->attach($replacement->id, ['role' => 'owner']);
+        $this->assertNull(BusinessInquirySettings::recipient($business, true));
         DB::table('business_inquiry_settings')->where('business_id', $business->id)->update(['owner_id' => $replacement->id]);
+        $this->assertSame($replacement->id, BusinessInquirySettings::recipient($business, true));
         $this->postJson($base.$businessPath, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
         $this->postJson($base.$jobPath, $jobData)->assertUnprocessable()->assertJsonValidationErrors('submission');
         $this->assertDatabaseCount('conversations', 2);

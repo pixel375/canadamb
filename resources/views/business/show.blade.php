@@ -51,8 +51,9 @@
                     @if($business->phone)<div><strong>Phone</strong><p>{{ $business->phone }}</p></div>@endif
                     @if($business->public_email)<a class="button button-outline" href="mailto:{{ $business->public_email }}">Email business</a>@endif
                 </section>
-                @if($claimed && !$managesProfile && auth()->check() && auth()->user()->hasVerifiedEmail() && \App\Support\MessagingExtensions::enabled() && \App\Support\BusinessInquirySettings::accepts($business, false))
-                    <x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$business->members()->wherePivot('role', 'owner')->value('users.id')" label="Message business"/>
+                @php($inquiryRecipient = $claimed && !$managesProfile && auth()->check() && auth()->user()->hasVerifiedEmail() ? \App\Support\BusinessInquirySettings::recipient($business, false) : null)
+                @if($inquiryRecipient !== null)
+                    <x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$inquiryRecipient" label="Message business"/>
                 @endif
                 @if($claimed && \App\Support\BusinessDisputes::enabled())
                     <section class="panel form-stack"><h2>Ownership concerns</h2><p class="field-note">If you believe this profile has been claimed incorrectly, request private independent review.</p>
