@@ -251,6 +251,7 @@ class DiscussionHubTest extends TestCase
         $this->get('https://canadamb.ca/account/discussions')->assertRedirect();
         $this->actingAs($member)->get('https://canadamb.ca/account/discussions?status=pending')
             ->assertOk()->assertSee('My pending topic')->assertDontSee('Other private topic');
+        $this->assertPrivateDashboardTotals('discussions', 'community_threads', 'Other private topic');
         $this->get('https://canadamb.ca/community?location=brandon&sort=replies')->assertOk()
             ->assertDontSee('My pending topic')->assertDontSee('Other private topic');
         $this->get('https://canadamb.ca/community/new?location=brandon&category=help')->assertOk()
@@ -287,6 +288,7 @@ class DiscussionHubTest extends TestCase
         $this->event($place->id, 'Other private event', now()->addWeek()->format('Y-m-d H:i:s'), 'pending');
         $this->actingAs($member)->get('https://canadamb.ca/account/events?status=pending&q=private')
             ->assertOk()->assertSee('My private event')->assertDontSee('Other private event');
+        $this->assertPrivateDashboardTotals('events', 'community_events', 'Other private event');
         $this->get('https://brandonmb.ca/account/events?location%5B%5D=invalid')->assertOk()->assertSee('My private event')->assertDontSee('Other private event');
         $this->get('https://brandonmb.ca/account/events?q=unmatched')->assertOk()->assertDontSee('Cancel selected events');
         $this->get('https://canadamb.ca/events/new?location=brandon')->assertRedirect('/community/new?type=event&location=brandon');
@@ -294,6 +296,26 @@ class DiscussionHubTest extends TestCase
             ->assertSee('value="'.$place->id.'" selected', false);
         $this->get('https://canadamb.ca/events?location=brandon')->assertOk()->assertDontSee('My private event')
             ->assertSee('href="/community/new?type=event&amp;location=brandon"', false);
+    }
+
+    private function assertPrivateDashboardTotals(string $path, string $table, string $hiddenTitle): void
+    {
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                foreach (['' => 1, '?status=pending' => 1, '?status=approved' => 0, '?q=unmatched' => 0, '?page=2' => 1] as $suffix => $expected) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/'.$path.$suffix)->assertOk()->assertDontSee($hiddenTitle);
+                    $this->assertSame($expected, $page->viewData('items')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from '.$table)));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from '.$table)));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
     }
 
     private function event(int $locationId, string $title, string $startsAt, string $status = 'approved'): CommunityEvent

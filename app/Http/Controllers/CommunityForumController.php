@@ -152,7 +152,8 @@ class CommunityForumController extends Controller
             'replies' => $items->orderByDesc('replies_count')->latest('id'),
             default => $items->latest('id'),
         };
-        $items = $items->paginate(18)->appends($filters + LocationScope::detailParams());
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
+        $items = $items->paginate(18, total: $total)->appends($filters + LocationScope::detailParams());
 
         $linkedEvents = EventDiscussions::eventIdsForThreads($items->pluck('id')->all());
 

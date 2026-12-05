@@ -293,10 +293,11 @@ class CommunityEventController extends Controller
             ->when(($filters['sort'] ?? null) === 'past', fn ($query) => $query->where(fn ($dates) => $dates
                 ->where('ends_at', '<=', $now)->orWhere(fn ($instant) => $instant->whereNull('ends_at')->where('starts_at', '<', $now))));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when(($filters['sort'] ?? null) === 'upcoming', fn ($query) => $query->orderBy('starts_at')->orderBy('id'),
                 fn ($query) => $query->orderByDesc('starts_at')->orderByDesc('id'))
-            ->paginate(20)->appends($filters + LocationScope::detailParams());
+            ->paginate(20, total: $total)->appends($filters + LocationScope::detailParams());
 
         $linked = EventDiscussions::linkedThreads($items->pluck('id')->all());
 
