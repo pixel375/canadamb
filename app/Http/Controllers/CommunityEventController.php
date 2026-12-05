@@ -141,7 +141,7 @@ class CommunityEventController extends Controller
         $related = $this->community->upcoming($this->community->events($item->location_id))
             ->whereKeyNot($item->id)->where('category', $item->category)->orderBy('starts_at')->orderBy('id')->limit(4)->get();
 
-        $seriesAvailable = $item->status === 'approved' && EventSeriesIdentity::approvedOccurrences($item)->count() > 1;
+        $seriesAvailable = EventSeriesIdentity::hasMultipleApprovedOccurrences($item);
 
         return view('community.event', compact('item', 'canonical', 'discussion', 'related', 'seriesAvailable'));
     }

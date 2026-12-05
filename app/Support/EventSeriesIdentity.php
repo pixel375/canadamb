@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CommunityEvent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,20 +35,31 @@ final class EventSeriesIdentity
 
     public static function approvedOccurrences(CommunityEvent $anchor): Collection
     {
+        return self::approvedQuery($anchor)?->orderBy('starts_at')->orderBy('id')->limit(8)->get() ?? collect();
+    }
+
+    public static function hasMultipleApprovedOccurrences(CommunityEvent $anchor): bool
+    {
+        // The detail page needs only the existence of two eligible rows,
+        // not their descriptions, models or eager-loaded locations.
+        return (self::approvedQuery($anchor)?->limit(2)->pluck('id')->count() ?? 0) === 2;
+    }
+
+    private static function approvedQuery(CommunityEvent $anchor): ?Builder
+    {
         if (! self::enabled() || $anchor->status !== 'approved') {
-            return collect();
+            return null;
         }
         $key = DB::table('event_series_occurrences')->where('event_id', $anchor->id)->value('series_key');
         if (! $key) {
-            return collect();
+            return null;
         }
 
         // Preserve public visibility and never export another owner's or
         // community's records even if series metadata is inconsistent.
         return app(Community::class)->upcoming(app(Community::class)->events($anchor->location_id))
             ->where('author_id', $anchor->author_id)
-            ->whereIn('id', DB::table('event_series_occurrences')->where('series_key', $key)->select('event_id'))
-            ->orderBy('starts_at')->orderBy('id')->limit(8)->get();
+            ->whereIn('id', DB::table('event_series_occurrences')->where('series_key', $key)->select('event_id'));
     }
 
     public static function forEvents(array $ids): array

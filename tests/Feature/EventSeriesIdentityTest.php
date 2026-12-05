@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CommunityEvent;
 use App\Models\User;
 use App\Support\EventDiscussions;
+use App\Support\EventSeriesIdentity;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -63,7 +64,22 @@ class EventSeriesIdentityTest extends TestCase
         $this->get($base.$calendar.'?reminder=5')->assertStatus(422);
         $seriesFile = '/events/'.$event->id.'/series-calendar';
         $this->get($base.$seriesFile)->assertNotFound();
+        $this->assertFalse(EventSeriesIdentity::hasMultipleApprovedOccurrences($event->fresh()));
+        $this->get($base.'/events/'.$event->id)->assertOk()->assertDontSee('Download upcoming published series');
         $this->post('https://canadamb.ca/admin/community/events/'.$events[1]->id, ['action' => 'approve', 'version' => $events[1]->fresh()->contentVersion()])->assertRedirect();
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $this->assertTrue(EventSeriesIdentity::hasMultipleApprovedOccurrences($event->fresh()));
+            $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])))
+                ->filter(fn (string $sql) => str_contains($sql, 'from community_events') && str_contains($sql, 'series_key'));
+            $this->assertCount(1, $queries);
+            $this->assertStringContainsString('select id from community_events', $queries->first());
+            $this->assertStringContainsString('limit 2', $queries->first());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         foreach ([$base, 'https://canadamb.ca'] as $host) {
             $this->get($host.'/events/'.$event->id)->assertOk()->assertSee('Download upcoming published series');
             $this->get($host.$seriesFile)->assertOk()->assertSee('UID:event-'.$event->id.'@canadamb.ca')
@@ -109,6 +125,7 @@ class EventSeriesIdentityTest extends TestCase
             'return_filters' => ['q' => '0', 'sort' => 'upcoming']])->assertRedirect($path.'&q=0&sort=upcoming');
         $this->get($base.$path)->assertOk()->assertSee('3 events found')->assertSee('Withdrawn');
         config(['network.event_series_identity' => false]);
+        $this->assertFalse(EventSeriesIdentity::hasMultipleApprovedOccurrences($events[1]->fresh()));
         $this->get($base.$path)->assertNotFound();
         $this->get($base.'/account/events')->assertOk()->assertSee('Series occurrence 1 of 3');
     }
