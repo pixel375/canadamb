@@ -1,0 +1,28 @@
+name: CanadaMB protected guest page timing
+
+# Owner-triggered only. No production SSH keys, deploy or schema changes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canadamb-protected-guest-timing
+  cancel-in-progress: false
+
+jobs:
+  timing:
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: hostinger-prelaunch
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Bounded sequential protected guest HTML timing
+        shell: bash
+        env:
+          PREVIEW_PASSWORD: ${{ secrets.HOSTINGER_PRELAUNCH_PASSWORD }}
+        run: bash tools/preview-page-timing.sh

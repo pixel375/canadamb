@@ -68,6 +68,8 @@ jobs:
       - run: npm run build
       - run: npm audit
       - run: bash -n deploy/hostinger-release.sh && bash -n deploy/hostinger-upgrade.sh && bash -n deploy/hostinger-cron.sh && bash -n deploy/smoke.sh && php -l deploy/hostinger-backup.php
+      - name: Validate protected preview timing script syntax
+        run: bash -n tools/preview-page-timing.sh
       - name: Verify SSH argument transport for ordinary and approved deployments
         run: python3 tests/Deployment/test_ssh_arguments.py
       - name: Rehearse two-release and two-backup retention
