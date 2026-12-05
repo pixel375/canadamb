@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\Site;
 use App\Models\User;
 use App\Support\PropertySaves;
+use App\Support\PublicProperties;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -130,6 +132,19 @@ class RealEstateBrowsingTest extends TestCase
         $unapprovedPhoto = $listed->photos()->create(['image_path' => 'property-drafts/22222222-2222-4222-8222-222222222222.webp', 'thumbnail_path' => 'property-drafts/22222222-2222-4222-8222-222222222222-preview.webp', 'position' => 1]);
         Storage::disk('local')->put($unapprovedPhoto->thumbnail_path, 'unapproved private fixture');
         $this->get('https://brandonmb.ca/real-estate/'.$listed->id.'/photo/'.$unapprovedPhoto->id)->assertNotFound();
+
+        // The public relation itself must fail closed, even if a model was
+        // selected independently or before public advertising was disabled.
+        foreach (['network', 'brandon'] as $code) {
+            $site = Site::where('code', $code)->sole();
+            $relations = PublicProperties::relations($site);
+            $this->assertSame([$photo->id], PropertyListing::with($relations)->findOrFail($listed->id)->photos->modelKeys());
+            config(['network.real_estate_public_listings' => false]);
+            $this->assertTrue(PropertyListing::with($relations)->findOrFail($listed->id)->photos->isEmpty());
+            $this->assertSame(2, $listed->photos()->count(), 'Private draft photos remain intact.');
+            config(['network.real_estate_public_listings' => true]);
+        }
+
         $photo->update(['thumbnail_path' => 'unrelated.webp']);
         Storage::disk('local')->put('unrelated.webp', 'private fixture');
         $this->get($url)->assertNotFound();

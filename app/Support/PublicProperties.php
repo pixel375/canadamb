@@ -57,9 +57,13 @@ final class PublicProperties
     public static function relations(Site $site): array
     {
         return ['location', 'photos' => function ($query) use ($site) {
-            if (self::enabled($site)) {
-                self::approvedPhotos($query);
+            if (! self::enabled($site)) {
+                // Public eager loading must never fall back to private draft photos.
+                $query->whereRaw('1 = 0');
+
+                return;
             }
+            self::approvedPhotos($query);
         }];
     }
 
