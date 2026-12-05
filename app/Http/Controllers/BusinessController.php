@@ -159,16 +159,20 @@ class BusinessController extends Controller
             'claim_status' => 'nullable|in:pending,approved,rejected,withdrawn,superseded', 'claim_reference' => 'nullable|integer|min:1']);
         $owned = Business::managedBy($user);
         $total = (clone $owned)->count();
+        $profileTotal = ! filled($filters['q'] ?? null) && ! isset($filters['role']) ? $total : null;
         $businesses = $owned->when($filters['role'] ?? null, fn ($query, $role) => $query->managedBy($user, [$role]))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
             ->with(['locations.location', 'members' => fn ($query) => $query->whereKey($user)])
-            ->orderBy('name')->orderBy('id')->paginate(20)->appends($filters + LocationScope::detailParams());
+            ->orderBy('name')->orderBy('id')->paginate(20, total: $profileTotal)->appends($filters + LocationScope::detailParams());
         $ownedClaims = DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
             ->where('business_claims.user_id', $user);
         $claimCounts = (clone $ownedClaims)->selectRaw('business_claims.status, COUNT(*) as total')->groupBy('business_claims.status')->pluck('total', 'status');
+        // The reference filter narrows the list independently of the status counts.
+        $claimTotal = isset($filters['claim_reference']) ? null : (isset($filters['claim_status'])
+            ? (int) ($claimCounts[$filters['claim_status']] ?? 0) : (int) $claimCounts->sum());
         $claims = $ownedClaims->when($filters['claim_status'] ?? null, fn ($query, $status) => $query->where('business_claims.status', $status))
             ->when($filters['claim_reference'] ?? null, fn ($query, $id) => $query->where('business_claims.id', $id))
-            ->latest('business_claims.id')->paginate(15, ['business_claims.id', 'businesses.name', 'business_claims.status', 'business_claims.created_at'], 'claims_page')->appends($filters + LocationScope::detailParams());
+            ->latest('business_claims.id')->paginate(15, ['business_claims.id', 'businesses.name', 'business_claims.status', 'business_claims.created_at'], 'claims_page', total: $claimTotal)->appends($filters + LocationScope::detailParams());
 
         return view('business.mine', compact('businesses', 'claims', 'filters', 'total', 'claimCounts'));
     }

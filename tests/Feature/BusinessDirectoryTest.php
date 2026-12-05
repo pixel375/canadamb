@@ -524,6 +524,34 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Saturday');
         $this->get('https://brandonmb.ca/business-updates?q=Workshop')->assertOk()->assertDontSee('Workshop opens Saturday');
         $this->get('https://brandonmb.ca/account/businesses')->assertOk()->assertSee('Manage jobs')->assertSee('Test Repair');
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                foreach ([
+                    ['', 1, 1, 1, 0],
+                    ['?role=editor', 0, 1, 2, 0],
+                    ['?q=0', 0, 1, 2, 0],
+                    ['?claim_status=approved', 1, 1, 1, 0],
+                    ['?claim_status=withdrawn', 1, 0, 1, 0],
+                    ['?claim_reference='.$claimId, 1, 1, 1, 1],
+                    ['?claim_reference='.$competing, 1, 0, 1, 1],
+                    ['?page=2&claims_page=2', 1, 1, 1, 0],
+                ] as [$suffix, $profiles, $claims, $profileQueries, $claimQueries]) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/businesses'.$suffix)->assertOk();
+                    $this->assertSame($profiles, $page->viewData('businesses')->total());
+                    $this->assertSame($claims, $page->viewData('claims')->total());
+                    $this->assertSame(1, $page->viewData('total'));
+                    $this->assertSame(1, (int) $page->viewData('claimCounts')->sum());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount($profileQueries, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from businesses')));
+                    $this->assertCount($claimQueries, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from business_claims')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get('https://brandonmb.ca/account/businesses?q=Repair&role=owner')->assertOk()->assertSee('Manage jobs')->assertSee('1 matching');
         $this->get('https://brandonmb.ca/account/businesses?role=editor')->assertOk()->assertSee('No managed profiles match your filters.')->assertDontSee('Manage jobs');
         $this->get('https://brandonmb.ca/account/businesses?claim_status=withdrawn')->assertOk()->assertSee('No claims match this status.');
