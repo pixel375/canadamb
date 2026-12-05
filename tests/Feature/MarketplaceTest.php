@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\ListingPhotos;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -437,6 +438,23 @@ class MarketplaceTest extends TestCase
         }
         $base = self::MAIN.'/account/listings';
         $this->actingAs($seller)->withCookie('canadamb_community', 'winnipeg');
+        DB::enableQueryLog();
+        try {
+            foreach ([self::MAIN => 2, self::CITY => 0] as $host => $total) {
+                foreach (['' => $total, '?status=expired' => min(1, $total), '?status=active' => min(1, $total),
+                    '?status=pending' => 0, '?expiry=ended' => min(1, $total), '?page=2' => $total] as $suffix => $expected) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/listings'.$suffix)->assertOk();
+                    $this->assertSame($expected, $page->viewData('items')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from listings')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'as effective_status, count(*) as total') && str_contains($sql, 'from listings')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $expired = $this->get($base.'?status=expired&browse=brandon')->assertOk()
             ->assertSee('Due now desk')->assertDontSee('Still visible desk')
             ->assertSee('data-status="expired"', false)

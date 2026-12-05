@@ -95,7 +95,8 @@ class JobController extends Controller
             'oldest' => $items->orderBy('id'),
             default => $items->latest('id'),
         };
-        $items = $items->paginate(12)->appends($filters + LocationScope::detailParams());
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
+        $items = $items->paginate(12, total: $total)->appends($filters + LocationScope::detailParams());
 
         return response()->view('jobs.business', compact('employer', 'branches', 'openBranches', 'items', 'statuses', 'filters', 'counts'))->header('Cache-Control', 'private, no-store');
     }

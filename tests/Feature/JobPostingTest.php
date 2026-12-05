@@ -311,6 +311,22 @@ class JobPostingTest extends TestCase
         $job = JobPosting::sole();
         $this->post($url, $input + ['business_location_id' => $brandon->id])->assertSessionHasErrors('title');
         $this->assertDatabaseCount('job_postings', 1);
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                foreach (['' => 1, '?status=pending&q=Storefront' => 1, '?status=approved' => 0, '?type=part-time' => 0, '?page=2' => 1] as $suffix => $expected) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/businesses/'.$business->id.'/jobs'.$suffix)->assertOk();
+                    $this->assertSame($expected, $page->viewData('items')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from job_postings')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from job_postings')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get($url.'?status=pending&q=Storefront')->assertOk()->assertSee('1 job found')->assertSee($input['title']);
         $this->get($url.'?status=approved')->assertOk()->assertSee('No jobs match these filters.');
         $this->get($url.'?type=full-time&workplace=on-site&closing=month&reference='.$job->id)->assertOk()->assertSee('1 job found')->assertSee('Reference #'.$job->id);
