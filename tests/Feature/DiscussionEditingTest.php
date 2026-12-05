@@ -52,6 +52,23 @@ class DiscussionEditingTest extends TestCase
         $this->assertSame('pending', $reply->fresh()->status);
         $this->get($public)->assertOk()->assertDontSee('Edited reply text.')->assertDontSee('Original reply text.');
         $this->get('https://brandonmb.ca/account/replies?status=pending')->assertSee('Edited reply text.');
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                foreach (['' => 1, '?status=pending' => 1, '?status=approved' => 0, '?q=unmatched' => 0, '?page=2' => 1,
+                    '?thread='.$thread->id.'&sort=oldest' => 1] as $suffix => $expected) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/replies'.$suffix)->assertOk();
+                    $this->assertSame($expected, $page->viewData('items')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from community_replies')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from community_replies')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->get('https://brandonmb.ca/account/replies?thread='.$thread->id.'&sort=oldest')->assertOk()->assertSee('Edited reply text.');
         $this->get('https://brandonmb.ca/account/replies?thread='.($thread->id + 1000))->assertOk()->assertDontSee('Edited reply text.')
             ->assertViewHas('counts', fn ($counts) => $counts->isEmpty());

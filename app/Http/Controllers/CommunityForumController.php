@@ -241,9 +241,10 @@ class CommunityForumController extends Controller
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']))
             ->when($filters['thread'] ?? null, fn ($query, $thread) => $query->where('thread_id', $thread)->whereHas('thread', fn ($parent) => $parent->where('status', 'approved')));
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $owned->with('thread:id,title,status,locked')
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20)->appends($filters + LocationScope::detailParams());
+            ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20, total: $total)->appends($filters + LocationScope::detailParams());
 
         return view('community.owned-replies', compact('items', 'counts', 'statuses', 'filters'));
     }

@@ -133,6 +133,23 @@ class BusinessDirectoryTest extends TestCase
         $data = ['updates' => [$records[0]->id, $records[1]->id], 'versions' => $versions, 'confirm_withdraw' => '1'];
         $this->actingAs($editor)->post($url, $data)->assertNotFound();
         $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates');
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca' => 3, 'https://brandonmb.ca' => 2] as $host => $total) {
+                foreach (['' => $total, '?status=approved' => $total, '?status=pending' => 0, '?q=unmatched' => 0,
+                    '?branch='.$branch->id.'&type=announcement&sort=oldest' => 2, '?page=2' => $total] as $suffix => $expected) {
+                    DB::flushQueryLog();
+                    $page = $this->get($host.'/account/businesses/'.$business->id.'/updates'.$suffix)->assertOk();
+                    $this->assertSame($expected, $page->viewData('updates')->total());
+                    $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
+                    $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from business_updates')));
+                    $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'status, count(*) as total') && str_contains($sql, 'from business_updates')));
+                }
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
         $this->post($url, array_replace($data, ['updates' => [$records[0]->id, $records[2]->id]]))->assertNotFound();
         $this->post($url, array_replace($data, ['versions' => array_replace($versions, [$records[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('updates');
         $this->assertSame('approved', $records[0]->fresh()->status);
