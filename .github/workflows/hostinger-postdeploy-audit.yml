@@ -104,7 +104,41 @@ jobs:
           else
             /usr/bin/php "$actual/artisan" network:staged-plan
           fi
-          /usr/bin/php "$actual/artisan" network:launch-assessment
+          assessment=$(/usr/bin/php "$actual/artisan" network:launch-assessment)
+          printf '%s\n' "$assessment"
+          # Fixed annotations only; never interpolate observation text, paths, or record data.
+          # These are review signals, not new deployment gates or ongoing uptime proof.
+          printf '%s\n' "$assessment" | /usr/bin/php -r '
+          $p = json_decode(stream_get_contents(STDIN), true);
+          function warn(string $message): void { echo "::warning title=CanadaMB operations::".$message.PHP_EOL; }
+          if (!is_array($p)) { warn("Assessment annotation input unavailable or invalid."); exit(0); }
+          $ops = $p["operations"]["observations"] ?? null;
+          if (!is_array($ops)) { warn("Operational observation list unavailable."); }
+          elseif ($ops !== []) { warn("Operational observations require private review; inspect the aggregate assessment."); }
+          foreach (["staged" => "blockers", "availability" => "approved_profile_flags_off", "availability-retired" => "retired_flags_on"] as $section => $field) {
+              $actual = $section === "availability-retired" ? "availability" : $section;
+              $items = $p[$actual][$field] ?? null;
+              if (!is_array($items) || $items !== []) { warn("Review required: ".$field."."); }
+          }
+          $scans = [
+              "Marketplace" => $p["media"]["marketplace"] ?? null,
+              "Private property" => $p["media"]["private_properties"] ?? null,
+              "Business media" => $p["media"]["business_media"] ?? null,
+              "Message attachments" => $p["attachments"] ?? null,
+          ];
+          foreach ($scans as $label => $scan) {
+              if (!is_array($scan) || ($scan["schema_available"] ?? null) !== true) {
+                  warn($label.": inventory unavailable."); continue;
+              }
+              foreach (["missing_files","invalid_references","old_unreferenced_files","unexpected_entries"] as $key) {
+                  $value = $scan[$key] ?? null;
+                  if (!is_int($value) || $value !== 0) { warn($label.": review ".$key."."); }
+              }
+              foreach (["rows_truncated","files_truncated","directory_symlink"] as $key) {
+                  if (($scan[$key] ?? null) !== false) { warn($label.": review ".$key."."); }
+              }
+          }
+          '
           # Timestamp observation only; do not read or print private scheduler output.
           log="$app/shared/storage/logs/scheduler.log"
           if [[ -f "$log" && ! -L "$log" ]]; then

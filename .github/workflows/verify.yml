@@ -72,6 +72,8 @@ jobs:
         run: bash -n tools/preview-page-timing.sh
       - name: Verify SSH argument transport for ordinary and approved deployments
         run: python3 tests/Deployment/test_ssh_arguments.py
+      - name: Test operational audit annotations without hosting access
+        run: python3 tests/Deployment/test_assessment_annotations.py
       - name: Rehearse two-release and two-backup retention
         run: bash tests/Deployment/hostinger-retention.sh
       - name: Ensure MariaDB dump client is installed for the update rehearsal
