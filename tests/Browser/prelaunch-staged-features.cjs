@@ -261,7 +261,52 @@ const password = 'New-browser-qa-42';
         check(await page.locator('[data-chat-selected-file]').isVisible(), 'Selected attachment missing');
         check(await page.locator('textarea[name="body"]').evaluate(el => !el.required), 'Attachment-only message not allowed');
         await page.locator('[data-chat-clear-file]').click();
+        const attachment = page.locator('input[name="photo"]');
+        await attachment.setInputFiles({ name: 'restored.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
+        await attachment.evaluate(el => {
+            el.value = '';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        await page.locator('[data-chat-selected-file]').waitFor({ state: 'hidden' });
+        check(await page.locator('textarea[name="body"]').evaluate(el => el.required), 'Restored empty attachment did not require message');
         console.log('PASS: compact inbox archive/restoration and attachment-only composer');
+
+        // Synthetic submit events exercise the real composer lock without
+        // posting messages or mutating the submission receipt.
+        const recoveryContext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState(), serviceWorkers: 'block' });
+        try {
+            const recovery = await recoveryContext.newPage();
+            await recovery.clock.install();
+            await visit(recovery, conversation);
+            const composer = recovery.locator('.chat-composer');
+            const draft = composer.locator('textarea[name="body"]');
+            const token = composer.locator('input[name="submission"]');
+            const originalToken = await token.inputValue();
+            await draft.fill('Unsent recovery fixture');
+            await composer.evaluate(form => {
+                document.addEventListener('submit', event => event.preventDefault(), { once: true });
+                form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            });
+            await recovery.clock.runFor(100);
+            check(await composer.getAttribute('aria-busy') === null, 'Canceled submission left composer locked');
+            const accepted = await composer.evaluate(form => {
+                const first = form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                const duplicate = form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                return first && !duplicate;
+            });
+            check(accepted && await composer.getAttribute('aria-busy') === 'true', 'In-flight duplicate submission not prevented');
+            await recovery.clock.fastForward(31000);
+            await composer.locator('[data-chat-submission-status]').filter({ hasText: 'Sending could not be confirmed' }).waitFor({ state: 'visible' });
+            check(await composer.getAttribute('aria-busy') === null, 'Stalled submission left composer locked');
+            check(await draft.inputValue() === 'Unsent recovery fixture' && await token.inputValue() === originalToken, 'Recovery lost draft or changed deduplication token');
+            check(await composer.evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))), 'Deliberate retry remained locked');
+            await recovery.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+            check(await composer.getAttribute('aria-busy') === null, 'History restoration left composer locked');
+            check(await draft.inputValue() === 'Unsent recovery fixture' && await token.inputValue() === originalToken, 'History restoration modified draft or token');
+        } finally {
+            await recoveryContext.close();
+        }
+        console.log('PASS: canceled and stalled message submission recovery with unchanged signed token and draft');
 
 
 

@@ -1573,15 +1573,39 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
     const selected = composer.querySelector('[data-chat-selected-file]');
     const name = composer.querySelector('[data-chat-file-name]');
     const body = composer.querySelector('textarea[name=body]');
-    let submitting = false;
+    const submissionStatus = composer.querySelector('[data-chat-submission-status]');
+    let submitting = false, submissionTimer, cancellationTimer;
+    const clearSubmission = (message = '') => {
+        clearTimeout(submissionTimer);
+        clearTimeout(cancellationTimer);
+        submitting = false;
+        composer.removeAttribute('aria-busy');
+        if (submissionStatus) {
+            submissionStatus.textContent = message;
+            submissionStatus.hidden = !message;
+        }
+    };
     composer.addEventListener('submit', event => {
         if (event.defaultPrevented) return;
         if (submitting) {
             event.preventDefault();
             return;
         }
+        clearSubmission();
         submitting = true;
         composer.setAttribute('aria-busy', 'true');
+        // A later listener may cancel native submission. Check after event
+        // dispatch rather than leaving the form locked until navigation.
+        cancellationTimer = setTimeout(() => {
+            if (event.defaultPrevented) clearSubmission();
+        }, 0);
+        // A stalled native navigation can leave the current document alive.
+        // Never auto-resend or rotate the signed, server-deduplicated token.
+        if (composer.querySelector('input[name="submission"]')?.value) {
+            submissionTimer = setTimeout(() => clearSubmission(
+                'Sending could not be confirmed. Check the conversation before trying again.'
+            ), 30000);
+        }
     });
     const update = () => {
         const file = files.find(input => input.files.length)?.files[0];
@@ -1597,11 +1621,12 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
         for (const input of files) input.value = '';
         update();
     });
-    window.addEventListener('pageshow', () => {
-        submitting = false;
-        composer.removeAttribute('aria-busy');
-        update();
+    window.addEventListener('pagehide', () => {
+        clearTimeout(submissionTimer);
+        clearTimeout(cancellationTimer);
     });
+    window.addEventListener('pageshow', () => clearSubmission());
+    syncRestoredForm(composer, update);
     update();
 }
 document.addEventListener('submit', event => {
