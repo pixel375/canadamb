@@ -56,7 +56,7 @@ Mapping: B10, C10, H01/H04, I01–03, M04; source approvals last
 - [ ] DATA-11 Verify scheduled news polling, dedupe, retry and admin review if enabled.
 - [ ] DATA-12 Remove only explicitly reviewed test records at acceptance; no automated purge.
 
-### Phase 3 — Move to Manitoba
+### Phase 3 — Move to Manitoba (explicitly deferred)
 
 Mapping: O01–O14; private until separate release approval
 
@@ -126,8 +126,8 @@ Mapping: A06, D, K, L, M03; controlled config and acceptance
 - [ ] OPS-09 Approved isolated restore from actual verified backups including media; no production data export without authorization.
 - [ ] OPS-10 Verify rollback, backup retention and cleanup.
 - [ ] OPS-11 Establish uptime/error/capacity/queue/scheduler monitoring.
-- [ ] OPS-12 Optional approved weather credentials, terms and live provider test.
-- [ ] OPS-13 Optional VAPID and real Web Push acceptance.
+- [ ] OPS-12 Approved weather credentials, terms and live provider test. **Selected initial scope; required.**
+- [ ] OPS-13 Approved VAPID and real Web Push acceptance. **Selected initial scope; required.** No credential, consent or delivery authorization implied.
 - [ ] OPS-14 Approve consent, frequency and unsubscribe before any external alerts/digests.
 
 ### Phase 7 — Final real-world acceptance
@@ -167,7 +167,7 @@ Mapping: M04–M07; separate explicit opening approvals
 - [ ] GO-12 Search Console and optional consent-aware analytics.
 - [ ] GO-13 Monitor incidents/errors/resources after opening; stop/rollback as appropriate.
 
-### Phase 9 — Public real estate
+### Phase 9 — Public real estate (selected for initial launch preparation; required gates)
 
 Mapping: G01–G03; separate gated expansion
 
@@ -179,7 +179,7 @@ Mapping: G01–G03; separate gated expansion
 - [ ] RE-06 Approve property schemas and flags separately.
 - [ ] RE-07 Physical, privacy and moderation acceptance.
 
-### Phase 10 — Commercial features and monetization
+### Phase 10 — Commercial features and monetization (explicitly deferred)
 
 Mapping: N01–N02; separate gated expansion
 
@@ -727,3 +727,8 @@ Source rehearsal review: official Manitoba locations run 47004992498 green (1,88
 ## Launch readiness pass 83 — v0.9.77
 
 Exact v0.9.76 `ccac26697b2eb6f60fdf4951c7b7250bd2c68a0c` backend 47604636341 / 145940358118 (393 tests and 12,322 assertions per SQLite/MariaDB, dependency audits zero, new operational parser 3 tests green), desktop 47604636295, Other/Custom/integrated browser 47604636269 and deploy 47605032831 all green. Independent audit 145941838988 verified exact SHA 2026-12-06 03:48:55 UTC, PWA 145941839065, retention 145941906184 green. Gates HTTP 403 (161/139ms gate-only TTFB), zero schema blockers/profile drift, queue idle/no failures, scheduler log age 49s, media intact/untruncated, no new operational annotations, two releases/two backups, 11,204 inactive entries reclaimed. Prior scheduler canary remains proof of single actual execution. Add both-host disposable regression for misconfigured public registration/indexing switches while password gate remains active: home, registration GET/POST, sitemap, member/admin and worker denied; robots and install metadata stay noindex; no users created. No production setting or behavior change. Consolidated ordered owner handoff in docs/CURRENT_LAUNCH_HANDOFF.md, including separate opening transition review, existing historical restore/activation receipts, outstanding recovery/monitoring and owner decisions. ACT-06–11/13–14 activation-only rows reconciled against live private profile; keep actual behavior/physical acceptance and external delivery distinct. No launch approval, policy adoption, provider configuration, real backup transfer, import, load test or public opening. Fresh exact CI/deploy pending. Next verify then move to approved owner-assisted acceptance rather than speculative changes.
+
+
+## Launch preparation stage 1 decision — v0.9.78
+
+Exact v0.9.77 `28aee79ffc65791e8368ab4bb4f9cbe51537b59e`: backend 47605523850, desktop 47605523848, Other/Custom/integrated browser 47605523868, deployment 47606063240 all green. Independent audit 145945090569 confirmed exact live at 2026-12-06 04:02:00 UTC; PWA 145945090486 and retention 145945153036 green. Both password gates and public switches closed; 31 recorded staged schemas, zero blockers/profile drift, queue idle/no failures, operational observations empty. Weather configured on both hosts; support absent, mail non-delivering, push unavailable, public property advertising off. Owner explicitly approves scope for preparation only, including weather, Web Push and public real estate; paid advertising/commercial features and Move to Manitoba deferred. Reconcile handoff, stable requirements and regulatory gate. No code behavior, production data/settings, provider credentials, schema, public access or delivery changed. Fresh documentation candidate CI/deploy pending. Stage 2 legal/policy decisions next; no public activation authorization.

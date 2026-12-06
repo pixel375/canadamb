@@ -1,6 +1,33 @@
 # CanadaMB — current launch handoff
 
-Status: private prelaunch only. Last independently verified candidate v0.9.76, ccac2669. This document organizes remaining decisions; it is not a launch authorization, final freeze or assertion that the site has no defects. The ordinary guarded workflow continues to reject public switches.
+Status: private prelaunch only. Last independently verified candidate v0.9.77, 28aee79f (audit 145945090569). This document organizes remaining decisions; it is not a launch authorization, final freeze or assertion that the site has no defects. The ordinary guarded workflow continues to reject public switches.
+
+## Owner-approved initial scope — preparation only
+
+Owner approved the following launch scope on 2026-12-05 (Winnipeg), after exact v0.9.77 private verification. This decision is for preparation only, NOT authorization to open public access, enable delivery, publish real property records, change live settings, apply migrations or send external messages.
+
+Included:
+- CanadaMB.ca and BrandonMB.ca
+- Registration, shared accounts and SSO
+- Communities and Other/Custom locations
+- Discussions and events
+- Marketplace
+- Business directory and jobs
+- Manitoba and local news
+- Private messaging and attachments
+- In-site notifications
+- Weather
+- PWA installation
+- Web Push notifications
+- Public real estate listings
+
+Deferred:
+- Paid advertising and commercial features
+- Move to Manitoba section
+
+Public real estate and Web Push are now required launch preparation work, not optional post-launch work. Public property publication/renewal/revocation write paths and authority, registration, brokerage, consent, fair-housing, evidence, dispute and retention review remain outstanding; see PROPERTY_PUBLICATION_GATE.md and RE-01–07. No representation, payment, commission or commercial delivery inferred. Confirm the precise sale/rental advertiser roles and legal obligations before implementing final publication decisions. Web Push requires approved VAPID configuration, explicit opt-in/revocation, eligible recipients, controlled physical-device delivery and operational/privacy acceptance; see OPS-13 and D03. No promotional or broadcast consent inferred. Weather is selected but provider acceptance remains. News is selected but feed polling, source reuse rights and publication decisions remain separate. Retired saved searches and alerts stay off; ordinary bookmarks remain. Bulk imports are not implied by module inclusion. Deferred newcomer publication and paid delivery/checkout remain off even where private planning/schema is present.
+
+Stage 1 scope decision complete; Stage 2 owner policy and legal identity/contact/retention decisions next. Do not store personal home addresses, credentials, or nonpublic identity documents in this public repository. Record only approved public-facing policy details and non-sensitive decision/evidence references.
 
 ## Already established — do not repeat without changed conditions
 
@@ -10,11 +37,11 @@ Status: private prelaunch only. Last independently verified candidate v0.9.76, c
 - The December 2 owner-approved isolated database restoration before integrated activation was historical evidence; not a fresh recovery of the current retained database and media. No new production-data transfer is authorized.
 - Retired searches and match alerts remain off; ordinary bookmarks stay. Public property advertising, real payment checkout, external broadcasts/push and news polling remain unavailable or separately gated.
 
-## Ordered owner handoff — proposed free-core scope
+## Ordered owner handoff — approved preparation scope
 
 | Step | Owner decision or action | Technical follow-up and stop condition |
 | --- | --- | --- |
-| 1 | Confirm free-core scope (both current portals; discussions, events, Marketplace, jobs, businesses, news, shared account/messaging); choose whether optional weather remains enabled. | Verify actual approved feature subset and keep separately gated public property, commercial delivery, newcomer publication and unapproved providers off. No scope assumed from this proposal. |
+| 1 | **Complete:** owner selected initial scope above, including public real estate, weather and Web Push. | Keep all public opening, property publication, actual delivery, credentials and unapproved providers separately gated. Paid/commercial and newcomer publication deferred. |
 | 2 | Supply legal operator identity, monitored support/privacy mailbox and responsible person; review the draft policies, minimum age, retention, moderation/appeals and incident ownership. | Prepare final policy version/acceptance mechanism, contact setup and privacy workflow from approved decisions. Do not open while policy/contact or erasure fulfillment path is inadequate. |
 | 3 | Choose SMTP provider, approved branded sender and private credential configuration. | Verify DNS authentication and controlled delivery of verification/reset/recovery; keep secrets out of chat and Git. Do not enable external alerts by implication. |
 | 4 | Agree isolated current backup recovery approach and authorized destination; approve a bounded capacity test or document a reviewed alternative. | Rehearse DB and media recovery and validate rollback eligibility; no overwrite of live, no unapproved transfer. Define capacity stop criteria. Establish an accountable uptime/error monitoring recipient and cadence. |
@@ -39,8 +66,8 @@ The actual launch may omit signup or indexing until separately ready. Test both 
 
 ## Deferred scope
 
-Separate decisions for public real estate, actual paid ads/checkout, newcomer publication, new portals, bulk business datasets, translations and external digests. No further routine changes for optional scope without owner prioritization.
+Paid ads/checkout and newcomer publication explicitly deferred. New portals, bulk business imports, translations and external digests not selected. Public real estate is included, but regulatory review and independent publication authorization remain mandatory.
 
 ## Next execution
 
-Verify v0.9.77 CI/live, then present this consolidated handoff; prioritize approved configuration and concrete acceptance defects. A separately reviewed opening procedure and current isolated recovery remain independent technical work once their decisions and prerequisites are known. No more speculative version bumps solely to re-record green status.
+Stage 2: collect policy and operator decisions; review proposed real estate advertiser scope and applicable requirements; plan Web Push consent and delivery acceptance. Then implement only approved prerequisites, with private guards unchanged. Separately reviewed opening procedure and current isolated recovery remain necessary.
