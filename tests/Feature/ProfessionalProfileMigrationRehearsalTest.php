@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\AgentProfiles;
 use App\Support\ContentReports;
 use App\Support\PrivacyImpact;
+use App\Support\PrivacyPropertyEvidence;
 use App\Support\ProfessionalProfileReadiness;
 use App\Support\RetentionInventory;
 use App\Support\StagedActivationPlan;
@@ -62,6 +63,9 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         if (SyntheticProfessionalRecovery::enabled()) {
             $this->assertSyntheticRecovery('baseline');
         }
+        $legacyEvidence = PrivacyPropertyEvidence::inspect($owner->id);
+        $this->assertNull($legacyEvidence['counts']['Historical publications involving account (scanned)']);
+        $this->assertFalse($legacyEvidence['retention_clearance']);
         $before = ProfessionalProfileReadiness::inspect();
         $this->assertFalse($before['schema_ready']);
         $this->assertSame('Legacy schema intact', $before['report_index_transition']['state']);
@@ -250,6 +254,41 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
             'Agent property associations', 'Automatic property publication records', 'Retired property publications'] as $label) {
             $this->assertSame(1, $impact[$label], $label);
         }
+        $plan = PrivacyImpact::erasurePlan($impact, $owner->id);
+        $evidence = $plan['property_evidence'];
+        $this->assertFalse($plan['execution_allowed']);
+        $this->assertFalse($evidence['retention_clearance']);
+        $this->assertSame([], $evidence['warnings']);
+        $this->assertSame(1, $plan['groups']['Member profile visibility and personal media — review minimization']['Member profile preferences']);
+        $this->assertSame(1, $plan['groups']['Professional identity and ownership evidence — preserve pending review']['Business verification applications']);
+        foreach (['Current property publication records involving account', 'Current automatic authority records involving account',
+            'Historical publications involving account (scanned)', 'Historical agent associations involving account (scanned)',
+            'Historical authority audit references involving account (scanned)', 'Historical policy references involving account (scanned)',
+            'Property reports involving account (scanned)', 'Reports matching a retired publication generation (scanned)'] as $label) {
+            $this->assertSame(1, $evidence['counts'][$label], $label);
+        }
+        $this->assertSame(0, $evidence['counts']['Historical evidence with missing or mismatched references (scanned)']);
+        $this->assertSame(0, $evidence['counts']['Reports without a reconciled generation or captured evidence (scanned)']);
+        $this->assertSame(1, PrivacyPropertyEvidence::inspect($reader->id)['counts']['Reports matching a retired publication generation (scanned)']);
+        $this->assertSame(1, PrivacyPropertyEvidence::inspect($admin->id)['counts']['Property reports involving account (scanned)']);
+        $encoded = json_encode($plan, JSON_THROW_ON_ERROR);
+        foreach (['PRIVATE-123', 'private@example.test', 'Private fixture road', 'Private evidence fixture.', 'Original advertisement report.', $generation, $archived['automatic']['authority_reference']] as $private) {
+            $this->assertStringNotContainsString($private, $encoded);
+        }
+        // A policy author is related indirectly even when not the listing owner or reviewer.
+        $policyAuthor = User::factory()->create();
+        DB::table('configuration_revisions')->where('id', $policy->id)->update(['actor_id' => $policyAuthor->id]);
+        $indirect = PrivacyPropertyEvidence::inspect($policyAuthor->id);
+        $this->assertSame(1, $indirect['counts']['Historical policy references involving account (scanned)']);
+        $this->assertSame(1, $indirect['counts']['Current automatic authority records involving account']);
+        DB::table('configuration_revisions')->where('id', $policy->id)->update(['actor_id' => $policy->actor_id]);
+        $altered = $archived;
+        $altered['automatic']['authority_audit_id'] = 0;
+        DB::table('property_publication_history')->where('id', $history->id)->update(['record' => json_encode($altered, JSON_THROW_ON_ERROR)]);
+        $damaged = PrivacyPropertyEvidence::inspect($owner->id);
+        $this->assertSame(1, $damaged['counts']['Historical evidence with missing or mismatched references (scanned)']);
+        $this->assertNotEmpty($damaged['warnings']);
+        DB::table('property_publication_history')->where('id', $history->id)->update(['record' => $history->record]);
         foreach (array_reverse($paths) as $reviewPath) {
             $migration = require base_path($reviewPath);
             try {
@@ -270,6 +309,7 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $this->get($detail)->assertNotFound();
         $this->get('https://canadamb.ca/real-estate/'.$property->id)->assertNotFound();
         $this->assertDatabaseHas('member_profile_preferences', ['user_id' => $owner->id, 'hide_all' => true]);
+        $this->assertSame($evidence, PrivacyPropertyEvidence::inspect($owner->id));
         if (SyntheticProfessionalRecovery::enabled()) {
             $this->assertSyntheticRecovery('populated');
         }

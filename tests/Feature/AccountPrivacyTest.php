@@ -57,7 +57,7 @@ class AccountPrivacyTest extends TestCase
         try {
             DB::table('privacy_test_unmapped')->insert(['member_reference' => $member->id]);
             $counts = PrivacyImpact::counts($member->id);
-            $plan = PrivacyImpact::erasurePlan($counts);
+            $plan = PrivacyImpact::erasurePlan($counts, $member->id);
             $this->assertFalse($plan['execution_allowed']);
             $this->assertTrue($plan['schema_scan_complete']);
             $this->assertContains('privacy_test_unmapped.member_reference', $plan['unknown_references']);
@@ -131,7 +131,7 @@ class AccountPrivacyTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-impact-inspected']);
         $this->get($queue.'/'.$id.'/inspect')->assertStatus(405);
         $this->post($queue.'/'.$id.'/inspect')->assertOk()->assertSee('Record impact')->assertSee('Business ownership memberships')->assertSee('Private property photos')->assertSee('Saved listings')->assertSee('OAuth authorization codes')->assertSee('OAuth refresh tokens linked to member access tokens')
-            ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertSee('Erasure planning')->assertSee('Execution is not available')->assertDontSee($member->email);
+            ->assertSee('Business disputes reviewed')->assertSee('News revisions edited')->assertSee('Erasure planning')->assertSee('Execution is not available')->assertSee('Property publication and report evidence')->assertDontSee($member->email);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-impact-inspected', 'actor_id' => $admin->id]);
         $returnFilters = ['status' => 'pending', 'kind' => 'deletion', 'reference' => $id, 'page' => 2, 'redirect' => 'https://example.test'];
         $this->post($queue.'/'.$id.'/inspect', ['return_filters' => $returnFilters])->assertOk()

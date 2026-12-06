@@ -96,7 +96,7 @@ class AccountPrivacyController extends Controller
             $counts = PrivacyImpact::counts((int) $target->user_id);
             Audit::record('user.privacy-impact-inspected', $reviewer->id, context: ['request' => $target->id]);
 
-            return ['reference' => $target->id, 'counts' => $counts, 'erasure_plan' => $target->kind === 'deletion' ? PrivacyImpact::erasurePlan($counts) : null];
+            return ['reference' => $target->id, 'counts' => $counts, 'erasure_plan' => $target->kind === 'deletion' ? PrivacyImpact::erasurePlan($counts, (int) $target->user_id) : null];
         }, attempts: 3);
 
         $returnUrl = $this->queueReturnPath($returnFilters ?: ['reference' => $privacy]);

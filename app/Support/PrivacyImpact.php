@@ -112,7 +112,7 @@ final class PrivacyImpact
         return $counts;
     }
 
-    public static function erasurePlan(array $counts): array
+    public static function erasurePlan(array $counts, int $member): array
     {
         // These are review categories, not executable dispositions. Counts
         // overlap (for example, membership and ownership), so never sum them.
@@ -121,8 +121,15 @@ final class PrivacyImpact
                 'Sessions', 'OAuth access tokens', 'OAuth authorization codes', 'OAuth device authorization codes', 'OAuth refresh tokens linked to member access tokens', 'Password reset records',
                 'Notification preferences', 'Push device registrations', 'Announcement consent', 'Direct messaging preferences', 'Saved properties and searches', 'Saved Marketplace searches', 'Saved job searches', 'Saved listings', 'Saved jobs', 'Followed discussions', 'Signup community',
             ],
-            'Public authorship and media — review removal or attribution' => [
+            'Member profile visibility and personal media — review minimization' => [
+                'Member profile preferences', 'Member profile pictures',
+            ],
+            'Public authorship and media — review removal or anonymized attribution' => [
                 'Marketplace listings', 'Listing photos', 'Property records', 'Private property photos', 'Business profile media', 'Business updates', 'Jobs authored', 'Discussions authored', 'Replies authored', 'Events authored',
+            ],
+            'Professional identity and ownership evidence — preserve pending review' => [
+                'Real estate agent application', 'Agent applications reviewed', 'Business verification applications', 'Business verifications reviewed',
+                'Agent property associations', 'Property publication approvals as reviewer', 'Automatic property publication records', 'Retired property publications', 'Retired property approvals as reviewer',
             ],
             'Shared records and ownership — resolve before erasure' => [
                 'Business memberships', 'Business ownership memberships', 'Business claims', 'Business access requests', 'Business disputes', 'Business change requests', 'Business inquiry preferences', 'Shared conversations', 'Messages sent', 'Sent photo attachments', 'Received photo attachments', 'Sent text attachments', 'Received text attachments', 'Blocked members', 'Blocked by other members',
@@ -163,9 +170,12 @@ final class PrivacyImpact
             'unknown_references' => $unknown,
             'schema_scan_complete' => $schemaComplete,
             'execution_allowed' => false,
+            'property_evidence' => PrivacyPropertyEvidence::inspect($member),
             'required_reviews' => [
                 'Verify requester identity, approved privacy policy and applicable retention or legal holds.',
                 'Resolve business ownership, shared records, public content and media; preserve other participants’ rights.',
+                'Anonymized public attribution or personal media minimization is a review option, not approval; retain privacy choices until a safe disposition is agreed.',
+                'Preserve verification, publication, report and linked authority/policy evidence until independent retention and legal-hold review; do not rewrite historical evidence as public attribution.',
                 'Review unmapped and indirect references, non-FK records, external providers, files and backups.',
                 'Require an approved isolated restoration and erasure rehearsal, including prevention of account resurrection.',
                 'Require a separately authorized fulfillment procedure. This application cannot execute it.',

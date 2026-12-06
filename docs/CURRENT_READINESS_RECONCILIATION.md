@@ -66,3 +66,8 @@ v0.9.105: privacy disposition and evidence-hold QC. Extend read-only PrivacyImpa
 5. Real devices, genuine opening content and approved test-record dispositions; final freeze and separate public access, registration and indexing decisions.
 
 No owner action is needed to continue the next read-only development pass. Launch is not ready while these mandatory gates remain.
+
+
+## Consolidated privacy QC pass 9b — v0.9.105
+
+Exact v0.9.104 9b245ed5 CI 47699012819, desktop 47699012835, integrated 47699012788, private deploy 47699787300 and independent audit 146241267306, PWA 146241267333, retention 146241343449 passed. Read-only erasure preview distinguishes personal profile privacy/media minimization and public anonymized attribution review from professional identity, ownership and publication evidence preservation. New bounded aggregate property evidence review includes current snapshot/automatic authority relationships, historical agent/audit/policy references (including indirect policy author), current/retired report generation and pending reports, missing/mismatched references and unavailable/truncated scans. No private contents, identifiers or evidence digests are returned. No retention clearance or executable anonymization/deletion. Combined SQLite/MariaDB fixtures check scope, reference mismatch, feature pause, legacy absence, no disclosure and existing rollback/recovery behavior. The existing operator inspection audit remains, no new production data-writing path. CI pending. Next independent pass: integrated professional-profile synthetic desktop/mobile browser acceptance, not actual devices or production activation.
