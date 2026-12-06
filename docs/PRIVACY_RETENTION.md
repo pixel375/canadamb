@@ -60,3 +60,7 @@ Read-only impact counts now include OAuth authorization/device codes, refresh to
 ### A08/J04 erasure planning preview
 
 An open deletion request now provides a read-only, grouped disposition review, covering credential revocation, public attribution/media, shared ownership and evidence/retention decisions. Aggregate counts intentionally overlap; do not sum. Direct foreign keys referencing users in the current database schema are compared against the mapped relationships, with unknown table.column identifiers flagged, bounded to 200 tables. This is not a complete schema inventory (indirect, polymorphic/non-FK links, external systems, files and backups still need review). Data-review requests retain the existing aggregate inspection. Execution is always false; no deletion, account restriction, token revocation, or fulfillment transition was added. The existing super-admin-only, verified/unrestricted, audited POST and open request checks remain. Regression exercises a synthetic unmapped FK and proves no data is removed. Actual retention/legal policy, requester verification, isolated restore suppression and approved execution design remain prerequisites.
+
+## Stage 2 draft policy linkage
+
+Owner is proposed accountable privacy/moderation operator; legal name and contact pending. See LAUNCH_POLICY_DRAFTS.md for proposed retention windows, request handling, age/terms acceptance, incident records and backup restoration suppression. All windows require approval and actual implementation; no automatic deletion or new collection authorized.

@@ -32,3 +32,7 @@ Rechecked current Act sections 35–37 and regulation 1.4 against official conso
 ## Owner scope decision — 2026-12-05 Winnipeg
 
 Public real estate listings selected for initial launch preparation, not activation. This makes RE-01–07 mandatory for the chosen scope. Paid promotions, checkout, commissions and commercial delivery deferred. Preserve current private drafts, reviewed snapshots and photo safeguards. Confirm advertiser roles, legal obligations and policy before implementing final publication/renewal/revocation write paths; no new public property flag, records, schema or payments authorized. See CURRENT_LAUNCH_HANDOFF.md. Earlier references to optional/post-launch property scope are superseded.
+
+## Stage 2 advertiser scope — 2026-12-05 Winnipeg
+
+Owner selects both sale and rental, private owners/landlords and registered professionals subject to law/verification. Rechecked consolidated Act 35–37 and Regulation 1.4 at official URLs; confirm individual eligibility, exact platform role, brokerage disclosures and written authority evidence policy. Neutral classifieds without deposit handling, negotiation, commissions or representation is a proposal pending confirmation, not a legal exemption. Draft lifecycle and retention proposals in LAUNCH_POLICY_DRAFTS.md; actual publication/renewal/revocation still unimplemented and flag off. No real evidence collection or publication authorized.

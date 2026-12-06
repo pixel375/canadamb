@@ -14,3 +14,7 @@ Legal operator name/address, accountable privacy contact and monitored support, 
 ## Stage 2 — owner policy review after scope confirmation
 
 Initial launch preparation includes public real estate and opt-in Web Push; paid advertising/commercial features and newcomer publication are deferred. Collect operator type/public-facing legal name, monitored support/privacy contacts, accountable reviewer, age/access policy, retention/disposition principles, moderation and appeals approach, and proposed property advertiser roles. Keep nonpublic identity details and credentials out of Git. The owner must review final policy wording and any applicable legal obligations; do not treat a preliminary selection as policy adoption or permission to publish property ads or deliver push. No production opening authorized.
+
+## Stage 2 preliminary decisions — 2026-12-05 Winnipeg
+
+Individual operator, public-facing legal name not supplied; 18+ accounts; sale and rental; private owners/landlords and registered professionals subject to law/verification; owner responsible for moderation/privacy; prepare recommended drafts for review. See [launch policy draft package](LAUNCH_POLICY_DRAFTS.md) for proposed public text, regulatory sources, retention/age/consent and property acceptance proposals. No final legal determination, policy adoption, personal name assumption or production activation.
