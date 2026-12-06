@@ -105,6 +105,14 @@ const password = 'New-browser-qa-42';
             const minimum = pay.locator('[name="pay_min"]');
             const maximum = pay.locator('[name="pay_max"]');
             check(await pay.locator(':required').count() === 0, 'Undisclosed pay should be optional');
+            await minimum.evaluate(el => {
+                el.value = '25';
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            });
+            check(await pay.locator(':required').count() === 3, 'Restored partial pay did not require all fields');
+            await minimum.evaluate(el => el.form.reset());
+            await page.waitForFunction(() => document.querySelector('[data-job-pay]').querySelectorAll(':required').length === 0);
+            check(await minimum.inputValue() === '', 'Pay reset did not clear the value');
             await minimum.fill('25');
             check(await pay.locator(':required').count() === 3, 'Partial pay must require all three fields');
             await period.selectOption('hour');
@@ -286,6 +294,16 @@ const password = 'New-browser-qa-42';
         await page.locator('input[name="starts_at"]').fill(date + 'T10:00');
         await page.locator('input[name="ends_at"]').fill(date + 'T11:00');
         check(await page.locator('select[name="occurrences"]').isDisabled(), 'One-time event should not require an occurrence count');
+        await page.locator('select[name="repeat"]').evaluate(el => {
+            el.value = 'weekly';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        check(await page.locator('select[name="occurrences"]').isEnabled(), 'Restored weekly event retained disabled occurrence count');
+        await page.locator('select[name="repeat"]').evaluate(el => {
+            el.value = 'none';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        check(await page.locator('select[name="occurrences"]').isDisabled(), 'Restored one-time event retained enabled occurrence count');
         await page.locator('select[name="repeat"]').selectOption('weekly');
         check(await page.locator('select[name="occurrences"]').isEnabled(), 'Repeating event count should be enabled');
         await page.locator('select[name="occurrences"]').selectOption('2');
@@ -307,6 +325,12 @@ const password = 'New-browser-qa-42';
         for (const input of await events.locator('input[form="event-batch-edit"][name="events[]"]').all()) await input.check();
         const batchValue = page.locator('[data-event-batch-value]');
         const batchLabel = page.locator('label').filter({ has: batchValue });
+        await page.locator('#event-batch-edit select[name="field"]').evaluate(el => {
+            el.value = 'event_url';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        check(await batchValue.evaluate(input => input.type === 'url' && !input.required && input.maxLength === 1024), 'Restored batch URL rules are stale');
+        await page.locator('#event-batch-edit select[name="field"]').selectOption('title');
         await page.locator('#event-batch-edit select[name="field"]').selectOption('event_url');
         await batchLabel.locator('.required-marker').waitFor({ state: 'detached' });
         check(await page.locator('[data-event-batch-value]').getAttribute('type') === 'url', 'Event URL uses URL input');

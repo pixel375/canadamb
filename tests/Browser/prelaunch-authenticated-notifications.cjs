@@ -373,6 +373,14 @@ const fs = require('node:fs');
             await page.locator('textarea[name="body"]').fill('A local discussion test.');
             check((await page.locator('[data-character-feedback]').innerText()).includes('24 / 5000'), 'Character counter did not update');
             const bodyField = page.locator('textarea[name="body"]');
+            await bodyField.evaluate(el => {
+                el.value = 'Restored draft';
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            });
+            check((await page.locator('[data-character-feedback]').innerText()).includes('14 / 5000'), 'Restored draft character counter is stale');
+            await bodyField.evaluate(el => el.form.reset());
+            await page.locator('[data-character-feedback]').filter({ hasText: '0 / 5000' }).waitFor({ state: 'attached' });
+            check(await bodyField.inputValue() === '', 'Discussion reset retained draft');
             const counterId = await page.locator('[data-character-feedback]').getAttribute('id');
             check(!!counterId && (await bodyField.getAttribute('aria-describedby') || '').split(/\s+/).includes(counterId), 'Character counter is not associated with its input');
             if (width < 768) {

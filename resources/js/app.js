@@ -21,6 +21,15 @@ window.addEventListener('click', event => {
     navigationFeedbackTimer = setTimeout(clearNavigationFeedback, 10000);
 });
 
+// Native reset and history restoration may change values without input/change.
+const syncRestoredForm = (form, sync) => {
+    window.addEventListener('pageshow', () => {
+        sync();
+        setTimeout(sync, 0);
+    });
+    form?.addEventListener('reset', () => setTimeout(sync, 0));
+};
+
 // Search and filter disclosures start closed on every viewport.
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {
@@ -601,11 +610,7 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         updateExisting();
         render();
     };
-    window.addEventListener('pageshow', () => {
-        restorePhotoState();
-        setTimeout(restorePhotoState, 0);
-    });
-    form.addEventListener('reset', () => setTimeout(restorePhotoState, 0));
+    syncRestoredForm(form, restorePhotoState);
     // Hydrate a selection made before the deferred module finished loading.
     render();
     input.dataset.photoReady = 'true';
@@ -1042,6 +1047,7 @@ for (const field of document.querySelectorAll('[data-character-count]')) {
     feedback.setAttribute('aria-hidden', 'true');
     const update = () => { feedback.textContent = field.value.length + ' / ' + field.maxLength + ' characters'; };
     field.addEventListener('input', update);
+    syncRestoredForm(field.form, update);
     update();
     field.dataset.characterCountReady = 'true';
 }
@@ -1242,6 +1248,7 @@ for (const group of document.querySelectorAll('[data-job-pay]')) {
     };
     group.addEventListener('input', sync);
     group.addEventListener('change', sync);
+    syncRestoredForm(controls[0]?.form, sync);
     sync();
 }
 for (const group of document.querySelectorAll('[data-event-repeat]')) {
@@ -1250,6 +1257,7 @@ for (const group of document.querySelectorAll('[data-event-repeat]')) {
     if (!frequency || !total) continue;
     const sync = () => { total.disabled = frequency.value === 'none'; };
     frequency.addEventListener('change', sync);
+    syncRestoredForm(frequency.form, sync);
     sync();
 }
 const eventBatchField = document.querySelector('#event-batch-edit select[name="field"]');
@@ -1262,6 +1270,7 @@ const syncEventBatchField = () => {
     eventBatchValue.type = field === 'event_url' ? 'url' : 'text';
 };
 eventBatchField?.addEventListener('change', syncEventBatchField);
+if (eventBatchField) syncRestoredForm(eventBatchField.form, syncEventBatchField);
 syncEventBatchField();
 syncRequiredMarkers();
 document.addEventListener('change', syncRequiredMarkers);
