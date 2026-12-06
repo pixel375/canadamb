@@ -594,6 +594,18 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         render();
         if (!input.validity.valid) input.reportValidity();
     });
+    // Browser history restoration and native form reset can change form
+    // controls without dispatching input/change. Read the actual controls
+    // again, never restore file selections from cached preview state.
+    const restorePhotoState = () => {
+        updateExisting();
+        render();
+    };
+    window.addEventListener('pageshow', () => {
+        restorePhotoState();
+        setTimeout(restorePhotoState, 0);
+    });
+    form.addEventListener('reset', () => setTimeout(restorePhotoState, 0));
     // Hydrate a selection made before the deferred module finished loading.
     render();
     input.dataset.photoReady = 'true';

@@ -447,6 +447,19 @@ const fs = require('node:fs');
             check(!(await input.evaluate(el => el.validity.valid)), 'Six photos must fail client validation');
             await input.setInputFiles([]);
             check(await input.evaluate(el => el.validity.valid), 'Clearing photo input did not reset validation');
+            // A browser may restore or clear file controls without change.
+            await input.setInputFiles([file, file, file, file, file, file]);
+            await input.evaluate(el => {
+                el.value = '';
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            });
+            await page.waitForFunction(() => document.querySelector('[data-listing-photos]').validity.valid);
+            check(await page.locator('[data-photo-preview] img').count() === 0, 'Restored empty input retained stale previews');
+            await input.setInputFiles([file]);
+            await input.evaluate(el => el.form.reset());
+            await page.locator('[data-photo-preview]').waitFor({ state: 'hidden' });
+            check(await input.evaluate(el => el.files.length === 0 && el.validity.valid), 'Native reset retained stale photo state');
+            check(await page.locator('[data-photo-preview] img').count() === 0, 'Native reset retained preview images');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Listing editor overflow');
         }
         console.log('PASS: account dashboard and listing editor photo preview at three widths');
@@ -1068,6 +1081,17 @@ const fs = require('node:fs');
         const existing = page.locator('[data-existing-photo]');
         check(await existing.count() === 2, 'Existing photos missing from editor');
         const secondId = await existing.nth(1).getAttribute('data-existing-photo');
+        // Restored checkbox values must update the retained count and controls.
+        await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => {
+            el.checked = false;
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        check(await existing.nth(1).locator('[data-existing-caption]').textContent() === 'Will be removed', 'Restored checkbox did not refresh removal caption');
+        check(await existing.nth(1).locator('[data-existing-cover]').isDisabled(), 'Restored unchecked photo can still be made cover');
+        await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => el.form.reset());
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-existing-photo] input')].every(el => el.checked)
+            && document.querySelectorAll('.photo-will-remove').length === 0);
+        check(await existing.nth(1).locator('[data-existing-cover]').isEnabled(), 'Reset did not restore existing photo controls');
         await existing.nth(1).locator('[data-existing-cover]').click();
         check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Existing cover did not move first');
         await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).uncheck();
