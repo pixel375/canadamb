@@ -1462,18 +1462,45 @@ if (pushPanel) {
     const buttons = [...controls.querySelectorAll('button')];
     const supported = window.isSecureContext && 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
     const key = pushPanel.dataset.publicKey;
+    class DeviceUpdateUnconfirmed extends Error {}
     const postDevice = async (path, payload) => {
-        const response = await fetch(path, {
-            method: 'POST', credentials: 'same-origin',
-            headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pushPanel.querySelector('input[name="_token"]').value},
-            body: JSON.stringify(payload)
-        });
-        if (!response.ok || response.redirected) throw new Error('Registration request was not accepted.');
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 15000);
+        try {
+            let response;
+            try {
+                response = await fetch(path, {
+                    method: 'POST', credentials: 'same-origin', redirect: 'error', signal: controller.signal,
+                    headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': pushPanel.querySelector('input[name="_token"]').value},
+                    body: JSON.stringify(payload)
+                });
+            } catch {
+                throw new DeviceUpdateUnconfirmed();
+            }
+            if (response.redirected || response.status >= 500) throw new DeviceUpdateUnconfirmed();
+            if (!response.ok) throw new Error('Registration request was not accepted.');
+        } finally {
+            clearTimeout(deadline);
+        }
+    };
+    const waitForWorker = async () => {
+        let deadline;
+        try {
+            return await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error('Service worker not ready')), 15000); })
+            ]);
+        } finally {
+            clearTimeout(deadline);
+        }
     };
     const act = async task => {
         buttons.forEach(button => button.disabled = true);
-        try { await task(); } catch { status.textContent = 'Device registration could not be updated. Check your browser settings or remove an existing registration and retry.'; }
-        finally { buttons.forEach(button => button.disabled = false); }
+        try { await task(); } catch (error) {
+            status.textContent = error instanceof DeviceUpdateUnconfirmed
+                ? 'Device update could not be confirmed. Reload to check your registered devices before trying again.'
+                : 'Device registration could not be updated. Check your browser settings or remove an existing registration and retry.';
+        } finally { buttons.forEach(button => button.disabled = false); }
     };
     if (!supported) {
         status.textContent = 'This browser does not support device registration. On iPhone, use a supported installed Home Screen app.';
@@ -1486,7 +1513,7 @@ if (pushPanel) {
                 return;
             }
             const worker = await navigator.serviceWorker.register('/sw.js', {scope: '/'});
-            await navigator.serviceWorker.ready;
+            await waitForWorker();
             const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
             const applicationServerKey = Uint8Array.from(raw, character => character.charCodeAt(0));
             let subscription = await worker.pushManager.getSubscription();
@@ -1504,7 +1531,12 @@ if (pushPanel) {
                 created = true;
             }
             try { await postDevice('/account/notifications/devices', subscription.toJSON()); }
-            catch (error) { if (created) await subscription.unsubscribe().catch(() => {}); throw error; }
+            catch (error) {
+                // A lost response can follow a committed registration. Retain
+                // the local subscription for a deliberate idempotent retry.
+                if (created && !(error instanceof DeviceUpdateUnconfirmed)) await subscription.unsubscribe().catch(() => {});
+                throw error;
+            }
             status.textContent = pushPanel.dataset.deliveryEnabled === '1' ? 'Device registered for generic activity alerts. Reload to see the registered device.' : 'Device registered. Delivery is not enabled yet. Reload to see the registered device.';
         }));
         pushPanel.querySelector('[data-push-unsubscribe]').addEventListener('click', () => act(async () => {

@@ -126,7 +126,65 @@ const http = require('node:http');
         await weatherPage.clock.runFor(100);
         check(calls === 2, 'Restored weather refresh was duplicated');
         await weatherContext.close();
-        console.log('PASS: real service worker offline navigation, per-host release identity, no caches, responsive weather and Manitoba clock.');
+
+        // Isolated DOM fixture using the real site module. All push APIs and
+        // mutation requests are mocked before script execution; no delivery,
+        // provider permission prompt, or account change is possible.
+        const pushContext = await browser.newContext({ serviceWorkers: 'block' });
+        try {
+            await pushContext.addInitScript(() => {
+                const state = window.qaPush = { requests: 0, unsubscribes: 0, stall: true };
+                Object.defineProperty(window, 'PushManager', { configurable: true, value: function () {} });
+                Object.defineProperty(window, 'Notification', { configurable: true, value: { requestPermission: async () => 'granted' } });
+                const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/disposable-fixture',
+                    unsubscribe: async () => { state.unsubscribes++; return true; } };
+                const worker = { pushManager: { getSubscription: async () => subscription } };
+                Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+                    getRegistration: async () => worker, register: async () => worker,
+                    ready: new Promise(() => {}), addEventListener: () => {}
+                } });
+                const original = window.fetch.bind(window);
+                window.fetch = (url, options) => {
+                    if (url !== '/account/notifications/devices/unsubscribe') return original(url, options);
+                    state.requests++;
+                    if (!state.stall) return Promise.resolve(new Response('{}', { status: 200 }));
+                    return new Promise((resolve, reject) => {
+                        options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+                    });
+                };
+            });
+            const pushPage = await pushContext.newPage();
+            await pushPage.clock.install();
+            await pushPage.route(liveNetwork + '/safety', async route => {
+                const response = await route.fetch();
+                const html = await response.text();
+                const fixture = '<section data-push-devices data-public-key="fixture" data-delivery-enabled="0"><input name="_token" value="fixture"><div data-push-controls hidden><button type="button" data-push-register>Enable fixture</button><button type="button" data-push-unsubscribe>Disable fixture</button></div><p data-push-status></p></section>';
+                await route.fulfill({ response, body: html.replace('</body>', fixture + '</body>') });
+            });
+            await pushPage.goto(liveNetwork + '/safety');
+            const panel = pushPage.locator('[data-push-devices]');
+            const enable = panel.locator('[data-push-register]');
+            const disable = panel.locator('[data-push-unsubscribe]');
+            const status = panel.locator('[data-push-status]');
+            await enable.click();
+            check(await disable.isDisabled(), 'Device controls were not locked during worker readiness');
+            await pushPage.clock.fastForward(16000);
+            await status.filter({ hasText: 'could not be updated' }).waitFor();
+            check(await enable.isEnabled() && await disable.isEnabled(), 'Worker readiness timeout left controls disabled');
+            await disable.click();
+            check(await enable.isDisabled(), 'Device controls were not locked during account request');
+            await pushPage.clock.fastForward(16000);
+            await status.filter({ hasText: 'could not be confirmed' }).waitFor();
+            check(await enable.isEnabled() && await disable.isEnabled(), 'Request timeout left controls disabled');
+            check(await pushPage.evaluate(() => qaPush.requests === 1 && qaPush.unsubscribes === 0), 'Timed-out mutation retried or removed the local subscription');
+            await pushPage.evaluate(() => { qaPush.stall = false; });
+            await disable.click();
+            await status.filter({ hasText: 'Browser unsubscribed' }).waitFor();
+            check(await pushPage.evaluate(() => qaPush.requests === 2 && qaPush.unsubscribes === 1), 'Explicit retry failed or duplicated mutation');
+        } finally {
+            await pushContext.close();
+        }
+        console.log('PASS: real service worker offline navigation, per-host release identity, no caches, responsive weather, Manitoba clock and bounded device request recovery.');
     } finally {
         await browser.close();
         proxy.closeAllConnections();
