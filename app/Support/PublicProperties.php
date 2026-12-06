@@ -50,6 +50,9 @@ final class PublicProperties
                 'publication.bedrooms', 'publication.bathrooms', 'publication.floor_area', 'publication.acreage', 'publication.year_built',
                 'publication.available_on', 'publication.pets_allowed', 'publication.brokerage_name', 'publication.approved_at', 'publication.expires_at']);
 
+        AgentPortfolios::restrictProfessionalAds($snapshot);
+        $snapshot->selectRaw("CASE WHEN publication.seller_type IN ('agent','brokerage') THEN draft.owner_id ELSE NULL END AS agent_member_id");
+
         return PropertyListing::query()->fromSub($snapshot, 'property_listings')
             ->when($site->location_id !== null, fn (Builder $query) => $query->where('location_id', $site->location_id));
     }

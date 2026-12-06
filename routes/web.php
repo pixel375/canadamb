@@ -164,6 +164,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/account/properties/{property}', [PropertyDraftController::class, 'archive'])->whereNumber('property');
     Route::post('/account/properties/{property}/withdraw-review', [PropertyDraftController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-review');
     Route::post('/account/properties/{property}/submit', [PropertyDraftController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1');
+    Route::post('/account/properties/{property}/sold', [RealEstateController::class, 'markSold'])->whereNumber('property')->middleware('throttle:6,1,property-sold');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
     Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend');

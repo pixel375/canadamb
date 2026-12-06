@@ -15,6 +15,7 @@ final class PrivacyImpact
         'Property records' => ['property_listings', 'owner_id'],
         'Property publication approvals as reviewer' => ['property_publications', 'reviewer_id'],
         'Real estate agent application' => ['real_estate_agent_profiles', 'user_id'],
+        'Agent property associations' => ['agent_property_links', 'user_id'],
         'Agent applications reviewed' => ['real_estate_agent_profiles', 'reviewer_id'],
         'Business memberships' => ['business_memberships', 'user_id'],
         'Business claims' => ['business_claims', 'user_id'],

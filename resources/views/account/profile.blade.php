@@ -33,6 +33,22 @@
                 @if($isOwn)<a class="text-link" href="/account/agent-profile">Manage agent profile</a>@endif
             </section>
         @endif
+        @if($activeProperties && $activeProperties->isNotEmpty())
+            <section class="homepage-section" aria-labelledby="member-properties-heading">
+                <div class="section-heading"><h2 id="member-properties-heading">Available properties</h2></div>
+                <div class="property-result-grid">@foreach($activeProperties as $item)<x-property-card :item="$item"/>@endforeach</div>
+                {{ $activeProperties->fragment('member-properties-heading')->links() }}
+            </section>
+        @endif
+        @if($soldProperties && $soldProperties->isNotEmpty())
+            <section class="homepage-section" aria-labelledby="member-sold-heading">
+                <div class="section-heading"><h2 id="member-sold-heading">Sold properties</h2></div>
+                <div class="panel">
+                    @foreach($soldProperties as $sold)<article class="item-row"><div><h3>{{ \App\Models\PropertyListing::TYPES[$sold->property_type] }} · {{ $sold->community }}</h3><p>Agent-reported sold · {{ \Illuminate\Support\Carbon::parse($sold->sold_at)->format('M j, Y') }}</p></div></article>@endforeach
+                    {{ $soldProperties->fragment('member-sold-heading')->links() }}
+                </div>
+            </section>
+        @endif
         @if($businesses && $businesses->isNotEmpty())
             <section class="homepage-section" aria-labelledby="member-businesses-heading">
                 <div class="section-heading"><h2 id="member-businesses-heading">Verified business profiles</h2></div>

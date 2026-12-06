@@ -6,6 +6,7 @@ use App\Models\ListingCategory;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\AccountRestrictions;
+use App\Support\AgentPortfolios;
 use App\Support\AgentProfiles;
 use App\Support\Audit;
 use App\Support\BoundedPages;
@@ -36,11 +37,13 @@ class UserProfileController extends Controller
         $profile = MemberProfiles::preferences($user->id);
         $marketEnabled = $marketplace->enabled($site) && MemberProfiles::shows($profile, 'marketplace');
         if ($enhanced) {
-            BoundedPages::validate($request, 'listing_page', 'discussion_page', 'business_page');
+            BoundedPages::validate($request, 'listing_page', 'discussion_page', 'business_page', 'active_property_page', 'sold_property_page');
         }
         $discussions = null;
         $businesses = null;
         $agentCard = null;
+        $activeProperties = null;
+        $soldProperties = null;
         if ($enhanced && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($user->id)) {
             $community = app(Community::class);
             if ($community->enabled($site, 'community') && MemberProfiles::shows($profile, 'discussions')) {
@@ -55,6 +58,14 @@ class UserProfileController extends Controller
                 $businesses = MemberProfiles::businesses($directory, $site, $user->id);
             }
             $agentCard = AgentProfiles::approvedCard($user->id);
+            if ($agentCard && AgentPortfolios::enabled()) {
+                if (MemberProfiles::shows($profile, 'active_properties')) {
+                    $activeProperties = AgentPortfolios::active($site, $user->id);
+                }
+                if (MemberProfiles::shows($profile, 'sold_properties')) {
+                    $soldProperties = AgentPortfolios::sold($site, $user->id);
+                }
+            }
         }
         $priceRules = ['bail', 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999.99'];
         $rules = [
@@ -110,6 +121,7 @@ class UserProfileController extends Controller
             'enhancedProfile' => $enhanced, 'biography' => $enhanced ? $profile['biography'] : null,
             'hasAvatar' => MemberAvatars::visible($user) !== null,
             'discussions' => $discussions, 'businesses' => $businesses, 'agentCard' => $agentCard,
+            'activeProperties' => $activeProperties, 'soldProperties' => $soldProperties,
             'isOwn' => $request->user()?->is($user) ?? false,
             'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled, 'networkInventory' => $site->isNetwork(),
         ]);

@@ -117,6 +117,11 @@ class AccountExportController extends Controller
                 ->selectRaw('id AS export_id, business_id, claim_id, contact_name, contact_role, business_email, authority_evidence, confirmed_at, created_at');
             $sections['business-verification-applications'] = DB::query()->fromSub($verification, 'export_records');
         }
+        if (Schema::hasTable('agent_property_links')) {
+            $properties = DB::table('agent_property_links')->where('user_id', $member)
+                ->selectRaw('property_listing_id AS export_id, publication_approved_at, sold_at, show_sold');
+            $sections['agent-property-associations'] = DB::query()->fromSub($properties, 'export_records');
+        }
         if (Schema::hasTable('real_estate_agent_profiles')) {
             $agent = DB::table('real_estate_agent_profiles')->where('user_id', $member)
                 ->selectRaw('user_id AS export_id, registered_name, brokerage_name, designation, registration_reference, business_email, business_phone, registration_expires_on, status, created_at, updated_at');

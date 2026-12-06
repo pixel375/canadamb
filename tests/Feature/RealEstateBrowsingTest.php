@@ -322,11 +322,13 @@ class RealEstateBrowsingTest extends TestCase
         DB::table('property_publications')->where('property_listing_id', $listing->id)->update(['brokerage_name' => 'Example Realty', 'registration_reference' => '   ']);
         $this->get($base.'/'.$listing->id)->assertNotFound();
         DB::table('property_publications')->where('property_listing_id', $listing->id)->update(['registration_reference' => 'private-reference-fixture']);
-        $this->get($base)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('Example Realty')->assertDontSee('private-reference-fixture');
-        $this->get($base.'/'.$listing->id)->assertOk()->assertSee('Example Realty')->assertSee($related->title)
-            ->assertDontSee($other->title)->assertDontSee($invalid->title)->assertDontSee('private-reference-fixture');
+        // Brokerage text and a registration reference alone are no longer
+        // sufficient: the new agent association must be independently verified.
+        $this->get($base)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertDontSee('Example Realty')->assertDontSee('private-reference-fixture');
+        $this->get($base.'/'.$listing->id)->assertNotFound();
+        $this->get($base.'/'.$related->id)->assertOk()->assertDontSee($other->title)->assertDontSee($invalid->title)->assertDontSee('private-reference-fixture');
         DB::table('property_publications')->where('property_listing_id', $related->id)->update(['expires_at' => now()]);
-        $this->get($base.'/'.$listing->id)->assertOk()->assertDontSee($related->title);
+        $this->get($base.'/'.$related->id)->assertNotFound();
     }
 
     public function test_filters_are_validated_and_only_supported_cities_are_allowed(): void

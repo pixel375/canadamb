@@ -57,6 +57,7 @@ $settings = [
     'commercial_planning_records' => env('CANADAMB_COMMERCIAL_PLANNING_RECORDS', false),
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
     'agent_profiles' => env('CANADAMB_AGENT_PROFILES_ENABLED', false),
+    'agent_portfolios' => env('CANADAMB_AGENT_PORTFOLIOS_ENABLED', false),
     'member_profiles' => env('CANADAMB_MEMBER_PROFILES_ENABLED', false),
     'member_avatars' => env('CANADAMB_MEMBER_AVATARS_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Support\AgentPortfolios;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PropertySaves;
@@ -48,8 +49,21 @@ class RealEstateController extends Controller
         $canSave = $request->user()?->hasVerifiedEmail() && PropertySaves::enabled($site);
         $saved = $canSave && PropertySaves::owned($request)->where('kind', 'property')->where('property_listing_id', $item->id)->exists();
 
-        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave'))
+        $agentCard = AgentPortfolios::card($item);
+        $soldVersion = $request->user()?->id === (int) $item->agent_member_id && $item->transaction === 'sale'
+            ? AgentPortfolios::saleVersion($item->id) : null;
+
+        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function markSold(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'confirm_sold' => 'accepted',
+            'show_sold' => 'sometimes|boolean']);
+        AgentPortfolios::markSold($request->attributes->get('site'), $request->user(), $property, $data['version'], (bool) ($data['show_sold'] ?? false));
+
+        return redirect('/account/profile')->with('status', 'Property marked sold and removed from active listings.');
     }
 
     public function photo(Request $request, int $property, int $photo)

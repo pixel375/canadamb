@@ -18,7 +18,22 @@
             @if($item->pets_allowed !== null && $item->transaction === 'rent')<p>Pets: {{ $item->pets_allowed ? 'Allowed' : 'Restricted' }}.</p>@endif
             @if($item->year_built)<p>Built in {{ $item->year_built }}.</p>@endif
             @if($item->available_on)<p>Available from {{ $item->available_on->format('M j, Y') }}.</p>@endif
-            @if($item->brokerage_name)<p><strong>Brokerage:</strong> {{ $item->brokerage_name }}</p>@endif
+            @if($agentCard)
+                <section class="panel form-stack" aria-label="Verified real estate agent">
+                    <h2>Listed by</h2>
+                    <strong>{{ $agentCard['name'] }} <x-icon name="check" size="18"/></strong>
+                    <p>{{ $agentCard['designation'] }} · {{ $agentCard['brokerage'] }}</p>
+                    @if(\App\Support\MemberProfiles::enabled())<a class="text-link" href="/users/{{ $item->agent_member_id }}">View agent profile</a>@endif
+                </section>
+            @elseif($item->brokerage_name)<p><strong>Brokerage:</strong> {{ $item->brokerage_name }}</p>@endif
+            @if($soldVersion)
+                <form class="form-stack" method="post" action="/account/properties/{{ $item->id }}/sold">@csrf
+                    <input type="hidden" name="version" value="{{ $soldVersion }}">
+                    <label class="checkbox-line"><input type="checkbox" name="confirm_sold" value="1" required> I confirm this property has sold.</label>
+                    <label class="checkbox-line"><input type="checkbox" name="show_sold" value="1"> I have authority to show the property type, community and reported sold date on my profile.</label>
+                    <button class="button button-outline">Mark sold</button>
+                </form>
+            @endif
             @auth
                 @if($canSave)
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/properties/'.$item->id) }}">@csrf @if($saved) @method('DELETE') @endif

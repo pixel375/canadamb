@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('designation', 40);
             $table->string('registration_reference', 120);
             $table->char('approved_registration_key', 64)->nullable()->unique();
+            $table->uuid('approval_generation')->nullable();
             $table->string('business_email', 254);
             $table->string('business_phone', 40);
             $table->date('registration_expires_on');

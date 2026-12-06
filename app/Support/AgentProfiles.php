@@ -21,7 +21,7 @@ final class AgentProfiles
 
     public static function enabled(): bool
     {
-        return (bool) config('network.agent_profiles') && Schema::hasTable('real_estate_agent_profiles');
+        return (bool) config('network.agent_profiles') && Schema::hasColumns('real_estate_agent_profiles', ['user_id', 'approval_generation']);
     }
 
     public static function submit(User $member, array $input, ?string $version = null): void
@@ -52,7 +52,7 @@ final class AgentProfiles
                 // Revoked profiles require an administrator to reopen them.
                 abort_unless(in_array($profile->status, ['pending', 'withdrawn', 'declined', 'approved'], true), 409);
                 DB::table('real_estate_agent_profiles')->where('user_id', $member->id)->update($data + [
-                    'status' => 'pending', 'reviewer_id' => null, 'registry_checked_at' => null,
+                    'status' => 'pending', 'approval_generation' => null, 'reviewer_id' => null, 'registry_checked_at' => null,
                     'business_email_confirmed_at' => null, 'recheck_at' => null,
                     'revision' => $profile->revision + 1, 'updated_at' => now(),
                 ]);
@@ -108,7 +108,7 @@ final class AgentProfiles
     private static function transition(object $profile, string $status): void
     {
         DB::table('real_estate_agent_profiles')->where('user_id', $profile->user_id)->update([
-            'status' => $status, 'reviewer_id' => null, 'registry_checked_at' => null,
+            'status' => $status, 'approval_generation' => null, 'reviewer_id' => null, 'registry_checked_at' => null,
             'business_email_confirmed_at' => null, 'recheck_at' => null,
             'revision' => $profile->revision + 1, 'updated_at' => now(),
         ]);
@@ -138,7 +138,10 @@ final class AgentProfiles
                 if (DB::table('real_estate_agent_profiles')->where('approved_registration_key', $key)->where('user_id', '!=', $memberId)->exists()) {
                     throw ValidationException::withMessages(['verification' => 'This registration is already associated with an approved profile.']);
                 }
+                $generation = $profile->status === 'approved' && $profile->recheck_at > now()->toDateTimeString()
+                    && $profile->approval_generation ? $profile->approval_generation : Str::uuid()->toString();
                 DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->update([
+                    'approval_generation' => $generation,
                     'status' => 'approved', 'reviewer_id' => $reviewer->id, 'approved_registration_key' => $key,
                     'registry_checked_at' => now(), 'business_email_confirmed_at' => now(),
                     'recheck_at' => now()->addDays(30), 'revision' => $profile->revision + 1, 'updated_at' => now(),
@@ -156,7 +159,7 @@ final class AgentProfiles
             return null;
         }
         $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)
-            ->where('status', 'approved')->whereNotNull('approved_registration_key')
+            ->where('status', 'approved')->whereNotNull('approved_registration_key')->whereNotNull('approval_generation')
             ->whereNotNull('registry_checked_at')->whereNotNull('business_email_confirmed_at')
             ->whereNotNull('reviewer_id')->where('registration_expires_on', '>=', now()->toDateString())
             ->where('recheck_at', '>', now())->first(['registered_name', 'brokerage_name', 'designation']);
