@@ -34,7 +34,7 @@ const check = (condition, message) => assert.ok(condition, message);
     }
     async function login(page, email, password = 'professional-browser-fixture-only') {
         await visit(page, main, '/login');
-        await page.getByLabel('Email', { exact: true }).fill(email);
+        await page.locator('form[action="/login"] input[name="email"][type="email"]').fill(email);
         await page.locator('input[name=password]').fill(password);
         await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(url => url.pathname !== '/login');
