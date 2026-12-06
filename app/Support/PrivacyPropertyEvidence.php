@@ -117,7 +117,7 @@ final class PrivacyPropertyEvidence
         if ($reportBase) {
             $query = DB::table('content_reports as report')->leftJoin('property_listings as property', 'property.id', '=', 'report.target_id')
                 ->where('report.target_type', 'property')->where(fn ($query) => $query->where('report.reporter_id', $member)
-                    ->orWhere('report.reviewer_id', $member)->orWhere('property.owner_id', $member));
+                ->orWhere('report.reviewer_id', $member)->orWhere('property.owner_id', $member));
             $columns = ['report.id', 'report.target_id', 'report.status'];
             if ($reportGeneration) {
                 $query->select($columns)->addSelect('report.target_generation')
