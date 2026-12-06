@@ -53,6 +53,10 @@ class LaunchAssessmentTest extends TestCase
         $this->assertTrue($result['configuration']['checks']['Password gate configured']);
         $this->assertSame(29, $result['staged']['core_count']);
         $this->assertSame([], $result['staged']['blockers']);
+        $this->assertSame(8, $result['professional_profiles']['proposal_count']);
+        $this->assertFalse($result['professional_profiles']['schema_ready']);
+        $this->assertFalse($result['professional_profiles']['production_activation_authorized']);
+        $this->assertSame([], $result['professional_profiles']['blockers']);
         $this->assertFalse($result['operations']['scheduler']['execution_verified']);
         $this->assertFalse($result['operations']['filesystem']['account_quota_verified']);
         $this->assertFalse($result['operations']['restore_verified']);
@@ -65,6 +69,6 @@ class LaunchAssessmentTest extends TestCase
         $this->assertFalse($checks['Public registration switch off']);
         $this->assertFalse($checks['Debug disabled']);
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
-            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required')->assertSee('Operational observations');
+            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required')->assertSee('Operational observations')->assertSee('Professional profiles')->assertSee('Not applied');
     }
 }

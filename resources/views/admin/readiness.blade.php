@@ -19,6 +19,14 @@
             </article>
         @endforeach
     </section>
+    <section class="panel form-stack mt-4"><h2>Professional profiles — review only</h2>
+        <p class="field-note">{{ $professional['proposal_count'] }} separate proposals. No production migration or activation authorized.</p>
+        @foreach($professional['migrations'] as $name => $proposal)
+            <article class="item-row readiness-row"><div><h3>{{ str_replace('_', ' ', $proposal['table']) }}</h3><p class="field-note">{{ $proposal['configured'] ? 'Switch on' : 'Switch off' }}</p></div><strong>{{ $proposal['drift'] ? 'Schema drift' : ($proposal['schema_ready'] ? 'Recorded schema' : 'Not applied') }}</strong></article>
+        @endforeach
+        @foreach($professional['blockers'] as $blocker)<p class="field-note">{{ $blocker }}</p>@endforeach
+        <p class="field-note">{{ $professional['production_guard_note'] }}</p>
+    </section>
     <section class="panel form-stack mt-4"><h2>Queue observations</h2>
         <p class="field-note">Job states are counted in one database snapshot across all queues in the configured table. Failed jobs are counted separately. A quiet queue does not prove the scheduler is running. No payloads or exceptions are exposed.</p>
         @if($queue['database_queue'])
