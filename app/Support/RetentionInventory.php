@@ -55,6 +55,8 @@ final class RetentionInventory
         // authority audit IDs are foreign keys; older revisions also retain IDs in JSON.
         $counts['Automatic property authority audit references (all ages)'] = Schema::hasColumns('property_automatic_publications', ['authority_audit_id'])
             ? DB::table('property_automatic_publications')->count() : null;
+        $counts['Historical automatic property authority references (all ages)'] = Schema::hasColumns('property_publication_history', ['record'])
+            ? DB::table('property_publication_history')->whereNotNull('record->automatic->authority_audit_id')->count() : null;
         $counts['Retired property approvals'] = Schema::hasColumns('property_publication_history', ['retired_at'])
             ? DB::table('property_publication_history')->where('retired_at', '<', $cutoff)->count() : null;
         $counts['Invalidated business verification evidence'] = Schema::hasColumns('business_verifications', ['invalidated_at'])
@@ -62,6 +64,11 @@ final class RetentionInventory
 
         $counts['Property report evidence records'] = Schema::hasColumns('content_reports', ['target_generation', 'property_evidence'])
             ? DB::table('content_reports')->where('target_type', 'property')->whereNotNull('property_evidence')->where('created_at', '<', $cutoff)->count() : null;
+
+        $counts['Pending property reports with captured evidence (all ages)'] = Schema::hasColumns('content_reports', ['target_type', 'status', 'target_generation', 'property_evidence'])
+            ? DB::table('content_reports')->where('target_type', 'property')->where('status', 'pending')->whereNotNull('property_evidence')->count() : null;
+        $counts['Pending property reports without captured evidence (all ages)'] = Schema::hasColumns('content_reports', ['target_type', 'status', 'target_generation', 'property_evidence'])
+            ? DB::table('content_reports')->where('target_type', 'property')->where('status', 'pending')->whereNull('property_evidence')->count() : null;
 
         return $counts;
     }

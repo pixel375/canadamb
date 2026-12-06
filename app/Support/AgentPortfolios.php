@@ -15,7 +15,8 @@ final class AgentPortfolios
     public static function enabled(): bool
     {
         return (bool) config('network.agent_portfolios') && AgentProfiles::enabled()
-            && Schema::hasTable('agent_property_links');
+            && Schema::hasColumns('agent_property_links', ['property_listing_id', 'user_id', 'approval_generation',
+                'publication_approved_at', 'publication_authority_reference', 'generation', 'sold_at', 'show_sold']);
     }
 
     // All professional ads require a live association, not merely a string
@@ -40,6 +41,7 @@ final class AgentPortfolios
             ->join('users as registrant', 'registrant.id', '=', 'agent.user_id')
             ->whereColumn('link.property_listing_id', 'publication.property_listing_id')
             ->whereColumn('link.publication_approved_at', 'publication.approved_at')
+            ->whereColumn('link.publication_authority_reference', 'publication.authority_reference')
             ->whereColumn('link.user_id', 'draft.owner_id')
             ->whereColumn('link.approval_generation', 'agent.approval_generation')
             ->whereColumn('agent.brokerage_name', 'publication.brokerage_name')
@@ -72,10 +74,12 @@ final class AgentPortfolios
         abort_unless($agent && AgentProfiles::approvedCard($property->owner_id)
             && in_array($publication->seller_type, ['agent', 'brokerage'], true)
             && $publication->brokerage_name === $agent->brokerage_name
-            && $publication->registration_reference === $agent->registration_reference, 409);
+            && $publication->registration_reference === $agent->registration_reference
+            && trim($publication->authority_reference) !== '', 409);
         DB::table('agent_property_links')->updateOrInsert(['property_listing_id' => $property->id], [
             'user_id' => $property->owner_id, 'approval_generation' => $agent->approval_generation,
-            'publication_approved_at' => $publication->approved_at, 'generation' => Str::uuid()->toString(),
+            'publication_approved_at' => $publication->approved_at, 'publication_authority_reference' => $publication->authority_reference,
+            'generation' => Str::uuid()->toString(),
             'sold_at' => null, 'show_sold' => false,
         ]);
     }

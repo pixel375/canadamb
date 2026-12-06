@@ -15,6 +15,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->uuid('approval_generation');
             $table->timestamp('publication_approved_at');
+            $table->string('publication_authority_reference', 120);
             $table->uuid('generation');
             $table->timestamp('sold_at')->nullable();
             $table->boolean('show_sold')->default(false);

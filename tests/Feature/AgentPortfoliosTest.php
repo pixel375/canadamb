@@ -66,6 +66,12 @@ class AgentPortfoliosTest extends TestCase
         DB::transaction(fn () => AgentPortfolios::bind($property));
         $this->get($detail)->assertOk()->assertSee('Fixture Agent')->assertSee('Fixture Realty')->assertDontSee('PRIVATE-123')->assertDontSee('private@example.test');
         $this->get($profile)->assertOk()->assertSee('Fixture agent home');
+        // A replacement approval in the same second must not inherit the previous agent association.
+        DB::table('property_publications')->where('property_listing_id', $property->id)->update(['authority_reference' => 'replacement-authority']);
+        $this->get($detail)->assertNotFound();
+        $this->get($profile)->assertOk()->assertDontSee('Fixture agent home');
+        DB::table('property_publications')->where('property_listing_id', $property->id)->update(['authority_reference' => 'fixture-authority']);
+        $this->get($detail)->assertOk();
         $version = AgentPortfolios::saleVersion($property->id);
         $sold = 'https://brandonmb.ca/account/properties/'.$property->id.'/sold';
         $this->actingAs(User::factory()->create())->postJson($sold, ['version' => $version, 'confirm_sold' => 1])->assertNotFound();
@@ -77,6 +83,10 @@ class AgentPortfoliosTest extends TestCase
         $this->post($sold, ['version' => $version, 'confirm_sold' => 1, 'show_sold' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($detail)->assertNotFound();
         $this->get($profile)->assertOk()->assertSee('Sold properties')->assertSee('Agent-reported sold')->assertDontSee('Secret address')->assertDontSee('Fixture agent home');
+        DB::table('property_publications')->where('property_listing_id', $property->id)->update(['authority_reference' => 'replacement-authority']);
+        $this->get($profile)->assertOk()->assertDontSee('Agent-reported sold');
+        DB::table('property_publications')->where('property_listing_id', $property->id)->update(['authority_reference' => 'fixture-authority']);
+        $this->get($profile)->assertOk()->assertSee('Agent-reported sold');
         $visibility = $sold.'-visibility';
         $workspace = 'https://brandonmb.ca/account/properties/'.$property->id;
         $this->get($workspace)->assertOk()->assertSee('Hide from sold portfolio');

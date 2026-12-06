@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\ContentReports;
 use App\Support\NetworkSettings;
+use App\Support\RetentionInventory;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
@@ -107,6 +108,10 @@ class PropertyPublicationProvenanceTest extends TestCase
         $payload['generation'] = $current;
         $this->post('https://canadamb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('content_reports', 2);
+        $inventory = RetentionInventory::inspect(30);
+        $this->assertSame(1, $inventory['Pending property reports with captured evidence (all ages)']);
+        $this->assertSame(0, $inventory['Pending property reports without captured evidence (all ages)']);
+        $this->assertSame(1, $inventory['Historical automatic property authority references (all ages)']);
         $this->actingAs($admin)->get($queue.'?reference='.$first->id)->assertOk()
             ->assertSee('Publication writer fixture')->assertDontSee('Second version fixture')->assertDontSee('Private fixture road');
         $this->get($queue.'?status=pending')->assertOk()->assertSee('Second version fixture')->assertDontSee('Publication writer fixture');
