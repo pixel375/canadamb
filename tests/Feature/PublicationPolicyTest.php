@@ -8,6 +8,7 @@ use App\Models\Listing;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\NetworkSettings;
+use App\Support\PublicationPolicy;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,6 +18,44 @@ class PublicationPolicyTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public function test_property_policy_defaults_to_verified_and_supports_manual_overrides(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->create();
+        $unverified = User::factory()->unverified()->create();
+        $settings = app(NetworkSettings::class);
+        $site = Site::where('code', 'brandon')->sole();
+        $this->assertSame('verified', PublicationPolicy::mode([], 'properties'));
+        $this->assertTrue(PublicationPolicy::allows('properties', $member, $site->location_id));
+        $this->assertFalse(PublicationPolicy::allows('properties', $unverified, $site->location_id));
+        $this->assertFalse(config('network.real_estate_public_listings'));
+        $this->assertFalse(config('network.property_publication_lifecycle'));
+        $url = 'https://canadamb.ca/admin/publication-policy';
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('New real estate advertisements');
+        $this->post($url, ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => 1,
+            'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual', 'properties' => 'manual']])->assertRedirect()->assertSessionHasNoErrors();
+        $state = $settings->state();
+        $this->assertSame('manual', PublicationPolicy::mode($settings->revision($state->draft_id), 'properties'));
+        $this->assertSame('verified', PublicationPolicy::mode($settings->revision($state->published_id), 'properties'));
+        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($state)])->assertRedirect();
+        request()->attributes->remove('published_network_settings');
+        $this->assertFalse(PublicationPolicy::allows('properties', $member, $site->location_id));
+        $settings->saveDraft($admin->id, function (array $current) {
+            $current['publication_policy']['properties'] = 'verified';
+
+            return $current;
+        });
+        $settings->publish($admin->id);
+        request()->attributes->remove('published_network_settings');
+        $this->assertTrue(PublicationPolicy::allows('properties', $member, $site->location_id));
+        $this->post('https://canadamb.ca/admin/communities/'.$site->id.'/publication-policy', [
+            'version' => $site->configurationVersion(), 'confirm_policy' => 1,
+            'manual' => ['listings' => 0, 'discussions' => 0, 'replies' => 0, 'properties' => 1],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse(PublicationPolicy::allows('properties', $member, $site->location_id));
+        $this->assertTrue(PublicationPolicy::allows('properties', $member, null));
+    }
 
     public function test_explicit_published_policy_applies_only_to_eligible_new_content(): void
     {

@@ -35,8 +35,8 @@ final class ConfigurationReview
                 'after' => empty($to['weather_key_encrypted']) ? 'Removed' : 'Different credential (hidden)'];
         }
         foreach (PublicationPolicy::TYPES as $key => $label) {
-            $add($label, PublicationPolicy::MODES[$from['publication_policy'][$key] ?? 'manual'] ?? 'Manual moderation',
-                PublicationPolicy::MODES[$to['publication_policy'][$key] ?? 'manual'] ?? 'Manual moderation');
+            $add($label, PublicationPolicy::MODES[PublicationPolicy::mode($from, $key)],
+                PublicationPolicy::MODES[PublicationPolicy::mode($to, $key)]);
         }
         $fromCatalog = CommercialCatalog::fromSettings($from);
         $toCatalog = CommercialCatalog::fromSettings($to);

@@ -23,7 +23,7 @@ final class PublicationPolicyController extends Controller
     {
         $rules = ['configuration_version' => 'required|string|size:64', 'confirm_policy' => 'accepted'];
         foreach (PublicationPolicy::TYPES as $type => $label) {
-            $rules['policy.'.$type] = [$type === 'events' ? 'sometimes' : 'required', Rule::in(array_keys(PublicationPolicy::MODES))];
+            $rules['policy.'.$type] = [in_array($type, ['events', 'properties'], true) ? 'sometimes' : 'required', Rule::in(array_keys(PublicationPolicy::MODES))];
         }
         $data = $request->validate($rules);
         $settings->saveDraft($request->user()->id, function (array $current) use ($data) {

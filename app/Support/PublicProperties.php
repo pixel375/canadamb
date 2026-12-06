@@ -34,8 +34,7 @@ final class PublicProperties
             ->join('property_listings as draft', 'draft.id', '=', 'publication.property_listing_id')
             ->join('locations as place', 'place.id', '=', 'publication.location_id')
             ->where('draft.status', 'published')->whereColumn('draft.location_id', 'publication.location_id')
-            ->whereColumn('draft.owner_id', '!=', 'publication.reviewer_id')
-            ->whereNotNull('publication.reviewer_id')->whereNotNull('publication.approved_at')
+            ->whereNotNull('publication.approved_at')
             ->where('publication.approved_at', '<=', now())->where('publication.expires_at', '>', now())
             ->whereNull('publication.revoked_at')->whereRaw("TRIM(publication.authority_reference) <> ''")
             ->where('place.province', 'MB')->where('place.selectable', true)
@@ -50,6 +49,7 @@ final class PublicProperties
                 'publication.bedrooms', 'publication.bathrooms', 'publication.floor_area', 'publication.acreage', 'publication.year_built',
                 'publication.available_on', 'publication.pets_allowed', 'publication.brokerage_name', 'publication.approved_at', 'publication.expires_at']);
 
+        PropertyPublicationProvenance::restrict($snapshot);
         AgentPortfolios::restrictProfessionalAds($snapshot);
         $snapshot->selectRaw("CASE WHEN publication.seller_type IN ('agent','brokerage') THEN draft.owner_id ELSE NULL END AS agent_member_id");
 

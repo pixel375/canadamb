@@ -98,7 +98,7 @@ final class AgentPortfolios
             return null;
         }
 
-        return DB::table('property_publications as publication')
+        $history = DB::table('property_publications as publication')
             ->join('property_listings as draft', 'draft.id', '=', 'publication.property_listing_id')
             ->join('locations as place', 'place.id', '=', 'publication.location_id')
             ->join('agent_property_links as history', 'history.property_listing_id', '=', 'publication.property_listing_id')
@@ -107,13 +107,15 @@ final class AgentPortfolios
             ->whereColumn('draft.location_id', 'publication.location_id')
             ->where('publication.transaction', 'sale')->whereIn('publication.seller_type', ['agent', 'brokerage'])
             ->whereIn('publication.property_type', array_keys(PropertyListing::TYPES))
-            ->whereNull('publication.revoked_at')->whereNotNull('publication.reviewer_id')
-            ->whereColumn('draft.owner_id', '!=', 'publication.reviewer_id')
+            ->whereNull('publication.revoked_at')->whereNotNull('publication.approved_at')
+            ->where('publication.approved_at', '<=', now())->whereRaw("TRIM(publication.authority_reference) <> ''")
             ->where('place.province', 'MB')->where('place.selectable', true)
             ->when($site->location_id, fn (Builder $query, int $id) => $query->where('publication.location_id', $id))
             ->whereExists(fn (Builder $link) => self::currentLink($link)->whereNotNull('link.sold_at')->where('link.show_sold', true))
-            ->select(['publication.property_type', 'place.name as community', 'history.sold_at'])
-            ->orderByDesc('history.sold_at')->orderByDesc('history.property_listing_id')
+            ->select(['publication.property_type', 'place.name as community', 'history.sold_at']);
+        PropertyPublicationProvenance::restrict($history);
+
+        return $history->orderByDesc('history.sold_at')->orderByDesc('history.property_listing_id')
             ->paginate(12, pageName: 'sold_property_page')->appends(LocationScope::detailParams());
     }
 

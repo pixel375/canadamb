@@ -7,9 +7,16 @@ use App\Models\User;
 
 final class PublicationPolicy
 {
-    public const TYPES = ['listings' => 'New Marketplace listings', 'discussions' => 'New discussions', 'replies' => 'New comments and replies', 'events' => 'New calendar events'];
+    public const TYPES = ['listings' => 'New Marketplace listings', 'discussions' => 'New discussions', 'replies' => 'New comments and replies', 'events' => 'New calendar events', 'properties' => 'New real estate advertisements'];
 
     public const MODES = ['manual' => 'Manual moderation', 'established' => 'Verified members with accounts at least 7 days old', 'verified' => 'All email-verified members'];
+
+    public static function mode(array $settings, string $type): string
+    {
+        $mode = $settings['publication_policy'][$type] ?? ($type === 'properties' ? 'verified' : 'manual');
+
+        return is_string($mode) && isset(self::MODES[$mode]) ? $mode : 'manual';
+    }
 
     public static function allows(string $type, User $user, ?int $locationId): bool
     {
@@ -17,7 +24,7 @@ final class PublicationPolicy
             return false;
         }
 
-        $mode = app(NetworkSettings::class)->published()['publication_policy'][$type] ?? 'manual';
+        $mode = self::mode(app(NetworkSettings::class)->published(), $type);
 
         $eligible = $mode === 'verified' || ($mode === 'established' && $user->created_at?->lte(now()->subDays(7)));
         if (! $eligible || $locationId === null) {

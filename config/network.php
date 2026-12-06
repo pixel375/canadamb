@@ -62,6 +62,7 @@ $settings = [
     'member_avatars' => env('CANADAMB_MEMBER_AVATARS_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.
     'real_estate_public_listings' => env('CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS', false),
+    'property_publication_lifecycle' => env('CANADAMB_PROPERTY_PUBLICATION_LIFECYCLE_ENABLED', false),
     'property_saves' => env('CANADAMB_PROPERTY_SAVES', false),
     'property_searches' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
     'media_disk' => env('CANADAMB_MEDIA_DISK', 'local'),

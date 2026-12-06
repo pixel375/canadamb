@@ -113,7 +113,7 @@ class CommunityController extends Controller
         abort_if($site->isNetwork(), 403);
         $rules = ['version' => 'required|string|size:64', 'confirm_policy' => 'accepted'];
         foreach (PublicationPolicy::TYPES as $type => $label) {
-            $rules['manual.'.$type] = $type === 'events' ? 'sometimes|boolean' : 'required|boolean';
+            $rules['manual.'.$type] = in_array($type, ['events', 'properties'], true) ? 'sometimes|boolean' : 'required|boolean';
         }
         $data = $request->validate($rules);
         DB::transaction(function () use ($request, $site, $data) {
