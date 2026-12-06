@@ -32,6 +32,7 @@ use App\Http\Controllers\AgentProfileController;
 use App\Http\Controllers\BusinessAccessController;
 use App\Http\Controllers\BusinessChangeController;
 use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\BusinessVerificationController;
 use App\Http\Controllers\BusinessDisputeController;
 use App\Http\Controllers\BusinessInquirySettingsController;
 use App\Http\Controllers\BusinessMediaController;
@@ -301,6 +302,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/account/businesses/{business}/team/{member}', [BusinessTeamController::class, 'update'])->whereNumber(['business', 'member'])->middleware('throttle:12,1');
     Route::delete('/account/businesses/{business}/team/{member}', [BusinessTeamController::class, 'remove'])->whereNumber(['business', 'member'])->middleware('throttle:12,1');
     Route::get('/account/businesses/{business}', [BusinessController::class, 'edit'])->whereNumber('business');
+    Route::get('/account/businesses/{business}/verification', [BusinessVerificationController::class, 'show'])->whereNumber('business');
+    Route::post('/account/businesses/{business}/verification', [BusinessVerificationController::class, 'submit'])->whereNumber('business')->middleware('throttle:4,1,business-verification');
+    Route::post('/account/businesses/{business}/verification/withdraw', [BusinessVerificationController::class, 'withdraw'])->whereNumber('business')->middleware('throttle:6,1,business-verification-withdraw');
     Route::put('/account/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->middleware('throttle:20,1');
     Route::get('/account/businesses/{business}/updates', [BusinessController::class, 'manageUpdates'])->whereNumber('business');
     Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit');
@@ -357,6 +361,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);
+    Route::get('/business-verifications', [BusinessVerificationController::class, 'queue']);
+    Route::post('/business-verifications/{application}', [BusinessVerificationController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1,business-verification-review');
     Route::get('/business-media', [BusinessMediaController::class, 'queue']);
     Route::get('/business-media/{media}', [BusinessMediaController::class, 'reviewMedia'])->whereNumber('media');
     Route::post('/business-media/{media}', [BusinessMediaController::class, 'review'])->whereNumber('media')->middleware('throttle:12,1,business-media-review');

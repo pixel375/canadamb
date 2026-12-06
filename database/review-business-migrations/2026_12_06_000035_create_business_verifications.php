@@ -23,6 +23,7 @@ return new class extends Migration
             $table->foreignId('reviewer_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamp('invalidated_at')->nullable();
+            $table->char('profile_version', 64)->nullable();
             $table->timestamp('created_at');
         });
     }

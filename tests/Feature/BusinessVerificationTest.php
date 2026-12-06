@@ -71,6 +71,26 @@ class BusinessVerificationTest extends TestCase
         $this->assertNotNull(BusinessVerification::application($business->id, null)->invalidated_at);
         $this->assertNotNull(BusinessVerification::application($business->id, null)->confirmed_at);
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk();
+        $path = 'https://brandonmb.ca/account/businesses/'.$business->id.'/verification';
+        $input = $this->details() + ['profile_version' => $business->fresh()->profileVersion(),
+            'business_email' => 'renewed@example.test', 'authority_evidence' => 'Updated authority evidence from the business office.'];
+        $this->actingAs($recipient)->postJson($path, $input)->assertNotFound();
+        $this->actingAs($owner)->get($path)->assertOk()->assertSee('Request verification');
+        $this->post($path, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($path, $input)->assertStatus(409);
+        $pending = BusinessVerification::pendingRenewal($business->id, $owner->id);
+        $this->get($profile)->assertOk()->assertDontSee('Ownership cycle workshop');
+        $this->get($path)->assertOk()->assertSee('Waiting for independent review');
+        $review = 'https://canadamb.ca/admin/business-verifications/'.$pending->id;
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-verifications')->assertOk()->assertSee('renewed@example.test');
+        $decision = $this->confirmation($pending) + ['decision' => 'approved', 'note' => 'Confirmed business authority and email.'];
+        $this->postJson($review, ['decision' => 'approved', 'note' => $decision['note'], 'verification_version' => $decision['verification_version']])->assertUnprocessable();
+        $this->post($review, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($profile)->assertOk()->assertSee('Ownership cycle workshop')->assertDontSee('renewed@example.test');
+        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertDontSee('renewed@example.test');
+        $this->assertSame($owner->email, $owner->fresh()->email);
+        $this->assertNotNull(BusinessVerification::current($business->id, $owner->id));
+        $this->postJson($review, $decision)->assertStatus(409);
     }
 
     public function test_new_profile_requires_private_business_verification_before_activation(): void

@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\Business;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class BusinessVerification
@@ -98,6 +100,95 @@ final class BusinessVerification
             'reviewer_id' => $request->user()->id, 'confirmed_at' => now(),
         ]);
         Audit::record('business.verification-confirmed', $request->user()->id, context: ['business' => $business->id, 'claim' => $claim]);
+    }
+
+    public static function renewalEnabled(): bool
+    {
+        return self::enabled() && Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']);
+    }
+
+    public static function current(int $business, int $member): ?object
+    {
+        if (! Schema::hasColumns('business_verifications', ['invalidated_at', 'confirmed_at'])) {
+            return null;
+        }
+
+        return DB::table('business_verifications')->where('business_id', $business)->where('user_id', $member)
+            ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->whereNotNull('reviewer_id')
+            ->whereColumn('reviewer_id', '!=', 'user_id')->latest('id')->first();
+    }
+
+    public static function pendingRenewal(int $business, int $member, bool $lock = false): ?object
+    {
+        if (! Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version'])) {
+            return null;
+        }
+        $query = DB::table('business_verifications')->where('business_id', $business)->where('user_id', $member)
+            ->where('application_key', 'like', 'renewal:%')->whereNull('confirmed_at')->whereNull('invalidated_at')->latest('id');
+
+        return $lock ? $query->lockForUpdate()->first() : $query->first();
+    }
+
+    public static function renew(User $member, int $business, string $version, array $data): void
+    {
+        abort_unless(self::renewalEnabled(), 404);
+        DB::transaction(function () use ($member, $business, $version, $data) {
+            $item = Business::lockForUpdate()->findOrFail($business);
+            abort_unless($item->status === 'active' && $item->members()->whereKey($member->id)->wherePivot('role', 'owner')->exists(), 404);
+            abort_unless(BusinessActors::eligible($member->id), 403);
+            abort_unless($item->members()->wherePivot('role', 'owner')->count() === 1 && hash_equals($item->profileVersion(), $version), 409);
+            abort_if(self::current($business, $member->id), 409);
+            $pending = self::pendingRenewal($business, $member->id, true);
+            if ($pending) {
+                abort_if(hash_equals($pending->profile_version, $version), 409, 'An application is already waiting for review.');
+                DB::table('business_verifications')->where('id', $pending->id)->update(['invalidated_at' => now()]);
+            }
+            $application = DB::table('business_verifications')->insertGetId($data + [
+                'application_key' => 'renewal:'.Str::uuid()->toString(), 'business_id' => $business,
+                'user_id' => $member->id, 'profile_version' => $version, 'created_at' => now(),
+            ]);
+            Audit::record('business.verification-renewal-submitted', $member->id, context: ['business' => $business, 'application' => $application]);
+        }, attempts: 3);
+    }
+
+    public static function reviewRenewal(User $reviewer, int $application, string $version, bool $approve, string $note): void
+    {
+        // Pending evidence remains reviewable even when intake is disabled.
+        abort_unless(Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']), 404);
+        DB::transaction(function () use ($reviewer, $application, $version, $approve, $note) {
+            $initial = DB::table('business_verifications')->where('id', $application)->where('application_key', 'like', 'renewal:%')->firstOrFail();
+            $business = Business::lockForUpdate()->findOrFail($initial->business_id);
+            $row = DB::table('business_verifications')->where('id', $application)->lockForUpdate()->firstOrFail();
+            BusinessActors::reviewer($reviewer->id);
+            abort_if((int) $row->user_id === $reviewer->id || $business->members()->whereKey($reviewer->id)->exists(), 403);
+            abort_unless($row->confirmed_at === null && $row->invalidated_at === null && hash_equals(self::version($row), $version), 409);
+            if ($approve) {
+                abort_unless($business->status === 'active' && $business->members()->wherePivot('role', 'owner')->count() === 1
+                    && $business->members()->whereKey($row->user_id)->wherePivot('role', 'owner')->exists()
+                    && BusinessActors::eligible((int) $row->user_id)
+                    && hash_equals($business->profileVersion(), $row->profile_version)
+                    && ! self::current($business->id, (int) $row->user_id), 409);
+            }
+            DB::table('business_verifications')->where('id', $application)->update([
+                'reviewer_id' => $reviewer->id, 'confirmed_at' => $approve ? now() : null,
+                'invalidated_at' => $approve ? null : now(),
+            ]);
+            Audit::record('business.verification-renewal-'.($approve ? 'confirmed' : 'rejected'), $reviewer->id,
+                context: ['business' => $business->id, 'application' => $application, 'note' => $note]);
+        }, attempts: 3);
+    }
+
+    public static function withdrawRenewal(User $member, int $business, string $version): void
+    {
+        abort_unless(Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']), 404);
+        DB::transaction(function () use ($member, $business, $version) {
+            $item = Business::lockForUpdate()->findOrFail($business);
+            abort_unless($item->members()->whereKey($member->id)->wherePivot('role', 'owner')->exists(), 404);
+            $row = self::pendingRenewal($business, $member->id, true);
+            abort_unless($row && hash_equals(self::version($row), $version), 409);
+            DB::table('business_verifications')->where('id', $row->id)->update(['invalidated_at' => now()]);
+            Audit::record('business.verification-renewal-withdrawn', $member->id, context: ['business' => $business, 'application' => $row->id]);
+        }, attempts: 3);
     }
 
     private static function key(int $business, ?int $claim): string
