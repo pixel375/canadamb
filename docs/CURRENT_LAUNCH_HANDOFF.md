@@ -71,3 +71,7 @@ Paid ads/checkout and newcomer publication explicitly deferred. New portals, bul
 ## Next execution
 
 Stage 2: owner preliminary policy choices recorded and draft package prepared; review pending legal name/contact, business-name applicability, retention, adult eligibility and classified advertising role. Next complete policy review/approval, then Stage 3 email and support configuration. Then implement only approved prerequisites, with private guards unchanged. Separately reviewed opening procedure and current isolated recovery remain necessary.
+
+## Stage 2 owner revision — 2026-12-05 Winnipeg
+
+Use CanadaMB as service branding, Eugen Dik as individual operator in legal fine print where necessary (business-name registration applicability unresolved); intended support@canadamb.ca not yet verified. Owner rejects default manual property listing review; automatic publication after mandatory checks, admin-selectable manual mode; agent profiles and business ownership claims always independently approved. Sale-only agent intake, current MFSA registration/brokerage and business-email confirmation, ordinary identity/SSO preserved, approved agent card and active/sold privacy, business profile upgrade, ordinary public Marketplace/discussion activity privacy and proper profile editor/avatar. See [implementation roadmap](PROFESSIONAL_PROFILES_PLAN.md). Public property remains disabled until safe publication paths, regulator review and explicit activation. Other policy recommendations not assumed approved.

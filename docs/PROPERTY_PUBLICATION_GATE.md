@@ -36,3 +36,7 @@ Public real estate listings selected for initial launch preparation, not activat
 ## Stage 2 advertiser scope — 2026-12-05 Winnipeg
 
 Owner selects both sale and rental, private owners/landlords and registered professionals subject to law/verification. Rechecked consolidated Act 35–37 and Regulation 1.4 at official URLs; confirm individual eligibility, exact platform role, brokerage disclosures and written authority evidence policy. Neutral classifieds without deposit handling, negotiation, commissions or representation is a proposal pending confirmation, not a legal exemption. Draft lifecycle and retention proposals in LAUNCH_POLICY_DRAFTS.md; actual publication/renewal/revocation still unimplemented and flag off. No real evidence collection or publication authorized.
+
+## Owner-directed revision — 2026-12-05 Winnipeg
+
+Mandatory manual review of every listing is superseded by default automatic publication after legal/authority/media/privacy checks, admin-selectable manual moderation. Agent profiles and business ownership claims always need independent verification. Existing read gate remains unchanged until a separately reviewed snapshot provenance/lifecycle and agent eligibility dependency are implemented. See PROFESSIONAL_PROFILES_PLAN.md. No public exposure or migration authorized.

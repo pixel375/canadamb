@@ -55,6 +55,7 @@ $settings = [
     'commercial_trial_export' => env('CANADAMB_COMMERCIAL_TRIAL_EXPORT', false),
     'commercial_planning_records' => env('CANADAMB_COMMERCIAL_PLANNING_RECORDS', false),
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
+    'agent_profiles' => env('CANADAMB_AGENT_PROFILES_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.
     'real_estate_public_listings' => env('CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS', false),
     'property_saves' => env('CANADAMB_PROPERTY_SAVES', false),
