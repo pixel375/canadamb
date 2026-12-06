@@ -1373,16 +1373,37 @@ const clearFieldError = (control, force = false) => {
     if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
     else control.removeAttribute('aria-describedby');
 };
+// Reconcile existing feedback only; never introduce new validation errors
+// merely because a form was reset, restored or changed by conditional UI.
+const reconcileFieldFeedback = control => {
+    if (!control.isConnected || !control.form || !control.willValidate) return;
+    if (control.validity.valid) {
+        if (serverRejectedValues.has(control) && serverRejectedValues.get(control) === fieldValue(control)) {
+            // A native constraint may have become valid independently of a
+            // server rejection. Remove its obsolete message, not the rejection.
+            const message = nativeErrors.get(control);
+            if (message) {
+                message.remove();
+                nativeErrors.delete(control);
+                const ids = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== message.id);
+                if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
+                else control.removeAttribute('aria-describedby');
+            }
+        } else {
+            clearFieldError(control);
+        }
+    } else if (nativeErrors.has(control)) {
+        const message = nativeErrors.get(control);
+        if (message.textContent !== control.validationMessage) message.textContent = control.validationMessage;
+    }
+};
 const clearCorrectedField = event => {
     const control = event.target;
     if (!control.matches('input, select, textarea') || !control.form) return;
     const group = control.type === 'radio' && control.name
         ? [...control.form.elements].filter(field => field.type === 'radio' && field.name === control.name)
         : [control];
-    for (const field of group) {
-        if (field.validity.valid) clearFieldError(field);
-        else if (nativeErrors.has(field)) showNativeError(field);
-    }
+    for (const field of group) reconcileFieldFeedback(field);
 };
 document.addEventListener('input', clearCorrectedField);
 document.addEventListener('change', clearCorrectedField);
@@ -1411,9 +1432,26 @@ const clearInactiveNativeErrors = () => {
     }
 };
 const nativeStateObserver = new MutationObserver(records => {
-    if (nativeErrors.size && records.some(record => record.type === 'attributes' || record.removedNodes.length)) clearInactiveNativeErrors();
+    if (!nativeErrors.size) return;
+    const constraintsChanged = records.some(record => record.type === 'attributes');
+    if (constraintsChanged || records.some(record => record.removedNodes.length)) clearInactiveNativeErrors();
+    if (constraintsChanged) for (const control of nativeErrors.keys()) reconcileFieldFeedback(control);
 });
-nativeStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'readonly', 'form', 'type'] });
+nativeStateObserver.observe(document.body, { subtree: true, childList: true, attributes: true,
+    attributeFilter: ['disabled', 'readonly', 'form', 'type', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'multiple'] });
+const reconcileRestoredFeedback = form => {
+    clearInactiveNativeErrors();
+    // Include server-marked controls, but only clear them if their value
+    // actually changed and the browser now considers it valid.
+    for (const control of document.querySelectorAll('input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"]')) {
+        if ((!form || control.form === form) && (nativeErrors.has(control) || serverRejectedValues.has(control))) reconcileFieldFeedback(control);
+    }
+};
+window.addEventListener('pageshow', () => setTimeout(() => reconcileRestoredFeedback(), 0));
+document.addEventListener('reset', event => {
+    const form = event.target;
+    setTimeout(() => reconcileRestoredFeedback(form), 0);
+});
 
 
 // Explicit opt-in only. Never request permission on page load or login.

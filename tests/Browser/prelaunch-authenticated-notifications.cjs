@@ -836,8 +836,16 @@ const fs = require('node:fs');
         await jump.click();
         check(await current.evaluate(control => document.activeElement === control), 'Error summary did not focus the rejected field');
         check((await current.getAttribute('aria-describedby') || '').split(/\s+/).includes(await passwordError.getAttribute('id')), 'Field is missing its server error association');
-        await current.fill('browser-qa-password-only');
-        check(await current.getAttribute('aria-invalid') !== 'true', 'Corrected current password still marked invalid');
+        await current.evaluate(el => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await page.waitForTimeout(50);
+        check(await current.getAttribute('aria-invalid') === 'true', 'Restoring unchanged rejected password erased server feedback');
+        check((await current.getAttribute('aria-describedby') || '').split(/\s+/).includes(await passwordError.getAttribute('id')), 'Restoration erased server error association');
+        await current.evaluate(el => {
+            el.value = 'browser-qa-password-only';
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+        await page.waitForFunction(() => document.querySelector('input[name="current_password"]').getAttribute('aria-invalid') !== 'true');
+        check(await current.inputValue() === 'browser-qa-password-only', 'Restoration modified password value');
         console.log('PASS: error summary navigation focuses the rejected password field and retains validation association');
         const toggle = page.locator('[data-password-toggle][aria-controls="password-field-current_password"]');
         check(await toggle.getAttribute('aria-label') === 'Show current password', 'Password visibility action is not field-specific');
