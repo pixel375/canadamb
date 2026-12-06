@@ -72,6 +72,7 @@ Route::view('/safety', 'pages.safety');
 Route::view('/privacy-overview', 'pages.privacy-overview');
 Route::view('/policies', 'pages.policies');
 Route::get('/users/{user}', [UserProfileController::class, 'show'])->whereNumber('user');
+Route::get('/users/{user}/avatar', [UserProfileController::class, 'avatar'])->whereNumber('user')->middleware('throttle:120,1,member-avatar');
 Route::middleware('auth')->group(function () {
     Route::get('/account/profile', [UserProfileController::class, 'mine']);
     Route::get('/account/settings', [UserProfileController::class, 'settings']);
@@ -82,6 +83,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/account/data-export', [AccountExportController::class, 'download'])->middleware('throttle:6,1,account-export')->block(8, 8);
     Route::post('/account/settings', [UserProfileController::class, 'update'])->middleware('throttle:8,1');
     Route::post('/account/settings/public-profile', [UserProfileController::class, 'updatePublicProfile'])->middleware('throttle:8,1,public-profile');
+    Route::post('/account/settings/avatar', [UserProfileController::class, 'updateAvatar'])->middleware('throttle:5,1,member-avatar-write');
+    Route::post('/account/settings/avatar/remove', [UserProfileController::class, 'removeAvatar'])->middleware('throttle:5,1,member-avatar-write');
     Route::post('/account/settings/signup-community', [UserProfileController::class, 'confirmSignupCommunity'])->middleware(['verified', 'throttle:5,1'])->block(8, 8);
     Route::post('/account/settings/password', [UserProfileController::class, 'changePassword'])->middleware('throttle:5,1')->block(8, 8);
 });

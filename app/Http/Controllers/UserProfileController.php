@@ -15,6 +15,7 @@ use App\Support\Identity;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\MemberAvatars;
 use App\Support\MemberProfiles;
 use App\Support\SignupLocations;
 use Illuminate\Contracts\View\View;
@@ -107,6 +108,7 @@ class UserProfileController extends Controller
             'member' => $user,
             'signupLocation' => SignupLocations::publicName($user->id),
             'enhancedProfile' => $enhanced, 'biography' => $enhanced ? $profile['biography'] : null,
+            'hasAvatar' => MemberAvatars::visible($user) !== null,
             'discussions' => $discussions, 'businesses' => $businesses, 'agentCard' => $agentCard,
             'isOwn' => $request->user()?->is($user) ?? false,
             'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled, 'networkInventory' => $site->isNetwork(),
@@ -121,7 +123,27 @@ class UserProfileController extends Controller
     public function settings(Request $request): View
     {
         return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id),
-            'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null]);
+            'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null,
+            'avatarEnabled' => MemberAvatars::enabled(), 'avatar' => MemberAvatars::stored($request->user()->id)]);
+    }
+
+    public function avatar(User $user)
+    {
+        return MemberAvatars::response($user);
+    }
+
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        MemberAvatars::replace($request->user(), $request);
+
+        return redirect('/account/settings')->with('status', 'Profile picture updated.');
+    }
+
+    public function removeAvatar(Request $request): RedirectResponse
+    {
+        MemberAvatars::remove($request->user(), $request);
+
+        return redirect('/account/settings')->with('status', 'Profile picture removed.');
     }
 
     public function updatePublicProfile(Request $request): RedirectResponse

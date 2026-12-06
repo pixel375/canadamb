@@ -1,7 +1,7 @@
 <x-layouts.site :title="$member->name.' | Member profile'">
     <div class="container page-shell">
         <div class="page-intro member-profile-heading">
-            <div class="member-profile-identity"><span class="member-profile-avatar"><x-icon name="person" size="30"/></span><div><p class="section-label">CanadaMB member</p><h1>{{ $member->name }}</h1>
+            <div class="member-profile-identity"><span class="member-profile-avatar">@if($hasAvatar)<img src="/users/{{ $member->id }}/avatar" alt="" width="68" height="68" decoding="async">@else<x-icon name="person" size="30"/>@endif</span><div><p class="section-label">CanadaMB member</p><h1>{{ $member->name }}</h1>
                 <p>Member since <time datetime="{{ $member->created_at->toDateString() }}">{{ $member->created_at->format('F Y') }}</time></p>
                 @if($signupLocation)<p><x-icon name="pin" size="16"/> {{ $signupLocation }}, Manitoba <small class="field-note">Signup community</small></p>@endif
                 @if($biography)<p class="prose-text">{{ $biography }}</p>@endif

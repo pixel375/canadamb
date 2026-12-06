@@ -1,0 +1,63 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\MemberAvatars;
+use App\Support\PropertyMediaInventory;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class MemberAvatarsTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function runDatabaseMigrations()
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-profile-migrations'])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-avatar-migrations'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            DB::table('member_avatars')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-avatar-migrations'])->assertSuccessful();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-profile-migrations'])->assertSuccessful();
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
+
+    public function test_profile_picture_replacement_removal_and_cross_host_read(): void
+    {
+        Storage::fake('local');
+        $member = User::factory()->create();
+        $url = 'https://canadamb.ca/account/settings/avatar';
+        $public = '/users/'.$member->id.'/avatar';
+        $initial = MemberAvatars::version(null);
+        $this->actingAs($member)->post($url, ['avatar_version' => $initial, 'photo' => UploadedFile::fake()->image('test.png')])->assertNotFound();
+        config(['network.member_profiles' => true, 'network.member_avatars' => true]);
+        $this->post($url, ['avatar_version' => $initial, 'photo' => UploadedFile::fake()->image('test.png', 640, 320)])->assertRedirect()->assertSessionHasNoErrors();
+        $first = MemberAvatars::record($member->id);
+        $this->assertNotNull($first);
+        $this->get('https://brandonmb.ca'.$public)->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get('https://brandonmb.ca/users/'.$member->id)->assertOk()->assertSee('src="'.$public.'"', false);
+        $this->postJson($url, ['avatar_version' => $initial, 'photo' => UploadedFile::fake()->image('stale.png')])->assertStatus(409);
+        $this->assertCount(2, Storage::disk('local')->allFiles('member-avatars'));
+        $this->post($url, ['avatar_version' => MemberAvatars::version($first), 'photo' => UploadedFile::fake()->image('replacement.png')])->assertRedirect()->assertSessionHasNoErrors();
+        $second = MemberAvatars::record($member->id);
+        Storage::disk('local')->assertMissing([$first->image_path, $first->thumbnail_path]);
+        $scan = app(PropertyMediaInventory::class)->inspect(20)['member_avatars'];
+        $this->assertSame(1, $scan['rows_examined']);
+        $this->assertSame(0, $scan['missing_files']);
+        Storage::disk('local')->put($second->thumbnail_path, 'tampered');
+        $this->get('https://brandonmb.ca'.$public)->assertNotFound();
+        $this->actingAs(User::factory()->create())->post($url.'/remove', ['avatar_version' => MemberAvatars::version($second)])->assertStatus(409);
+        $this->actingAs($member)->post($url.'/remove', ['avatar_version' => MemberAvatars::version($second)])->assertRedirect()->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing([$second->image_path, $second->thumbnail_path]);
+        $this->get('https://canadamb.ca'.$public)->assertNotFound();
+        $this->assertSame(0, app(PropertyMediaInventory::class)->inspect(20)['member_avatars']['rows_examined']);
+    }
+}

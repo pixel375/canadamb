@@ -20,7 +20,7 @@ class ListingPhotos
         if ($directory === 'attachments') {
             return $diskName === MessageAttachments::DISK && MessageAttachments::safeDirectory();
         }
-        if (! in_array($directory, ['listings', 'property-drafts', 'business-media'], true) || (in_array($directory, ['property-drafts', 'business-media'], true) && $diskName !== 'local')) {
+        if (! in_array($directory, ['listings', 'property-drafts', 'business-media', 'member-avatars'], true) || (in_array($directory, ['property-drafts', 'business-media', 'member-avatars'], true) && $diskName !== 'local')) {
             return false;
         }
         $disk = Storage::disk($diskName);
@@ -58,7 +58,7 @@ class ListingPhotos
             return [];
         }
         $disk ??= config('network.media_disk');
-        $field = in_array($directory, ['attachments', 'business-media'], true) ? 'photo' : 'photos';
+        $field = in_array($directory, ['attachments', 'business-media', 'member-avatars'], true) ? 'photo' : 'photos';
         if (! self::safeDirectory($disk, $directory)) {
             throw ValidationException::withMessages([$field => 'Photo storage is temporarily unavailable.']);
         }
@@ -72,8 +72,8 @@ class ListingPhotos
                     'position' => $index,
                 ];
                 $image = $this->decode($file);
-                $this->write($image, $paths[$index]['image_path'], 1600, $disk);
-                $this->write($image, $paths[$index]['thumbnail_path'], 480, $disk);
+                $this->write($image, $paths[$index]['image_path'], $directory === 'member-avatars' ? 480 : 1600, $disk);
+                $this->write($image, $paths[$index]['thumbnail_path'], $directory === 'member-avatars' ? 192 : 480, $disk);
             }
         } catch (Throwable $exception) {
             $this->delete($paths, $disk, $directory);

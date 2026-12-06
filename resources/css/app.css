@@ -2190,3 +2190,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 /* Keep failed or pending full-resolution images from showing stale/broken content. */
 .photo-viewer-status { flex: 1; min-width: 0; align-self: center; justify-self: center; color: inherit; text-align: center; padding: 18px 6px; }
 .photo-viewer-status[hidden], .listing-lightbox-stage img[hidden], .chat-photo-lightbox img[hidden] { display: none; }
+
+.member-profile-avatar { overflow: hidden; }
+.member-profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }

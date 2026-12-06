@@ -10,6 +10,26 @@
             @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
         </form>
+        @if($avatarEnabled || $avatar?->image_path)
+            <section class="panel form-stack" id="profile-picture">
+                <h2>Profile picture</h2>
+                <span class="member-profile-avatar">@if(\App\Support\MemberAvatars::visible($member))<img src="/users/{{ $member->id }}/avatar" alt="Current profile picture" width="68" height="68">@else<x-icon name="person" size="30"/>@endif</span>
+                @if($avatarEnabled && $member->hasVerifiedEmail() && !\App\Support\AccountRestrictions::blocked($member->id))
+                    <form class="form-stack" method="post" action="/account/settings/avatar" enctype="multipart/form-data">@csrf
+                        <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
+                        <label>Choose picture<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+                        <p class="field-note">JPEG, PNG or WebP, up to 5 MB. Your picture is public.</p>
+                        <button class="button button-primary">Update picture</button>
+                    </form>
+                @endif
+                @if($avatar?->image_path)
+                    <form method="post" action="/account/settings/avatar/remove" data-confirm-action="Remove your profile picture?">@csrf
+                        <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
+                        <button class="button button-outline">Remove picture</button>
+                    </form>
+                @endif
+            </section>
+        @endif
         @if($profilePreferences !== null)
             <form class="panel form-stack" method="post" action="/account/settings/public-profile">@csrf
                 <h2>Public profile</h2>

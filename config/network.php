@@ -58,6 +58,7 @@ $settings = [
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
     'agent_profiles' => env('CANADAMB_AGENT_PROFILES_ENABLED', false),
     'member_profiles' => env('CANADAMB_MEMBER_PROFILES_ENABLED', false),
+    'member_avatars' => env('CANADAMB_MEMBER_AVATARS_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.
     'real_estate_public_listings' => env('CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS', false),
     'property_saves' => env('CANADAMB_PROPERTY_SAVES', false),

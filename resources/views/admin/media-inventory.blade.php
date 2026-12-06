@@ -6,7 +6,7 @@
         <button class="button button-primary">Inspect again</button>
     </form>
     <div class="form-stack">
-        @foreach(['marketplace' => 'Marketplace photos', 'private_properties' => 'Private property photos', 'business_media' => 'Business profile media', 'private_messages' => 'Private message attachments'] as $key => $label)
+        @foreach(['marketplace' => 'Marketplace photos', 'private_properties' => 'Private property photos', 'business_media' => 'Business profile media', 'member_avatars' => 'Member profile pictures', 'private_messages' => 'Private message attachments'] as $key => $label)
             @php($result = $results[$key])
             <section class="panel form-stack"><h2>{{ $label }}</h2>
                 @if(!$result['schema_available'])
