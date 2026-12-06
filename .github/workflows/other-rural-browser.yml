@@ -83,6 +83,48 @@ jobs:
           done
           cat other-rural-server.log
           exit 1
+      - name: Verify integrated private feature profile across both portals
+        env:
+          APP_URL: http://canadamb.localhost:8001
+          CANADAMB_PRELAUNCH: 'true'
+          CANADAMB_PRELAUNCH_IPS: '127.0.0.1,::1'
+          CANADAMB_PUBLIC_REGISTRATION_ENABLED: 'false'
+          CANADAMB_PUBLIC_INDEXING_ENABLED: 'false'
+          CANADAMB_SSO_ENABLED: 'true'
+          CANADAMB_ACCOUNT_RESTRICTIONS: 'true'
+          CANADAMB_ANNOUNCEMENT_DELIVERY: 'true'
+          CANADAMB_BUSINESS_ACCESS_REQUESTS: 'true'
+          CANADAMB_BUSINESS_CHANGES: 'true'
+          CANADAMB_BUSINESS_DISPUTES: 'true'
+          CANADAMB_BUSINESS_INQUIRY_CONTROLS: 'true'
+          CANADAMB_BUSINESS_PROFILE_MEDIA: 'true'
+          CANADAMB_COMMERCIAL_TRIAL_EXPORT: 'true'
+          CANADAMB_CONTENT_REPORTS: 'true'
+          CANADAMB_LOCAL_MODERATION: 'true'
+          CANADAMB_NEWS_CANDIDATE_REVIEW: 'true'
+          CANADAMB_PRIVACY_REQUESTS: 'true'
+          CANADAMB_PUSH_DELIVERY: 'true'
+          CANADAMB_JOB_SEARCHES: 'false'
+          CANADAMB_MARKETPLACE_SEARCHES: 'false'
+          CANADAMB_MARKETPLACE_SEARCH_ALERTS: 'false'
+          CANADAMB_PROPERTY_SAVES: 'false'
+          CANADAMB_COMMERCIAL_TEST_CHECKOUT: 'false'
+          CANADAMB_NEWS_POLLING: 'false'
+        run: |
+          php artisan passport:keys --force
+          php artisan network:sync-sso
+          php artisan serve --host=127.0.0.1 --port=8001 --no-reload > integrated-profile-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8001/ >/dev/null; then
+              node tests/Browser/integrated-profile.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat integrated-profile-server.log
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -90,4 +132,5 @@ jobs:
           path: |
             test-results/
             other-rural-server.log
+            integrated-profile-server.log
           if-no-files-found: warn
