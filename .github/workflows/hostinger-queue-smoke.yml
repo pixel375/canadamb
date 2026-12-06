@@ -2,6 +2,11 @@ name: CanadaMB live scheduler queue smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_canary:
+        description: 'Type RUN ONE PRIVATE QUEUE CANARY to authorize a single harmless test job'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -13,6 +18,7 @@ concurrency:
 jobs:
   queue-smoke:
     name: Enqueue harmless job and await hPanel scheduler (no manual queue worker)
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main' && inputs.confirm_canary == 'RUN ONE PRIVATE QUEUE CANARY'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment: hostinger-prelaunch
@@ -39,18 +45,21 @@ jobs:
           ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$dir/hosts" -o IdentitiesOnly=yes \
             -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
-            bash -se -- "$GITHUB_RUN_ID" <<'REMOTE'
+            bash -se -- "$GITHUB_RUN_ID" "$GITHUB_SHA" <<'REMOTE'
           set -Eeuo pipefail
           umask 077
           run_id=$1
-          [[ "$run_id" =~ ^[0-9]+$ ]] || exit 2
+          expected_sha=$2
+          [[ "$run_id" =~ ^[0-9]+$ && "$expected_sha" =~ ^[a-f0-9]{40}$ ]] || exit 2
           site="$HOME/domains/canadamb.ca"
           app="$site/canadamb-app"
           current=$(readlink -e "$app/current")
-          [[ "$current" == "$app/releases/"* && -s "$current/artisan" &&
+          [[ "$current" == "$app/releases/$expected_sha" && -s "$current/artisan" &&
              -s "$current/vendor/autoload.php" && ! -e "$app/update.pause" &&
              ! -e "$current/storage/framework/down" ]] || exit 1
-          [[ -s "$app/hostinger-cron.sh" ]] || exit 1
+          [[ -s "$app/hostinger-cron.sh" && ! -L "$app/hostinger-cron.sh" ]] || exit 1
+          bash -n "$app/hostinger-cron.sh"
+          [[ $(stat -c '%a' "$app/hostinger-cron.sh") == 700 ]] || exit 1
           logs="$app/shared/storage/logs"
           [[ -d "$logs" && ! -L "$logs" ]] || exit 1
           marker="$logs/cron-queue-probe-$run_id.ok"
@@ -69,10 +78,10 @@ jobs:
 
           use Illuminate\Contracts\Console\Kernel;
           use Illuminate\Queue\CallQueuedClosure;
-          use Illuminate\Support\Facades\DB;
+          use App\Support\QueueInventory;
           use Illuminate\Support\Facades\Queue;
 
-          [$self, $release, $id] = $argv;
+          [$self, $release, $id, $mode] = $argv;
           if (! preg_match('/^[0-9]+$/D', $id)) {
               throw new RuntimeException('Invalid probe identifier');
           }
@@ -82,12 +91,28 @@ jobs:
 
           if (config('queue.default') !== 'database'
               || ! config('network.cron_queue_drain')
+              || ! app()->isProduction()
               || ! config('network.prelaunch')
+              || config('network.public_registration_enabled')
+              || config('network.public_indexing_enabled')
               || config('network.news_polling')) {
               throw new RuntimeException('Prelaunch scheduler safety configuration mismatch');
           }
 
-          $before = DB::table('failed_jobs')->count();
+          $inventory = app(QueueInventory::class)->inspect();
+          if (! $inventory['database_queue'] || $inventory['failed'] !== 0
+              || $inventory['ready'] !== 0 || $inventory['delayed'] !== 0
+              || $inventory['reserved'] !== 0) {
+              // Do not interfere with unrelated work or expose job contents.
+              exit(3);
+          }
+          if ($mode === 'check') {
+              echo 'CONTROLLED_QUEUE_IDLE_NO_FAILURES'.PHP_EOL;
+              exit(0);
+          }
+          if ($mode !== 'enqueue') {
+              exit(2);
+          }
           $job = CallQueuedClosure::create(static function () use ($id): void {
               $marker = storage_path('logs/cron-queue-probe-'.$id.'.ok');
               if (file_put_contents($marker, 'processed', LOCK_EX) !== strlen('processed')) {
@@ -99,20 +124,39 @@ jobs:
               throw new RuntimeException('Could not enqueue probe');
           }
           echo 'CONTROLLED_QUEUE_CANARY_ENQUEUED'.PHP_EOL;
-          echo 'Failed job count at enqueue: '.$before.PHP_EOL;
+          echo 'Queue ready/delayed/reserved/failed at enqueue precheck: 0/0/0/0'.PHP_EOL;
           PHP
 
           chmod 600 "$scratch/dispatch.php"
           /usr/bin/php -l "$scratch/dispatch.php" >/dev/null
-          /usr/bin/php "$scratch/dispatch.php" "$current" "$run_id"
+          # Hold the deployment/cron lock only during the enqueue preflight.
+          # Release it before waiting for the actual scheduled worker.
+          (
+            flock -w 15 9 || exit 1
+            [[ $(readlink -e "$app/current") == "$current" && ! -e "$app/update.pause" &&
+               ! -e "$current/storage/framework/down" ]] || exit 1
+            if ! /usr/bin/php "$scratch/dispatch.php" "$current" "$run_id" enqueue 2>/dev/null; then
+              echo 'QUEUE_CANARY_ENQUEUE_NOT_CONFIRMED: check idle queue, exact release and configuration; do not retry blindly'
+              exit 1
+            fi
+          ) 9>"$app/release.lock"
 
           # Do NOT invoke schedule:run or queue:work here. Let hPanel's real
           # every-minute invocation consume the database queue.
           done=0
           for attempt in {1..42}; do
+            if [[ $(readlink -e "$app/current") != "$current" || -e "$app/update.pause" ||
+                  -e "$current/storage/framework/down" ]]; then
+              echo 'QUEUE_CANARY_INTERRUPTED_BY_DEPLOYMENT: reconcile before another run'
+              exit 1
+            fi
             if [[ -f "$marker" && ! -L "$marker" ]] && grep -qx processed "$marker"; then
-              done=1
-              break
+              # The marker can appear before Laravel deletes the completed job.
+              # Require the subsequent aggregate idle/no-failure check as well.
+              if /usr/bin/php "$scratch/dispatch.php" "$current" "$run_id" check 2>/dev/null; then
+                done=1
+                break
+              fi
             fi
             sleep 5
           done
@@ -127,6 +171,6 @@ jobs:
           fi
 
           rm -f "$marker"
-          echo 'LIVE CRON QUEUE SMOKE PASSED: hPanel scheduler processed queued job automatically'
-          /usr/bin/php "$current/artisan" queue:failed --no-ansi | sed -n '1,3p' | cut -c 1-120
+          echo "LIVE CRON QUEUE SMOKE PASSED: hPanel scheduler processed queued job automatically; exact release $expected_sha"
+          echo 'Queue ready/delayed/reserved/failed at completion: 0/0/0/0'
           REMOTE
