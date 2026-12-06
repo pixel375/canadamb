@@ -1,5 +1,8 @@
 # CanadaMB — current launch handoff
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 Status: private prelaunch only. Last independently verified candidate v0.9.77, 28aee79f (audit 145945090569). This document organizes remaining decisions; it is not a launch authorization, final freeze or assertion that the site has no defects. The ordinary guarded workflow continues to reject public switches.
 
 ## Owner-approved initial scope — preparation only
@@ -75,3 +78,8 @@ Stage 2: owner preliminary policy choices recorded and draft package prepared; r
 ## Stage 2 owner revision — 2026-12-05 Winnipeg
 
 Use CanadaMB as service branding, Eugen Dik as individual operator in legal fine print where necessary (business-name registration applicability unresolved); intended support@canadamb.ca not yet verified. Owner rejects default manual property listing review; automatic publication after mandatory checks, admin-selectable manual mode; agent profiles and business ownership claims always independently approved. Sale-only agent intake, current MFSA registration/brokerage and business-email confirmation, ordinary identity/SSO preserved, approved agent card and active/sold privacy, business profile upgrade, ordinary public Marketplace/discussion activity privacy and proper profile editor/avatar. See [implementation roadmap](PROFESSIONAL_PROFILES_PLAN.md). Public property remains disabled until safe publication paths, regulator review and explicit activation. Other policy recommendations not assumed approved.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.

@@ -26,11 +26,16 @@ final class LaunchAssessment
                 'Host-only sessions' => ! filled(config('session.domain')),
                 'Secure session cookies' => config('session.secure') === true && config('session.http_only') === true,
                 'Commercial checkout disabled' => ! config('network.commercial_test_checkout'),
-                'Weather disabled' => ! ($published['weather_enabled'] ?? false),
             ],
             'registration_mode' => $prelaunch ? ($settings->registrationAllowed() ? 'Password-protected testing enabled' : 'Password-protected testing disabled') : ($publicRegistration ? 'Public registration enabled' : 'Registration disabled'),
             'indexing_mode' => $prelaunch || config('network.staging') || ! $publicIndexing ? 'Blocked' : 'Public indexing permitted',
             'active_portals' => Site::where('status', 'active')->count(),
+            'weather' => [
+                'selected_scope' => true,
+                'enabled' => (bool) ($published['weather_enabled'] ?? false),
+                'provider_configured' => LocalWeather::configured($published),
+                'live_acceptance_verified' => false,
+            ],
             'support_configured' => filled(NetworkUrl::main()->contact_email),
             'manual_acceptance' => 'Required; this report does not authorize launch.',
         ];

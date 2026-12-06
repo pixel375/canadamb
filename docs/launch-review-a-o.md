@@ -1,5 +1,8 @@
 # Consolidated A–O launch review — 2026-11-30
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 Scope: reconciliation of the current master requirements and Section O source QC; not a new exhaustive code audit, migration approval, launch authorization or claim of public readiness. All changes on main. Preserve the historical TODO and individual acceptance documents.
 
 ## Verified baseline
@@ -240,3 +243,8 @@ Owner reported that specific-comment replies and chat photo/text attachments are
 ## Owner-directed integrated prelaunch activation (2026-12-02)
 
 See docs/INTEGRATED_FEATURE_ACTIVATION.md for the new policy, full reviewed batch, completed profile, real blockers and execution status. The previous owner-last feature-off default is superseded. Exact 13fddf00 browser passed; backend still in progress at inspection. Last independently verified live 9833b5d3. Explicit owner approval for all staged schema and completed feature activation recorded; no production writes yet. Exact main CI, safe private restore/capacity and guarded dispatch still pending. Never call implementation-only work completed without live activation receipts.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.

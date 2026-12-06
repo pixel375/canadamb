@@ -1,5 +1,8 @@
 # CanadaMB owner-last launch checklist
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 Private candidate only. No approval implied. Use [current ordered handoff](CURRENT_LAUNCH_HANDOFF.md) for remaining decisions; historical schema activation entries below do not request reapplication. Complete in order and record exact SHA, date, accountable reviewer, decision and evidence reference; never record secrets, private documents or raw applicant data here. A skipped optional feature must stay off.
 
 ## 0. Independent candidate freeze
@@ -94,3 +97,8 @@ Exact v0.9.77 `28aee79ffc65791e8368ab4bb4f9cbe51537b59e`: backend 47605523850, d
 ## Launch preparation stage 2 preliminary decisions — v0.9.79
 
 Owner chooses individual operator (public legal name not supplied), 18+ accounts, sale and rental property, both private owners/landlords and registered professionals subject to verification/legal requirements, owner moderation/privacy and recommended policy drafts. Draft package docs/LAUNCH_POLICY_DRAFTS.md includes terms/privacy/community/prohibited goods/property/moderation/copyright/notification text, proposed retention and acceptance engineering; official Manitoba/OPC/CRTC sources rechecked, no legal certification. Public legal name, support/contact, regulatory classification, retention and final policy acceptance unresolved. No runtime behavior, settings, age enforcement, production data/schema, credentials, delivery or public opening changed. At inspection v0.9.78 desktop 47606835922 and integrated browser 47606835916 green; backend 47606835964 still running, no exact deployment receipt. Last verified live v0.9.77 (145945090569). Owner's new policy documentation supersedes candidate on main, so do not treat v0.9.78 dispatcher success as deployment. Fresh v0.9.79 CI/deploy pending; next review drafts and resolve outstanding owner choices before adoption.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.

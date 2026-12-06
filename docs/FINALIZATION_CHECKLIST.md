@@ -1,5 +1,8 @@
 # CanadaMB — finalization and launch master register
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 Owner authorized recording the consolidated review and beginning finalization on 2026-12-02. This is an execution view of [TODO.md](../TODO.md) and [O roadmap](deferred-newcomer-roadmap.md), not a replacement for their stable IDs or an authorization to open features. Detailed acceptance evidence remains in [A–O review](launch-review-a-o.md), [owner checklist](OWNER_LAUNCH_CHECKLIST.md), [staged features](STAGED_FEATURES.md) and module-specific documents.
 
 ## Scope and rules
@@ -857,3 +860,8 @@ Exact v0.9.101 6ba2dcc7 backend 47689642128, desktop 47689642157, integrated 476
 ## Consolidated QC pass 8d — v0.9.103
 
 Exact v0.9.102 f77cd629 backend 47692710425, desktop 47692710442, integrated 47692710486 and guarded deploy 47693270386 passed; independent database/backup audit 146220727767, PWA/private audit 146220727780 and retention 146220814469 passed. Extend existing Verify workflow with native synthetic recovery on SQLite (VACUUM INTO, restored independent file) and MariaDB (single-transaction SQL dump, restored into two separate CI-only schemas). Test helper accepts only in-memory SQLite or the exact loopback CI service configuration and explicit test flag under GitHub Actions. Compare ordered migration ledger, selected table column sets, sorted row fingerprints, history reference reconciliation and frozen guard compatibility before/after recovery; reject truncated artifact by digest; simulate lost migration record and, for populated copy, changed privacy and historical authority evidence, then rebuild from verified artifact and compare source unchanged. No host access or production backup used. CI pending. Next verify, then consolidate independent prelaunch technical readiness and prepare non-executable exact activation review for owner; do not treat fixture restore as live recovery evidence.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.

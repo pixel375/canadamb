@@ -51,6 +51,9 @@ class LaunchAssessmentTest extends TestCase
         $result = app(LaunchAssessment::class)->inspect();
         $this->assertTrue($result['configuration']['checks']['Public registration switch off']);
         $this->assertTrue($result['configuration']['checks']['Password gate configured']);
+        $this->assertArrayNotHasKey('Weather disabled', $result['configuration']['checks']);
+        $this->assertTrue($result['configuration']['weather']['selected_scope']);
+        $this->assertFalse($result['configuration']['weather']['live_acceptance_verified']);
         $this->assertSame(29, $result['staged']['core_count']);
         $this->assertSame([], $result['staged']['blockers']);
         $this->assertSame(8, $result['professional_profiles']['proposal_count']);
@@ -69,6 +72,6 @@ class LaunchAssessmentTest extends TestCase
         $this->assertFalse($checks['Public registration switch off']);
         $this->assertFalse($checks['Debug disabled']);
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
-            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required')->assertSee('Operational observations')->assertSee('Professional profiles')->assertSee('Not applied');
+            ->assertOk()->assertSee('Private launch candidate')->assertSee('Review required')->assertSee('Operational observations')->assertSee('Professional profiles')->assertSee('Not applied')->assertSee('Weather — selected launch scope')->assertSee('Report index transition');
     }
 }

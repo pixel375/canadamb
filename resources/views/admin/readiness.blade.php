@@ -4,6 +4,7 @@
     <section class="panel form-stack"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
         @foreach($launch['checks'] as $label => $passed)<article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $passed ? 'Expected' : 'Review required' }}</strong></article>@endforeach
         <p>Registration: {{ $launch['registration_mode'] }} · Indexing: {{ $launch['indexing_mode'] }}</p>
+        <article class="item-row readiness-row"><div><h3>Weather — selected launch scope</h3><p class="field-note">Configuration only; provider and physical-device acceptance remain separate.</p></div><strong>{{ $launch['weather']['provider_configured'] ? 'Configured' : ($launch['weather']['enabled'] ? 'Provider configuration required' : 'Disabled') }}</strong></article>
         <p class="field-note">Manual approval, physical-device acceptance, legal policy and live service evidence remain separate. <a class="text-link" href="/policies">Review draft community policies</a>.</p>
     </section>
     <section class="panel admin-overview-section"><h2>Current configuration</h2>
@@ -24,6 +25,7 @@
         @foreach($professional['migrations'] as $name => $proposal)
             <article class="item-row readiness-row"><div><h3>{{ str_replace('_', ' ', $proposal['table']) }}</h3><p class="field-note">{{ $proposal['configured'] ? 'Switch on' : 'Switch off' }}</p></div><strong>{{ $proposal['drift'] ? 'Schema drift' : ($proposal['schema_ready'] ? 'Recorded schema' : 'Not applied') }}</strong></article>
         @endforeach
+        <article class="item-row readiness-row"><h3>Report index transition</h3><strong>{{ $professional['report_index_transition']['state'] }}</strong></article>
         @foreach($professional['blockers'] as $blocker)<p class="field-note">{{ $blocker }}</p>@endforeach
         <p class="field-note">{{ $professional['production_guard_note'] }}</p>
     </section>
@@ -50,5 +52,5 @@
         <section class="panel form-stack mt-4"><h2>Retention review</h2><p class="field-note">Audited aggregate age observations only. No record or file deletion, no automatic expiry, and no legal retention policy inferred.</p><form method="post" action="/admin/retention-inventory" class="inline-actions">@csrf<label>Older than<select name="days">@foreach([30,90,180,365] as $days)<option value="{{ $days }}">{{ $days }} days</option>@endforeach</select></label><button class="button button-outline">Inspect retention counts</button></form></section>
         <section class="panel form-stack mt-4"><h2>Media storage observations</h2><p class="field-note">Inspect bounded aggregate media counts, missing files and potential orphan candidates. The report does not reveal file paths or change stored data.</p><a class="button button-outline" href="/admin/media-inventory">Inspect media storage</a></section>
     @endcan
-    <section class="panel form-stack mt-4"><h2>Separate acceptance required</h2><ul class="help-guidelines"><li>Real-device authentication and Android standalone installation.</li><li>Verified outgoing mail and monitored support mailbox.</li><li>Broader content reporting and account lifecycle controls.</li><li>Privacy policy, terms, retention and moderation procedures.</li><li>Current backup and restore evidence, scheduler health and external access checks.</li><li>Explicit approval before public registration and removal of prelaunch access controls.</li></ul><p class="field-note">None of these items is marked complete automatically.</p></section>
+    <section class="panel form-stack mt-4"><h2>Separate acceptance required</h2><ul class="help-guidelines"><li>Real-device authentication and Android standalone installation.</li><li>Verified outgoing mail and monitored support mailbox.</li><li>Existing reporting and privacy intake: real acceptance, retention and fulfillment policy. Professional-profile and property-report schemas remain separate review proposals.</li><li>Privacy policy, terms, retention and moderation procedures.</li><li>Current backup and restore evidence, scheduler health and external access checks.</li><li>Explicit approval before public registration and removal of prelaunch access controls.</li></ul><p class="field-note">None of these items is marked complete automatically.</p></section>
 </x-layouts.admin>

@@ -1,5 +1,8 @@
 # Known issues and remaining acceptance
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 **Verified restricted production source at the start of this batch:** `7dc3a2d0bf6e3159e0aaae9845c78408084a75b7`. [Backend CI](https://github.com/pixel375/canadamb/actions/runs/45765885145), [browser QA](https://github.com/pixel375/canadamb/actions/runs/45765885110), and [deployment with independent audits and two-release retention](https://github.com/pixel375/canadamb/actions/runs/45766240461) passed. This is not a public-launch approval.
 
 ## Outstanding launch blockers and acceptance
@@ -26,3 +29,8 @@ Category-first Marketplace discovery, original-size galleries, same-domain brows
 ## Local context and moderation configuration
 
 WeatherAPI.com integration is optional and defaults off. Provider account/key, production outbound HTTPS and commercial terms acceptance are still required. Only community coordinates are queried, with bounded 45-minute caching, daily request ceiling, and failure fallback. No real provider key is included in source. Credential rotation requires revoking old keys at the provider, because old configuration revisions may retain encrypted values. The default manual publication policy remains unchanged; optional new-content auto approval requires super-admin draft/publish and does not replace abuse moderation. Stricter location-specific manual review can be configured independently of the requesting portal; it cannot relax the network policy. Further admin UX work and real-device acceptance remain open.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.

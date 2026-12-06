@@ -1,5 +1,8 @@
 # Professional-profile schema activation — review proposal only
 
+> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+
+
 Status: not authorized, not executable. Keep CanadaMB.ca and BrandonMB.ca password protected; registration, indexing, new professional flags and public property publication remain unchanged. This document is not a migration manifest or a workflow dispatch request.
 
 ## Exact review scope
@@ -65,3 +68,8 @@ Exact v0.9.102 f77cd629 backend 47692710425, desktop 47692710442, integrated 476
 | Public launch | Support mailbox/SMTP, push credentials and actual devices, content and operational acceptance, public registration/indexing and removal of gates expressly approved | Owner |
 
 Native fixture recovery is not a production backup certification. Test snapshots compare selected database records and ledger, not every media file or production recovery time. A corrupted artifact is rejected before use; a simulated incomplete restored target must be discarded or rebuilt and reconciled before acceptance. No production command, activation receipt, provider setting or gate has been introduced.
+
+
+## Consolidated readiness pass 9a — v0.9.104
+
+See [current reconciliation](CURRENT_READINESS_RECONCILIATION.md). Latest verified candidate at preparation: v0.9.103 773d4b52; CI 47695857483 (416 tests / 13,056 assertions on each DB; native recovery 2 / 141 on each), desktop 47695857544, integrated 47695857552, private deployment 47696702057, independent audit 146231571617, PWA 146231571567, retention 146231661477. Older staged/activation statements are historical; approved existing 31 plus Other/Custom are recorded, eight professional proposals remain unapplied, all seven related switches off; no new authorization. Weather is selected and enabled, provider acceptance separate. Do not count deferred work or repeat prior activation to close historical checkboxes. Next independent pass: read-only privacy disposition and historical reference reconciliation for the combined schema, including unknown/indirect references and evidence holds; no erasure execution. v0.9.104 verification pending.
