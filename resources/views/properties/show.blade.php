@@ -14,7 +14,7 @@
             <p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span></p>
             <div class="property-private-notice">
                 <strong>Authority and review status — private</strong>
-                <p>Submitted property information requires an owner or authorized-representative declaration and independent reviewer checks. This information does not appear in public listings.</p>
+                <p>Private address, legal description and authority records are not included in public listings. Published advertisements use a separate approved snapshot.</p>
             </div>
             @if($item->review_note)<p class="notice">{{ $item->review_note }}</p>@endif
             <p class="prose-text">{{ $item->description }}</p>
@@ -28,6 +28,24 @@
                 @if($item->pets_allowed !== null)<div><dt>Pets</dt><dd>{{ $item->pets_allowed ? 'Allowed' : 'Restricted' }}</dd></div>@endif
             </dl>
         </article>
+        @if($review && in_array($item->status, ['published', 'sold'], true))
+            <form method="post" action="{{ $path }}/withdraw-publication" class="panel form-stack">@csrf
+                <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Remove this advertisement and any public sold history</label>
+                <button class="button button-outline">Revoke publication</button>
+            </form>
+        @endif
+        @if($review && ($publicationRequest ?? null))
+            <form method="post" action="{{ $path }}/publish" class="panel form-stack">@csrf
+                <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                <h2>Approve advertisement for publication</h2>
+                <p>The member has requested public advertising. Review the exact title, description, details and all selected photos above.</p>
+                @foreach(['owner_authority_checked' => 'Independently verified owner authority and advertiser eligibility', 'seller_role_checked' => 'Verified seller role and applicable registration', 'property_details_checked' => 'Checked public copy, factual claims and fair-housing compliance', 'media_checked' => 'Checked image rights, privacy and suitability'] as $key => $label)
+                    <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
+                @endforeach
+                <button class="button button-primary">Approve and publish</button>
+            </form>
+        @endif
         @if($review && in_array($item->status, ['submitted', 'reviewed'], true))
             <form method="post" action="{{ $path }}" class="panel form-stack">
                 @csrf
@@ -62,6 +80,18 @@
                 <a class="button button-outline" href="{{ $path }}/duplicate{{ $returnQuery }}">Create similar draft</a>
                 @if(in_array($item->status, ['draft', 'changes_requested'], true))
                     <a class="button button-outline" href="{{ $path }}/edit{{ $returnQuery }}">Edit draft</a>
+                    @if(\App\Support\PropertyPublishing::enabled(request()->attributes->get('site')))
+                        <form method="post" action="{{ $path }}/publish" class="form-stack property-attestation">@csrf
+                            <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                            <h2>Request publication</h2>
+                            <p>Review the title, description, property details and photos above. These fields may be displayed publicly. Exact private address and legal description fields remain private.</p>
+                            <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner">I own this property</option><option value="authorized-agent">I have the owner's authorization</option></select></label>
+                            @foreach(['advertising_consent' => 'I have current authority to advertise this property and consent to publication.', 'public_copy_confirmed' => 'I confirm that the public description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I am eligible to advertise in this capacity and the advertisement is accurate and lawful.'] as $key => $label)
+                                <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
+                            @endforeach
+                            <button class="button button-primary">Submit advertisement</button>
+                        </form>
+                    @else
                     <form method="post" action="{{ $path }}/submit" class="form-stack property-attestation">
                         @csrf
                         @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
@@ -78,6 +108,7 @@
                         <label class="property-consent-check"><input type="checkbox" name="advertising_consent" value="1" required> I confirm I have the owner's authority to submit this information for private review, and understand that public advertising requires separate consent verification and approval.</label>
                         <button class="button button-primary" type="submit">Submit for private review</button>
                     </form>
+                    @endif
                 @endif
                 @if(in_array($item->status, ['submitted', 'reviewed'], true))
                     <details class="seller-remove-listing"><summary>Return to draft for editing</summary>
@@ -89,9 +120,18 @@
                         </form>
                     </details>
                 @endif
+                @if(in_array($item->status, ['published', 'sold'], true))
+                    <form method="post" action="{{ $path }}/withdraw-publication" class="form-stack">@csrf
+                        <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                        <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Remove this advertisement from public view</label>
+                        <button class="button button-outline">Withdraw advertisement</button>
+                    </form>
+                @endif
+                @if(in_array($item->status, ['draft', 'changes_requested', 'submitted', 'reviewed'], true))
                 <details class="seller-remove-listing"><summary>Archive / withdraw draft</summary><p class="field-note">This removes the draft from your workspace and deletes its stored photos. It cannot be restored here.</p>
                     <form method="post" action="{{ $path }}">@csrf @method('DELETE')@foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
                 </details>
+                @endif
             </div>
         @endif
     </div>

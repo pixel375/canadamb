@@ -10,6 +10,7 @@ use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
+use App\Support\PropertyPublishing;
 use App\Support\PropertySubmission;
 use App\Support\PublicationCommunity;
 use App\Support\PublicProperties;
@@ -28,7 +29,7 @@ class PropertyDraftController extends Controller
         $this->owned($request);
         BoundedPages::validate($request);
         $filters = $request->validate($this->ownerFilterRules($request));
-        $statuses = ['draft', 'submitted', 'changes_requested', 'reviewed'];
+        $statuses = $this->workspaceStatuses();
         $owned = $this->owned($request);
         $places = Location::whereIn('id', (clone $owned)->select('location_id'))->orderBy('name')->get(['id', 'name']);
         $matching = $owned->whereIn('status', $statuses)
@@ -367,12 +368,19 @@ class PropertyDraftController extends Controller
         return $disk->response($path, 'property-photo.webp', $headers);
     }
 
+    private function workspaceStatuses(): array
+    {
+        $statuses = ['draft', 'submitted', 'changes_requested', 'reviewed'];
+
+        return PropertyPublishing::hasSnapshots() ? [...$statuses, 'published', 'withdrawn', 'sold'] : $statuses;
+    }
+
     private function ownerFilterRules(Request $request, string $prefix = ''): array
     {
         $rules = [
             'transaction' => 'nullable|in:sale,rent', 'property_type' => ['nullable', Rule::in(array_keys(PropertyListing::TYPES))],
             'q' => 'nullable|string|max:100',
-            'status' => 'nullable|in:draft,submitted,changes_requested,reviewed',
+            'status' => ['nullable', Rule::in($this->workspaceStatuses())],
             'sort' => 'nullable|in:recent,price-low,price-high',
             'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
             'max_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000000', Rule::when($request->filled($prefix.'min_price'), 'gte:'.$prefix.'min_price')],
@@ -415,7 +423,7 @@ class PropertyDraftController extends Controller
         abort_unless(config('network.property_drafts'), 404);
         $site = $request->attributes->get('site');
 
-        return PropertyListing::with('location')->where('owner_id', $request->user()->id)->whereIn('status', ['draft', 'submitted', 'changes_requested', 'reviewed'])
+        return PropertyListing::with('location')->where('owner_id', $request->user()->id)->whereIn('status', $this->workspaceStatuses())
             ->when($site->location_id, fn (Builder $query, int $location) => $query->where('location_id', $location));
     }
 

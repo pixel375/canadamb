@@ -50,6 +50,7 @@ use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\MoveToManitobaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\PropertyDraftController;
+use App\Http\Controllers\PropertyPublicationController;
 use App\Http\Controllers\PropertySavedController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PushDeviceController;
@@ -164,6 +165,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/account/properties/{property}', [PropertyDraftController::class, 'archive'])->whereNumber('property');
     Route::post('/account/properties/{property}/withdraw-review', [PropertyDraftController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-review');
     Route::post('/account/properties/{property}/submit', [PropertyDraftController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1');
+    Route::post('/account/properties/{property}/publish', [PropertyPublicationController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1,property-publish');
+    Route::post('/account/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-publication');
     Route::post('/account/properties/{property}/sold', [RealEstateController::class, 'markSold'])->whereNumber('property')->middleware('throttle:6,1,property-sold');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
@@ -327,6 +330,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/properties', [PropertyReviewController::class, 'index']);
     Route::get('/properties/{property}', [PropertyReviewController::class, 'show'])->whereNumber('property');
     Route::post('/properties/{property}', [PropertyReviewController::class, 'update'])->whereNumber('property');
+    Route::post('/properties/{property}/publish', [PropertyPublicationController::class, 'approve'])->whereNumber('property')->middleware('throttle:12,1,property-approve-publication');
+    Route::post('/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'revoke'])->whereNumber('property')->middleware('throttle:12,1,property-revoke-publication');
     Route::get('/properties/{property}/media/{photo}', [PropertyReviewController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/jobs', [JobReviewController::class, 'index']);
     Route::post('/jobs/selected', [JobReviewController::class, 'updateSelected'])->middleware('throttle:8,1,job-batch-moderation');

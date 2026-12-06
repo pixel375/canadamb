@@ -32,6 +32,73 @@ class PropertyPublicationProvenanceTest extends TestCase
         });
     }
 
+    public function test_owner_submission_creates_real_automatic_snapshot_and_can_withdraw(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $member = User::factory()->create();
+        $item = $this->draft($member);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $public = 'https://brandonmb.ca/real-estate/'.$item->id;
+        $this->actingAs($member)->get($path)->assertOk()->assertSee('Request publication');
+        $data = $this->submission($item);
+        $this->post($path.'/publish', $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('published', $item->fresh()->status);
+        $this->assertDatabaseHas('property_publications', ['property_listing_id' => $item->id, 'reviewer_id' => null]);
+        $this->assertDatabaseHas('property_automatic_publications', ['property_listing_id' => $item->id, 'owner_id' => $member->id]);
+        $this->get($public)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road');
+        $this->get('https://canadamb.ca/real-estate/'.$item->id)->assertOk();
+        $this->postJson($path.'/publish', $data)->assertStatus(409);
+        $this->actingAs(User::factory()->create())->postJson($path.'/withdraw-publication', [
+            'version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1,
+        ])->assertNotFound();
+        $this->actingAs($member)->post($path.'/withdraw-publication', [
+            'version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertNotFound();
+        $this->assertSame('withdrawn', $item->fresh()->status);
+    }
+
+    public function test_manual_policy_requires_independent_review_of_current_consent(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $settings = app(NetworkSettings::class);
+        $settings->saveDraft($admin->id, function (array $current) {
+            $current['publication_policy']['properties'] = 'manual';
+
+            return $current;
+        });
+        $settings->publish($admin->id);
+        $item = $this->draft($member);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $this->actingAs($member)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('submitted', $item->fresh()->status);
+        $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertNotFound();
+        $review = 'https://canadamb.ca/admin/properties/'.$item->id;
+        $this->actingAs($admin)->get($review)->assertOk()->assertSee('Approve advertisement for publication');
+        $version = $item->fresh()->contentVersion();
+        $this->postJson($review.'/publish', ['version' => $version])->assertUnprocessable();
+        $this->post($review.'/publish', ['version' => $version, 'owner_authority_checked' => 1,
+            'seller_role_checked' => 1, 'property_details_checked' => 1, 'media_checked' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('property_publications', ['property_listing_id' => $item->id, 'reviewer_id' => $admin->id]);
+        $this->assertDatabaseMissing('property_automatic_publications', ['property_listing_id' => $item->id]);
+        $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertOk();
+    }
+
+    private function draft(User $member): PropertyListing
+    {
+        return PropertyListing::create(['owner_id' => $member->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Publication writer fixture', 'description' => 'A house with a large garden and garage.', 'transaction' => 'sale',
+            'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000, 'private_address' => 'Private fixture road']);
+    }
+
+    private function submission(PropertyListing $item): array
+    {
+        return ['version' => $item->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => 1,
+            'public_copy_confirmed' => 1, 'advertiser_eligibility' => 1];
+    }
+
     public function test_automatic_read_gate_requires_distinct_current_provenance_and_no_fake_reviewer(): void
     {
         $member = User::factory()->create();
@@ -39,7 +106,7 @@ class PropertyPublicationProvenanceTest extends TestCase
             'title' => 'Automatic provenance fixture', 'description' => 'Synthetic test only.', 'transaction' => 'sale',
             'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000, 'private_address' => 'Private fixture road']);
         $item->forceFill(['status' => 'published'])->save();
-        Audit::record('property-publication.authority-confirmed', $member->id, context: ['property' => $item->id]);
+        Audit::record('property-publication.authority-confirmed', $member->id, context: ['property' => $item->id, 'reference' => 'fixture-reference']);
         $audit = DB::table('audit_logs')->where('action', 'property-publication.authority-confirmed')->sole();
         $at = now()->toDateTimeString();
         DB::table('property_publications')->insert($item->only(['location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents']) + [

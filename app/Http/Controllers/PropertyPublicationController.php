@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\PropertyPublishing;
+use Illuminate\Http\Request;
+
+final class PropertyPublicationController extends Controller
+{
+    public function submit(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64',
+            'authorization_capacity' => 'required|in:owner,authorized-agent',
+            'advertising_consent' => 'accepted', 'public_copy_confirmed' => 'accepted', 'advertiser_eligibility' => 'accepted']);
+        $published = PropertyPublishing::submit($request->attributes->get('site'), $request->user(), $property, $data);
+
+        return redirect('/account/properties/'.$property)->with('status', $published ? 'Advertisement published.' : 'Advertisement submitted for manual approval.');
+    }
+
+    public function approve(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'owner_authority_checked' => 'accepted',
+            'seller_role_checked' => 'accepted', 'property_details_checked' => 'accepted', 'media_checked' => 'accepted']);
+        PropertyPublishing::approve($request->attributes->get('site'), $request->user(), $property, $data['version']);
+
+        return redirect('/admin/properties')->with('status', 'Advertisement approved and published.');
+    }
+
+    public function withdraw(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'confirm_withdraw' => 'accepted']);
+        PropertyPublishing::withdraw($request->attributes->get('site'), $request->user(), $property, $data['version'], false);
+
+        return redirect('/account/properties/'.$property)->with('status', 'Advertisement withdrawn.');
+    }
+
+    public function revoke(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'confirm_withdraw' => 'accepted']);
+        PropertyPublishing::withdraw($request->attributes->get('site'), $request->user(), $property, $data['version'], true);
+
+        return redirect('/admin/properties')->with('status', 'Advertisement withdrawn by administrator.');
+    }
+}

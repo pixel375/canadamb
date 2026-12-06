@@ -12,6 +12,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
+use App\Support\PropertyPublishing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,8 +43,9 @@ class PropertyReviewController extends Controller
         $item = $this->reviewable($request)->with('photos')->findOrFail($property);
 
         $authority = $item->status === 'submitted' ? $this->declaration($item) : null;
+        $publicationRequest = PropertyPublishing::enabled($request->attributes->get('site')) ? PropertyPublishing::consent($item) : null;
 
-        return response()->view('properties.show', ['item' => $item, 'review' => true, 'authority' => $authority, 'reviewReturnFilters' => $this->returnFilters($request)])
+        return response()->view('properties.show', ['item' => $item, 'review' => true, 'authority' => $authority, 'publicationRequest' => $publicationRequest, 'reviewReturnFilters' => $this->returnFilters($request)])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -59,6 +61,7 @@ class PropertyReviewController extends Controller
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($reviewer->hasVerifiedEmail() && $reviewer->can('manage-network') && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
             $item = $this->reviewable($request)->lockForUpdate()->findOrFail($property);
+            abort_unless(in_array($item->status, ['submitted', 'reviewed'], true), 409);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->contentVersion(), $version), 409, 'Draft changed. Reload before reviewing.');
             $data = $request->validate(['action' => 'required|in:review,request-changes', 'note' => 'required|string|min:10|max:1200']);
@@ -110,7 +113,7 @@ class PropertyReviewController extends Controller
 
     private function filterRules(string $prefix = ''): array
     {
-        return [$prefix.'status' => 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+        return [$prefix.'status' => PropertyPublishing::hasSnapshots() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
     }
 
     private function returnFilters(Request $request): array
@@ -125,7 +128,7 @@ class PropertyReviewController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
 
-        return PropertyListing::with('location')->whereIn('status', ['submitted', 'reviewed'])
+        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasSnapshots() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'])
             ->where('owner_id', '!=', $request->user()->id);
     }
 }

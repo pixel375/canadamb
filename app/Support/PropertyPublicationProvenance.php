@@ -42,6 +42,8 @@ final class PropertyPublicationProvenance
             ->whereColumn('provenance.authority_reference', 'publication.authority_reference')
             ->whereColumn('authority.actor_id', 'provenance.owner_id')
             ->where('authority.action', 'property-publication.authority-confirmed')
+            ->whereColumn('authority.context->property', 'publication.property_listing_id')
+            ->whereColumn('authority.context->reference', 'publication.authority_reference')
             ->whereColumn('authority.created_at', '<=', 'publication.approved_at')
             ->whereNotNull('advertiser.email_verified_at');
         if (Schema::hasTable('account_restrictions')) {
