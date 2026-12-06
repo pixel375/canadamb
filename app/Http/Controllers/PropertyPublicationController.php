@@ -55,8 +55,7 @@ final class PropertyPublicationController extends Controller
 
     public function soldVisibility(Request $request, int $property)
     {
-        $data = $request->validate(['version' => 'required|string|size:64', 'show_sold' => 'required|boolean',
-            ]);
+        $data = $request->validate(['version' => 'required|string|size:64', 'show_sold' => 'required|boolean']);
         if ((bool) $data['show_sold']) {
             $request->validate(['authority_confirmed' => 'required|accepted']);
         }
