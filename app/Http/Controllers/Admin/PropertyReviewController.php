@@ -34,7 +34,9 @@ class PropertyReviewController extends Controller
 
         $places = Location::selectable()->orderBy('name')->get(['id', 'name']);
 
-        return response()->view('admin.properties', compact('items', 'filters', 'counts', 'places'))
+        $statuses = PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'];
+
+        return response()->view('admin.properties', compact('items', 'filters', 'counts', 'places', 'statuses'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -113,7 +115,7 @@ class PropertyReviewController extends Controller
 
     private function filterRules(string $prefix = ''): array
     {
-        return [$prefix.'status' => PropertyPublishing::hasSnapshots() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+        return [$prefix.'status' => PropertyPublishing::hasWorkspacePublications() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
     }
 
     private function returnFilters(Request $request): array
@@ -128,7 +130,7 @@ class PropertyReviewController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
 
-        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasSnapshots() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'])
+        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'])
             ->where('owner_id', '!=', $request->user()->id);
     }
 }

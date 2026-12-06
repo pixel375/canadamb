@@ -372,7 +372,7 @@ class PropertyDraftController extends Controller
     {
         $statuses = ['draft', 'submitted', 'changes_requested', 'reviewed'];
 
-        return PropertyPublishing::hasSnapshots() ? [...$statuses, 'published', 'withdrawn', 'sold'] : $statuses;
+        return PropertyPublishing::hasWorkspacePublications() ? [...$statuses, 'published', 'withdrawn', 'sold'] : $statuses;
     }
 
     private function ownerFilterRules(Request $request, string $prefix = ''): array

@@ -19,6 +19,14 @@ final class PropertyPublishing
         return Schema::hasTable('property_publications');
     }
 
+    // Merely staging the snapshot table must not alter the private workspace.
+    // Existing advertisements must remain manageable after a feature shutdown.
+    public static function hasWorkspacePublications(): bool
+    {
+        return self::hasSnapshots() && ((config('network.real_estate_public_listings') && PropertyPublicationProvenance::enabled())
+            || DB::table('property_publications')->exists());
+    }
+
     public static function enabled(Site $site): bool
     {
         return (bool) config('network.property_drafts') && PublicProperties::enabled($site)
@@ -32,8 +40,8 @@ final class PropertyPublishing
         return DB::transaction(function () use ($site, $member, $property, $data) {
             abort_unless(BusinessActors::eligible($member->id), 403);
             $item = self::item($site, $property, $member->id);
-            abort_unless(in_array($item->status, ['draft', 'changes_requested'], true)
-                && hash_equals($item->contentVersion(), $data['version']), 409);
+            abort_unless(in_array($item->status, ['draft', 'changes_requested'], true), 409, 'This property is not an editable draft.');
+            abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before requesting publication.');
             abort_if(DB::table('property_publications')->where('property_listing_id', $item->id)->exists(), 409);
             $policy = self::policy($item);
             $agent = self::advertiser($item, $data['authorization_capacity']);

@@ -32,6 +32,17 @@ class PropertyPublicationProvenanceTest extends TestCase
         });
     }
 
+    public function test_staged_schema_alone_does_not_change_private_workspace_statuses(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => false, 'network.property_publication_lifecycle' => false]);
+        $member = User::factory()->create();
+        $this->draft($member);
+        $this->actingAs($member)->get('https://brandonmb.ca/account/properties')->assertOk()
+            ->assertDontSee('status=published')->assertDontSee('status=withdrawn')->assertDontSee('status=sold');
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/properties')->assertOk()
+            ->assertDontSee('value="published"', false);
+    }
+
     public function test_owner_submission_creates_real_automatic_snapshot_and_can_withdraw(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
@@ -39,7 +50,8 @@ class PropertyPublicationProvenanceTest extends TestCase
         $item = $this->draft($member);
         $path = 'https://brandonmb.ca/account/properties/'.$item->id;
         $public = 'https://brandonmb.ca/real-estate/'.$item->id;
-        $this->actingAs($member)->get($path)->assertOk()->assertSee('Request publication');
+        $this->actingAs($member)->get($path)->assertOk()->assertSee('Request publication')
+            ->assertSee('value="'.$item->fresh()->contentVersion().'"', false);
         $data = $this->submission($item);
         $this->post($path.'/publish', $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('published', $item->fresh()->status);
@@ -56,6 +68,9 @@ class PropertyPublicationProvenanceTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($public)->assertNotFound();
         $this->assertSame('withdrawn', $item->fresh()->status);
+        config(['network.property_publication_lifecycle' => false, 'network.real_estate_public_listings' => false]);
+        $this->get($path)->assertOk()->assertSee('Withdrawn');
+        $this->get('https://brandonmb.ca/account/properties?status=withdrawn')->assertOk()->assertSee($item->title);
     }
 
     public function test_manual_policy_requires_independent_review_of_current_consent(): void
@@ -95,7 +110,7 @@ class PropertyPublicationProvenanceTest extends TestCase
 
     private function submission(PropertyListing $item): array
     {
-        return ['version' => $item->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => 1,
+        return ['version' => $item->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => 1,
             'public_copy_confirmed' => 1, 'advertiser_eligibility' => 1];
     }
 
