@@ -29,6 +29,19 @@ const fs = require('node:fs');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow at ' + host + ' ' + width);
                 };
                 await go(ids.single);
+                const gallery = page.locator('[data-listing-gallery]');
+                const photos = gallery.locator('[data-gallery-item]');
+                check(await photos.count() === 2, 'Expected two real gallery images');
+                const cover = photos.first().locator('img');
+                const thumbnail = photos.nth(1).locator('img');
+                check(await cover.getAttribute('loading') !== 'lazy'
+                    && await cover.getAttribute('src') === await photos.first().getAttribute('href'),
+                    'Cover must keep its normal full-resolution eager request');
+                check(await thumbnail.getAttribute('loading') === 'lazy'
+                    && await thumbnail.getAttribute('decoding') === 'async'
+                    && (await thumbnail.getAttribute('src')).includes('/thumbnail/')
+                    && (await photos.nth(1).getAttribute('href')).includes('/photo/'),
+                    'Secondary photo must use a lazy asynchronously decoded thumbnail with original link');
                 const sparse = section('Similar listings');
                 check(await sparse.locator('.listing-card').count() === 1, 'Expected a real single similar listing');
                 check(await sparse.locator('.listing-image img').count() === 0, 'Expected no-photo placeholder');

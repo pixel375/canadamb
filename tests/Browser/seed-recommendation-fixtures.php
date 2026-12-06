@@ -36,6 +36,7 @@ $make = function (string $title, string $category, bool $photo = false) use ($ow
     if ($photo) {
         $item->media()->createMany(app(ListingPhotos::class)->store([
             UploadedFile::fake()->image('recommendation.jpg', 320, 200),
+            UploadedFile::fake()->image('recommendation-second.jpg', 200, 320),
         ]));
     }
     app(Marketplace::class)->changeStatus($item, 'active', null);

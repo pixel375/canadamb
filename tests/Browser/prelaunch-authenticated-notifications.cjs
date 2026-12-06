@@ -486,6 +486,10 @@ const fs = require('node:fs');
             const firstPhoto = gallery.locator('[data-gallery-item]').first();
             const secondPhoto = gallery.locator('[data-gallery-item]').nth(1);
             check(await gallery.locator('[data-gallery-item]').count() === 2, 'Private property gallery is incomplete');
+            check(await firstPhoto.locator('img').getAttribute('loading') !== 'lazy', 'Property cover must not be lazy loaded');
+            check(await secondPhoto.locator('img').getAttribute('loading') === 'lazy'
+                && await secondPhoto.locator('img').getAttribute('decoding') === 'async',
+                'Secondary property thumbnail must be lazy and asynchronously decoded');
             const dialog = gallery.locator('[data-gallery-dialog]');
             const counter = dialog.locator('[data-gallery-counter]');
             const preview = dialog.locator('[data-gallery-preview]');

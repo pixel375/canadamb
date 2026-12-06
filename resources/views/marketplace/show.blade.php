@@ -20,7 +20,7 @@
                                 aria-label="View photo {{ $loop->iteration }} of {{ $item->media->count() }} larger">
                                 <img src="/marketplace/{{ $item->id }}/{{ $loop->first ? 'photo' : 'thumbnail' }}/{{ $photo->id }}"
                                     alt="{{ $item->title }} — photo {{ $loop->iteration }}"
-                                    @if(!$loop->first) loading="lazy" @endif>
+                                    @if(!$loop->first) loading="lazy" decoding="async" @endif>
                             </a>
                         @endforeach
                         <dialog class="listing-lightbox" data-gallery-dialog aria-label="Listing photo viewer">

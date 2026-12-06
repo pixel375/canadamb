@@ -2,7 +2,7 @@
 <article class="property-result-card">
     <a href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}" aria-label="View {{ $item->title }}" class="property-result-image">
         @if($item->photos->isNotEmpty())
-            <img src="/real-estate/{{ $item->id }}/photo/{{ $item->photos->first()->id }}" alt="" loading="lazy">
+            <img src="/real-estate/{{ $item->id }}/photo/{{ $item->photos->first()->id }}" alt="" loading="lazy" decoding="async">
         @else
             <x-icon name="house" size="43"/>
         @endif

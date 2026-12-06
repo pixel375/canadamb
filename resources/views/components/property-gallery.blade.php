@@ -3,7 +3,7 @@
     <div class="listing-gallery" data-listing-gallery aria-label="Photos of {{ $title }}">
         @foreach($photos as $photo)
             <a class="listing-gallery-link" data-gallery-item href="{{ $base }}/{{ $photo->id }}?size=full" aria-label="View photo {{ $loop->iteration }} of {{ $photos->count() }} larger">
-                <img src="{{ $base }}/{{ $photo->id }}{{ $loop->first ? '?size=full' : '' }}" alt="{{ $title }} — photo {{ $loop->iteration }}" @unless($loop->first) loading="lazy" @endunless>
+                <img src="{{ $base }}/{{ $photo->id }}{{ $loop->first ? '?size=full' : '' }}" alt="{{ $title }} — photo {{ $loop->iteration }}" @unless($loop->first) loading="lazy" decoding="async" @endunless>
             </a>
         @endforeach
         <dialog class="listing-lightbox" data-gallery-dialog aria-label="Property photo viewer">
