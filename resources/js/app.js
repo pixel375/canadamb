@@ -1695,3 +1695,14 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
     input.addEventListener('blur', resolveKnown);
     update();
 }
+
+// Agent application is a separate tab so an unfinished property form stays intact.
+for (const section of document.querySelectorAll('[data-sale-agent-profile]')) {
+    const form = section.closest('form');
+    const transaction = form?.querySelector('select[name="transaction"]');
+    if (!transaction) continue;
+    const update = () => { section.hidden = transaction.value !== 'sale'; };
+    transaction.addEventListener('change', update);
+    syncRestoredForm(form, update);
+    update();
+}

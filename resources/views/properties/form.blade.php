@@ -21,6 +21,13 @@
                 <label>Property type<select name="property_type" required><option value="">Choose a property type</option>@foreach(\App\Models\PropertyListing::TYPES as $id => $label)<option value="{{ $id }}" @selected(old('property_type', $item->property_type ?? $suggestedType) === $id)>{{ $label }}</option>@endforeach</select></label>
                 <label>Seller role<select name="seller_type" required><option value="">Choose a role</option>@foreach(\App\Models\PropertyListing::SELLERS as $id => $label)<option value="{{ $id }}" @selected(old('seller_type', $item->seller_type) === $id)>{{ $label }}</option>@endforeach</select></label>
             </div>
+            @if(\App\Support\AgentProfiles::enabled())
+                @php($agentCard = \App\Support\AgentProfiles::approvedCard(auth()->id()))
+                <div data-sale-agent-profile @if(old('transaction', $item->transaction ?? $suggestedTransaction) !== 'sale') hidden @endif>
+                    @if($agentCard)<p>{{ $agentCard['name'] }} · {{ $agentCard['brokerage'] }}</p><a class="text-link" href="/account/agent-profile" target="_blank" rel="noopener">Manage agent profile</a>
+                    @else<a class="text-link" href="/account/agent-profile" target="_blank" rel="noopener">I'm a real estate agent — apply or check status</a>@endif
+                </div>
+            @endif
             @if(request()->attributes->get('site')->isNetwork())
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else <p>Location · {{ request()->attributes->get('site')->location->name }}</p> @endif

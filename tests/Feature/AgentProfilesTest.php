@@ -67,6 +67,36 @@ class AgentProfilesTest extends TestCase
         AgentProfiles::submit($member, $this->application());
     }
 
+    public function test_application_and_review_routes_require_eligible_members_and_confirmations(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $url = 'https://canadamb.ca/account/agent-profile';
+        $review = 'https://canadamb.ca/admin/agent-profiles';
+        $this->actingAs($member)->get($url)->assertNotFound();
+        config(['network.agent_profiles' => true, 'network.property_drafts' => true]);
+        $this->get($url)->assertOk()->assertSee('Business email');
+        $this->get('https://canadamb.ca/account/properties/new?transaction=sale')->assertOk()->assertSee('data-sale-agent-profile', false);
+        $this->post($url, $this->application())->assertRedirect('/account/agent-profile')->assertSessionHasNoErrors();
+        $this->get($url)->assertOk()->assertSee('pending approval')->assertSee('support@canadamb.ca');
+        $profile = AgentProfiles::record($member->id);
+        $version = AgentProfiles::version($profile);
+        $this->actingAs($other)->get($url)->assertOk()->assertDontSee('agent@example.test');
+        $this->get($review)->assertForbidden();
+        $this->actingAs($admin)->get($review)->assertOk()->assertSee('agent@example.test');
+        $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'approve'])->assertUnprocessable();
+        $this->post($review.'/'.$member->id, ['version' => $version, 'action' => 'approve',
+            'registry_confirmed' => 1, 'email_confirmed' => 1])->assertRedirect('/admin/agent-profiles');
+        $this->assertNotNull(AgentProfiles::approvedCard($member->id));
+        $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke'])->assertStatus(409);
+        $version = AgentProfiles::version(AgentProfiles::record($member->id));
+        $this->post($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke'])->assertRedirect();
+        $this->assertNull(AgentProfiles::approvedCard($member->id));
+        $this->actingAs($member)->postJson($url, $this->application() + ['version' => AgentProfiles::version(AgentProfiles::record($member->id))])->assertStatus(409);
+        $this->assertSame($member->email, $member->fresh()->email);
+    }
+
     private function application(): array
     {
         return [

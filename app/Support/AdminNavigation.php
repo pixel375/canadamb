@@ -25,6 +25,7 @@ final class AdminNavigation
                 ['/admin/community', 'Discussions & events', 'discussions'],
                 ['/admin/jobs', 'Job moderation', 'briefcase'],
                 config('network.property_drafts') ? ['/admin/properties', 'Private property review', 'house'] : null,
+                AgentProfiles::enabled() ? ['/admin/agent-profiles', 'Real estate agents', 'person'] : null,
                 ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,
                 $settings ? ['/admin/publication-policy', 'Moderation policy', 'settings'] : null,
             ]));

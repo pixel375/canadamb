@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
@@ -23,7 +24,7 @@ final class AgentProfiles
         return (bool) config('network.agent_profiles') && Schema::hasTable('real_estate_agent_profiles');
     }
 
-    public static function submit(User $member, array $input): void
+    public static function submit(User $member, array $input, ?string $version = null): void
     {
         abort_unless(self::enabled(), 404);
         $data = Validator::make($input, [
@@ -43,14 +44,74 @@ final class AgentProfiles
         }
         $data['business_email'] = Str::lower($data['business_email']);
 
-        DB::transaction(function () use ($member, $data) {
+        DB::transaction(function () use ($member, $data, $version) {
             abort_unless(BusinessActors::eligible($member->id), 403);
-            abort_if(DB::table('real_estate_agent_profiles')->where('user_id', $member->id)->exists(), 409);
-            DB::table('real_estate_agent_profiles')->insert($data + [
-                'user_id' => $member->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $profile = self::record($member->id, true);
+            if ($profile) {
+                abort_unless($version !== null && hash_equals(self::version($profile), $version), 409);
+                // Revoked profiles require an administrator to reopen them.
+                abort_unless(in_array($profile->status, ['pending', 'withdrawn', 'declined', 'approved'], true), 409);
+                DB::table('real_estate_agent_profiles')->where('user_id', $member->id)->update($data + [
+                    'status' => 'pending', 'reviewer_id' => null, 'registry_checked_at' => null,
+                    'business_email_confirmed_at' => null, 'recheck_at' => null,
+                    'revision' => $profile->revision + 1, 'updated_at' => now(),
+                ]);
+            } else {
+                abort_if($version !== null, 409);
+                DB::table('real_estate_agent_profiles')->insert($data + [
+                    'user_id' => $member->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
             Audit::record('agent-profile.submitted', $member->id);
         }, attempts: 3);
+    }
+
+    public static function record(int $memberId, bool $lock = false): ?object
+    {
+        abort_unless(self::enabled(), 404);
+        $query = DB::table('real_estate_agent_profiles')->where('user_id', $memberId);
+
+        return $lock ? $query->lockForUpdate()->first() : $query->first();
+    }
+
+    public static function withdraw(User $member, string $version): void
+    {
+        DB::transaction(function () use ($member, $version) {
+            abort_unless(BusinessActors::eligible($member->id), 403);
+            $profile = self::record($member->id, true);
+            abort_unless($profile && in_array($profile->status, ['pending', 'approved'], true)
+                && hash_equals(self::version($profile), $version), 409);
+            self::transition($profile, 'withdrawn');
+            Audit::record('agent-profile.withdrawn', $member->id);
+        }, attempts: 3);
+    }
+
+    public static function reviewStatus(User $reviewer, int $memberId, string $version, string $action): void
+    {
+        abort_if($reviewer->id === $memberId, 403);
+        DB::transaction(function () use ($reviewer, $memberId, $version, $action) {
+            BusinessActors::reviewer($reviewer->id);
+            $profile = self::record($memberId, true);
+            abort_unless($profile && hash_equals(self::version($profile), $version), 409);
+            $target = match (true) {
+                $action === 'decline' && $profile->status === 'pending' => 'declined',
+                $action === 'revoke' && in_array($profile->status, ['approved', 'pending'], true) => 'revoked',
+                $action === 'reopen' && $profile->status === 'revoked' => 'pending',
+                default => null,
+            };
+            abort_if($target === null, 409);
+            self::transition($profile, $target);
+            Audit::record('agent-profile.'.$action, $reviewer->id, context: ['member' => $memberId]);
+        }, attempts: 3);
+    }
+
+    private static function transition(object $profile, string $status): void
+    {
+        DB::table('real_estate_agent_profiles')->where('user_id', $profile->user_id)->update([
+            'status' => $status, 'reviewer_id' => null, 'registry_checked_at' => null,
+            'business_email_confirmed_at' => null, 'recheck_at' => null,
+            'revision' => $profile->revision + 1, 'updated_at' => now(),
+        ]);
     }
 
     public static function version(object $profile): string
@@ -64,25 +125,29 @@ final class AgentProfiles
         abort_unless(self::enabled(), 404);
         abort_if($reviewer->id === $memberId, 403);
 
-        DB::transaction(function () use ($reviewer, $memberId, $version, $registryConfirmed, $businessEmailConfirmed) {
-            abort_unless(BusinessActors::eligible($memberId), 403);
-            BusinessActors::reviewer($reviewer->id);
-            $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->lockForUpdate()->firstOrFail();
-            abort_unless($profile->status === 'pending' && hash_equals(self::version($profile), $version), 409);
-            if (! $registryConfirmed || ! $businessEmailConfirmed || $profile->registration_expires_on < now()->toDateString()) {
-                throw ValidationException::withMessages(['verification' => 'Confirm current registration and independently verified business email before approval.']);
-            }
-            $key = hash('sha256', Str::lower(preg_replace('/\\s+/u', '', $profile->registration_reference)));
-            if (DB::table('real_estate_agent_profiles')->where('approved_registration_key', $key)->exists()) {
-                throw ValidationException::withMessages(['verification' => 'This registration is already associated with an approved profile.']);
-            }
-            DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->update([
-                'status' => 'approved', 'reviewer_id' => $reviewer->id, 'approved_registration_key' => $key,
-                'registry_checked_at' => now(), 'business_email_confirmed_at' => now(),
-                'recheck_at' => now()->addDays(30), 'updated_at' => now(),
-            ]);
-            Audit::record('agent-profile.approved', $reviewer->id, context: ['member' => $memberId]);
-        }, attempts: 3);
+        try {
+            DB::transaction(function () use ($reviewer, $memberId, $version, $registryConfirmed, $businessEmailConfirmed) {
+                abort_unless(BusinessActors::eligible($memberId), 403);
+                BusinessActors::reviewer($reviewer->id);
+                $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->lockForUpdate()->firstOrFail();
+                abort_unless(in_array($profile->status, ['pending', 'approved'], true) && hash_equals(self::version($profile), $version), 409);
+                if (! $registryConfirmed || ! $businessEmailConfirmed || $profile->registration_expires_on < now()->toDateString()) {
+                    throw ValidationException::withMessages(['verification' => 'Confirm current registration and independently verified business email before approval.']);
+                }
+                $key = hash('sha256', Str::lower(preg_replace('/\\s+/u', '', $profile->registration_reference)));
+                if (DB::table('real_estate_agent_profiles')->where('approved_registration_key', $key)->where('user_id', '!=', $memberId)->exists()) {
+                    throw ValidationException::withMessages(['verification' => 'This registration is already associated with an approved profile.']);
+                }
+                DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->update([
+                    'status' => 'approved', 'reviewer_id' => $reviewer->id, 'approved_registration_key' => $key,
+                    'registry_checked_at' => now(), 'business_email_confirmed_at' => now(),
+                    'recheck_at' => now()->addDays(30), 'revision' => $profile->revision + 1, 'updated_at' => now(),
+                ]);
+                Audit::record('agent-profile.approved', $reviewer->id, context: ['member' => $memberId]);
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['verification' => 'This registration is already associated with an approved profile.']);
+        }
     }
 
     public static function approvedCard(int $memberId): ?array

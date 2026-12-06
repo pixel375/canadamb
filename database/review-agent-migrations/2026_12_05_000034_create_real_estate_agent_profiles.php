@@ -25,6 +25,7 @@ return new class extends Migration
             $table->timestamp('registry_checked_at')->nullable();
             $table->timestamp('business_email_confirmed_at')->nullable();
             $table->timestamp('recheck_at')->nullable();
+            $table->unsignedInteger('revision')->default(1);
             $table->timestamps();
         });
     }
