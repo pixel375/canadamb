@@ -62,6 +62,7 @@ final class ProfessionalProfileReadiness
         $files = [];
         $blockers = [];
         $ready = [];
+        $reportTransition = ['state' => 'Baseline not installed', 'legacy_unique' => false, 'generation_unique' => false, 'generation_columns' => false, 'recorded' => false];
         foreach (self::PROPOSALS as $path => [$table, $flag, $columns, $unique, $foreign]) {
             $name = basename($path);
             $file = database_path($path.'.php');
@@ -73,6 +74,22 @@ final class ProfessionalProfileReadiness
             $hasUnique = fn (array $key) => collect($indexes)->contains(fn ($index) => ($index['unique'] || $index['primary']) && $index['columns'] === $key);
             $extension = $table === 'content_reports';
             $present = $extension ? array_intersect($columns, $available) !== [] || $hasUnique($unique[0]) : $available !== [];
+            if ($extension) {
+                $legacy = $hasUnique(['reporter_id', 'target_type', 'target_id']);
+                $generation = $hasUnique($unique[0]);
+                $bothColumns = array_diff($columns, $available) === [];
+                $state = match (true) {
+                    $available === [] && ! $recorded => 'Baseline not installed',
+                    $legacy && ! $present && ! $recorded => 'Legacy schema intact',
+                    $recorded && $bothColumns && $generation && ! $legacy => 'Generation schema recorded',
+                    default => 'Partial or unexpected transition — stop',
+                };
+                $reportTransition = ['state' => $state, 'legacy_unique' => $legacy, 'generation_unique' => $generation,
+                    'generation_columns' => $bothColumns, 'recorded' => $recorded];
+                if ($state === 'Partial or unexpected transition — stop') {
+                    $blockers[] = 'Content-report index transition incomplete; reconcile before any migration or rollback.';
+                }
+            }
             $problems = [];
             if (! $digest) {
                 $blockers[] = 'Missing or unreadable review proposal: '.$name;
@@ -151,6 +168,7 @@ final class ProfessionalProfileReadiness
             'manifest_sha256' => hash('sha256', json_encode($files, JSON_THROW_ON_ERROR)),
             'migrations' => $rows,
             'prerequisites' => $prerequisites,
+            'report_index_transition' => $reportTransition,
             'flags' => $flags,
             'schema_ready' => collect($rows)->every(fn ($row) => $row['schema_ready']),
             'blockers' => array_values(array_unique($blockers)),
