@@ -12,6 +12,8 @@ const publicProperty = id => '/real-estate/' + id;
 const business = '/account/businesses/' + ids.business + '/verification';
 const activeTitle = 'Professional Browser Active House';
 const soldTitle = 'Professional Browser Sold House';
+const manualTitle = 'Professional Browser Manual House';
+const revisedTitle = 'Professional Browser Revised House';
 const check = (condition, message) => assert.ok(condition, message);
 
 (async () => {
@@ -70,6 +72,32 @@ const check = (condition, message) => assert.ok(condition, message);
         }
         await submit(page, form, button, path);
     }
+    async function approveProperty(admin, id, title) {
+        const path = '/admin/properties/' + id;
+        await visit(admin, main, path);
+        await admin.getByRole('heading', { name: title, exact: true }).waitFor();
+        const form = admin.locator('form[action="' + path + '/publish"]');
+        for (const name of ['owner_authority_checked', 'seller_role_checked', 'property_details_checked', 'media_checked']) {
+            await form.locator('[name=' + name + ']').check();
+        }
+        await submit(admin, form, 'Approve and publish', path + '/publish');
+        await admin.waitForURL(url => url.origin === main && url.pathname === '/admin/properties');
+    }
+    async function status(page, host, id, expected) {
+        await visit(page, host, property(id));
+        await page.locator('[data-status=' + expected + ']').waitFor();
+    }
+    async function hiddenOnBoth(page, id) {
+        for (const host of [main, city]) await deny(page, host, publicProperty(id));
+    }
+    async function withdraw(page, host, id) {
+        await status(page, host, id, 'published');
+        const path = property(id) + '/withdraw-publication';
+        const form = page.locator('form[action="' + path + '"]');
+        await form.locator('[name=confirm_withdraw]').check();
+        await submit(page, form, 'Withdraw advertisement', path);
+        await status(page, host, id, 'withdrawn');
+    }
     async function checkPrivate(page) {
         for (const text of ['PRIVATE-FIXTURE-ADDRESS', 'BROWSER-PRIVATE-REGISTRATION', 'agent-private@example.test', 'business-private@example.test', 'Private authority evidence for synthetic browser verification.']) {
             await absent(page, text);
@@ -96,7 +124,27 @@ const check = (condition, message) => assert.ok(condition, message);
                 await checkPrivate(reader);
                 await noOverflow(reader);
             }
-            console.log('PASS: disabled professional writes, public property/avatar denial and retained hidden profile preference on both hosts');
+            // Retained records must remain manageable even while new public
+            // activity is disabled. No direct fixture mutation or delete route.
+            await status(member, city, ids.active, 'published');
+            for (const action of ['renew', 'reopen', 'publish']) {
+                check(await member.locator('form[action="' + property(ids.active) + '/' + action + '"]').count() === 0, 'Disabled lifecycle action exposed: ' + action);
+            }
+            await status(member, city, ids.sold, 'sold');
+            await visible(member, 'Allowed in your sold portfolio, subject to your profile privacy settings and current verification.');
+            await submit(member, member.locator('form[action="' + property(ids.sold) + '/sold-visibility"]'), 'Hide from sold portfolio', property(ids.sold) + '/sold-visibility');
+            await status(member, city, ids.sold, 'sold');
+            await visible(member, 'Hidden from your sold portfolio.');
+            check(await member.getByRole('button', { name: 'Show in sold portfolio', exact: true }).count() === 0, 'Disabled consent restoration exposed');
+            await withdraw(member, city, ids.active);
+            await status(member, main, ids.active, 'withdrawn');
+            for (const host of [main, city]) {
+                for (const id of [ids.active, ids.sold, ids.manual]) await deny(reader, host, publicProperty(id));
+                await visit(reader, host, profile);
+                for (const text of ['Available properties', 'Sold properties', 'Public Marketplace listings', revisedTitle, manualTitle]) await absent(reader, text);
+                await checkPrivate(reader);
+            }
+            console.log('PASS: disabled professional writes, public property/avatar denial, retained privacy, sold consent revocation and owner withdrawal on both hosts');
             return;
         }
 
@@ -208,6 +256,71 @@ const check = (condition, message) => assert.ok(condition, message);
         const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=note]') });
         await submit(admin, reportForm, 'Resolve report', await reportForm.getAttribute('action'));
 
+        // Change only the synthetic moderation setting using the real admin
+        // forms. Existing automatic publications remain visible until retired.
+        await visit(admin, main, '/admin/publication-policy');
+        const policy = admin.locator('form[action="/admin/publication-policy"]');
+        await policy.locator('select[name="policy[properties]"]').selectOption('manual');
+        await policy.locator('[name=confirm_policy]').check();
+        await submit(admin, policy, 'Save moderation draft', '/admin/publication-policy');
+        await visit(admin, main, '/admin/settings');
+        await submit(admin, admin.locator('form[action="/admin/settings/publish"]'), 'Publish network settings', '/admin/settings/publish');
+        await visit(admin, main, '/admin/publication-policy');
+        await admin.locator('fieldset').filter({ hasText: 'New real estate advertisements' }).getByText('Live: Manual moderation', { exact: true }).waitFor();
+
+        await status(member, city, ids.manual, 'draft');
+        await attest(member, ids.manual, 'publish', 'Submit advertisement');
+        await status(member, city, ids.manual, 'submitted');
+        await hiddenOnBoth(reader, ids.manual);
+        await deny(reader, city, property(ids.manual));
+        await deny(member, main, '/admin/properties/' + ids.manual, [403, 404]);
+        await approveProperty(admin, ids.manual, manualTitle);
+        await status(member, city, ids.manual, 'published');
+        for (const host of [main, city]) {
+            await visit(reader, host, publicProperty(ids.manual));
+            await reader.getByRole('heading', { name: manualTitle, exact: true }).waitFor();
+            await checkPrivate(reader);
+        }
+        await withdraw(member, city, ids.manual);
+        await hiddenOnBoth(reader, ids.manual);
+        await visit(reader, city, profile);
+        await absent(reader, manualTitle);
+
+        // Reopening a reported (now resolved) publication retires its exact
+        // approved snapshot. Edit and resubmit through the private draft UI.
+        await status(member, city, ids.active, 'published');
+        await member.locator('summary').filter({ hasText: 'Edit advertisement' }).click();
+        const reopen = member.locator('form[action="' + property(ids.active) + '/reopen"]');
+        await reopen.locator('[name=confirm_reopen]').check();
+        await submit(member, reopen, 'Return to draft and edit', property(ids.active) + '/reopen');
+        await member.waitForURL(city + property(ids.active) + '/edit');
+        await hiddenOnBoth(reader, ids.active);
+        const editor = member.locator('form[action="' + property(ids.active) + '"]');
+        await editor.locator('[name=title]').fill(revisedTitle);
+        await editor.locator('[name=description]').fill('Revised synthetic property description with an updated garden.');
+        await noOverflow(member);
+        await submit(member, editor, 'Save private draft', property(ids.active));
+        await status(member, city, ids.active, 'draft');
+        await member.getByRole('heading', { name: revisedTitle, exact: true }).waitFor();
+        await attest(member, ids.active, 'publish', 'Submit advertisement');
+        await status(member, city, ids.active, 'submitted');
+        await hiddenOnBoth(reader, ids.active);
+        await approveProperty(admin, ids.active, revisedTitle);
+        await status(member, city, ids.active, 'published');
+        for (const host of [main, city]) {
+            await visit(reader, host, publicProperty(ids.active));
+            await reader.getByRole('heading', { name: revisedTitle, exact: true }).waitFor();
+            await absent(reader, activeTitle);
+            await checkPrivate(reader);
+            await visit(reader, host, profile);
+            await reader.getByRole('link', { name: revisedTitle, exact: true }).waitFor();
+            await absent(reader, activeTitle);
+        }
+        await visit(admin, main, '/admin/content-reports?status=resolved&type=property');
+        const historical = admin.locator('article').filter({ hasText: 'Synthetic property concern for independent review.' });
+        await historical.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+        check(!(await historical.innerText()).includes(revisedTitle), 'Historical report silently substituted new copy');
+
         await visit(member, city, publicProperty(ids.sold));
         const sold = member.locator('form[action="' + property(ids.sold) + '/sold"]');
         await sold.locator('[name=confirm_sold]').check();
@@ -229,6 +342,16 @@ const check = (condition, message) => assert.ok(condition, message);
         await visit(reader, city, profile);
         await absent(reader, 'Sold properties');
 
+        // Re-consent via the real owner UI, then leave consent populated for
+        // the disabled phase, where the owner must still be able to revoke it.
+        await status(member, city, ids.sold, 'sold');
+        const restoreConsent = member.locator('form[action="' + property(ids.sold) + '/sold-visibility"]');
+        await restoreConsent.locator('[name=authority_confirmed]').check();
+        await submit(member, restoreConsent, 'Show in sold portfolio', property(ids.sold) + '/sold-visibility');
+        await visit(reader, city, profile);
+        await visible(reader, 'Detached house · Brandon');
+        await absent(reader, soldTitle);
+
         await visit(member, city, '/account/settings');
         const hide = member.locator('form[action="/account/settings/public-profile"]');
         await hide.locator('[name=hide_all]').check();
@@ -241,7 +364,7 @@ const check = (condition, message) => assert.ok(condition, message);
         }
         // Keep the live synthetic listing in the database for the disabled phase.
         // No deletion, archive, external delivery or production interaction.
-        console.log('PASS: agent and business intake/review, avatar upload, privacy, automatic property publication/renewal/reporting/sold visibility and same-host navigation');
+        console.log('PASS: professional lifecycle including manual moderation, owner edit/republication, historical report evidence, withdrawal and sold consent');
     } catch (error) {
         if (lastPage) await lastPage.screenshot({ path: 'test-results/professional-' + (disabled ? 'disabled' : 'enabled') + '-failure.png', fullPage: true }).catch(() => {});
         throw error;

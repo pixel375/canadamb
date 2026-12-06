@@ -32,7 +32,7 @@ $business = Business::create(['slug' => 'professional-browser-business', 'name' 
 $business->members()->attach($member->id, ['role' => 'owner']);
 $business->locations()->create(['location_id' => $place->id, 'address' => '1 Fixture Avenue']);
 $properties = [];
-foreach (['Professional Browser Active House', 'Professional Browser Sold House'] as $title) {
+foreach (['Professional Browser Active House', 'Professional Browser Sold House', 'Professional Browser Manual House'] as $title) {
     $properties[] = PropertyListing::create(['owner_id' => $member->id, 'location_id' => $place->id,
         'title' => $title, 'description' => 'Synthetic house with a garden and bright rooms.',
         'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'agent',
@@ -43,6 +43,6 @@ imagefill($image, 0, 0, imagecolorallocate($image, 45, 110, 150));
 imagepng($image, database_path('professional-browser-avatar.png'));
 file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
     'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
-    'active' => $properties[0], 'sold' => $properties[1], 'expiry' => now()->addYear()->toDateString(),
+    'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expiry' => now()->addYear()->toDateString(),
 ], JSON_THROW_ON_ERROR));
 echo "Disposable professional browser fixtures seeded.\n";
