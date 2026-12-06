@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\ProfessionalTransitionReview;
+use Tests\Support\SyntheticProfessionalRecovery;
 use Tests\TestCase;
 
 class ProfessionalProfileMigrationRehearsalTest extends TestCase
@@ -57,6 +58,9 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $baseline = [];
         foreach (['users', 'property_listings', 'content_reports', 'network_configuration', 'businesses', 'business_memberships', 'audit_logs'] as $table) {
             $baseline[$table] = [Schema::getColumnListing($table), DB::table($table)->get()->map(fn ($row) => (array) $row)->all()];
+        }
+        if (SyntheticProfessionalRecovery::enabled()) {
+            $this->assertSyntheticRecovery('baseline');
         }
         $before = ProfessionalProfileReadiness::inspect();
         $this->assertFalse($before['schema_ready']);
@@ -266,6 +270,9 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $this->get($detail)->assertNotFound();
         $this->get('https://canadamb.ca/real-estate/'.$property->id)->assertNotFound();
         $this->assertDatabaseHas('member_profile_preferences', ['user_id' => $owner->id, 'hide_all' => true]);
+        if (SyntheticProfessionalRecovery::enabled()) {
+            $this->assertSyntheticRecovery('populated');
+        }
     }
 
     public function test_review_transition_is_commit_bound_and_fails_closed_on_incomplete_receipts_or_history(): void
@@ -325,5 +332,31 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $this->assertTrue($before($approval, $approval)['ordinary_guard_accepts']);
         $this->assertFalse($before($approval, $approval, true)['review_compatible']);
         $this->assertFalse($after($approval)['review_compatible']);
+    }
+
+    private function assertSyntheticRecovery(string $phase): void
+    {
+        $result = SyntheticProfessionalRecovery::rehearse($phase);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $result['backup_digest']);
+        $this->assertTrue($result['truncation_rejected']);
+        $this->assertTrue($result['source_unchanged']);
+        $this->assertSame($result['expected'], $result['restored']);
+        $this->assertNotSame($result['expected']['history'], $result['interrupted']['history']);
+        $this->assertNotSame($result['expected'], $result['interrupted']);
+        $this->assertSame($result['expected'], $result['recovered']);
+        $this->assertSame([], $result['recovered']['history_problems']);
+        if ($phase === 'baseline') {
+            $this->assertSame([], $result['recovered']['ordinary_guard']);
+            $this->assertFalse($result['recovered']['review_schema_ready']);
+        } else {
+            $this->assertTrue($result['recovered']['review_schema_ready']);
+            $this->assertContains('Unrecognized recorded migration; reconcile history', $result['recovered']['ordinary_guard']);
+            $this->assertContains('Historical authority evidence missing or mismatched.', $result['interrupted']['history_problems']);
+            $this->assertNotSame($result['expected']['tables']['member_profile_preferences'], $result['interrupted']['tables']['member_profile_preferences']);
+            foreach (['real_estate_agent_profiles', 'business_verifications', 'member_profile_preferences', 'member_avatars', 'agent_property_links',
+                'property_automatic_publications', 'property_publication_history', 'content_reports', 'audit_logs', 'configuration_revisions'] as $table) {
+                $this->assertGreaterThan(0, $result['recovered']['tables'][$table]['count'], $table);
+            }
+        }
     }
 }

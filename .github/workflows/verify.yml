@@ -85,6 +85,31 @@ jobs:
             sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y -qq mariadb-client
             test -x /usr/bin/mariadb-dump
           fi
+      - name: Rehearse native SQLite synthetic backup and recovery
+        run: vendor/bin/phpunit --filter 'test_(combined_review_proposals|populated_cross_module)'
+        env:
+          CANADAMB_SYNTHETIC_RECOVERY: '1'
+      - name: Provision disposable MariaDB recovery targets
+        run: |
+          MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root <<'SQL'
+          CREATE DATABASE canadamb_qa_professional_baseline;
+          CREATE DATABASE canadamb_qa_professional_populated;
+          GRANT ALL PRIVILEGES ON canadamb_qa_professional_baseline.* TO 'canadamb_qa'@'%';
+          GRANT ALL PRIVILEGES ON canadamb_qa_professional_populated.* TO 'canadamb_qa'@'%';
+          SQL
+        env:
+          CI_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+          CI_MARIADB_ROOT_PASSWORD: service-test-only
+      - name: Rehearse native MariaDB synthetic backup and recovery
+        run: vendor/bin/phpunit --filter 'test_(combined_review_proposals|populated_cross_module)'
+        env:
+          CANADAMB_SYNTHETIC_RECOVERY: '1'
+          DB_CONNECTION: mariadb
+          DB_HOST: '127.0.0.1'
+          DB_PORT: 3306
+          DB_DATABASE: canadamb_qa
+          DB_USERNAME: canadamb_qa
+          DB_PASSWORD: canadamb_qa
       - run: php artisan network:deployment-check
         env:
           APP_ENV: testing

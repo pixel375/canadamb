@@ -46,3 +46,22 @@ Exact v0.9.101 6ba2dcc7 backend 47689642128, desktop 47689642157, integrated 476
 ### Review model limits
 
 The test-only helper is intentionally not loaded from app code or a console command. The pinned SHA identifies the prior reviewed migration tree; the current code release is not itself a production approval. Trusted receipt data and consumption state are supplied by the test harness; a later approved implementation would require independently authenticated owner approval, durable atomic single-use receipt storage, exclusive maintenance locking, exact deployment SHA, backup identifiers, and fresh independent verification. No production signature keys or actual approval records are introduced. The old deployment guard must still refuse the complete new history. The rehearsal checks schema compatibility, not a live recovery or real owner authorization.
+
+
+## Consolidated QC pass 8d — v0.9.103
+
+Exact v0.9.102 f77cd629 backend 47692710425, desktop 47692710442, integrated 47692710486 and guarded deploy 47693270386 passed; independent database/backup audit 146220727767, PWA/private audit 146220727780 and retention 146220814469 passed. Extend existing Verify workflow with native synthetic recovery on SQLite (VACUUM INTO, restored independent file) and MariaDB (single-transaction SQL dump, restored into two separate CI-only schemas). Test helper accepts only in-memory SQLite or the exact loopback CI service configuration and explicit test flag under GitHub Actions. Compare ordered migration ledger, selected table column sets, sorted row fingerprints, history reference reconciliation and frozen guard compatibility before/after recovery; reject truncated artifact by digest; simulate lost migration record and, for populated copy, changed privacy and historical authority evidence, then rebuild from verified artifact and compare source unchanged. No host access or production backup used. CI pending. Next verify, then consolidate independent prelaunch technical readiness and prepare non-executable exact activation review for owner; do not treat fixture restore as live recovery evidence.
+
+## Remaining activation prerequisites — consolidated review (not authorization)
+
+| Gate | Required evidence / decision | Responsibility |
+| --- | --- | --- |
+| Isolated schema and recovery | Exact successful CI, both native fixture restores, incomplete state rejection, unchanged frozen ordinary guard | Development |
+| Production transition design | Exact release and migration fingerprint; independently authenticated durable single-use approval, exclusive maintenance lock, partial DDL stop and reviewed post-transition guard; no execution yet | Development then owner review |
+| Production recovery readiness | Current on-host private database/media backup and independently verified isolated restore, matching release, capacity and recovery window; no off-host copying without permission | Owner authorization, operator verification |
+| Data lifecycle | Historical reference and photo evidence retention, privacy/erasure/disputes, legal policy and manual reviewer procedures | Development and owner policy approval |
+| Protected schema-only activation | Separate explicit approval of exact commit, manifest, maintenance window and recovery plan | Owner |
+| Feature activation | Separate approval after schema audit, agent/business verification, member privacy, property advertising authority and moderation acceptance | Owner |
+| Public launch | Support mailbox/SMTP, push credentials and actual devices, content and operational acceptance, public registration/indexing and removal of gates expressly approved | Owner |
+
+Native fixture recovery is not a production backup certification. Test snapshots compare selected database records and ledger, not every media file or production recovery time. A corrupted artifact is rejected before use; a simulated incomplete restored target must be discarded or rebuilt and reconciled before acceptance. No production command, activation receipt, provider setting or gate has been introduced.
