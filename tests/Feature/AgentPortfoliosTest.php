@@ -44,7 +44,7 @@ class AgentPortfoliosTest extends TestCase
     public function test_professional_association_privacy_and_sold_transition(): void
     {
         config(['network.agent_profiles' => true, 'network.agent_portfolios' => true,
-            'network.member_profiles' => true, 'network.real_estate_public_listings' => true]);
+            'network.member_profiles' => true, 'network.real_estate_public_listings' => true, 'network.property_drafts' => true]);
         $agent = User::factory()->create();
         $admin = User::factory()->create(['role' => 'network_admin']);
         AgentProfiles::submit($agent, ['registered_name' => 'Fixture Agent', 'brokerage_name' => 'Fixture Realty',
@@ -77,6 +77,29 @@ class AgentPortfoliosTest extends TestCase
         $this->post($sold, ['version' => $version, 'confirm_sold' => 1, 'show_sold' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($detail)->assertNotFound();
         $this->get($profile)->assertOk()->assertSee('Sold properties')->assertSee('Agent-reported sold')->assertDontSee('Secret address')->assertDontSee('Fixture agent home');
+        $visibility = $sold.'-visibility';
+        $workspace = 'https://brandonmb.ca/account/properties/'.$property->id;
+        $this->get($workspace)->assertOk()->assertSee('Hide from sold portfolio');
+        $token = hash('sha256', AgentPortfolios::soldPreference($property->fresh())->generation);
+        $this->actingAs(User::factory()->create())->postJson($visibility, ['version' => $token, 'show_sold' => 0])->assertNotFound();
+        $this->actingAs($agent)->post($visibility, ['version' => $token, 'show_sold' => 0])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($profile)->assertOk()->assertDontSee('Agent-reported sold');
+        $this->get('https://brandonmb.ca/users/'.$agent->id)->assertOk()->assertDontSee('Agent-reported sold');
+        $this->postJson($visibility, ['version' => $token, 'show_sold' => 0])->assertStatus(409);
+        $token = hash('sha256', AgentPortfolios::soldPreference($property->fresh())->generation);
+        $this->postJson($visibility, ['version' => $token, 'show_sold' => 1])->assertUnprocessable();
+        $this->post($visibility, ['version' => $token, 'show_sold' => 1, 'authority_confirmed' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($profile)->assertOk()->assertSee('Agent-reported sold');
+        $this->get($detail)->assertNotFound();
+        config(['network.real_estate_public_listings' => false]);
+        $this->get($profile)->assertOk()->assertDontSee('Agent-reported sold');
+        $this->get($workspace)->assertOk()->assertSee('Hide from sold portfolio');
+        $token = hash('sha256', AgentPortfolios::soldPreference($property->fresh())->generation);
+        $this->post($visibility, ['version' => $token, 'show_sold' => 0])->assertRedirect()->assertSessionHasNoErrors();
+        $token = hash('sha256', AgentPortfolios::soldPreference($property->fresh())->generation);
+        $this->postJson($visibility, ['version' => $token, 'show_sold' => 1, 'authority_confirmed' => 1])->assertStatus(409);
+        config(['network.real_estate_public_listings' => true]);
+        $this->post($visibility, ['version' => $token, 'show_sold' => 1, 'authority_confirmed' => 1])->assertRedirect()->assertSessionHasNoErrors();
         $this->post('https://canadamb.ca/account/settings/public-profile', [
             'profile_version' => MemberProfiles::version(MemberProfiles::preferences($agent->id)), 'hide_all' => 1,
         ])->assertRedirect()->assertSessionHasNoErrors();

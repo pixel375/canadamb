@@ -161,7 +161,7 @@ final class AgentProfiles
         $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)
             ->where('status', 'approved')->whereNotNull('approved_registration_key')->whereNotNull('approval_generation')
             ->whereNotNull('registry_checked_at')->whereNotNull('business_email_confirmed_at')
-            ->whereNotNull('reviewer_id')->where('registration_expires_on', '>=', now()->toDateString())
+            ->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id')->where('registration_expires_on', '>=', now()->toDateString())
             ->where('recheck_at', '>', now())->first(['registered_name', 'brokerage_name', 'designation']);
         if (! $profile || ! isset(self::DESIGNATIONS[$profile->designation])) {
             return null;

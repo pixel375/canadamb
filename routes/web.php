@@ -170,6 +170,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/properties/{property}/reopen', [PropertyPublicationController::class, 'reopen'])->whereNumber('property')->middleware('throttle:6,1,property-reopen');
     Route::post('/account/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-publication');
     Route::post('/account/properties/{property}/sold', [RealEstateController::class, 'markSold'])->whereNumber('property')->middleware('throttle:6,1,property-sold');
+    Route::post('/account/properties/{property}/sold-visibility', [PropertyPublicationController::class, 'soldVisibility'])->whereNumber('property')->middleware('throttle:8,1,property-sold-visibility');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
     Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend');

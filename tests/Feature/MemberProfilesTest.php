@@ -51,8 +51,10 @@ class MemberProfilesTest extends TestCase
         $this->postJson($url, ['profile_version' => $version, 'marketplace' => 1])->assertStatus(409);
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$path)->assertOk()->assertSee('A Manitoba member.')->assertSee('Local public discussion')->assertDontSee('Public profile listing')->assertDontSee('Public Marketplace listings');
         $this->get('https://brandonmb.ca/marketplace/'.$listing->id)->assertOk()->assertSee('Public profile listing');
-        $this->actingAs($member)->post($url, ['profile_version' => MemberProfiles::version(MemberProfiles::preferences($member->id)), 'hide_all' => 1, 'marketplace' => 1, 'discussions' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($member)->post($url, ['profile_version' => MemberProfiles::version(MemberProfiles::preferences($member->id)), 'hide_all' => 1, 'marketplace' => 1, 'discussions' => 1, 'biography' => 'A Manitoba member.'])->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs(User::factory()->create())->get('https://brandonmb.ca'.$path.'?q=Public')->assertOk()->assertDontSee('Local public discussion')->assertDontSee('Public profile listing')->assertDontSee('Public Marketplace listings');
+        $member->forceFill(['email_verified_at' => null])->save();
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertDontSee('A Manitoba member.');
         config(['network.member_profiles' => false]);
         $this->get('https://canadamb.ca'.$path)->assertOk()->assertDontSee('Public profile listing');
     }

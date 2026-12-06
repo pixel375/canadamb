@@ -44,7 +44,8 @@ class UserProfileController extends Controller
         $agentCard = null;
         $activeProperties = null;
         $soldProperties = null;
-        if ($enhanced && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($user->id)) {
+        $publicIdentity = $enhanced && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($user->id);
+        if ($publicIdentity) {
             $community = app(Community::class);
             if ($community->enabled($site, 'community') && MemberProfiles::shows($profile, 'discussions')) {
                 $discussions = $community->threads($site->location_id)->where('author_id', $user->id)
@@ -118,7 +119,7 @@ class UserProfileController extends Controller
         return view('account.profile', [
             'member' => $user,
             'signupLocation' => SignupLocations::publicName($user->id),
-            'enhancedProfile' => $enhanced, 'biography' => $enhanced ? $profile['biography'] : null,
+            'enhancedProfile' => $enhanced, 'biography' => $publicIdentity ? $profile['biography'] : null,
             'hasAvatar' => MemberAvatars::visible($user) !== null,
             'discussions' => $discussions, 'businesses' => $businesses, 'agentCard' => $agentCard,
             'activeProperties' => $activeProperties, 'soldProperties' => $soldProperties,

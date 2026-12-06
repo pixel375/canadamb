@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\AgentPortfolios;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
@@ -81,7 +82,11 @@ class PropertyDraftController extends Controller
 
         $publication = PropertyPublishing::hasSnapshots() ? DB::table('property_publications')->where('property_listing_id', $item->id)->first() : null;
 
-        return response()->view('properties.show', ['item' => $item, 'review' => false, 'publication' => $publication, 'returnFilters' => $this->ownerReturnFilters($request)])
+        $soldPreference = AgentPortfolios::soldPreference($item);
+        $canShowSold = $soldPreference && AgentPortfolios::canShowSold($request->attributes->get('site'), $request->user()->id, $item->id);
+
+        return response()->view('properties.show', ['item' => $item, 'review' => false, 'publication' => $publication,
+            'soldPreference' => $soldPreference, 'canShowSold' => $canShowSold, 'returnFilters' => $this->ownerReturnFilters($request)])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

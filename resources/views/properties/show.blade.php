@@ -143,6 +143,22 @@
                         </form>
                     </details>
                 @endif
+                @if($soldPreference ?? null)
+                    <section class="panel form-stack">
+                        <h2>Sold property visibility</h2>
+                        <p class="field-note">{{ $soldPreference->show_sold ? 'Allowed in your sold portfolio, subject to your profile privacy settings and current verification.' : 'Hidden from your sold portfolio.' }}</p>
+                        @if($soldPreference->show_sold || $canShowSold)
+                            <form method="post" action="{{ $path }}/sold-visibility" class="form-stack">@csrf
+                                <input type="hidden" name="version" value="{{ hash('sha256', $soldPreference->generation) }}">
+                                <input type="hidden" name="show_sold" value="{{ $soldPreference->show_sold ? 0 : 1 }}">
+                                @unless($soldPreference->show_sold)
+                                    <label class="checkbox-line"><input type="checkbox" name="authority_confirmed" value="1" required> I have authority to display the property type, community and reported sold date.</label>
+                                @endunless
+                                <button class="button button-outline">{{ $soldPreference->show_sold ? 'Hide from sold portfolio' : 'Show in sold portfolio' }}</button>
+                            </form>
+                        @endif
+                    </section>
+                @endif
                 @if(in_array($item->status, ['published', 'sold'], true))
                     <form method="post" action="{{ $path }}/withdraw-publication" class="form-stack">@csrf
                         <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
