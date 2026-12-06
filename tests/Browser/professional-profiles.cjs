@@ -189,6 +189,10 @@ const check = (condition, message) => assert.ok(condition, message);
                 await reader.waitForURL(url => url.origin === host && url.pathname === profile);
             }
         }
+        // Public child pages do not initiate SSO. Establish the reader's local
+        // verified session through the normal protected report-history page.
+        await visit(reader, city, '/account/content-reports');
+        await reader.getByRole('heading', { name: 'My content reports', exact: true }).waitFor();
         await visit(reader, city, publicProperty(ids.active));
         await reader.getByRole('link', { name: 'Report a property concern' }).click();
         await reader.waitForURL(city + '/account/report/property/' + ids.active);
@@ -213,7 +217,7 @@ const check = (condition, message) => assert.ok(condition, message);
         for (const host of [main, city]) {
             await visit(reader, host, profile);
             await reader.getByRole('heading', { name: 'Sold properties', exact: true }).waitFor();
-            await visible(reader, 'House · Brandon');
+            await visible(reader, 'Detached house · Brandon');
             await absent(reader, soldTitle);
             await deny(reader, host, publicProperty(ids.sold));
             await checkPrivate(reader);
