@@ -10,6 +10,21 @@
             @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
         </form>
+        @if($profilePreferences !== null)
+            <form class="panel form-stack" method="post" action="/account/settings/public-profile">@csrf
+                <h2>Public profile</h2>
+                <input type="hidden" name="profile_version" value="{{ old('profile_version', \App\Support\MemberProfiles::version($profilePreferences)) }}">
+                <label>About me (optional)<textarea name="biography" maxlength="500" rows="3">{{ old('biography', $profilePreferences['biography']) }}</textarea></label>
+                <h3>Activity visibility</h3>
+                <label class="checkbox-line"><input type="checkbox" name="hide_all" value="1" @checked(old('profile_version') ? old('hide_all') : $profilePreferences['hide_all'])> Hide all activity from my profile</label>
+                @foreach(['marketplace' => 'Marketplace listings', 'discussions' => 'Discussion posts', 'businesses' => 'Verified business profiles', 'active_properties' => 'Available properties', 'sold_properties' => 'Sold properties'] as $key => $label)
+                    <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" @checked(old('profile_version') ? old($key) : $profilePreferences[$key])> Show {{ $label }}</label>
+                @endforeach
+                <p class="field-note">Hiding activity here does not remove it from the original website section.</p>
+                @error('profile_version')<p role="alert">{{ $message }}</p>@enderror
+                <button class="button button-primary">Save public profile</button>
+            </form>
+        @endif
         <section class="panel form-stack" aria-labelledby="device-preferences-heading">
             <h2 id="device-preferences-heading">Device preferences</h2>
             <div class="device-community-setting">

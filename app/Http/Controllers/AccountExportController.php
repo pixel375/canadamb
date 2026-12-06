@@ -102,6 +102,11 @@ class AccountExportController extends Controller
             $conversations->addSelect('direct_kind');
         }
         $sections = ['conversation-metadata' => DB::query()->fromSub($conversations, 'export_records')];
+        if (Schema::hasTable('member_profile_preferences')) {
+            $profile = DB::table('member_profile_preferences')->where('user_id', $member)
+                ->selectRaw('user_id AS export_id, biography, hide_all, marketplace, discussions, businesses, active_properties, sold_properties, updated_at');
+            $sections['member-profile-preferences'] = DB::query()->fromSub($profile, 'export_records');
+        }
         if (Schema::hasTable('business_verifications')) {
             $verification = DB::table('business_verifications')->where('user_id', $member)
                 ->selectRaw('id AS export_id, business_id, claim_id, contact_name, contact_role, business_email, authority_evidence, confirmed_at, created_at');

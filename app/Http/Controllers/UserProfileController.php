@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\ListingCategory;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\AccountRestrictions;
+use App\Support\AgentProfiles;
 use App\Support\Audit;
+use App\Support\BoundedPages;
+use App\Support\BusinessDirectory;
+use App\Support\Community;
 use App\Support\Identity;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\MemberProfiles;
 use App\Support\SignupLocations;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +31,30 @@ class UserProfileController extends Controller
     public function show(Request $request, User $user, Marketplace $marketplace): View
     {
         $site = $request->attributes->get('site');
-        $marketEnabled = $marketplace->enabled($site);
+        $enhanced = MemberProfiles::enabled();
+        $profile = MemberProfiles::preferences($user->id);
+        $marketEnabled = $marketplace->enabled($site) && MemberProfiles::shows($profile, 'marketplace');
+        if ($enhanced) {
+            BoundedPages::validate($request, 'listing_page', 'discussion_page', 'business_page');
+        }
+        $discussions = null;
+        $businesses = null;
+        $agentCard = null;
+        if ($enhanced && $user->hasVerifiedEmail() && ! AccountRestrictions::blocked($user->id)) {
+            $community = app(Community::class);
+            if ($community->enabled($site, 'community') && MemberProfiles::shows($profile, 'discussions')) {
+                $discussions = $community->threads($site->location_id)->where('author_id', $user->id)
+                    ->where('category', '!=', Community::NEWCOMER_CATEGORY)
+                    ->whereHas('location', fn ($query) => $query->where('province', 'MB'))
+                    ->latest('created_at')->latest('id')->paginate(12, pageName: 'discussion_page')
+                    ->appends(LocationScope::detailParams());
+            }
+            $directory = app(BusinessDirectory::class);
+            if ($directory->enabled($site) && MemberProfiles::shows($profile, 'businesses')) {
+                $businesses = MemberProfiles::businesses($directory, $site, $user->id);
+            }
+            $agentCard = AgentProfiles::approvedCard($user->id);
+        }
         $priceRules = ['bail', 'nullable', 'numeric', 'decimal:0,2', 'between:0,9999999.99'];
         $rules = [
             'q' => 'nullable|string|max:100',
@@ -77,6 +106,8 @@ class UserProfileController extends Controller
         return view('account.profile', [
             'member' => $user,
             'signupLocation' => SignupLocations::publicName($user->id),
+            'enhancedProfile' => $enhanced, 'biography' => $enhanced ? $profile['biography'] : null,
+            'discussions' => $discussions, 'businesses' => $businesses, 'agentCard' => $agentCard,
             'isOwn' => $request->user()?->is($user) ?? false,
             'listings' => $listings, 'categories' => $categories, 'inventoryLocations' => $inventoryLocations, 'filters' => $filters, 'listingCount' => $listingCount, 'marketEnabled' => $marketEnabled, 'networkInventory' => $site->isNetwork(),
         ]);
@@ -89,7 +120,15 @@ class UserProfileController extends Controller
 
     public function settings(Request $request): View
     {
-        return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id)]);
+        return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id),
+            'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null]);
+    }
+
+    public function updatePublicProfile(Request $request): RedirectResponse
+    {
+        MemberProfiles::update($request->user(), $request);
+
+        return redirect('/account/settings')->with('status', 'Public profile preferences saved.');
     }
 
     public function confirmSignupCommunity(Request $request): RedirectResponse

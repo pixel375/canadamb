@@ -4,6 +4,7 @@
             <div class="member-profile-identity"><span class="member-profile-avatar"><x-icon name="person" size="30"/></span><div><p class="section-label">CanadaMB member</p><h1>{{ $member->name }}</h1>
                 <p>Member since <time datetime="{{ $member->created_at->toDateString() }}">{{ $member->created_at->format('F Y') }}</time></p>
                 @if($signupLocation)<p><x-icon name="pin" size="16"/> {{ $signupLocation }}, Manitoba <small class="field-note">Signup community</small></p>@endif
+                @if($biography)<p class="prose-text">{{ $biography }}</p>@endif
             </div></div>
             @if(!$isOwn && auth()->user()?->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
             <div class="inline-actions mb-3">
@@ -23,6 +24,23 @@
                 <p class="mt-2">{{ $member->email }} (private)</p>
                 <a class="text-link mt-2" href="/account/settings">Manage account settings</a>
             </details>
+        @endif
+        @if($agentCard)
+            <section class="panel form-stack" aria-label="Verified real estate agent">
+                <h2><x-icon name="check" size="18"/> Verified real estate agent</h2>
+                <strong>{{ $agentCard['name'] }}</strong>
+                <p>{{ $agentCard['designation'] }} · {{ $agentCard['brokerage'] }}</p>
+                @if($isOwn)<a class="text-link" href="/account/agent-profile">Manage agent profile</a>@endif
+            </section>
+        @endif
+        @if($businesses && $businesses->isNotEmpty())
+            <section class="homepage-section" aria-labelledby="member-businesses-heading">
+                <div class="section-heading"><h2 id="member-businesses-heading">Verified business profiles</h2></div>
+                <div class="panel">
+                    @foreach($businesses as $business)<article class="item-row"><div><h3><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">{{ $business->name }}</a></h3><p>Verified owner</p></div></article>@endforeach
+                    {{ $businesses->fragment('member-businesses-heading')->links() }}
+                </div>
+            </section>
         @endif
         @if($marketEnabled)
         <section class="homepage-section" id="member-listings" aria-labelledby="member-listings-heading">
@@ -58,6 +76,15 @@
             @endif
             {{ $listings->fragment('member-listings')->links() }}
         </section>
+        @endif
+        @if($discussions && $discussions->isNotEmpty())
+            <section class="homepage-section" aria-labelledby="member-discussions-heading">
+                <div class="section-heading"><h2 id="member-discussions-heading">Discussion posts</h2></div>
+                <div class="panel">
+                    @foreach($discussions as $thread)<article class="item-row"><div><h3><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$thread->id) }}">{{ $thread->title }}</a></h3><p>{{ $thread->location->name }} · {{ $thread->created_at->format('M j, Y') }}</p></div></article>@endforeach
+                    {{ $discussions->fragment('member-discussions-heading')->links() }}
+                </div>
+            </section>
         @endif
     </div>
 </x-layouts.site>
