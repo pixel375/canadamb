@@ -41,6 +41,9 @@
                     <p class="field-note">Outside this community? <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/businesses/new') }}">Choose your community on CanadaMB.ca.</a></p>
                 @endif
             @endif
+            @if(\App\Support\BusinessVerification::enabled() && (!$business->exists || ($business->status === 'pending' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists() && !\App\Support\BusinessVerification::application($business->id, null))))
+                <x-business-verification-fields :new-profile="true"/>
+            @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <label>Business-wide hours and service area<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
             <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>

@@ -48,6 +48,7 @@ $settings = [
     'job_searches' => env('CANADAMB_JOB_SEARCHES', false),
     'business_profile_media' => env('CANADAMB_BUSINESS_PROFILE_MEDIA', false),
     'business_changes' => env('CANADAMB_BUSINESS_CHANGES', false),
+    'business_verification' => env('CANADAMB_BUSINESS_VERIFICATION_ENABLED', false),
     'business_disputes' => env('CANADAMB_BUSINESS_DISPUTES', false),
     'business_access_requests' => env('CANADAMB_BUSINESS_ACCESS_REQUESTS', false),
     'content_reports' => env('CANADAMB_CONTENT_REPORTS', false),

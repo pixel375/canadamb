@@ -9,6 +9,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
+use App\Support\BusinessVerification;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -127,9 +128,13 @@ class BusinessController extends Controller
                 throw ValidationException::withMessages(['claim' => 'You already have a claim waiting for review.']);
             }
             $data = $request->validate(['contact_email' => 'required|email|max:254', 'evidence' => 'required|string|min:30|max:2400']);
+            $verification = BusinessVerification::enabled() ? BusinessVerification::validate($request, false) : null;
             $claim = DB::table('business_claims')->insertGetId($data + [
                 'business_id' => $business->id, 'user_id' => $request->user()->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
             ]);
+            if ($verification !== null) {
+                BusinessVerification::record($business->id, $request->user()->id, $claim, $verification + ['business_email' => $data['contact_email'], 'authority_evidence' => $data['evidence']]);
+            }
             Audit::record('business.claim-submitted', $request->user()->id, context: ['claim' => $claim, 'business' => $business->id]);
         }, attempts: 3);
 
@@ -198,8 +203,9 @@ class BusinessController extends Controller
             'address' => 'required|string|max:255', 'location_id' => PublicationCommunity::rules($request),
         ]);
         $place = LocationScope::forPublication($site, PublicationCommunity::resolve($request, $data['location_id'] ?? null));
+        $verification = BusinessVerification::enabled() ? BusinessVerification::validate($request, true) : null;
         try {
-            DB::transaction(function () use ($request, $data, $place) {
+            DB::transaction(function () use ($request, $data, $place, $verification) {
                 $branch = [
                     'location_id' => $place, 'address' => $data['address'],
                     'address_key' => BusinessDirectory::addressKey($data['name'], $data['address']),
@@ -209,6 +215,9 @@ class BusinessController extends Controller
                 ]);
                 $business->locations()->create($branch);
                 $business->members()->attach($request->user()->id, ['role' => 'owner']);
+                if ($verification !== null) {
+                    BusinessVerification::record($business->id, $request->user()->id, null, $verification);
+                }
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
@@ -239,6 +248,11 @@ class BusinessController extends Controller
             $this->managed($request, $business);
             if (! hash_equals($item->profileVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'The business profile changed. Reload before saving.']);
+            }
+            if ($item->status === 'pending' && BusinessVerification::enabled()
+                && $item->members()->whereKey($request->user()->id)->wherePivot('role', 'owner')->exists()
+                && ! BusinessVerification::application($item->id, null)) {
+                BusinessVerification::record($item->id, $request->user()->id, null, BusinessVerification::validate($request, true));
             }
             $previousEmail = $item->public_email;
             $item->fill(collect($data)->except('version')->all());

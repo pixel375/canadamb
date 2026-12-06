@@ -16,6 +16,8 @@ final class PrivacyImpact
         'Agent applications reviewed' => ['real_estate_agent_profiles', 'reviewer_id'],
         'Business memberships' => ['business_memberships', 'user_id'],
         'Business claims' => ['business_claims', 'user_id'],
+        'Business verification applications' => ['business_verifications', 'user_id'],
+        'Business verifications reviewed' => ['business_verifications', 'reviewer_id'],
         'Business profile media' => ['business_profile_media', 'author_id'],
         'Business media reviewed' => ['business_profile_media', 'reviewer_id'],
         'Business updates' => ['business_updates', 'author_id'],

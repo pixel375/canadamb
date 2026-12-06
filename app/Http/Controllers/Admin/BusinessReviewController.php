@@ -11,6 +11,7 @@ use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
+use App\Support\BusinessVerification;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
 use Illuminate\Http\Request;
@@ -95,6 +96,9 @@ class BusinessReviewController extends Controller
             abort_unless(hash_equals($item->profileVersion(), $version), 409, 'This profile changed. Reload before reviewing.');
             $data = $this->decision($request);
             $filters = $this->returnFilters($request, 'page');
+            if ($data['decision'] === 'approved') {
+                BusinessVerification::confirm($request, $item, null);
+            }
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
             if (OwnerNotifications::enabled()) {
                 DB::table('business_memberships')->where('business_id', $item->id)->where('role', 'owner')
@@ -129,6 +133,7 @@ class BusinessReviewController extends Controller
                     throw ValidationException::withMessages(['decision' => 'An independent reviewer can approve only unclaimed active profiles.']);
                 }
 
+                BusinessVerification::confirm($request, $business, $claim);
                 $business->members()->syncWithoutDetaching([$row->user_id => ['role' => 'owner']]);
                 BusinessInquirySettings::reset($business->id);
                 BusinessChanges::invalidateContact($business->id);

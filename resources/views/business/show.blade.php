@@ -67,6 +67,7 @@
                             <details @if($errors->any()) open @endif><summary>Request ownership</summary>
                                 <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/claim') }}">
                                     @csrf
+                                    @if(\App\Support\BusinessVerification::enabled())<x-business-verification-fields/>@endif
                                     <label>Business contact email<input type="email" name="contact_email" required maxlength="254" value="{{ old('contact_email') }}"></label>
                                     <label>How can we verify ownership?<textarea name="evidence" required minlength="30" maxlength="2400" rows="4">{{ old('evidence') }}</textarea><small class="field-note">Describe evidence you can share with reviewers. Keep private documents and passwords out of this form.</small></label>
                                     <button class="button button-primary">Request a claim</button>

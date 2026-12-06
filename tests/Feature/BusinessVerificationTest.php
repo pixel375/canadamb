@@ -1,0 +1,84 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Business;
+use App\Models\Location;
+use App\Models\User;
+use App\Support\BusinessVerification;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class BusinessVerificationTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function runDatabaseMigrations()
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-business-migrations'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            DB::table('business_verifications')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-business-migrations'])->assertSuccessful();
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
+
+    public function test_new_profile_requires_private_business_verification_before_activation(): void
+    {
+        config(['network.business_verification' => true]);
+        $owner = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $url = 'https://brandonmb.ca/account/businesses';
+        $data = ['name' => 'Verification Workshop', 'category' => 'services', 'address' => '19 Fixture Road'];
+        $this->actingAs($owner)->post($url, $data)->assertSessionHasErrors('business_email');
+        $this->post($url, $data + $this->details() + [
+            'business_email' => 'private@example.test', 'authority_evidence' => 'I can demonstrate my authority through the business office.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $business = Business::where('name', 'Verification Workshop')->sole();
+        $application = BusinessVerification::application($business->id, null);
+        $this->assertSame('pending', $business->status);
+        $review = 'https://canadamb.ca/admin/business-review/'.$business->id;
+        $decision = ['version' => $business->profileVersion(), 'decision' => 'approved', 'notes' => 'Independent business verification.'];
+        $this->actingAs($admin)->postJson($review, $decision)->assertUnprocessable();
+        $this->post($review, $decision + $this->confirmation($application))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $business->fresh()->status);
+        $this->assertSame($owner->email, $owner->fresh()->email);
+        $this->assertNotNull(BusinessVerification::application($business->id, null)->confirmed_at);
+        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertDontSee('private@example.test');
+    }
+
+    public function test_claim_requires_confirmation_even_if_intake_is_disabled_after_submission(): void
+    {
+        config(['network.business_verification' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $business = Business::create(['slug' => 'verification-claim', 'name' => 'Verification Claim', 'category' => 'services', 'status' => 'active']);
+        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '25 Fixture Road']);
+        $this->actingAs($member)->post('https://brandonmb.ca/businesses/verification-claim/claim', $this->details() + [
+            'contact_email' => 'claim@example.test', 'evidence' => 'I can demonstrate my authority through the business office.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $claim = DB::table('business_claims')->where('business_id', $business->id)->value('id');
+        $application = BusinessVerification::application($business->id, $claim);
+        config(['network.business_verification' => false]);
+        $url = 'https://canadamb.ca/admin/business-claims/'.$claim;
+        $decision = ['decision' => 'approved', 'notes' => 'Independent business verification.'];
+        $this->actingAs($admin)->postJson($url, $decision)->assertUnprocessable();
+        $this->post($url, $decision + $this->confirmation($application))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $member->id, 'role' => 'owner']);
+        $this->assertSame($member->email, $member->fresh()->email);
+    }
+
+    private function details(): array
+    {
+        return ['contact_name' => 'Fixture Contact', 'contact_role' => 'Owner', 'authority_declaration' => 1];
+    }
+
+    private function confirmation(object $application): array
+    {
+        return ['verification_version' => BusinessVerification::version($application), 'business_email_confirmed' => 1, 'business_authority_confirmed' => 1];
+    }
+}

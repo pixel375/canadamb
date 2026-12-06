@@ -15,7 +15,8 @@
                 @if($history)
                     <p class="field-note">{{ ucfirst($item->status) }} · Historical record</p>
                 @else
-                    <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters"/>
+                    @php($verification = \App\Support\BusinessVerification::application($item->id, null))
+                    <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
                 @endif
             </article>
         @empty<p>No profiles match the current review filters.</p>@endforelse
@@ -31,7 +32,8 @@
                 <p>Account email · {{ $claim->email }}</p><p>Business contact · {{ $claim->contact_email }}</p></div>
                 <p class="prose-text">{{ $claim->evidence }}</p>
                 <p>Confirm ownership independently before approving.</p>
-                <x-review-decision :action="'/admin/business-claims/'.$claim->id" :return-filters="$returnFilters"/>
+                @php($verification = \App\Support\BusinessVerification::application($claim->business_id, $claim->id))
+                <x-review-decision :action="'/admin/business-claims/'.$claim->id" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
                 @endif
             </article>
         @empty<p>No claims match the current review filters.</p>@endforelse
