@@ -45,7 +45,7 @@ class ContentReportReviewController extends Controller
         // The queue must not fetch or display private message bodies. Evidence
         // is available only through an explicit, audited pending-report action.
         $targets = $items->getCollection()->mapWithKeys(fn ($item) => [$item->id => ContentReports::privateType($item->target_type)
-            ? null : ContentReports::forReview($item->target_type, $item->target_id)]);
+            ? null : ContentReports::forReview($item->target_type, $item->target_id, $item)]);
 
         return response()->view('admin.content-reports', compact('items', 'filters', 'targets', 'counts'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
@@ -119,7 +119,8 @@ class ContentReportReviewController extends Controller
             $item = DB::table('content_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             abort_unless($item->status === 'pending', 409);
             abort_if((int) $item->reporter_id === $request->user()->id, 403);
-            $target = ContentReports::forReview($item->target_type, $item->target_id);
+            abort_if($item->target_type === 'property' && ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists(), 403);
+            $target = ContentReports::forReview($item->target_type, $item->target_id, $item);
             abort_if($target && ContentReports::conflicts($target, $request->user()->id), 403);
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
             $data = $request->validate([

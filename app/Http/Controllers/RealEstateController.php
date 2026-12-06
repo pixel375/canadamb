@@ -55,7 +55,7 @@ class RealEstateController extends Controller
         $soldVersion = $request->user()?->id === (int) $item->agent_member_id && $item->transaction === 'sale'
             ? AgentPortfolios::saleVersion($item->id) : null;
 
-        $canReport = $request->user()?->hasVerifiedEmail() && ContentReports::enabled()
+        $canReport = $request->user()?->hasVerifiedEmail() && ContentReports::propertyReportingEnabled()
             && ! PropertyListing::whereKey($item->id)->where('owner_id', $request->user()->id)->exists();
 
         return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion', 'canReport'))

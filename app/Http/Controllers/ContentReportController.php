@@ -34,10 +34,20 @@ class ContentReportController extends Controller
 
     public function create(Request $request, string $type, int $target)
     {
-        $item = ContentReports::visible($request->attributes->get('site'), $type, $target, $request->user()->id);
-        $reported = DB::table('content_reports')->where(['reporter_id' => $request->user()->id, 'target_type' => $type, 'target_id' => $target])->exists();
+        [$item, $reported, $generation] = DB::transaction(function () use ($request, $type, $target) {
+            if ($type === 'property') {
+                abort_unless(ContentReports::propertyReportingEnabled(), 404);
+                PropertyListing::lockForUpdate()->findOrFail($target);
+            }
+            $item = ContentReports::visible($request->attributes->get('site'), $type, $target, $request->user()->id);
+            $generation = $type === 'property' ? ContentReports::propertyEvidence($target)['target_generation'] : null;
+            $reported = DB::table('content_reports')->where(['reporter_id' => $request->user()->id, 'target_type' => $type, 'target_id' => $target])
+                ->when($generation !== null, fn ($query) => $query->where('target_generation', $generation))->exists();
 
-        return response()->view('account.report-content', compact('item', 'type', 'target', 'reported'))
+            return [$item, $reported, $generation];
+        });
+
+        return response()->view('account.report-content', compact('item', 'type', 'target', 'reported', 'generation'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -46,13 +56,16 @@ class ContentReportController extends Controller
         $site = $request->attributes->get('site');
         ContentReports::visible($site, $type, $target, $request->user()->id);
         $data = $request->validate(['reason' => ['required', Rule::in(array_keys(ContentReports::REASONS))], 'explanation' => 'required|string|min:10|max:1000']);
-        $created = DB::transaction(function () use ($request, $site, $type, $target, $data) {
+        $generation = $type === 'property' ? $request->validate(['generation' => 'required|string|size:64'])['generation'] : null;
+        $created = DB::transaction(function () use ($request, $site, $type, $target, $data, $generation) {
             if ($type === 'property') {
                 // Serialize report creation with withdrawal, renewal and editing.
                 PropertyListing::lockForUpdate()->findOrFail($target);
             }
             ContentReports::visible($site, $type, $target, $request->user()->id);
-            $created = DB::table('content_reports')->insertOrIgnore($data + [
+            $evidence = $type === 'property' ? ContentReports::propertyEvidence($target) : [];
+            abort_if($type === 'property' && ! hash_equals($evidence['target_generation'], $generation), 409, 'The advertisement changed. Reload before reporting.');
+            $created = DB::table('content_reports')->insertOrIgnore($data + $evidence + [
                 'reporter_id' => $request->user()->id, 'site_id' => $site->id, 'target_type' => $type,
                 'target_id' => $target, 'created_at' => now(), 'updated_at' => now(),
             ]);

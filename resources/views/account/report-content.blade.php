@@ -5,6 +5,9 @@
             @if($reported)<p>You have already reported this content.</p><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/content-reports') }}">My content reports</a>@else
             <p>Reports are private and reviewed by authorized moderators. @if($type === 'message')Submitting a report allows an independent authorized reviewer to see this specific message, not the rest of your conversation. @elseif(in_array($type, ['message-photo', 'message-document'], true))Submitting this report permits an independent authorized reviewer to download this specific attachment while the report is pending, not other attachments or the conversation. @endif Do not include passwords or unnecessary personal details.</p>
             <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/report/'.$type.'/'.$target) }}" class="form-stack">@csrf
+                @if($generation !== null)
+                    <input type="hidden" name="generation" value="{{ $generation }}">
+                @endif
                 <label>Reason<select name="reason" required><option value="">Choose a reason</option>@foreach(\App\Support\ContentReports::REASONS as $key => $label)<option value="{{ $key }}" @selected(old('reason') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label>Explain the concern<textarea name="explanation" required minlength="10" maxlength="1000" data-character-count>{{ old('explanation') }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <button class="button button-primary">Submit report</button>

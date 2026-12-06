@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\ContentReports;
 use App\Support\NetworkSettings;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -22,7 +23,10 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_24_000003_create_content_reports.php'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/review-publication-migrations'])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-property-report-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('content_reports')->where('target_type', 'property')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-property-report-migrations'])->assertSuccessful();
             DB::table('property_publication_history')->delete();
             DB::table('property_automatic_publications')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/review-publication-migrations'])->assertSuccessful();
@@ -52,7 +56,8 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->get($public)->assertOk()->assertDontSee('href="'.$report.'"', false);
         $this->post('https://brandonmb.ca'.$report, $payload)->assertNotFound();
         $this->actingAs($reader)->get($public)->assertOk()->assertSee('href="'.$report.'"', false);
-        $this->get('https://canadamb.ca'.$report)->assertOk()->assertDontSee('Private fixture road');
+        $payload['generation'] = ContentReports::propertyEvidence($item->id)['target_generation'];
+        $this->get('https://canadamb.ca'.$report)->assertOk()->assertDontSee('Private fixture road')->assertSee($payload['generation']);
         $this->post('https://brandonmb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $id = DB::table('content_reports')->where('target_type', 'property')->value('id');
         $queue = 'https://canadamb.ca/admin/content-reports';
@@ -71,6 +76,40 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->post($queue.'/'.$id, ['note' => 'Independent review and removal completed.'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
         $this->get($public)->assertNotFound();
+    }
+
+    public function test_property_reports_bind_to_the_displayed_generation_and_preserve_historical_copy(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
+            'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
+        $owner = User::factory()->create();
+        $reader = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $item = $this->draft($owner);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $report = '/account/report/property/'.$item->id;
+        $queue = 'https://canadamb.ca/admin/content-reports';
+        $this->actingAs($owner)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $original = ContentReports::propertyEvidence($item->id)['target_generation'];
+        $payload = ['reason' => 'misleading', 'explanation' => 'Please review this particular version.', 'generation' => $original];
+        $this->actingAs($reader)->get('https://brandonmb.ca'.$report)->assertOk()->assertSee($original);
+        $this->post('https://brandonmb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('https://canadamb.ca'.$report, $payload)->assertRedirect();
+        $first = DB::table('content_reports')->where('target_type', 'property')->sole();
+        $this->actingAs($admin)->post($queue.'/'.$first->id, ['note' => 'Independent review completed.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($owner)->post($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertRedirect();
+        $item->refresh()->update(['title' => 'Second version fixture']);
+        $this->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $current = ContentReports::propertyEvidence($item->id)['target_generation'];
+        $this->assertNotSame($original, $current);
+        $this->actingAs($reader)->postJson('https://brandonmb.ca'.$report, $payload)->assertStatus(409);
+        $this->get('https://canadamb.ca'.$report)->assertOk()->assertSee($current)->assertDontSee('You have already reported this content.');
+        $payload['generation'] = $current;
+        $this->post('https://canadamb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('content_reports', 2);
+        $this->actingAs($admin)->get($queue.'?reference='.$first->id)->assertOk()
+            ->assertSee('Publication writer fixture')->assertDontSee('Second version fixture')->assertDontSee('Private fixture road');
+        $this->get($queue.'?status=pending')->assertOk()->assertSee('Second version fixture')->assertDontSee('Publication writer fixture');
     }
 
     public function test_renewal_and_editing_retire_previous_approval_and_keep_listing_identity(): void

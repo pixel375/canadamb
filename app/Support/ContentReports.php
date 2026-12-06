@@ -46,6 +46,8 @@ final class ContentReports
         }
 
         if ($type === 'property') {
+            abort_unless(self::propertyReportingEnabled(), 404);
+
             return PublicProperties::visible($site)->whereNotIn('id', PropertyListing::where('owner_id', $member)->select('id'))->findOrFail($id);
         }
 
@@ -140,25 +142,67 @@ final class ContentReports
         return $business && $business->members()->whereKey($reviewer)->exists();
     }
 
+    public static function propertyReportingEnabled(): bool
+    {
+        return self::enabled() && Schema::hasColumns('content_reports', ['target_generation', 'property_evidence']);
+    }
+
+    public static function propertyGeneration(object $snapshot): string
+    {
+        return hash('sha256', json_encode([$snapshot->authority_reference, $snapshot->approved_at], JSON_THROW_ON_ERROR));
+    }
+
+    // Caller holds the property lock and has checked current public visibility.
+    public static function propertyEvidence(int $property): array
+    {
+        $snapshot = DB::table('property_publications')->where('property_listing_id', $property)->firstOrFail();
+        $fields = ['title', 'description', 'location_id', 'transaction', 'property_type', 'seller_type', 'price_cents',
+            'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'approved_at', 'expires_at'];
+        $copy = array_intersect_key((array) $snapshot, array_flip($fields));
+        $copy['photo_digests'] = DB::table('property_publication_photos')->where('property_listing_id', $property)
+            ->orderBy('property_photo_id')->get(['property_photo_id', 'image_sha256', 'thumbnail_sha256'])->all();
+
+        return ['target_generation' => self::propertyGeneration($snapshot), 'property_evidence' => json_encode($copy, JSON_THROW_ON_ERROR)];
+    }
+
     public static function propertyPending(int $property): bool
     {
         return Schema::hasTable('content_reports') && DB::table('content_reports')->where('target_type', 'property')
             ->where('target_id', $property)->where('status', 'pending')->exists();
     }
 
-    private static function propertyForReview(int $id): ?PropertyListing
+    private static function propertyForReview(int $id, ?object $report): ?PropertyListing
     {
-        // Never substitute private draft copy, address or photos for a report.
-        if (! Schema::hasTable('property_publications')) {
+        // Never substitute current copy for historical evidence, or private
+        // draft fields for public copy. Legacy pending reports may use the
+        // still-locked original snapshot; historical legacy evidence is unknown.
+        if (! Schema::hasTable('property_publications') || ! $report) {
+            return null;
+        }
+        $draft = PropertyListing::whereKey($id)->first(['id', 'owner_id', 'status']);
+        if (! $draft) {
+            return null;
+        }
+        $snapshot = DB::table('property_publications')->where('property_listing_id', $id)->first();
+        if (filled($report->target_generation ?? null)) {
+            $copy = json_decode($report->property_evidence ?? '', true);
+            if (! is_array($copy) || ! is_string($copy['title'] ?? null) || ! is_string($copy['description'] ?? null)) {
+                return null;
+            }
+            $same = $snapshot && hash_equals(self::propertyGeneration($snapshot), $report->target_generation);
+            $draft->forceFill(['title' => $copy['title'], 'description' => $copy['description'],
+                'status' => $same ? $draft->status : null]);
+
+            return $draft;
+        }
+        if ($report->status !== 'pending' || ! $snapshot) {
             return null;
         }
 
-        return PropertyListing::query()->join('property_publications as snapshot', 'snapshot.property_listing_id', '=', 'property_listings.id')
-            ->where('property_listings.id', $id)->first(['property_listings.id', 'property_listings.owner_id', 'property_listings.status',
-                'snapshot.title', 'snapshot.description']);
+        return $draft->forceFill(['title' => $snapshot->title, 'description' => $snapshot->description]);
     }
 
-    public static function forReview(string $type, int $id): ?Model
+    public static function forReview(string $type, int $id, ?object $report = null): ?Model
     {
         return match ($type) {
             'discussion' => CommunityThread::find($id),
@@ -168,7 +212,7 @@ final class ContentReports
             'business' => Business::find($id),
             'business-update' => BusinessUpdate::with('branch.business')->find($id),
             'profile' => User::select('id', 'name')->find($id),
-            'property' => self::propertyForReview($id),
+            'property' => self::propertyForReview($id, $report),
             'message', 'message-photo', 'message-document' => Message::with('conversation:id,buyer_id,seller_id')->find($id),
             default => null,
         };

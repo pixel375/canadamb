@@ -60,6 +60,9 @@ final class RetentionInventory
         $counts['Invalidated business verification evidence'] = Schema::hasColumns('business_verifications', ['invalidated_at'])
             ? DB::table('business_verifications')->whereNotNull('invalidated_at')->where('invalidated_at', '<', $cutoff)->count() : null;
 
+        $counts['Property report evidence records'] = Schema::hasColumns('content_reports', ['target_generation', 'property_evidence'])
+            ? DB::table('content_reports')->where('target_type', 'property')->whereNotNull('property_evidence')->where('created_at', '<', $cutoff)->count() : null;
+
         return $counts;
     }
 }

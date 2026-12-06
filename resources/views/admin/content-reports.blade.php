@@ -24,7 +24,7 @@
                         @endif
                     @else<p>Evidence access closed after resolution.</p>@endif
                 </div>
-            @elseif($target)<div class="panel"><p class="section-label">Current target @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>{{ \App\Support\ContentReports::label($target) }}</h3><p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>Target no longer exists.</p>@endif
+            @elseif($target)<div class="panel"><p class="section-label">{{ $item->target_type === 'property' ? 'Reported advertisement' : 'Current target' }} @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>{{ \App\Support\ContentReports::label($target) }}</h3><p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>{{ $item->target_type === 'property' ? 'Original advertisement evidence unavailable.' : 'Target no longer exists.' }}</p>@endif
             @if($item->status === 'pending' && $item->target_type === 'property' && $target && in_array($target->status, ['published', 'sold'], true) && config('network.property_drafts'))
                 <a class="button button-outline" href="/admin/properties/{{ $item->target_id }}">Review property / withdraw advertisement</a>
             @endif
