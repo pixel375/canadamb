@@ -1,0 +1,46 @@
+# CanadaMB — current launch handoff
+
+Status: private prelaunch only. Last independently verified candidate v0.9.76, ccac2669. This document organizes remaining decisions; it is not a launch authorization, final freeze or assertion that the site has no defects. The ordinary guarded workflow continues to reject public switches.
+
+## Already established — do not repeat without changed conditions
+
+- Exact core CI, integrated two-host browser QA, independent production checks, 31 reviewed schema proposals and separate Other/Custom activation, retained rollback/backup pair.
+- Scheduler canary succeeded on v0.9.74, run 47603332229; ongoing monitoring remains separate.
+- hPanel account baseline supplied; no saturation in the supplied window. Do not confuse host filesystem capacity with account quota. Recheck at final freeze and investigate reported 503s using incident-window evidence.
+- The December 2 owner-approved isolated database restoration before integrated activation was historical evidence; not a fresh recovery of the current retained database and media. No new production-data transfer is authorized.
+- Retired searches and match alerts remain off; ordinary bookmarks stay. Public property advertising, real payment checkout, external broadcasts/push and news polling remain unavailable or separately gated.
+
+## Ordered owner handoff — proposed free-core scope
+
+| Step | Owner decision or action | Technical follow-up and stop condition |
+| --- | --- | --- |
+| 1 | Confirm free-core scope (both current portals; discussions, events, Marketplace, jobs, businesses, news, shared account/messaging); choose whether optional weather remains enabled. | Verify actual approved feature subset and keep separately gated public property, commercial delivery, newcomer publication and unapproved providers off. No scope assumed from this proposal. |
+| 2 | Supply legal operator identity, monitored support/privacy mailbox and responsible person; review the draft policies, minimum age, retention, moderation/appeals and incident ownership. | Prepare final policy version/acceptance mechanism, contact setup and privacy workflow from approved decisions. Do not open while policy/contact or erasure fulfillment path is inadequate. |
+| 3 | Choose SMTP provider, approved branded sender and private credential configuration. | Verify DNS authentication and controlled delivery of verification/reset/recovery; keep secrets out of chat and Git. Do not enable external alerts by implication. |
+| 4 | Agree isolated current backup recovery approach and authorized destination; approve a bounded capacity test or document a reviewed alternative. | Rehearse DB and media recovery and validate rollback eligibility; no overwrite of live, no unapproved transfer. Define capacity stop criteria. Establish an accountable uptime/error monitoring recipient and cadence. |
+| 5 | Review genuine opening content and identified test record IDs, confirm source permissions and geography; do not require optional bulk imports for free launch. | Prepare time-sensitive items near approved opening; no synthetic public listings or automatic purge. No geography inference from unreviewed official matches. |
+| 6 | Real desktop/mobile acceptance on both hosts, controlled accounts, Android PWA/iOS home screen, keyboard and accessibility. | Reuse module acceptance documents; record device, version, expected/observed behavior and pass/fail without private contents. Repair concrete findings and repeat affected tests. |
+| 7 | Explicit final candidate freeze and separate approvals for public access, signup and indexing. | Follow the opening rehearsal below; no public opening until a reviewed exact release procedure is implemented and verified. |
+
+Read [OWNER_LAUNCH_CHECKLIST.md](OWNER_LAUNCH_CHECKLIST.md), [LAUNCH_POLICY_REVIEW.md](LAUNCH_POLICY_REVIEW.md), [PRIVACY_RETENTION.md](PRIVACY_RETENTION.md), [LAUNCH_OPERATIONS.md](LAUNCH_OPERATIONS.md) and [LAUNCH_SEO.md](LAUNCH_SEO.md) for detailed evidence and prerequisites.
+
+## Opening rehearsal — non-executable review plan
+
+All transitions are separately authorized, first tested on disposable data, and tied to a reviewed SHA, fresh recovery reference and both-domain verification. Do not edit production env or remove password protection based on this file. The existing private deployment workflow is not a public launch procedure.
+
+| Phase | Preview gate | Public registration | Public indexing | Expected external behavior |
+| --- | --- | --- | --- | --- |
+| Private candidate | On | Off | Off | Both homepages and sensitive routes gated; robots disallow all; public install metadata only. |
+| Public browse | Off | Off | Off | Approved public pages available; registration GET/POST denied; robots disallow all and HTML noindex; account/admin routes still require authorization. |
+| Public signup | Off | On | Off | Approved signup and verification flows work; local registration fixes community; signup abuse limits and recovery verified; no indexing. |
+| Public indexing | Off | On (if separately approved) | On | Only approved public pages eligible; correct same-host sitemaps/canonical metadata; private/account/admin/profile/filtered pages stay nonindexable or access-controlled. |
+
+The actual launch may omit signup or indexing until separately ready. Test both domains, anonymous/private routes, existing members and local scope, protected media, robots, sitemaps, email delivery and disabled optional features. Verify no accidental mail/push/news delivery. Record gates and exact release after each approved change. On exposure, severe errors, data/authorization regression or unintended external sends, stop opening, restore the approved safe configuration through the reviewed procedure, preserve evidence, and verify both hosts. No automated destructive rollback; database compatibility and rollback approval remain mandatory.
+
+## Deferred scope
+
+Separate decisions for public real estate, actual paid ads/checkout, newcomer publication, new portals, bulk business datasets, translations and external digests. No further routine changes for optional scope without owner prioritization.
+
+## Next execution
+
+Verify v0.9.77 CI/live, then present this consolidated handoff; prioritize approved configuration and concrete acceptance defects. A separately reviewed opening procedure and current isolated recovery remain independent technical work once their decisions and prerequisites are known. No more speculative version bumps solely to re-record green status.

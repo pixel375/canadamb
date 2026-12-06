@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Site;
+use App\Models\User;
 use App\Support\Identity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -73,6 +74,29 @@ class PrelaunchTest extends TestCase
             ->assertStatus(303)->assertRedirect('/');
         config(['network.prelaunch_password_hash' => 'invalid']);
         $this->get('https://canadamb.ca/')->assertForbidden();
+    }
+
+    public function test_public_switches_cannot_override_the_preview_gate(): void
+    {
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.prelaunch_password_hash' => password_hash('preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
+            'network.public_registration_enabled' => true,
+            'network.public_indexing_enabled' => true,
+        ]);
+
+        $before = User::count();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            foreach (['/', '/register', '/sitemap.xml', '/account/messages', '/admin/readiness', '/sw.js'] as $path) {
+                $this->get($host.$path)->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            }
+            $this->post($host.'/register', [])->assertForbidden();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+            $this->get($host.'/app.webmanifest')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        $this->assertDatabaseCount('users', $before);
     }
 
     public function test_news_polling_is_disabled_in_prelaunch_even_if_enabled_in_environment(): void
