@@ -19,6 +19,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     public function runDatabaseMigrations()
     {
         $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_24_000003_create_content_reports.php'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/review-publication-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
@@ -28,9 +29,48 @@ class PropertyPublicationProvenanceTest extends TestCase
             DB::table('property_publication_photos')->delete();
             DB::table('property_publications')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
+            $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations/2026_11_24_000003_create_content_reports.php'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_property_reports_are_scoped_and_preserve_the_snapshot_until_independent_review(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
+            'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
+        $owner = User::factory()->create(['role' => 'network_admin']);
+        $reader = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $item = $this->draft($owner);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $public = 'https://brandonmb.ca/real-estate/'.$item->id;
+        $report = '/account/report/property/'.$item->id;
+        $payload = ['reason' => 'misleading', 'explanation' => 'Please independently review this advertisement.'];
+        $this->actingAs($reader)->get('https://brandonmb.ca'.$report)->assertNotFound();
+        $this->actingAs($owner)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertOk()->assertDontSee('href="'.$report.'"', false);
+        $this->post('https://brandonmb.ca'.$report, $payload)->assertNotFound();
+        $this->actingAs($reader)->get($public)->assertOk()->assertSee('href="'.$report.'"', false);
+        $this->get('https://canadamb.ca'.$report)->assertOk()->assertDontSee('Private fixture road');
+        $this->post('https://brandonmb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $id = DB::table('content_reports')->where('target_type', 'property')->value('id');
+        $queue = 'https://canadamb.ca/admin/content-reports';
+        $this->actingAs($owner)->get($queue)->assertOk()->assertDontSee('Please independently review this advertisement.');
+        $this->postJson($queue.'/'.$id, ['note' => 'Conflicted owner review.'])->assertForbidden();
+        $this->postJson($path.'/renew', $this->submission($item))->assertStatus(409);
+        $this->postJson($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertStatus(409);
+        $this->get($public)->assertOk();
+        $this->actingAs($admin)->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
+            ->assertSee('Review property / withdraw advertisement');
+        $this->post('https://canadamb.ca/admin/properties/'.$item->id.'/withdraw-publication', [
+            'version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertNotFound();
+        $this->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road');
+        $this->post($queue.'/'.$id, ['note' => 'Independent review and removal completed.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
+        $this->get($public)->assertNotFound();
     }
 
     public function test_renewal_and_editing_retire_previous_approval_and_keep_listing_identity(): void
@@ -156,6 +196,8 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->assertDatabaseHas('property_publications', ['property_listing_id' => $item->id, 'reviewer_id' => $admin->id]);
         $this->assertDatabaseMissing('property_automatic_publications', ['property_listing_id' => $item->id]);
         $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertOk();
+        $member->forceFill(['email_verified_at' => null])->save();
+        $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertNotFound();
     }
 
     private function draft(User $member): PropertyListing

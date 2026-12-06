@@ -1,5 +1,5 @@
 <x-layouts.admin title="Content reports">
-    <div class="page-intro"><div><h1>Content reports</h1><p>Review concerns about discussions, events, jobs, businesses, member profiles and individually reported private messages. Resolve reports separately from content moderation.</p></div><a class="button button-outline" href="/admin/community">Community moderation</a></div>
+    <div class="page-intro"><div><h1>Content reports</h1><p>Review concerns about discussions, events, jobs, businesses, property advertisements, member profiles and individually reported private messages. Resolve reports separately from content moderation.</p></div><a class="button button-outline" href="/admin/community">Community moderation</a></div>
     <nav class="admin-queue-tabs" aria-label="Report review status">
         @foreach(['all', 'pending', 'resolved'] as $status)
             @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status])))
@@ -25,6 +25,9 @@
                     @else<p>Evidence access closed after resolution.</p>@endif
                 </div>
             @elseif($target)<div class="panel"><p class="section-label">Current target @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>{{ \App\Support\ContentReports::label($target) }}</h3><p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>Target no longer exists.</p>@endif
+            @if($item->status === 'pending' && $item->target_type === 'property' && $target && in_array($target->status, ['published', 'sold'], true) && config('network.property_drafts'))
+                <a class="button button-outline" href="/admin/properties/{{ $item->target_id }}">Review property / withdraw advertisement</a>
+            @endif
             @if($item->status === 'pending')<form method="post" action="/admin/content-reports/{{ $item->id }}" class="form-stack">@csrf @foreach(['status', 'type', 'reference', 'target_reference', 'reason', 'sort'] as $key) @if(isset($filters[$key]))<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $filters[$key] }}">@endif @endforeach<label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
         </article>
     @empty<p>No reports match these filters.</p>@endforelse{{ $items->links() }}</section>

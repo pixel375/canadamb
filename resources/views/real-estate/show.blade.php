@@ -44,7 +44,11 @@
             @endauth
             <p class="field-note">Location: {{ $item->location->name }}, Manitoba. Exact addresses and legal descriptions are not displayed.</p>
         </article>
-        <section class="panel mt-4 form-stack"><h2>Stay safe</h2><p>Confirm the advertiser's authority independently. Do not send deposits or personal documents before verifying the property and the recipient.</p><a class="text-link" href="/contact?topic=safety">Report a property concern</a></section>
+        <section class="panel mt-4 form-stack"><h2>Stay safe</h2><p>Confirm the advertiser's authority independently. Do not send deposits or personal documents before verifying the property and the recipient.</p>@if($canReport)
+                <a class="text-link" href="/account/report/property/{{ $item->id }}">Report a property concern</a>
+            @else
+                <a class="text-link" href="/contact?topic=safety">Contact support about a property</a>
+            @endif</section>
         @if($related->isNotEmpty())<section class="mt-4"><h2>Similar properties nearby</h2><div class="property-result-grid">@foreach($related as $suggestion)<x-property-card :item="$suggestion"/>@endforeach</div></section>@endif
     </div>
 </x-layouts.site>

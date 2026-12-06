@@ -115,6 +115,7 @@ final class AgentPortfolios
             ->join('agent_property_links as history', 'history.property_listing_id', '=', 'publication.property_listing_id')
             ->where('history.user_id', $member)->where('draft.status', 'sold')
             ->whereNotNull('history.sold_at')->where('history.sold_at', '<=', now())
+            ->whereColumn('publication.approved_at', '<=', 'history.sold_at')->whereColumn('publication.expires_at', '>', 'history.sold_at')
             ->whereColumn('draft.location_id', 'publication.location_id')
             ->where('publication.transaction', 'sale')->whereIn('publication.seller_type', ['agent', 'brokerage'])
             ->whereIn('publication.property_type', array_keys(PropertyListing::TYPES))

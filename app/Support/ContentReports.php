@@ -9,6 +9,7 @@ use App\Models\CommunityReply;
 use App\Models\CommunityThread;
 use App\Models\JobPosting;
 use App\Models\Message;
+use App\Models\PropertyListing;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Schema;
 
 final class ContentReports
 {
-    public const TYPES = ['discussion' => 'Discussion', 'reply' => 'Discussion reply', 'event' => 'Event', 'job' => 'Job posting', 'business' => 'Business profile', 'business-update' => 'Business update', 'profile' => 'Member profile', 'message' => 'Private message', 'message-photo' => 'Private message photo', 'message-document' => 'Private text attachment'];
+    public const TYPES = ['discussion' => 'Discussion', 'reply' => 'Discussion reply', 'event' => 'Event', 'job' => 'Job posting', 'business' => 'Business profile', 'business-update' => 'Business update', 'profile' => 'Member profile', 'property' => 'Property advertisement', 'message' => 'Private message', 'message-photo' => 'Private message photo', 'message-document' => 'Private text attachment'];
 
     public const REASONS = ['spam' => 'Spam or scam', 'harassment' => 'Harassment or threats', 'privacy' => 'Personal information', 'misleading' => 'Misleading content', 'other' => 'Other concern'];
 
@@ -42,6 +43,10 @@ final class ContentReports
                 ->whereHas('conversation', fn ($query) => $query->forMember($member))
                 ->when($type === 'message-photo', fn ($query) => $query->whereHas('attachment'))
                 ->when($type === 'message-document', fn ($query) => $query->whereHas('document'))->firstOrFail();
+        }
+
+        if ($type === 'property') {
+            return PublicProperties::visible($site)->whereNotIn('id', PropertyListing::where('owner_id', $member)->select('id'))->findOrFail($id);
         }
 
         $community = app(Community::class);
@@ -84,6 +89,9 @@ final class ContentReports
             $query->where(fn ($report) => $report->where('target_type', '!=', $type)
                 ->orWhereNotExists(fn ($target) => $target->selectRaw('1')->from($table)->whereColumn($table.'.id', 'content_reports.target_id')->where('author_id', $reviewer)));
         }
+        $query->where(fn ($report) => $report->where('target_type', '!=', 'property')
+            ->orWhereNotExists(fn ($target) => $target->selectRaw('1')->from('property_listings')
+                ->whereColumn('property_listings.id', 'content_reports.target_id')->where('owner_id', $reviewer)));
         $query->where(fn ($report) => $report->where('target_type', '!=', 'business')
             ->orWhereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
                 ->whereColumn('business_id', 'content_reports.target_id')->where('user_id', $reviewer)));
@@ -115,6 +123,9 @@ final class ContentReports
 
     public static function conflicts(Model $target, int $reviewer): bool
     {
+        if ($target instanceof PropertyListing) {
+            return (int) $target->owner_id === $reviewer;
+        }
         if ($target instanceof User) {
             return (int) $target->id === $reviewer;
         }
@@ -129,6 +140,24 @@ final class ContentReports
         return $business && $business->members()->whereKey($reviewer)->exists();
     }
 
+    public static function propertyPending(int $property): bool
+    {
+        return Schema::hasTable('content_reports') && DB::table('content_reports')->where('target_type', 'property')
+            ->where('target_id', $property)->where('status', 'pending')->exists();
+    }
+
+    private static function propertyForReview(int $id): ?PropertyListing
+    {
+        // Never substitute private draft copy, address or photos for a report.
+        if (! Schema::hasTable('property_publications')) {
+            return null;
+        }
+
+        return PropertyListing::query()->join('property_publications as snapshot', 'snapshot.property_listing_id', '=', 'property_listings.id')
+            ->where('property_listings.id', $id)->first(['property_listings.id', 'property_listings.owner_id', 'property_listings.status',
+                'snapshot.title', 'snapshot.description']);
+    }
+
     public static function forReview(string $type, int $id): ?Model
     {
         return match ($type) {
@@ -139,6 +168,7 @@ final class ContentReports
             'business' => Business::find($id),
             'business-update' => BusinessUpdate::with('branch.business')->find($id),
             'profile' => User::select('id', 'name')->find($id),
+            'property' => self::propertyForReview($id),
             'message', 'message-photo', 'message-document' => Message::with('conversation:id,buyer_id,seller_id')->find($id),
             default => null,
         };

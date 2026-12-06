@@ -103,6 +103,7 @@ final class PropertyPublishing
         abort_unless($item->status === 'published' && hash_equals($item->contentVersion(), $version), 409);
         $snapshot = DB::table('property_publications')->where('property_listing_id', $property)->lockForUpdate()->firstOrFail();
         abort_unless($snapshot->revoked_at === null, 409);
+        abort_if(ContentReports::propertyPending($property), 409, 'This advertisement has a pending report. You may withdraw it, or contact support before editing or renewing.');
         $photos = DB::table('property_publication_photos')->where('property_listing_id', $property)->lockForUpdate()->get();
         $automatic = DB::table('property_automatic_publications')->where('property_listing_id', $property)->lockForUpdate()->first();
         $agent = Schema::hasTable('agent_property_links')

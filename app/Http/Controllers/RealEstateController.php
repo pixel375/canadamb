@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Models\PropertyListing;
 use App\Support\AgentPortfolios;
+use App\Support\ContentReports;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PropertySaves;
@@ -53,7 +55,10 @@ class RealEstateController extends Controller
         $soldVersion = $request->user()?->id === (int) $item->agent_member_id && $item->transaction === 'sale'
             ? AgentPortfolios::saleVersion($item->id) : null;
 
-        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion'))
+        $canReport = $request->user()?->hasVerifiedEmail() && ContentReports::enabled()
+            && ! PropertyListing::whereKey($item->id)->where('owner_id', $request->user()->id)->exists();
+
+        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion', 'canReport'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

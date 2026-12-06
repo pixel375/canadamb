@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PropertyListing;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\ContentReports;
@@ -46,6 +47,10 @@ class ContentReportController extends Controller
         ContentReports::visible($site, $type, $target, $request->user()->id);
         $data = $request->validate(['reason' => ['required', Rule::in(array_keys(ContentReports::REASONS))], 'explanation' => 'required|string|min:10|max:1000']);
         $created = DB::transaction(function () use ($request, $site, $type, $target, $data) {
+            if ($type === 'property') {
+                // Serialize report creation with withdrawal, renewal and editing.
+                PropertyListing::lockForUpdate()->findOrFail($target);
+            }
             ContentReports::visible($site, $type, $target, $request->user()->id);
             $created = DB::table('content_reports')->insertOrIgnore($data + [
                 'reporter_id' => $request->user()->id, 'site_id' => $site->id, 'target_type' => $type,
