@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\ProfessionalTransitionReview;
 use Tests\TestCase;
 
 class ProfessionalProfileMigrationRehearsalTest extends TestCase
@@ -226,6 +227,19 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $archived = json_decode($history->record, true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('Original agent fixture', $archived['snapshot']['title']);
         $this->assertDatabaseHas('audit_logs', ['id' => $archived['automatic']['authority_audit_id']]);
+        $this->assertSame([], ProfessionalTransitionReview::historicalEvidenceProblems($history));
+        $authority = DB::table('audit_logs')->where('id', $archived['automatic']['authority_audit_id'])->sole();
+        $policy = DB::table('configuration_revisions')->where('id', $archived['automatic']['policy_revision_id'])->sole();
+        $missing = clone $history;
+        $altered = $archived;
+        $altered['automatic']['authority_audit_id'] = 0;
+        $altered['automatic']['policy_revision_id'] = 0;
+        $missing->record = json_encode($altered, JSON_THROW_ON_ERROR);
+        $this->assertSame(['Historical authority evidence missing or mismatched.', 'Historical policy revision missing.'], ProfessionalTransitionReview::historicalEvidenceProblems($missing));
+        $altered = $archived;
+        $altered['automatic']['authority_reference'] = 'mismatched-fixture-reference';
+        $missing->record = json_encode($altered, JSON_THROW_ON_ERROR);
+        $this->assertSame(['Historical authority evidence missing or mismatched.'], ProfessionalTransitionReview::historicalEvidenceProblems($missing));
         $this->assertSame(1, RetentionInventory::inspect(30)['Historical automatic property authority references (all ages)']);
         $impact = PrivacyImpact::counts($owner->id);
         foreach (['Member profile preferences', 'Member profile pictures', 'Real estate agent application', 'Business verification applications',
@@ -244,10 +258,72 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $this->assertTrue(ProfessionalProfileReadiness::inspect()['schema_ready']);
         $this->assertDatabaseHas('content_reports', ['id' => $first->id, 'target_generation' => $generation, 'status' => 'resolved']);
         $this->assertDatabaseHas('property_publication_history', ['id' => $history->id]);
+        $this->assertEquals($authority, DB::table('audit_logs')->where('id', $authority->id)->sole());
+        $this->assertEquals($policy, DB::table('configuration_revisions')->where('id', $policy->id)->sole());
+        $this->assertEquals($history, DB::table('property_publication_history')->where('id', $history->id)->sole());
         $this->assertDatabaseHas('agent_property_links', ['property_listing_id' => $property->id]);
         config(['network.real_estate_public_listings' => false, 'network.agent_portfolios' => false, 'network.member_profiles' => false, 'network.member_avatars' => false]);
         $this->get($detail)->assertNotFound();
         $this->get('https://canadamb.ca/real-estate/'.$property->id)->assertNotFound();
         $this->assertDatabaseHas('member_profile_preferences', ['user_id' => $owner->id, 'hide_all' => true]);
+    }
+
+    public function test_review_transition_is_commit_bound_and_fails_closed_on_incomplete_receipts_or_history(): void
+    {
+        $plan = StagedActivationPlan::inspect();
+        $this->artisan('migrate', ['--path' => array_map(fn ($name) => 'database/proposed-migrations/'.$name.'.php', array_keys($plan['migrations']))])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/review-migrations'])->assertSuccessful();
+        config(['network.prelaunch' => true, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
+        $baseline = ProfessionalTransitionReview::history();
+        $manifest = ProfessionalTransitionReview::manifest();
+        $approval = ['scope' => 'isolated-schema-review', 'commit' => ProfessionalTransitionReview::REVIEWED_COMMIT,
+            'manifest_sha256' => ProfessionalTransitionReview::fingerprint($manifest),
+            'baseline_sha256' => ProfessionalTransitionReview::fingerprint($baseline), 'nonce' => 'disposable-fixture-only'];
+        $before = fn (?array $trusted, ?array $receipt, bool $used = false) => ProfessionalTransitionReview::assess($trusted, $receipt, $baseline, $used, 'before');
+        $after = fn (?array $receipt, bool $used = true) => ProfessionalTransitionReview::assess($approval, $receipt, $baseline, $used, 'after');
+        $this->assertTrue($before($approval, $approval)['review_compatible']);
+        $this->assertTrue($before($approval, $approval)['ordinary_guard_accepts']);
+        $this->assertFalse($before($approval, $approval)['production_authorized']);
+        $this->assertFalse($before(null, $approval)['review_compatible']);
+        $this->assertFalse($before($approval, null)['review_compatible']);
+        foreach (['commit', 'manifest_sha256', 'baseline_sha256', 'scope', 'nonce'] as $field) {
+            $changed = array_replace($approval, [$field => 'wrong-fixture-value']);
+            $this->assertFalse($before($approval, $changed)['review_compatible'], $field);
+            if ($field !== 'nonce') {
+                $this->assertFalse($before($changed, $changed)['review_compatible'], $field);
+            }
+        }
+        $this->assertFalse($before($approval, $approval, true)['review_compatible']);
+        config(['network.prelaunch' => false]);
+        $this->assertFalse($before($approval, $approval)['review_compatible']);
+        config(['network.prelaunch' => true, 'network.member_profiles' => true]);
+        $this->assertFalse($before($approval, $approval)['review_compatible']);
+        config(['network.member_profiles' => false]);
+
+        $paths = array_map(fn ($path) => 'database/'.$path.'.php', array_keys($manifest));
+        $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
+        $this->assertTrue($after($approval)['review_compatible'], json_encode($after($approval), JSON_THROW_ON_ERROR));
+        $this->assertFalse($after($approval)['ordinary_guard_accepts']);
+        $this->assertFalse($after($approval)['production_authorized']);
+        $this->assertFalse($after($approval, false)['review_compatible']);
+        $this->assertFalse($after(null)['review_compatible']);
+        $this->assertFalse($before($approval, $approval)['review_compatible']);
+        $last = DB::table('migrations')->orderByDesc('id')->first();
+        DB::table('migrations')->where('id', $last->id)->delete();
+        $this->assertFalse($after($approval)['review_compatible']);
+        DB::table('migrations')->insert((array) $last);
+        $this->assertTrue($after($approval)['review_compatible']);
+        DB::table('migrations')->where('id', $last->id)->update(['batch' => $last->batch + 1]);
+        $this->assertFalse($after($approval)['review_compatible']);
+        DB::table('migrations')->where('id', $last->id)->update(['batch' => $last->batch]);
+        $this->assertTrue($after($approval)['review_compatible']);
+
+        // Empty review schemas can reverse, but this is not a recovery procedure
+        // for populated production data or authorization to reuse a receipt.
+        $this->artisan('migrate:rollback', ['--path' => $paths])->assertSuccessful();
+        $this->assertSame($baseline, ProfessionalTransitionReview::history());
+        $this->assertTrue($before($approval, $approval)['ordinary_guard_accepts']);
+        $this->assertFalse($before($approval, $approval, true)['review_compatible']);
+        $this->assertFalse($after($approval)['review_compatible']);
     }
 }
