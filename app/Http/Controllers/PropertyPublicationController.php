@@ -17,6 +17,24 @@ final class PropertyPublicationController extends Controller
         return redirect('/account/properties/'.$property)->with('status', $published ? 'Advertisement published.' : 'Advertisement submitted for manual approval.');
     }
 
+    public function renew(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64',
+            'authorization_capacity' => 'required|in:owner,authorized-agent',
+            'advertising_consent' => 'accepted', 'public_copy_confirmed' => 'accepted', 'advertiser_eligibility' => 'accepted']);
+        $published = PropertyPublishing::renew($request->attributes->get('site'), $request->user(), $property, $data);
+
+        return redirect('/account/properties/'.$property)->with('status', $published ? 'Advertisement renewed.' : 'Renewal submitted for manual approval.');
+    }
+
+    public function reopen(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64', 'confirm_reopen' => 'accepted']);
+        PropertyPublishing::reopen($request->attributes->get('site'), $request->user(), $property, $data['version']);
+
+        return redirect('/account/properties/'.$property.'/edit')->with('status', 'Advertisement removed from public view for editing.');
+    }
+
     public function approve(Request $request, int $property)
     {
         $data = $request->validate(['version' => 'required|string|size:64', 'owner_authority_checked' => 'accepted',

@@ -49,7 +49,11 @@ class PropertyDraftController extends Controller
         };
         $items = $items->latest('id')->paginate(20)->appends($filters);
 
-        return response()->view('properties.index', compact('items', 'filters', 'statuses', 'counts', 'places'))
+        $publicationDates = PropertyPublishing::hasSnapshots()
+            ? DB::table('property_publications')->whereIn('property_listing_id', $items->getCollection()->modelKeys())->pluck('expires_at', 'property_listing_id')
+            : collect();
+
+        return response()->view('properties.index', compact('items', 'filters', 'statuses', 'counts', 'places', 'publicationDates'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -75,7 +79,9 @@ class PropertyDraftController extends Controller
     {
         $item = $this->owned($request)->with('photos')->findOrFail($property);
 
-        return response()->view('properties.show', ['item' => $item, 'review' => false, 'returnFilters' => $this->ownerReturnFilters($request)])
+        $publication = PropertyPublishing::hasSnapshots() ? DB::table('property_publications')->where('property_listing_id', $item->id)->first() : null;
+
+        return response()->view('properties.show', ['item' => $item, 'review' => false, 'publication' => $publication, 'returnFilters' => $this->ownerReturnFilters($request)])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

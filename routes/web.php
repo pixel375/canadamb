@@ -166,6 +166,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/properties/{property}/withdraw-review', [PropertyDraftController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-review');
     Route::post('/account/properties/{property}/submit', [PropertyDraftController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1');
     Route::post('/account/properties/{property}/publish', [PropertyPublicationController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1,property-publish');
+    Route::post('/account/properties/{property}/renew', [PropertyPublicationController::class, 'renew'])->whereNumber('property')->middleware('throttle:6,1,property-renew');
+    Route::post('/account/properties/{property}/reopen', [PropertyPublicationController::class, 'reopen'])->whereNumber('property')->middleware('throttle:6,1,property-reopen');
     Route::post('/account/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-publication');
     Route::post('/account/properties/{property}/sold', [RealEstateController::class, 'markSold'])->whereNumber('property')->middleware('throttle:6,1,property-sold');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);

@@ -45,7 +45,8 @@ class PropertyListing extends Model
     {
         return DB::table('audit_logs')->whereIn('action', ['property-draft.created', 'property-draft.revised', 'property-draft.authority-declared',
             'property-draft.review', 'property-draft.request-changes', 'property-draft.review-withdrawn', 'property-draft.withdrawn',
-            'property-publication.authority-confirmed', 'property-publication.published', 'property-publication.withdrawn', 'property.agent-reported-sold'])
+            'property-publication.authority-confirmed', 'property-publication.published', 'property-publication.withdrawn',
+            'property-publication.retired-for-revision', 'property.agent-reported-sold'])
             ->where('context->property', $this->id)->latest('id')->first(['id', 'action', 'actor_id', 'context', 'created_at']);
     }
 

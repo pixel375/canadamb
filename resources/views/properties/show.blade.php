@@ -12,6 +12,9 @@
             <h1>{{ $item->title }}</h1>
             <p>{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p>
             <p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span></p>
+            @if(!$review && $item->status === 'published' && ($publication ?? null))
+                <p class="field-note">{{ \Illuminate\Support\Carbon::parse($publication->expires_at)->isPast() ? 'Expired on' : 'Publication expires' }} {{ \Illuminate\Support\Carbon::parse($publication->expires_at)->format('M j, Y') }}</p>
+            @endif
             <div class="property-private-notice">
                 <strong>Authority and review status — private</strong>
                 <p>Private address, legal description and authority records are not included in public listings. Published advertisements use a separate approved snapshot.</p>
@@ -117,6 +120,26 @@
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <p class="field-note">Withdraw the current review and keep your photos. You must submit a new authority declaration before review resumes.</p>
                             <button class="button button-outline">Return to private draft</button>
+                        </form>
+                    </details>
+                @endif
+                @if($item->status === 'published' && ($publication ?? null) && !$publication->revoked_at && \App\Support\PropertyPublishing::revisionEnabled(request()->attributes->get('site')))
+                    <details class="panel form-stack"><summary>Renew advertisement</summary>
+                        <form method="post" action="{{ $path }}/renew" class="form-stack">@csrf
+                            <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                            <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner">I own this property</option><option value="authorized-agent">I have the owner's authorization</option></select></label>
+                            @foreach(['advertising_consent' => 'I have current authority to advertise and consent to renewal.', 'public_copy_confirmed' => 'The description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I remain eligible to advertise and the information is accurate and lawful.'] as $key => $label)
+                                <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
+                            @endforeach
+                            <p class="field-note">If manual moderation applies, the advertisement will be unavailable until approved.</p>
+                            <button class="button button-primary">Renew advertisement</button>
+                        </form>
+                    </details>
+                    <details class="panel form-stack"><summary>Edit advertisement</summary>
+                        <form method="post" action="{{ $path }}/reopen" class="form-stack">@csrf
+                            <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                            <label class="checkbox-line"><input type="checkbox" name="confirm_reopen" value="1" required> Take this advertisement offline for editing. I will submit it again when ready.</label>
+                            <button class="button button-outline">Return to draft and edit</button>
                         </form>
                     </details>
                 @endif

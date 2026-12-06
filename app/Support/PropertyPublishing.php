@@ -69,6 +69,64 @@ final class PropertyPublishing
         }, attempts: 3);
     }
 
+    public static function revisionEnabled(Site $site): bool
+    {
+        return self::enabled($site) && Schema::hasColumns('property_publication_history', [
+            'id', 'property_listing_id', 'owner_id', 'reviewer_id', 'retired_at', 'reason', 'record',
+        ]);
+    }
+
+    public static function renew(Site $site, User $member, int $property, array $data): bool
+    {
+        abort_unless(self::revisionEnabled($site), 404);
+
+        return DB::transaction(function () use ($site, $member, $property, $data) {
+            $item = self::retireForRevision($site, $member, $property, $data['version'], 'renewal');
+            $data['version'] = $item->fresh()->contentVersion();
+
+            // Renewal uses fresh consent and the current policy; a manual
+            // renewal stays offline until a reviewer approves the new snapshot.
+            return self::submit($site, $member, $property, $data);
+        }, attempts: 3);
+    }
+
+    public static function reopen(Site $site, User $member, int $property, string $version): void
+    {
+        abort_unless(self::revisionEnabled($site), 404);
+        DB::transaction(fn () => self::retireForRevision($site, $member, $property, $version, 'editing'), attempts: 3);
+    }
+
+    private static function retireForRevision(Site $site, User $member, int $property, string $version, string $reason): PropertyListing
+    {
+        abort_unless(BusinessActors::eligible($member->id), 403);
+        $item = self::item($site, $property, $member->id);
+        abort_unless($item->status === 'published' && hash_equals($item->contentVersion(), $version), 409);
+        $snapshot = DB::table('property_publications')->where('property_listing_id', $property)->lockForUpdate()->firstOrFail();
+        abort_unless($snapshot->revoked_at === null, 409);
+        $photos = DB::table('property_publication_photos')->where('property_listing_id', $property)->lockForUpdate()->get();
+        $automatic = DB::table('property_automatic_publications')->where('property_listing_id', $property)->lockForUpdate()->first();
+        $agent = Schema::hasTable('agent_property_links')
+            ? DB::table('agent_property_links')->where('property_listing_id', $property)->lockForUpdate()->first() : null;
+        abort_if($agent?->sold_at !== null, 409);
+        DB::table('property_publication_history')->insert([
+            'property_listing_id' => $property, 'owner_id' => $member->id, 'reviewer_id' => $snapshot->reviewer_id,
+            'retired_at' => now(), 'reason' => $reason,
+            'record' => json_encode(['snapshot' => $snapshot, 'photos' => $photos, 'automatic' => $automatic, 'agent' => $agent], JSON_THROW_ON_ERROR),
+        ]);
+        // Archive the previous approval metadata before detaching dependent
+        // records. Underlying draft photos remain available to the owner.
+        if ($agent) {
+            DB::table('agent_property_links')->where('property_listing_id', $property)->delete();
+        }
+        DB::table('property_automatic_publications')->where('property_listing_id', $property)->delete();
+        DB::table('property_publication_photos')->where('property_listing_id', $property)->delete();
+        DB::table('property_publications')->where('property_listing_id', $property)->delete();
+        $item->forceFill(['status' => 'draft', 'review_note' => null])->save();
+        Audit::record('property-publication.retired-for-revision', $member->id, context: ['property' => $property, 'reason' => $reason]);
+
+        return $item;
+    }
+
     public static function consent(PropertyListing $item): ?array
     {
         if ($item->status !== 'submitted') {

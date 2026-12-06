@@ -22,6 +22,7 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations/2026_11_30_000028_create_property_publication_snapshots.php'])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/review-publication-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('property_publication_history')->delete();
             DB::table('property_automatic_publications')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/review-publication-migrations'])->assertSuccessful();
             DB::table('property_publication_photos')->delete();
@@ -30,6 +31,62 @@ class PropertyPublicationProvenanceTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_renewal_and_editing_retire_previous_approval_and_keep_listing_identity(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $member = User::factory()->create();
+        $item = $this->draft($member);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $public = 'https://brandonmb.ca/real-estate/'.$item->id;
+        $this->actingAs($member)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $previous = DB::table('property_publications')->where('property_listing_id', $item->id)->sole();
+        $this->travel(61)->days();
+        $this->get($public)->assertNotFound();
+        $this->get($path)->assertOk()->assertSee('Expired on')->assertSee('Renew advertisement');
+        $version = $this->submission($item);
+        $this->post($path.'/renew', $version)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertOk();
+        $this->assertDatabaseHas('property_publication_history', ['property_listing_id' => $item->id, 'owner_id' => $member->id, 'reason' => 'renewal']);
+        $this->assertNotSame($previous->authority_reference, DB::table('property_publications')->where('property_listing_id', $item->id)->value('authority_reference'));
+        $this->postJson($path.'/renew', $version)->assertStatus(409);
+        $this->post($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertRedirect('/account/properties/'.$item->id.'/edit');
+        $this->get($public)->assertNotFound();
+        $this->assertSame('draft', $item->fresh()->status);
+        $this->assertDatabaseCount('property_publication_history', 2);
+        $item->refresh()->update(['title' => 'Updated listing fixture']);
+        $this->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertOk()->assertSee('Updated listing fixture')->assertDontSee('Publication writer fixture');
+        $this->travelBack();
+    }
+
+    public function test_renewal_obeys_new_manual_policy_and_cannot_restore_revoked_listing(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $item = $this->draft($member);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $public = 'https://brandonmb.ca/real-estate/'.$item->id;
+        $this->actingAs($member)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $settings = app(NetworkSettings::class);
+        $settings->saveDraft($admin->id, function (array $current) {
+            $current['publication_policy']['properties'] = 'manual';
+
+            return $current;
+        });
+        $settings->publish($admin->id);
+        $this->post($path.'/renew', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('submitted', $item->fresh()->status);
+        $this->get($public)->assertNotFound();
+        $review = 'https://canadamb.ca/admin/properties/'.$item->id;
+        $this->actingAs($admin)->post($review.'/publish', ['version' => $item->fresh()->contentVersion(), 'owner_authority_checked' => 1,
+            'seller_role_checked' => 1, 'property_details_checked' => 1, 'media_checked' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($public)->assertOk();
+        $this->post($review.'/withdraw-publication', ['version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1])->assertRedirect();
+        $this->actingAs($member)->postJson($path.'/renew', $this->submission($item))->assertStatus(409);
+        $this->get($public)->assertNotFound();
     }
 
     public function test_staged_schema_alone_does_not_change_private_workspace_statuses(): void
