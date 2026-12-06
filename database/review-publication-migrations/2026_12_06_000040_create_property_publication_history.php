@@ -18,7 +18,7 @@ return new class extends Migration
             $table->timestamp('retired_at');
             $table->string('reason', 20);
             $table->json('record');
-            $table->index(['property_listing_id', 'retired_at']);
+            $table->index(['property_listing_id', 'retired_at'], 'property_pub_history_listing_retired_idx');
         });
     }
 
