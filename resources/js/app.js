@@ -1087,7 +1087,8 @@ if (weatherWidgets.length) {
     const endpoint = weatherWidgets[0].dataset.localWeather;
     const desktop = window.matchMedia('(min-width: 1024px)');
     const drawer = document.getElementById('site-drawer');
-    const visible = () => !document.hidden && (desktop.matches || drawer?.open);
+    let suspended = false;
+    const visible = () => !suspended && !document.hidden && (desktop.matches || drawer?.open);
     const timeFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' });
     let lastAttempt = 0, observedAt = 0, pending = false, timer;
     const hideWeather = () => {
@@ -1140,7 +1141,14 @@ if (weatherWidgets.length) {
     };
     desktop.addEventListener('change', loadWeather);
     document.addEventListener('visibilitychange', loadWeather);
-    window.addEventListener('pageshow', loadWeather);
+    window.addEventListener('pagehide', () => {
+        suspended = true;
+        clearTimeout(timer);
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) suspended = false;
+        loadWeather();
+    });
     window.addEventListener('load', loadWeather, { once: true });
     if (drawer) new MutationObserver(loadWeather).observe(drawer, { attributes: true, attributeFilter: ['open'] });
     loadWeather();

@@ -110,10 +110,21 @@ const http = require('node:http');
         await weatherPage.locator('#site-menu-open').click();
         check(await weatherPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile utility overflow');
         await weatherPage.screenshot({path:'test-results/local-utilities-mobile.png'});
+        // Explicit page lifecycle simulation: a visible but departing page
+        // must not schedule weather, even if drawer/visibility events fire.
+        await weatherPage.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
         stale = true;
         await weatherPage.clock.fastForward(46 * 60 * 1000);
+        check(calls === 1, 'Suspended page requested weather');
+        await weatherPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
         await weatherPage.locator('.drawer-local-context [data-local-weather]').waitFor({state:'hidden'});
-        check(calls === 2, 'Visible weather did not refresh exactly once');
+        check(calls === 2, 'Restored page did not refresh overdue weather exactly once');
+        await weatherPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await weatherPage.clock.runFor(100);
+        check(calls === 2, 'Restored weather refresh was duplicated');
         await weatherContext.close();
         console.log('PASS: real service worker offline navigation, per-host release identity, no caches, responsive weather and Manitoba clock.');
     } finally {
