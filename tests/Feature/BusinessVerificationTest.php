@@ -82,7 +82,9 @@ class BusinessVerificationTest extends TestCase
         $this->get($profile)->assertOk()->assertDontSee('Ownership cycle workshop');
         $this->get($path)->assertOk()->assertSee('Waiting for independent review');
         $review = 'https://canadamb.ca/admin/business-verifications/'.$pending->id;
-        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-verifications')->assertOk()->assertSee('renewed@example.test');
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review')->assertOk()->assertSee('Existing business verification');
+        $this->get('https://canadamb.ca/admin/business-verifications')->assertOk()->assertSee('renewed@example.test')
+            ->assertSee(BusinessVerification::version($pending));
         $decision = $this->confirmation($pending) + ['decision' => 'approved', 'note' => 'Confirmed business authority and email.'];
         $this->postJson($review, ['decision' => 'approved', 'note' => $decision['note'], 'verification_version' => $decision['verification_version']])->assertUnprocessable();
         $this->post($review, $decision)->assertRedirect()->assertSessionHasNoErrors();

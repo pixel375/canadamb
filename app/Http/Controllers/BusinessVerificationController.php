@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Business;
+use App\Support\AccountRestrictions;
 use App\Support\BoundedPages;
 use App\Support\BusinessVerification;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ final class BusinessVerificationController extends Controller
     {
         abort_unless(Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']), 404);
         abort_unless($request->user()->hasVerifiedEmail() && $request->user()->can('manage-network'), 403);
-        abort_if(\App\Support\AccountRestrictions::blocked($request->user()->id), 403);
+        abort_if(AccountRestrictions::blocked($request->user()->id), 403);
         BoundedPages::validate($request);
         $items = DB::table('business_verifications as application')->join('businesses as business', 'business.id', '=', 'application.business_id')
             ->where('application.application_key', 'like', 'renewal:%')->whereNull('application.confirmed_at')->whereNull('application.invalidated_at')
