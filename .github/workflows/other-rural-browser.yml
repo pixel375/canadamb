@@ -11,7 +11,7 @@ permissions:
 jobs:
   chromium:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       APP_URL: http://canadamb.localhost:8000
       CANADAMB_COMMUNITY_SUGGESTIONS: 'true'
@@ -125,6 +125,83 @@ jobs:
           done
           cat integrated-profile-server.log
           exit 1
+      - name: Verify synthetic professional profiles and property lifecycle
+        env:
+          APP_URL: http://canadamb.localhost:8002
+          CANADAMB_SYNTHETIC_PROFESSIONAL_BROWSER: '1'
+          CANADAMB_PRELAUNCH: 'true'
+          CANADAMB_PRELAUNCH_IPS: '127.0.0.1,::1'
+          CANADAMB_PUBLIC_REGISTRATION_ENABLED: 'false'
+          CANADAMB_PUBLIC_INDEXING_ENABLED: 'false'
+          CANADAMB_SSO_ENABLED: 'true'
+          CANADAMB_ACCOUNT_RESTRICTIONS: 'true'
+          CANADAMB_CONTENT_REPORTS: 'true'
+          CANADAMB_ANNOUNCEMENT_DELIVERY: 'false'
+          CANADAMB_PUSH_DELIVERY: 'false'
+          CANADAMB_COMMERCIAL_TEST_CHECKOUT: 'false'
+          CANADAMB_NEWS_POLLING: 'false'
+          MAIL_MAILER: array
+          CANADAMB_AGENT_PROFILES_ENABLED: 'true'
+          CANADAMB_AGENT_PORTFOLIOS_ENABLED: 'true'
+          CANADAMB_MEMBER_PROFILES_ENABLED: 'true'
+          CANADAMB_MEMBER_AVATARS_ENABLED: 'true'
+          CANADAMB_BUSINESS_VERIFICATION_ENABLED: 'true'
+          CANADAMB_PROPERTY_PUBLICATION_LIFECYCLE_ENABLED: 'true'
+          CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS: 'true'
+        run: |
+          for path in database/review-agent-migrations database/review-business-migrations database/review-profile-migrations database/review-avatar-migrations database/review-portfolio-migrations database/review-publication-migrations database/review-property-report-migrations; do
+            php artisan migrate --path="$path" --force
+          done
+          php tests/Browser/seed-professional-fixtures.php
+          php artisan network:sync-sso
+          php artisan serve --host=127.0.0.1 --port=8002 --no-reload > professional-enabled-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8002/ >/dev/null; then
+              node tests/Browser/professional-profiles.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat professional-enabled-server.log
+          exit 1
+      - name: Verify professional feature pause on populated synthetic data
+        env:
+          APP_URL: http://canadamb.localhost:8003
+          CANADAMB_PRELAUNCH: 'true'
+          CANADAMB_PRELAUNCH_IPS: '127.0.0.1,::1'
+          CANADAMB_PUBLIC_REGISTRATION_ENABLED: 'false'
+          CANADAMB_PUBLIC_INDEXING_ENABLED: 'false'
+          CANADAMB_SSO_ENABLED: 'true'
+          CANADAMB_ACCOUNT_RESTRICTIONS: 'true'
+          CANADAMB_CONTENT_REPORTS: 'true'
+          CANADAMB_ANNOUNCEMENT_DELIVERY: 'false'
+          CANADAMB_PUSH_DELIVERY: 'false'
+          CANADAMB_COMMERCIAL_TEST_CHECKOUT: 'false'
+          CANADAMB_NEWS_POLLING: 'false'
+          MAIL_MAILER: array
+          CANADAMB_AGENT_PROFILES_ENABLED: 'false'
+          CANADAMB_AGENT_PORTFOLIOS_ENABLED: 'false'
+          CANADAMB_MEMBER_PROFILES_ENABLED: 'false'
+          CANADAMB_MEMBER_AVATARS_ENABLED: 'false'
+          CANADAMB_BUSINESS_VERIFICATION_ENABLED: 'false'
+          CANADAMB_PROPERTY_PUBLICATION_LIFECYCLE_ENABLED: 'false'
+          CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS: 'false'
+        run: |
+          php artisan network:sync-sso
+          php artisan serve --host=127.0.0.1 --port=8003 --no-reload > professional-disabled-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8003/ >/dev/null; then
+              node tests/Browser/professional-profiles.cjs --disabled
+              exit $?
+            fi
+            sleep 1
+          done
+          cat professional-disabled-server.log
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -133,4 +210,6 @@ jobs:
             test-results/
             other-rural-server.log
             integrated-profile-server.log
+            professional-enabled-server.log
+            professional-disabled-server.log
           if-no-files-found: warn

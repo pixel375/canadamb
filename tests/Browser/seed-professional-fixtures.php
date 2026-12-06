@@ -1,0 +1,48 @@
+<?php
+
+use App\Models\Business;
+use App\Models\Location;
+use App\Models\PropertyListing;
+use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
+
+require dirname(__DIR__, 2).'/vendor/autoload.php';
+
+$app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+if (getenv('GITHUB_ACTIONS') !== 'true' || getenv('CANADAMB_SYNTHETIC_PROFESSIONAL_BROWSER') !== '1'
+    || ! app()->environment('local') || ! config('network.development_hosts')
+    || config('database.default') !== 'sqlite' || realpath(config('database.connections.sqlite.database')) !== realpath(database_path('database.sqlite'))
+    || ! config('network.prelaunch') || config('network.public_registration_enabled') || config('network.public_indexing_enabled')) {
+    throw new RuntimeException('Refusing professional fixtures outside disposable private CI.');
+}
+
+$member = User::factory()->create([
+    'name' => 'Professional Browser Member', 'email' => 'professional-browser@example.test',
+    'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
+]);
+$reader = User::factory()->create([
+    'name' => 'Professional Browser Reader', 'email' => 'professional-reader@example.test',
+    'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
+]);
+$place = Location::where('slug', 'brandon')->sole();
+$business = Business::create(['slug' => 'professional-browser-business', 'name' => 'Professional Browser Business',
+    'category' => 'services', 'status' => 'active']);
+$business->members()->attach($member->id, ['role' => 'owner']);
+$business->locations()->create(['location_id' => $place->id, 'address' => '1 Fixture Avenue']);
+$properties = [];
+foreach (['Professional Browser Active House', 'Professional Browser Sold House'] as $title) {
+    $properties[] = PropertyListing::create(['owner_id' => $member->id, 'location_id' => $place->id,
+        'title' => $title, 'description' => 'Synthetic house with a garden and bright rooms.',
+        'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'agent',
+        'price_cents' => 21000000, 'private_address' => 'PRIVATE-FIXTURE-ADDRESS'])->id;
+}
+$image = imagecreatetruecolor(160, 160);
+imagefill($image, 0, 0, imagecolorallocate($image, 45, 110, 150));
+imagepng($image, database_path('professional-browser-avatar.png'));
+file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
+    'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
+    'active' => $properties[0], 'sold' => $properties[1], 'expiry' => now()->addYear()->toDateString(),
+], JSON_THROW_ON_ERROR));
+echo "Disposable professional browser fixtures seeded.\n";
