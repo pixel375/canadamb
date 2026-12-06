@@ -134,6 +134,7 @@ class BusinessReviewController extends Controller
                 }
 
                 BusinessVerification::confirm($request, $business, $claim);
+                BusinessVerification::invalidateOwnership($business->id, $claim);
                 $business->members()->syncWithoutDetaching([$row->user_id => ['role' => 'owner']]);
                 BusinessInquirySettings::reset($business->id);
                 BusinessChanges::invalidateContact($business->id);

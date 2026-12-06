@@ -51,6 +51,15 @@ final class RetentionInventory
                     ->where(fn ($participants) => $participants->whereColumn('conversations.buyer_id', 'content_reports.reporter_id')->orWhereColumn('conversations.seller_id', 'content_reports.reporter_id')))->count()
             : null;
 
+        // These records may be evidence, not deletion candidates. Some
+        // authority audit IDs are foreign keys; older revisions also retain IDs in JSON.
+        $counts['Automatic property authority audit references (all ages)'] = Schema::hasColumns('property_automatic_publications', ['authority_audit_id'])
+            ? DB::table('property_automatic_publications')->count() : null;
+        $counts['Retired property approvals'] = Schema::hasColumns('property_publication_history', ['retired_at'])
+            ? DB::table('property_publication_history')->where('retired_at', '<', $cutoff)->count() : null;
+        $counts['Invalidated business verification evidence'] = Schema::hasColumns('business_verifications', ['invalidated_at'])
+            ? DB::table('business_verifications')->whereNotNull('invalidated_at')->where('invalidated_at', '<', $cutoff)->count() : null;
+
         return $counts;
     }
 }

@@ -10,6 +10,7 @@ use App\Support\BusinessAccess;
 use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
+use App\Support\BusinessVerification;
 use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -158,6 +159,7 @@ class BusinessAccessController extends Controller
             if ($data['decision'] === 'approve') {
                 $this->checkParties($business, $row);
                 abort_unless($business->members()->wherePivot('role', 'owner')->count() === 1, 409);
+                BusinessVerification::invalidateOwnership($business->id);
                 $business->members()->detach($row->requester_id);
                 $business->members()->syncWithoutDetaching([$row->recipient_id => ['role' => 'owner']]);
                 BusinessInquirySettings::reset($business->id);

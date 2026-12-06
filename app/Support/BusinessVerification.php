@@ -54,6 +54,19 @@ final class BusinessVerification
         return $lock ? $query->lockForUpdate()->first() : $query->first();
     }
 
+    // Call under the business row lock, in the transaction changing ownership.
+    // Preserve evidence, but never reuse confirmation from a previous owner term.
+    public static function invalidateOwnership(int $business, ?int $currentClaim = null): void
+    {
+        if (! Schema::hasTable('business_verifications')) {
+            return;
+        }
+        abort_unless(DB::transactionLevel() > 0 && Schema::hasColumn('business_verifications', 'invalidated_at'), 503);
+        DB::table('business_verifications')->where('business_id', $business)->whereNull('invalidated_at')
+            ->when($currentClaim !== null, fn ($query) => $query->where(fn ($prior) => $prior->whereNull('claim_id')->orWhere('claim_id', '!=', $currentClaim)))
+            ->update(['invalidated_at' => now()]);
+    }
+
     public static function version(object $application): string
     {
         return hash('sha256', json_encode((array) $application, JSON_THROW_ON_ERROR));
@@ -67,7 +80,7 @@ final class BusinessVerification
         if (! self::enabled() && ! $application) {
             return;
         }
-        if (! $application || $application->confirmed_at !== null) {
+        if (! $application || $application->confirmed_at !== null || $application->invalidated_at !== null) {
             throw ValidationException::withMessages(['decision' => 'A current business verification application is required.']);
         }
         $data = $request->validate(['verification_version' => 'required|string|size:64',

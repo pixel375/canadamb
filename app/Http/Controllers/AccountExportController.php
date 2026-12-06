@@ -114,7 +114,7 @@ class AccountExportController extends Controller
         }
         if (Schema::hasTable('business_verifications')) {
             $verification = DB::table('business_verifications')->where('user_id', $member)
-                ->selectRaw('id AS export_id, business_id, claim_id, contact_name, contact_role, business_email, authority_evidence, confirmed_at, created_at');
+                ->selectRaw('id AS export_id, business_id, claim_id, contact_name, contact_role, business_email, authority_evidence, confirmed_at, invalidated_at, created_at');
             $sections['business-verification-applications'] = DB::query()->fromSub($verification, 'export_records');
         }
         if (Schema::hasTable('property_publication_history')) {

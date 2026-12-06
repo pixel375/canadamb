@@ -92,14 +92,14 @@ final class MemberProfiles
 
     public static function businesses(BusinessDirectory $directory, Site $site, int $member)
     {
-        if (! Schema::hasTable('business_verifications')) {
+        if (! Schema::hasColumns('business_verifications', ['confirmed_at', 'invalidated_at'])) {
             return null;
         }
 
         return $directory->visible($site)->whereHas('members', fn ($query) => $query->whereKey($member)->where('business_memberships.role', 'owner'))
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('business_verifications')
                 ->whereColumn('business_verifications.business_id', 'businesses.id')->where('business_verifications.user_id', $member)
-                ->whereNotNull('confirmed_at')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id'))
+                ->whereNotNull('confirmed_at')->whereNull('invalidated_at')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id'))
             ->orderBy('name')->orderBy('id')->paginate(12, pageName: 'business_page')->appends(LocationScope::detailParams());
     }
 }

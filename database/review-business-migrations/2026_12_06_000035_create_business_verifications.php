@@ -22,6 +22,7 @@ return new class extends Migration
             $table->text('authority_evidence');
             $table->foreignId('reviewer_id')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamp('confirmed_at')->nullable();
+            $table->timestamp('invalidated_at')->nullable();
             $table->timestamp('created_at');
         });
     }

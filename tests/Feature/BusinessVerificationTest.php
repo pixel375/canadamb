@@ -18,13 +18,59 @@ class BusinessVerificationTest extends TestCase
     public function runDatabaseMigrations()
     {
         $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
-        $this->artisan('migrate', ['--path' => 'database/review-business-migrations'])->assertSuccessful();
+        foreach ($this->paths() as $path) {
+            $this->artisan('migrate', ['--path' => $path])->assertSuccessful();
+        }
         $this->beforeApplicationDestroyed(function () {
             DB::table('business_verifications')->delete();
-            $this->artisan('migrate:rollback', ['--path' => 'database/review-business-migrations'])->assertSuccessful();
+            foreach (array_reverse($this->paths()) as $path) {
+                $this->artisan('migrate:rollback', ['--path' => $path])->assertSuccessful();
+            }
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    private function paths(): array
+    {
+        return ['database/proposed-migrations/2026_11_24_000005_create_business_access_requests.php',
+            'database/review-business-migrations', 'database/review-profile-migrations'];
+    }
+
+    public function test_transfer_does_not_revive_a_previous_owner_confirmation(): void
+    {
+        config(['network.business_verification' => true, 'network.member_profiles' => true, 'network.business_access_requests' => true]);
+        $owner = User::factory()->create();
+        $recipient = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $this->actingAs($owner)->post('https://brandonmb.ca/account/businesses', [
+            'name' => 'Ownership cycle workshop', 'category' => 'services', 'address' => '19 Fixture Road',
+            'business_email' => 'private@example.test', 'authority_evidence' => 'I can demonstrate my authority through the business office.',
+        ] + $this->details())->assertRedirect()->assertSessionHasNoErrors();
+        $business = Business::where('name', 'Ownership cycle workshop')->sole();
+        $application = BusinessVerification::application($business->id, null);
+        $this->actingAs($admin)->post('https://canadamb.ca/admin/business-review/'.$business->id, [
+            'version' => $business->profileVersion(), 'decision' => 'approved', 'notes' => 'Independent business verification.',
+        ] + $this->confirmation($application))->assertRedirect()->assertSessionHasNoErrors();
+        $profile = 'https://canadamb.ca/users/'.$owner->id;
+        $this->get($profile)->assertOk()->assertSee('Ownership cycle workshop');
+        foreach ([[$owner, $recipient], [$recipient, $owner]] as [$from, $to]) {
+            $this->actingAs($from)->post('https://canadamb.ca/account/businesses/'.$business->id.'/access-requests', [
+                'email' => $to->email, 'kind' => 'transfer', 'current_password' => 'password',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $transfer = DB::table('business_access_requests')->max('id');
+            $this->actingAs($to)->post('https://canadamb.ca/account/business-access/'.$transfer.'/respond', [
+                'action' => 'accept', 'current_password' => 'password',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->actingAs($admin)->post('https://canadamb.ca/admin/business-transfers/'.$transfer, [
+                'decision' => 'approve', 'note' => 'Independent transfer approval.', 'current_password' => 'password',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $to->id, 'role' => 'owner']);
+            $this->get($profile)->assertOk()->assertDontSee('Ownership cycle workshop');
+        }
+        $this->assertNotNull(BusinessVerification::application($business->id, null)->invalidated_at);
+        $this->assertNotNull(BusinessVerification::application($business->id, null)->confirmed_at);
+        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk();
     }
 
     public function test_new_profile_requires_private_business_verification_before_activation(): void
