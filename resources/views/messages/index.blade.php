@@ -15,6 +15,7 @@
             $allUrl = $urlFor();
             $unreadUrl = $urlFor(['view' => 'unread']);
             $currentView = $filters['view'] ?? '';
+            $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
             <details class="search-disclosure inbox-search"><summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
@@ -49,7 +50,7 @@
                 @forelse($threads as $thread)
                     <?php $other = $thread->buyer_id === $member ? $thread->seller : $thread->buyer; ?>
                     <div class="inbox-row">
-                    <a class="message-thread @if($thread->unread) is-unread @endif" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, array_filter($filters, fn ($value) => $value !== null && $value !== '')) }}">
+                    <a class="message-thread @if($thread->unread) is-unread @endif" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, array_filter($returnFilters, fn ($value) => $value !== null && $value !== '')) }}">
                         <span class="message-avatar" aria-hidden="true"><x-icon name="person" size="23"/></span>
                         <span class="message-thread-copy">
                             <span class="message-thread-name">{{ $other->name }} @if($thread->blocked_by_me)<small class="field-note"> · Blocked</small>@endif</span>

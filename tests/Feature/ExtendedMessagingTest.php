@@ -189,6 +189,30 @@ class ExtendedMessagingTest extends TestCase
         $this->actingAs(User::factory()->create())->get($base.$path.'?browse=')->assertNotFound();
     }
 
+    public function test_filtered_inbox_returns_to_the_original_page(): void
+    {
+        config(['network.extended_messaging' => true]);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        for ($i = 1; $i <= 11; $i++) {
+            $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+                'title' => 'Return fixture '.$i, 'description' => 'Synthetic inbox fixture.', 'category' => 'furniture',
+                'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+            $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+            $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'Synthetic question.']);
+        }
+        $base = 'https://canadamb.ca';
+        $query = '?q=Return&kind=marketplace&role=sent&sort=oldest&page=2&browse=';
+        $path = '/account/messages/'.$thread->id;
+        $this->actingAs($buyer)->get($base.'/account/messages'.$query)->assertOk()
+            ->assertSee('href="'.$path.str_replace('&', '&amp;', $query).'"', false);
+        $this->get($base.$path.$query)->assertOk()
+            ->assertSee('href="/account/messages'.str_replace('&', '&amp;', $query).'"', false);
+        $this->post($base.$path.$query, ['body' => 'Synthetic reply.'])->assertRedirect($path.$query);
+        $this->getJson($base.$path.'?page=0')->assertUnprocessable();
+        $this->actingAs(User::factory()->create())->get($base.$path.$query)->assertNotFound();
+    }
+
     public function test_inquiries_archive_privately_and_preserve_participant_boundaries(): void
     {
         $owner = User::factory()->create();

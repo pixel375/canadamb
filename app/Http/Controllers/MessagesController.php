@@ -97,8 +97,12 @@ class MessagesController extends Controller
 
     private function conversationReturnFilters(Request $request): array
     {
+        BoundedPages::validate($request);
         $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official',
             'role' => 'nullable|in:sent,received', 'sort' => 'nullable|in:recent,oldest']);
+        if ($request->query('page') > 1) {
+            $filters['page'] = $request->query('page');
+        }
         // An old conversation link must remain usable if optional inbox
         // features are temporarily paused.
         if (! MessagingExtensions::enabled()) {
@@ -367,7 +371,7 @@ class MessagesController extends Controller
 
             return $filters;
         }, attempts: 3);
-        unset($filters['view']);
+        unset($filters['view'], $filters['page']);
 
         return redirect(LocationScope::detailUrl('/account/messages', ($archive ? ['view' => 'archived'] : []) + $filters))->with('status', $archive ? 'Conversation archived and marked read.' : 'Conversation restored.');
     }
