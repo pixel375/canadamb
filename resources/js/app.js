@@ -616,6 +616,75 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
     input.dataset.photoReady = 'true';
 }
 
+// Review a new Marketplace listing without moving or replacing any inputs.
+// The native submit event runs only after ordinary constraint validation;
+// the original server POST remains the only write and validates again.
+for (const form of document.querySelectorAll('form[data-listing-review]')) {
+    const dialog = form.querySelector('[data-listing-review-dialog]');
+    const trigger = form.querySelector('[data-listing-review-trigger]');
+    const edit = dialog?.querySelector('[data-review-edit]');
+    const submit = dialog?.querySelector('[data-review-submit]');
+    const photos = dialog?.querySelector('[data-review-photos]');
+    if (!dialog || !trigger || !edit || !submit || !photos ||
+        typeof dialog.showModal !== 'function' || typeof form.requestSubmit !== 'function') continue;
+
+    const value = name => form.querySelector('[name="' + name + '"]')?.value ?? '';
+    const selectedLabel = name => form.querySelector('select[name="' + name + '"]')?.selectedOptions[0]?.textContent.trim() ?? '';
+    const showValue = (name, text) => { dialog.querySelector('[data-review-value="' + name + '"]').textContent = text; };
+    const clearPhotos = () => { photos.replaceChildren(); photos.hidden = true; };
+    const render = () => {
+        showValue('title', value('title'));
+        const price = Number(value('price'));
+        const negotiable = form.querySelector('input[type=checkbox][name=negotiable]')?.checked;
+        showValue('price', (price === 0 ? 'Free' : new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'symbol' }).format(price) + ' CAD') + (negotiable ? ' · Negotiable' : ''));
+        showValue('category', selectedLabel('category'));
+        showValue('condition', selectedLabel('condition'));
+        showValue('community', value('location_id') === 'other-rural' ? value('custom_community').trim() :
+            selectedLabel('location_id') || form.querySelector('[data-listing-fixed-location]')?.value || '');
+        showValue('description', value('description'));
+        clearPhotos();
+        const input = form.querySelector('[data-listing-photos]');
+        const count = input?.files?.length ?? 0;
+        showValue('photo-count', count ? count + (count === 1 ? ' photo selected' : ' photos selected') : 'No photos selected');
+        // Reuse the existing local previews, with no additional object URLs,
+        // file reads, upload requests or interactive photo-editing controls.
+        for (const source of form.querySelectorAll('[data-photo-preview] figure')) {
+            const image = source.querySelector('img');
+            if (!image || !image.src.startsWith('blob:')) continue;
+            const figure = document.createElement('figure');
+            const copy = document.createElement('img');
+            copy.src = image.src;
+            copy.alt = image.alt;
+            const caption = document.createElement('figcaption');
+            caption.textContent = source.querySelector('figcaption')?.textContent ?? '';
+            figure.append(copy, caption);
+            photos.append(figure);
+        }
+        photos.hidden = photos.childElementCount === 0;
+    };
+
+    let confirmed = false;
+    form.addEventListener('submit', event => {
+        if (confirmed) return;
+        event.preventDefault();
+        if (dialog.open) return;
+        render();
+        dialog.showModal();
+    });
+    edit.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', clearPhotos);
+    submit.addEventListener('click', () => {
+        // Close first so any newly invalid field is visible and focusable.
+        dialog.close();
+        confirmed = true;
+        try { form.requestSubmit(trigger); } finally { confirmed = false; }
+    });
+    window.addEventListener('pageshow', () => {
+        if (dialog.open) dialog.close();
+    });
+    trigger.textContent = 'Review listing';
+    form.dataset.reviewReady = 'true';
+}
 
 const updateActivityCounts = counts => {
     for (const [name, path] of [['messages', '/account/messages'], ['notifications', '/account/notifications']]) {

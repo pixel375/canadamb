@@ -108,6 +108,102 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await page.waitForURL(url => url.pathname === '/events' && url.searchParams.get('location') === '');
         check(await page.locator('.event-discovery-card').count() === 3 && new URL(page.url()).searchParams.get('period') === 'weekend', 'All Manitoba return lost selection');
         console.log('PASS: mobile Events discovery and same-portal return with canonical town, hidden Other/Rural and explicit All Manitoba scope');
+        // New Marketplace review stays entirely in the original form until
+        // the member explicitly submits. Exercise both portals at mobile width.
+        for (const host of [main, city]) {
+            await page.setViewportSize({ width: 390, height: 900 });
+            await visit(host, '/marketplace/new' + (host === main ? '?location=brandon' : ''));
+            const form = page.locator('form[data-listing-review][data-review-ready=true]');
+            await form.waitFor();
+            const title = 'Browser QA review listing ' + (host === main ? 'network' : 'city');
+            const trigger = form.getByRole('button', { name: 'Review listing', exact: true });
+            const review = form.getByRole('dialog', { name: 'Review listing' });
+            await trigger.click();
+            check(!(await review.isVisible()), 'Incomplete form opened review');
+            await form.locator('[name=title]').fill(title);
+            await form.locator('[name=description]').fill('A disposable listing for the review and edit acceptance flow.');
+            await form.locator('[name=category]').selectOption('cars');
+            await form.locator('[name=condition]').selectOption('good');
+            await form.locator('[name=price]').fill('1234.50');
+            await form.locator('input[type=checkbox][name=negotiable]').check();
+            if (host === main) await form.locator('[name=location_id]').selectOption({ label: 'Brandon' });
+            const category = form.locator('[name=category]');
+            const carMake = form.locator('fieldset:visible input[name="details[make]"]');
+            await carMake.fill('Fixture make');
+            const input = form.locator('[data-listing-photos][data-photo-ready=true]');
+            const png = await page.evaluate(() => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 64; canvas.height = 48;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#6a927a'; ctx.fillRect(0, 0, 64, 48);
+                return canvas.toDataURL('image/png').split(',')[1];
+            });
+            await input.setInputFiles({ name: 'review-photo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+            let posts = 0;
+            const countPost = request => {
+                if (request.method() === 'POST' && new URL(request.url()).pathname === '/marketplace') posts++;
+            };
+            page.on('request', countPost);
+            await trigger.focus();
+            await page.keyboard.press('Enter');
+            await review.waitFor({ state: 'visible' });
+            check(await review.locator('[data-review-value=title]').innerText() === title, 'Review title missing');
+            check((await review.locator('[data-review-value=price]').innerText()).includes('$1,234.50 CAD · Negotiable'), 'Formatted review price incorrect');
+            check(await review.locator('[data-review-value=community]').innerText() === 'Brandon', 'Review community incorrect');
+            check(await review.locator('[data-review-value=category]').innerText() === await category.locator('option:checked').innerText(), 'Review category incorrect');
+            const reviewImage = review.locator('[data-review-photos] img');
+            await reviewImage.evaluate(image => image.decode());
+            check(await reviewImage.evaluate(image => image.naturalWidth === 64 && image.naturalHeight === 48), 'Review photo did not decode');
+            check(posts === 0, 'Review submitted before confirmation');
+            check(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Review overflows at mobile width');
+            await review.getByRole('button', { name: 'Edit listing' }).click();
+            await review.waitFor({ state: 'hidden' });
+            check(await form.locator('[name=title]').inputValue() === title && await carMake.inputValue() === 'Fixture make', 'Edit lost entered details');
+            check(await input.evaluate(el => el.files.length === 1 && el.files[0].name === 'review-photo.png'), 'Edit lost selected file');
+            await category.selectOption('furniture');
+            await form.locator('[name=price]').fill('42');
+            await trigger.click();
+            await review.waitFor({ state: 'visible' });
+            check(await review.locator('[data-review-value=category]').innerText() === await category.locator('option:checked').innerText(), 'Review category stale after edit');
+            check((await review.locator('[data-review-value=price]').innerText()).includes('$42.00 CAD'), 'Review price stale after edit');
+            await reviewImage.evaluate(image => image.decode());
+            check(posts === 0, 'Review/edit sent premature listing POST');
+            const saved = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/marketplace');
+            await review.getByRole('button', { name: 'Submit listing' }).click();
+            const response = await saved;
+            check(response.status() === 302 || response.status() === 303, 'Final form did not use existing submission');
+            await page.waitForURL(url => url.origin === host && url.pathname === '/account/listings');
+            check(posts === 1, 'Expected exactly one listing POST');
+            page.off('request', countPost);
+            const card = page.locator('.seller-listing-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+            await card.waitFor();
+            check((await card.innerText()).includes('Brandon') && (await card.innerText()).includes('42'), 'Saved listing summary differs from review');
+            const storedPhoto = card.locator('.seller-listing-thumbnail img');
+            await storedPhoto.evaluate(image => image.decode());
+            check(await storedPhoto.evaluate(image => image.naturalWidth > 0), 'Selected photo not persisted');
+        }
+        console.log('PASS: Marketplace mobile review, edit with retained fields and selected file, category/price refresh, single final submission and saved photo on both portals');
+
+        // A no-JavaScript context uses the already authenticated local session
+        // and ordinary native form submit, without requiring the review dialog.
+        const noJs = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState(), viewport: { width: 390, height: 900 }, serviceWorkers: 'block' });
+        try {
+            const fallback = await noJs.newPage();
+            const response = await fallback.goto(main + '/marketplace/new?location=brandon');
+            check(response?.ok() && new URL(fallback.url()).pathname === '/marketplace/new', 'No-JS listing form unavailable');
+            const form = fallback.locator('form[data-listing-review]');
+            await form.locator('[name=title]').fill('Browser QA ordinary no JS listing');
+            await form.locator('[name=description]').fill('Disposable native form fallback acceptance.');
+            await form.locator('[name=category]').selectOption('furniture');
+            await form.locator('[name=condition]').selectOption('good');
+            await form.locator('[name=price]').fill('15');
+            await form.locator('[name=location_id]').selectOption({ label: 'Brandon' });
+            check(await form.getByRole('button', { name: 'Submit', exact: true }).isVisible(), 'Native Submit missing');
+            await form.getByRole('button', { name: 'Submit', exact: true }).click();
+            await fallback.waitForURL(url => url.origin === main && url.pathname === '/account/listings');
+            await fallback.getByRole('heading', { name: 'Browser QA ordinary no JS listing', exact: true }).waitFor();
+        } finally { await noJs.close(); }
+        console.log('PASS: ordinary Marketplace submission without JavaScript');
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});

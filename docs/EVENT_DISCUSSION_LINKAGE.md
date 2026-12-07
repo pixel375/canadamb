@@ -8,3 +8,6 @@ Organizer actions: the owner of a linked discussion manages its event through My
 ### v0.9.115 — mobile event discovery (C08/C09, F07)
 
 Existing Manitoba-local date shortcuts retained, reordered and made touch-friendly. Event cards distinguish town, calendar date, time and date-only (time unspecified) entries. Validated same-portal return filters preserve date, keyword, category, geography and page from list or agenda; detail offers Back to results and an early linked discussion action. No change to event timing, approval, data model, policy or activation. Disposable boundary/location/empty-state tests and mobile/desktop keyboard checks use existing CI; actual device acceptance remains separate.
+
+
+v0.9.115 verified private release: exact main 143c0e66229fe0ffbb98143a7fbcbc588782c6a7, backend 47791948043, desktop 47791948045, integrated 47791948152 and guarded deployment 47793303652 all passed, including independent PWA/private access, DB/backup and two-release/two-backup retention. Events → This weekend or Next 7 days → open an available event → Back to results is available behind existing private access on both portals. No public opening or physical-device certification inferred.

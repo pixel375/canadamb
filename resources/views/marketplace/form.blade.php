@@ -3,7 +3,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Previous photos are not copied.</p>@endif
-        <form class="listing-editor-form form-stack" method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
+        <form class="listing-editor-form form-stack" @unless($item->exists) data-listing-review @endunless method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @unless($item->exists)
                 @php($oldToken = old('submission_token'))
@@ -83,14 +83,35 @@
             @if($site->isNetwork())
                 <x-community-location :places="$locations" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else
-                <label>Location<input value="{{ $site->location->name }}" readonly></label>
+                <label>Location<input data-listing-fixed-location value="{{ $site->location->name }}" readonly></label>
                 <p class="field-note">Posting for another Manitoba location? <a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/marketplace/new') }}">Visit CanadaMB.ca to choose your community.</a></p>
             @endif
             </section>
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit">@if($item->exists)<p>Changes may require review.</p>@endif<button class="button button-primary">{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
+            <div class="panel listing-editor-submit">@if($item->exists)<p>Changes may require review.</p>@endif<button type="submit" class="button button-primary" @unless($item->exists) data-listing-review-trigger @endunless>{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
+            @unless($item->exists)
+                <dialog class="panel listing-review-dialog" data-listing-review-dialog aria-labelledby="listing-review-heading">
+                    <div class="form-stack">
+                        <h2 id="listing-review-heading">Review listing</h2>
+                        <h3 data-review-value="title"></h3>
+                        <dl class="listing-review-facts">
+                            <div><dt>Price</dt><dd data-review-value="price"></dd></div>
+                            <div><dt>Category</dt><dd data-review-value="category"></dd></div>
+                            <div><dt>Community</dt><dd data-review-value="community"></dd></div>
+                            <div><dt>Condition</dt><dd data-review-value="condition"></dd></div>
+                        </dl>
+                        <p class="listing-review-description" data-review-value="description"></p>
+                        <div><h3>Photos</h3><p class="field-note" data-review-value="photo-count"></p><div class="listing-photo-preview" data-review-photos hidden></div></div>
+                        <p class="field-note">Your listing will be published or sent for moderation under the existing posting rules.</p>
+                        <div class="listing-review-actions">
+                            <button type="button" class="button button-outline" data-review-edit autofocus>Edit listing</button>
+                            <button type="button" class="button button-primary" data-review-submit>Submit listing</button>
+                        </div>
+                    </div>
+                </dialog>
+            @endunless
         </form>
     </div>
 </x-layouts.site>

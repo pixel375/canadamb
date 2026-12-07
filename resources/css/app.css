@@ -2200,3 +2200,14 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .event-town { display:flex; align-items:center; gap:5px; }
 .event-when { font-size:.88rem; }
 .event-date-only { display:block; color:var(--muted); font-size:.85rem; }
+
+/* Same-page Marketplace review: native modal, original form stays intact. */
+.listing-review-dialog:not([open]) { display:none; }
+.listing-review-dialog { width:min(calc(100% - 28px), 520px); max-height:calc(100% - 28px); max-height:calc(100dvh - 28px); overflow:auto; padding:clamp(16px, 4vw, 24px); color:var(--text); background:var(--card); border:1px solid var(--border); border-radius:14px; margin:auto; overflow-wrap:anywhere; }
+.listing-review-dialog::backdrop { background:rgb(8 15 25 / .6); }
+.listing-review-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; }
+.listing-review-facts dt { color:var(--muted); font-size:.8rem; }
+.listing-review-facts dd { margin:0; font-weight:650; }
+.listing-review-description { white-space:pre-wrap; }
+.listing-review-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.listing-review-actions .button { flex:1 1 130px; min-height:44px; }
