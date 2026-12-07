@@ -272,6 +272,55 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await avatar.locator('input[type=file]').setInputFiles('database/professional-browser-avatar.png');
         await submit(member, avatar, 'Update picture', '/account/settings/avatar');
         await member.locator('img[alt="Current profile picture"]').waitFor();
+
+        // Ordinary owner removal, through the labeled keyboard-accessible
+        // control and existing native confirmation. No direct media requests.
+        const picture = member.locator('#profile-picture .member-profile-avatar');
+        const removePicture = member.locator('#profile-picture').getByRole('button', { name: 'Remove picture', exact: true });
+        await decoded(picture.getByRole('img', { name: 'Current profile picture' }));
+        for (const host of [main, city]) {
+            await visit(reader, host, profile);
+            await decoded(reader.locator('.member-profile-identity .member-profile-avatar img'));
+        }
+        await avatar.getByRole('button', { name: 'Update picture', exact: true }).focus();
+        await member.keyboard.press('Tab');
+        check(await removePicture.evaluate(button => document.activeElement === button), 'Remove picture is not reachable by Tab from Update picture');
+        const removal = member.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/account/settings/avatar/remove');
+        const confirmation = member.waitForEvent('dialog');
+        const activate = member.keyboard.press('Enter');
+        const dialog = await confirmation;
+        const prompt = { type: dialog.type(), message: dialog.message() };
+        await dialog.accept();
+        await activate;
+        assert.deepEqual(prompt, { type: 'confirm', message: 'Remove your profile picture?' });
+        const removed = await removal;
+        check(removed.status() === 302 || removed.status() === 303, 'Avatar removal form rejected');
+        await visible(member, 'Profile picture removed.');
+        await picture.locator('svg').waitFor();
+        assert.equal(await picture.locator('img').count(), 0, 'Removed picture still rendered in settings');
+        await visit(member, city, '/account/settings');
+        await picture.locator('svg').waitFor();
+        assert.equal(await picture.locator('img').count(), 0, 'Removed picture returned after reload');
+        assert.equal(await removePicture.count(), 0, 'Remove picture control remains after removal');
+        for (const host of [main, city]) {
+            await visit(reader, host, profile);
+            const publicAvatar = reader.locator('.member-profile-identity .member-profile-avatar');
+            await publicAvatar.locator('svg').waitFor();
+            assert.equal(await publicAvatar.locator('img').count(), 0, 'Removed picture still rendered on member profile');
+        }
+
+        // Restore the original disposable fixture using the same upload UI.
+        await avatar.locator('input[type=file]').setInputFiles('database/professional-browser-avatar.png');
+        await submit(member, avatar, 'Update picture', '/account/settings/avatar');
+        await visible(member, 'Profile picture updated.');
+        await visit(member, city, '/account/settings');
+        await decoded(picture.getByRole('img', { name: 'Current profile picture' }));
+        await removePicture.waitFor();
+        for (const host of [main, city]) {
+            await visit(reader, host, profile);
+            await decoded(reader.locator('.member-profile-identity .member-profile-avatar img'));
+        }
+        console.log('PASS: ordinary avatar removal by keyboard, labeled confirmation, default picture after reload and both-host profile fallback, restored by owner reupload');
         const settings = member.locator('form[action="/account/settings/public-profile"]');
         await settings.locator('[name=biography]').fill('Synthetic Manitoba community profile.');
         await submit(member, settings, 'Save public profile', '/account/settings/public-profile');
