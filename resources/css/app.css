@@ -2193,3 +2193,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 
 .member-profile-avatar { overflow: hidden; }
 .member-profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Events discovery: reuse theme tokens and keep touch targets comfortable. */
+.event-date-shortcuts .discussion-filter-chip { display:inline-flex; align-items:center; min-height:44px; }
+.event-return-link { min-height:44px; }
+.event-town { display:flex; align-items:center; gap:5px; }
+.event-when { font-size:.88rem; }
+.event-date-only { display:block; color:var(--muted); font-size:.85rem; }

@@ -138,7 +138,7 @@ class EventDiscussionNavigationTest extends TestCase
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->get($host.'/community/'.$thread->id)->assertOk()->assertSee('Go to event')
                 ->assertSee('href="/events/'.$event->id.'"', false)->assertDontSee('Review pending');
-            $this->get($host.'/events?month=2026-12')->assertOk()->assertSee('href="/events/'.$event->id.'"', false)
+            $this->get($host.'/events?month=2026-12')->assertOk()->assertSee('href="/events/'.$event->id.'?from_events%5Bmonth%5D=2026-12"', false)
                 ->assertSee('href="/community/'.$thread->id.'"', false);
             $hub = $this->get($host.'/community')->assertOk();
             $this->assertEquals([$event->id => $thread->id], $hub->viewData('eventDiscussionIds'));

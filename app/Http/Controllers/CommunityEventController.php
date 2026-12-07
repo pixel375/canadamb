@@ -22,6 +22,7 @@ use App\Support\PublicationPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -66,23 +67,22 @@ class CommunityEventController extends Controller
 
         $discussionIds = EventDiscussions::publicThreadsForEvents($site, $items->pluck('id')->all());
 
-        return view('community.events', compact('items', 'filters', 'month', 'calendar', 'agenda', 'place', 'places', 'discussionIds'));
+        $returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
+        if ($site->isNetwork() && ($place || $request->query->has('location'))) {
+            $returnFilters['location'] = $place?->slug ?? '';
+        }
+        if ($items->currentPage() > 1) {
+            $returnFilters['page'] = $items->currentPage();
+        }
+
+        return view('community.events', compact('items', 'filters', 'month', 'calendar', 'agenda', 'place', 'places', 'discussionIds', 'returnFilters'));
     }
 
     private function publicSelection(Request $request): array
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'events'), 404);
-        $rules = [
-            'month' => 'nullable|date_format:Y-m',
-            'day' => 'nullable|date_format:Y-m-d',
-            'period' => 'nullable|in:today,week,weekend,month',
-            'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::EVENTS))],
-        ];
-        if ($site->isNetwork()) {
-            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
-        }
-        $filters = $request->validate($rules);
+        $filters = $request->validate($this->publicBrowseRules($site->isNetwork()));
         $place = ! $site->isNetwork() ? $site->location : ($request->query->has('location')
             ? LocationScope::forBrowsing($site, $filters['location'] ?? null)
             : LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)));
@@ -102,6 +102,45 @@ class CommunityEventController extends Controller
         }
 
         return [$filters, $place, $query];
+    }
+
+    private function publicBrowseRules(bool $network): array
+    {
+        $rules = [
+            'month' => 'nullable|date_format:Y-m',
+            'day' => 'nullable|date_format:Y-m-d',
+            'period' => 'nullable|in:today,week,weekend,month',
+            'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::EVENTS))],
+        ];
+        if ($network) {
+            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
+        }
+
+        return $rules;
+    }
+
+    // Only validated discovery parameters can construct a same-portal return.
+    // A stale or invalid selection falls back to the normal Events page.
+    private function browseReturn(Request $request): ?string
+    {
+        $site = $request->attributes->get('site');
+        $input = $request->query->all()['from_events'] ?? null;
+        if (! is_array($input)) {
+            return null;
+        }
+        $validator = Validator::make($input, $this->publicBrowseRules($site->isNetwork()) + ['page' => 'nullable|integer|min:1|max:9999999']);
+        if ($validator->fails()) {
+            return null;
+        }
+        $filters = $validator->validated();
+        if (isset($filters['day'], $filters['month']) && substr($filters['day'], 0, 7) !== $filters['month']) {
+            return null;
+        }
+        if ($site->isNetwork() && array_key_exists('location', $filters)) {
+            $filters['location'] ??= '';
+        }
+
+        return '/events'.($filters ? '?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986) : '');
     }
 
     public function calendarSelection(Request $request)
@@ -143,7 +182,9 @@ class CommunityEventController extends Controller
 
         $seriesAvailable = EventSeriesIdentity::hasMultipleApprovedOccurrences($item);
 
-        return view('community.event', compact('item', 'canonical', 'discussion', 'related', 'seriesAvailable'));
+        $browseReturn = $this->browseReturn($request);
+
+        return view('community.event', compact('item', 'canonical', 'discussion', 'related', 'seriesAvailable', 'browseReturn'));
     }
 
     public function seriesCalendar(Request $request, int $event)

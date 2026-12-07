@@ -15,13 +15,14 @@
                 <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Discussions</a>
                 <x-icon name="chevron" size="14"/>
             @endif
-            <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/events', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Events calendar</a>
+            <a class="button button-outline event-return-link" href="{{ $browseReturn ?? \App\Support\LocationScope::browseUrl($site, '/events', \App\Support\LocationScope::currentBrowsing($site)) }}" data-event-return>{{ $browseReturn ? 'Back to results' : 'Events calendar' }}</a>
         </nav>
         <header class="panel public-business-hero">
             <div class="event-date-tile event-hero-date"><strong>{{ $item->localStart()->format('j') }}</strong><span>{{ $item->localStart()->format('M Y') }}</span></div>
-            <div class="public-business-heading"><p class="section-label">{{ \App\Support\Community::EVENTS[$item->category] }} · {{ $item->location->name }}</p><h1>{{ $item->title }}</h1><p>{{ $item->startLabel('l, F j, Y · g:i a T') }}</p></div>
+            <div class="public-business-heading"><p class="section-label">{{ \App\Support\Community::EVENTS[$item->category] }} · {{ $item->location->name }}</p><h1>{{ $item->title }}</h1><p>{{ $item->localStart()->format('l, F j, Y') }}@if(!$item->isDateOnly()) · {{ $item->localStart()->format('g:i a T') }}@endif</p>@if($item->isDateOnly())<p class="event-date-only">Date only · Time not specified</p>@endif</div>
         </header>
         @if($item->status === 'cancelled')<p class="notice notice-error"><strong>Cancelled</strong> · This event is no longer scheduled.</p>@endif
+        @if($discussion)<div class="inline-actions mb-4"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussion->id) }}">Join event discussion</a></div>@endif
         <div class="public-profile-layout">
             <div class="public-profile-main"><section class="panel"><h2>About this event</h2><p class="prose-text">{{ $item->body }}</p></section>
                 @if($related->isNotEmpty())
@@ -31,7 +32,7 @@
                 @endif
             </div>
             <aside class="public-profile-aside"><section class="panel form-stack">
-                <h2>Event details</h2>@if($discussion)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussion->id) }}">Join event discussion</a>@endif<x-content-report-link type="event" :target="$item->id"/>
+                <h2>Event details</h2><x-content-report-link type="event" :target="$item->id"/>
                 <div class="business-contact-row"><x-icon name="calendar" size="20"/><div><h3>When</h3><p><time datetime="{{ $item->startDateValue() }}">{{ $item->startLabel('l, F j, Y · g:i a T') }}</time>@if($item->endLabel()) to <time datetime="{{ $item->endDateValue() }}">{{ $item->endLabel('M j · g:i a T') }}</time>@endif</p></div></div>
                 <div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>Venue</h3><p>{{ $item->venue }} · {{ $item->location->name }}</p></div></div>
                 <div class="business-contact-row"><x-icon name="person" size="20"/><div><h3>Organizer</h3><p>{{ $item->organizer }}</p></div></div>

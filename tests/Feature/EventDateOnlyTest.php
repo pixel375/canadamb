@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CommunityEvent;
+use App\Models\Location;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -76,4 +77,52 @@ class EventDateOnlyTest extends TestCase
         ])->assertConflict();
         $this->assertSame('Community hall', $events[1]->fresh()->venue);
     }
+
+    public function test_local_weekend_and_seven_day_discovery_preserve_filtered_return(): void
+    {
+        // UTC Saturday is still Friday in Manitoba, before the DST change.
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-03-07 02:00:00', 'UTC'));
+        config(['network.event_date_only' => true]);
+        $author = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $make = function (string $title, string $start, ?string $end = null, bool $dateOnly = false, ?Location $place = null) use ($author, $brandon) {
+            $event = CommunityEvent::create([
+                'author_id' => $author->id, 'location_id' => ($place ?? $brandon)->id,
+                'title' => 'Discovery '.$title, 'body' => 'Synthetic event discovery fixture.',
+                'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club',
+                'starts_at' => $start, 'ends_at' => $end, 'date_only' => $dateOnly,
+            ]);
+            $event->forceFill(['status' => 'approved'])->save();
+
+            return $event;
+        };
+        $friday = $make('Friday evening', '2026-03-07 03:00:00');
+        $saturday = $make('Saturday date only', '2026-03-07 06:00:00', '2026-03-08 06:00:00', true);
+        $sunday = $make('Sunday date only', '2026-03-08 06:00:00', '2026-03-09 05:00:00', true);
+        $monday = $make('Monday midnight', '2026-03-09 05:00:00');
+        $edge = $make('Seven day boundary', '2026-03-13 05:00:00');
+        $other = $make('Winnipeg Saturday', '2026-03-07 18:00:00', null, false, $winnipeg);
+
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $scope = $host === 'https://canadamb.ca' ? ['location' => 'brandon'] : [];
+            $filters = ['period' => 'weekend', 'q' => 'Discovery', 'category' => 'community'] + $scope;
+            $response = $this->get($host.'/events?'.http_build_query($filters))->assertOk();
+            $this->assertEquals([$saturday->id, $sunday->id], $response->viewData('items')->pluck('id')->all());
+            $response->assertSee('Date only · Time not specified');
+            $detail = $host.'/events/'.$saturday->id.'?'.http_build_query(['from_events' => $filters]);
+            $returned = $this->get($detail)->assertOk()->assertSee('Back to results')->viewData('browseReturn');
+            parse_str(parse_url($returned, PHP_URL_QUERY), $actual);
+            $this->assertEquals($filters, $actual);
+            $week = $this->get($host.'/events?'.http_build_query(['period' => 'week'] + $scope))->assertOk();
+            $this->assertEquals([$friday->id, $saturday->id, $sunday->id, $monday->id], $week->viewData('items')->pluck('id')->all());
+            $this->get($host.'/events?'.http_build_query(['period' => 'weekend', 'q' => 'No discovery fixture matches'] + $scope))->assertOk()->assertSee('No upcoming events match these filters.');
+        }
+        $this->assertContains($other->id, $this->get('https://canadamb.ca/events?period=weekend&location=')->assertOk()->viewData('items')->pluck('id')->all());
+        $this->assertNotContains($edge->id, $this->get('https://canadamb.ca/events?period=week')->assertOk()->viewData('items')->pluck('id')->all());
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-03-08 18:00:00', 'UTC'));
+        $this->assertEquals([$sunday->id], $this->get('https://canadamb.ca/events?period=weekend')->assertOk()->viewData('items')->pluck('id')->all());
+        $this->travelBack();
+    }
+
 }

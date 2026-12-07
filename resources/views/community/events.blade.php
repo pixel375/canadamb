@@ -16,11 +16,12 @@
             $periodParams = \App\Support\LocationScope::preserveAll(array_filter(array_diff_key($filters, ['period' => true, 'month' => true, 'day' => true]), fn ($value) => $value !== null && $value !== ''));
             $periodUrl = fn (?string $period) => '/events'.(($query = http_build_query($periodParams + ($period ? ['period' => $period] : []))) ? '?'.$query : '');
         @endphp
-        <nav class="discussion-category-nav mb-4" aria-label="Event date shortcuts">
-            @foreach(['' => 'All upcoming', 'today' => 'Today', 'week' => 'Next 7 days', 'weekend' => 'This weekend', 'month' => 'Next 30 days'] as $key => $label)
+        <nav class="discussion-category-nav event-date-shortcuts mb-4" aria-label="Event date shortcuts">
+            @foreach(['' => 'All upcoming', 'weekend' => 'This weekend', 'week' => 'Next 7 days', 'today' => 'Today', 'month' => 'Next 30 days'] as $key => $label)
                 <a class="discussion-filter-chip" href="{{ $periodUrl($key ?: null) }}" @if(($filters['period'] ?? '') === $key && !isset($filters['month']) && !isset($filters['day'])) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
         </nav>
+        @php($eventDetailUrl = fn ($id) => \App\Support\LocationScope::detailUrl('/events/'.$id, $returnFilters ? ['from_events' => $returnFilters] : []))
         <div class="browse-workspace">
         <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> Event filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
@@ -61,7 +62,7 @@
                         <details @if(($filters['day'] ?? null) === $date) open @endif>
                             <summary>{{ \Carbon\CarbonImmutable::parse($date, 'America/Winnipeg')->format('l, M j') }} · {{ $calendar[$date] }} {{ \Illuminate\Support\Str::plural('event', $calendar[$date]) }}</summary>
                             <div class="form-stack mt-2">@foreach($entries as $entry)
-                                <div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/events/'.$entry->id) }}">{{ $entry->title }}</a><p class="field-note">{{ $entry->venue }}</p></div>
+                                <div><a class="text-link" href="{{ $eventDetailUrl($entry->id) }}">{{ $entry->title }}</a><p class="field-note">{{ $entry->venue }}</p></div>
                             @endforeach
                             <a class="text-link" href="{{ $calendarUrl(['month' => $currentMonth, 'day' => $date]) }}">View all events this day</a></div>
                         </details>
@@ -77,11 +78,12 @@
         <div class="browse-feed">
             @forelse($items as $item)
                 <article class="panel event-discovery-card"><div class="event-date-tile"><strong>{{ $item->localStart()->format('j') }}</strong><span>{{ $item->localStart()->format('M') }}</span></div><div>
-                    <p class="section-label">{{ $item->startLabel('M j · g:i a T') }} · {{ $item->location->name }}</p>
-                    <h2><a href="{{ \App\Support\LocationScope::detailUrl('/events/'.$item->id) }}">{{ $item->title }}</a></h2>
+                    <p class="section-label event-town"><x-icon name="pin" size="15"/> {{ $item->location->name }}</p>
+                    <p class="event-when"><time datetime="{{ $item->startDateValue() }}">{{ $item->localStart()->format('D, M j, Y') }}@if(!$item->isDateOnly()) · {{ $item->localStart()->format('g:i a T') }}@endif</time>@if($item->isDateOnly()) <span class="event-date-only">Date only · Time not specified</span>@endif</p>
+                    <h2><a href="{{ $eventDetailUrl($item->id) }}">{{ $item->title }}</a></h2>
                     <p>{{ $item->venue }} · {{ \App\Support\Community::EVENTS[$item->category] }}</p>
                     @if(!$item->isDateOnly() && $item->localStart()->isPast() && $item->localEnd()?->isFuture())<p class="field-note">In progress</p>@endif
-                    @if($item->endLabel())<p class="field-note">Ends {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/events/'.$item->id) }}">Event details <x-icon name="arrow" size="16"/></a>
+                    @if($item->endLabel())<p class="field-note">{{ $item->isDateOnly() ? 'Through' : 'Ends' }} {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ $eventDetailUrl($item->id) }}">Event details <x-icon name="arrow" size="16"/></a>
                     @if(isset($discussionIds[$item->id]))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussionIds[$item->id]) }}">Discussion <x-icon name="messages" size="16"/></a>@endif
                 </div></article>
             @empty<div class="panel market-results-empty"><h3>No upcoming events match these filters.</h3><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', $place) }}">Clear filters</a></div>@endforelse

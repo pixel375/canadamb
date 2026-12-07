@@ -7,6 +7,7 @@
  */
 
 use App\Models\Business;
+use App\Models\CommunityEvent;
 use App\Models\CommunityThread;
 use App\Models\Conversation;
 use App\Models\JobPosting;
@@ -14,6 +15,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\EventDiscussions;
 use App\Support\ListingPhotos;
 use App\Support\Marketplace;
 use Illuminate\Contracts\Console\Kernel;
@@ -145,5 +147,23 @@ JobPosting::create([
     'closing_on' => today()->addWeek()->toDateString(),
 ]);
 User::factory()->create(['name' => 'Browser QA Teammate', 'email' => 'team-qa@example.test']);
+
+// Ordinary discovery fixtures use Manitoba calendar dates and the existing
+// date-only semantics. No real event, external source or delivery.
+$today = now('America/Winnipeg')->startOfDay();
+$saturday = $today->isSunday() ? $today->copy()->subDay() : $today->copy()->addDays(6 - $today->dayOfWeekIso);
+foreach ([$brandon, Location::where('slug', 'winnipeg')->sole()] as $town) {
+    $event = CommunityEvent::create([
+        'author_id' => $author->id, 'location_id' => $town->id,
+        'title' => 'Browser discovery weekend '.$town->name,
+        'body' => 'An ordinary disposable community event for discovery acceptance.',
+        'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Community hall',
+        'starts_at' => $saturday->copy()->utc()->format('Y-m-d H:i:s'),
+        'ends_at' => $saturday->copy()->addDays(2)->utc()->format('Y-m-d H:i:s'), 'date_only' => true,
+    ]);
+    $event->forceFill(['status' => 'approved'])->save();
+    EventDiscussions::create($event);
+    EventDiscussions::linkedThread($event)->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+}
 
 echo "Disposable authenticated notification, marketplace, messaging and administrator fixtures seeded.\n";
