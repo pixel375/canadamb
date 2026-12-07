@@ -64,7 +64,7 @@ $business = Business::create(['slug' => 'professional-browser-business', 'name' 
 $business->members()->attach($member->id, ['role' => 'owner']);
 $business->locations()->create(['location_id' => $place->id, 'address' => '1 Fixture Avenue']);
 $properties = [];
-foreach (['Professional Browser Active House', 'Professional Browser Sold House', 'Professional Browser Manual House'] as $title) {
+foreach (['Professional Browser Active House', 'Professional Browser Sold House', 'Professional Browser Manual House', 'Professional Browser WebP House'] as $title) {
     $properties[] = PropertyListing::create(['owner_id' => $member->id, 'location_id' => $place->id,
         'title' => $title, 'description' => 'Synthetic house with a garden and bright rooms.',
         'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'agent',
@@ -85,8 +85,14 @@ imagefill($jpeg, 0, 0, imagecolorallocate($jpeg, 120, 95, 160));
 if (! imagejpeg($jpeg, database_path('professional-browser-property.jpg'), 85)) {
     throw new RuntimeException('Unable to generate disposable JPEG fixture.');
 }
+// A separate ordinary WebP input, not a generated public thumbnail.
+$webp = imagecreatetruecolor(400, 300);
+imagefill($webp, 0, 0, imagecolorallocate($webp, 80, 140, 120));
+if (! imagewebp($webp, database_path('professional-browser-property.webp'), 85)) {
+    throw new RuntimeException('Unable to generate disposable WebP fixture.');
+}
 file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
     'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
-    'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expired' => $expired->id, 'expiry' => now()->addYear()->toDateString(),
+    'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'webp' => $properties[3], 'expired' => $expired->id, 'expiry' => now()->addYear()->toDateString(),
 ], JSON_THROW_ON_ERROR));
 echo "Disposable professional browser fixtures seeded.\n";

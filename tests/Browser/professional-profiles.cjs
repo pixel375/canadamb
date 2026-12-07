@@ -14,6 +14,7 @@ const activeTitle = 'Professional Browser Active House';
 const soldTitle = 'Professional Browser Sold House';
 const manualTitle = 'Professional Browser Manual House';
 const expiredTitle = 'Professional Browser Expiry House';
+const webpTitle = 'Professional Browser WebP House';
 const revisedTitle = 'Professional Browser Revised House';
 const check = (condition, message) => assert.ok(condition, message);
 const photoReceipt = 'database/professional-browser-photos.json';
@@ -365,7 +366,19 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         const [jpegPhoto] = await galleryIds(member, property(ids.sold) + '/media', 1);
         assert.deepEqual(await decoded(gallery(member).locator('[data-gallery-item] img')), [320, 240]);
 
-        for (const id of [ids.active, ids.sold]) {
+        // A separate ordinary WebP upload preserves the existing PNG and
+        // JPEG gallery cardinality, order and later lifecycle assertions.
+        const webpEditor = await editPhotos(member, ids.webp);
+        await webpEditor.locator('[data-listing-photos]').setInputFiles('database/professional-browser-property.webp');
+        const webpPreview = webpEditor.locator('[data-photo-preview] figure');
+        assert.equal(await webpPreview.count(), 1, 'Expected one WebP preview');
+        assert.deepEqual(await decoded(webpPreview.locator('img')), [400, 300]);
+        await submit(member, webpEditor, 'Save private draft', property(ids.webp));
+        await status(member, city, ids.webp, 'draft');
+        const [webpPhoto] = await galleryIds(member, property(ids.webp) + '/media', 1);
+        assert.deepEqual(await decoded(gallery(member).locator('[data-gallery-item] img')), [400, 300]);
+
+        for (const id of [ids.active, ids.sold, ids.webp]) {
             await visit(member, city, property(id));
             await attest(member, id, 'publish', 'Submit advertisement');
             await member.locator('[data-status=published]').waitFor();
@@ -393,6 +406,24 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             await checkPrivate(reader);
         }
         console.log('PASS: ordinary JPEG owner upload, decoded preview and saved private gallery, matching rendered browse thumbnail and gallery on both hosts');
+
+        // Verify ordinary browse and detail rendering of the exact saved
+        // WebP photo using the existing portal UI, not direct media requests.
+        for (const host of [main, city]) {
+            await visit(reader, host, '/real-estate?q=' + encodeURIComponent(webpTitle));
+            const webpCard = reader.locator('.property-result-card').filter({ has: reader.getByRole('link', { name: webpTitle, exact: true }) });
+            assert.equal(await webpCard.count(), 1, 'Expected one WebP listing card');
+            const thumbnail = webpCard.locator('.property-result-image img');
+            assert.deepEqual(await decoded(thumbnail), [400, 300]);
+            check((await thumbnail.getAttribute('src')).endsWith(publicPhoto(ids.webp, webpPhoto)), 'WebP card uses the wrong saved photo');
+            await webpCard.getByRole('link', { name: webpTitle, exact: true }).click();
+            await reader.waitForURL(url => url.origin === host && url.pathname === publicProperty(ids.webp));
+            await reader.getByRole('heading', { name: webpTitle, exact: true }).waitFor();
+            assert.deepEqual(await galleryIds(reader, publicProperty(ids.webp) + '/photo', 1), [webpPhoto]);
+            assert.deepEqual(await decoded(gallery(reader).locator('[data-gallery-item] img')), [400, 300]);
+            await checkPrivate(reader);
+        }
+        console.log('PASS: ordinary WebP owner upload, decoded preview and saved private gallery, matching rendered browse thumbnail and gallery on both hosts');
 
         // Each portal and both viewport widths exercise the same real browser links.
         for (const host of [main, city]) {
