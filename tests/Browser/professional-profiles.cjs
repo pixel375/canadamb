@@ -13,6 +13,7 @@ const business = '/account/businesses/' + ids.business + '/verification';
 const activeTitle = 'Professional Browser Active House';
 const soldTitle = 'Professional Browser Sold House';
 const manualTitle = 'Professional Browser Manual House';
+const expiredTitle = 'Professional Browser Expiry House';
 const revisedTitle = 'Professional Browser Revised House';
 const check = (condition, message) => assert.ok(condition, message);
 const photoReceipt = 'database/professional-browser-photos.json';
@@ -67,10 +68,10 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         const response = await page.request.get(host + path, { maxRedirects: 0 });
         check(statuses.includes(response.status()), 'Expected denial: ' + path + ' got ' + response.status());
     }
-    async function attest(page, id, action, button) {
+    async function attest(page, id, action, button, capacity = 'authorized-agent') {
         const path = property(id) + '/' + action;
         const form = page.locator('form[action="' + path + '"]');
-        await form.locator('[name=authorization_capacity]').selectOption('authorized-agent');
+        await form.locator('[name=authorization_capacity]').selectOption(capacity);
         for (const name of ['advertising_consent', 'public_copy_confirmed', 'advertiser_eligibility']) {
             await form.locator('[name=' + name + ']').check();
         }
@@ -208,10 +209,12 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             await status(member, city, ids.sold, 'sold');
             await visible(member, 'Hidden from your sold portfolio.');
             check(await member.getByRole('button', { name: 'Show in sold portfolio', exact: true }).count() === 0, 'Disabled consent restoration exposed');
+            await status(member, city, ids.expired, 'published');
+            check(await member.locator('form[action="' + property(ids.expired) + '/renew"]').count() === 0, 'Disabled expiry renewal exposed');
             await withdraw(member, city, ids.active);
             await status(member, main, ids.active, 'withdrawn');
             for (const host of [main, city]) {
-                for (const id of [ids.active, ids.sold, ids.manual]) await deny(reader, host, publicProperty(id));
+                for (const id of [ids.active, ids.sold, ids.manual, ids.expired]) await deny(reader, host, publicProperty(id));
                 await visit(reader, host, profile);
                 for (const text of ['Available properties', 'Sold properties', 'Public Marketplace listings', revisedTitle, manualTitle]) await absent(reader, text);
                 await checkPrivate(reader);
@@ -411,6 +414,46 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
         await reportReview.getByText('Synthetic house with a garden and bright rooms.', { exact: true }).waitFor();
         console.log('PASS: existing pending report preserved through synthetic moderation change, independent resolution, manual renewal offline until approval and republished galleries on both hosts');
+
+        // The historical owner fixture was approved by the real writer at a
+        // controlled test clock 61 days ago. Verify normal browse and owner
+        // discovery now, then renew using the already-selected manual policy.
+        const expiryBrowse = '/real-estate?q=' + encodeURIComponent(expiredTitle);
+        for (const host of [main, city]) {
+            await visit(reader, host, expiryBrowse);
+            await reader.getByRole('heading', { name: 'No properties match these filters' }).waitFor();
+            await absent(reader, expiredTitle);
+            await deny(reader, host, publicProperty(ids.expired));
+            await visit(member, host, '/account/properties?status=published');
+            const expiredCard = member.locator('.seller-listing-card').filter({ has: member.getByRole('heading', { name: expiredTitle, exact: true }) });
+            await expiredCard.getByText(/^Expired on /).waitFor();
+            await expiredCard.getByRole('link', { name: 'Open draft', exact: true }).click();
+            await member.waitForURL(url => url.origin === host && url.pathname === property(ids.expired));
+            await member.getByRole('heading', { name: expiredTitle, exact: true }).waitFor();
+            await member.getByText(/^Expired on /).waitFor();
+        }
+        await member.locator('summary').filter({ hasText: 'Renew advertisement' }).click();
+        await attest(member, ids.expired, 'renew', 'Renew advertisement', 'owner');
+        await visible(member, 'Renewal submitted for manual approval.');
+        await status(member, city, ids.expired, 'submitted');
+        for (const host of [main, city]) {
+            await visit(reader, host, expiryBrowse);
+            await reader.getByRole('heading', { name: 'No properties match these filters' }).waitFor();
+            await absent(reader, expiredTitle);
+            await deny(reader, host, publicProperty(ids.expired));
+        }
+        await approveProperty(admin, ids.expired, expiredTitle);
+        await status(member, city, ids.expired, 'published');
+        await member.getByText(/^Publication expires /).waitFor();
+        for (const host of [main, city]) {
+            await visit(reader, host, expiryBrowse);
+            const renewedCard = reader.locator('.property-result-card').filter({ has: reader.getByRole('link', { name: expiredTitle, exact: true }) });
+            await renewedCard.getByRole('link', { name: expiredTitle, exact: true }).click();
+            await reader.waitForURL(url => url.origin === host && url.pathname === publicProperty(ids.expired));
+            await reader.getByRole('heading', { name: expiredTitle, exact: true }).waitFor();
+            await checkPrivate(reader);
+        }
+        console.log('PASS: expired synthetic owner advertisement absent from browse on both hosts, discoverable in owner workspace, renewed under manual moderation and restored only after independent approval');
 
         // Remove a sole photo from a different draft before manual approval.
         const emptyEditor = await editPhotos(member, ids.manual);

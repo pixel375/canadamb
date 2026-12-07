@@ -3,8 +3,12 @@
 use App\Models\Business;
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\Site;
 use App\Models\User;
+use App\Support\PropertyPublishing;
+use App\Support\PublicProperties;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Carbon;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 
@@ -18,15 +22,43 @@ if (getenv('GITHUB_ACTIONS') !== 'true' || getenv('CANADAMB_SYNTHETIC_PROFESSION
     throw new RuntimeException('Refusing professional fixtures outside disposable private CI.');
 }
 
-$member = User::factory()->create([
-    'name' => 'Professional Browser Member', 'email' => 'professional-browser@example.test',
-    'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
-]);
+// Seed an ordinary owner advertisement using the real publication writer at
+// a controlled historical clock. Keep the verified owner and authority
+// timestamps consistent, without changing a stored expiry or app runtime.
+$place = Location::where('slug', 'brandon')->sole();
+$city = Site::where('location_id', $place->id)->sole();
+$network = Site::where('code', 'network')->sole();
+Carbon::setTestNow(now()->subDays(61));
+try {
+    $member = User::factory()->create([
+        'name' => 'Professional Browser Member', 'email' => 'professional-browser@example.test',
+        'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
+    ]);
+    $expired = PropertyListing::create(['owner_id' => $member->id, 'location_id' => $place->id,
+        'title' => 'Professional Browser Expiry House', 'description' => 'Synthetic owner house with a garden and bright rooms.',
+        'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner',
+        'price_cents' => 21000000, 'private_address' => 'PRIVATE-FIXTURE-ADDRESS']);
+    if (! PropertyPublishing::submit($city, $member, $expired->id, ['version' => $expired->fresh()->contentVersion(),
+        'authorization_capacity' => 'owner', 'advertising_consent' => 1, 'public_copy_confirmed' => 1, 'advertiser_eligibility' => 1])) {
+        throw new RuntimeException('Historical synthetic owner publication was not approved.');
+    }
+    foreach ([$network, $city] as $portal) {
+        if (! PublicProperties::visible($portal)->whereKey($expired->id)->exists()) {
+            throw new RuntimeException('Synthetic advertisement not visible at historical clock.');
+        }
+    }
+} finally {
+    Carbon::setTestNow();
+}
+foreach ([$network, $city] as $portal) {
+    if (PublicProperties::visible($portal)->whereKey($expired->id)->exists()) {
+        throw new RuntimeException('Synthetic advertisement visible after expiry.');
+    }
+}
 $reader = User::factory()->create([
     'name' => 'Professional Browser Reader', 'email' => 'professional-reader@example.test',
     'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
 ]);
-$place = Location::where('slug', 'brandon')->sole();
 $business = Business::create(['slug' => 'professional-browser-business', 'name' => 'Professional Browser Business',
     'category' => 'services', 'status' => 'active']);
 $business->members()->attach($member->id, ['role' => 'owner']);
@@ -48,6 +80,6 @@ foreach (['landscape' => [640, 360, 100, 140, 90], 'portrait' => [360, 640, 150,
 }
 file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
     'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
-    'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expiry' => now()->addYear()->toDateString(),
+    'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expired' => $expired->id, 'expiry' => now()->addYear()->toDateString(),
 ], JSON_THROW_ON_ERROR));
 echo "Disposable professional browser fixtures seeded.\n";
