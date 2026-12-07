@@ -78,6 +78,13 @@ foreach (['landscape' => [640, 360, 100, 140, 90], 'portrait' => [360, 640, 150,
     imagefill($photo, 0, 0, imagecolorallocate($photo, $red, $green, $blue));
     imagepng($photo, database_path('professional-browser-'.$name.'.png'));
 }
+// An ordinary small JPEG for the existing property upload UI, independent
+// of the PNG cover/reorder and empty-gallery fixtures above.
+$jpeg = imagecreatetruecolor(320, 240);
+imagefill($jpeg, 0, 0, imagecolorallocate($jpeg, 120, 95, 160));
+if (! imagejpeg($jpeg, database_path('professional-browser-property.jpg'), 85)) {
+    throw new RuntimeException('Unable to generate disposable JPEG fixture.');
+}
 file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
     'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
     'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expired' => $expired->id, 'expiry' => now()->addYear()->toDateString(),

@@ -352,6 +352,19 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             for (const host of [main, city]) await deny(reader, host, publicPhoto(ids.active, id) + '?size=full');
         }
 
+        // Exercise one additional supported format on the existing sold
+        // fixture while it is still an ordinary editable advertisement.
+        // Keep the separate PNG scenarios and their observed IDs unchanged.
+        const jpegEditor = await editPhotos(member, ids.sold);
+        await jpegEditor.locator('[data-listing-photos]').setInputFiles('database/professional-browser-property.jpg');
+        const jpegPreview = jpegEditor.locator('[data-photo-preview] figure');
+        assert.equal(await jpegPreview.count(), 1, 'Expected one JPEG preview');
+        assert.deepEqual(await decoded(jpegPreview.locator('img')), [320, 240]);
+        await submit(member, jpegEditor, 'Save private draft', property(ids.sold));
+        await status(member, city, ids.sold, 'draft');
+        const [jpegPhoto] = await galleryIds(member, property(ids.sold) + '/media', 1);
+        assert.deepEqual(await decoded(gallery(member).locator('[data-gallery-item] img')), [320, 240]);
+
         for (const id of [ids.active, ids.sold]) {
             await visit(member, city, property(id));
             await attest(member, id, 'publish', 'Submit advertisement');
@@ -361,6 +374,25 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await member.getByText('Renew advertisement', { exact: true }).first().click();
         await attest(member, ids.active, 'renew', 'Renew advertisement');
         await member.locator('[data-status=published]').waitFor();
+
+        // Normal browse cards and gallery images must render the saved JPEG
+        // via the existing image pipeline on both portals. No direct requests
+        // to photo endpoints or new denial probes.
+        for (const host of [main, city]) {
+            await visit(reader, host, '/real-estate?q=' + encodeURIComponent(soldTitle));
+            const jpegCard = reader.locator('.property-result-card').filter({ has: reader.getByRole('link', { name: soldTitle, exact: true }) });
+            assert.equal(await jpegCard.count(), 1, 'Expected one JPEG listing card');
+            const thumbnail = jpegCard.locator('.property-result-image img');
+            assert.deepEqual(await decoded(thumbnail), [320, 240]);
+            check((await thumbnail.getAttribute('src')).endsWith(publicPhoto(ids.sold, jpegPhoto)), 'JPEG card uses the wrong saved photo');
+            await jpegCard.getByRole('link', { name: soldTitle, exact: true }).click();
+            await reader.waitForURL(url => url.origin === host && url.pathname === publicProperty(ids.sold));
+            await reader.getByRole('heading', { name: soldTitle, exact: true }).waitFor();
+            assert.deepEqual(await galleryIds(reader, publicProperty(ids.sold) + '/photo', 1), [jpegPhoto]);
+            assert.deepEqual(await decoded(gallery(reader).locator('[data-gallery-item] img')), [320, 240]);
+            await checkPrivate(reader);
+        }
+        console.log('PASS: ordinary JPEG owner upload, decoded preview and saved private gallery, matching rendered browse thumbnail and gallery on both hosts');
 
         // Each portal and both viewport widths exercise the same real browser links.
         for (const host of [main, city]) {
