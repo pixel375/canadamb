@@ -352,9 +352,11 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await reader.waitForURL(url => url.pathname === '/account/content-reports');
         await visit(admin, main, '/admin/content-reports?status=pending&type=property');
         const reportReview = admin.locator('article').filter({ hasText: 'Synthetic property concern for independent review.' });
-        await reportReview.locator('[name=note]').fill('Synthetic independent report review.');
-        const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=note]') });
-        await submit(admin, reportForm, 'Resolve report', await reportForm.getAttribute('action'));
+        await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+        await reportReview.getByText('Synthetic house with a garden and bright rooms.', { exact: true }).waitFor();
+        const originalReport = await reportReview.locator('h2').innerText();
+        // Keep this report pending while the synthetic policy is changed.
+        // Existing rules require resolution before renewal; do not bypass them.
 
         // Change only the synthetic moderation setting using the real admin
         // forms. Existing automatic publications remain visible until retired.
@@ -367,6 +369,48 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await submit(admin, admin.locator('form[action="/admin/settings/publish"]'), 'Publish network settings', '/admin/settings/publish');
         await visit(admin, main, '/admin/publication-policy');
         await admin.locator('fieldset').filter({ hasText: 'New real estate advertisements' }).getByText('Live: Manual moderation', { exact: true }).waitFor();
+
+        await visit(admin, main, '/admin/content-reports?status=pending&type=property');
+        await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
+        await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+        await reportReview.getByText('Synthetic house with a garden and bright rooms.', { exact: true }).waitFor();
+        await reportReview.getByText('Misleading content · Pending', { exact: true }).waitFor();
+        await checkPrivate(admin);
+        await reportReview.locator('[name=note]').fill('Synthetic independent report review.');
+        const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=note]') });
+        await submit(admin, reportForm, 'Resolve report', await reportForm.getAttribute('action'));
+        await visit(admin, main, '/admin/content-reports?status=resolved&type=property');
+        await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
+        await reportReview.getByText('Misleading content · Resolved', { exact: true }).waitFor();
+
+        // The previously automatically approved advertisement must now follow
+        // manual moderation when the owner renews with fresh declarations.
+        await status(member, city, ids.active, 'published');
+        await member.locator('summary').filter({ hasText: 'Renew advertisement' }).click();
+        await attest(member, ids.active, 'renew', 'Renew advertisement');
+        await visible(member, 'Renewal submitted for manual approval.');
+        await status(member, city, ids.active, 'submitted');
+        assert.deepEqual(await galleryIds(member, property(ids.active) + '/media', 2), photoOrder);
+        for (const host of [main, city]) {
+            await deny(reader, host, publicProperty(ids.active));
+            await visit(reader, host, profile);
+            await absent(reader, activeTitle);
+        }
+        await approveProperty(admin, ids.active, activeTitle);
+        await status(member, city, ids.active, 'published');
+        for (const host of [main, city]) {
+            await visit(reader, host, publicProperty(ids.active));
+            await reader.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+            await publicGallery(reader, host, photoOrder);
+            await checkPrivate(reader);
+            await visit(reader, host, profile);
+            await reader.getByRole('link', { name: activeTitle, exact: true }).waitFor();
+        }
+        await visit(admin, main, '/admin/content-reports?status=resolved&type=property');
+        await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
+        await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+        await reportReview.getByText('Synthetic house with a garden and bright rooms.', { exact: true }).waitFor();
+        console.log('PASS: existing pending report preserved through synthetic moderation change, independent resolution, manual renewal offline until approval and republished galleries on both hosts');
 
         // Remove a sole photo from a different draft before manual approval.
         const emptyEditor = await editPhotos(member, ids.manual);
