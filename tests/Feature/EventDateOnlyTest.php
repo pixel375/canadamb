@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CommunityEvent;
 use App\Models\Location;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -81,7 +82,7 @@ class EventDateOnlyTest extends TestCase
     public function test_local_weekend_and_seven_day_discovery_preserve_filtered_return(): void
     {
         // UTC Saturday is still Friday in Manitoba, before the DST change.
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-03-07 02:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-03-07 02:00:00', 'UTC'));
         config(['network.event_date_only' => true]);
         $author = User::factory()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
@@ -120,9 +121,8 @@ class EventDateOnlyTest extends TestCase
         }
         $this->assertContains($other->id, $this->get('https://canadamb.ca/events?period=weekend&location=')->assertOk()->viewData('items')->pluck('id')->all());
         $this->assertNotContains($edge->id, $this->get('https://canadamb.ca/events?period=week')->assertOk()->viewData('items')->pluck('id')->all());
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-03-08 18:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-03-08 18:00:00', 'UTC'));
         $this->assertEquals([$sunday->id], $this->get('https://canadamb.ca/events?period=weekend')->assertOk()->viewData('items')->pluck('id')->all());
         $this->travelBack();
     }
-
 }

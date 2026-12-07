@@ -15,6 +15,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\CustomCommunities;
 use App\Support\EventDiscussions;
 use App\Support\ListingPhotos;
 use App\Support\Marketplace;
@@ -152,7 +153,8 @@ User::factory()->create(['name' => 'Browser QA Teammate', 'email' => 'team-qa@ex
 // date-only semantics. No real event, external source or delivery.
 $today = now('America/Winnipeg')->startOfDay();
 $saturday = $today->isSunday() ? $today->copy()->subDay() : $today->copy()->addDays(6 - $today->dayOfWeekIso);
-foreach ([$brandon, Location::where('slug', 'winnipeg')->sole()] as $town) {
+$rural = CustomCommunities::useName(null, 'Discovery Rural Fixture');
+foreach ([$brandon, Location::where('slug', 'winnipeg')->sole(), $rural] as $town) {
     $event = CommunityEvent::create([
         'author_id' => $author->id, 'location_id' => $town->id,
         'title' => 'Browser discovery weekend '.$town->name,

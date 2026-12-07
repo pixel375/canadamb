@@ -19,7 +19,10 @@
         </nav>
         <header class="panel public-business-hero">
             <div class="event-date-tile event-hero-date"><strong>{{ $item->localStart()->format('j') }}</strong><span>{{ $item->localStart()->format('M Y') }}</span></div>
-            <div class="public-business-heading"><p class="section-label">{{ \App\Support\Community::EVENTS[$item->category] }} · {{ $item->location->name }}</p><h1>{{ $item->title }}</h1><p>{{ $item->localStart()->format('l, F j, Y') }}@if(!$item->isDateOnly()) · {{ $item->localStart()->format('g:i a T') }}@endif</p>@if($item->isDateOnly())<p class="event-date-only">Date only · Time not specified</p>@endif</div>
+            <div class="public-business-heading"><p class="section-label">{{ \App\Support\Community::EVENTS[$item->category] }} · {{ $item->location->name }}</p><h1>{{ $item->title }}</h1><p>{{ $item->localStart()->format($item->isDateOnly() ? 'l, F j, Y' : 'l, F j, Y · g:i a T') }}</p>
+                @if($item->isDateOnly())
+                    <p class="event-date-only">Date only · Time not specified</p>
+                @endif</div>
         </header>
         @if($item->status === 'cancelled')<p class="notice notice-error"><strong>Cancelled</strong> · This event is no longer scheduled.</p>@endif
         @if($discussion)<div class="inline-actions mb-4"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussion->id) }}">Join event discussion</a></div>@endif

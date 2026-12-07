@@ -83,6 +83,31 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Integrated notification layout overflows');
             }
         }
+        // Existing Other/Rural middleware resolves the name to a usable
+        // hidden community. Follow the actual links, not guessed slugs.
+        await page.setViewportSize({ width: 390, height: 900 });
+        await visit(main, '/events?location=other-rural&custom_community=Discovery%20Rural%20Fixture&q=Browser+discovery');
+        const customSlug = new URL(page.url()).searchParams.get('location');
+        check(customSlug?.startsWith('custom-'), 'Other/Rural event filter not resolved');
+        await page.getByRole('link', { name: 'This weekend', exact: true }).click();
+        await page.waitForURL(url => url.searchParams.get('period') === 'weekend');
+        const customCard = page.locator('.event-discovery-card');
+        check(await customCard.count() === 1, 'Rural selection did not scope results');
+        await customCard.getByRole('link', { name: 'Browser discovery weekend Discovery Rural Fixture', exact: true }).click();
+        await page.getByRole('link', { name: 'Back to results', exact: true }).click();
+        await page.waitForURL(url => url.pathname === '/events' && url.searchParams.get('location') === customSlug);
+        check(await customCard.count() === 1 && new URL(page.url()).searchParams.get('period') === 'weekend', 'Rural return lost selection');
+
+        await visit(main, '/events?location=&q=Browser+discovery');
+        await page.getByRole('link', { name: 'This weekend', exact: true }).click();
+        await page.waitForURL(url => url.searchParams.get('period') === 'weekend');
+        check(new URL(page.url()).searchParams.get('location') === '', 'Explicit All Manitoba shortcut lost scope');
+        check(await page.locator('.event-discovery-card').count() === 3, 'All Manitoba results not restored');
+        await page.locator('.event-discovery-card').getByRole('link', { name: 'Browser discovery weekend Brandon', exact: true }).click();
+        await page.getByRole('link', { name: 'Back to results', exact: true }).click();
+        await page.waitForURL(url => url.pathname === '/events' && url.searchParams.get('location') === '');
+        check(await page.locator('.event-discovery-card').count() === 3 && new URL(page.url()).searchParams.get('period') === 'weekend', 'All Manitoba return lost selection');
+        console.log('PASS: mobile Events discovery and same-portal return with canonical town, hidden Other/Rural and explicit All Manitoba scope');
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});
