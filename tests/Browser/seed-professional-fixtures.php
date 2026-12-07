@@ -41,6 +41,11 @@ foreach (['Professional Browser Active House', 'Professional Browser Sold House'
 $image = imagecreatetruecolor(160, 160);
 imagefill($image, 0, 0, imagecolorallocate($image, 45, 110, 150));
 imagepng($image, database_path('professional-browser-avatar.png'));
+foreach (['landscape' => [640, 360, 100, 140, 90], 'portrait' => [360, 640, 150, 100, 65]] as $name => [$width, $height, $red, $green, $blue]) {
+    $photo = imagecreatetruecolor($width, $height);
+    imagefill($photo, 0, 0, imagecolorallocate($photo, $red, $green, $blue));
+    imagepng($photo, database_path('professional-browser-'.$name.'.png'));
+}
 file_put_contents(database_path('professional-browser-fixtures.json'), json_encode([
     'member' => $member->id, 'reader' => $reader->id, 'business' => $business->id,
     'active' => $properties[0], 'sold' => $properties[1], 'manual' => $properties[2], 'expiry' => now()->addYear()->toDateString(),

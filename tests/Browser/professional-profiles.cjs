@@ -15,6 +15,10 @@ const soldTitle = 'Professional Browser Sold House';
 const manualTitle = 'Professional Browser Manual House';
 const revisedTitle = 'Professional Browser Revised House';
 const check = (condition, message) => assert.ok(condition, message);
+const photoReceipt = 'database/professional-browser-photos.json';
+const photoFile = orientation => 'database/professional-browser-' + orientation + '.png';
+const publicPhoto = (id, photo) => publicProperty(id) + '/photo/' + photo;
+const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
 
 (async () => {
     fs.mkdirSync('test-results', { recursive: true });
@@ -98,6 +102,63 @@ const check = (condition, message) => assert.ok(condition, message);
         await submit(page, form, 'Withdraw advertisement', path);
         await status(page, host, id, 'withdrawn');
     }
+    function gallery(page) {
+        return page.locator('.property-private-detail > article [data-listing-gallery]');
+    }
+    async function decoded(image) {
+        await image.scrollIntoViewIfNeeded();
+        await image.evaluate(img => img.decode());
+        return image.evaluate(img => [img.naturalWidth, img.naturalHeight]);
+    }
+    async function galleryIds(page, base, expectedCount) {
+        const links = gallery(page).locator('[data-gallery-item]');
+        assert.equal(await links.count(), expectedCount, 'Unexpected gallery length');
+        const result = [];
+        for (let i = 0; i < expectedCount; i++) {
+            const link = links.nth(i);
+            const href = await link.getAttribute('href');
+            const match = href.match(/\/([0-9]+)\?size=full$/);
+            check(match && href === base + '/' + match[1] + '?size=full', 'Unexpected gallery link: ' + href);
+            await decoded(link.locator('img'));
+            result.push(match[1]);
+        }
+        return result;
+    }
+    async function imageResponse(page, host, path) {
+        const response = await page.request.get(host + path, { maxRedirects: 0 });
+        check(response.ok() && response.headers()['content-type'] === 'image/webp', 'Photo response invalid: ' + path);
+        check(response.headers()['cache-control']?.includes('no-store'), 'Photo response is cacheable: ' + path);
+    }
+    async function publicGallery(page, host, ordered) {
+        assert.deepEqual(await galleryIds(page, publicProperty(ids.active) + '/photo', ordered.length), ordered);
+        for (const id of ordered) {
+            await imageResponse(page, host, publicPhoto(ids.active, id));
+            await imageResponse(page, host, publicPhoto(ids.active, id) + '?size=full');
+        }
+        await gallery(page).locator('[data-gallery-item]').first().click();
+        const dialog = gallery(page).locator('dialog[open]');
+        await dialog.waitFor();
+        await dialog.locator('[data-gallery-preview]').waitFor({ state: 'visible' });
+        await decoded(dialog.locator('[data-gallery-preview]'));
+        assert.equal(await dialog.locator('[data-gallery-counter]').innerText(), '1 of ' + ordered.length);
+        if (ordered.length > 1) {
+            await dialog.getByRole('button', { name: 'Next photo' }).click();
+            await dialog.locator('[data-gallery-preview]').waitFor({ state: 'visible' });
+            await decoded(dialog.locator('[data-gallery-preview]'));
+            assert.equal(await dialog.locator('[data-gallery-counter]').innerText(), '2 of ' + ordered.length);
+            check((await dialog.locator('[data-gallery-preview]').getAttribute('src')).endsWith(publicPhoto(ids.active, ordered[1]) + '?size=full'), 'Viewer selected wrong photo');
+        } else {
+            check(!(await dialog.getByRole('button', { name: 'Next photo', includeHidden: true }).isVisible()), 'Single photo next control exposed');
+        }
+        await dialog.getByRole('button', { name: 'Close photo viewer' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+    }
+    async function editPhotos(page, id) {
+        await visit(page, city, property(id) + '/edit');
+        const form = page.locator('form[action="' + property(id) + '"]');
+        await form.locator('[data-listing-photos][data-photo-ready=true]').waitFor();
+        return form;
+    }
     async function checkPrivate(page) {
         for (const text of ['PRIVATE-FIXTURE-ADDRESS', 'BROWSER-PRIVATE-REGISTRATION', 'agent-private@example.test', 'business-private@example.test', 'Private authority evidence for synthetic browser verification.']) {
             await absent(page, text);
@@ -126,7 +187,18 @@ const check = (condition, message) => assert.ok(condition, message);
             }
             // Retained records must remain manageable even while new public
             // activity is disabled. No direct fixture mutation or delete route.
+            const photos = JSON.parse(fs.readFileSync(photoReceipt, 'utf8'));
             await status(member, city, ids.active, 'published');
+            assert.deepEqual(await galleryIds(member, property(ids.active) + '/media', 1), [photos.retained]);
+            await imageResponse(member, city, privatePhoto(ids.active, photos.retained) + '?size=full');
+            await deny(member, city, privatePhoto(ids.active, photos.removed));
+            for (const host of [main, city]) {
+                for (const photo of [photos.retained, photos.removed]) {
+                    await deny(reader, host, publicPhoto(ids.active, photo));
+                    await deny(reader, host, publicPhoto(ids.active, photo) + '?size=full');
+                }
+                await deny(reader, host, publicPhoto(ids.manual, photos.empty));
+            }
             for (const action of ['renew', 'reopen', 'publish']) {
                 check(await member.locator('form[action="' + property(ids.active) + '/' + action + '"]').count() === 0, 'Disabled lifecycle action exposed: ' + action);
             }
@@ -201,6 +273,33 @@ const check = (condition, message) => assert.ok(condition, message);
         await settings.locator('[name=biography]').fill('Synthetic Manitoba community profile.');
         await submit(member, settings, 'Save public profile', '/account/settings/public-profile');
         await noOverflow(member);
+        // Two normal uploads, with distinguishable dimensions, through the
+        // owner editor. Preview and reorder before submission, then reorder
+        // persisted photos using the existing retained-photo controls.
+        const initial = await editPhotos(member, ids.active);
+        await initial.locator('[data-listing-photos]').setInputFiles([photoFile('landscape'), photoFile('portrait')]);
+        const previews = initial.locator('[data-photo-preview] figure');
+        assert.equal(await previews.count(), 2);
+        assert.deepEqual(await decoded(previews.nth(0).locator('img')), [640, 360]);
+        assert.deepEqual(await decoded(previews.nth(1).locator('img')), [360, 640]);
+        await previews.nth(1).getByRole('button', { name: 'Make photo 2 the cover' }).click();
+        assert.deepEqual(await decoded(previews.nth(0).locator('img')), [360, 640]);
+        await submit(member, initial, 'Save private draft', property(ids.active));
+        await status(member, city, ids.active, 'draft');
+        const firstOrder = await galleryIds(member, property(ids.active) + '/media', 2);
+        assert.deepEqual(await decoded(gallery(member).locator('[data-gallery-item] img').first()), [360, 640]);
+        const retained = await editPhotos(member, ids.active);
+        await retained.locator('[data-existing-photo="' + firstOrder[1] + '"] [data-existing-cover]').click();
+        await submit(member, retained, 'Save private draft', property(ids.active));
+        await status(member, city, ids.active, 'draft');
+        const photoOrder = [firstOrder[1], firstOrder[0]];
+        assert.deepEqual(await galleryIds(member, property(ids.active) + '/media', 2), photoOrder);
+        assert.deepEqual(await decoded(gallery(member).locator('[data-gallery-item] img').first()), [640, 360]);
+        for (const id of photoOrder) {
+            await deny(reader, main, privatePhoto(ids.active, id));
+            for (const host of [main, city]) await deny(reader, host, publicPhoto(ids.active, id) + '?size=full');
+        }
+
         for (const id of [ids.active, ids.sold]) {
             await visit(member, city, property(id));
             await attest(member, id, 'publish', 'Submit advertisement');
@@ -231,6 +330,7 @@ const check = (condition, message) => assert.ok(condition, message);
                 await reader.getByRole('link', { name: activeTitle, exact: true }).first().click();
                 await reader.waitForURL(url => url.origin === host && url.pathname === publicProperty(ids.active));
                 await reader.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
+                await publicGallery(reader, host, photoOrder);
                 await checkPrivate(reader);
                 await noOverflow(reader);
                 await reader.getByRole('link', { name: 'View agent profile' }).click();
@@ -268,7 +368,19 @@ const check = (condition, message) => assert.ok(condition, message);
         await visit(admin, main, '/admin/publication-policy');
         await admin.locator('fieldset').filter({ hasText: 'New real estate advertisements' }).getByText('Live: Manual moderation', { exact: true }).waitFor();
 
+        // Remove a sole photo from a different draft before manual approval.
+        const emptyEditor = await editPhotos(member, ids.manual);
+        await emptyEditor.locator('[data-listing-photos]').setInputFiles(photoFile('landscape'));
+        await decoded(emptyEditor.locator('[data-photo-preview] img'));
+        await submit(member, emptyEditor, 'Save private draft', property(ids.manual));
         await status(member, city, ids.manual, 'draft');
+        const [emptyPhoto] = await galleryIds(member, property(ids.manual) + '/media', 1);
+        const removeOnly = await editPhotos(member, ids.manual);
+        await removeOnly.locator('[data-existing-photo="' + emptyPhoto + '"] input[name="keep_photos[]"]').uncheck();
+        await submit(member, removeOnly, 'Save private draft', property(ids.manual));
+        await status(member, city, ids.manual, 'draft');
+        assert.equal(await gallery(member).count(), 0, 'Empty private gallery rendered');
+        await deny(member, city, privatePhoto(ids.manual, emptyPhoto));
         await attest(member, ids.manual, 'publish', 'Submit advertisement');
         await status(member, city, ids.manual, 'submitted');
         await hiddenOnBoth(reader, ids.manual);
@@ -279,7 +391,13 @@ const check = (condition, message) => assert.ok(condition, message);
         for (const host of [main, city]) {
             await visit(reader, host, publicProperty(ids.manual));
             await reader.getByRole('heading', { name: manualTitle, exact: true }).waitFor();
+            assert.equal(await gallery(reader).count(), 0, 'Empty public gallery rendered');
+            await deny(reader, host, publicPhoto(ids.manual, emptyPhoto));
             await checkPrivate(reader);
+            await visit(reader, host, '/real-estate?q=' + encodeURIComponent(manualTitle));
+            const card = reader.locator('.property-result-card').filter({ has: reader.getByRole('link', { name: manualTitle, exact: true }) });
+            await card.locator('.property-result-image svg').waitFor();
+            assert.equal(await card.locator('.property-result-image img').count(), 0, 'Empty card has a broken image');
         }
         await withdraw(member, city, ids.manual);
         await hiddenOnBoth(reader, ids.manual);
@@ -298,10 +416,14 @@ const check = (condition, message) => assert.ok(condition, message);
         const editor = member.locator('form[action="' + property(ids.active) + '"]');
         await editor.locator('[name=title]').fill(revisedTitle);
         await editor.locator('[name=description]').fill('Revised synthetic property description with an updated garden.');
+        await editor.locator('[data-listing-photos][data-photo-ready=true]').waitFor();
+        await editor.locator('[data-existing-photo="' + photoOrder[0] + '"] input[name="keep_photos[]"]').uncheck();
         await noOverflow(member);
         await submit(member, editor, 'Save private draft', property(ids.active));
         await status(member, city, ids.active, 'draft');
         await member.getByRole('heading', { name: revisedTitle, exact: true }).waitFor();
+        assert.deepEqual(await galleryIds(member, property(ids.active) + '/media', 1), [photoOrder[1]]);
+        await deny(member, city, privatePhoto(ids.active, photoOrder[0]));
         await attest(member, ids.active, 'publish', 'Submit advertisement');
         await status(member, city, ids.active, 'submitted');
         await hiddenOnBoth(reader, ids.active);
@@ -310,6 +432,9 @@ const check = (condition, message) => assert.ok(condition, message);
         for (const host of [main, city]) {
             await visit(reader, host, publicProperty(ids.active));
             await reader.getByRole('heading', { name: revisedTitle, exact: true }).waitFor();
+            await publicGallery(reader, host, [photoOrder[1]]);
+            await deny(reader, host, publicPhoto(ids.active, photoOrder[0]));
+            await deny(reader, host, publicPhoto(ids.active, photoOrder[0]) + '?size=full');
             await absent(reader, activeTitle);
             await checkPrivate(reader);
             await visit(reader, host, profile);
@@ -362,6 +487,9 @@ const check = (condition, message) => assert.ok(condition, message);
             await visit(reader, host, publicProperty(ids.active)); // Profile privacy does not withdraw an advertisement.
             await checkPrivate(reader);
         }
+        // Pass only observed synthetic photo IDs between phases, not storage paths.
+        fs.writeFileSync(photoReceipt, JSON.stringify({ retained: photoOrder[1], removed: photoOrder[0], empty: emptyPhoto }));
+        console.log('PASS: property photo preview, cover and retained reorder, approved galleries and lightbox, removal, empty-card fallback and private photo denial');
         // Keep the live synthetic listing in the database for the disabled phase.
         // No deletion, archive, external delivery or production interaction.
         console.log('PASS: professional lifecycle including manual moderation, owner edit/republication, historical report evidence, withdrawal and sold consent');
