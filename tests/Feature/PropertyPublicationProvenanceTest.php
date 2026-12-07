@@ -156,7 +156,9 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->actingAs($member)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
         $browse = '/real-estate?q='.rawurlencode($item->title);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->get($host.$browse)->assertOk()->assertSeeText($item->title);
+            $this->get($host.$browse)->assertOk()
+                ->assertViewHas('items', fn ($items) => $items->getCollection()->contains('id', $item->id))
+                ->assertSee('class="property-result-card"', false);
         }
         $settings = app(NetworkSettings::class);
         $settings->saveDraft($admin->id, function (array $current) {
@@ -169,7 +171,10 @@ class PropertyPublicationProvenanceTest extends TestCase
         // owner fixture does not depend on a professional recheck clock.
         $this->travel(61)->days();
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->get($host.$browse)->assertOk()->assertDontSeeText($item->title);
+            $this->get($host.$browse)->assertOk()
+                ->assertViewHas('items', fn ($items) => ! $items->getCollection()->contains('id', $item->id))
+                ->assertSeeText('No properties match these filters')
+                ->assertDontSee('class="property-result-card"', false);
             $this->get($host.'/real-estate/'.$item->id)->assertNotFound();
             $this->get($host.'/account/properties?status=published')->assertOk()->assertSeeText($item->title)->assertSeeText('Expired on');
         }
@@ -177,14 +182,19 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->post($path.'/renew', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('submitted', $item->fresh()->status);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->get($host.$browse)->assertOk()->assertDontSeeText($item->title);
+            $this->get($host.$browse)->assertOk()
+                ->assertViewHas('items', fn ($items) => ! $items->getCollection()->contains('id', $item->id))
+                ->assertSeeText('No properties match these filters')
+                ->assertDontSee('class="property-result-card"', false);
             $this->get($host.'/real-estate/'.$item->id)->assertNotFound();
         }
         $review = 'https://canadamb.ca/admin/properties/'.$item->id;
         $this->actingAs($admin)->post($review.'/publish', ['version' => $item->fresh()->contentVersion(), 'owner_authority_checked' => 1,
             'seller_role_checked' => 1, 'property_details_checked' => 1, 'media_checked' => 1])->assertRedirect()->assertSessionHasNoErrors();
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->get($host.$browse)->assertOk()->assertSeeText($item->title);
+            $this->get($host.$browse)->assertOk()
+                ->assertViewHas('items', fn ($items) => $items->getCollection()->contains('id', $item->id))
+                ->assertSee('class="property-result-card"', false);
             $this->get($host.'/real-estate/'.$item->id)->assertOk()->assertSeeText($item->title);
         }
         $this->post($review.'/withdraw-publication', ['version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1])->assertRedirect();

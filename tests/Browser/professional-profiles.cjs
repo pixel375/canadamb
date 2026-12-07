@@ -422,7 +422,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         for (const host of [main, city]) {
             await visit(reader, host, expiryBrowse);
             await reader.getByRole('heading', { name: 'No properties match these filters' }).waitFor();
-            await absent(reader, expiredTitle);
+            assert.equal(await reader.locator('.property-result-card').count(), 0, 'Expired or pending advertisement appeared in browse results');
             await deny(reader, host, publicProperty(ids.expired));
             await visit(member, host, '/account/properties?status=published');
             const expiredCard = member.locator('.seller-listing-card').filter({ has: member.getByRole('heading', { name: expiredTitle, exact: true }) });
@@ -439,7 +439,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         for (const host of [main, city]) {
             await visit(reader, host, expiryBrowse);
             await reader.getByRole('heading', { name: 'No properties match these filters' }).waitFor();
-            await absent(reader, expiredTitle);
+            assert.equal(await reader.locator('.property-result-card').count(), 0, 'Expired or pending advertisement appeared in browse results');
             await deny(reader, host, publicProperty(ids.expired));
         }
         await approveProperty(admin, ids.expired, expiredTitle);
@@ -448,6 +448,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         for (const host of [main, city]) {
             await visit(reader, host, expiryBrowse);
             const renewedCard = reader.locator('.property-result-card').filter({ has: reader.getByRole('link', { name: expiredTitle, exact: true }) });
+            assert.equal(await renewedCard.count(), 1, 'Expected exactly one renewed listing card');
             await renewedCard.getByRole('link', { name: expiredTitle, exact: true }).click();
             await reader.waitForURL(url => url.origin === host && url.pathname === publicProperty(ids.expired));
             await reader.getByRole('heading', { name: expiredTitle, exact: true }).waitFor();
