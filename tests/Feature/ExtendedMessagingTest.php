@@ -202,13 +202,19 @@ class ExtendedMessagingTest extends TestCase
             $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'Synthetic question.']);
         }
         $base = 'https://canadamb.ca';
-        $query = '?q=Return&kind=marketplace&role=sent&sort=oldest&page=2&browse=';
+        $query = '?q=Return&kind=marketplace&role=sent&sort=oldest&page=2';
         $path = '/account/messages/'.$thread->id;
-        $this->actingAs($buyer)->get($base.'/account/messages'.$query)->assertOk()
+        $this->actingAs($buyer)->get($base.'/account/messages'.$query.'&browse=')->assertOk()
             ->assertSee('href="'.$path.str_replace('&', '&amp;', $query).'"', false);
         $this->get($base.$path.$query)->assertOk()
             ->assertSee('href="/account/messages'.str_replace('&', '&amp;', $query).'"', false);
         $this->post($base.$path.$query, ['body' => 'Synthetic reply.'])->assertRedirect($path.$query);
+        $query .= '&browse=';
+        $this->withCookie('canadamb_community', 'winnipeg')->get($base.'/account/messages'.$query)->assertOk()
+            ->assertSee('href="'.$path.str_replace('&', '&amp;', $query).'"', false);
+        $this->get($base.$path.$query)->assertOk()
+            ->assertSee('href="/account/messages'.str_replace('&', '&amp;', $query).'"', false);
+        $this->post($base.$path.$query, ['body' => 'Synthetic scoped reply.'])->assertRedirect($path.$query);
         $this->getJson($base.$path.'?page=0')->assertUnprocessable();
         $this->actingAs(User::factory()->create())->get($base.$path.$query)->assertNotFound();
     }
