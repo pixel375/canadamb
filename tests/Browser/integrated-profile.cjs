@@ -108,6 +108,55 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await page.waitForURL(url => url.pathname === '/events' && url.searchParams.get('location') === '');
         check(await page.locator('.event-discovery-card').count() === 3 && new URL(page.url()).searchParams.get('period') === 'weekend', 'All Manitoba return lost selection');
         console.log('PASS: mobile Events discovery and same-portal return with canonical town, hidden Other/Rural and explicit All Manitoba scope');
+        // H02 / QA-09: ordinary claim and independent review through rendered forms.
+        const claimTitle = 'Browser QA unclaimed ownership fixture';
+        const claimPath = '/businesses/browser-qa-unclaimed-ownership';
+        const claimEvidence = 'Synthetic ownership evidence for independent browser acceptance only.';
+        const claimEmail = 'claim-private@example.test';
+        await visit(city, claimPath);
+        await page.getByText('Request ownership', { exact: true }).click();
+        const claimForm = page.locator('form[action$="/claim"]');
+        await claimForm.locator('[name=contact_email]').fill(claimEmail);
+        await claimForm.locator('[name=evidence]').fill(claimEvidence);
+        await claimForm.getByRole('button', { name: 'Request a claim' }).click();
+        await page.waitForURL(url => url.origin === city && url.pathname === '/account/businesses');
+        for (const host of [main, city]) {
+            await visit(host, '/account/businesses');
+            const pending = page.locator('.item-row').filter({ has: page.getByRole('heading', { name: claimTitle, exact: true }) });
+            check(await pending.locator('[data-status=pending]').count() === 1, 'Pending claim missing');
+            check(await page.locator('section[aria-label="Managed business profiles"]').getByRole('heading', { name: claimTitle, exact: true }).count() === 0, 'Premature ownership granted');
+            await visit(host, claimPath);
+            check(!(await page.locator('main').innerText()).includes(claimEvidence), 'Private claim evidence exposed');
+        }
+        const reviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        try {
+            const reviewer = await reviewerContext.newPage();
+            await reviewer.goto(main + '/login');
+            await reviewer.getByLabel('Email').fill('browser-admin@example.test');
+            await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
+            await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname !== '/login');
+            await reviewer.goto(main + '/admin/business-review');
+            const card = reviewer.locator('#claims article').filter({ has: reviewer.getByRole('heading', { name: claimTitle, exact: true }) });
+            await card.waitFor();
+            check((await card.innerText()).includes(claimEvidence), 'Reviewer cannot see submitted evidence');
+            await card.locator('[name=notes]').fill('Synthetic independent review of disposable fixture.');
+            await card.getByRole('button', { name: 'Approve', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname === '/admin/business-review' && url.hash === '#claims');
+        } finally { await reviewerContext.close(); }
+        for (const host of [main, city]) {
+            await visit(host, '/account/businesses');
+            const owned = page.locator('section[aria-label="Managed business profiles"] article').filter({ has: page.getByRole('heading', { name: claimTitle, exact: true }) });
+            await owned.getByRole('link', { name: 'Manage profile' }).waitFor();
+            check((await owned.innerText()).includes('Owner'), 'Approved owner role missing');
+            await owned.getByRole('link', { name: 'Manage profile' }).click();
+            await page.waitForURL(url => url.origin === host && /^\\/account\\/businesses\\/\\d+$/.test(url.pathname));
+            await visit(host, claimPath);
+            check(await page.getByText('Owner-managed profile', { exact: true }).isVisible(), 'Public owner-managed label missing');
+            check(!(await page.locator('main').innerText()).includes(claimEmail), 'Private claim contact exposed');
+        }
+        console.log('PASS: H02/QA-09 ordinary ownership claim, independent moderator approval and mirrored management access');
+
         // C04 / QA-08: submit through the actual unified composer on both portals.
         for (const host of [main, city]) {
             await page.setViewportSize({ width: 390, height: 900 });

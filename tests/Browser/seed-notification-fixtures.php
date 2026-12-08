@@ -138,6 +138,8 @@ foreach (['One', 'Two'] as $suffix) {
     ]);
 }
 
+$unclaimed = Business::create(['slug' => 'browser-qa-unclaimed-ownership', 'name' => 'Browser QA unclaimed ownership fixture', 'category' => 'services', 'status' => 'active']);
+$unclaimed->locations()->create(['location_id' => $brandon->id, 'address' => '2 QA Street']);
 $business = Business::create(['slug' => 'browser-qa-team', 'name' => 'Browser QA Team', 'category' => 'services', 'status' => 'active']);
 $business->members()->attach($member->id, ['role' => 'owner']);
 $branch = $business->locations()->create(['location_id' => $brandon->id, 'address' => '1 QA Street']);

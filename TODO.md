@@ -1223,3 +1223,7 @@ Exact v0.9.105 correction 1fbd971c CI 47705051653, desktop 47705051619, integrat
 ## C04 / QA-08 unified composer acceptance — v0.9.118 candidate
 
 B13 existing geographic navigation and exact v0.9.117 QA evidence retained; physical owner acceptance remains open. C04/QA-08: added disposable authenticated browser submission via legacy entry redirect into unified composer on both portals, checking saved date-only and timed recurring occurrences. Existing moderation, flags and routes unchanged. Candidate CI pending; no live acceptance implied. C08 activation/physical acceptance remains distinct. Next independent review: QA-09 business/job ordinary entry-point acceptance; avoid duplicating existing evidence.
+
+## H02 / QA-09 ordinary business claim acceptance — v0.9.119 candidate
+
+C04/QA-08 exact isolated v0.9.118 876d90de8bf3663772c09de25d8e4796ee9cc3f9 backend 47972344368 and integrated browser 47972344408 passed; synthetic-only, no promotion. H02/QA-09 ordinary rendered claim, independent review and mirrored management-access regression added; existing functional transfer/dispute/change/job evidence retained. Candidate CI pending. No provider, production or physical acceptance claimed. Next independent target after CI: H04 actual employer job composer and moderation UI if not already covered; real ownership evidence and owner/device acceptance remain separate.
