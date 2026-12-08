@@ -150,7 +150,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await owned.getByRole('link', { name: 'Manage profile' }).waitFor();
             check((await owned.innerText()).includes('Owner'), 'Approved owner role missing');
             await owned.getByRole('link', { name: 'Manage profile' }).click();
-            await page.waitForURL(url => url.origin === host && /^\\/account\\/businesses\\/\\d+$/.test(url.pathname));
+            await page.waitForURL(url => url.origin === host && /^\/account\/businesses\/\d+$/.test(url.pathname));
             await visit(host, claimPath);
             check(await page.getByText('Owner-managed profile', { exact: true }).isVisible(), 'Public owner-managed label missing');
             check(!(await page.locator('main').innerText()).includes(claimEmail), 'Private claim contact exposed');
