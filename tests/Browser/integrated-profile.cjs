@@ -794,6 +794,29 @@ async function pwaAcceptance(browser, storageState, check) {
         }
         console.log('PASS: QA-06/F03-F04 and QA-07/E01-E03/E11 ordinary buyer inquiry, photo, independent mirrored seller reply and sold history');
 
+        // The ordinary member's unprefixed Laravel throttle is shared by user ID
+        // across hosts and methods (including profile PUT, Marketplace POST and
+        // chat/activity requests). Let the configured one-minute window expire
+        // before the four discussion submissions. A blank page stops app polling;
+        // no cache, session, clock or limiter state is changed.
+        await page.goto('about:blank');
+        console.log('QA pacing: allowing the existing 60-second member throttle window to expire before discussion replies');
+        await new Promise(resolve => setTimeout(resolve, 61000));
+        const submitDiscussionReply = async (form, host, label) => {
+            const pending = page.waitForResponse(response =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).origin === host &&
+                new URL(response.url()).pathname === discussionPath + '/replies');
+            await form.getByRole('button', { name: 'Post reply', exact: true }).click();
+            const response = await pending;
+            const headers = response.headers();
+            console.log('QA discussion ' + label + ' at ' + host + ': HTTP ' + response.status() +
+                ', limit=' + (headers['x-ratelimit-limit'] ?? 'unavailable') +
+                ', remaining=' + (headers['x-ratelimit-remaining'] ?? 'unavailable') +
+                ', retry-after=' + (headers['retry-after'] ?? 'unavailable'));
+            check([302, 303].includes(response.status()), 'Discussion ' + label + ' at ' + host +
+                ' returned HTTP ' + response.status() + ' (retry-after=' + (headers['retry-after'] ?? 'unavailable') + ')');
+        };
         // Batch 05: change between comments and the original post without losing draft;
         // exercise ordinary server rejection (trimmed body) and independent approval.
         const replyFirst = 'Welcome to the new community garden project.';
@@ -838,7 +861,7 @@ async function pwaAcceptance(browser, storageState, check) {
             // reduces the body to x and the real server returns a validation error.
             await body.fill('    x');
             const returned = page.waitForEvent('framenavigated', frame => frame === page.mainFrame() && new URL(frame.url()).pathname === discussionPath);
-            await form.getByRole('button', { name: 'Post reply', exact: true }).click();
+            await submitDiscussionReply(form, host, 'validation submission');
             await returned;
             await page.waitForLoadState('domcontentloaded');
             await page.locator('[data-validation-field="body"]').waitFor({ state: 'visible' });
@@ -848,7 +871,7 @@ async function pwaAcceptance(browser, storageState, check) {
             check(await body.inputValue() === 'x' && await target.inputValue() === secondId && (await selection.innerText()).includes(replySecond), 'Validation lost normalized unsent body or selected parent');
             const submitted = 'Batch 05 garden reply for independent review ' + suffix;
             await body.fill(submitted);
-            await form.getByRole('button', { name: 'Post reply', exact: true }).click();
+            await submitDiscussionReply(form, host, 'corrected submission');
             await page.getByText('Reply submitted for review.', { exact: true }).waitFor();
             check(new URL(page.url()).origin === host && new URL(page.url()).pathname === discussionPath, 'Submission left originating discussion');
             check(await page.getByText(submitted, { exact: true }).count() === 0, 'Pending reply leaked into public history');
