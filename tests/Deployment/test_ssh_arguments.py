@@ -18,7 +18,7 @@ OTHER_RURAL = "921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3"
 class SSHArgumentsTest(unittest.TestCase):
     def run_prefix(self, allow, manifest, sha=SHA):
         workflow = (ROOT / ".github/workflows/hostinger-deploy.yml").read_text()
-        step = workflow.split("- name: Verify remote Git object, backup, preflight and approved activation", 1)[1]
+        step = workflow.split("- name: Verify remote Git object, preflight and approved activation", 1)[1]
         prefix = textwrap.dedent(step.split("run: |\n", 1)[1].split('          site="$HOME/domains/canadamb.ca"', 1)[0])
         # OpenSSH builds one command by joining arguments, without preserving
         # empty argv boundaries. Stop before any remote filesystem operation.
