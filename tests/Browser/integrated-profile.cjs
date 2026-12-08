@@ -108,6 +108,43 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         await page.waitForURL(url => url.pathname === '/events' && url.searchParams.get('location') === '');
         check(await page.locator('.event-discovery-card').count() === 3 && new URL(page.url()).searchParams.get('period') === 'weekend', 'All Manitoba return lost selection');
         console.log('PASS: mobile Events discovery and same-portal return with canonical town, hidden Other/Rural and explicit All Manitoba scope');
+        // C04 / QA-08: submit through the actual unified composer on both portals.
+        for (const host of [main, city]) {
+            await page.setViewportSize({ width: 390, height: 900 });
+            await visit(host, '/events/new' + (host === main ? '?location=brandon' : ''));
+            check(new URL(page.url()).pathname === '/community/new' && new URL(page.url()).searchParams.get('type') === 'event', 'Legacy event entry did not reach unified composer');
+            const form = page.locator('form[method=post][action^="/events"]');
+            const title = 'Browser QA composer ' + (host === main ? 'network date only' : 'city timed repeat');
+            await form.locator('[name=title]').fill(title);
+            await form.locator('[name=category]').selectOption('community');
+            if (host === main) await form.locator('[name=location_id]').selectOption({ label: 'Brandon' });
+            await form.locator('[name=venue]').fill('Synthetic community hall');
+            await form.locator('[name=organizer]').fill('Synthetic local club');
+            await form.locator('[name=body]').fill('Disposable event composer acceptance fixture.');
+            const date = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+            await form.locator('[name=starts_on]').fill(date);
+            if (host === city) {
+                await form.locator('[name=start_time]').fill('10:00');
+                await form.locator('[name=end_time]').fill('11:00');
+                await form.locator('[name=repeat]').selectOption('weekly');
+                await form.locator('[name=occurrences]').selectOption('2');
+            }
+            const saved = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/events');
+            await form.getByRole('button', { name: 'Submit event', exact: true }).click();
+            const response = await saved;
+            check([302, 303].includes(response.status()), 'Event submission did not redirect');
+            await page.waitForURL(url => url.origin === host && url.pathname === '/account/events');
+            const cards = page.locator('.event-discovery-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+            await cards.first().waitFor();
+            check(await cards.count() === (host === main ? 1 : 2), 'Unexpected submitted occurrence count');
+            for (const card of await cards.all()) {
+                const summary = await card.innerText();
+                check(summary.includes('Brandon') && summary.includes('Synthetic community hall'), 'Stored event location or venue differs');
+                check(host === main ? summary.includes('Time not specified') : summary.includes('10:00 am'), 'Stored event timing differs');
+            }
+        }
+        console.log('PASS: C04/QA-08 unified composer entry, date-only and timed recurring submission through both portals');
+
         // New Marketplace review stays entirely in the original form until
         // the member explicitly submits. Exercise both portals at mobile width.
         for (const host of [main, city]) {
