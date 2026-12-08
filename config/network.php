@@ -95,4 +95,9 @@ if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(Membe
     $settings['business_verification'] = true;
 }
 
+if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(MemberProfileRelease::PROPERTY_FOUNDATION)) {
+    $settings['agent_portfolios'] = true;
+    $settings['property_publication_lifecycle'] = true;
+}
+
 return $settings;

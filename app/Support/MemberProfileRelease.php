@@ -15,6 +15,8 @@ final class MemberProfileRelease
 
     public const VERIFICATION = 'verification';
 
+    public const PROPERTY_FOUNDATION = 'property-foundation';
+
     private const MEMBER = 'member';
 
     private static function batch(string $batch): array
@@ -25,6 +27,11 @@ final class MemberProfileRelease
                 'review-agent-migrations/2026_12_05_000034_create_real_estate_agent_profiles' => '0fc8d20bfb3f5d891aed69a937e192aa049b1717',
                 'review-business-migrations/2026_12_06_000035_create_business_verifications' => 'd4f613798229b066e4a24763e349705dcc545d71',
             ], 'required-professional-verification-activation', 'professional-verification-v1'],
+            self::PROPERTY_FOUNDATION => [[
+                'review-portfolio-migrations/2026_12_06_000038_create_agent_property_links' => 'f98b4de20070d3d2c5b9803e704fd5a05b778391',
+                'review-publication-migrations/2026_12_06_000039_create_property_automatic_publications' => 'c50bf67f93c9f093e24765d44c84fd495db39189',
+                'review-publication-migrations/2026_12_06_000040_create_property_publication_history' => 'f8e6740f6fc4a6948c77e5b4c98ac5200b3125a0',
+            ], 'required-property-foundation-activation', 'property-foundation-v1'],
             default => throw new RuntimeException('Unknown professional activation batch.'),
         };
     }
@@ -58,6 +65,7 @@ final class MemberProfileRelease
         return array_merge(
             self::approved() ? self::names() : [],
             self::approved(self::VERIFICATION) ? self::names(self::VERIFICATION) : [],
+            self::approved(self::PROPERTY_FOUNDATION) ? self::names(self::PROPERTY_FOUNDATION) : [],
         );
     }
 
@@ -67,6 +75,7 @@ final class MemberProfileRelease
         return array_merge(
             self::approved() ? self::batchBlockers(self::MEMBER) : [],
             self::approved(self::VERIFICATION) ? self::batchBlockers(self::VERIFICATION) : [],
+            self::approved(self::PROPERTY_FOUNDATION) ? self::batchBlockers(self::PROPERTY_FOUNDATION) : [],
         );
     }
 
@@ -83,10 +92,11 @@ final class MemberProfileRelease
         $review = ProfessionalProfileReadiness::inspect();
         $rows = array_intersect_key($review['migrations'], array_flip(self::names($batch)));
         $recorded = array_filter($rows, fn ($row) => $row['recorded']);
-        if (count($rows) !== 2 || collect($rows)->contains(fn ($row) => $row['drift'])
-            || (count($recorded) !== 0 && count($recorded) !== 2)
+        $expected = count($paths);
+        if (count($rows) !== $expected || collect($rows)->contains(fn ($row) => $row['drift'])
+            || (count($recorded) !== 0 && count($recorded) !== $expected)
             || collect($recorded)->contains(fn ($row) => ! $row['schema_ready'])
-            || ((self::markerPresent($batch) || collect($rows)->contains(fn ($row) => $row['configured'])) && count($recorded) !== 2)) {
+            || ((self::markerPresent($batch) || collect($rows)->contains(fn ($row) => $row['configured'])) && count($recorded) !== $expected)) {
             return ['Professional activation schema incomplete or inconsistent.'];
         }
 
@@ -100,6 +110,14 @@ final class MemberProfileRelease
         }
         if ($batch === self::VERIFICATION && (! self::markerPresent() || ! ProfessionalProfileReadiness::inspect()['prerequisites']['business_claims'])) {
             throw new RuntimeException('Member activation and business claims must already be ready.');
+        }
+        if ($batch === self::PROPERTY_FOUNDATION) {
+            $review = ProfessionalProfileReadiness::inspect();
+            $agent = $review['flags']['agent_profiles'];
+            if (! self::markerPresent(self::VERIFICATION) || ! $agent['configured'] || ! $agent['dependencies_ready']
+                || ! $review['prerequisites']['property_snapshots'] || ! $review['prerequisites']['authority_audit_and_policy']) {
+                throw new RuntimeException('The active verification batch and existing property/audit schema must be ready.');
+            }
         }
         PrelaunchFeatureRelease::checkedPlan(PrelaunchFeatureRelease::MANIFEST, complete: true);
         $table = config('database.migrations.table', 'migrations');

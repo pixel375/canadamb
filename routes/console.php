@@ -144,6 +144,11 @@ Artisan::command('network:reviewed-member-profile-release', function () {
         MemberProfileRelease::enableReviewed(MemberProfileRelease::VERIFICATION);
         $this->info('Reviewed business verification and agent applications activated.');
     }
+    if (MemberProfileRelease::approved(MemberProfileRelease::PROPERTY_FOUNDATION)) {
+        MemberProfileRelease::applyReviewed(MemberProfileRelease::PROPERTY_FOUNDATION);
+        MemberProfileRelease::enableReviewed(MemberProfileRelease::PROPERTY_FOUNDATION);
+        $this->info('Reviewed agent portfolios and property publication history activated.');
+    }
 
     return 0;
 })->purpose('Exact approved member schema and feature activation during private maintenance only');

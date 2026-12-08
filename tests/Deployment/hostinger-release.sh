@@ -153,7 +153,14 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
       App\Support\MemberProfileRelease::applyReviewed();
     ' "$release"
     printf 'member-profiles-avatars-v1\n' > "$app/shared/storage/app/private/member-profiles-avatars-v1"
-    test ! -e "$app/shared/storage/app/private/professional-verification-v1"
+    php -r '
+      require $argv[1]."/vendor/autoload.php";
+      $app = require $argv[1]."/bootstrap/app.php";
+      $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+      App\Support\MemberProfileRelease::applyReviewed(App\Support\MemberProfileRelease::VERIFICATION);
+    ' "$release"
+    printf 'professional-verification-v1\n' > "$app/shared/storage/app/private/professional-verification-v1"
+    test ! -e "$app/shared/storage/app/private/property-foundation-v1"
 
     # Simulate the NEXT release on an installation which already contains data.
     # This is a local-only empty commit with identical source, not a production push.
@@ -195,6 +202,7 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test ! -f "$app/releases/$next/storage/framework/down"
     grep -qx member-profiles-avatars-v1 "$app/shared/storage/app/private/member-profiles-avatars-v1"
     grep -qx professional-verification-v1 "$app/shared/storage/app/private/professional-verification-v1"
+    grep -qx property-foundation-v1 "$app/shared/storage/app/private/property-foundation-v1"
     php -r '
       require $argv[1]."/vendor/autoload.php";
       $app = require $argv[1]."/bootstrap/app.php";
@@ -202,18 +210,16 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
       $report = App\Support\ProfessionalProfileReadiness::inspect();
       $names = App\Support\MemberProfileRelease::recognizedNames();
       $actualOrder = Illuminate\Support\Facades\DB::table("migrations")->whereIn("migration", $names)->orderBy("id")->pluck("migration")->all();
-      if ($actualOrder !== $names || count($names) !== 4) exit(1);
+      if ($actualOrder !== $names || count($names) !== 7) exit(1);
       foreach ($report["migrations"] as $name => $row) {
         $expected = in_array($name, $names, true);
         if ($row["recorded"] !== $expected || $row["schema_ready"] !== $expected) exit(1);
       }
-      foreach (["member_profiles", "member_avatars", "agent_profiles", "business_verification"] as $flag) {
+      foreach (["member_profiles", "member_avatars", "agent_profiles", "business_verification", "agent_portfolios", "property_publication_lifecycle"] as $flag) {
         $row = $report["flags"][$flag];
         if (!$row["configured"] || !$row["schema_ready"] || !$row["dependencies_ready"]) exit(1);
       }
-      foreach (["agent_portfolios", "property_publication_lifecycle", "real_estate_public_listings"] as $flag) {
-        if ($report["flags"][$flag]["configured"]) exit(1);
-      }
+      if ($report["flags"]["real_estate_public_listings"]["configured"] || config("network.property_saves") || $report["report_index_transition"]["state"] !== "Legacy schema intact") exit(1);
       if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) exit(1);
     ' "$app/releases/$next"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
