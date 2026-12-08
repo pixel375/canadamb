@@ -157,6 +157,116 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         }
         console.log('PASS: H02/QA-09 ordinary ownership claim, independent moderator approval and mirrored management access');
 
+        // H04 / QA-09 / QA-10 / QA-13: ordinary employer submission, review,
+        // keyboard discovery, bookmark and existing in-site status destination.
+        const jobTitle = 'Browser QA ordinary employer posting';
+        const jobApply = 'https://example.test/ordinary-employer-apply';
+        await visit(city, '/account/businesses');
+        const employerCard = page.locator('section[aria-label="Managed business profiles"] article').filter({ has: page.getByRole('heading', { name: claimTitle, exact: true }) });
+        const jobsLink = employerCard.getByRole('link', { name: 'Manage jobs' });
+        const jobsPath = new URL(await jobsLink.getAttribute('href'), city).pathname;
+        check(/^\/account\/businesses\/\d+\/jobs$/.test(jobsPath), 'Invalid employer jobs destination');
+        await jobsLink.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForURL(url => url.origin === city && url.pathname === jobsPath);
+        const editor = page.locator('details.job-posting-editor');
+        const editorSummary = editor.locator('summary');
+        check(!(await editor.evaluate(el => el.open)), 'Job composer should start collapsed');
+        await editorSummary.focus();
+        await page.keyboard.press('Enter');
+        check(await editor.evaluate(el => el.open), 'Keyboard did not open job composer');
+        const jobForm = editor.locator('form');
+        const branchSelect = jobForm.locator('[name=business_location_id]');
+        check(await branchSelect.locator('option').count() === 1 && (await branchSelect.locator('option:checked').innerText()).includes('Brandon'), 'Local employer branch not fixed');
+        await page.keyboard.press('Tab');
+        check(await branchSelect.evaluate(el => document.activeElement === el), 'Branch field not keyboard reachable from composer disclosure');
+        await jobForm.locator('[name=title]').fill(jobTitle);
+        await jobForm.locator('[name=employment_type]').selectOption('full-time');
+        await jobForm.locator('[name=workplace]').selectOption('on-site');
+        await jobForm.locator('[name=closing_on]').fill(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+        await jobForm.locator('[name=pay_unit]').selectOption('hour');
+        await jobForm.locator('[name=pay_min]').fill('25');
+        await jobForm.locator('[name=pay_max]').fill('30');
+        await jobForm.locator('[name=apply_url]').fill(jobApply);
+        await jobForm.locator('[name=description]').fill('Disposable local employer job acceptance fixture.');
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Employer composer overflows at mobile width');
+        const submitJob = jobForm.getByRole('button', { name: 'Submit for review' });
+        await submitJob.focus();
+        await page.keyboard.press('Enter');
+        await page.getByText('Job submitted for review.', { exact: true }).waitFor();
+        let jobPath;
+        for (const host of [main, city]) {
+            await visit(host, jobsPath);
+            const posting = page.locator('section[aria-label="Your job postings"] article').filter({ has: page.getByRole('heading', { name: jobTitle, exact: true }) });
+            check(await posting.locator('[data-status=pending]').count() === 1, 'Pending employer posting missing');
+            const reference = await posting.getByText(/^Reference #\d+$/).innerText();
+            const id = reference.slice('Reference #'.length);
+            check(/^\d+$/.test(id), 'Invalid job reference');
+            if (jobPath) check(jobPath === '/jobs/' + id, 'Mirrored job identity differs');
+            jobPath = '/jobs/' + id;
+            await visit(host, '/jobs?q=' + encodeURIComponent(jobTitle) + (host === main ? '&location=Brandon' : ''));
+            check(await page.getByRole('link', { name: jobTitle, exact: true }).count() === 0, 'Pending job exposed in discovery');
+            check((await page.request.get(host + jobPath)).status() === 404, 'Pending job detail accessible');
+        }
+        const jobReviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        try {
+            const reviewer = await jobReviewerContext.newPage();
+            await reviewer.goto(main + '/login');
+            await reviewer.getByLabel('Email').fill('browser-admin@example.test');
+            await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
+            await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname !== '/login');
+            await reviewer.goto(main + '/admin/jobs?q=' + encodeURIComponent(jobTitle));
+            const card = reviewer.locator('article.admin-review-card').filter({ has: reviewer.getByRole('heading', { name: jobTitle, exact: true }) });
+            await card.waitFor();
+            check(await card.locator('[data-status=pending]').count() === 1 && await card.getByRole('link', { name: jobApply, exact: true }).count() === 1, 'Pending job review evidence missing');
+            await card.getByRole('button', { name: 'Approve', exact: true }).click();
+            await reviewer.getByText('Job moderation saved.', { exact: true }).waitFor();
+            check(await card.locator('[data-status=approved]').count() === 1, 'Independent approval not reflected in queue');
+        } finally { await jobReviewerContext.close(); }
+        for (const host of [main, city]) {
+            await visit(host, '/jobs?q=' + encodeURIComponent(jobTitle) + (host === main ? '&location=Brandon' : ''));
+            const result = page.getByRole('link', { name: jobTitle, exact: true });
+            await result.waitFor();
+            await result.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === jobPath);
+            check(await page.getByRole('heading', { name: jobTitle, exact: true }).isVisible(), 'Approved job detail missing');
+            check(await page.getByRole('link', { name: 'Apply on the employer’s site' }).getAttribute('href') === jobApply, 'Application destination differs');
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Job detail overflows at mobile width');
+        }
+        const saveJob = page.getByRole('button', { name: 'Save job', exact: true });
+        check(await saveJob.getAttribute('aria-pressed') === 'false', 'New job unexpectedly saved');
+        await saveJob.focus();
+        await page.keyboard.press('Enter');
+        await page.getByRole('button', { name: 'Remove saved job', exact: true }).waitFor();
+        check(await page.getByRole('button', { name: 'Remove saved job', exact: true }).getAttribute('aria-pressed') === 'true', 'Saved state not conveyed');
+        for (const host of [main, city]) {
+            await visit(host, '/account/saved-jobs');
+            check(await page.getByRole('link', { name: jobTitle, exact: true }).count() === 1, 'Mirrored bookmark missing');
+        }
+        const savedRow = page.locator('article.item-row').filter({ has: page.getByRole('link', { name: jobTitle, exact: true }) });
+        await savedRow.getByRole('button', { name: 'Remove saved job', exact: true }).focus();
+        await page.keyboard.press('Enter');
+        await page.getByText('Job removed from your saved list.', { exact: true }).waitFor();
+        for (const host of [main, city]) {
+            await visit(host, '/account/saved-jobs');
+            check(await page.getByRole('link', { name: jobTitle, exact: true }).count() === 0, 'Removed bookmark still visible');
+        }
+        for (const host of [main, city]) {
+            await visit(host, '/account/notifications');
+            const notice = page.locator('.notification-feed-item').filter({ hasText: 'Your job posting was approved.' });
+            check(await notice.count() === 1, 'Expected one synthetic job approval notice');
+            const open = notice.locator('.notification-feed-row');
+            await open.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === jobsPath && url.searchParams.get('reference') === jobPath.split('/').pop());
+            check(await page.locator('section[aria-label="Your job postings"] article').filter({ has: page.getByRole('heading', { name: jobTitle, exact: true }) }).locator('[data-status=approved]').count() === 1, 'Notice did not open approved employer record');
+        }
+        console.log('PASS: H04/QA-09 employer composer, independent review, pending denial and both-host publication');
+        console.log('PASS: QA-10 ordinary mirrored job bookmark save/remove and synthetic in-site approval notice');
+        console.log('PASS: QA-13 mobile keyboard composer, job detail, bookmark and notification navigation');
+
         // C04 / QA-08: submit through the actual unified composer on both portals.
         for (const host of [main, city]) {
             await page.setViewportSize({ width: 390, height: 900 });
