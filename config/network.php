@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\MemberProfileRelease;
 use App\Support\OtherRuralRelease;
 use App\Support\PrelaunchFeatureRelease;
 
@@ -82,6 +83,11 @@ if (env('APP_ENV') === 'production' && PrelaunchFeatureRelease::markerPresent())
 
 if (env('APP_ENV') === 'production' && OtherRuralRelease::markerPresent()) {
     $settings['community_suggestions'] = true;
+}
+
+if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent()) {
+    $settings['member_profiles'] = true;
+    $settings['member_avatars'] = true;
 }
 
 return $settings;

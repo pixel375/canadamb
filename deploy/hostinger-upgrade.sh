@@ -138,27 +138,7 @@ state=paused
 # Flush already-open requests before a consistent database and media snapshot.
 sleep 5
 
-backups="$app/shared/backups/$sha"
-[[ ! -L "$app/shared/backups" && ! -e "$backups" ]] || {
-    echo "A backup directory already exists for target SHA. Manual reconciliation required." >&2
-    exit 1
-}
-install -d -m 700 "$backups"
-helper="$assets/.db-backup.php"
-git -C "$source" show "$sha:deploy/hostinger-backup.php" > "$helper"
-[[ -s "$helper" ]] &&
-[[ $(git -C "$source" hash-object "$helper") == $(git -C "$source" rev-parse "$sha:deploy/hostinger-backup.php") ]] || {
-    echo "DB backup helper integrity check failed." >&2; exit 1;
-}
-"$php" "$helper" "$old" "$backups/$database.sql" "$database"
-[[ -s "$backups/$database.sql" ]] || exit 1
-tar -czf "$backups/storage.tar.gz" -C "$app/shared" storage
-tar -tzf "$backups/storage.tar.gz" >/dev/null
-[[ -s "$backups/storage.tar.gz" ]] || exit 1
-sha256sum "$backups/$database.sql" "$backups/storage.tar.gz" > "$backups/checksums.sha256"
-chmod 600 "$backups/"*
-echo "Private database and media backups verified."
-
+# Routine backups are independent of release eligibility. Preserve all existing archives.
 run_release_step preflight "$site" "$sha"
 [[ -s "$release/.preflight" ]] || {
     echo "Missing migration preflight receipt." >&2

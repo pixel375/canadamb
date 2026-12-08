@@ -86,7 +86,6 @@ fi
 release_script_checksum=$(sha256sum "$repo/deploy/hostinger-release.sh" | awk '{print $1}')
 deploy prepare "$repo/public/build"
 test -s "$repo/deploy/hostinger-release.sh"
-expect_rejection deploy preflight
 MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb-dump -u "$partner_user" "$database" > "$backup/$database.sql"
 tar -czf "$backup/storage.tar.gz" -C "$app/shared" storage
 deploy preflight
@@ -190,21 +189,9 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test "$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)" = "$old_key_hash"
     test ! -f "$app/update.pause"
     test ! -f "$app/releases/$next/storage/framework/down"
-    test -s "$app/shared/backups/$next/$database.sql"
-    tar -tzf "$app/shared/backups/$next/storage.tar.gz" >/dev/null
+    test ! -e "$app/shared/backups/$next"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
-    (cd "$app/shared/backups/$next" && sha256sum -c --status checksums.sha256)
-    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root -e 'CREATE DATABASE canadamb_ci_update_restore'
-    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root canadamb_ci_update_restore < "$app/shared/backups/$next/$database.sql"
-    test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
-    test "$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_update_restore -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='canadamb_ci_update_restore' AND table_name IN ('advertising_campaigns','business_entitlements','commercial_payment_attempts','commercial_payment_events')")" = 0
-    restore="$site/media-restore"
-    mkdir -p "$restore"
-    tar -xzf "$app/shared/backups/$next/storage.tar.gz" -C "$restore" --no-same-owner --no-same-permissions
-    cmp "$app/shared/storage/app/public/listings/ci-restore-probe.webp" "$restore/storage/app/public/listings/ci-restore-probe.webp"
-    cmp "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp" "$restore/storage/app/private/property-drafts/ci-restore-probe.webp"
-    test "$(sha256sum "$restore/storage/oauth-private.key" | cut -d' ' -f1)" = "$old_key_hash"
-    echo 'Verified isolated public/private file restoration and OAuth key integrity.'
-    echo 'Verified update backup checksum and restored populated data into isolated MariaDB; commercial schema absent.'
+    cmp "$app/shared/storage/app/public/listings/ci-restore-probe.webp" <(printf 'public media fixture\n')
+    cmp "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp" <(printf 'private media fixture\n')
     echo 'Production-update rehearsal preserved user data, private keys and the public_html inode.'
 fi

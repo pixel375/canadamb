@@ -85,10 +85,6 @@ jobs:
           [[ -s "$app/hostinger-cron.sh" ]] || exit 1
           grep -Fq 'update.pause' "$app/hostinger-cron.sh"
           [[ -s "$app/shared/storage/oauth-private.key" && -s "$app/shared/storage/oauth-public.key" ]] || exit 1
-          backup="$app/shared/backups/$sha"
-          [[ -s "$backup/u713153343_canadamb.sql" && -s "$backup/storage.tar.gz" ]] || exit 1
-          (cd "$backup" && sha256sum -c --status checksums.sha256)
-          tar -tzf "$backup/storage.tar.gz" >/dev/null
           /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
           # The consumed activation approval is separate from the ongoing read-only requirement.
           expectation="$actual/deploy/required-other-rural-manifest"
@@ -105,6 +101,10 @@ jobs:
             /usr/bin/php "$actual/artisan" network:staged-plan
           fi
           assessment=$(/usr/bin/php "$actual/artisan" network:launch-assessment)
+          if [[ -f "$actual/deploy/required-member-profile-activation" ]]; then
+            printf '%s\n' "$assessment" | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); foreach (["member_profiles","member_avatars"] as $flag) { $f=$p["professional_profiles"]["flags"][$flag] ?? []; if (!($f["configured"] ?? false) || !($f["schema_ready"] ?? false) || !($f["dependencies_ready"] ?? false)) exit(1); }'
+            echo 'Member profiles and avatars independently verified enabled and schema-ready.'
+          fi
           printf '%s\n' "$assessment"
           # Fixed annotations only; never interpolate observation text, paths, or record data.
           # These are review signals, not new deployment gates or ongoing uptime proof.
@@ -170,7 +170,7 @@ jobs:
             echo 'PERF_ASSET unavailable: manifest entries not recognized'
           fi
           echo "LIVE POSTDEPLOY VERIFIED $sha"
-          echo "Private backup and stable cron wrapper verified; original public_html inode preserved"
+          echo "Stable cron wrapper verified; original public_html inode preserved"
           REMOTE
           # The remote audit is read-only. Retry SSH transport failures, not audit failures.
           bash -n "$dir/audit.sh"

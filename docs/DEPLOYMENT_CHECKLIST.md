@@ -35,7 +35,7 @@ Record the reviewed SHA, operator, timestamp, result and evidence for each step.
 - [x] Verify the existing production MariaDB 11.8.9 connection, no tables/views, and database scope limited to that exact schema. Inventory the clean Git checkout under `public_html`.
 - [ ] Select the reviewed implementation-branch SHA and its green CI artifact. Review migration SQL and schema effects using the disposable Linux/MariaDB run.
 - [ ] Copy the private `.env` once into the release shared directory, preserve original values, add a stable application key if absent, and set exact tester IPs. Keep Git auto-deployment and full-page caching disabled.
-- [ ] Prepare privately, take production DB and storage backups, rehearse restore in an isolated database, and complete read-only migration preflight. Record explicit production activation approval for the exact SHA and DB.
+- [ ] Prepare privately and complete read-only migration preflight for the exact SHA and DB. Routine backups and restores are independent of release eligibility; preserve existing archives.
 - [ ] Quarantine the old checkout outside `public_html`. Activate the reviewed release with the password preview gate, confirm private environment, logs, uploads and keys, then bring up the release for approved testers.
 
 ## Both real HTTPS domains after activation

@@ -75,6 +75,10 @@ final class StagedActivationPlan
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
             }
             $known = array_merge(array_keys($migrations), array_keys(OtherRuralSchema::MIGRATIONS), $standard);
+            if (app()->isProduction() && MemberProfileRelease::approved()) {
+                $known = array_merge($known, MemberProfileRelease::names());
+                $blockers = array_merge($blockers, MemberProfileRelease::blockers());
+            }
             if (array_diff($history, $known) !== []) {
                 $blockers[] = 'Unrecognized recorded migration; reconcile history';
             }

@@ -133,6 +133,15 @@ Artisan::command('network:reviewed-other-rural-release {phase : schema or enable
     return 0;
 })->purpose('Exact approved Other/Rural schema and activation during private production maintenance only');
 
+Artisan::command('network:reviewed-member-profile-release', function () {
+    PrelaunchFeatureRelease::requireProductionMaintenance();
+    \App\Support\MemberProfileRelease::applyReviewed();
+    \App\Support\MemberProfileRelease::enableReviewed();
+    $this->info('Reviewed member profiles and avatars activated.');
+
+    return 0;
+})->purpose('Exact approved member schema and feature activation during private maintenance only');
+
 Artisan::command('messages:attachment-inventory {--limit=500}', function (MessageFileInventory $inventory) {
     $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5000]]);
     if ($limit === false) {

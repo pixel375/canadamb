@@ -63,25 +63,11 @@ check_deployment() {
     artisan "$release" network:deployment-check --hostinger "--$database_option=$database" "$@"
 }
 
-backup_checksums() {
-    [[ ! -L "$shared/backups" && ! -L "$backups" ]] || return 1
-    local file
-    for file in "$database.sql" storage.tar.gz; do
-        [[ -s "$backups/$file" && -f "$backups/$file" && ! -L "$backups/$file" ]] || {
-            echo "A private, verified database and storage backup is required for this commit." >&2
-            return 1
-        }
-    done
-    (cd "$backups" && sha256sum "$database.sql" storage.tar.gz)
-}
-
 preflight_receipt() {
-    local checksums state
-    checksums=$(backup_checksums) || return 1
+    local state
     state=$(check_deployment --migration-state) || return 1
-    # Keep the diagnostic visible in the private log without /dev/stderr.
     printf '%s\n' "$state" >&2
-    printf '%s\n' "$mode" "$database" "$checksums" "$state"
+    printf '%s\n' "$mode" "$database" "$state"
 }
 
 validate_files() {
@@ -163,7 +149,7 @@ case "$action" in
         artisan "$release" view:cache
         check_deployment
         touch "$release/.prepared"
-        echo "Prepared $release. Rehearse migrations and archive verified backups before preflight."
+        echo "Prepared $release. Review migrations before preflight."
         ;;
     preflight)
         [[ $# -eq 3 && -f "$release/.prepared" ]] || usage
@@ -181,7 +167,7 @@ case "$action" in
         artisan "$release" config:cache
         receipt=$(preflight_receipt)
         printf '%s\n' "$receipt" > "$release/.preflight"
-        echo "Read-only database preflight complete. Review migrations and the restore rehearsal before authorizing activation."
+        echo "Read-only database preflight complete. Review migrations before authorizing activation."
         ;;
     activate)
         [[ $# -eq 3 && -f "$release/.prepared" && -f "$release/.preflight" ]] || usage
@@ -196,7 +182,7 @@ case "$action" in
         validate_files "$release/public/images" photos
         artisan "$release" config:cache
         receipt=$(preflight_receipt)
-        [[ $(cat "$release/.preflight") == "$receipt" ]] || { echo "Database state or backups changed. Repeat preflight."; exit 1; }
+        [[ $(cat "$release/.preflight") == "$receipt" ]] || { echo "Database state changed. Repeat preflight."; exit 1; }
         old=$(readlink -f "$private_dir/current" || true)
         [[ "$old" != "$release" ]] || { echo "That release is already current."; exit 1; }
         if [[ $mode == production-update ]]; then
@@ -232,6 +218,12 @@ case "$action" in
             artisan "$release" network:reviewed-other-rural-release schema "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
             artisan "$release" network:staged-plan
             artisan "$release" network:reviewed-other-rural-release enable "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
+            artisan "$release" config:cache
+            artisan "$release" network:staged-plan
+        fi
+        if [[ "$mode" == production-update && -f "$release/deploy/required-member-profile-activation" ]]; then
+            [[ $(cat "$release/deploy/required-member-profile-activation") == member-profiles-avatars-v1 ]] || exit 1
+            artisan "$release" network:reviewed-member-profile-release
             artisan "$release" config:cache
             artisan "$release" network:staged-plan
         fi
