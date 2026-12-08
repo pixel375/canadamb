@@ -105,6 +105,10 @@ jobs:
             printf '%s\n' "$assessment" | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); foreach (["member_profiles","member_avatars"] as $flag) { $f=$p["professional_profiles"]["flags"][$flag] ?? []; if (!($f["configured"] ?? false) || !($f["schema_ready"] ?? false) || !($f["dependencies_ready"] ?? false)) exit(1); }'
             echo 'Member profiles and avatars independently verified enabled and schema-ready.'
           fi
+          if [[ -f "$actual/deploy/required-professional-verification-activation" ]]; then
+            printf '%s\n' "$assessment" | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); foreach (["agent_profiles","business_verification"] as $flag) { $f=$p["professional_profiles"]["flags"][$flag] ?? []; if (!($f["configured"] ?? false) || !($f["schema_ready"] ?? false) || !($f["dependencies_ready"] ?? false)) exit(1); }'
+            echo 'Agent profiles and business verification independently verified enabled and schema-ready.'
+          fi
           printf '%s\n' "$assessment"
           # Fixed annotations only; never interpolate observation text, paths, or record data.
           # These are review signals, not new deployment gates or ongoing uptime proof.

@@ -1,5 +1,7 @@
 # CanadaMB — master launch checklist
 
+**Current owner release rule (2026-12-08):** Backup creation, verification, restore tests and related receipts are optional operations, not prerequisites for commits, CI, merges, deployment, feature activation or launch acceptance. This supersedes conflicting checklist wording below. Preserve existing backup archives. Do not restore or export production data for releases. Keep GitHub Actions verification, reviewed migrations and both private access gates.
+
 > Current status: [v0.9.104 readiness reconciliation](docs/CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
 
 

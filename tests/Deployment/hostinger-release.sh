@@ -150,8 +150,10 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
       $app = require $argv[1]."/bootstrap/app.php";
       $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
       App\Support\PrelaunchFeatureRelease::migrateReviewed(App\Support\PrelaunchFeatureRelease::MANIFEST);
+      App\Support\MemberProfileRelease::applyReviewed();
     ' "$release"
-    test ! -e "$app/shared/storage/app/private/member-profiles-avatars-v1"
+    printf 'member-profiles-avatars-v1\n' > "$app/shared/storage/app/private/member-profiles-avatars-v1"
+    test ! -e "$app/shared/storage/app/private/professional-verification-v1"
 
     # Simulate the NEXT release on an installation which already contains data.
     # This is a local-only empty commit with identical source, not a production push.
@@ -179,8 +181,8 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     old_key_hash=$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)
     # Verify public and private media are unchanged after the upgrade.
     mkdir -p "$app/shared/storage/app/public/listings" "$app/shared/storage/app/private/property-drafts"
-    printf 'public media fixture\n' > "$app/shared/storage/app/public/listings/ci-restore-probe.webp"
-    printf 'private media fixture\n' > "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp"
+    printf 'public media fixture\n' > "$app/shared/storage/app/public/listings/ci-existing-media.webp"
+    printf 'private media fixture\n' > "$app/shared/storage/app/private/property-drafts/ci-existing-media.webp"
     export CANADAMB_PRODUCTION_DB="$database"
     export CANADAMB_PHP_BIN="$(command -v php)"
     export CANADAMB_COMPOSER_BIN="$(command -v composer)"
@@ -191,26 +193,31 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test "$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)" = "$old_key_hash"
     test ! -f "$app/update.pause"
     test ! -f "$app/releases/$next/storage/framework/down"
-    test ! -e "$app/shared/backups/$next"
     grep -qx member-profiles-avatars-v1 "$app/shared/storage/app/private/member-profiles-avatars-v1"
+    grep -qx professional-verification-v1 "$app/shared/storage/app/private/professional-verification-v1"
     php -r '
       require $argv[1]."/vendor/autoload.php";
       $app = require $argv[1]."/bootstrap/app.php";
       $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
       $report = App\Support\ProfessionalProfileReadiness::inspect();
-      $names = App\Support\MemberProfileRelease::names();
+      $names = App\Support\MemberProfileRelease::recognizedNames();
+      $actualOrder = Illuminate\Support\Facades\DB::table("migrations")->whereIn("migration", $names)->orderBy("id")->pluck("migration")->all();
+      if ($actualOrder !== $names || count($names) !== 4) exit(1);
       foreach ($report["migrations"] as $name => $row) {
         $expected = in_array($name, $names, true);
         if ($row["recorded"] !== $expected || $row["schema_ready"] !== $expected) exit(1);
       }
-      foreach (["member_profiles", "member_avatars"] as $flag) {
+      foreach (["member_profiles", "member_avatars", "agent_profiles", "business_verification"] as $flag) {
         $row = $report["flags"][$flag];
         if (!$row["configured"] || !$row["schema_ready"] || !$row["dependencies_ready"]) exit(1);
+      }
+      foreach (["agent_portfolios", "property_publication_lifecycle", "real_estate_public_listings"] as $flag) {
+        if ($report["flags"][$flag]["configured"]) exit(1);
       }
       if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) exit(1);
     ' "$app/releases/$next"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
-    cmp "$app/shared/storage/app/public/listings/ci-restore-probe.webp" <(printf 'public media fixture\n')
-    cmp "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp" <(printf 'private media fixture\n')
+    cmp "$app/shared/storage/app/public/listings/ci-existing-media.webp" <(printf 'public media fixture\n')
+    cmp "$app/shared/storage/app/private/property-drafts/ci-existing-media.webp" <(printf 'private media fixture\n')
     echo 'Production-update rehearsal preserved user data, private keys and the public_html inode.'
 fi

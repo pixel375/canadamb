@@ -90,4 +90,9 @@ if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent()) {
     $settings['member_avatars'] = true;
 }
 
+if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(MemberProfileRelease::VERIFICATION)) {
+    $settings['agent_profiles'] = true;
+    $settings['business_verification'] = true;
+}
+
 return $settings;

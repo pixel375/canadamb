@@ -76,7 +76,7 @@ final class StagedActivationPlan
             }
             $known = array_merge(array_keys($migrations), array_keys(OtherRuralSchema::MIGRATIONS), $standard);
             if (app()->isProduction() && MemberProfileRelease::approved()) {
-                $known = array_merge($known, MemberProfileRelease::names());
+                $known = array_merge($known, MemberProfileRelease::recognizedNames());
                 $blockers = array_merge($blockers, MemberProfileRelease::blockers());
             }
             if (array_diff($history, $known) !== []) {

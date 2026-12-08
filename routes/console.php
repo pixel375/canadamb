@@ -139,6 +139,11 @@ Artisan::command('network:reviewed-member-profile-release', function () {
     MemberProfileRelease::applyReviewed();
     MemberProfileRelease::enableReviewed();
     $this->info('Reviewed member profiles and avatars activated.');
+    if (MemberProfileRelease::approved(MemberProfileRelease::VERIFICATION)) {
+        MemberProfileRelease::applyReviewed(MemberProfileRelease::VERIFICATION);
+        MemberProfileRelease::enableReviewed(MemberProfileRelease::VERIFICATION);
+        $this->info('Reviewed business verification and agent applications activated.');
+    }
 
     return 0;
 })->purpose('Exact approved member schema and feature activation during private maintenance only');
