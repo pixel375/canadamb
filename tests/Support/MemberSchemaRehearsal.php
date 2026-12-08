@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Support\MemberProfileTransition;
 use Closure;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -126,7 +127,7 @@ final class MemberSchemaRehearsal
                     }
                 }
             };
-            $eventClass = \Illuminate\Database\Events\MigrationStarted::class;
+            $eventClass = MigrationStarted::class;
             $events->listen($eventClass, $listener);
             try {
                 if (Artisan::call('migrate', ['--path' => $paths, '--force' => true]) !== 0) {
