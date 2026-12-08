@@ -271,6 +271,114 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         console.log('PASS: QA-10 ordinary mirrored job bookmark save/remove and synthetic in-site approval notice');
         console.log('PASS: QA-13 mobile keyboard composer, job detail, bookmark and notification navigation');
 
+        // Batch 02: ordinary report resolution and non-destructive privacy intake.
+        const reportExplanation = 'Synthetic member concern for ordinary browser acceptance.';
+        const reportNote = 'Synthetic independent review note; no content action required.';
+        const privacyNote = 'Synthetic intake review only; no deletion or data response.';
+        await page.setViewportSize({ width: 390, height: 900 });
+        await visit(city, '/community?q=Community+garden+neighbours');
+        const discussion = page.getByRole('link', { name: 'Community garden neighbours', exact: true });
+        await discussion.click();
+        const discussionPath = new URL(page.url()).pathname;
+        check(/^\/community\/\d+$/.test(discussionPath), 'Discussion destination invalid');
+        const reportLink = page.locator('.discussion-original').getByRole('link', { name: 'Report content', exact: true });
+        await reportLink.focus();
+        await page.keyboard.press('Enter');
+        const reportPath = '/account/report/discussion/' + discussionPath.split('/').pop();
+        await page.waitForURL(url => url.origin === city && url.pathname === reportPath);
+        const reportForm = page.locator('form[action^="' + reportPath + '"]');
+        const reason = reportForm.locator('[name=reason]');
+        await reason.focus();
+        await reason.selectOption('other');
+        await page.keyboard.press('Tab');
+        const explanation = reportForm.locator('[name=explanation]');
+        check(await explanation.evaluate(el => document.activeElement === el), 'Report explanation not keyboard reachable after reason');
+        await explanation.fill(reportExplanation);
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Report form overflows at mobile width');
+        await reportForm.getByRole('button', { name: 'Submit report' }).click();
+        await page.waitForURL(url => url.origin === city && url.pathname === '/account/content-reports');
+        const memberReport = page.locator('article.admin-review-card').filter({ hasText: reportExplanation });
+        await memberReport.waitFor();
+        check((await memberReport.innerText()).includes('Awaiting review'), 'Member report not pending');
+        const reportReference = (await memberReport.innerText()).match(/Report #(\d+)/)?.[1];
+        check(!!reportReference, 'Report reference missing');
+
+        await visit(city, '/account/settings');
+        await page.getByRole('link', { name: 'Request account deletion or data review', exact: true }).click();
+        await page.waitForURL(url => url.origin === city && url.pathname === '/account/privacy-requests');
+        const privacyForm = page.locator('form[action="/account/privacy-requests"][method=post]');
+        const kind = privacyForm.locator('[name=kind]');
+        await kind.selectOption('deletion');
+        await kind.focus();
+        await page.keyboard.press('Tab');
+        const confirmation = privacyForm.locator('[name=confirm_request]');
+        check(await confirmation.evaluate(el => document.activeElement === el), 'Privacy confirmation not keyboard reachable');
+        await page.keyboard.press('Space');
+        check(await confirmation.isChecked(), 'Keyboard did not confirm privacy request');
+        await page.keyboard.press('Tab');
+        const password = privacyForm.locator('[name=current_password]');
+        check(await password.evaluate(el => document.activeElement === el), 'Privacy password not keyboard reachable after confirmation');
+        await password.fill('incorrect-fixture-password');
+        await privacyForm.getByRole('button', { name: 'Submit private request' }).click();
+        await page.getByText('The current password is incorrect.', { exact: true }).first().waitFor();
+        check(await page.getByRole('heading', { name: 'Account deletion', exact: true }).count() === 0, 'Incorrect password created a request');
+        await confirmation.check();
+        await password.fill('browser-qa-password-only');
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Privacy intake overflows at mobile width');
+        await privacyForm.getByRole('button', { name: 'Submit private request' }).click();
+        await page.getByText('Your request was received. No account data has been deleted.', { exact: true }).waitFor();
+        const memberPrivacy = page.locator('article.admin-review-card').filter({ has: page.getByRole('heading', { name: 'Account deletion', exact: true }) });
+        await memberPrivacy.waitFor();
+        const privacyReference = (await memberPrivacy.innerText()).match(/Reference #(\d+)/)?.[1];
+        check(!!privacyReference && (await memberPrivacy.innerText()).includes('Pending'), 'Pending privacy request reference missing');
+
+        const safetyReviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        try {
+            const reviewer = await safetyReviewerContext.newPage();
+            await reviewer.goto(main + '/login');
+            await reviewer.getByLabel('Email').fill('browser-admin@example.test');
+            await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
+            await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname !== '/login');
+            await reviewer.goto(main + '/admin/content-reports?reference=' + reportReference);
+            const reportCard = reviewer.locator('article.admin-review-card').filter({ hasText: reportExplanation });
+            await reportCard.waitFor();
+            await reportCard.locator('[name=note]').fill(reportNote);
+            await reportCard.getByRole('button', { name: 'Resolve report', exact: true }).click();
+            await reviewer.getByText('Report review recorded. Content visibility has not been changed.', { exact: true }).waitFor();
+            check((await reportCard.innerText()).includes('Resolved'), 'Moderator report status not resolved');
+            await reviewer.goto(main + '/admin/privacy-requests?reference=' + privacyReference);
+            const privacyCard = reviewer.locator('article.admin-review-card').filter({ has: reviewer.getByRole('heading', { name: 'Account deletion', exact: true }) });
+            await privacyCard.waitFor();
+            const reviewForm = privacyCard.locator('form[action="/admin/privacy-requests/' + privacyReference + '"]');
+            await reviewForm.locator('[name=note]').fill(privacyNote);
+            await reviewForm.locator('[name=current_password]').fill('browser-qa-admin-password-only');
+            await reviewForm.getByRole('button', { name: 'Record review progress' }).click();
+            await reviewer.getByText('Review recorded. No account data has been deleted.', { exact: true }).waitFor();
+            check((await privacyCard.innerText()).includes('In review'), 'Privacy review progress not reflected');
+        } finally { await safetyReviewerContext.close(); }
+        for (const host of [main, city]) {
+            await visit(host, '/account/content-reports');
+            check((await memberReport.innerText()).includes('Review completed'), 'Resolved report not visible to member');
+            check(!(await memberReport.innerText()).includes(reportNote), 'Internal report note exposed');
+            await visit(host, discussionPath);
+            check(await page.getByRole('heading', { name: 'Community garden neighbours', exact: true }).isVisible(), 'Report resolution changed content visibility');
+            await visit(host, '/account/privacy-requests');
+            check((await memberPrivacy.innerText()).includes('In review'), 'Privacy status not mirrored');
+            check(!(await memberPrivacy.innerText()).includes(privacyNote), 'Internal privacy note exposed');
+        }
+        await memberPrivacy.getByText('Withdraw request', { exact: true }).click();
+        const withdraw = memberPrivacy.locator('form[action$="/withdraw"]');
+        await withdraw.locator('[name=current_password]').fill('browser-qa-password-only');
+        await withdraw.getByRole('button', { name: 'Confirm withdrawal' }).click();
+        await page.getByText('Request withdrawn.', { exact: true }).waitFor();
+        await visit(main, '/account/privacy-requests');
+        check((await memberPrivacy.innerText()).includes('Withdrawn'), 'Privacy withdrawal not retained');
+        await visit(city, '/account/profile');
+        check(await page.getByRole('heading', { name: 'My account', exact: true }).count() > 0 || new URL(page.url()).pathname === '/account/profile', 'Account unavailable after non-destructive privacy request');
+        console.log('PASS: QA-11/J01-J04 ordinary report resolution and password-confirmed non-destructive privacy request/review/withdrawal on both portals');
+        console.log('PASS: QA-13 report and privacy narrow-screen keyboard traversal');
+
         // C04 / QA-08: submit through the actual unified composer on both portals.
         for (const host of [main, city]) {
             await page.setViewportSize({ width: 390, height: 900 });

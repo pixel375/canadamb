@@ -53,6 +53,41 @@ class PassOneAuthSecurityTest extends TestCase
         $this->assertTrue(Hash::check('password', $member->fresh()->password));
     }
 
+    public function test_rendered_recovery_uses_central_mail_link_and_existing_reset_form(): void
+    {
+        Notification::fake();
+        $member = User::factory()->create();
+        $origin = 'https://canadamb.ca';
+        $this->get($origin.'/login')->assertOk()->assertSee('href="/forgot-password"', false);
+        $this->get($origin.'/forgot-password')->assertOk()
+            ->assertSee('action="/forgot-password"', false)->assertSee('name="email"', false)->assertSee('Send reset link');
+        $this->post($origin.'/forgot-password', ['email' => $member->email])->assertRedirect('/forgot-password')->assertSessionHasNoErrors();
+        Notification::assertSentTo($member, ResetPassword::class, function (ResetPassword $notice) use ($member, $origin) {
+            $link = $notice->toMail($member)->actionUrl;
+            $this->assertStringStartsWith($origin.'/reset-password/', $link);
+            $this->get($link)->assertOk()->assertSee('Choose a new password')
+                ->assertSee('action="/reset-password"', false)
+                ->assertSee('name="email" value="'.$member->email.'"', false)
+                ->assertSee('name="token" value="'.$notice->token.'"', false)
+                ->assertSee('name="password_confirmation"', false)
+                ->assertSee('autocomplete="new-password"', false);
+            $this->from($link)->post($origin.'/reset-password', [
+                'email' => $member->email, 'token' => $notice->token,
+                'password' => 'Replacement-test-42', 'password_confirmation' => 'Mismatch-test-42',
+            ])->assertRedirect($link)->assertSessionHasErrors('password');
+            $this->get($link)->assertOk()->assertSee('name="token" value="'.$notice->token.'"', false)
+                ->assertDontSee('value="Replacement-test-42"', false);
+            $this->post($origin.'/reset-password', [
+                'email' => $member->email, 'token' => $notice->token,
+                'password' => 'Replacement-test-42', 'password_confirmation' => 'Replacement-test-42',
+            ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+            return true;
+        });
+        $this->post($origin.'/login', ['email' => $member->email, 'password' => 'Replacement-test-42'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($member->fresh());
+    }
+
     public function test_registration_and_manual_verification_require_csrf(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10']]);
