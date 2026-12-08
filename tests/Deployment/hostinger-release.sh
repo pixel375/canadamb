@@ -150,6 +150,15 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test "$(fingerprint)" = "$before"
     echo 'Migration preflight fingerprint detected column-only drift and returned to baseline.'
 
+    # Match the integrated production baseline in this disposable test database.
+    php -r '
+      require $argv[1]."/vendor/autoload.php";
+      $app = require $argv[1]."/bootstrap/app.php";
+      $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+      App\Support\PrelaunchFeatureRelease::migrateReviewed(App\Support\PrelaunchFeatureRelease::MANIFEST);
+    ' "$release"
+    test ! -e "$app/shared/storage/app/private/member-profiles-avatars-v1"
+
     # Simulate the NEXT release on an installation which already contains data.
     # This is a local-only empty commit with identical source, not a production push.
     php -r '
@@ -190,6 +199,23 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     test ! -f "$app/update.pause"
     test ! -f "$app/releases/$next/storage/framework/down"
     test ! -e "$app/shared/backups/$next"
+    grep -qx member-profiles-avatars-v1 "$app/shared/storage/app/private/member-profiles-avatars-v1"
+    php -r '
+      require $argv[1]."/vendor/autoload.php";
+      $app = require $argv[1]."/bootstrap/app.php";
+      $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+      $report = App\Support\ProfessionalProfileReadiness::inspect();
+      $names = App\Support\MemberProfileRelease::names();
+      foreach ($report["migrations"] as $name => $row) {
+        $expected = in_array($name, $names, true);
+        if ($row["recorded"] !== $expected || $row["schema_ready"] !== $expected) exit(1);
+      }
+      foreach (["member_profiles", "member_avatars"] as $flag) {
+        $row = $report["flags"][$flag];
+        if (!$row["configured"] || !$row["schema_ready"] || !$row["dependencies_ready"]) exit(1);
+      }
+      if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) exit(1);
+    ' "$app/releases/$next"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
     cmp "$app/shared/storage/app/public/listings/ci-restore-probe.webp" <(printf 'public media fixture\n')
     cmp "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp" <(printf 'private media fixture\n')
