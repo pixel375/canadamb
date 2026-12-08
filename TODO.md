@@ -1243,3 +1243,7 @@ Batch 02 exact 2bd7deabbb75016e9f8164f420f4b1a6884123ac backend 47991707774 (job
 ## Launch acceleration batch 04 — v0.9.123 candidate
 
 Batch 03 exact 240806c29c7830204482771150a73ca9e3bf777e backend 47999546960 and integrated 47999547145 green. QA-06/07 ordinary Marketplace buyer inquiry, existing in-thread photo, independent mirrored seller response, sold transition and retained history with inactive context removed. Disposable SQLite fixtures only; no runtime changes. Exact candidate CI pending. Main/private v0.9.117 unchanged.
+
+## Launch acceleration batch 05 — v0.9.124 candidate
+
+Batch 04 exact 376cc77d484cd5cf1318e8fde90e5080c3c2b390 backend 48016989623 and integrated 48016989481 green. C03/C09 QA-08: original-post Reply now explicitly clears a selected comment without discarding the unsent draft; no-JS link returns to unselected composer. Cross-portal rendered target changes, cancellation, normal trimmed-body validation, independent moderation and approved parent permalink acceptance. Existing eligibility and moderation rules unchanged. Exact candidate CI pending. Main/private v0.9.117 unchanged.

@@ -63,7 +63,7 @@
                         @else<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}" aria-label="Edit my discussion" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                     @endif
                     @if(! $item->locked && $canParticipate)
-                        <a class="button button-primary" href="#reply-composer"><x-icon name="messages" size="18"/> Reply</a>
+                        <a class="button button-primary" @if($replyLinksEnabled) data-reply-root href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()], '#reply-composer') }}" @else href="#reply-composer" @endif><x-icon name="messages" size="18"/> Reply</a>
                     @endif
                     @if($canParticipate)
                         <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">@csrf

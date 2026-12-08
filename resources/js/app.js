@@ -734,7 +734,9 @@ if (replyComposer?.querySelector('[data-reply-selection]')) {
             focusReply();
         });
     }
-    selection.querySelector('[data-reply-cancel]').addEventListener('click', event => {
+    // The original post's Reply action explicitly selects the discussion,
+    // just like Cancel comment reply, without discarding the local draft.
+    const selectDiscussion = event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         parent.value = '';
@@ -742,7 +744,10 @@ if (replyComposer?.querySelector('[data-reply-selection]')) {
         selection.hidden = true;
         window.history.replaceState(null, '', event.currentTarget.href);
         focusReply();
-    });
+    };
+    for (const link of document.querySelectorAll('[data-reply-root], [data-reply-cancel]')) {
+        link.addEventListener('click', selectDiscussion);
+    }
 }
 
 // Keep the composer above the mobile keyboard without scrolling the document.

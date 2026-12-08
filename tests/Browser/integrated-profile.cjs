@@ -740,6 +740,98 @@ async function pwaAcceptance(browser, storageState, check) {
         }
         console.log('PASS: QA-06/F03-F04 and QA-07/E01-E03/E11 ordinary buyer inquiry, photo, independent mirrored seller reply and sold history');
 
+        // Batch 05: change between comments and the original post without losing draft;
+        // exercise ordinary server rejection (trimmed body) and independent approval.
+        const replyFirst = 'Welcome to the new community garden project.';
+        const replySecond = 'Bring your favourite gardening ideas to the local event.';
+        const approvedReplies = [];
+        for (const [host, suffix] of [[main, 'network'], [city, 'local']]) {
+            await page.setViewportSize({ width: 390, height: 700 });
+            const scoped = host === main ? '?browse=brandon' : '';
+            await visit(host, discussionPath + scoped);
+            const form = page.locator('#reply-composer');
+            const body = form.locator('textarea[name=body]');
+            const target = form.locator('[name=parent_reply_id]');
+            const selection = form.locator('[data-reply-selection]');
+            const first = page.locator('article.discussion-reply').filter({ has: page.getByText(replyFirst, { exact: true }) });
+            const second = page.locator('article.discussion-reply').filter({ has: page.getByText(replySecond, { exact: true }) });
+            const firstLink = first.getByRole('link', { name: 'Reply to comment', exact: true });
+            const secondLink = second.getByRole('link', { name: 'Reply to comment', exact: true });
+            const firstId = await firstLink.getAttribute('data-reply-to');
+            const secondId = await secondLink.getAttribute('data-reply-to');
+            check(firstId && secondId && firstId !== secondId, 'Expected distinct rendered comment targets');
+            const draft = 'Unsent garden draft ' + suffix;
+            await body.fill(draft);
+            await firstLink.focus();
+            await page.keyboard.press('Enter');
+            check(await target.inputValue() === firstId && await selection.isVisible(), 'First parent selection missing');
+            check((await selection.innerText()).includes(replyFirst), 'First parent preview missing');
+            check(await body.evaluate(el => el === document.activeElement), 'Selected comment did not focus composer');
+            await secondLink.click();
+            check(await target.inputValue() === secondId && (await selection.innerText()).includes(replySecond), 'Changed parent not reflected');
+            check(await body.inputValue() === draft, 'Changing parent lost draft');
+            await selection.getByRole('link', { name: 'Cancel comment reply' }).click();
+            check(await target.inputValue() === '' && !(await selection.isVisible()) && await body.inputValue() === draft, 'Cancel lost draft or retained parent');
+            await firstLink.click();
+            const root = page.locator('.discussion-original').getByRole('link', { name: 'Reply', exact: true });
+            await root.focus();
+            await page.keyboard.press('Enter');
+            check(await target.inputValue() === '' && !(await selection.isVisible()) && await body.inputValue() === draft, 'Original post Reply retained comment target or lost draft');
+            check(!new URL(page.url()).searchParams.has('reply_to'), 'Original post Reply retained target URL');
+            await secondLink.click();
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Targeted reply overflows mobile viewport');
+            // Browser accepts the length including spaces; normal Laravel TrimStrings
+            // reduces the body to x and the real server returns a validation error.
+            await body.fill('    x');
+            const returned = page.waitForEvent('framenavigated', frame => frame === page.mainFrame() && new URL(frame.url()).pathname === discussionPath);
+            await form.getByRole('button', { name: 'Post reply', exact: true }).click();
+            await returned;
+            await page.waitForLoadState('domcontentloaded');
+            await page.locator('[data-validation-field="body"]').waitFor({ state: 'visible' });
+            const recoveryUrl = new URL(page.url());
+            check(recoveryUrl.origin === host && recoveryUrl.searchParams.get('reply_to') === secondId && recoveryUrl.hash === '#reply-composer', 'Validation lost portal or parent');
+            if (host === main) check(recoveryUrl.searchParams.get('browse') === 'brandon', 'Validation lost browsing context');
+            check(await body.inputValue() === 'x' && await target.inputValue() === secondId && (await selection.innerText()).includes(replySecond), 'Validation lost normalized unsent body or selected parent');
+            const submitted = 'Batch 05 garden reply for independent review ' + suffix;
+            await body.fill(submitted);
+            await form.getByRole('button', { name: 'Post reply', exact: true }).click();
+            await page.getByText('Reply submitted for review.', { exact: true }).waitFor();
+            check(new URL(page.url()).origin === host && new URL(page.url()).pathname === discussionPath, 'Submission left originating discussion');
+            check(await page.getByText(submitted, { exact: true }).count() === 0, 'Pending reply leaked into public history');
+            approvedReplies.push({ submitted, parentId: secondId });
+        }
+        const discussionReviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        try {
+            const reviewer = await discussionReviewerContext.newPage();
+            await reviewer.goto(main + '/login');
+            await reviewer.getByLabel('Email').fill('browser-admin@example.test');
+            await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
+            await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname !== '/login');
+            for (const item of approvedReplies) {
+                await reviewer.goto(main + '/admin/community?status=pending&q=' + encodeURIComponent(item.submitted));
+                const card = reviewer.locator('#replies article.admin-review-card').filter({ hasText: item.submitted });
+                await card.getByRole('button', { name: 'Approve', exact: true }).click();
+                await reviewer.getByText('Moderation decision saved.', { exact: true }).waitFor();
+            }
+        } finally { await discussionReviewerContext.close(); }
+        for (const host of [main, city]) {
+            for (const item of approvedReplies) {
+                await visit(host, discussionPath + (host === main ? '?browse=brandon' : ''));
+                const child = page.locator('article.discussion-reply').filter({ has: page.getByText(item.submitted, { exact: true }) });
+                await child.waitFor();
+                const parentLink = child.locator('a.discussion-parent-reference');
+                check((await parentLink.innerText()).includes(replySecond), 'Approved reply lost parent preview');
+                await parentLink.focus();
+                await page.keyboard.press('Enter');
+                await page.waitForURL(url => url.origin === host && url.pathname === discussionPath && url.hash === '#reply-' + item.parentId);
+                check(await page.locator('#reply-' + item.parentId).getByText(replySecond, { exact: true }).isVisible(), 'Parent permalink did not land on original comment');
+                if (host === main) check(new URL(page.url()).searchParams.get('browse') === 'brandon', 'Parent permalink lost browsing context');
+            }
+        }
+        console.log('PASS: C03/C09 QA-08 discussion root/comment targeting, draft retention, server validation, independent review and same-portal parent navigation');
+
+
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});
