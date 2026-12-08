@@ -1235,3 +1235,7 @@ H02/QA-09 corrected d8623253aab4a83462b232e35c1cdb609adb6ad7 backend 47980267540
 ## Launch acceleration batch 02 — v0.9.121 candidate
 
 Batch 01 exact 17e247c54e9ea4db4bfc6a7edc39ef3ea1a82b24 backend 47984233857 and browser 47984233770 (job 147200622020) passed H04/QA-09, QA-10 and targeted QA-13 synthetic acceptance. Preserved without promotion. Batch 02: QA-05 rendered recovery HTTP forms and actual fake-notification URL; QA-11/J01-J04 rendered ordinary report and independent resolution, password-confirmed privacy intake, review progress and withdrawal; QA-13 narrow-screen keyboard assertions. No erasure or external delivery. Existing authorization, recovery revocation and policy evidence retained. Exact candidate checks pending. Owner/provider/device/live recovery and opening remain separate.
+
+## Launch acceleration batch 03 — v0.9.122 candidate
+
+Batch 02 exact 2bd7deabbb75016e9f8164f420f4b1a6884123ac backend 47991707774 (job 147225260308) and integrated 47991707844 (job 147225260492) green; rendered recovery and synthetic reporting/privacy/mobile acceptance only. QA-03/04 candidate adds actual offline return link on both loopback origins and real registration update retry with a synthetic first failure, bounded interval and retained unsaved Marketplace form. Existing OPS-09/10 native synthetic recovery, media and retention rehearsals and OPS-11 observations retained. No live restore or physical-device claim. Exact candidate CI pending. Main/private v0.9.117 unchanged.

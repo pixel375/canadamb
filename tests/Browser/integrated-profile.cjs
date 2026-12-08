@@ -4,6 +4,102 @@ const main = 'http://canadamb.localhost:8001';
 const city = 'http://brandonmb.localhost:8001';
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 
+const http = require('node:http');
+async function pwaAcceptance(browser, storageState, check) {
+    let disconnected = false;
+    const proxy = http.createServer((req, res) => {
+        if (disconnected) { req.socket.destroy(); return; }
+        const upstream = http.request({ hostname: '127.0.0.1', port: 8001, path: req.url,
+            method: req.method, headers: { ...req.headers, connection: 'close' } }, incoming => {
+            res.writeHead(incoming.statusCode, { ...incoming.headers, connection: 'close' });
+            incoming.pipe(res);
+        });
+        upstream.on('error', () => res.destroy());
+        req.pipe(upstream);
+    });
+    await new Promise((resolve, reject) => {
+        proxy.once('error', reject);
+        proxy.listen(8005, '127.0.0.1', resolve);
+    });
+    const offline = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    try {
+        const page = await offline.newPage();
+        for (const [host, name] of [['http://canadamb.localhost:8005', 'CanadaMB'], ['http://brandonmb.localhost:8005', 'BrandonMB']]) {
+            await page.goto(host);
+            await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+            disconnected = true;
+            try {
+                const response = await page.goto(host + '/account/messages');
+                check(response.status() === 503 && response.fromServiceWorker(), 'Offline navigation not handled by worker');
+                await page.getByRole('heading', { name: 'Connection unavailable', exact: true }).waitFor();
+                check(await page.locator('form, input, script').count() === 0, 'Offline page has active controls');
+            } finally { disconnected = false; }
+            const reopen = page.getByRole('link', { name: 'Open community again', exact: true });
+            check(await reopen.getAttribute('href') === '/', 'Offline return link is not local');
+            const restored = page.waitForResponse(response => response.request().isNavigationRequest() && response.url() === host + '/');
+            await reopen.click();
+            check((await restored).ok(), 'Offline return link did not restore online page');
+            await page.waitForURL(host + '/');
+            const manifest = await page.evaluate(async () => (await fetch('/app.webmanifest')).json());
+            check(manifest.name === name, 'Offline return changed community identity');
+            check(await page.evaluate(async () => (await caches.keys()).length === 0), 'Offline return wrote a cache');
+        }
+    } finally {
+        await offline.close();
+        proxy.closeAllConnections();
+        await new Promise(resolve => proxy.close(resolve));
+    }
+    const updates = await browser.newContext({ storageState, viewport: { width: 390, height: 900 } });
+    try {
+        await updates.addInitScript(() => {
+            const qa = window.qaPwaUpdate = { offset: 0, attempts: 0, failures: 0, successes: 0, registered: false };
+            const now = Date.now.bind(Date);
+            Date.now = () => now() + qa.offset;
+            const register = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+            navigator.serviceWorker.register = async (...args) => {
+                const registration = await register(...args);
+                const update = registration.update.bind(registration);
+                registration.update = async () => {
+                    qa.attempts++;
+                    if (qa.attempts === 1) {
+                        qa.failures++;
+                        throw new Error('Synthetic update failure');
+                    }
+                    const result = await update();
+                    qa.successes++;
+                    return result;
+                };
+                qa.registered = true;
+                return registration;
+            };
+        });
+        const page = await updates.newPage();
+        for (const host of [main, city]) {
+            await page.goto(host + '/marketplace/new' + (host === main ? '?location=brandon' : ''));
+            await page.waitForFunction(() => window.qaPwaUpdate?.registered && !!navigator.serviceWorker.controller);
+            const title = page.locator('form[data-listing-review] [name=title]');
+            const draft = 'Unsaved PWA reconnect fixture';
+            await title.fill(draft);
+            const original = page.url();
+            const reconnect = async minutes => page.evaluate(value => {
+                window.qaPwaUpdate.offset = value * 60 * 1000;
+                window.dispatchEvent(new Event('online'));
+            }, minutes);
+            await reconnect(1);
+            check(await page.evaluate(() => window.qaPwaUpdate.attempts) === 0, 'Update check ignored bounded interval');
+            await reconnect(31);
+            await page.waitForFunction(() => window.qaPwaUpdate.failures === 1);
+            await reconnect(32);
+            check(await page.evaluate(() => window.qaPwaUpdate.attempts) === 1, 'Failed update retried immediately');
+            await reconnect(62);
+            await page.waitForFunction(() => window.qaPwaUpdate.successes === 1);
+            check(await page.evaluate(() => window.qaPwaUpdate.attempts) === 2, 'Update retry duplicated');
+            check(page.url() === original && await title.inputValue() === draft, 'Update/reconnect lost unsaved form');
+        }
+    } finally { await updates.close(); }
+    console.log('PASS: QA-03/04 actual offline return link and bounded failed-update retry with unsaved draft retained on both portals');
+}
+
 (async () => {
     fs.mkdirSync('test-results', { recursive: true });
     const browser = await chromium.launch({ headless: true });
@@ -512,6 +608,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await fallback.getByRole('heading', { name: 'Browser QA ordinary no JS listing', exact: true }).waitFor();
         } finally { await noJs.close(); }
         console.log('PASS: ordinary Marketplace submission without JavaScript');
+        await pwaAcceptance(browser, await context.storageState(), check);
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});
