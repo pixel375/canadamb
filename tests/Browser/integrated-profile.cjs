@@ -647,6 +647,49 @@ async function pwaAcceptance(browser, storageState, check) {
         await sentPhoto.waitFor({ state: 'visible' });
         await sentPhoto.getByRole('link', { name: 'View photo attachment' }).waitFor({ state: 'visible' });
         check(await sentPhoto.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), 'Buyer photo failed to render');
+        const photoMessageId = await sentPhoto.getAttribute('data-message-id');
+        check(/^\d+$/.test(photoMessageId || ''), 'Accepted photo message reference missing');
+        const verifyRetainedPhoto = async (participant, host, role) => {
+            const message = participant.locator('article.chat-message[data-message-id="' + photoMessageId + '"]');
+            const link = message.getByRole('link', { name: 'View photo attachment', exact: true });
+            const image = link.locator('img');
+            const previewPath = chatPath + '/attachments/' + photoMessageId + '?preview=1';
+            const responses = [];
+            const record = response => {
+                if (response.url() === host + previewPath) responses.push(response.status());
+            };
+            participant.on('response', record);
+            try {
+                await message.waitFor({ state: 'attached' });
+                check(await message.getByText(photoText, { exact: true }).count() === 1, 'Retained message text differs');
+                await link.waitFor({ state: 'attached' });
+                check(await link.count() === 1 && await image.count() === 1, 'Retained attachment markup differs');
+                check(new URL(await link.getAttribute('href'), host).href === host + chatPath + '/attachments/' + photoMessageId + '?inline=1', 'Retained attachment link changed');
+                check(new URL(await image.getAttribute('src'), host).href === host + previewPath, 'Retained preview is not same-host');
+                // Scroll the text-bearing article, not the possibly zero-size lazy link.
+                await message.scrollIntoViewIfNeeded();
+                await image.evaluate(async img => { await img.decode(); });
+                await link.waitFor({ state: 'visible' });
+                check(await image.evaluate(img => img.complete && img.naturalWidth > 0 && img.naturalHeight > 0), 'Retained preview did not decode');
+                console.log('PASS: post-sale photo decoded for ' + role + ' at ' + host);
+            } catch (error) {
+                const evidence = await participant.evaluate(({ id, path }) => {
+                    const article = document.querySelector('article.chat-message[data-message-id="' + id + '"]');
+                    const anchor = article?.querySelector('a.chat-photo');
+                    const img = anchor?.querySelector('img');
+                    const rect = anchor?.getBoundingClientRect();
+                    return { article: !!article, link: !!anchor, image: !!img,
+                        linkWidth: rect?.width ?? null, linkHeight: rect?.height ?? null,
+                        complete: img?.complete ?? null, naturalWidth: img?.naturalWidth ?? null,
+                        naturalHeight: img?.naturalHeight ?? null,
+                        previewMatches: img ? img.getAttribute('src') === path : false,
+                        resourceStatus: performance.getEntriesByName(location.origin + path).slice(-2).map(entry => entry.responseStatus ?? null) };
+                }, { id: photoMessageId, path: previewPath }).catch(() => ({ unavailable: true }));
+                throw new Error('Post-sale photo failure for ' + role + ' at ' + host + ': ' + JSON.stringify({ ...evidence, responses: responses.slice(-3) }) + '; ' + error.message);
+            } finally {
+                participant.off('response', record);
+            }
+        };
         const sellerContext = await browser.newContext({ viewport: { width: 390, height: 700 }, serviceWorkers: 'block' });
         try {
             const seller = await sellerContext.newPage();
@@ -682,6 +725,7 @@ async function pwaAcceptance(browser, storageState, check) {
                 await seller.waitForURL(url => url.origin === host && url.pathname === chatPath);
                 check(await seller.getByText(inquiry, { exact: true }).isVisible() && await seller.getByText(sellerReply, { exact: true }).isVisible(), 'Seller lost history after sale');
                 check(await seller.locator('a.chat-context-card').count() === 0, 'Sold item still linked as active in seller chat');
+                await verifyRetainedPhoto(seller, host, 'seller');
             }
         } finally { await sellerContext.close(); }
         for (const host of [main, city]) {
@@ -690,7 +734,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await page.waitForURL(url => url.origin === host && url.pathname === chatPath);
             check(await page.getByText(inquiry, { exact: true }).isVisible() && await page.getByText(sellerReply, { exact: true }).isVisible(), 'Buyer lost history after sale');
             check(await page.locator('a.chat-context-card').count() === 0, 'Sold item still linked as active in buyer chat');
-            check(await page.locator('article.chat-message').filter({ hasText: photoText }).getByRole('link', { name: 'View photo attachment' }).isVisible(), 'Buyer lost attachment after sale');
+            await verifyRetainedPhoto(page, host, 'buyer');
             await visit(host, '/marketplace?q=' + encodeURIComponent(saleTitle) + (host === main ? '&location=brandon' : ''));
             check(await page.getByRole('link', { name: saleTitle, exact: true }).count() === 0, 'Sold listing remains in discovery');
         }
