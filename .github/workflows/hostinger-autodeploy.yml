@@ -3,7 +3,7 @@ name: CanadaMB automatic guarded deploy after green CI
 # Routine implementation pushes deploy without operator clicks.
 # CI must complete successfully on the trusted main branch. The
 # downstream trusted manual deploy workflow independently verifies the exact
-# commit's green PUSH CI, ancestry, build, SSH host key, production backups,
+# commit's green PUSH CI, ancestry, build, SSH host key,
 # and IP-restricted prelaunch gates. Unreviewed DB migrations/seeders are
 # always disabled for automation.
 on:

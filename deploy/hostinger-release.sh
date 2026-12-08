@@ -36,7 +36,6 @@ case "$mode" in
         ;;
     *) usage ;;
 esac
-backups="$shared/backups/$commit"
 
 [[ -d "$web" && ! -L "$web" && ! -L "$private_dir" ]] || { echo "Expected separate public_html and private canadamb-app directories." >&2; exit 1; }
 for directory in "$private_dir/releases" "$shared" "$shared/storage" "$shared/storage/logs"; do
@@ -194,7 +193,7 @@ case "$action" in
             }
         fi
         if [[ -f "$old/artisan" && ! -f "$old/storage/framework/down" ]]; then
-            echo "Writes resumed after preflight. Take a new backup and repeat preflight."; exit 1
+            echo "Writes resumed after preflight. Pause writes and repeat preflight."; exit 1
         fi
         if [[ -e "$web/.htaccess" ]] && ! cmp -s "$web/.htaccess" "$release/deploy/hostinger.htaccess" &&
             { [[ -z "$old" ]] || ! cmp -s "$web/.htaccess" "$old/deploy/hostinger.htaccess"; }; then

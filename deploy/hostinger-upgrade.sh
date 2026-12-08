@@ -63,7 +63,6 @@ git -C "$source" merge-base --is-ancestor "$old_sha" "$sha" || {
     exit 1
 }
 git -C "$source" cat-file -e "$sha:deploy/hostinger-release.sh"
-git -C "$source" cat-file -e "$sha:deploy/hostinger-backup.php"
 if [[ -n "$approved_manifest" ]]; then
     [[ $(git -C "$source" show "$sha:deploy/approved-integrated-feature-manifest") == "$approved_manifest" ]] || { echo 'Manifest not approved by exact candidate.' >&2; exit 1; }
     # Explicit approved proposal batch is not blanket approval of unrelated standard migrations.
@@ -122,7 +121,7 @@ cleanup() {
 trap cleanup EXIT
 
 # A planned cron command must respect this marker; the shared release lock
-# allows any existing bounded scheduler invocation to drain before snapshot.
+# allows any existing bounded scheduler invocation to drain before preflight.
 [[ ! -e "$paused_marker" && ! -L "$paused_marker" ]] || {
     echo "Maintenance pause marker already exists. Investigate prior update." >&2; exit 1;
 }
@@ -135,7 +134,7 @@ exec 7>&-
 
 "$php" "$old/artisan" down --retry=60
 state=paused
-# Flush already-open requests before a consistent database and media snapshot.
+# Flush already-open requests before the migration preflight.
 sleep 5
 
 # Routine backups are independent of release eligibility. Preserve all existing archives.

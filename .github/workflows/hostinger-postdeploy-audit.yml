@@ -45,7 +45,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           echo "sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Verify deployed SHA, DB readiness, private backups, cron script and original public root
+      - name: Verify deployed SHA, DB readiness, cron script and original public root
         shell: bash
         env:
           AUDIT_SHA: ${{ steps.expected.outputs.sha }}

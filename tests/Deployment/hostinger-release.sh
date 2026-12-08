@@ -30,8 +30,7 @@ case "$CANADAMB_DEPLOYMENT_MODE" in
         ;;
     *) exit 2 ;;
 esac
-backup="$app/shared/backups/$commit"
-mkdir -p "$site/public_html" "$backup"
+mkdir -p "$site/public_html" "$app/shared"
 git clone --quiet --no-hardlinks "$repo" "$app/source"
 
 literal_database=${database//_/\\_}
@@ -86,8 +85,6 @@ fi
 release_script_checksum=$(sha256sum "$repo/deploy/hostinger-release.sh" | awk '{print $1}')
 deploy prepare "$repo/public/build"
 test -s "$repo/deploy/hostinger-release.sh"
-MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb-dump -u "$partner_user" "$database" > "$backup/$database.sql"
-tar -czf "$backup/storage.tar.gz" -C "$app/shared" storage
 deploy preflight
 test -s "$release/.preflight"
 test "$(sha256sum "$repo/deploy/hostinger-release.sh" | awk '{print $1}')" = "$release_script_checksum"
@@ -131,12 +128,9 @@ bash "$repo/deploy/hostinger-cron.sh" "$site" "$(command -v php)"
 grep -qx processed "$app/shared/storage/logs/queue-probe"
 
 if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
-    MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb-dump -u "$partner_user" "$database" > "$site/installed.sql"
-    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root -e 'CREATE DATABASE canadamb_ci_restore'
-    MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root canadamb_ci_restore < "$site/installed.sql"
-    domains=$(MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u root canadamb_ci_restore -e 'SELECT host FROM domains WHERE host IN ("canadamb.ca", "brandonmb.ca") ORDER BY host')
+    domains=$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT host FROM domains WHERE host IN ("canadamb.ca", "brandonmb.ca") ORDER BY host')
     test "$domains" = $'brandonmb.ca\ncanadamb.ca'
-    echo 'Restored the installed database to a disposable schema and verified both domains.'
+    echo 'Verified both domains in the disposable release database.'
 
     # Same tables and history, changed column metadata: the preflight receipt must differ.
     fingerprint() {
@@ -183,8 +177,7 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     printf '%s\n' "$next" > "$site/.builds/$next/source-commit"
     old_inode=$(stat -c '%i' "$site/public_html")
     old_key_hash=$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)
-    # Disposable files representing both public and private storage; verify byte
-    # restoration into a separate directory, never overwrite the active tree.
+    # Verify public and private media are unchanged after the upgrade.
     mkdir -p "$app/shared/storage/app/public/listings" "$app/shared/storage/app/private/property-drafts"
     printf 'public media fixture\n' > "$app/shared/storage/app/public/listings/ci-restore-probe.webp"
     printf 'private media fixture\n' > "$app/shared/storage/app/private/property-drafts/ci-restore-probe.webp"

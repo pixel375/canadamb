@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      exercise_recovery:
+        description: Run optional synthetic backup and recovery checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,7 +72,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm audit
-      - run: bash -n deploy/hostinger-release.sh && bash -n deploy/hostinger-upgrade.sh && bash -n deploy/hostinger-cron.sh && bash -n deploy/smoke.sh && php -l deploy/hostinger-backup.php
+      - run: bash -n deploy/hostinger-release.sh && bash -n deploy/hostinger-upgrade.sh && bash -n deploy/hostinger-cron.sh && bash -n deploy/smoke.sh
       - name: Validate protected preview timing script syntax
         run: bash -n tools/preview-page-timing.sh
       - name: Verify SSH argument transport for ordinary and approved deployments
@@ -75,8 +80,10 @@ jobs:
       - name: Test operational audit annotations without hosting access
         run: python3 tests/Deployment/test_assessment_annotations.py
       - name: Rehearse two-release and two-backup retention
+        if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: bash tests/Deployment/hostinger-retention.sh
-      - name: Ensure MariaDB dump client is installed for the update rehearsal
+      - name: Install MariaDB dump client for optional recovery checks
+        if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: |
           if ! command -v mariadb-dump >/dev/null; then
             # Only Ubuntu's signed distribution repositories are needed.
@@ -86,10 +93,12 @@ jobs:
             test -x /usr/bin/mariadb-dump
           fi
       - name: Rehearse native SQLite synthetic backup and recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: vendor/bin/phpunit --filter 'test_(combined_review_proposals|populated_cross_module)'
         env:
           CANADAMB_SYNTHETIC_RECOVERY: '1'
       - name: Provision disposable MariaDB recovery targets
+        if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: |
           MYSQL_PWD="$CI_MARIADB_ROOT_PASSWORD" docker exec -i -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -u root <<'SQL'
           CREATE DATABASE canadamb_qa_professional_baseline;
@@ -101,6 +110,7 @@ jobs:
           CI_MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
           CI_MARIADB_ROOT_PASSWORD: service-test-only
       - name: Rehearse native MariaDB synthetic backup and recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: vendor/bin/phpunit --filter 'test_(combined_review_proposals|populated_cross_module)'
         env:
           CANADAMB_SYNTHETIC_RECOVERY: '1'

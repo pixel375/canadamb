@@ -66,7 +66,7 @@ jobs:
           git merge-base --is-ancestor "$DEPLOY_SHA" refs/remotes/origin/main || {
             echo "::error::Commit SHA is not in the approved main branch."; exit 1;
           }
-          for file in deploy/hostinger-upgrade.sh deploy/hostinger-release.sh deploy/hostinger-backup.php; do
+          for file in deploy/hostinger-upgrade.sh deploy/hostinger-release.sh; do
             [[ -s "$file" ]] || { echo "::error::Required deployment helper missing: $file"; exit 1; }
           done
           bash -n deploy/hostinger-upgrade.sh
@@ -224,7 +224,7 @@ jobs:
               -i "$RUNNER_TEMP/canadamb-ssh/key" -P "$SSH_PORT" \
               /tmp/canadamb-download/canadamb-build.tgz \
               "$SSH_USER@$SSH_HOST:domains/canadamb.ca/.builds/$DEPLOY_SHA/canadamb-build.tgz"
-      - name: Verify remote Git object, backup, preflight and approved activation
+      - name: Verify remote Git object, preflight and approved activation
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -279,8 +279,7 @@ jobs:
           fi
 
           # A previous attempt may have activated the exact SHA but failed a
-          # subsequent external audit. Re-audit without rebuilding it or taking
-          # another backup; retention above already verified private health.
+          # subsequent external audit. Re-audit without rebuilding it.
           if [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]]; then
             [[ ! -f "$app/releases/$sha/storage/framework/down" && ! -e "$app/update.pause" ]] || exit 1
             if [[ -n "$manifest" ]]; then
@@ -359,7 +358,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/canadamb-ssh"
 
   verify_private:
-    name: Independent exact-SHA database, backup and prelaunch audit
+    name: Independent exact-SHA database and prelaunch audit
     needs: [build, deploy]
     uses: ./.github/workflows/hostinger-postdeploy-audit.yml
     with:
