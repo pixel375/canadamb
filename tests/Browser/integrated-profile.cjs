@@ -633,11 +633,19 @@ async function pwaAcceptance(browser, storageState, check) {
         await page.getByText(inquiry, { exact: true }).waitFor();
         const composer = page.locator('form.chat-composer');
         await composer.locator('[name=body]').fill(photoText);
-        await composer.locator('[name=photo]').setInputFiles({ name: 'cabinet.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
+        const cabinetPhoto = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAeUlEQVR4nO3ZsQ2AIBBAUTVuQmPvLNTu4iYORO84LuCFwoTvJf+V0NzPdTCXek6ZLfQAXxlAM4BmAG2NLtpxj5yja7+21/P0GzCAZgDNAJoBNANoBtAMoBlAM4BmAM0AmgE0A2gG0Ayghf8D0Xv836TfgAE0A2gG0B4ExgVa2Xq7kwAAAABJRU5ErkJggg==', 'base64');
+        await composer.locator('[name=photo]').setInputFiles({ name: 'cabinet.png', mimeType: 'image/png', buffer: cabinetPhoto });
         await composer.locator('[data-chat-selected-file]').waitFor({ state: 'visible' });
+        const accepted = page.waitForEvent('framenavigated', frame => frame === page.mainFrame() && new URL(frame.url()).pathname === chatPath);
         await composer.getByRole('button', { name: 'Reply', exact: true }).click();
+        await accepted;
+        await page.waitForLoadState('domcontentloaded');
+        const validation = page.locator('.notice-error [data-validation-field]');
+        check(await validation.count() === 0, 'Photo submission rejected: ' + (await validation.allTextContents()).join('; '));
+        check(new URL(page.url()).origin === city, 'Photo submission left buyer portal');
         const sentPhoto = page.locator('article.chat-message').filter({ hasText: photoText });
-        await sentPhoto.getByRole('link', { name: 'View photo attachment' }).waitFor();
+        await sentPhoto.waitFor({ state: 'visible' });
+        await sentPhoto.getByRole('link', { name: 'View photo attachment' }).waitFor({ state: 'visible' });
         check(await sentPhoto.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), 'Buyer photo failed to render');
         const sellerContext = await browser.newContext({ viewport: { width: 390, height: 700 }, serviceWorkers: 'block' });
         try {
