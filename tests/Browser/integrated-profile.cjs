@@ -224,6 +224,9 @@ async function pwaAcceptance(browser, storageState, check) {
             await visit(host, claimPath);
             check(!(await page.locator('main').innerText()).includes(claimEvidence), 'Private claim evidence exposed');
         }
+        // Reuse only the normally authenticated administrator's own session
+        // for later independent review; never share member or seller state.
+        let independentReviewerState;
         const reviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
         try {
             const reviewer = await reviewerContext.newPage();
@@ -239,6 +242,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await card.locator('[name=notes]').fill('Synthetic independent review of disposable fixture.');
             await card.getByRole('button', { name: 'Approve', exact: true }).click();
             await reviewer.waitForURL(url => url.pathname === '/admin/business-review' && url.hash === '#claims');
+            independentReviewerState = await reviewerContext.storageState();
         } finally { await reviewerContext.close(); }
         for (const host of [main, city]) {
             await visit(host, '/account/businesses');
@@ -800,14 +804,13 @@ async function pwaAcceptance(browser, storageState, check) {
             check(await page.getByText(submitted, { exact: true }).count() === 0, 'Pending reply leaked into public history');
             approvedReplies.push({ submitted, parentId: secondId });
         }
-        const discussionReviewerContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        check(independentReviewerState?.cookies.length > 0, 'Independent reviewer session missing');
+        const discussionReviewerContext = await browser.newContext({ storageState: independentReviewerState, viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
         try {
             const reviewer = await discussionReviewerContext.newPage();
-            await reviewer.goto(main + '/login');
-            await reviewer.getByLabel('Email').fill('browser-admin@example.test');
-            await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
-            await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
-            await reviewer.waitForURL(url => url.pathname !== '/login');
+            const reviewHome = await reviewer.goto(main + '/admin/community');
+            check(reviewHome?.ok() && new URL(reviewer.url()).origin === main && new URL(reviewer.url()).pathname === '/admin/community', 'Independent administrator session was not retained');
+            await reviewer.getByRole('heading', { name: 'Community moderation', exact: true }).waitFor();
             for (const item of approvedReplies) {
                 await reviewer.goto(main + '/admin/community?status=pending&q=' + encodeURIComponent(item.submitted));
                 const card = reviewer.locator('#replies article.admin-review-card').filter({ hasText: item.submitted });
