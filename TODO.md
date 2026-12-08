@@ -1251,3 +1251,7 @@ Batch 04 exact 376cc77d484cd5cf1318e8fde90e5080c3c2b390 backend 48016989623 and 
 ## Launch acceleration batch 06 — v0.9.125 candidate
 
 Batch 05 exact 68312cbf8bd09322cce463e98eb0386e0097ee86 backend 48026069464 and integrated 48026069456 green. H03/B12 adds direct profile information shortcut and concise existing publication-state explanation, with ordinary same-owner hours/service-area edits, same-portal public detail and mirrored persistence acceptance. Reuses the approved H02 owner; no new claim, media activation, approval rules or login. Exact candidate CI pending. Main/private v0.9.117 unchanged.
+
+## Launch acceleration batch 07 — v0.9.126 candidate
+
+Batch 06 exact 7271df5340fd060a745f5312f727d7af20625609 backend 48036348245 and integrated 48036348463 green. C08/C09/B12 recurring organizer navigation opens upcoming series in chronological order, retains history, labels single occurrence editing and returns from public details to the same series. Ordinary disposable rescheduling, independent review and both-host approved calendar identity checks. Exact CI pending. No schema or activation. Main/private v0.9.117 unchanged.

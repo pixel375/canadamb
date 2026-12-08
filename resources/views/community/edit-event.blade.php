@@ -1,6 +1,7 @@
 <x-layouts.site title="Edit event">
     <div class="container page-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My events</a><h1>Edit event</h1><p>Correct an upcoming occurrence in {{ $item->location->name }}. Changes return the event to moderation; unchanged submissions retain their status.</p></div></div>
+        @if($occurrence)<p class="notice">Editing occurrence {{ $occurrence->position }} of {{ $occurrence->original_count }} · {{ $item->startLabel('M j, Y · g:i a') }}. Only this occurrence changes; other series dates stay unchanged.</p>@endif
         @if($linkedThread)<p class="notice">Title and description changes also update the linked discussion and return it to independent moderation. Existing replies and followers are kept. Date, venue and other event-only changes do not reset discussion approval.</p>@endif
         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/events/'.$item->id) }}" class="panel form-stack">@csrf @method('PUT')
             @if($series)<input type="hidden" name="series" value="{{ $series }}">@endif

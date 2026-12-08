@@ -907,6 +907,103 @@ async function pwaAcceptance(browser, storageState, check) {
         }
         console.log('PASS: C03/C09 QA-08 discussion root/comment targeting, draft retention, server validation, independent review and same-portal parent navigation');
 
+        // Batch 07: a pre-existing approved series, one ordinary edit, independent
+        // review and same-host calendar downloads. No new login or event creation.
+        const recurringTitle = 'Browser QA recurring organizer workshop';
+        const seriesCards = page.locator('article.seller-listing-card').filter({ has: page.getByRole('heading', { name: recurringTitle, exact: true }) });
+        const occurrenceCard = position => seriesCards.filter({ hasText: 'Series occurrence ' + position + ' of 3' });
+        let seriesKey, changedId, siblingId, changedDay, oldDay, siblingDay;
+        const openSeries = async host => {
+            await visit(host, '/account/events');
+            const next = occurrenceCard(2);
+            const link = next.getByRole('link', { name: 'Manage this series', exact: true });
+            await link.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === '/account/events' && url.searchParams.get('sort') === 'upcoming');
+            const key = new URL(page.url()).searchParams.get('series');
+            check(key && (!seriesKey || key === seriesKey), 'Series identity or host changed');
+            seriesKey = key;
+            check(await seriesCards.count() === 2 && (await seriesCards.first().innerText()).includes('Series occurrence 2 of 3'), 'Nearest upcoming occurrence not first');
+            const history = page.getByRole('link', { name: 'All series dates and history', exact: true });
+            await history.click();
+            await occurrenceCard(1).waitFor();
+            check(await seriesCards.count() === 3 && new URL(page.url()).searchParams.get('series') === seriesKey, 'Series history unavailable');
+            await page.getByRole('link', { name: 'Upcoming occurrences', exact: true }).click();
+            await page.waitForURL(url => url.origin === host && url.searchParams.get('sort') === 'upcoming');
+        };
+        const calendar = async (host, link) => {
+            const url = new URL(await link.getAttribute('href'), host);
+            check(url.origin === host, 'Calendar export switched portal');
+            const response = await page.request.get(url.href, { maxRedirects: 0 });
+            check(response.status() === 200 && response.headers()['content-type']?.includes('text/calendar') && response.headers()['cache-control']?.includes('no-store'), 'Calendar response invalid: ' + response.status());
+            const body = await response.text();
+            check(!body.includes(seriesKey), 'Private series key exposed in calendar');
+            return body;
+        };
+        await page.setViewportSize({ width: 390, height: 700 });
+        await openSeries(main);
+        const changedPath = new URL(await occurrenceCard(2).getByRole('link', { name: 'View event', exact: true }).getAttribute('href'), main).pathname;
+        const siblingPath = new URL(await occurrenceCard(3).getByRole('link', { name: 'View event', exact: true }).getAttribute('href'), main).pathname;
+        changedId = changedPath.split('/').pop();
+        siblingId = siblingPath.split('/').pop();
+        await visit(main, siblingPath);
+        const beforeCalendar = await calendar(main, page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }));
+        const eventBlock = (ics, id) => ics.split('BEGIN:VEVENT').find(part => part.includes('UID:event-' + id + '@canadamb.ca\r\n'));
+        const siblingBefore = eventBlock(beforeCalendar, siblingId);
+        const changedBefore = eventBlock(beforeCalendar, changedId);
+        check(siblingBefore && changedBefore && (beforeCalendar.match(/BEGIN:VEVENT/g) || []).length === 2, 'Original approved series export incorrect');
+        await page.getByRole('link', { name: 'Manage this series', exact: true }).click();
+        await page.waitForURL(url => url.origin === main && url.searchParams.get('series') === seriesKey && url.searchParams.get('sort') === 'upcoming');
+        await openSeries(city);
+        const editorLink = occurrenceCard(2).getByRole('link', { name: 'Edit event', exact: true });
+        await editorLink.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForURL(url => url.origin === city && url.pathname === '/account/events/' + changedId + '/edit');
+        await page.getByText(/Editing occurrence 2 of 3/).waitFor();
+        const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save event', exact: true }) });
+        check(await form.locator('[name=series]').inputValue() === seriesKey, 'Editor lost series identity');
+        oldDay = await form.locator('[name=starts_on]').inputValue();
+        const nextDay = new Date(oldDay + 'T12:00:00Z');
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        changedDay = nextDay.toISOString().slice(0, 10);
+        await form.locator('[name=starts_on]').fill(changedDay);
+        await form.locator('[name=ends_on]').fill(changedDay);
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Series editor overflows mobile viewport');
+        const saveResponse = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/account/events/' + changedId);
+        await form.getByRole('button', { name: 'Save event', exact: true }).click();
+        const savedOccurrence = await saveResponse;
+        check([302, 303].includes(savedOccurrence.status()), 'Single occurrence edit HTTP ' + savedOccurrence.status());
+        await page.getByText('Event submitted for review.', { exact: true }).waitFor();
+        check(new URL(page.url()).origin === city && new URL(page.url()).searchParams.get('series') === seriesKey && new URL(page.url()).searchParams.get('sort') === 'upcoming', 'Edit lost series return');
+        check(await occurrenceCard(2).locator('[data-status=pending]').count() === 1 && await occurrenceCard(3).locator('[data-status=approved]').count() === 1, 'Single edit changed sibling approval');
+        for (const host of [main, city]) {
+            await visit(host, siblingPath);
+            check(await page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }).count() === 0, 'Pending occurrence counted as published');
+            const remaining = await calendar(host, page.getByRole('link', { name: 'Add to my calendar (.ics)', exact: true }));
+            check(eventBlock(remaining, siblingId) === siblingBefore, 'Sibling calendar changed');
+        }
+        const seriesReviewer = await browser.newContext({ storageState: independentReviewerState, serviceWorkers: 'block' });
+        try {
+            const reviewer = await seriesReviewer.newPage();
+            await reviewer.goto(main + '/admin/community?status=pending&q=' + encodeURIComponent(recurringTitle));
+            const card = reviewer.locator('#events article.admin-review-card').filter({ has: reviewer.locator('form[action="/admin/community/events/' + changedId + '"]') });
+            await card.getByRole('button', { name: 'Approve', exact: true }).click();
+            await reviewer.getByText('Moderation decision saved.', { exact: true }).waitFor();
+        } finally { await seriesReviewer.close(); }
+        for (const host of [main, city]) {
+            await visit(host, changedPath);
+            const single = await calendar(host, page.getByRole('link', { name: 'Add to my calendar (.ics)', exact: true }));
+            const changedAfter = eventBlock(single, changedId);
+            check(changedAfter && changedAfter.includes('DTSTART:' + changedDay.replace(/-/g, '') + 'T') && !changedAfter.includes('DTSTART:' + oldDay.replace(/-/g, '') + 'T'), 'Rescheduled date or stable event UID missing');
+            const exported = await calendar(host, page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }));
+            check((exported.match(/BEGIN:VEVENT/g) || []).length === 2 && eventBlock(exported, changedId) === changedAfter && eventBlock(exported, siblingId) === siblingBefore, 'Approved series export lost identity or changed sibling');
+            await page.getByRole('link', { name: 'Manage this series', exact: true }).click();
+            await page.waitForURL(url => url.origin === host && url.searchParams.get('series') === seriesKey && url.searchParams.get('sort') === 'upcoming');
+            check(await occurrenceCard(2).locator('[data-status=approved]').count() === 1, 'Approved occurrence missing on owner return');
+        }
+        console.log('PASS: C08/C09/B12 recurring organizer upcoming/history navigation, single occurrence reschedule, independent review and mirrored calendar identity');
+
+
 
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {

@@ -54,7 +54,7 @@
                 @endif
                 @if($seriesAvailable)<a class="button button-outline" href="/events/{{ $item->id }}/series-calendar">Download upcoming published series (.ics)</a><p class="field-note">Calendar snapshot; future changes are not synchronized.</p>@endif
                 @if($item->event_url && $item->status === 'approved')<a class="button button-primary" rel="nofollow ugc" href="{{ $item->event_url }}">Event or ticket information <x-icon name="arrow" size="16"/></a>@endif
-                @if(auth()->id() === $item->author_id)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage my events</a>@endif
+                @if(auth()->id() === $item->author_id)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events', $ownerSeries ? ['series' => $ownerSeries->series_key, 'sort' => 'upcoming'] : []) }}">{{ $ownerSeries ? 'Manage this series' : 'Manage my events' }}</a>@endif
                 <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/events', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Find more local events <x-icon name="arrow" size="16"/></a>
             </section></aside>
         </div>

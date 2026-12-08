@@ -17,6 +17,7 @@ use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\CustomCommunities;
 use App\Support\EventDiscussions;
+use App\Support\EventSeriesIdentity;
 use App\Support\ListingPhotos;
 use App\Support\Marketplace;
 use Illuminate\Contracts\Console\Kernel;
@@ -182,6 +183,22 @@ foreach ([$brandon, Location::where('slug', 'winnipeg')->sole(), $rural] as $tow
     $event->forceFill(['status' => 'approved'])->save();
     EventDiscussions::create($event);
     EventDiscussions::linkedThread($event)->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+}
+
+// Existing approved recurring series for the organizer lifecycle, independent of creation QA.
+$seriesKey = EventSeriesIdentity::newKey(3);
+foreach ([1 => -7, 2 => 21, 3 => 28] as $position => $offset) {
+    $date = $today->copy()->addDays($offset)->setTime(10, 0);
+    $occurrence = CommunityEvent::create([
+        'author_id' => $member->id, 'location_id' => $brandon->id,
+        'title' => 'Browser QA recurring organizer workshop',
+        'body' => 'Disposable recurring workshop for single-occurrence editing acceptance.',
+        'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Fixture workshop hall',
+        'starts_at' => $date->copy()->utc()->format('Y-m-d H:i:s'),
+        'ends_at' => $date->copy()->addHour()->utc()->format('Y-m-d H:i:s'), 'date_only' => false,
+    ]);
+    $occurrence->forceFill(['status' => 'approved'])->save();
+    EventSeriesIdentity::record($occurrence->id, $seriesKey, $position, 3, 'weekly');
 }
 
 echo "Disposable authenticated notification, marketplace, messaging and administrator fixtures seeded.\n";

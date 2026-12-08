@@ -181,10 +181,12 @@ class CommunityEventController extends Controller
             ->whereKeyNot($item->id)->where('category', $item->category)->orderBy('starts_at')->orderBy('id')->limit(4)->get();
 
         $seriesAvailable = EventSeriesIdentity::hasMultipleApprovedOccurrences($item);
+        $ownerSeries = auth()->id() === $item->author_id && EventSeriesIdentity::enabled()
+            ? (EventSeriesIdentity::forEvents([$item->id])[$item->id] ?? null) : null;
 
         $browseReturn = $this->browseReturn($request);
 
-        return view('community.event', compact('item', 'canonical', 'discussion', 'related', 'seriesAvailable', 'browseReturn'));
+        return view('community.event', compact('item', 'canonical', 'discussion', 'related', 'seriesAvailable', 'browseReturn', 'ownerSeries'));
     }
 
     public function seriesCalendar(Request $request, int $event)
@@ -357,7 +359,9 @@ class CommunityEventController extends Controller
         $returnFilters = $this->returnFilters($request);
         $returnUrl = $this->seriesReturn($series, $returnFilters);
 
-        return view('community.edit-event', compact('item', 'linkedThread', 'series', 'returnUrl', 'returnFilters'));
+        $occurrence = EventSeriesIdentity::enabled() ? (EventSeriesIdentity::forEvents([$item->id])[$item->id] ?? null) : null;
+
+        return view('community.edit-event', compact('item', 'linkedThread', 'series', 'returnUrl', 'returnFilters', 'occurrence'));
     }
 
     public function update(Request $request, int $event)
