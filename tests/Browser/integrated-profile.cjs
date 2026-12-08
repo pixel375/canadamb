@@ -1039,7 +1039,7 @@ async function pwaAcceptance(browser, storageState, check) {
                 // The directory form explicitly submits location=, overriding
                 // the remembered community for this search only.
                 const disclosure = page.locator('details.search-disclosure.browse-sidebar');
-                await disclosure.locator('summary').focus();
+                await disclosure.locator(':scope > summary').focus();
                 await page.keyboard.press('Enter');
                 const form = disclosure.locator('form[action="/businesses"]');
                 await form.getByRole('searchbox', { name: 'Business or service' }).fill(directoryTerm);
