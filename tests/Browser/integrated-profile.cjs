@@ -948,10 +948,14 @@ async function pwaAcceptance(browser, storageState, check) {
         siblingId = siblingPath.split('/').pop();
         await visit(main, siblingPath);
         const beforeCalendar = await calendar(main, page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }));
-        const eventBlock = (ics, id) => ics.split('BEGIN:VEVENT').find(part => part.includes('UID:event-' + id + '@canadamb.ca\r\n'));
+        const eventBlocks = ics => ics.match(/^BEGIN:VEVENT\r\n[\s\S]*?^END:VEVENT\r\n/gm) || [];
+        const eventBlock = (ics, id) => {
+            const matches = eventBlocks(ics).filter(block => block.split('\r\n').includes('UID:event-' + id + '@canadamb.ca'));
+            return matches.length === 1 ? matches[0] : undefined;
+        };
         const siblingBefore = eventBlock(beforeCalendar, siblingId);
         const changedBefore = eventBlock(beforeCalendar, changedId);
-        check(siblingBefore && changedBefore && (beforeCalendar.match(/BEGIN:VEVENT/g) || []).length === 2, 'Original approved series export incorrect');
+        check(siblingBefore && changedBefore && eventBlocks(beforeCalendar).length === 2, 'Original approved series export incorrect');
         await page.getByRole('link', { name: 'Manage this series', exact: true }).click();
         await page.waitForURL(url => url.origin === main && url.searchParams.get('series') === seriesKey && url.searchParams.get('sort') === 'upcoming');
         await openSeries(city);
@@ -980,7 +984,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await visit(host, siblingPath);
             check(await page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }).count() === 0, 'Pending occurrence counted as published');
             const remaining = await calendar(host, page.getByRole('link', { name: 'Add to my calendar (.ics)', exact: true }));
-            check(eventBlock(remaining, siblingId) === siblingBefore, 'Sibling calendar changed');
+            check(eventBlocks(remaining).length === 1 && eventBlock(remaining, siblingId) === siblingBefore, 'Sibling single-event calendar changed on ' + host);
         }
         const seriesReviewer = await browser.newContext({ storageState: independentReviewerState, serviceWorkers: 'block' });
         try {
@@ -994,9 +998,11 @@ async function pwaAcceptance(browser, storageState, check) {
             await visit(host, changedPath);
             const single = await calendar(host, page.getByRole('link', { name: 'Add to my calendar (.ics)', exact: true }));
             const changedAfter = eventBlock(single, changedId);
-            check(changedAfter && changedAfter.includes('DTSTART:' + changedDay.replace(/-/g, '') + 'T') && !changedAfter.includes('DTSTART:' + oldDay.replace(/-/g, '') + 'T'), 'Rescheduled date or stable event UID missing');
+            check(eventBlocks(single).length === 1 && changedAfter && changedAfter.includes('DTSTART:' + changedDay.replace(/-/g, '') + 'T') && !changedAfter.includes('DTSTART:' + oldDay.replace(/-/g, '') + 'T'), 'Rescheduled date or stable event UID missing');
             const exported = await calendar(host, page.getByRole('link', { name: 'Download upcoming published series (.ics)', exact: true }));
-            check((exported.match(/BEGIN:VEVENT/g) || []).length === 2 && eventBlock(exported, changedId) === changedAfter && eventBlock(exported, siblingId) === siblingBefore, 'Approved series export lost identity or changed sibling');
+            check(eventBlocks(exported).length === 2, 'Approved series event count differs on ' + host);
+            check(eventBlock(exported, changedId) === changedAfter, 'Approved series rescheduled event block differs on ' + host + ' for UID event-' + changedId);
+            check(eventBlock(exported, siblingId) === siblingBefore, 'Approved series sibling event block differs on ' + host + ' for UID event-' + siblingId);
             await page.getByRole('link', { name: 'Manage this series', exact: true }).click();
             await page.waitForURL(url => url.origin === host && url.searchParams.get('series') === seriesKey && url.searchParams.get('sort') === 'upcoming');
             check(await occurrenceCard(2).locator('[data-status=approved]').count() === 1, 'Approved occurrence missing on owner return');
