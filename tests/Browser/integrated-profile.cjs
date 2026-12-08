@@ -178,8 +178,12 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         const jobForm = editor.locator('form');
         const branchSelect = jobForm.locator('[name=business_location_id]');
         check(await branchSelect.locator('option').count() === 1 && (await branchSelect.locator('option:checked').innerText()).includes('Brandon'), 'Local employer branch not fixed');
+        const guidance = jobForm.getByRole('link', { name: 'How it works', exact: true });
+        check(await guidance.getAttribute('href') === '/faq', 'Publication guidance destination changed');
         await page.keyboard.press('Tab');
-        check(await branchSelect.evaluate(el => document.activeElement === el), 'Branch field not keyboard reachable from composer disclosure');
+        check(await guidance.evaluate(el => document.activeElement === el), 'Publication guidance not keyboard reachable from composer disclosure');
+        await page.keyboard.press('Tab');
+        check(await branchSelect.evaluate(el => document.activeElement === el), 'Branch field not keyboard reachable after publication guidance');
         await jobForm.locator('[name=title]').fill(jobTitle);
         await jobForm.locator('[name=employment_type]').selectOption('full-time');
         await jobForm.locator('[name=workplace]').selectOption('on-site');
