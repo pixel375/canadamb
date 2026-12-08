@@ -257,6 +257,56 @@ async function pwaAcceptance(browser, storageState, check) {
         }
         console.log('PASS: H02/QA-09 ordinary ownership claim, independent moderator approval and mirrored management access');
 
+        // H03/B12: use the already independently approved owner, not another claim
+        // or another login. Ordinary profile edits apply immediately across branches.
+        let previousHours = null;
+        for (const [host, hours] of [[main, 'Monday to Friday 9 am to 5 pm; serving Brandon and nearby communities.'], [city, 'Tuesday to Saturday 10 am to 6 pm; serving Brandon and rural customers.']]) {
+            await page.setViewportSize({ width: 390, height: 700 });
+            const scoped = host === main ? '?browse=brandon' : '';
+            await visit(host, '/account/businesses' + scoped);
+            const owned = page.locator('section[aria-label="Managed business profiles"] article').filter({ has: page.getByRole('heading', { name: claimTitle, exact: true }) });
+            const manage = owned.getByRole('link', { name: 'Manage profile', exact: true });
+            await manage.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && /^\/account\/businesses\/\d+$/.test(url.pathname));
+            const editPath = new URL(page.url()).pathname;
+            const overview = page.getByRole('region', { name: 'Business overview' });
+            await overview.getByText('Your profile is public on this portal.', { exact: true }).waitFor();
+            const editShortcut = overview.getByRole('link', { name: 'Edit profile information', exact: true });
+            await editShortcut.focus();
+            await page.keyboard.press('Enter');
+            check(new URL(page.url()).hash === '#profile-information', 'Profile edit shortcut did not land at form');
+            const profile = page.locator('form').filter({ has: page.locator('#profile-information') });
+            await profile.getByText('Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.', { exact: true }).waitFor();
+            const field = profile.getByLabel('Business-wide hours and service area');
+            if (previousHours !== null) check(await field.inputValue() === previousHours, 'Mirrored editor lost saved hours');
+            const description = await profile.locator('[name=description]').inputValue();
+            await field.fill(hours);
+            await field.focus();
+            await page.keyboard.press('Tab');
+            check(await profile.locator('[name=website]').evaluate(el => el === document.activeElement), 'Hours field not in natural keyboard sequence');
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Owner editor overflows mobile viewport');
+            await profile.getByRole('button', { name: 'Save profile', exact: true }).click();
+            await page.getByText('Business profile saved.', { exact: true }).waitFor();
+            check(new URL(page.url()).origin === host && new URL(page.url()).pathname === editPath, 'Profile save left originating portal');
+            check(await field.inputValue() === hours && await profile.locator('[name=description]').inputValue() === description, 'Profile save lost hours or unrelated description');
+            check(await overview.locator('[data-status=active]').count() === 1, 'Ordinary profile edit changed approval status');
+            const viewPublic = overview.getByRole('link', { name: 'View public profile', exact: false });
+            await viewPublic.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === claimPath);
+            await page.getByText(hours, { exact: true }).waitFor();
+            if (host === main) check(new URL(page.url()).searchParams.get('browse') === 'brandon', 'Public profile lost browsing context');
+            check(!(await page.locator('main').innerText()).includes(claimEmail), 'Private ownership evidence appeared in public profile');
+            previousHours = hours;
+        }
+        for (const host of [main, city]) {
+            await visit(host, claimPath);
+            await page.getByText(previousHours, { exact: true }).waitFor();
+        }
+        console.log('PASS: H03/B12 owner dashboard, keyboard profile shortcut, shared hours edit, unchanged approval and same-portal public detail');
+
+
         // H04 / QA-09 / QA-10 / QA-13: ordinary employer submission, review,
         // keyboard discovery, bookmark and existing in-site status destination.
         const jobTitle = 'Browser QA ordinary employer posting';

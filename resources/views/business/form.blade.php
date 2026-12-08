@@ -5,7 +5,7 @@
         @if($business->exists)
             <section class="panel form-stack" aria-label="Business overview">
                 <div class="inline-actions"><span class="member-listing-status" data-status="{{ $business->status }}">{{ ucfirst($business->status) }}</span><span class="field-note">{{ $business->status !== 'active' ? 'This profile is not currently public.' : (!$directoryEnabled ? 'The business directory is disabled on this portal.' : ($branches->contains(fn ($branch) => $branch->isOpen()) ? 'Your profile is public on this portal.' : 'Your profile is approved but has no open branches on this portal.')) }}</span></div>
-                <div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/team') }}">Business team and permissions</a>
+                <div class="inline-actions"><a class="button button-primary" href="#profile-information">Edit profile information</a><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/team') }}">Business team and permissions</a>
                 @if(\App\Support\BusinessMedia::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/media') }}">Logo, cover and photos</a>@endif</div>
                 @if(\App\Support\CommercialRecords::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists())<a class="button button-outline" href="/account/businesses/{{ $business->id }}/advertising">Advertising requests</a>@endif
                 @if(\App\Support\BusinessChanges::enabled() && $business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
@@ -33,7 +33,10 @@
         <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
             @csrf
             @unless($business->exists)<x-shared-publication-note/>@endunless
-            <h2>{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
+            <h2 id="profile-information">{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
+            @if($business->exists)
+                <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.' : 'Saving profile information does not publish this profile.' }}</p>
+            @endif
             @if($business->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $business->profileVersion()) }}">
             @else
                 <label>Business name<input name="name" value="{{ old('name') }}" required maxlength="140"></label>

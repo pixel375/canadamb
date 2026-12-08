@@ -1247,3 +1247,7 @@ Batch 03 exact 240806c29c7830204482771150a73ca9e3bf777e backend 47999546960 and 
 ## Launch acceleration batch 05 — v0.9.124 candidate
 
 Batch 04 exact 376cc77d484cd5cf1318e8fde90e5080c3c2b390 backend 48016989623 and integrated 48016989481 green. C03/C09 QA-08: original-post Reply now explicitly clears a selected comment without discarding the unsent draft; no-JS link returns to unselected composer. Cross-portal rendered target changes, cancellation, normal trimmed-body validation, independent moderation and approved parent permalink acceptance. Existing eligibility and moderation rules unchanged. Exact candidate CI pending. Main/private v0.9.117 unchanged.
+
+## Launch acceleration batch 06 — v0.9.125 candidate
+
+Batch 05 exact 68312cbf8bd09322cce463e98eb0386e0097ee86 backend 48026069464 and integrated 48026069456 green. H03/B12 adds direct profile information shortcut and concise existing publication-state explanation, with ordinary same-owner hours/service-area edits, same-portal public detail and mirrored persistence acceptance. Reuses the approved H02 owner; no new claim, media activation, approval rules or login. Exact candidate CI pending. Main/private v0.9.117 unchanged.
