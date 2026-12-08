@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\RestrictPrelaunch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -129,8 +130,9 @@ final class MemberProfileTransition
                 }
             }
         }
-        if (! config('network.prelaunch') || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
-            || ! config('network.prelaunch_password_hash')
+        if (! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || ! RestrictPrelaunch::validHash(config('network.prelaunch_password_hash'))
             || collect($review['flags'])->contains(fn ($flag) => $flag['configured'])) {
             $problems[] = 'Private transition switches not preserved.';
         }

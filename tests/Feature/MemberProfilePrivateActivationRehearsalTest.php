@@ -33,7 +33,8 @@ class MemberProfilePrivateActivationRehearsalTest extends TestCase
 
     public function test_exact_member_transition_evidence_is_fail_closed_without_production_authority(): void
     {
-        config(['network.prelaunch' => true, 'network.prelaunch_password_hash' => 'fixture-only',
+        $gateHash = password_hash('isolated-profile-fixture', PASSWORD_BCRYPT, ['cost' => 4]);
+        config(['network.prelaunch' => true, 'network.prelaunch_password_hash' => $gateHash, 'network.staging' => false,
             'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
         $proposals = StagedActivationPlan::inspect()['migrations'];
         $this->artisan('migrate', ['--path' => array_map(
@@ -59,14 +60,16 @@ class MemberProfilePrivateActivationRehearsalTest extends TestCase
         $this->assertFalse($assess($approval, true)['compatible']);
         $this->assertFalse($assess($approval, false, 'unknown')['compatible']);
         $this->assertFalse($assess($approval, true, 'after')['compatible']);
-        foreach (['member_profiles', 'member_avatars', 'agent_profiles', 'public_registration_enabled', 'public_indexing_enabled'] as $flag) {
+        foreach (['member_profiles', 'member_avatars', 'agent_profiles', 'staging', 'public_registration_enabled', 'public_indexing_enabled'] as $flag) {
             config(['network.'.$flag => true]);
             $this->assertFalse($assess($approval)['compatible']);
             config(['network.'.$flag => false]);
         }
-        config(['network.prelaunch_password_hash' => '']);
-        $this->assertFalse($assess($approval)['compatible']);
-        config(['network.prelaunch_password_hash' => 'fixture-only']);
+        foreach (['', 'not-a-password-hash'] as $invalidHash) {
+            config(['network.prelaunch_password_hash' => $invalidHash]);
+            $this->assertFalse($assess($approval)['compatible']);
+        }
+        config(['network.prelaunch_password_hash' => $gateHash]);
 
         $this->artisan('migrate', ['--path' => 'database/review-profile-migrations/'.self::PROFILE.'.php'])->assertSuccessful();
         $this->assertFalse($assess($approval)['compatible']);
