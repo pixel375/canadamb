@@ -609,6 +609,85 @@ async function pwaAcceptance(browser, storageState, check) {
         } finally { await noJs.close(); }
         console.log('PASS: ordinary Marketplace submission without JavaScript');
         await pwaAcceptance(browser, await context.storageState(), check);
+        // QA-06/07: ordinary buyer inquiry, in-thread photo, mirrored seller reply and sold continuation.
+        const saleTitle = 'Browser QA buyer journey cabinet';
+        const inquiry = 'Is this cabinet still available? Synthetic browser inquiry.';
+        const photoText = 'Synthetic photo for the cabinet inquiry.';
+        const sellerReply = 'Yes, the cabinet is available. Synthetic seller reply.';
+        await page.setViewportSize({ width: 390, height: 700 });
+        await visit(city, '/marketplace?q=' + encodeURIComponent(saleTitle));
+        await page.getByRole('link', { name: saleTitle, exact: true }).first().click();
+        const listingPath = new URL(page.url()).pathname;
+        check(new URL(page.url()).origin === city && /^\/marketplace\/\d+$/.test(listingPath), 'Wrong listing destination');
+        const contact = page.locator('form.seller-contact');
+        check(await contact.locator('input[type=file]').count() === 0, 'Initial inquiry must remain text-only');
+        const inquiryBody = contact.locator('[name=body]');
+        await inquiryBody.fill(inquiry);
+        await inquiryBody.focus();
+        await page.keyboard.press('Tab');
+        const sendInquiry = contact.getByRole('button', { name: 'Send message', exact: true });
+        check(await sendInquiry.evaluate(el => el === document.activeElement), 'Inquiry send not keyboard reachable');
+        await page.keyboard.press('Enter');
+        await page.waitForURL(url => url.origin === city && /^\/account\/messages\/\d+$/.test(url.pathname));
+        const chatPath = new URL(page.url()).pathname;
+        await page.getByText(inquiry, { exact: true }).waitFor();
+        const composer = page.locator('form.chat-composer');
+        await composer.locator('[name=body]').fill(photoText);
+        await composer.locator('[name=photo]').setInputFiles({ name: 'cabinet.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') });
+        await composer.locator('[data-chat-selected-file]').waitFor({ state: 'visible' });
+        await composer.getByRole('button', { name: 'Reply', exact: true }).click();
+        const sentPhoto = page.locator('article.chat-message').filter({ hasText: photoText });
+        await sentPhoto.getByRole('link', { name: 'View photo attachment' }).waitFor();
+        check(await sentPhoto.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), 'Buyer photo failed to render');
+        const sellerContext = await browser.newContext({ viewport: { width: 390, height: 700 }, serviceWorkers: 'block' });
+        try {
+            const seller = await sellerContext.newPage();
+            await seller.goto(main + '/login');
+            await seller.getByLabel('Email').fill('browser-marketplace-seller@example.test');
+            await seller.locator('input[name=password]').fill('browser-qa-seller-password-only');
+            await seller.getByRole('button', { name: 'Sign in', exact: true }).click();
+            await seller.waitForURL(url => url.pathname !== '/login');
+            await seller.goto(main + '/account/messages');
+            const received = seller.locator('a.message-thread').filter({ hasText: saleTitle });
+            await received.waitFor();
+            await received.focus();
+            await seller.keyboard.press('Enter');
+            await seller.waitForURL(url => url.origin === main && url.pathname === chatPath);
+            check(await seller.getByText(inquiry, { exact: true }).isVisible(), 'Seller did not receive inquiry');
+            const photo = seller.locator('article.chat-message').filter({ hasText: photoText });
+            check(await photo.locator('img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0; }), 'Seller cannot view received photo');
+            const contextCard = seller.locator('a.chat-context-card');
+            check(new URL(await contextCard.getAttribute('href'), main).pathname === listingPath, 'Wrong listing in seller conversation');
+            check(await seller.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seller chat overflows narrow viewport');
+            await seller.locator('form.chat-composer [name=body]').fill(sellerReply);
+            await seller.getByRole('button', { name: 'Reply', exact: true }).click();
+            await seller.getByText(sellerReply, { exact: true }).waitFor();
+            await contextCard.click();
+            await seller.waitForURL(url => url.origin === main && url.pathname === listingPath);
+            await seller.getByRole('button', { name: 'Mark as sold', exact: true }).click();
+            await seller.waitForURL(url => url.origin === main && url.pathname === '/account/listings');
+            const sold = seller.locator('article.seller-listing-card').filter({ hasText: saleTitle });
+            await sold.locator('[data-status=sold]').waitFor();
+            for (const host of [main, city]) {
+                await seller.goto(host + '/account/messages');
+                await seller.locator('a.message-thread').filter({ hasText: saleTitle }).click();
+                await seller.waitForURL(url => url.origin === host && url.pathname === chatPath);
+                check(await seller.getByText(inquiry, { exact: true }).isVisible() && await seller.getByText(sellerReply, { exact: true }).isVisible(), 'Seller lost history after sale');
+                check(await seller.locator('a.chat-context-card').count() === 0, 'Sold item still linked as active in seller chat');
+            }
+        } finally { await sellerContext.close(); }
+        for (const host of [main, city]) {
+            await visit(host, '/account/messages');
+            await page.locator('a.message-thread').filter({ hasText: saleTitle }).click();
+            await page.waitForURL(url => url.origin === host && url.pathname === chatPath);
+            check(await page.getByText(inquiry, { exact: true }).isVisible() && await page.getByText(sellerReply, { exact: true }).isVisible(), 'Buyer lost history after sale');
+            check(await page.locator('a.chat-context-card').count() === 0, 'Sold item still linked as active in buyer chat');
+            check(await page.locator('article.chat-message').filter({ hasText: photoText }).getByRole('link', { name: 'View photo attachment' }).isVisible(), 'Buyer lost attachment after sale');
+            await visit(host, '/marketplace?q=' + encodeURIComponent(saleTitle) + (host === main ? '&location=brandon' : ''));
+            check(await page.getByRole('link', { name: saleTitle, exact: true }).count() === 0, 'Sold listing remains in discovery');
+        }
+        console.log('PASS: QA-06/F03-F04 and QA-07/E01-E03/E11 ordinary buyer inquiry, photo, independent mirrored seller reply and sold history');
+
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});

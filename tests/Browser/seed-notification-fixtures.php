@@ -110,6 +110,20 @@ for ($index = 1; $index <= 34; $index++) {
 }
 $conversation->messages()->create(['sender_id' => $author->id, 'body' => 'The oak bookshelf is still available.']);
 
+// Independent ordinary seller and unused active listing for the integrated buyer journey.
+$journeySeller = User::factory()->create([
+    'name' => 'Browser QA Marketplace Seller',
+    'email' => 'browser-marketplace-seller@example.test',
+    'password' => 'browser-qa-seller-password-only',
+    'email_verified_at' => now(),
+]);
+$journeyListing = Listing::create([
+    'user_id' => $journeySeller->id, 'location_id' => $brandon->id,
+    'title' => 'Browser QA buyer journey cabinet', 'description' => 'Disposable active cabinet for ordinary inquiry and sale acceptance.',
+    'category' => 'furniture', 'condition' => 'good', 'price_cents' => 6500, 'status' => 'pending',
+]);
+app(Marketplace::class)->changeStatus($journeyListing, 'active', null);
+
 $ownedListing = Listing::create([
     'user_id' => $member->id, 'location_id' => $brandon->id,
     'title' => 'Browser QA private photo editor', 'description' => 'A private listing with two existing photos.',

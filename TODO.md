@@ -1239,3 +1239,7 @@ Batch 01 exact 17e247c54e9ea4db4bfc6a7edc39ef3ea1a82b24 backend 47984233857 and 
 ## Launch acceleration batch 03 — v0.9.122 candidate
 
 Batch 02 exact 2bd7deabbb75016e9f8164f420f4b1a6884123ac backend 47991707774 (job 147225260308) and integrated 47991707844 (job 147225260492) green; rendered recovery and synthetic reporting/privacy/mobile acceptance only. QA-03/04 candidate adds actual offline return link on both loopback origins and real registration update retry with a synthetic first failure, bounded interval and retained unsaved Marketplace form. Existing OPS-09/10 native synthetic recovery, media and retention rehearsals and OPS-11 observations retained. No live restore or physical-device claim. Exact candidate CI pending. Main/private v0.9.117 unchanged.
+
+## Launch acceleration batch 04 — v0.9.123 candidate
+
+Batch 03 exact 240806c29c7830204482771150a73ca9e3bf777e backend 47999546960 and integrated 47999547145 green. QA-06/07 ordinary Marketplace buyer inquiry, existing in-thread photo, independent mirrored seller response, sold transition and retained history with inactive context removed. Disposable SQLite fixtures only; no runtime changes. Exact candidate CI pending. Main/private v0.9.117 unchanged.
