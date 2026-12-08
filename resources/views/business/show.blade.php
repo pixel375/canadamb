@@ -8,6 +8,9 @@
 @endphp
 <x-layouts.site :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured">
     <div class="container page-shell">
+        @if($searchReturn)
+            <a class="button button-outline mb-4" href="{{ $searchReturn }}">Back to search results</a>
+        @endif
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>
         @php($profileMedia = \App\Support\BusinessMedia::approved($business->id))
         @if($cover = $profileMedia->firstWhere('kind', 'cover'))<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif

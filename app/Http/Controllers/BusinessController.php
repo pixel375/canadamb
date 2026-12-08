@@ -18,6 +18,7 @@ use App\Support\PublicationCommunity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -58,7 +59,21 @@ class BusinessController extends Controller
         $total = isset($filters['category']) ? (int) ($categoryCounts[$filters['category']] ?? 0) : (int) $categoryCounts->sum();
         $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
-        return view('business.index', compact('businesses', 'filters', 'categoryCounts') + [
+        $searchContext = [];
+        if (filled($filters['q'] ?? null)) {
+            $searchContext = array_filter($filters, fn ($value) => $value !== null && $value !== '');
+            // Preserve the filter used by this request, not the remembered community.
+            if ($site->isNetwork() && array_key_exists('location', $filters)) {
+                $searchContext['location'] = $filters['location'] ?? '';
+            } else {
+                unset($searchContext['location']);
+            }
+            if ($businesses->currentPage() > 1) {
+                $searchContext['page'] = $businesses->currentPage();
+            }
+        }
+
+        return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext') + [
             'categories' => BusinessDirectory::CATEGORIES,
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);
@@ -86,7 +101,30 @@ class BusinessController extends Controller
 
         $sources = DB::table('business_sources')->whereIn('id', $branches->pluck('source_id')->filter()->unique())->get(['id', 'name', 'license', 'url'])->keyBy('id');
 
-        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources'));
+        $searchReturn = null;
+        $context = $request->query->all()['from_businesses'] ?? null;
+        if (is_array($context)) {
+            $rules = [
+                'q' => 'required|string|max:100',
+                'category' => ['nullable', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
+                'contact' => 'nullable|in:website,phone,email',
+                'sort' => 'nullable|in:name,name-desc,newest',
+                'page' => 'nullable|integer|min:1|max:9999999',
+            ];
+            if ($site->isNetwork()) {
+                $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
+            }
+            $validator = Validator::make($context, $rules);
+            if (! $validator->fails()) {
+                $returnFilters = $validator->validated();
+                if ($site->isNetwork() && array_key_exists('location', $returnFilters)) {
+                    $returnFilters['location'] ??= '';
+                }
+                $searchReturn = '/businesses?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986);
+            }
+        }
+
+        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
     }
 
     public function updates(Request $request)

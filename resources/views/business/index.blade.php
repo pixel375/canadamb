@@ -66,7 +66,7 @@
                     @foreach($businesses as $business)
                         <article class="panel business-result-card">
                             <span class="location-icon mb-2"><x-icon :name="$categoryIcons[$business->category] ?? 'building'"/></span>
-                            <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">{{ $business->name }}</a></h3>
+                            <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}">{{ $business->name }}</a></h3>
                             <p>{{ $categories[$business->category] }} · {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? $business->openLocations->pluck('location.name')->unique()->join(', ') }}</p>
                             @if(filled($business->description))
                                 <div class="business-result-excerpt">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($business->description)), 140) }}</div>

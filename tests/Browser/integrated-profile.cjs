@@ -1009,6 +1009,118 @@ async function pwaAcceptance(browser, storageState, check) {
         }
         console.log('PASS: C08/C09/B12 recurring organizer upcoming/history navigation, single occurrence reschedule, independent review and mirrored calendar identity');
 
+        // B12/QA-13: existing approved Brandon business, ordinary keyboard search
+        // and explicit same-portal return. A fresh guest uses the real preference UI
+        // so the All Manitoba case cannot silently pass without a remembered town.
+        const directoryViewport = page.viewportSize();
+        const directoryTerm = 'Browser QA Team';
+        const directoryDetail = '/businesses/browser-qa-team';
+        const rememberedCommunity = async browserContext => (await browserContext.cookies(main))
+            .find(cookie => cookie.name === 'canadamb_community')?.value;
+        const directoryJourney = async (page, browserContext, host, scope, drawer) => {
+            const initialCommunity = await rememberedCommunity(browserContext);
+            const visitDirectory = async (host, path) => {
+                const response = await page.goto(host + path);
+                check(response?.ok() && new URL(page.url()).origin === host, 'Directory page unavailable: ' + host + path);
+                check(response.headers()['x-robots-tag']?.includes('noindex'), 'Directory private noindex header missing: ' + path);
+                return response;
+            };
+            await visitDirectory(host, '/businesses' + (scope === null ? '' : '?location=' + scope));
+            if (drawer) {
+                const menu = page.getByRole('button', { name: 'Open all sections menu', exact: true });
+                await menu.focus();
+                await page.keyboard.press('Enter');
+                const search = page.locator('#site-drawer-query');
+                await search.waitFor({ state: 'visible' });
+                await search.fill(directoryTerm);
+                await search.focus();
+                await page.keyboard.press('Enter');
+            } else {
+                // The directory form explicitly submits location=, overriding
+                // the remembered community for this search only.
+                const disclosure = page.locator('details.search-disclosure.browse-sidebar');
+                await disclosure.locator('summary').focus();
+                await page.keyboard.press('Enter');
+                const form = disclosure.locator('form[action="/businesses"]');
+                await form.getByRole('searchbox', { name: 'Business or service' }).fill(directoryTerm);
+                await form.locator('select[name=location]').selectOption('');
+                const submit = form.getByRole('button', { name: 'Find businesses', exact: true });
+                await submit.focus();
+                await page.keyboard.press('Enter');
+            }
+            await page.waitForURL(url => url.origin === host && url.pathname === '/businesses' && url.searchParams.get('q') === directoryTerm);
+            const original = new URL(page.url());
+            check(original.searchParams.get('location') === scope, 'Directory search did not establish expected scope: ' + host + ' / ' + String(scope));
+            const results = page.locator('article.business-result-card');
+            const result = results.getByRole('link', { name: directoryTerm, exact: true });
+            await result.waitFor();
+            const originalNames = await results.locator('h3').allTextContents();
+            await result.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === directoryDetail);
+            const detail = new URL(page.url());
+            check(detail.searchParams.get('from_businesses[q]') === directoryTerm && detail.searchParams.get('from_businesses[location]') === scope, 'Directory detail lost typed search context');
+            const canonical = await page.locator('link[rel=canonical]').getAttribute('href');
+            const back = page.getByRole('link', { name: 'Back to search results', exact: true });
+            const returnUrl = new URL(await back.getAttribute('href'), host);
+            check(returnUrl.origin === host && returnUrl.pathname === '/businesses' && returnUrl.searchParams.get('location') === scope, 'Directory return link changed scope or portal');
+            await back.focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === '/businesses' && url.searchParams.get('q') === directoryTerm);
+            const returned = new URL(page.url());
+            check(returned.searchParams.get('location') === scope && ['category', 'contact', 'sort', 'page'].every(key => (returned.searchParams.get(key) || '') === (original.searchParams.get(key) || '')), 'Directory return lost query filters');
+            await result.waitFor();
+            check(JSON.stringify(await results.locator('h3').allTextContents()) === JSON.stringify(originalNames), 'Directory return changed matching results');
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Directory return overflows mobile viewport');
+            await visitDirectory(host, directoryDetail);
+            check(await back.count() === 0 && await page.getByRole('link', { name: 'Business directory', exact: true }).count() >= 1, 'Direct entry lost ordinary directory fallback');
+            check(await page.locator('link[rel=canonical]').getAttribute('href') === canonical, 'Search context changed canonical metadata');
+            check(await rememberedCommunity(browserContext) === initialCommunity, 'Directory search changed remembered community');
+        };
+        try {
+            await page.setViewportSize({ width: 390, height: 700 });
+            await directoryJourney(page, context, main, 'brandon', true);
+            await directoryJourney(page, context, city, null, true);
+        } finally {
+            await page.setViewportSize(directoryViewport);
+        }
+
+        const directoryGuestContext = await browser.newContext({ viewport: { width: 390, height: 700 }, serviceWorkers: 'block' });
+        try {
+            const guest = await directoryGuestContext.newPage();
+            check(await rememberedCommunity(directoryGuestContext) === undefined, 'Fresh directory guest already has a remembered community');
+            // This case proves absence of the location parameter, without a cookie.
+            await directoryJourney(guest, directoryGuestContext, main, null, true);
+
+            const preferencePage = await guest.goto(main + '/communities');
+            check(preferencePage?.ok(), 'Guest community preference page unavailable');
+            const preferenceForm = guest.locator('form[action="/communities/preference"]');
+            const preference = preferenceForm.getByLabel('Location', { exact: true });
+            await preference.selectOption('winnipeg');
+            const remember = preferenceForm.getByRole('button', { name: 'Set location', exact: true });
+            const preferenceResponse = guest.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).origin === main && new URL(response.url()).pathname === '/communities/preference');
+            await remember.focus();
+            await guest.keyboard.press('Enter');
+            const remembered = await preferenceResponse;
+            check([302, 303].includes(remembered.status()), 'Community preference HTTP ' + remembered.status());
+            await guest.waitForURL(url => url.origin === main && url.pathname === '/' && url.searchParams.get('location') === 'winnipeg');
+            const cookie = await rememberedCommunity(directoryGuestContext);
+            check(typeof cookie === 'string' && cookie.length > 0, 'Real remembered community cookie missing');
+            // The Brandon-only fixture must not be returned by the remembered Winnipeg scope.
+            const scopedResponse = await guest.goto(main + '/businesses?q=' + encodeURIComponent(directoryTerm));
+            check(scopedResponse?.ok() && new URL(guest.url()).origin === main && new URL(guest.url()).searchParams.get('location') === 'winnipeg', 'Remembered community did not scope ordinary search');
+            check(await guest.locator('article.business-result-card').getByRole('link', { name: directoryTerm, exact: true }).count() === 0, 'Winnipeg scope unexpectedly contains Brandon-only business');
+            // Explicit location= must restore the Brandon fixture and stay empty on return.
+            await directoryJourney(guest, directoryGuestContext, main, '', false);
+            check(await rememberedCommunity(directoryGuestContext) === cookie, 'All Manitoba return changed the actual remembered community cookie');
+            const restoredPreference = await guest.goto(main + '/communities');
+            check(restoredPreference?.ok() && await preference.inputValue() === 'winnipeg', 'All Manitoba return changed the remembered preference in the UI');
+            console.log('PASS: explicit All Manitoba directory search and return with real remembered Winnipeg preference');
+        } finally {
+            await directoryGuestContext.close();
+        }
+        console.log('PASS: B12/QA-13 directory keyboard search, same-portal return, distinct scopes and canonical continuity');
+
 
 
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
