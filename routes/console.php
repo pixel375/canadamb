@@ -9,6 +9,7 @@ use App\Support\Identity;
 use App\Support\JobBoard;
 use App\Support\LaunchAssessment;
 use App\Support\Marketplace;
+use App\Support\MemberProfileRelease;
 use App\Support\MessageFileInventory;
 use App\Support\OtherRuralRelease;
 use App\Support\OwnerNotifications;
@@ -135,8 +136,8 @@ Artisan::command('network:reviewed-other-rural-release {phase : schema or enable
 
 Artisan::command('network:reviewed-member-profile-release', function () {
     PrelaunchFeatureRelease::requireProductionMaintenance();
-    \App\Support\MemberProfileRelease::applyReviewed();
-    \App\Support\MemberProfileRelease::enableReviewed();
+    MemberProfileRelease::applyReviewed();
+    MemberProfileRelease::enableReviewed();
     $this->info('Reviewed member profiles and avatars activated.');
 
     return 0;
