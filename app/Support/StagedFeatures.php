@@ -315,7 +315,12 @@ final class StagedFeatures
                 // conversation extension, a pre-existing listing_id is not
                 // proof that the new migration was applied.
                 $keys = Schema::getIndexes($table);
-                foreach (self::UNIQUE_KEYS[$table] ?? [] as $key) {
+                $expectedUnique = self::UNIQUE_KEYS[$table] ?? [];
+                if ($table === 'content_reports' && app()->isProduction() && MemberProfileRelease::approved(MemberProfileRelease::PROPERTY_PREVIEW)
+                    && in_array(MemberProfileRelease::names(MemberProfileRelease::PROPERTY_PREVIEW)[0], $history, true)) {
+                    $expectedUnique = [['id'], ['reporter_id', 'target_type', 'target_id', 'target_generation']];
+                }
+                foreach ($expectedUnique as $key) {
                     $found = collect($keys)->contains(fn ($index) => ($index['unique'] || $index['primary']) && $index['columns'] === $key);
                     if (! $found) {
                         $problems[] = 'Missing unique key: '.$table.' ('.implode(', ', $key).')';

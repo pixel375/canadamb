@@ -166,6 +166,45 @@ class RealEstateBrowsingTest extends TestCase
         $this->get('https://brandonmb.ca/sitemap.xml')->assertDontSee('/real-estate/'.$listed->id);
     }
 
+    public function test_private_property_preview_requires_the_password_and_never_enables_public_ads(): void
+    {
+        $listed = $this->property('brandon', 'Password preview listing', 'published');
+        $this->approve($listed);
+        $member = User::factory()->create();
+        config([
+            'network.prelaunch' => true,
+            'network.prelaunch_password_hash' => password_hash('property-preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.real_estate_public_listings' => false,
+            'network.property_saves' => false,
+            'network.private_property_preview' => true,
+        ]);
+
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $root = 'https://'.$host;
+            $detail = '/real-estate/'.$listed->id;
+            $saved = '/account/saved-properties';
+            $this->withUnencryptedCookie('__Host-canadamb-preview', 'locked')->get($root.$detail)->assertForbidden();
+            $this->get($root.$saved)->assertForbidden();
+            $response = $this->post($root.'/prelaunch-access', ['preview_password' => 'property-preview-fixture']);
+            $response->assertStatus(303);
+            $cookie = collect($response->headers->getCookies())->first(fn ($item) => $item->getName() === '__Host-canadamb-preview');
+            $this->assertNotNull($cookie);
+            $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
+            $this->actingAs($member)->get($root.$detail)->assertOk()->assertSee('Password preview listing')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->post($root.$saved.'/properties/'.$listed->id)->assertRedirect();
+            $this->get($root.$saved)->assertOk()->assertSee('Password preview listing');
+        }
+        config(['network.prelaunch' => false]);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->get('https://'.$host.'/real-estate/'.$listed->id)->assertNotFound();
+            $this->get('https://'.$host.'/account/saved-properties')->assertNotFound();
+        }
+        $this->assertFalse(config('network.real_estate_public_listings'));
+    }
+
     public function test_advanced_property_filters_respect_publication_gate_and_explicit_features(): void
     {
         $rental = $this->property('brandon', 'Pet friendly rental fixture', 'published', 'rent');

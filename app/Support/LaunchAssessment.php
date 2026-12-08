@@ -45,6 +45,10 @@ final class LaunchAssessment
     {
         $plan = StagedActivationPlan::inspect();
         $queue = app(QueueInventory::class)->inspect();
+        $propertyPreview = PublicProperties::privatePreviewEnabled();
+        $previewPortals = $propertyPreview ? Site::with('domain')->where('status', 'active')->get()
+            ->filter(fn (Site $site) => PublicProperties::enabled($site) && PropertySaves::enabled($site))
+            ->map(fn (Site $site) => $site->domain?->host)->filter()->sort()->values()->all() : [];
 
         return [
             'mode' => 'read-only; no approval or activation',
@@ -52,6 +56,7 @@ final class LaunchAssessment
             'staged' => ['core_count' => $plan['core_count'], 'commercial_count' => $plan['commercial_count'], 'blockers' => $plan['blockers']],
             'availability' => app(FeatureAvailability::class)->inspect($plan),
             'professional_profiles' => ProfessionalProfileReadiness::inspect(),
+            'private_property_preview' => ['enabled' => $propertyPreview, 'listing_and_bookmark_portals' => $previewPortals],
             'queue' => $queue,
             'operations' => app(OperationalObservations::class)->inspect($queue),
             'media' => app(PropertyMediaInventory::class)->inspect(100),

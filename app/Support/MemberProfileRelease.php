@@ -17,6 +17,8 @@ final class MemberProfileRelease
 
     public const PROPERTY_FOUNDATION = 'property-foundation';
 
+    public const PROPERTY_PREVIEW = 'property-preview';
+
     private const MEMBER = 'member';
 
     private static function batch(string $batch): array
@@ -32,6 +34,9 @@ final class MemberProfileRelease
                 'review-publication-migrations/2026_12_06_000039_create_property_automatic_publications' => 'c50bf67f93c9f093e24765d44c84fd495db39189',
                 'review-publication-migrations/2026_12_06_000040_create_property_publication_history' => 'f8e6740f6fc4a6948c77e5b4c98ac5200b3125a0',
             ], 'required-property-foundation-activation', 'property-foundation-v1'],
+            self::PROPERTY_PREVIEW => [[
+                'review-property-report-migrations/2026_12_06_000041_extend_content_report_generations' => '6b54f66ce785d98e15009cb8923c43f9f4b6b9ca',
+            ], 'required-private-property-preview', 'private-property-preview-v1'],
             default => throw new RuntimeException('Unknown professional activation batch.'),
         };
     }
@@ -66,6 +71,7 @@ final class MemberProfileRelease
             self::approved() ? self::names() : [],
             self::approved(self::VERIFICATION) ? self::names(self::VERIFICATION) : [],
             self::approved(self::PROPERTY_FOUNDATION) ? self::names(self::PROPERTY_FOUNDATION) : [],
+            self::approved(self::PROPERTY_PREVIEW) ? self::names(self::PROPERTY_PREVIEW) : [],
         );
     }
 
@@ -76,6 +82,7 @@ final class MemberProfileRelease
             self::approved() ? self::batchBlockers(self::MEMBER) : [],
             self::approved(self::VERIFICATION) ? self::batchBlockers(self::VERIFICATION) : [],
             self::approved(self::PROPERTY_FOUNDATION) ? self::batchBlockers(self::PROPERTY_FOUNDATION) : [],
+            self::approved(self::PROPERTY_PREVIEW) ? self::batchBlockers(self::PROPERTY_PREVIEW) : [],
         );
     }
 
@@ -117,6 +124,17 @@ final class MemberProfileRelease
             if (! self::markerPresent(self::VERIFICATION) || ! $agent['configured'] || ! $agent['dependencies_ready']
                 || ! $review['prerequisites']['property_snapshots'] || ! $review['prerequisites']['authority_audit_and_policy']) {
                 throw new RuntimeException('The active verification batch and existing property/audit schema must be ready.');
+            }
+        }
+        if ($batch === self::PROPERTY_PREVIEW) {
+            PrelaunchFeatureRelease::requireProductionMaintenance();
+            $report = ProfessionalProfileReadiness::inspect();
+            if (! self::markerPresent(self::PROPERTY_FOUNDATION) || ! $report['flags']['agent_portfolios']['configured']
+                || ! $report['flags']['agent_portfolios']['dependencies_ready'] || ! $report['flags']['property_publication_lifecycle']['configured']
+                || ! $report['flags']['property_publication_lifecycle']['dependencies_ready']
+                || ! in_array($report['report_index_transition']['state'], ['Legacy schema intact', 'Generation schema recorded'], true)
+                || config('network.real_estate_public_listings') || config('network.property_saves')) {
+                throw new RuntimeException('Private property preview prerequisites or report index state differ.');
             }
         }
         PrelaunchFeatureRelease::checkedPlan(PrelaunchFeatureRelease::MANIFEST, complete: true);

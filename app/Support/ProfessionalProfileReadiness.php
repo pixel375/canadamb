@@ -173,7 +173,7 @@ final class ProfessionalProfileReadiness
             'schema_ready' => collect($rows)->every(fn ($row) => $row['schema_ready']),
             'blockers' => array_values(array_unique($blockers)),
             'production_activation_authorized' => false,
-            'production_guard_note' => 'The frozen production manifest excludes all eight proposals. Proposal 000041 replaces legacy report uniqueness; a separately reviewed guard transition is required.',
+            'production_guard_note' => 'Each proposal remains outside the frozen integrated manifest. Proposal 000041 requires the separately reviewed private-preview guard transition.',
         ];
     }
 }

@@ -64,6 +64,7 @@ $settings = [
     // Separate, fail-closed switch for any future verified public publication.
     'real_estate_public_listings' => env('CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS', false),
     'property_publication_lifecycle' => env('CANADAMB_PROPERTY_PUBLICATION_LIFECYCLE_ENABLED', false),
+    'private_property_preview' => false,
     'property_saves' => env('CANADAMB_PROPERTY_SAVES', false),
     'property_searches' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
     'media_disk' => env('CANADAMB_MEDIA_DISK', 'local'),
@@ -98,6 +99,10 @@ if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(Membe
 if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(MemberProfileRelease::PROPERTY_FOUNDATION)) {
     $settings['agent_portfolios'] = true;
     $settings['property_publication_lifecycle'] = true;
+}
+
+if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(MemberProfileRelease::PROPERTY_PREVIEW)) {
+    $settings['private_property_preview'] = true;
 }
 
 return $settings;

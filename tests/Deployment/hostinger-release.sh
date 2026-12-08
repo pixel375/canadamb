@@ -160,7 +160,15 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
       App\Support\MemberProfileRelease::applyReviewed(App\Support\MemberProfileRelease::VERIFICATION);
     ' "$release"
     printf 'professional-verification-v1\n' > "$app/shared/storage/app/private/professional-verification-v1"
-    test ! -e "$app/shared/storage/app/private/property-foundation-v1"
+    php "$release/artisan" config:cache
+    php -r '
+      require $argv[1]."/vendor/autoload.php";
+      $app = require $argv[1]."/bootstrap/app.php";
+      $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+      App\Support\MemberProfileRelease::applyReviewed(App\Support\MemberProfileRelease::PROPERTY_FOUNDATION);
+    ' "$release"
+    printf 'property-foundation-v1\n' > "$app/shared/storage/app/private/property-foundation-v1"
+    test ! -e "$app/shared/storage/app/private/private-property-preview-v1"
 
     # Simulate the NEXT release on an installation which already contains data.
     # This is a local-only empty commit with identical source, not a production push.
@@ -174,6 +182,14 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
         "password" => password_hash("test-only", PASSWORD_BCRYPT),
         "created_at" => now(),
         "updated_at" => now(),
+      ]);
+      $db = Illuminate\Support\Facades\DB::getFacadeRoot();
+      $db->table("content_reports")->insert([
+        "reporter_id" => $db->table("users")->where("email", "ci-update@example.invalid")->value("id"),
+        "site_id" => $db->table("domains")->where("host", "canadamb.ca")->value("site_id"),
+        "target_type" => "discussion", "target_id" => 745001, "reason" => "privacy",
+        "explanation" => "Legacy report must remain unchanged", "status" => "pending",
+        "created_at" => now(), "updated_at" => now(),
       ]);
     ' "$release"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1
@@ -203,6 +219,7 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     grep -qx member-profiles-avatars-v1 "$app/shared/storage/app/private/member-profiles-avatars-v1"
     grep -qx professional-verification-v1 "$app/shared/storage/app/private/professional-verification-v1"
     grep -qx property-foundation-v1 "$app/shared/storage/app/private/property-foundation-v1"
+    grep -qx private-property-preview-v1 "$app/shared/storage/app/private/private-property-preview-v1"
     php -r '
       require $argv[1]."/vendor/autoload.php";
       $app = require $argv[1]."/bootstrap/app.php";
@@ -210,7 +227,7 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
       $report = App\Support\ProfessionalProfileReadiness::inspect();
       $names = App\Support\MemberProfileRelease::recognizedNames();
       $actualOrder = Illuminate\Support\Facades\DB::table("migrations")->whereIn("migration", $names)->orderBy("id")->pluck("migration")->all();
-      if ($actualOrder !== $names || count($names) !== 7) exit(1);
+      if ($actualOrder !== $names || count($names) !== 8) exit(1);
       foreach ($report["migrations"] as $name => $row) {
         $expected = in_array($name, $names, true);
         if ($row["recorded"] !== $expected || $row["schema_ready"] !== $expected) exit(1);
@@ -219,7 +236,14 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
         $row = $report["flags"][$flag];
         if (!$row["configured"] || !$row["schema_ready"] || !$row["dependencies_ready"]) exit(1);
       }
-      if ($report["flags"]["real_estate_public_listings"]["configured"] || config("network.property_saves") || $report["report_index_transition"]["state"] !== "Legacy schema intact") exit(1);
+      if ($report["flags"]["real_estate_public_listings"]["configured"] || config("network.property_saves") || $report["report_index_transition"]["state"] !== "Generation schema recorded") exit(1);
+      $assessment = app(App\Support\LaunchAssessment::class)->inspect();
+      if ($assessment["private_property_preview"] !== ["enabled" => true, "listing_and_bookmark_portals" => ["brandonmb.ca", "canadamb.ca"]]) exit(1);
+      $legacy = Illuminate\Support\Facades\DB::table("content_reports")->where("target_type", "discussion")->where("target_id", 745001)->sole();
+      if ($legacy->reason !== "privacy" || $legacy->explanation !== "Legacy report must remain unchanged" || $legacy->status !== "pending" || $legacy->target_generation !== "" || $legacy->property_evidence !== null) exit(1);
+      config(["network.prelaunch" => false]);
+      if (App\Support\PublicProperties::privatePreviewEnabled() || App\Support\PropertySaves::manageable()) exit(1);
+      config(["network.prelaunch" => true]);
       if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) exit(1);
     ' "$app/releases/$next"
     test "$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT count(*) FROM users WHERE email="ci-update@example.invalid"')" = 1

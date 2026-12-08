@@ -23,7 +23,7 @@ final class PropertyPublishing
     // Existing advertisements must remain manageable after a feature shutdown.
     public static function hasWorkspacePublications(): bool
     {
-        return self::hasSnapshots() && ((config('network.real_estate_public_listings') && PropertyPublicationProvenance::enabled())
+        return self::hasSnapshots() && (((config('network.real_estate_public_listings') || PublicProperties::privatePreviewEnabled()) && PropertyPublicationProvenance::enabled())
             || DB::table('property_publications')->exists());
     }
 

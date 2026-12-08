@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\RestrictPrelaunch;
 use App\Models\PropertyListing;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,9 +16,19 @@ final class PublicProperties
         return app(Marketplace::class)->enabled($site);
     }
 
+    public static function privatePreviewEnabled(): bool
+    {
+        return (bool) config('network.private_property_preview')
+            && config('network.prelaunch')
+            && ! config('network.public_registration_enabled')
+            && ! config('network.public_indexing_enabled')
+            && filled(config('app.key'))
+            && RestrictPrelaunch::validHash(config('network.prelaunch_password_hash'));
+    }
+
     public static function enabled(Site $site): bool
     {
-        return (bool) config('network.real_estate_public_listings') && self::moduleEnabled($site)
+        return (config('network.real_estate_public_listings') || self::privatePreviewEnabled()) && self::moduleEnabled($site)
             && Schema::hasColumns('property_publications', ['property_listing_id', 'reviewer_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'authority_reference', 'registration_reference', 'approved_at', 'expires_at', 'revoked_at'])
             && Schema::hasColumns('property_publication_photos', ['property_listing_id', 'property_photo_id', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256']);
     }
