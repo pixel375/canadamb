@@ -388,6 +388,46 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await attest(member, ids.active, 'renew', 'Renew advertisement');
         await member.locator('[data-status=published]').waitFor();
 
+        // Use the real preference controls and composer, on disposable users only.
+        const detail = publicProperty(ids.active);
+        await visit(reader, city, detail);
+        await absent(reader, 'Message advertiser');
+        await visit(member, city, '/account/settings');
+        const directPreferences = member.locator('form[action="/account/messages/preferences"]');
+        await directPreferences.locator('[name=member_messages]').selectOption('1');
+        await submit(member, directPreferences, 'Save messaging preferences', '/account/messages/preferences');
+        const readerViewport = reader.viewportSize();
+        await reader.setViewportSize({ width: 390, height: 900 });
+        for (const host of [main, city]) {
+            await visit(reader, host, detail);
+            await reader.getByRole('link', { name: 'Message advertiser', exact: true }).waitFor();
+        }
+        await reader.getByRole('link', { name: 'Message advertiser', exact: true }).click();
+        await reader.waitForURL(url => url.origin === city && url.pathname === detail + '/message');
+        await reader.getByRole('heading', { name: 'Message advertiser', exact: true }).waitFor();
+        await checkPrivate(reader);
+        await absent(reader, 'professional-browser@example.test');
+        await noOverflow(reader);
+        const inquiryForm = reader.locator('form[action="' + detail + '/message"]');
+        const inquiryText = 'Synthetic inquiry: is this house still available?';
+        await inquiryForm.getByLabel('Message', { exact: true }).fill(inquiryText);
+        await submit(reader, inquiryForm, 'Send message', detail + '/message');
+        await reader.waitForURL(url => url.origin === city && /^\/account\/messages\/[0-9]+$/.test(url.pathname));
+        await visible(reader, inquiryText);
+        const inquiryPath = new URL(reader.url()).pathname;
+        await visit(member, main, inquiryPath);
+        await visible(member, inquiryText);
+        await visit(member, city, '/account/settings');
+        await directPreferences.locator('[name=member_messages]').selectOption('0');
+        await submit(member, directPreferences, 'Save messaging preferences', '/account/messages/preferences');
+        await visit(reader, city, detail);
+        await absent(reader, 'Message advertiser');
+        await deny(reader, city, detail + '/message');
+        await visit(reader, city, inquiryPath);
+        await visible(reader, inquiryText);
+        await reader.setViewportSize(readerViewport);
+        console.log('PASS: property inquiry through real preference and composer on both portals, mobile no overflow, private data not shown, and opt-out preserves history');
+
         // Normal browse cards and gallery images must render the saved JPEG
         // via the existing image pipeline on both portals. No direct requests
         // to photo endpoints or new denial probes.
