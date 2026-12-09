@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+
+use App\Http\Responses\PasswordResetRequested;
 use App\Support\NetworkSettings;
 use App\Support\PrivateMail;
 use Closure;
@@ -29,7 +31,7 @@ class ProtectIdentityRequests
 
         return app(ThrottleRequests::class)->handle($request, function (Request $request) use ($next, $privateIdentity) {
             if (config('network.prelaunch') && $request->is('forgot-password') && ! $privateIdentity) {
-                return app(\App\Http\Responses\PasswordResetRequested::class)->toResponse($request);
+                return app(PasswordResetRequested::class)->toResponse($request);
             }
             // Fortify normalizes the email before the registration action validates it.
             $request->validate(['email' => 'sometimes|required|string|max:254']);

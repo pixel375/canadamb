@@ -24,6 +24,7 @@ use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
 use App\Support\MessageSubmission;
 use App\Support\MessagingExtensions;
+use App\Support\TransactionalEmail;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\DB;
@@ -686,7 +687,7 @@ class MessagesController extends Controller
         }
         Conversation::whereKey($thread->id)->where($marker, '<', $message->id)->update($changes);
 
-        \App\Support\TransactionalEmail::record('message', $message->id, $thread->other($id));
+        TransactionalEmail::record('message', $message->id, $thread->other($id));
 
         return $message;
     }

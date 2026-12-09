@@ -10,6 +10,7 @@ use App\Notifications\PrivateVerifyEmail;
 use App\Support\MemberEmailPreferences;
 use App\Support\TransactionalEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -26,8 +27,8 @@ class TransactionalEmailTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
             $this->artisan('migrate:fresh')->assertSuccessful();
-            \Illuminate\Foundation\Testing\RefreshDatabaseState::$migrated = false;
-            \Illuminate\Foundation\Testing\RefreshDatabaseState::$inMemoryConnections = [];
+            RefreshDatabaseState::$migrated = false;
+            RefreshDatabaseState::$inMemoryConnections = [];
         });
     }
 
