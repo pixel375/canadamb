@@ -55,9 +55,13 @@ final class NetworkSettings
 
     public function registrationAllowed(): bool
     {
-        return config('network.prelaunch')
-            ? $this->privateRegistrationEnabled() || ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true
-            : (bool) config('network.public_registration_enabled');
+        if (! config('network.prelaunch')) {
+            return (bool) config('network.public_registration_enabled');
+        }
+
+        return config('network.private_member_registration')
+            ? $this->privateRegistrationEnabled()
+            : ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true;
     }
 
     public function forSite(Site $site): array

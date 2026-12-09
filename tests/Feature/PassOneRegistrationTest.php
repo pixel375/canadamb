@@ -131,6 +131,8 @@ class PassOneRegistrationTest extends TestCase
         $member = User::where('email', 'real-member@example.test')->sole();
         $this->assertFalse($member->hasVerifiedEmail());
         $this->assertSame('member', $member->role);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'identity.private.registered', 'actor_id' => $member->id]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'identity.prelaunch.registered', 'actor_id' => $member->id]);
         Notification::assertSentTo($member, PrivateVerifyEmail::class, function (PrivateVerifyEmail $notice) use ($member) {
             $link = $notice->toMail($member)->actionUrl;
             $this->assertStringStartsWith('https://canadamb.ca/email/verify/', $link);

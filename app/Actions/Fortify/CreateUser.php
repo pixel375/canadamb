@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Identity;
+use App\Support\NetworkSettings;
 use App\Support\SignupLocations;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,10 @@ class CreateUser implements CreatesNewUsers
                     DB::table('user_signup_locations')->insert(['user_id' => $user->id, 'location_id' => $location, 'created_at' => now()]);
                 }
                 if (config('network.prelaunch')) {
-                    Audit::record('identity.prelaunch.registered', $user->id);
+                    $action = app(NetworkSettings::class)->privateRegistrationEnabled()
+                        ? 'identity.private.registered'
+                        : 'identity.prelaunch.registered';
+                    Audit::record($action, $user->id);
                 }
 
                 return $user;
