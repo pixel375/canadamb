@@ -11,10 +11,32 @@ const http = require('node:http');
     // Browser-context offline emulation may leave the service worker's own
     // networking online. Interrupt a real loopback transport instead.
     let disconnected = false;
+    // Change only the release marker on the disposable loopback proxy to
+    // exercise Chromium's actual worker install/activate replacement path.
+    const updateHosts = new Set();
+    const observedUpdates = new Set();
     const proxy = http.createServer((req, res) => {
         if (disconnected) { req.socket.destroy(); return; }
+        const updateWorker = req.method === 'GET' && req.url === '/sw.js' && updateHosts.has(req.headers.host);
         const upstream = http.request({hostname:'127.0.0.1', port:8000, path:req.url,
-            method:req.method, headers:{...req.headers, connection:'close'}}, incoming => {
+            method:req.method, headers:{...req.headers, connection:'close', 'accept-encoding':'identity'}}, incoming => {
+            if (updateWorker && incoming.statusCode === 200) {
+                let source = '';
+                incoming.setEncoding('utf8');
+                incoming.on('data', chunk => { source += chunk; });
+                incoming.on('end', () => {
+                    const marker = '// Release: ' + process.env.QA_SHA;
+                    if (source.startsWith(marker + '\n')) {
+                        source = source.replace(marker, marker + '-qa-update');
+                        observedUpdates.add(req.headers.host);
+                    }
+                    const headers = {...incoming.headers, connection:'close'};
+                    delete headers['content-length'];
+                    res.writeHead(incoming.statusCode, headers);
+                    res.end(source);
+                });
+                return;
+            }
             res.writeHead(incoming.statusCode, {...incoming.headers, connection:'close'});
             incoming.pipe(res);
         });
@@ -36,6 +58,19 @@ const http = require('node:http');
             check(manifest.name === (host === network ? 'CanadaMB' : 'BrandonMB'), 'Wrong portal identity');
             const worker = await page.evaluate(async () => (await fetch('/sw.js')).text());
             check(worker.includes('// Release: ' + process.env.QA_SHA), 'Worker is not bound to exact release');
+
+            const hostWithPort = new URL(host).host;
+            updateHosts.add(hostWithPort);
+            await page.evaluate(async () => {
+                window.qaOldController = navigator.serviceWorker.controller;
+                const registration = await navigator.serviceWorker.getRegistration('/');
+                await registration.update();
+            });
+            await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated'
+                && navigator.serviceWorker.controller !== window.qaOldController, null, { timeout: 15000 });
+            check(observedUpdates.has(hostWithPort), 'Replacement worker did not use the updated release fixture');
+            const afterUpdate = await page.evaluate(async () => (await fetch('/sw.js', {cache:'no-store'})).text());
+            check(afterUpdate.startsWith('// Release: ' + process.env.QA_SHA + '-qa-update\n'), 'Updated release marker missing');
             check(await page.evaluate(async () => (await caches.keys()).length === 0), 'Unexpected worker cache');
             disconnected = true;
             try {
@@ -184,7 +219,7 @@ const http = require('node:http');
         } finally {
             await pushContext.close();
         }
-        console.log('PASS: real service worker offline navigation, per-host release identity, no caches, responsive weather, Manitoba clock and bounded device request recovery.');
+        console.log('PASS: real service worker offline navigation, per-host release identity and worker replacement, no caches, responsive weather, Manitoba clock and bounded device request recovery.');
     } finally {
         await browser.close();
         proxy.closeAllConnections();

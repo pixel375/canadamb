@@ -17,7 +17,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 - [x] Live: configured support email in plain text under the site description and above the version on both portals. Contact us and both passwords remain. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48236091637/job/148072142998).
 - [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
-- [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
+- [x] Synthetic account verification, recovery, email preferences, and notification delivery/suppression checks passed with no inbox traffic. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48246431113).
+- [ ] Confirm actual activity email receipt separately. Investigate the transient reset error only if it recurs or there is actionable evidence.
 - [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. [Read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077). Actual private notification delivery is a separate acceptance check.
 - [x] Brandon/Winnipeg weather and private CanadaMB saved weather preferences live; an Oak Lake lookup passed in production. [On-host verification](https://github.com/pixel375/canadamb/actions/runs/48239750495/job/148083602646).
 - [x] Shorter weather panel and Winnipeg default for signed-out CanadaMB visitors are live. BrandonMB stays fixed, and signed-in account choices are unchanged. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
@@ -27,7 +28,6 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 - [x] Web Push synthetic signing, opt-in/revocation, and fail-closed sender checks passed with no external sends. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48245087806).
 - [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
-- [ ] News: approved feed rights and coverage, polling/duplicate/retry checks and human editorial approval; no unattended publishing.
 - [ ] Public real estate: keep private preview working, resolve advertiser authority, brokerage disclosure, consent/photos and moderation/takedown, then obtain separate public approval.
 - [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
 
@@ -38,6 +38,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [ ] Device and accessibility acceptance: desktop, Android/iOS PWA and offline/update behavior, keyboard/screen reader, plus core account, listing, messaging, event, business/job and moderation flows. Reuse automated evidence; do not ask the owner to make test fixtures.
 - [ ] Hosting capacity and bounded load check, ongoing monitoring, and SEO metadata, canonicals, sitemaps and indexing rules.
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
+
+Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.
 
 Deferred: paid ads/checkout, Business Pro, public Move to Manitoba, additional portals, translations and optional promotion. Maintain this checklist with every rollout update: done, in progress, next, and only the specific owner action genuinely needed. Work through GitHub and Actions only; no backup or restore tests as release requirements.
 
