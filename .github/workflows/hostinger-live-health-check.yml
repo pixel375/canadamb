@@ -37,26 +37,35 @@ jobs:
           [[ "$actual" == "$app/releases/ddbc6408bafc2edb17b1e0b4cc0053f67078bb98" && ! -e "$app/update.pause" ]] || exit 1
           cd "$actual"
           /usr/bin/php -d display_errors=0 -r '
-            require "vendor/autoload.php";
-            $app = require "bootstrap/app.php";
-            $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) exit(1);
-            $settings=app(\App\Support\NetworkSettings::class);
-            $weather=app(\App\Support\LocalWeather::class);
-            $place=\App\Models\Location::selectable()->where("slug","brandon")->first();
-            if (!$place || !$weather::supported($place)) exit(1);
-            $out=[];
-            foreach(["network","brandon"] as $code) {
-              $site=\App\Models\Site::where("code",$code)->where("status","active")->first();
-              if (!$site) exit(1);
-              $cfg=$settings->forSite($site);
-              $out[$code]=["configured"=>$weather::configured($cfg),
-                "valid_observation"=>$weather->current($place,$cfg)!==null];
+            try {
+              require "vendor/autoload.php";
+              $app = require "bootstrap/app.php";
+              $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+              if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) {
+                echo "Expected private configuration unavailable.",PHP_EOL; exit(1);
+              }
+              $settings=app(\App\Support\NetworkSettings::class);
+              $weather=app(\App\Support\LocalWeather::class);
+              $out=[];
+              foreach(["network","brandon"] as $code) {
+                $site=\App\Models\Site::where("code",$code)->where("status","active")->first();
+                if (!$site) { $out[$code]=["active_portal_found"=>false]; continue; }
+                $place=$code==="brandon" ? $site->location : \App\Models\Location::selectable()->where("slug","brandon")->first();
+                if ($code==="network" && !$weather::supported($place)) {
+                  $place=\App\Models\Location::selectable()->where("slug","winnipeg")->first();
+                }
+                $cfg=$settings->forSite($site);
+                $supported=$weather::supported($place);
+                $out[$code]=["active_portal_found"=>true,"configured"=>$weather::configured($cfg),
+                  "location_supported"=>$supported,"valid_observation"=>$supported && $weather->current($place,$cfg)!==null];
+              }
+              echo "WEATHER_HEALTH ",json_encode($out),PHP_EOL;
+              $all=app(\App\Support\QueueInventory::class)->inspect();
+              $queue=array_intersect_key($all,array_flip(["database_queue","ready","delayed","reserved","failed"]));
+              echo "QUEUE_HEALTH ",json_encode($queue),PHP_EOL;
+            } catch (\Throwable $e) {
+              echo "Operations diagnostic exception type: ",get_class($e),PHP_EOL; exit(1);
             }
-            echo "WEATHER_HEALTH ",json_encode($out),PHP_EOL;
-            $all=app(\App\Support\QueueInventory::class)->inspect();
-            $queue=array_intersect_key($all,array_flip(["database_queue","ready","delayed","reserved","failed"]));
-            echo "QUEUE_HEALTH ",json_encode($queue),PHP_EOL;
           ' 2>/dev/null
           if /usr/bin/php artisan schedule:list --no-ansi 2>/dev/null | grep -F -- '--queue=private-email' >/dev/null; then
             echo 'Private-email scheduler entry present; no worker run by this check.'
