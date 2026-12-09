@@ -184,12 +184,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/properties/{property}/sold-visibility', [PropertyPublicationController::class, 'soldVisibility'])->whereNumber('property')->middleware('throttle:8,1,property-sold-visibility');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
-    Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend');
+    Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/jobs/withdraw-selected', [JobController::class, 'withdrawSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch');
-    Route::post('/account/businesses/{business}/jobs', [JobController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,job-submit');
+    Route::post('/account/businesses/{business}/jobs', [JobController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,job-submit')->middleware(RequireLaunchTerms::class);
     Route::get('/account/businesses/{business}/jobs/{job}/duplicate', [JobController::class, 'duplicate'])->whereNumber(['business', 'job']);
     Route::get('/account/businesses/{business}/jobs/{job}/edit', [JobController::class, 'edit'])->whereNumber(['business', 'job']);
-    Route::put('/account/businesses/{business}/jobs/{job}', [JobController::class, 'update'])->whereNumber(['business', 'job'])->middleware('throttle:12,1,job-edit');
+    Route::put('/account/businesses/{business}/jobs/{job}', [JobController::class, 'update'])->whereNumber(['business', 'job'])->middleware('throttle:12,1,job-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/jobs/{job}/withdraw', [JobController::class, 'withdraw'])->whereNumber(['business', 'job']);
     Route::get('/account/job-searches', [JobSearchController::class, 'index']);
     Route::post('/account/job-searches', [JobSearchController::class, 'store'])->middleware('throttle:10,1,job-search-store');
@@ -288,7 +288,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/business-claims/{claim}/withdraw', [BusinessController::class, 'withdrawClaim'])->whereNumber('claim')->middleware('throttle:8,1,business-claim-withdraw');
     Route::get('/account/businesses', [BusinessController::class, 'mine']);
     Route::get('/account/businesses/new', [BusinessController::class, 'create']);
-    Route::post('/account/businesses', [BusinessController::class, 'store'])->middleware('throttle:5,1');
+    Route::post('/account/businesses', [BusinessController::class, 'store'])->middleware('throttle:5,1')->middleware(RequireLaunchTerms::class);
     Route::get('/account/businesses/{business}/advertising', [AdvertisingController::class, 'index'])->whereNumber('business');
     Route::get('/account/businesses/{business}/advertising/export', [AdvertisingController::class, 'export'])->whereNumber('business')->middleware('throttle:6,1,campaign-export');
     Route::post('/account/businesses/{business}/advertising', [AdvertisingController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,campaign-submit');
@@ -317,9 +317,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/businesses/{business}/verification/withdraw', [BusinessVerificationController::class, 'withdraw'])->whereNumber('business')->middleware('throttle:6,1,business-verification-withdraw');
     Route::put('/account/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->middleware('throttle:20,1');
     Route::get('/account/businesses/{business}/updates', [BusinessController::class, 'manageUpdates'])->whereNumber('business');
-    Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit');
+    Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/updates/withdraw-selected', [BusinessController::class, 'withdrawSelectedUpdates'])->whereNumber('business')->middleware('throttle:5,1,business-update-batch');
-    Route::put('/account/businesses/{business}/updates/{update}', [BusinessController::class, 'reviseUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-edit');
+    Route::put('/account/businesses/{business}/updates/{update}', [BusinessController::class, 'reviseUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/updates/{update}/withdraw', [BusinessController::class, 'withdrawUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-withdraw');
 });
 

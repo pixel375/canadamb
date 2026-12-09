@@ -115,7 +115,7 @@ class SeoSettingsTest extends TestCase
     {
         config(['network.prelaunch' => false, 'network.staging' => false]);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
-            $this->get($host.'/policies')->assertOk()->assertSee('Draft for review')
+            $this->get($host.'/policies')->assertOk()->assertSee('Community policies')->assertSee('Ask for a moderation review')
                 ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
             $this->get($host.'/contact?topic=copyright')->assertOk()->assertSee('Copyright complaint')
                 ->assertSee('noindex, nofollow');

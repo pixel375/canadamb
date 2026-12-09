@@ -29,9 +29,9 @@ class BusinessAccessTest extends TestCase
     public function test_business_management_keeps_temporary_browsing_scope_without_granting_access(): void
     {
         config(['network.business_access_requests' => true]);
-        $owner = User::factory()->create();
-        $recipient = User::factory()->create();
-        $stranger = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $recipient = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'scoped-team', 'name' => 'Scoped Team', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '10 Team Road']);
@@ -64,9 +64,9 @@ class BusinessAccessTest extends TestCase
     public function test_transfer_waits_for_open_dispute_and_current_verified_owner(): void
     {
         config(['network.business_access_requests' => true]);
-        $owner = User::factory()->create();
-        $recipient = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $recipient = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'disputed-transfer', 'name' => 'Disputed Transfer', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $this->actingAs($owner)->post('https://canadamb.ca/account/businesses/'.$business->id.'/access-requests', ['email' => $recipient->email, 'kind' => 'transfer', 'current_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
@@ -78,7 +78,7 @@ class BusinessAccessTest extends TestCase
         $this->actingAs($reviewer)->post($path, $decision)->assertConflict();
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $owner->forceFill(['email_verified_at' => now()])->save();
-        $dispute = DB::table('business_disputes')->insertGetId(['business_id' => $business->id, 'claimant_id' => User::factory()->create()->id,
+        $dispute = DB::table('business_disputes')->insertGetId(['business_id' => $business->id, 'claimant_id' => User::factory()->withLaunchTerms()->create()->id,
             'site_id' => DB::table('sites')->where('code', 'network')->value('id'), 'contact_email' => 'dispute@example.test', 'explanation' => 'Outstanding ownership dispute fixture.',
             'status' => 'escalated', 'created_at' => now(), 'updated_at' => now()]);
         $this->post($path, $decision)->assertConflict();
@@ -90,8 +90,8 @@ class BusinessAccessTest extends TestCase
     public function test_expired_and_cancelled_requests_do_not_grant_access(): void
     {
         config(['network.business_access_requests' => true]);
-        $owner = User::factory()->create();
-        $recipient = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $recipient = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'expiry-test', 'name' => 'Expiry Test', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $base = 'https://canadamb.ca/account/business-access';
@@ -116,10 +116,10 @@ class BusinessAccessTest extends TestCase
 
     public function test_invitation_and_transfer_require_recipient_and_independent_review(): void
     {
-        $owner = User::factory()->create(['role' => 'network_admin']);
-        $recipient = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
-        $stranger = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $recipient = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $stranger = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'access-test', 'name' => 'Access Test', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $base = 'https://canadamb.ca/account/business-access';

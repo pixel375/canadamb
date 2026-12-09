@@ -13,7 +13,8 @@
                         @foreach($openBranches as $branch)<option value="{{ $branch->id }}" @selected((string) old('business_location_id') === (string) $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach
                     </select></label>
                     <x-job-fields/>
-                    <div><button class="button button-primary">Submit for review</button></div>
+                    <x-posting-terms/>
+            <div><button class="button button-primary">Submit for review</button></div>
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif
@@ -58,7 +59,8 @@
                     <p class="field-note">Select up to ten eligible postings. The new closing date must be later than every selected deadline. Changed postings require review before publication.</p>
                     <label>New closing date<input type="date" name="new_closing_on" required min="{{ today('America/Winnipeg')->toDateString() }}" max="{{ today('America/Winnipeg')->addYear()->toDateString() }}"></label>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_extend" value="1" required> Confirm deadline changes</label>
-                    <button class="button button-outline">Extend selected deadlines</button>
+                    <x-posting-terms/>
+            <button class="button button-outline">Extend selected deadlines</button>
                 </form>
             </details>
         @endif

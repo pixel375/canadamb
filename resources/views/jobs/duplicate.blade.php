@@ -9,6 +9,7 @@
             <x-shared-publication-note/>
             <label>Business branch<select name="business_location_id" required>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int) old('business_location_id', $item->business_location_id) === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
             <x-job-fields :item="$item"/>
+            <x-posting-terms/>
             <button class="button button-primary">Submit new posting for review</button>
         </form>@endif
     </div>

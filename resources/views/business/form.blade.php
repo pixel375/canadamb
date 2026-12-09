@@ -57,6 +57,7 @@
             <p class="field-note">Only enter contact details you want to share publicly.</p>
             <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
+            @unless($business->exists)<x-posting-terms/>@endunless
             <div><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>
         </form>
         @if($business->status === 'active' && app(\App\Support\JobBoard::class)->enabled($site)
@@ -71,6 +72,7 @@
                 <label>Type<select name="type" required>@foreach(['announcement', 'promotion', 'update'] as $type)<option value="{{ $type }}" @selected(old('type') === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                 <label>Title<input name="title" value="{{ old('title') }}" maxlength="140" required></label>
                 <label>Update<textarea data-character-count name="body" rows="5" maxlength="3000" required>{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
+                <x-posting-terms/>
                 <div><button class="button button-primary">Submit update for review</button></div>
             </form>
         @endif

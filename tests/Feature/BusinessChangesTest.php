@@ -33,8 +33,8 @@ class BusinessChangesTest extends TestCase
     public function test_custom_branch_location_requires_canonical_community_and_preserves_review(): void
     {
         config(['network.business_changes' => true, 'network.community_suggestions' => true]);
-        $owner = User::factory()->create();
-        $manager = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $manager = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'rural-branch-fixture', 'name' => 'Rural Branch Fixture', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($manager->id, ['role' => 'manager']);
@@ -58,8 +58,8 @@ class BusinessChangesTest extends TestCase
     public function test_custom_branch_add_does_not_create_branch_until_review(): void
     {
         config(['network.business_changes' => true, 'network.community_suggestions' => true]);
-        $owner = User::factory()->create();
-        $manager = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $manager = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'rural-add-fixture', 'name' => 'Rural Add Fixture', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($manager->id, ['role' => 'manager']);
@@ -79,9 +79,9 @@ class BusinessChangesTest extends TestCase
 
     public function test_branch_requests_are_reviewed_and_contact_approval_is_invalidated_on_change(): void
     {
-        $owner = User::factory()->create(['role' => 'network_admin']);
-        $editor = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $editor = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'change-test', 'name' => 'Change Test', 'category' => 'services', 'status' => 'active', 'public_email' => 'original@example.test']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -122,9 +122,9 @@ class BusinessChangesTest extends TestCase
     public function test_relocation_and_closure_preserve_history_and_remove_public_branch_content(): void
     {
         config(['network.business_changes' => true]);
-        $owner = User::factory()->create();
-        $manager = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $manager = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'moving-shop', 'name' => 'Moving shop', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($manager->id, ['role' => 'manager']);

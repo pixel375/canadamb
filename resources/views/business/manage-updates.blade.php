@@ -38,7 +38,8 @@
                                     <label>Type<select name="type">@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected($update->type === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                                     <label>Title<input name="title" maxlength="140" required value="{{ $update->title }}"></label>
                                     <label>Update<textarea name="body" required maxlength="3000" rows="5">{{ $update->body }}</textarea></label>
-                                    <p class="field-note">Changed approved content is hidden until independently reviewed again.</p><button class="button button-primary">Save revision</button>
+                                    <p class="field-note">Changed approved content is hidden until independently reviewed again.</p><x-posting-terms/>
+                        <button class="button button-primary">Save revision</button>
                                 </form>
                             </details>
                         @endif

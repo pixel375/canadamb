@@ -11,6 +11,7 @@
             @if(old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">This posting changed. <a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
+            <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Submit changes</button><a class="button button-outline" href="{{ $returnUrl }}">Cancel</a></div>
         </form>
     </div>

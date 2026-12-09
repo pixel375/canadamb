@@ -22,7 +22,7 @@ class JobPostingTest extends TestCase
 
     public function test_missing_or_future_publication_timestamp_is_hidden_and_bookmarks_are_removable(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['name' => 'Publication fixture employer', 'slug' => 'publication-fixture-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($member->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Fixture Road']);
@@ -79,7 +79,7 @@ class JobPostingTest extends TestCase
 
     public function test_approved_job_visibility_and_deadline_metadata_follow_branch_status_and_manitoba_time(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['name' => 'Deadline metadata employer', 'slug' => 'deadline-metadata-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Deadline Road']);
@@ -111,8 +111,8 @@ class JobPostingTest extends TestCase
 
     public function test_bulk_job_bookmark_cleanup_preserves_open_and_other_portal_items(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['name' => 'Bookmark employer', 'slug' => 'bookmark-employer', 'category' => 'retail', 'status' => 'active']);
         foreach ([['brandon', 'expired'], ['brandon', 'approved'], ['winnipeg', 'expired']] as [$place, $status]) {
             $branch = $business->locations()->create(['location_id' => Location::where('slug', $place)->sole()->id, 'address' => $status.' test road']);
@@ -142,8 +142,8 @@ class JobPostingTest extends TestCase
 
     public function test_bulk_withdrawal_respects_employer_roles_portal_and_stale_versions(): void
     {
-        $owner = User::factory()->create();
-        $editor = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $editor = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['name' => 'Batch employer', 'slug' => 'batch-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -169,7 +169,7 @@ class JobPostingTest extends TestCase
         $this->assertSame('withdrawn', $items[0]->fresh()->status);
         $this->assertSame('withdrawn', $items[1]->fresh()->status);
         $this->assertSame('pending', $items[2]->fresh()->status);
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $queue = 'https://canadamb.ca/admin/jobs?status=withdrawn&location='.$items[0]->branch->location_id;
         $this->actingAs($admin)->get($queue)->assertOk()->assertSee('Batch job 0')->assertSee('Historical record')->assertDontSee('action="/admin/jobs/'.$items[0]->id.'"', false);
         $this->get('https://canadamb.ca/admin/jobs?status=withdrawn&location='.$items[2]->branch->location_id)->assertOk()->assertDontSee('Batch job 0');
@@ -177,8 +177,8 @@ class JobPostingTest extends TestCase
 
     public function test_selected_deadlines_extend_atomically_and_return_to_independent_review(): void
     {
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['name' => 'Deadline employer', 'slug' => 'deadline-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Deadline Road']);
@@ -212,9 +212,9 @@ class JobPostingTest extends TestCase
 
     public function test_revoked_or_demoted_employer_cannot_publish_pending_jobs_through_review(): void
     {
-        $owner = User::factory()->create();
-        $manager = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $manager = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['name' => 'Revocation employer', 'slug' => 'revocation-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($manager->id, ['role' => 'manager']);
@@ -243,8 +243,8 @@ class JobPostingTest extends TestCase
 
     public function test_selected_job_review_rejects_conflicts_stale_versions_and_ineligible_postings(): void
     {
-        $owner = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['name' => 'Review employer', 'slug' => 'review-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
@@ -305,9 +305,9 @@ class JobPostingTest extends TestCase
 
     public function test_business_jobs_are_authorized_moderated_scoped_and_expired(): void
     {
-        $owner = User::factory()->create();
-        $stranger = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['name' => 'Manitoba Co-op', 'slug' => 'manitoba-co-op', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $brandon = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Main St']);

@@ -20,7 +20,7 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_business_update_retries_do_not_duplicate_posts_or_consume_daily_limit(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'retry-workshop', 'name' => 'Retry Workshop', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Retry Road']);
@@ -39,13 +39,13 @@ class BusinessDirectoryTest extends TestCase
         $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'This update was already submitted.');
         $this->post($url, array_replace($data, ['title' => 'Another announcement']))->assertSessionHasErrors('title');
         $this->assertDatabaseCount('business_updates', 5);
-        $this->actingAs(User::factory()->create())->post($url, $data)->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post($url, $data)->assertNotFound();
         $this->assertDatabaseCount('business_updates', 5);
     }
 
     public function test_public_directory_update_and_job_pagination_preserves_explicit_provincial_scope(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $local = Location::where('slug', 'brandon')->sole();
         $rural = Location::where('slug', 'elkhorn')->sole();
         for ($i = 1; $i <= 19; $i++) {
@@ -94,8 +94,8 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_dashboard_excludes_business_records_the_reviewer_cannot_moderate(): void
     {
-        $admin = User::factory()->create(['role' => 'network_admin']);
-        $other = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $other = User::factory()->withLaunchTerms()->create();
         foreach ([$admin, $other] as $owner) {
             $business = Business::create(['slug' => 'review-count-'.$owner->id, 'name' => 'Review Count '.$owner->id, 'category' => 'services', 'status' => 'pending']);
             $business->members()->attach($owner->id, ['role' => 'owner']);
@@ -115,8 +115,8 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_selected_business_update_withdrawal_is_atomic_and_role_scoped(): void
     {
-        $owner = User::factory()->create();
-        $editor = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $editor = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'batch-updates', 'name' => 'Batch Updates', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -161,7 +161,7 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_approved_business_updates_explain_closed_branch_visibility_in_both_management_views(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'visibility-fixture', 'name' => 'Visibility Fixture', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '10 Visibility Road']);
@@ -183,14 +183,14 @@ class BusinessDirectoryTest extends TestCase
         $this->get($base.'/business-updates')->assertOk()->assertDontSee($update->title);
         $this->get('https://canadamb.ca/business-updates')->assertOk()->assertDontSee($update->title);
         $this->assertSame('approved', $update->fresh()->status);
-        $this->actingAs(User::factory()->create())->get($manage)->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get($manage)->assertNotFound();
     }
 
     public function test_pending_business_update_requires_current_eligible_author_for_approval(): void
     {
-        $owner = User::factory()->create();
-        $editor = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $editor = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'revoked-update', 'name' => 'Revoked Update', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -212,9 +212,9 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_business_team_permissions_are_owner_controlled_and_revocable(): void
     {
-        $owner = User::factory()->create();
-        $member = User::factory()->create();
-        $stranger = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'team-test', 'name' => 'Team Test', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Team Road']);
@@ -239,7 +239,7 @@ class BusinessDirectoryTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'business.member-removed', 'actor_id' => $owner->id]);
         $this->assertDatabaseCount('business_memberships', 1);
         $this->get('https://canadamb.ca/admin/business-ownership')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/business-ownership?q=Team&ownership=claimed')->assertOk()->assertSee('Team Test')->assertSee($owner->name)->assertDontSee($owner->email);
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/business-ownership?q=Team&ownership=claimed')->assertOk()->assertSee('Team Test')->assertSee($owner->name)->assertDontSee($owner->email);
         $this->get('https://canadamb.ca/admin/business-ownership?q=Team&ownership=unclaimed')->assertOk()->assertSee('No matching businesses.');
         $this->get('https://canadamb.ca/admin/business-ownership?member='.$owner->id.'&status=active')->assertOk()->assertSee('Team Test')->assertDontSee($owner->email);
         $this->get('https://canadamb.ca/admin/business-ownership?member='.$owner->id.'&ownership=ambiguous')->assertOk()->assertSee('No matching businesses.');
@@ -250,8 +250,8 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_team_members_can_leave_but_owners_cannot_and_stale_role_changes_are_rejected(): void
     {
-        $owner = User::factory()->create();
-        $editor = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $editor = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'leave-team', 'name' => 'Leave Team', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -273,8 +273,8 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_business_profile_editor_preserves_concurrent_changes_and_audits_real_edits(): void
     {
-        $owner = User::factory()->create();
-        $editor = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $editor = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'concurrent-profile', 'name' => 'Concurrent Profile', 'category' => 'services', 'status' => 'active', 'description' => 'Original profile']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
@@ -294,8 +294,8 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_pending_business_review_is_versioned_and_searchable_by_community(): void
     {
-        $owner = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'pending-repair', 'name' => 'Pending Repair', 'category' => 'services', 'status' => 'pending', 'description' => 'Original description']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
@@ -342,8 +342,8 @@ class BusinessDirectoryTest extends TestCase
             file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-4,Example Repair,services,elkhorn,555 New Road,https://example.test,g-1\n");
             $this->artisan('businesses:import', $options)->assertSuccessful();
             $this->assertNotSame($version, $business->fresh()->profileVersion());
-            $this->actingAs(User::factory()->create(['role' => 'network_admin']))->post('https://canadamb.ca/admin/business-review/'.$business->id, ['version' => $version, 'decision' => 'approved', 'notes' => 'Independent source review.'])->assertConflict();
-            $business->members()->attach(User::factory()->create()->id, ['role' => 'owner']);
+            $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))->post('https://canadamb.ca/admin/business-review/'.$business->id, ['version' => $version, 'decision' => 'approved', 'notes' => 'Independent source review.'])->assertConflict();
+            $business->members()->attach(User::factory()->withLaunchTerms()->create()->id, ['role' => 'owner']);
             $this->artisan('businesses:import', $options)->assertFailed();
             $this->assertDatabaseCount('business_locations', 4);
         } finally {
@@ -432,14 +432,14 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://brandonmb.ca/businesses')->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
         $this->get('https://brandonmb.ca/businesses?contact=phone')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Multi Repair')->assertDontSee('Other Repair');
         $this->get('https://canadamb.ca/businesses?location=brandon&sort=name-desc')->assertOk()->assertSeeInOrder(['Other Repair', 'Multi Repair']);
-        $this->actingAs(User::factory()->create())->get('https://canadamb.ca/account/businesses/new?location=elkhorn')->assertOk()
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get('https://canadamb.ca/account/businesses/new?location=elkhorn')->assertOk()
             ->assertSee('value="'.$rural->id.'" selected', false);
     }
 
     public function test_new_business_location_respects_explicit_all_manitoba_browsing(): void
     {
         $place = Location::where('slug', 'brandon')->sole();
-        $this->actingAs(User::factory()->create())->withCookie('canadamb_community', 'brandon')
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->withCookie('canadamb_community', 'brandon')
             ->get('https://canadamb.ca/businesses?location=')->assertOk()
             ->assertSee('href="/account/businesses/new?location="', false);
         $this->get('https://canadamb.ca/account/businesses/new?location=')->assertOk()
@@ -452,7 +452,7 @@ class BusinessDirectoryTest extends TestCase
     public function test_business_profile_update_pages_preserve_browsing_scope_and_branch_visibility(): void
     {
         $business = Business::create(['slug' => 'branch-update-pages', 'name' => 'Branch Update Pages', 'category' => 'services', 'status' => 'active']);
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $brandon = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Local Road']);
         $rural = $business->locations()->create(['location_id' => Location::where('slug', 'elkhorn')->sole()->id, 'address' => '2 Rural Road']);
@@ -478,7 +478,7 @@ class BusinessDirectoryTest extends TestCase
     {
         $business = Business::create(['slug' => 'remote-claim-fixture', 'name' => 'Remote Claim Fixture', 'category' => 'services', 'status' => 'active']);
         $business->locations()->create(['location_id' => Location::where('slug', 'winnipeg')->sole()->id, 'address' => '1 Fixture Road']);
-        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/businesses/remote-claim-fixture/claim', [])->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post('https://brandonmb.ca/businesses/remote-claim-fixture/claim', [])->assertNotFound();
         $this->post('https://canadamb.ca/businesses/remote-claim-fixture/claim', [])->assertSessionHasErrors(['contact_email', 'evidence']);
         $this->assertDatabaseCount('business_claims', 0);
     }
@@ -487,13 +487,13 @@ class BusinessDirectoryTest extends TestCase
     {
         $business = Business::create(['slug' => 'test-repair', 'name' => 'Test Repair', 'category' => 'services', 'status' => 'active']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Test Road']);
-        $claimant = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $claimant = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($claimant)->post('https://brandonmb.ca/businesses/test-repair/claim', [
             'contact_email' => 'owner@example.test', 'evidence' => 'I can supply the registration document and respond from our business address.',
         ])->assertRedirect();
         $claimId = DB::table('business_claims')->value('id');
-        $competitor = User::factory()->create();
+        $competitor = User::factory()->withLaunchTerms()->create();
         $this->actingAs($competitor)->post('https://brandonmb.ca/businesses/test-repair/claim', [
             'contact_email' => 'competing@example.test', 'evidence' => 'I have independent evidence for another ownership request.',
         ])->assertRedirect();

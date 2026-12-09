@@ -12,7 +12,16 @@
             <form method="get" action="/contact" class="form-stack"><label>What can we help with?<select name="topic">@foreach($topics as $key => $label)<option value="{{ $key }}" @selected($key === $selected)>{{ $label }}</option>@endforeach</select></label><div><button class="button button-outline">Choose topic</button></div></form>
             @if($email)
                 <h2>{{ $topics[$selected] }}</h2>
-                <p>Include the relevant page address or record reference, a brief description and any useful non-sensitive context.</p>
+                @if($selected === 'appeal')
+                    <p>Include the decision or page reference and why you want it reconsidered.</p>
+                @elseif($selected === 'copyright')
+                    <p>Identify the work, the exact CanadaMB page and your authority to report it. Include a way to reply.</p>
+                @elseif($selected === 'privacy')
+                    <p>Tell us whether this is an access, correction, deletion or other privacy request. Do not email sensitive proof of identity; we will explain any verification needed.</p>
+                @else
+                    <p>Include the relevant page address or record reference, a brief description and any useful non-sensitive context.</p>
+                @endif
+                <p class="field-note">CanadaMB aims to send an initial response within five business days.</p>
                 <a class="button button-primary" href="mailto:{{ $email }}?subject={{ rawurlencode('CanadaMB: '.$topics[$selected]) }}">Open email app</a>
                 <p class="field-note">{{ $email }} · This opens your email app; nothing is submitted through this page.</p>
             @else
