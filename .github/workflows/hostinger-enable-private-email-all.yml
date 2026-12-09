@@ -1,0 +1,102 @@
+name: Enable real signup and email across both private CanadaMB sites
+on:
+  push:
+    branches: [ops/activate-private-email-all-ddbc6408]
+    paths: [.github/workflows/hostinger-enable-private-email-all.yml]
+permissions:
+  contents: read
+concurrency: canadamb-enable-private-email-all-ddbc6408
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment: hostinger-prelaunch
+    env:
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+    steps:
+      - name: Enable private identity and activity email without sending a message
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$d/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$d/known"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$d/known" -o IdentitiesOnly=yes -i "$d/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          exec 8>"$app/update.lock"
+          flock -w 90 8
+          actual=$(readlink -e "$app/current")
+          [[ "$actual" == "$app/releases/ddbc6408bafc2edb17b1e0b4cc0053f67078bb98" && ! -e "$app/update.pause" ]] ||
+            { echo 'Expected exact active private release is not ready.'; exit 1; }
+          cd "$actual"
+          envfile="$app/shared/.env"
+          old="$actual/bootstrap/cache/config.php"
+          [[ -f "$envfile" && ! -L "$envfile" && -f "$old" && ! -L "$old" &&
+             $(readlink -e .env) == "$envfile" && ! -e storage/framework/down ]] || exit 1
+          env_before=$(stat -c '%i:%s:%y' "$envfile")
+          cache_before=$(stat -c '%i:%s:%y' "$old")
+          tempdir=$(mktemp -d "$actual/bootstrap/cache/.private-mail.XXXXXXXX")
+          envstage=$(mktemp "$app/shared/.env-private-mail.XXXXXXXX")
+          envtag="mail-activation-$RANDOM-$RANDOM"
+          envlink="$actual/.env.$envtag"
+          if [[ -e "$envlink" || -L "$envlink" ]]; then
+            rm -f -- "$envstage"
+            rmdir -- "$tempdir"
+            exit 1
+          fi
+          trap 'rm -f -- "$envlink" "$envstage"; rm -rf -- "$tempdir"' EXIT
+          awk '!/^[[:space:]]*(export[[:space:]]+)?CANADAMB_PRIVATE_(MAIL_ALL_MEMBERS|IDENTITY_MAIL|ACTIVITY_MAIL|MEMBER_REGISTRATION)[[:space:]]*=/' "$envfile" > "$envstage"
+          printf '\nCANADAMB_PRIVATE_MAIL_ALL_MEMBERS=true\nCANADAMB_PRIVATE_IDENTITY_MAIL=true\nCANADAMB_PRIVATE_ACTIVITY_MAIL=true\nCANADAMB_PRIVATE_MEMBER_REGISTRATION=true\n' >> "$envstage"
+          ln -s -- "$envstage" "$envlink"
+          staged="$tempdir/config.php"
+          if ! APP_CONFIG_CACHE="$staged" /usr/bin/php artisan config:cache --env="$envtag" >/dev/null 2>&1; then
+            echo 'Could not stage new cache; active settings left untouched.'
+            exit 1
+          fi
+          if ! /usr/bin/php -d display_errors=0 -r '
+            $old = require $argv[1]; $new = require $argv[2];
+            $net = $new["network"]; $prior = $old["network"];
+            foreach (["private_mail_all_members", "private_identity_mail", "private_activity_mail", "private_member_registration"] as $k) {
+              if (($net[$k] ?? false) !== true) exit(1);
+              unset($net[$k], $prior[$k]);
+            }
+            if ($net !== $prior || !($net["prelaunch"] ?? false) || ($net["public_registration_enabled"] ?? true)
+              || ($net["public_indexing_enabled"] ?? true) || empty($net["prelaunch_password_hash"])
+              || ($new["app"]["env"] ?? "") !== "production") exit(1);
+            if (($old["app"]["key"] ?? null) !== ($new["app"]["key"] ?? null) || $old["database"] !== $new["database"]
+              || $old["mail"] !== $new["mail"] || ($new["mail"]["default"] ?? "") !== "array") exit(1);
+            $smtp = $new["mail"]["mailers"]["smtp"]; $from = $new["mail"]["from"]["address"];
+            exit(($smtp["host"] ?? "") === "smtp.hostinger.com" && (int) ($smtp["port"] ?? 0) === 465
+              && ($smtp["scheme"] ?? "") === "smtps" && empty($smtp["url"])
+              && ($smtp["username"] ?? "") === $from && !empty($smtp["password"])
+              && $from === "noreply@canadamb.ca" ? 0 : 1);
+          ' "$old" "$staged" >/dev/null 2>&1; then
+            echo 'Staged settings or privacy guards did not match; active settings left untouched.'
+            exit 1
+          fi
+          [[ $(readlink -e "$app/current") == "$actual" && ! -e "$app/update.pause" &&
+             $(stat -c '%i:%s:%y' "$envfile") == "$env_before" && $(stat -c '%i:%s:%y' "$old") == "$cache_before" ]] ||
+            { echo 'Concurrent settings or release change; no changes made.'; exit 1; }
+          chmod --reference="$envfile" "$envstage"
+          chmod --reference="$old" "$staged"
+          mv -T -- "$envstage" "$envfile"
+          mv -T -- "$staged" "$old"
+          /usr/bin/php artisan network:launch-assessment | /usr/bin/php -r '
+              $state = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+              $p = $state["delivery_readiness"]["mail"];
+              exit($p["private_identity_mail_ready"] && $p["private_activity_mail_ready"] && $p["private_mail_all_members"]
+                 && $p["non_delivering_transport"] && $state["configuration"]["checks"]["Password-gated real registration enabled"] ? 0 : 1);
+          '
+          echo 'Private account and activity email enabled for eligible members. No email sent by this job.'
+          REMOTE
