@@ -1,0 +1,70 @@
+name: Read-only CanadaMB reset connection audit
+on:
+  push:
+    branches: [ops/read-only-reset-connection-audit]
+    paths: [.github/workflows/hostinger-read-only-reset-connection-audit.yml]
+permissions:
+  contents: read
+concurrency: canadamb-read-only-reset-connection-audit
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment: hostinger-prelaunch
+    env:
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+    steps:
+      - name: Count only matching backend errors and check gates
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$d/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$d/known"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$d/known" -o IdentitiesOnly=yes -i "$d/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          actual=$(readlink -e "$app/current")
+          [[ "$actual" == "$app/releases/ddbc6408bafc2edb17b1e0b4cc0053f67078bb98" && ! -e "$app/update.pause" ]] || exit 1
+          cd "$actual"
+          /usr/bin/php -d display_errors=0 -r '
+            $cfg=require "bootstrap/cache/config.php";
+            $tz=new DateTimeZone($cfg["app"]["timezone"] ?? "UTC");
+            $start=strtotime("2026-12-09 04:41:59 UTC");
+            $end=strtotime("2026-12-09 04:52:00 UTC");
+            $ls=glob($argv[1]."/shared/storage/logs/laravel*.log") ?: [];
+            $count=["files_examined"=>0,"window_warnings_or_errors"=>0,"mail_related"=>0,"reset_related"=>0];
+            foreach ($ls as $p) {
+              if (is_link($p) || !is_file($p) || !is_readable($p) || filemtime($p)<$start) continue;
+              $h=fopen($p,"rb"); if(!$h) continue;
+              $count["files_examined"]++;
+              if (filesize($p)>2097152) { fseek($h,-2097152,SEEK_END); fgets($h); }
+              while (($line=fgets($h))!==false) {
+                if (!preg_match("/^\[([0-9-]{10} [0-9:]{8})\] [a-zA-Z0-9_-]+\.(?:WARNING|ERROR|CRITICAL|ALERT|EMERGENCY):/",$line,$m)) continue;
+                $t=DateTimeImmutable::createFromFormat("Y-m-d H:i:s",$m[1],$tz);
+                if (!$t || $t->getTimestamp()<$start || $t->getTimestamp()>$end) continue;
+                $count["window_warnings_or_errors"]++;
+                if(preg_match("/smtp|TransportException|Mailer|mail delivery/i",$line)) $count["mail_related"]++;
+                if(preg_match("/password.reset|reset.password|forgot.password|PasswordBroker/i",$line)) $count["reset_related"]++;
+              }
+              fclose($h);
+            }
+            echo "RESET_WINDOW_COUNTS ", json_encode($count), PHP_EOL;
+          ' "$app" 2>/dev/null
+          REMOTE
+          for host in canadamb.ca brandonmb.ca; do
+            for path in / /forgot-password; do
+              code=$(curl --silent --show-error --max-time 15 --retry 1 --proto '=https' -o /dev/null -w '%{http_code}' "https://$host$path")
+              [[ "$code" == 403 ]] || exit 1
+              printf '%s %s: expected private gate HTTP %s\n' "$host" "$path" "$code"
+            done
+          done
