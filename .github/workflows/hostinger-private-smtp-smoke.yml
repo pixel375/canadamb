@@ -20,7 +20,7 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
       SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
     steps:
-      - name: Prepare the private one-time SMTP check
+      - name: Send one approved private SMTP test
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -41,9 +41,45 @@ jobs:
           actual=$(readlink -e "$app/current")
           [[ "$actual" == "$app/releases/fd198d1fdef35aac984e7733d85009a81bc7f93f" && ! -e "$app/update.pause" ]] || exit 1
           box="$app/shared/storage/app/private/.smtp-acceptance-20261209"
-          mkdir -m 700 -- "$box"
-          trap 'rm -f -- "$box/key.pem"; rmdir -- "$box"' ERR
-          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$box/key.pem" 2>/dev/null
-          openssl pkey -in "$box/key.pem" -pubout -outform DER | base64 -w0 | sed 's/^/SMTP_TEST_EPHEMERAL_PUBLIC_KEY /'
-          printf '\n'
+          [[ -f "$box/key.pem" && ! -L "$box/key.pem" ]] || { echo 'Delivery token absent; no send or retry.'; exit 1; }
+          mv -- "$box/key.pem" "$box/consumed.pem"
+          trap 'rm -f -- "$box/consumed.pem"; rmdir -- "$box" 2>/dev/null || true' EXIT
+          recipient=$(printf '%s' 'dWjF7QX2jh3G2yrI5FuJ8J5Ru76Jti8bCZFDYLMAcJe0ZTv4Et7yQgQFY2c92qeYm2EOueskTxCQnLuvOmdSJDB8LZvts1k1wiFA5IlKJm1UfTK3233sBHHPFPcA3BSPr10FbbdULHJlX1+veBT6V7xYKzt2x+ZX1gbVDBZsAWgtWMUMIm7OZl655KmXJPJPWZTZswbWe+E23t/CGhdZvhJaUj/Gj7NjagqodxXY1mPdAkVuyicBhNMNXfthjX59NDqzBKU2U++lB7zgo5oWgntz6xbfgFxw2U0wfkG/qohdtwvl6RvhpO+p1CJg66/JmRSgpkfm/Un0/65/G57gqi9aofs3o0UDfto4IQmOphzS7deWH2aPYndODKNDbv46Z2//vYqGkczhrPxQbrYP1oUks622Ga/x9rBDSsgxs+yIwdgfd5a2YFMOaxzTdSF9FCiVj7LMviewDJRI+mF7sHIom9gSDNstao7iEqLmjjz5CRK9aNDsIAFPMNce8fuH' | base64 -d | openssl pkeyutl -decrypt \
+            -inkey "$box/consumed.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 2>/dev/null)
+          rm -f -- "$box/consumed.pem"
+          cd "$actual"
+          if printf '%s' "$recipient" | /usr/bin/php -d display_errors=0 -r '
+            try {
+              $to = stream_get_contents(STDIN);
+              if (!filter_var($to, FILTER_VALIDATE_EMAIL) || !str_ends_with($to, "@gmail.com")) exit(2);
+              require "vendor/autoload.php";
+              $app = require "bootstrap/app.php";
+              $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+              if (!config("network.prelaunch") || config("network.public_registration_enabled")
+                || config("network.public_indexing_enabled") || !config("network.prelaunch_password_hash")
+                || config("mail.default") !== "array"
+                || config("mail.from.address") !== "noreply@canadamb.ca"
+                || config("mail.mailers.smtp.host") !== "smtp.hostinger.com"
+                || (int) config("mail.mailers.smtp.port") !== 465
+                || config("mail.mailers.smtp.scheme") !== "smtps" || config("mail.mailers.smtp.url")
+                || config("mail.mailers.smtp.username") !== config("mail.from.address")
+                || !config("mail.mailers.smtp.password")) exit(3);
+              config(["mail.mailers.smtp.timeout" => 20]);
+              $sent = Illuminate\Support\Facades\Mail::mailer("smtp")->raw(
+                "This is a one-time test of CanadaMB\u{2019}s outgoing email.",
+                fn ($message) => $message->to($to)->subject("CanadaMB SMTP test")
+              );
+              exit($sent !== null ? 0 : 4);
+            } catch (Throwable $e) { exit(5); }
+          ' >/dev/null 2>&1; then
+            echo 'ONE SMTP TEST ACCEPTED BY HOSTINGER. Inbox arrival not yet verified. Prelaunch defaults unchanged.'
+          else
+            rc=$?
+            case "$rc" in
+              2|3) echo 'Safety or configuration check prevented any send.' ;;
+              4) echo 'The application suppressed the send.' ;;
+              *) echo 'No SMTP acceptance confirmed; do not resend automatically.' ;;
+            esac
+            exit 1
+          fi
           REMOTE
