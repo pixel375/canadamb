@@ -7,6 +7,7 @@ use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\ContentReports;
+use App\Support\LaunchTerms;
 use App\Support\NetworkSettings;
 use App\Support\RetentionInventory;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -58,7 +59,7 @@ class PropertyPublicationProvenanceTest extends TestCase
         $item = $this->draft($owner);
         $item->update(['transaction' => 'rent', 'seller_type' => 'landlord', 'price_cents' => 150000]);
         $this->actingAs($owner)->post('https://canadamb.ca/account/terms', [
-            'terms_accepted' => 1, 'terms_version' => \App\Support\LaunchTerms::VERSION,
+            'terms_accepted' => 1, 'terms_version' => LaunchTerms::VERSION,
         ])->assertRedirect('/account/settings')->assertStatus(303);
         $this->post('https://brandonmb.ca/account/properties/'.$item->id.'/publish', $this->submission($item))
             ->assertRedirect()->assertSessionHasNoErrors();
