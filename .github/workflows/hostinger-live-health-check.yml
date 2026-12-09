@@ -1,0 +1,99 @@
+name: Verify live weather preference schema and provider search
+on:
+  push:
+    branches: [ops/weather-preference-live-db3c4baa]
+    paths: [.github/workflows/hostinger-live-health-check.yml]
+permissions:
+  contents: read
+concurrency: canadamb-weather-preferences-live-db3c4baa
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment: hostinger-prelaunch
+    env:
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+    steps:
+      - name: Inspect private operations without running a worker or sending email
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$d/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$d/known"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$d/known" -o IdentitiesOnly=yes -i "$d/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          actual=$(readlink -e "$app/current")
+          [[ "$actual" == "$app/releases/db3c4baacdbd66d540d3377ab923938301ed19f4" && ! -e "$app/update.pause" ]] || exit 1
+          cd "$actual"
+          /usr/bin/php -d display_errors=0 -r '
+            try {
+              require "vendor/autoload.php";
+              $app = require "bootstrap/app.php";
+              $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+              if (!config("network.prelaunch") || config("network.public_registration_enabled") || config("network.public_indexing_enabled")) {
+                echo "Expected private configuration unavailable.",PHP_EOL; exit(1);
+              }
+              $settings=app(\App\Support\NetworkSettings::class);
+              $weather=app(\App\Support\LocalWeather::class);
+              $known=[];
+              foreach (["brandon","winnipeg"] as $slug) {
+                $rows=\App\Models\Location::where("slug",$slug)->limit(2)->get(["id","slug","province","selectable","latitude","longitude"]);
+                $p=$rows->count()===1 ? $rows->first() : null;
+                $known[$slug]=["unique_record"=>$p!==null,"province_mb"=>$p && $p->province==="MB","selectable"=>$p && (bool) $p->selectable,
+                  "latitude_present"=>$p && is_numeric($p->latitude),"longitude_present"=>$p && is_numeric($p->longitude),
+                  "within_supported_bounds"=>$p && is_numeric($p->latitude) && is_numeric($p->longitude)
+                    && (float)$p->latitude>=49 && (float)$p->latitude<=60 && (float)$p->longitude>=-103 && (float)$p->longitude<=-88];
+              }
+              echo "WEATHER_LOCATION_PREREQUISITES ",json_encode($known),PHP_EOL;
+              $migration=\Illuminate\Support\Facades\DB::table("migrations")->where("migration","2026_12_09_000043_create_member_weather_preferences")->count();
+              $ready=\Illuminate\Support\Facades\Schema::hasColumns("member_weather_preferences",["user_id","provider_id","place_name","latitude","longitude","updated_at"]);
+              echo "WEATHER_PREFERENCE_SCHEMA ",json_encode(["ledger_exactly_once"=>$migration===1,"table_ready"=>$ready]),PHP_EOL;
+              if ($migration!==1 || !$ready) exit(1);
+              $network=\App\Models\Site::where("code","network")->where("status","active")->first();
+              if (!$network) exit(1);
+              $hits=$weather->searchManitoba("Oak Lake",$settings->forSite($network));
+              echo "WEATHER_MBTOWN_SEARCH ",json_encode(["verified_manitoba_matches"=>count($hits),"exact_oak_lake"=>count(array_filter($hits, fn($match)=>strcasecmp($match["place_name"],"Oak Lake")===0))]),PHP_EOL;
+              $out=[];
+              foreach(["network","brandon"] as $code) {
+                $site=\App\Models\Site::where("code",$code)->where("status","active")->first();
+                if (!$site) { $out[$code]=["active_portal_found"=>false]; continue; }
+                $place=$code==="brandon" ? $site->location : \App\Models\Location::selectable()->where("slug","winnipeg")->first();
+                if ($code==="network" && !$weather::supported($place)) {
+                  $place=\App\Models\Location::selectable()->where("slug","winnipeg")->first();
+                }
+                $cfg=$settings->forSite($site);
+                $supported=$weather::supported($place);
+                $out[$code]=["active_portal_found"=>true,"configured"=>$weather::configured($cfg),
+                  "location_supported"=>$supported,"valid_observation"=>$supported && $weather->current($place,$cfg)!==null];
+              }
+              echo "WEATHER_HEALTH ",json_encode($out),PHP_EOL;
+              $all=app(\App\Support\QueueInventory::class)->inspect();
+              $queue=array_intersect_key($all,array_flip(["database_queue","ready","delayed","reserved","failed"]));
+              echo "QUEUE_HEALTH ",json_encode($queue),PHP_EOL;
+            } catch (\Throwable $e) {
+              echo "Operations diagnostic exception type: ",get_class($e),PHP_EOL; exit(1);
+            }
+          ' 2>/dev/null
+          if /usr/bin/php artisan schedule:list --no-ansi 2>/dev/null | grep -F -- '--queue=private-email' >/dev/null; then
+            echo 'Private-email scheduler entry present; no worker run by this check.'
+          else
+            echo 'Private-email scheduler entry missing.'; exit 1
+          fi
+          log="$app/shared/storage/logs/scheduler.log"
+          if [[ -f "$log" && ! -L "$log" ]]; then
+            printf 'Scheduler log age seconds: %s\n' "$(($(date +%s) - $(stat -c %Y "$log")))"
+          else
+            echo 'Scheduler log age unavailable'
+          fi
+          REMOTE
