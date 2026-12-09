@@ -4,7 +4,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## Done
 
-- [x] Last verified private release: `6c9a1908` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48254603755/job/148134089353).
+- [x] December 9 private release receipt: `1d44b5aa` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48352282616/job/148477168978).
 - [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
 - [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
 - [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
@@ -12,6 +12,10 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Both site password gates verified; public signup and indexing stay off.
 
 [Production audit](https://github.com/pixel375/canadamb/actions/runs/48230083073/job/148052684233)
+
+- [x] Versioned Terms and one-time 18+ consent behind both gates: signup and existing members, plus the agreed posting surfaces. Private reading, reporting, withdrawal and account controls stay available independently. [Agreement release](https://github.com/pixel375/canadamb/actions/runs/48340303592).
+- [x] Real community, privacy, contact, moderation appeal and copyright guidance on both portals, with one support inbox and five business days as an initial reply target. Both sites' policy and contact pages fit four tested widths. [Policy release](https://github.com/pixel375/canadamb/actions/runs/48348974507).
+- [x] Private property sale/rental posting and renewal use the shared agreement. Existing default owner/landlord publication and independent professional approval remain. [Property release](https://github.com/pixel375/canadamb/actions/runs/48352282616).
 
 ## 1. First batch: no owner testing needed
 
@@ -28,13 +32,14 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 - [x] Web Push synthetic signing, opt-in/revocation, and fail-closed sender checks passed with no external sends. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48245087806).
 - [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
-- [ ] Public real estate: keep private preview working, resolve advertiser authority, brokerage disclosure, consent/photos and moderation/takedown, then obtain separate public approval.
+- [ ] In-gate real estate: verify listing-specific messaging from both portal interfaces and report the exact private release separately. Never send a real inquiry during QA.
+- [ ] Public real estate: keep the password gate. Final Manitoba scope, paid/off-platform arrangements, legal disclosures, actual operator procedures and separate public opening approval remain; the free private portal does not certify regulatory compliance.
 - [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
 
 ## 3. Launch readiness
 
-- [ ] Final Terms, Privacy, Community Rules, appeals and support/moderator ownership; data retention, evidence holds and privacy request/erasure fulfillment.
-- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events and jobs. News is deferred. Review any specific test records before removal; bulk imports are optional.
+- [ ] Final public legal review: verify what mailing contact, if applicable, and provider details need to be published. Confirm retention, evidence holds and request/erasure fulfillment. Private policy and agreed consent are already deployed; automated deletion has not been enabled.
+- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events and jobs. Prepare and review geography against official place records and source licence before any database change. News is deferred; no bulk import or test-record removal is assumed.
 - [x] Both portal desktop/narrow-screen Chromium checks passed, including keyboard navigation, installed worker replacement, offline privacy and recovery. [Browser batch](https://github.com/pixel375/canadamb/actions/runs/48253380587).
 - [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
 - [x] Disposable-runner concurrent smoke and automated SEO checks passed; both live gates and indexing restrictions verified. [Runner evidence](https://github.com/pixel375/canadamb/actions/runs/48246350648/job/148105680217). This is not a production capacity or search-indexing measurement.

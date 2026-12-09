@@ -4,10 +4,11 @@ Start with the [priority checklist](PRIORITY_LAUNCH_CHECKLIST.md). This page sep
 
 ## Verified in private preview
 
-- CanadaMB.ca and BrandonMB.ca are still password-protected. Public signup, indexing, and public property advertising are off. [Exact access and release audit](https://github.com/pixel375/canadamb/actions/runs/48263423419/job/148163824731).
+- CanadaMB.ca and BrandonMB.ca remain password-protected. Public signup, indexing and public property advertising remain off. [December 9 exact access audit](https://github.com/pixel375/canadamb/actions/runs/48352282616/job/148477168978).
 - Behind the passwords, real registration, email verification, and password recovery are enabled. The owner confirmed recovery worked. The branded SMTP smoke reached the owner's inbox, and both footers show the configured support address. Ordinary activity notification mail is enabled privately; a successful synthetic result is not an independently confirmed live notification receipt.
 - Private privacy-request reviews now count each member’s email preferences and delivery records without exposing routing metadata or deleting anything. [Exact private release](https://github.com/pixel375/canadamb/actions/runs/48263423419/job/148163824731).
-- Profile photos/privacy, realtor applications/portfolios, business verification, and private property listings/bookmarks are available. Private preview is not authorization for public advertising.
+- Profile photos/privacy, realtor applications/portfolios, business verification, and private property listings/bookmarks are available. Member signup and posted content use the versioned one-time agreement. Real estate posting and renewal use it too, without removing independent professional approval. Private preview is not authorization for public advertising.
+- [Live community, privacy and support pages](https://github.com/pixel375/canadamb/actions/runs/48348974507) include rules, moderation appeals and copyright reports. One operator watches the support inbox and aims for an initial response within five business days. This is not a resolution guarantee or a legal deadline.
 - Weather uses Winnipeg for CanadaMB guests, account weather choices for signed-in members, and fixed Brandon weather on BrandonMB. The shorter panel and live provider checks are recorded in the priority checklist.
 - Chromium coverage includes keyboard navigation, narrow screens, worker updates, offline recovery, and no caching of private account pages. Physical Android/iOS and screen-reader acceptance are distinct. [Installed-app verification](https://github.com/pixel375/canadamb/actions/runs/48253380587).
 - Scheduler execution was shown by one [controlled queue canary](https://github.com/pixel375/canadamb/actions/runs/47603332229). Disposable-runner load and SEO tests are evidence for those fixtures, not live capacity, continuous monitoring, or search indexing.
@@ -16,14 +17,18 @@ Start with the [priority checklist](PRIORITY_LAUNCH_CHECKLIST.md). This page sep
 
 | Area | What remains |
 | --- | --- |
-| Operator and policy | Confirm final public operator/contact text, who handles privacy/support, appeals, and moderation. Review the existing draft Terms, Privacy, and Community Rules; decide retention, holds, and a safe fulfillment procedure before promising deletion. The private request review is read-only with respect to member data. |
+| Operator and policy | Private policy and user consent are deployed. Before public opening, verify applicable operator mailing/contact disclosure and provider descriptions; decide retention, evidence holds and how to fulfill access/deletion requests. The private request review does not modify member data. |
 | Real notification receipt | Use one approved controlled account to confirm an ordinary activity notification arrives. Do not repeat SMTP setup or the already-confirmed recovery test unless something changes or fails. |
 | Web Push and devices | Opt-in and fail-closed signing were verified with synthetic devices. Production signing is not configured and sending remains off. Separately approve any signing setup and controlled opt-in delivery. Native install/accessibility testing does not require enabling push. |
-| Public property | Keep private preview. Confirm authority, disclosures, photo/consent, how listings are moderated, and how disputes/takedowns are handled before any separately approved public activation. |
+| Public property | Keep private preview while testing advertiser contact. Before separate public approval, confirm Manitoba scope and professional disclosure requirements and review the authority, moderation and takedown procedure. |
 | Opening content | Approve genuine local listings, events, and jobs and any source reuse. Do not import or delete records automatically. Leave all news feed work until closer to release; the owner plans to use ChatGPT Scheduled. |
 | Operations and access | Agree how to monitor service health and whether to run a bounded production capacity check. Review release-time SEO ownership. Then freeze a candidate and authorize browsing, signup, and indexing separately. |
 
 No backup or restore checks are release prerequisites. Preserve existing archives and do not run destructive operations. No approvals, real sends, public indexing, or opening are implied by this handoff.
+
+## Geography source prep
+
+Use separate Statistics Canada geographies so a municipality's total is not misread as a town's population. The [2021 population-centre table](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810001101) and [2021 census-subdivision table](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810000201) are authoritative starting points for Manitoba place review. Record year, geography type and official identifier, filter cross-border centres to the Manitoba part, and reconcile coextensive places, communities with multiple geographic records and pre-existing CanadaMB location IDs before preparing rows. Preserve existing names and account preferences; don't turn unreviewed regional municipalities into single community options. Keep the [Statistics Canada attribution and licence terms](https://www.statcan.gc.ca/en/terms-conditions/open-licence). The [first 2026 census counts are scheduled for February 10, 2027](https://www.statcan.gc.ca/en/census/census-engagement/community-supporter/posters/indigenous-communities). No location import is part of this reconciliation and the 2,000+ enhancement remains on the post-checklist backlog.
 
 ## Opening rehearsal — non-executable review plan
 
