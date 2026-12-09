@@ -6,7 +6,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 - [x] December 9 private release receipt: `a1ce45c9` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48361323291/job/148509725983).
 - [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
-- [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
+- [x] New message/notification email preferences default on and configurable separately; private delivery enabled.
 - [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
 - [x] Profile pictures and privacy settings, realtor applications and portfolios, enhanced business verification, private property listings and bookmarks enabled.
 - [x] Both site password gates verified; public signup and indexing stay off.
@@ -22,7 +22,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Live: configured support email in plain text under the site description and above the version on both portals. Contact us and both passwords remain. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48236091637/job/148072142998).
 - [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
 - [x] Synthetic account verification, recovery, email preferences, and notification delivery/suppression checks passed with no inbox traffic. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48246431113).
-- [ ] Confirm actual activity email receipt separately. Investigate the transient reset error only if it recurs or there is actionable evidence.
+- [x] Both branded activity email variants reached an owner-controlled inbox after the December 9 04:42 UTC private audit. This verifies prior receipt, not what enqueued each email or current production delivery. Corrected notification wording and added an in-memory rendered mail regression for both variants; no new live send. Investigate the transient reset error only if it recurs or there is actionable evidence.
 - [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. A prior [controlled canary](https://github.com/pixel375/canadamb/actions/runs/47603332229) confirmed one automatic queue execution, not continuous uptime or email receipt. [Recent read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077).
 - [x] Brandon/Winnipeg weather and private CanadaMB saved weather preferences live; an Oak Lake lookup passed in production. [On-host verification](https://github.com/pixel375/canadamb/actions/runs/48239750495/job/148083602646).
 - [x] Shorter weather panel and Winnipeg default for signed-out CanadaMB visitors are live. BrandonMB stays fixed, and signed-in account choices are unchanged. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).

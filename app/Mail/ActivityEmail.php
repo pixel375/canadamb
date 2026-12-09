@@ -17,6 +17,6 @@ final class ActivityEmail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.activity');
+        return new Content(text: 'emails.activity', with: ['isPrivateMessage' => $this->message]);
     }
 }

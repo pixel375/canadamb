@@ -1,4 +1,4 @@
-You have a new {{ $message ? 'private message' : 'account notification' }} on CanadaMB.
+You have a new {{ $isPrivateMessage ? 'private message' : 'account notification' }} on CanadaMB.
 
 Sign in to view it:
 {{ $destination }}
