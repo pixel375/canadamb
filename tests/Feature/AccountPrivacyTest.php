@@ -47,6 +47,37 @@ class AccountPrivacyTest extends TestCase
         $this->assertDatabaseCount('oauth_refresh_tokens', 2);
     }
 
+    public function test_erasure_preview_maps_email_records_without_exposing_routing_metadata_or_deleting(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $fingerprint = str_repeat('a', 64);
+        foreach ([$member, $other] as $user) {
+            DB::table('member_email_preferences')->insert(['user_id' => $user->id, 'messages' => false]);
+            DB::table('transactional_email_events')->insert([
+                'user_id' => $user->id,
+                'kind' => 'message',
+                'event_id' => 85941,
+                'recipient_fingerprint' => $fingerprint,
+                'created_at' => now(),
+            ]);
+        }
+
+        $counts = PrivacyImpact::counts($member->id);
+        $plan = PrivacyImpact::erasurePlan($counts, $member->id);
+        $this->assertSame(1, $counts['Email preferences'] ?? null);
+        $this->assertSame(1, $counts['Transactional email delivery records'] ?? null);
+        $this->assertArrayHasKey('Email preferences', $plan['groups']['Credentials and private preferences — review revocation']);
+        $this->assertArrayHasKey('Transactional email delivery records', $plan['groups']['Evidence, operator history and other records — review retention']);
+        $this->assertNotContains('member_email_preferences.user_id', $plan['unknown_references']);
+        $this->assertNotContains('transactional_email_events.user_id', $plan['unknown_references']);
+        $this->assertStringNotContainsString($fingerprint, json_encode($plan));
+        $this->assertStringNotContainsString('85941', json_encode($plan));
+        $this->assertFalse($plan['execution_allowed']);
+        $this->assertDatabaseCount('member_email_preferences', 2);
+        $this->assertDatabaseCount('transactional_email_events', 2);
+    }
+
     public function test_erasure_plan_flags_unmapped_schema_without_executing_changes(): void
     {
         $member = User::factory()->create();
