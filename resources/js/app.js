@@ -1181,12 +1181,10 @@ if (weatherWidgets.length) {
     const drawer = document.getElementById('site-drawer');
     let suspended = false;
     const visible = () => !suspended && !document.hidden && (desktop.matches || drawer?.open);
-    const timeFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Winnipeg', hour: 'numeric', minute: '2-digit' });
     let lastAttempt = 0, observedAt = 0, pending = false, timer;
     const hideWeather = () => {
         for (const widget of weatherWidgets) {
             widget.hidden = true;
-            widget.parentElement.querySelector('[data-weather-disclaimer]').hidden = true;
         }
     };
     const schedule = () => {
@@ -1222,9 +1220,7 @@ if (weatherWidgets.length) {
             observedAt = weather.observed_at * 1000;
             for (const widget of weatherWidgets) {
                 widget.querySelector('[data-weather-value]').textContent = (typeof place === 'string' && place ? place + ' · ' : '') + weather.temperature_c + '°C · ' + weather.condition;
-                widget.querySelector('[data-weather-observed]').textContent = ' · Observed ' + timeFormat.format(new Date(observedAt));
                 widget.hidden = false;
-                widget.parentElement.querySelector('[data-weather-disclaimer]').hidden = false;
             }
         } catch {
             observedAt = 0;

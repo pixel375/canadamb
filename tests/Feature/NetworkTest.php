@@ -107,9 +107,9 @@ class NetworkTest extends TestCase
     {
         $this->travelTo('2026-01-15 18:30:00 UTC');
         $this->get('https://brandonmb.ca/')->assertOk()->assertSee('local-context-bar', false)->assertSee('drawer-local-context', false)
-            ->assertSee('12:30 pm')->assertSee('Manitoba time');
+            ->assertSee('12:30 pm')->assertDontSee('Manitoba time');
         $this->travelTo('2026-07-15 18:30:00 UTC');
-        $this->get('https://canadamb.ca/')->assertOk()->assertSee('1:30 pm')->assertSee('Manitoba time');
+        $this->get('https://canadamb.ca/')->assertOk()->assertSee('1:30 pm')->assertDontSee('Manitoba time');
     }
 
     public function test_each_active_domain_has_its_own_identity(): void

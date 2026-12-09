@@ -34,6 +34,6 @@ final class LocalWeatherController extends Controller
         abort_unless(LocalWeather::supported($place), 404);
         $current = $weather->current($place, $published);
 
-        return response()->json(['weather' => $current], $current ? 200 : 503)->header('Cache-Control', 'private, no-store');
+        return response()->json(['weather' => $current, 'place' => $place->name], $current ? 200 : 503)->header('Cache-Control', 'private, no-store');
     }
 }

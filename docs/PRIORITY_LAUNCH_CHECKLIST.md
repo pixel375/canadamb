@@ -19,7 +19,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
 - [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
 - [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. [Read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077). Actual private notification delivery is a separate acceptance check.
-- [ ] Verify Brandon/Winnipeg weather live, then verify the new private CanadaMB weather preference and provider-supported custom Manitoba town choice. See [weather plan](WEATHER_LOCATION_PLAN.md).
+- [x] Brandon/Winnipeg weather and private CanadaMB saved weather preferences live; an Oak Lake lookup passed in production. [On-host verification](https://github.com/pixel375/canadamb/actions/runs/48239750495/job/148083602646).
+- [ ] Simplify the weather panel and show Winnipeg for signed-out CanadaMB visitors. Keep fixed local portals and signed-in account choices independent.
 
 ## 2. Next: selected features with configuration or review gates
 

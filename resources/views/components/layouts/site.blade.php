@@ -100,6 +100,10 @@
     // These links appear in both the desktop and mobile menus. Evaluate the
     // display permissions once; route gates and write checks remain independent.
     $navigationUser = $isPreview ? null : auth()->user();
+    $localContextPlace = $browsePlace;
+    if (!$isPreview && $site->isNetwork() && $navigationUser === null && \App\Support\LocalWeather::configured($networkSettings)) {
+        $localContextPlace = \App\Models\Location::selectable()->where('slug', 'winnipeg')->first();
+    }
     $showNetworkAdmin = $navigationUser && $navigationUser->can('manage-network');
     $showLocalModeration = $navigationUser && !$showNetworkAdmin && $navigationUser->can('moderate-community');
     $registerLink = !$isPreview && !$navigationUser && app(\App\Support\NetworkSettings::class)->registrationAllowed() ? ($site->isNetwork() || \App\Support\SignupLocations::enabled() ? '/register' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/register?community='.$site->id)) : null;
@@ -107,7 +111,7 @@
 @if($isPreview)<aside class="preview-notice">Preview of {{ $site->name }} <a href="/admin/communities/{{ $site->id }}">Return to community settings</a></aside>@endif
 <header class="site-header">
     @unless($isPreview)
-        <div class="local-context-bar"><div class="container"><x-local-context :place="$browsePlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div></div>
+        <div class="local-context-bar"><div class="container"><x-local-context :place="$localContextPlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div></div>
     @endunless
     <div class="container masthead">
         @unless($isPreview)
@@ -239,7 +243,7 @@
         <strong>Explore {{ $site->name }}</strong>
         <button id="site-menu-close" class="site-drawer-close" type="button" aria-label="Close menu"><x-icon name="close" size="22"/></button>
     </div>
-    <div class="drawer-local-context"><x-local-context :place="$browsePlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div>
+    <div class="drawer-local-context"><x-local-context :place="$localContextPlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div>
     @if($quickSection)
         <div class="site-drawer-quick">
             <form class="site-drawer-search" action="/{{ $quickSection }}" method="get" role="search">
