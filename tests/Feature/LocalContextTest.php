@@ -45,6 +45,32 @@ class LocalContextTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_signed_out_canadamb_uses_winnipeg_and_keeps_the_weather_panel_short(): void
+    {
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $owner = User::factory()->create(['role' => 'super_admin']);
+        $settings = app(NetworkSettings::class);
+        $settings->saveDraft($owner->id, fn (array $current) => array_replace($current, [
+            'weather_enabled' => true,
+            'weather_key_encrypted' => Crypt::encryptString('fixture-weather-sidebar-key'),
+        ]));
+        $this->actingAs($owner)->post('https://canadamb.ca/admin/settings/publish', [
+            'configuration_version' => NetworkSettings::stateVersion($settings->state()),
+        ])->assertRedirect();
+        auth()->logout();
+
+        $this->get('https://canadamb.ca/?location=brandon')->assertOk()
+            ->assertSee('data-local-weather="/local-weather/'.$winnipeg->id.'"', false)
+            ->assertDontSee('data-local-weather="/local-weather/'.$brandon->id.'"', false)
+            ->assertSee('data-manitoba-clock', false)
+            ->assertDontSee('Manitoba time')
+            ->assertDontSee('data-weather-observed', false)
+            ->assertDontSee('Informational only');
+        $this->get('https://brandonmb.ca/?location=winnipeg')->assertOk()
+            ->assertSee('data-local-weather="/local-weather/'.$brandon->id.'"', false);
+    }
+
     public function test_weather_is_opt_in_encrypted_scoped_cached_and_never_exposes_credentials(): void
     {
         Http::preventStrayRequests();
