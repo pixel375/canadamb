@@ -74,6 +74,7 @@ Route::view('/contact', 'pages.contact');
 Route::view('/safety', 'pages.safety');
 Route::view('/privacy-overview', 'pages.privacy-overview');
 Route::view('/policies', 'pages.policies');
+Route::view('/terms/2026-12-v1', 'pages.terms.2026-12-v1');
 Route::get('/users/{user}', [UserProfileController::class, 'show'])->whereNumber('user');
 Route::get('/users/{user}/avatar', [UserProfileController::class, 'avatar'])->whereNumber('user')->middleware('throttle:120,1,member-avatar');
 Route::middleware('auth')->group(function () {

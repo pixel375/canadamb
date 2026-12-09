@@ -40,6 +40,9 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
     };
     try {
         await visit(guest, '/register');
+        const terms = guest.getByRole('checkbox', { name: /18 or older and agree to the Terms of Service/ });
+        check(await terms.isVisible() && await terms.getAttribute('required') !== null && !await terms.isChecked(), 'Registration should show mandatory, unchecked terms consent');
+        check((await guest.getByRole('link', { name: 'Read the Terms of Service' }).getAttribute('href')).startsWith('/terms/'), 'Registration should link to the edition the member will accept');
         await field(guest).waitFor({ state: 'hidden' });
         await checkKnown(guest);
         console.log('PASS: registration conditional field and exact normalized match');

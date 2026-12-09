@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\Identity;
+use App\Support\LaunchTerms;
 use App\Support\NetworkUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -124,6 +125,7 @@ class PassOneSsoTest extends TestCase
         $this->get($central.'/register?community=https%3A%2F%2Fevil.example')->assertOk()->assertDontSee('name="community"', false);
         $this->get($central.'/register?community='.$site->id)->assertOk()->assertSee('name="community" value="'.$site->id.'"', false);
         $this->post($central.'/register', [
+            'terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION,
             'name' => 'Brandon Tester', 'email' => 'brandon@example.test', 'community' => $site->id,
             'password' => 'A-long-test-password-44', 'password_confirmation' => 'A-long-test-password-44',
         ])->assertRedirect('/email/verify');

@@ -58,6 +58,13 @@
             @endif
             @if($mode === 'login')<input type="hidden" name="remember" value="0"><label class="checkbox-line"><input type="checkbox" name="remember" value="1" @checked(old('remember', '1'))><span>Keep me signed in</span></label>@endif
             @if(in_array($mode, ['register', 'reset'], true))<x-password-field name="password_confirmation" label="Confirm password" autocomplete="new-password" :minimum="8"/>@endif
+            @if($mode === 'register')
+                <input type="hidden" name="terms_version" value="{{ \App\Support\LaunchTerms::VERSION }}">
+                <div>
+                    <label class="checkbox-line"><input type="checkbox" name="terms_accepted" value="1" required> <span>I am 18 or older and agree to the Terms of Service.</span></label>
+                    <p class="field-note"><a class="text-link" href="{{ \App\Support\LaunchTerms::PATH }}">Read the Terms of Service</a> · <a class="text-link" href="/privacy-overview">Account privacy</a></p>
+                </div>
+            @endif
             @if($mode === 'verify')<p>Open the verification link in your email. You can request a new link here.</p>@endif
             <div><button class="button button-primary">{{ match($mode) { 'forgot' => 'Send reset link', 'verify' => 'Resend verification link', default => $title } }}</button></div>
         </form>

@@ -5,12 +5,15 @@ namespace App\Actions\Fortify;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Identity;
+use App\Support\LaunchTerms;
 use App\Support\NetworkSettings;
 use App\Support\SignupLocations;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
@@ -29,6 +32,11 @@ class CreateUser implements CreatesNewUsers
             'name' => Identity::displayNameRules(),
             'email' => ['required', 'string', 'email', 'max:254'],
             'password' => Identity::passwordRules(),
+            'terms_accepted' => ['accepted'],
+            'terms_version' => ['required', 'string', Rule::in([LaunchTerms::VERSION])],
+        ], [
+            'terms_accepted.accepted' => 'Confirm you are 18 or older and agree to the Terms of Service.',
+            'terms_version.in' => 'The terms have changed. Review the current terms and try again.',
         ])->validate();
 
         if (User::whereRaw('LOWER(email) = ?', [$data['email']])->exists()) {
@@ -40,7 +48,8 @@ class CreateUser implements CreatesNewUsers
                 $site = request()->attributes->get('site');
                 $custom = SignupLocations::customRegistration($input, $site);
                 $location = $custom ? null : SignupLocations::forRegistration($input, $site);
-                $user = User::create($data);
+                $user = User::create(Arr::only($data, ['name', 'email', 'password']));
+                Audit::record(LaunchTerms::ACCEPTED_ACTION, $user->id, $site?->id, ['version' => LaunchTerms::VERSION]);
                 if ($custom) {
                     SignupLocations::recordCustomRegistration($user, $input);
                 } elseif ($location !== null) {

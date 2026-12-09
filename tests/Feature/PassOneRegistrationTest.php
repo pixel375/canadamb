@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Notifications\PrivateVerifyEmail;
+use App\Support\LaunchTerms;
 use App\Support\NetworkSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ class PassOneRegistrationTest extends TestCase
         $this->get('https://canadamb.ca/register')->assertOk();
         Notification::fake();
         $this->post('https://canadamb.ca/register', [
+            'terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION,
             'name' => 'Taylor Tester', 'email' => ' TAYLOR@example.test ',
             'password' => 'Long-test-password-42', 'password_confirmation' => 'Long-test-password-42',
         ])->assertRedirect('/email/verify');
@@ -125,6 +127,7 @@ class PassOneRegistrationTest extends TestCase
         $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
         $this->get('https://canadamb.ca/register')->assertOk()->assertDontSee('Prelaunch does not send verification email');
         $this->post('https://canadamb.ca/register', [
+            'terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION,
             'name' => 'Real Preview Member', 'email' => 'real-member@example.test',
             'password' => 'Long-test-password-42', 'password_confirmation' => 'Long-test-password-42',
         ])->assertRedirect('/email/verify');
@@ -153,7 +156,7 @@ class PassOneRegistrationTest extends TestCase
         $this->withCookie(config('session.cookie'), session()->getId())
             ->get($origin)->assertOk()->assertSee('The email field must be a string.');
         $this->post($origin, ['name' => 'Tester', 'email' => 'valid@example.test', 'password' => 'justlettersandmore', 'password_confirmation' => 'justlettersandmore'])->assertSessionHasErrors('password');
-        $valid = ['name' => 'Tester', 'email' => ' EXISTING@example.test ', 'password' => 'Long-test-password-42', 'password_confirmation' => 'Long-test-password-42'];
+        $valid = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Tester', 'email' => ' EXISTING@example.test ', 'password' => 'Long-test-password-42', 'password_confirmation' => 'Long-test-password-42'];
         $this->post($origin, $valid)->assertSessionHasErrors('email');
         $this->post($origin, ['password_confirmation' => 'mismatch'] + $valid)->assertSessionHasErrors('password');
         $this->post($origin, [])->assertSessionHasErrors('name');

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\CommunitySuggestions;
+use App\Support\LaunchTerms;
 use App\Support\OtherRuralRelease;
 use App\Support\OtherRuralSchema;
 use App\Support\PrelaunchFeatureRelease;
@@ -83,7 +84,7 @@ class SignupLocationsTest extends TestCase
         Notification::fake();
         config(['network.signup_locations' => true]);
         $brandon = Location::where('slug', 'brandon')->sole();
-        $data = ['name' => 'New member', 'email' => 'trap-test@example.test', 'password' => 'Test4567',
+        $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'New member', 'email' => 'trap-test@example.test', 'password' => 'Test4567',
             'password_confirmation' => 'Test4567', 'location_id' => $brandon->id, 'location_public' => '1'];
         foreach (['https://canadamb.ca/register', 'https://brandonmb.ca/register'] as $url) {
             $this->get($url)->assertOk()->assertSee('name="contact_confirmation"', false);
@@ -104,7 +105,7 @@ class SignupLocationsTest extends TestCase
         $url = 'https://canadamb.ca/register';
         $brandon = Location::where('slug', 'brandon')->sole();
         $this->get($url)->assertOk()->assertSee('Select a Manitoba community')->assertSee('will be shown on your public profile');
-        $data = ['name' => 'New member', 'email' => 'new@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567'];
+        $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'New member', 'email' => 'new@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567'];
         $this->post($url, $data)->assertSessionHasErrors(['location_id', 'location_public']);
         $this->post($url, $data + ['location_id' => 999999, 'location_public' => '1'])->assertSessionHasErrors('location_id');
         $this->post($url, $data + ['location_id' => $brandon->id])->assertSessionHasErrors('location_public');
@@ -130,7 +131,7 @@ class SignupLocationsTest extends TestCase
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $this->get($url)->assertOk()->assertSee('This signup is for Brandon')->assertDontSee('name="location_id"', false);
-        $data = ['name' => 'Brandon member', 'email' => 'local@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_public' => '1'];
+        $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Brandon member', 'email' => 'local@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_public' => '1'];
         $this->post($url, $data + ['location_id' => $winnipeg->id])->assertSessionHasErrors('location_id');
         $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect('https://canadamb.ca/email/verify');
         $user = User::where('email', 'local@example.test')->sole();
@@ -184,7 +185,7 @@ class SignupLocationsTest extends TestCase
         config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
         $url = 'https://canadamb.ca/register';
         $this->get($url)->assertOk()->assertSee('Other / Custom');
-        $data = ['name' => 'Rural signup', 'email' => 'rural-signup@example.test', 'password' => 'Test4567',
+        $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Rural signup', 'email' => 'rural-signup@example.test', 'password' => 'Test4567',
             'password_confirmation' => 'Test4567', 'location_id' => 'other-rural', 'location_public' => '1'];
         $this->post($url, $data)->assertSessionHasErrors('custom_community');
         $this->assertDatabaseCount('users', 0);
@@ -218,7 +219,7 @@ class SignupLocationsTest extends TestCase
     {
         Notification::fake();
         config(['network.signup_locations' => true, 'network.community_suggestions' => true]);
-        $this->post('https://canadamb.ca/register', ['name' => 'Rural signup', 'email' => 'known-rural@example.test',
+        $this->post('https://canadamb.ca/register', ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Rural signup', 'email' => 'known-rural@example.test',
             'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_id' => 'other-rural',
             'custom_community' => '  bRaNdOn  ', 'location_public' => '1'])->assertRedirect()->assertSessionHasNoErrors();
         $user = User::where('email', 'known-rural@example.test')->sole();
@@ -236,7 +237,7 @@ class SignupLocationsTest extends TestCase
         $brandon = Location::where('slug', 'brandon')->sole();
         $suggestion = CommunitySuggestions::submit($member, 'Alternate signup fixture')['suggestion_id'];
         CommunitySuggestions::review($admin, $suggestion, ['action' => 'link', 'location_id' => $brandon->id, 'review_note' => 'Reviewed against official source.']);
-        $this->post('https://canadamb.ca/register', ['name' => 'Rural signup', 'email' => 'alternate-rural@example.test',
+        $this->post('https://canadamb.ca/register', ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Rural signup', 'email' => 'alternate-rural@example.test',
             'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_id' => 'other-rural',
             'custom_community' => 'Alternate signup fixture', 'location_public' => '1'])->assertRedirect()->assertSessionHasNoErrors();
         $user = User::where('email', 'alternate-rural@example.test')->sole();

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\Identity;
+use App\Support\LaunchTerms;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -30,10 +31,10 @@ class IdentityTest extends TestCase
     public function test_registration_verification_and_password_reset_use_the_central_identity(): void
     {
         Notification::fake();
-        $this->post('https://canadamb.ca/register', ['name' => 'Short', 'email' => 'short@example.test',
+        $this->post('https://canadamb.ca/register', ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Short', 'email' => 'short@example.test',
             'password' => 'Test123', 'password_confirmation' => 'Test123'])
             ->assertSessionHasErrors('password');
-        $this->post('https://canadamb.ca/register', ['name' => 'Taylor', 'email' => 'Taylor@example.test',
+        $this->post('https://canadamb.ca/register', ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Taylor', 'email' => 'Taylor@example.test',
             'password' => 'Test4567', 'password_confirmation' => 'Test4567'])
             ->assertSessionHasNoErrors()->assertRedirect();
         $user = User::sole();
@@ -63,7 +64,7 @@ class IdentityTest extends TestCase
 
     public function test_display_names_use_consistent_validation_in_signup_and_settings(): void
     {
-        $this->post('https://canadamb.ca/register', ['name' => "\u{200B}", 'email' => 'invisible@example.test',
+        $this->post('https://canadamb.ca/register', ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => "\u{200B}", 'email' => 'invisible@example.test',
             'password' => 'Test4567', 'password_confirmation' => 'Test4567'])->assertSessionHasErrors('name');
         $this->assertDatabaseCount('users', 0);
         $member = User::factory()->create();
