@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-
 use App\Http\Responses\PasswordResetRequested;
 use App\Support\NetworkSettings;
 use App\Support\PrivateMail;
