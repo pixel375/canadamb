@@ -29,7 +29,6 @@ class AccountExportController extends Controller
     ];
 
     private const OPTIONAL = [
-        'weather-preferences' => ['member_weather_preferences', 'user_id', ['place_name', 'provider_id', 'updated_at']],
         'business-profile-media' => ['business_profile_media', 'author_id', ['id', 'business_id', 'kind', 'status', 'created_at', 'updated_at']],
         'advertising-requests' => ['advertising_campaigns', 'author_id', ['id', 'business_id', 'site_id', 'placement', 'title', 'body', 'starts_on', 'weeks', 'estimated_cents', 'status', 'created_at', 'updated_at']],
         'property-saved-items' => ['property_saved_items', 'user_id', ['id', 'site_id', 'kind', 'property_listing_id', 'name', 'filters', 'created_at']],
@@ -190,6 +189,12 @@ class AccountExportController extends Controller
                 ->where('community_events.author_id', $member)
                 ->selectRaw('event_series_occurrences.event_id AS export_id, event_series_occurrences.series_key, event_series_occurrences.position, event_series_occurrences.original_count, event_series_occurrences.frequency');
             $sections['event-series-occurrences'] = DB::query()->fromSub($occurrences, 'export_records');
+        }
+
+        if (Schema::hasTable('member_weather_preferences')) {
+            $weather = DB::table('member_weather_preferences')->where('user_id', $member)
+                ->selectRaw('user_id as export_id, place_name, provider_id, updated_at');
+            $sections['weather-preferences'] = DB::query()->fromSub($weather, 'export_records');
         }
 
         return $sections;

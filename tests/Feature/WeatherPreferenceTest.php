@@ -76,6 +76,8 @@ class WeatherPreferenceTest extends TestCase
         $this->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => 8001])->assertSessionHasNoErrors()
             ->assertRedirect('/account/settings');
         $this->assertDatabaseHas('member_weather_preferences', ['user_id' => $member->id, 'place_name' => 'Oak Lake']);
+        $this->post($base.'/account/data-export', ['current_password' => 'password', 'section' => 'weather-preferences'])
+            ->assertOk()->assertJsonPath('records.0.place_name', 'Oak Lake')->assertJsonMissingPath('records.0.latitude');
         $this->getJson($base.'/local-weather/account')->assertOk()->assertJsonPath('place', 'Oak Lake')
             ->assertDontSee('fixture-weather-preference-key');
         $this->post($base.'/account/settings/weather-location', ['action' => 'reset'])->assertRedirect('/account/settings');
