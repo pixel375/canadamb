@@ -17,6 +17,7 @@ use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
 use App\Support\MemberAvatars;
+use App\Support\MemberEmailPreferences;
 use App\Support\MemberProfiles;
 use App\Support\SignupLocations;
 use Illuminate\Contracts\View\View;
@@ -136,8 +137,28 @@ class UserProfileController extends Controller
     public function settings(Request $request): View
     {
         return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id),
+            'emailPreferences' => MemberEmailPreferences::available() ? MemberEmailPreferences::forMember($request->user()->id) : null,
             'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null,
             'avatarEnabled' => MemberAvatars::enabled(), 'avatar' => MemberAvatars::stored($request->user()->id)]);
+    }
+
+    public function updateEmailPreferences(Request $request): RedirectResponse
+    {
+        abort_unless(MemberEmailPreferences::available(), 404);
+        $data = $request->validate(['messages' => 'required|boolean', 'notifications' => 'required|boolean', 'email_version' => 'required|string|size:64']);
+        DB::transaction(function () use ($request, $data) {
+            $member = $request->user()->id;
+            User::lockForUpdate()->findOrFail($member);
+            $current = MemberEmailPreferences::forMember($member);
+            if (! hash_equals(MemberEmailPreferences::version($current), $data['email_version'])) {
+                throw ValidationException::withMessages(['email_version' => 'Your email preferences changed. Reload before saving.']);
+            }
+            DB::table('member_email_preferences')->updateOrInsert(['user_id' => $member], [
+                'messages' => (bool) $data['messages'], 'notifications' => (bool) $data['notifications'],
+            ]);
+        }, attempts: 3);
+
+        return redirect('/account/settings')->with('status', 'Email preferences saved across the network.');
     }
 
     public function avatar(User $user)

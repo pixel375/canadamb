@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\ActivityEmail;
+use App\Models\Conversation;
+use App\Models\User;
+use App\Notifications\PrivateResetPassword;
+use App\Notifications\PrivateVerifyEmail;
+use App\Support\MemberEmailPreferences;
+use App\Support\TransactionalEmail;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+class TransactionalEmailTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function runDatabaseMigrations(): void
+    {
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () {
+            $this->artisan('migrate:fresh')->assertSuccessful();
+            \Illuminate\Foundation\Testing\RefreshDatabaseState::$migrated = false;
+            \Illuminate\Foundation\Testing\RefreshDatabaseState::$inMemoryConnections = [];
+        });
+    }
+
+    private function allow(User $user): void
+    {
+        config(['network.prelaunch' => true, 'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false, 'mail.default' => 'array',
+            'network.private_activity_mail' => true, 'network.private_identity_mail' => true,
+            'network.private_mail_recipient_sha256' => hash('sha256', strtolower($user->email))]);
+    }
+
+    public function test_account_preferences_are_independent_and_network_wide(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $defaults = ['messages' => true, 'notifications' => true];
+        $this->assertSame($defaults, MemberEmailPreferences::forMember($member->id));
+        $this->actingAs($member)->post('https://brandonmb.ca/account/settings/email-preferences', [
+            'messages' => '0', 'notifications' => '1', 'email_version' => MemberEmailPreferences::version($defaults), 'user_id' => $other->id,
+        ])->assertRedirect('/account/settings');
+        $this->assertSame(['messages' => false, 'notifications' => true], MemberEmailPreferences::forMember($member->id));
+        $this->assertSame($defaults, MemberEmailPreferences::forMember($other->id));
+        $this->get('https://canadamb.ca/account/settings')->assertOk()->assertSee('Email notifications');
+    }
+
+    public function test_message_delivery_is_generic_single_attempt_and_rechecks_opt_out(): void
+    {
+        Mail::fake();
+        Queue::fake();
+        $sender = User::factory()->create();
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $this->allow($member);
+        $thread = Conversation::create(['buyer_id' => $sender->id, 'seller_id' => $member->id, 'inquiry_title' => 'private fixture', 'direct_kind' => 'member']);
+        $message = $thread->messages()->create(['sender_id' => $sender->id, 'body' => 'secret fixture body']);
+        TransactionalEmail::record('message', $message->id, $member->id);
+        TransactionalEmail::record('message', $message->id, $member->id);
+        TransactionalEmail::record('message', $message->id, $other->id);
+        $this->assertDatabaseCount('transactional_email_events', 1);
+        $id = DB::table('transactional_email_events')->value('id');
+        TransactionalEmail::deliver($id);
+        TransactionalEmail::deliver($id);
+        Mail::assertSent(ActivityEmail::class, 1);
+        Mail::assertSent(ActivityEmail::class, fn (ActivityEmail $mail) => $mail->hasTo($member->email)
+            && $mail->destination === 'https://canadamb.ca/account/messages');
+        $next = $thread->messages()->create(['sender_id' => $sender->id, 'body' => 'second fixture']);
+        TransactionalEmail::record('message', $next->id, $member->id);
+        DB::table('member_email_preferences')->insert(['user_id' => $member->id, 'messages' => false, 'notifications' => true]);
+        TransactionalEmail::deliver(DB::table('transactional_email_events')->max('id'));
+        Mail::assertSent(ActivityEmail::class, 1);
+        $this->assertDatabaseCount('transactional_email_events', 2);
+    }
+
+    public function test_identity_mail_requires_separate_controlled_recipient_and_preserves_password(): void
+    {
+        Notification::fake();
+        $member = User::factory()->create();
+        $other = User::factory()->unverified()->create();
+        $password = $member->password;
+        $this->allow($member);
+        $member->sendPasswordResetNotification('synthetic-token');
+        $other->sendEmailVerificationNotification();
+        Notification::assertSentTo($member, PrivateResetPassword::class);
+        Notification::assertNothingSentTo($other);
+        $this->assertSame($password, $member->fresh()->password);
+        $this->allow($other);
+        $other->sendEmailVerificationNotification();
+        $other->sendPasswordResetNotification('synthetic-token');
+        Notification::assertSentTo($other, PrivateVerifyEmail::class);
+        Notification::assertNotSentTo($other, PrivateResetPassword::class);
+        config(['network.private_identity_mail' => false]);
+        Notification::fake();
+        $other->sendEmailVerificationNotification();
+        Notification::assertNothingSent();
+    }
+}

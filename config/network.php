@@ -59,6 +59,9 @@ $settings = [
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
     'agent_profiles' => env('CANADAMB_AGENT_PROFILES_ENABLED', false),
     'agent_portfolios' => env('CANADAMB_AGENT_PORTFOLIOS_ENABLED', false),
+    'private_identity_mail' => env('CANADAMB_PRIVATE_IDENTITY_MAIL', false),
+    'private_activity_mail' => env('CANADAMB_PRIVATE_ACTIVITY_MAIL', false),
+    'private_mail_recipient_sha256' => env('CANADAMB_PRIVATE_MAIL_RECIPIENT_SHA256'),
     'member_profiles' => env('CANADAMB_MEMBER_PROFILES_ENABLED', false),
     'member_avatars' => env('CANADAMB_MEMBER_AVATARS_ENABLED', false),
     // Separate, fail-closed switch for any future verified public publication.

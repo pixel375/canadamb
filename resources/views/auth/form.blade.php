@@ -15,7 +15,7 @@
 <x-layouts.site :title="$title">
     <div class="container page-shell auth-shell">
         <div class="auth-intro"><span class="member-profile-avatar"><x-icon name="person" size="27"/></span><div><p class="section-label">One CanadaMB account</p><h1>{{ $title }}</h1><p>{{ match($mode) { 'register' => 'One account for all Manitoba communities.', 'login' => 'Welcome back.', 'verify' => 'Verify your account before posting or messaging.', default => 'Manage access to your CanadaMB account.' } }}</p></div></div>
-        @if(config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true))
+        @if(config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true) && !config('network.private_identity_mail'))
             <div class="panel form-stack">
                 @if($mode === 'verify')
                     <p>Prelaunch does not send verification email. Ask the administrator coordinating your test to verify your account, then check again.</p>

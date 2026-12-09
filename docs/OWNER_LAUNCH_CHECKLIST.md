@@ -21,7 +21,8 @@ Private candidate only. No approval implied. Use [current ordered handoff](CURRE
 
 ## 2. Providers and infrastructure
 - [ ] Confirm DNS/TLS and shared-root SSO for CanadaMB and BrandonMB; test actual verified email and password recovery with controlled accounts.
-- [ ] Configure approved SMTP and monitored support; verify SPF/DKIM/DMARC and mail delivery. No secrets in repository/logs.
+- [ ] SMTP transport and sender accepted in controlled run 48219495191; owner confirmed inbox and support delivery. SPF/DKIM/DMARC and actual private verification/reset/activity acceptance remain separate. Keep global prelaunch array transport; independently authorize only a controlled recipient. No secrets in repository/logs.
+- [ ] Verify separate default-on Messages and Notifications email preferences, verified recipients, delivery-time opt-out, at-most-once event processing and generic authenticated links on both portals. No replay, bulk or announcement mail.
 - [ ] Selected weather and Web Push: configure approved provider/VAPID credentials, consent and revocation; prove controlled delivery. News included but automatic feed polling requires separate reuse/editorial approval. Keep unapproved delivery disabled.
 - [ ] Selected public real estate: complete RE-01–07, property advertiser/authority/regulatory review, independent publication/renewal/revocation, private-device acceptance and separate feature approval before opening.
 - [ ] Check hPanel 200 GB disk / 600,000 inode / 3 GB RAM / 2 CPU limits against actual account dashboard, including shared storage, DB, mail, backups and temporary builds. Host filesystem df is not account quota. Check PHP processes/connections, 5xx and scheduler/queue logs; record actual baseline and owner-approved headroom/stop criteria.

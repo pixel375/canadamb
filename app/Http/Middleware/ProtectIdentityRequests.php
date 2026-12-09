@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\NetworkSettings;
+use App\Support\PrivateMail;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -16,7 +17,9 @@ class ProtectIdentityRequests
             abort(404);
         }
 
-        if (config('network.prelaunch') && $request->is('reset-password', 'reset-password/*', 'email/verification-notification')) {
+        $email = $request->is('email/*') ? $request->user()?->email : $request->input('email');
+        $privateIdentity = is_string($email) && PrivateMail::allowed('identity', $email);
+        if (config('network.prelaunch') && ! $privateIdentity && $request->is('reset-password', 'reset-password/*', 'email/verification-notification')) {
             return redirect($request->is('email/*') ? '/email/verify' : '/forgot-password');
         }
 
@@ -24,9 +27,9 @@ class ProtectIdentityRequests
             return $next($request);
         }
 
-        return app(ThrottleRequests::class)->handle($request, function (Request $request) use ($next) {
-            if (config('network.prelaunch') && $request->is('forgot-password')) {
-                return redirect('/forgot-password');
+        return app(ThrottleRequests::class)->handle($request, function (Request $request) use ($next, $privateIdentity) {
+            if (config('network.prelaunch') && $request->is('forgot-password') && ! $privateIdentity) {
+                return app(\App\Http\Responses\PasswordResetRequested::class)->toResponse($request);
             }
             // Fortify normalizes the email before the registration action validates it.
             $request->validate(['email' => 'sometimes|required|string|max:254']);

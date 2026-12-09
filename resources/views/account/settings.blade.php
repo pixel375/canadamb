@@ -10,6 +10,15 @@
             @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
         </form>
+        @if($emailPreferences !== null)
+            <form class="panel form-stack" method="post" action="/account/settings/email-preferences">@csrf
+                <h2>Email notifications</h2>
+                <input type="hidden" name="email_version" value="{{ \App\Support\MemberEmailPreferences::version($emailPreferences) }}">
+                <label>Messages<select name="messages"><option value="1" @selected($emailPreferences['messages'])>On</option><option value="0" @selected(!$emailPreferences['messages'])>Off</option></select></label>
+                <label>Notifications<select name="notifications"><option value="1" @selected($emailPreferences['notifications'])>On</option><option value="0" @selected(!$emailPreferences['notifications'])>Off</option></select></label>
+                <button class="button button-primary">Save email preferences</button>
+            </form>
+        @endif
         @if($avatarEnabled || $avatar?->image_path)
             <section class="panel form-stack" id="profile-picture">
                 <h2>Profile picture</h2>

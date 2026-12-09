@@ -686,6 +686,8 @@ class MessagesController extends Controller
         }
         Conversation::whereKey($thread->id)->where($marker, '<', $message->id)->update($changes);
 
+        \App\Support\TransactionalEmail::record('message', $message->id, $thread->other($id));
+
         return $message;
     }
 }

@@ -13,6 +13,8 @@ final class ReplyPublication
     {
         abort_unless($thread->status === 'approved' && $item->status === 'pending', 409);
         $thread->forceFill(['last_activity_at' => now()])->save();
+        $previous = config('network.private_activity_mail')
+            ? DB::table('community_notifications')->where('reply_id', $item->id)->pluck('id')->all() : [];
         DB::table('community_notifications')->insertUsing(['user_id', 'reply_id', 'created_at'],
             DB::table('community_thread_follows')->where('thread_id', $thread->id)
                 ->when($item->author_id, fn ($query, $author) => $query->where('user_id', '!=', $author))
@@ -31,5 +33,13 @@ final class ReplyPublication
             DB::table('community_notifications')->insertOrIgnore(['user_id' => $organizer, 'reply_id' => $item->id, 'created_at' => now()]);
         }
         $item->forceFill(['status' => 'approved'])->save();
+        if (config('network.private_activity_mail')) {
+            DB::table('community_notifications')->where('reply_id', $item->id)->whereNotIn('id', $previous)
+                ->orderBy('id')->chunkById(100, function ($events) {
+                    foreach ($events as $event) {
+                        TransactionalEmail::record('discussion', $event->id, $event->user_id);
+                    }
+                });
+        }
     }
 }

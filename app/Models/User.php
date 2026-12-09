@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Notifications\PrivateResetPassword;
+use App\Notifications\PrivateVerifyEmail;
 use App\Support\AccountRestrictions;
+use App\Support\PrivateMail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +27,8 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     {
         if (! config('network.prelaunch')) {
             parent::sendEmailVerificationNotification();
+        } elseif (! $this->hasVerifiedEmail() && PrivateMail::identity($this)) {
+            $this->notify(new PrivateVerifyEmail);
         }
     }
 
@@ -31,6 +36,8 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     {
         if (! config('network.prelaunch') && ! AccountRestrictions::blocked($this->id)) {
             parent::sendPasswordResetNotification($token);
+        } elseif ($this->hasVerifiedEmail() && PrivateMail::identity($this)) {
+            $this->notify(new PrivateResetPassword($token));
         }
     }
 

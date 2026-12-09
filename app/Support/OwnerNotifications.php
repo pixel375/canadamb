@@ -39,9 +39,10 @@ final class OwnerNotifications
             || ($kind === 'account') !== in_array($decision, ['restored', 'warned'], true) || ($kind === 'account' && $member !== $target)) {
             throw new \InvalidArgumentException('Unsupported owner notification.');
         }
-        DB::table('owner_notifications')->insert([
+        $event = DB::table('owner_notifications')->insertGetId([
             'user_id' => $member, 'kind' => $kind, 'target_id' => $target, 'decision' => $decision, 'created_at' => now(),
         ]);
+        TransactionalEmail::record('owner', $event, $member);
     }
 
     public static function visible(User $user, Site $site): Builder

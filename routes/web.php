@@ -84,6 +84,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/data-export', [AccountExportController::class, 'index']);
     Route::post('/account/data-export', [AccountExportController::class, 'download'])->middleware('throttle:6,1,account-export')->block(8, 8);
     Route::post('/account/settings', [UserProfileController::class, 'update'])->middleware('throttle:8,1');
+    Route::post('/account/settings/email-preferences', [UserProfileController::class, 'updateEmailPreferences'])->middleware('throttle:8,1,email-preferences');
     Route::post('/account/settings/public-profile', [UserProfileController::class, 'updatePublicProfile'])->middleware('throttle:8,1,public-profile');
     Route::post('/account/settings/avatar', [UserProfileController::class, 'updateAvatar'])->middleware('throttle:5,1,member-avatar-write');
     Route::post('/account/settings/avatar/remove', [UserProfileController::class, 'removeAvatar'])->middleware('throttle:5,1,member-avatar-write');
