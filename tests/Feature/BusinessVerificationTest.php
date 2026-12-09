@@ -40,7 +40,7 @@ class BusinessVerificationTest extends TestCase
     public function test_transfer_does_not_revive_a_previous_owner_confirmation(): void
     {
         config(['network.business_verification' => true, 'network.member_profiles' => true, 'network.business_access_requests' => true]);
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $recipient = User::factory()->create();
         $admin = User::factory()->create(['role' => 'network_admin']);
         $this->actingAs($owner)->post('https://brandonmb.ca/account/businesses', [
@@ -98,7 +98,7 @@ class BusinessVerificationTest extends TestCase
     public function test_new_profile_requires_private_business_verification_before_activation(): void
     {
         config(['network.business_verification' => true]);
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $admin = User::factory()->create(['role' => 'network_admin']);
         $url = 'https://brandonmb.ca/account/businesses';
         $data = ['name' => 'Verification Workshop', 'category' => 'services', 'address' => '19 Fixture Road'];
