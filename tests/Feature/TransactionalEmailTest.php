@@ -55,6 +55,27 @@ class TransactionalEmailTest extends TestCase
         $this->assertContains($blocker, StagedActivationPlan::inspect(true)['blockers']);
     }
 
+    public function test_only_reviewed_exact_unapplied_weather_schema_is_allowed_in_private_preflight(): void
+    {
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.prelaunch_password_hash' => password_hash('synthetic-gate', PASSWORD_BCRYPT, ['cost' => 4]),
+        ]);
+        $blocker = 'Standard migration history incomplete; reconcile before ordinary update';
+        DB::table('migrations')->where('migration', '2026_12_09_000043_create_member_weather_preferences')->delete();
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, true)['blockers']);
+        Schema::drop('member_weather_preferences');
+        $this->assertContains($blocker, StagedActivationPlan::inspect()['blockers']);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(true)['blockers']);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(true, true)['blockers']);
+        $this->assertNotContains($blocker, StagedActivationPlan::inspect(false, true)['blockers']);
+        config(['network.public_indexing_enabled' => true]);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, true)['blockers']);
+    }
+
     private function allow(User $user): void
     {
         config(['network.prelaunch' => true, 'network.public_registration_enabled' => false,

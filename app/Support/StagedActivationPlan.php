@@ -11,7 +11,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_EMAIL_BLOB = '382c75623bc1b0e46a2ad964632a96641699ef69';
 
-    public static function inspect(bool $reviewedEmailSchema = false): array
+    private const REVIEWED_WEATHER_MIGRATION = '2026_12_09_000043_create_member_weather_preferences';
+
+    private const REVIEWED_WEATHER_BLOB = 'a6286958a2a18a014f5a20a09c5913d456f0d044';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -73,7 +77,8 @@ final class StagedActivationPlan
             }
             $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
             $missingStandard = array_values(array_diff($standard, $history));
-            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema)) {
+            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema)
+                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema)) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
@@ -117,5 +122,21 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals(self::REVIEWED_EMAIL_BLOB, sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_WEATHER_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || Schema::hasTable('member_weather_preferences')) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_WEATHER_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_WEATHER_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 }
