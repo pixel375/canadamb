@@ -40,6 +40,32 @@ class PropertyPublicationProvenanceTest extends TestCase
         });
     }
 
+    public function test_current_site_terms_are_required_before_property_publication(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $owner = User::factory()->create();
+        $item = $this->draft($owner);
+        $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $this->actingAs($owner)->post($path.'/publish', $this->submission($item))->assertRedirect('/account/terms')->assertStatus(303);
+        $this->assertSame('draft', $item->fresh()->status);
+        $this->assertDatabaseCount('property_publications', 0);
+    }
+
+    public function test_terms_accepted_on_network_allow_owner_rental_to_publish_on_local_site(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $owner = User::factory()->create();
+        $item = $this->draft($owner);
+        $item->update(['transaction' => 'rent', 'seller_type' => 'landlord', 'price_cents' => 150000]);
+        $this->actingAs($owner)->post('https://canadamb.ca/account/terms', [
+            'terms_accepted' => 1, 'terms_version' => \App\Support\LaunchTerms::VERSION,
+        ])->assertRedirect('/account/settings')->assertStatus(303);
+        $this->post('https://brandonmb.ca/account/properties/'.$item->id.'/publish', $this->submission($item))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('published', $item->fresh()->status);
+        $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertOk()->assertDontSee('Private fixture road');
+    }
+
     public function test_property_reports_are_scoped_and_preserve_the_snapshot_until_independent_review(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
