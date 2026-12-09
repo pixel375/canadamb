@@ -86,6 +86,24 @@ class PushDeliveryTest extends TestCase
         $this->assertSame(0, $delivery->run($transport)['examined']);
         $this->assertCount(0, $transport->endpoints);
         config(['network.prelaunch' => false]);
+
+        $otherKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $this->assertInstanceOf(OpenSSLAsymmetricKey::class, $otherKey);
+        $this->assertTrue(openssl_pkey_export($otherKey, $otherPem));
+        config(['network.push_private_key' => base64_encode($otherPem)]);
+        $this->assertNull(VapidPush::signingKey());
+        $this->assertSame(0, $delivery->run($transport)['examined']);
+
+        config(['network.push_private_key' => base64_encode($pem), 'network.push_subject' => 'operator@example.test']);
+        $this->assertNull(VapidPush::signingKey());
+        $this->assertSame(0, $delivery->run($transport)['examined']);
+
+        config(['network.push_subject' => 'mailto:operator@example.test', 'network.push_delivery' => false]);
+        $this->assertInstanceOf(OpenSSLAsymmetricKey::class, VapidPush::signingKey());
+        $this->assertSame(0, $delivery->run($transport)['examined']);
+        $this->assertCount(0, $transport->endpoints);
+
+        config(['network.push_delivery' => true]);
         $this->assertSame(1, $delivery->run($transport)['accepted']);
         $this->assertSame([$endpoint], $transport->endpoints);
         $this->travel(6)->minutes();

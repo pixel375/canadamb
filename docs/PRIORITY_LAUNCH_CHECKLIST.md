@@ -4,7 +4,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## Done
 
-- [x] Main and both private sites reconciled: `ddbc6408`; no current release waiting to be migrated.
+- [x] Last verified private release: `4dcc7c07` on both sites.
 - [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
 - [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
 - [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
@@ -20,11 +20,12 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
 - [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. [Read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077). Actual private notification delivery is a separate acceptance check.
 - [x] Brandon/Winnipeg weather and private CanadaMB saved weather preferences live; an Oak Lake lookup passed in production. [On-host verification](https://github.com/pixel375/canadamb/actions/runs/48239750495/job/148083602646).
-- [ ] Simplify the weather panel and show Winnipeg for signed-out CanadaMB visitors. Keep fixed local portals and signed-in account choices independent.
+- [x] Shorter weather panel and Winnipeg default for signed-out CanadaMB visitors are live. BrandonMB stays fixed, and signed-in account choices are unchanged. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 
 ## 2. Next: selected features with configuration or review gates
 
-- [ ] Web Push: signing configuration, opt-in/revocation, controlled delivery, one minimal real-device confirmation if needed.
+- [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
+- [ ] Web Push: confirm synthetic signing and opt-in/revocation checks in Actions; separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
 - [ ] News: approved feed rights and coverage, polling/duplicate/retry checks and human editorial approval; no unattended publishing.
 - [ ] Public real estate: keep private preview working, resolve advertiser authority, brokerage disclosure, consent/photos and moderation/takedown, then obtain separate public approval.
 - [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
