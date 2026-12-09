@@ -4,7 +4,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## Done
 
-- [x] Last verified private release: `4dcc7c07` on both sites.
+- [x] Last verified private release: `6c9a1908` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48254603755/job/148134089353).
 - [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
 - [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
 - [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
@@ -19,7 +19,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
 - [x] Synthetic account verification, recovery, email preferences, and notification delivery/suppression checks passed with no inbox traffic. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48246431113).
 - [ ] Confirm actual activity email receipt separately. Investigate the transient reset error only if it recurs or there is actionable evidence.
-- [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. [Read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077). Actual private notification delivery is a separate acceptance check.
+- [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. A prior [controlled canary](https://github.com/pixel375/canadamb/actions/runs/47603332229) confirmed one automatic queue execution, not continuous uptime or email receipt. [Recent read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077).
 - [x] Brandon/Winnipeg weather and private CanadaMB saved weather preferences live; an Oak Lake lookup passed in production. [On-host verification](https://github.com/pixel375/canadamb/actions/runs/48239750495/job/148083602646).
 - [x] Shorter weather panel and Winnipeg default for signed-out CanadaMB visitors are live. BrandonMB stays fixed, and signed-in account choices are unchanged. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 
@@ -34,9 +34,11 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 ## 3. Launch readiness
 
 - [ ] Final Terms, Privacy, Community Rules, appeals and support/moderator ownership; data retention, evidence holds and privacy request/erasure fulfillment.
-- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events, jobs and news. Review any specific test records before removal; bulk imports are optional.
-- [ ] Device and accessibility acceptance: desktop, Android/iOS PWA and offline/update behavior, keyboard/screen reader, plus core account, listing, messaging, event, business/job and moderation flows. Reuse automated evidence; do not ask the owner to make test fixtures.
-- [ ] Hosting capacity and bounded load check, ongoing monitoring, and SEO metadata, canonicals, sitemaps and indexing rules.
+- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events and jobs. News is deferred. Review any specific test records before removal; bulk imports are optional.
+- [x] Both portal desktop/narrow-screen Chromium checks passed, including keyboard navigation, installed worker replacement, offline privacy and recovery. [Browser batch](https://github.com/pixel375/canadamb/actions/runs/48253380587).
+- [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
+- [x] Disposable-runner concurrent smoke and automated SEO checks passed; both live gates and indexing restrictions verified. [Runner evidence](https://github.com/pixel375/canadamb/actions/runs/48246350648/job/148105680217). This is not a production capacity or search-indexing measurement.
+- [ ] Production capacity, ongoing monitoring, and release-time search ownership/indexing review remain open. No load test or indexing changes until explicitly authorized.
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
 
 Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.

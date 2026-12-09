@@ -46,6 +46,8 @@ final class PrivacyImpact
         'Saved jobs' => ['job_posting_bookmarks', 'user_id'],
         'Followed discussions' => ['community_thread_follows', 'user_id'],
         'Discussion notifications' => ['community_notifications', 'user_id'],
+        'Email preferences' => ['member_email_preferences', 'user_id'],
+        'Transactional email delivery records' => ['transactional_email_events', 'user_id'],
         'Weather preferences' => ['member_weather_preferences', 'user_id'],
         'Notification preferences' => ['notification_preferences', 'user_id'],
         'Owner submission notifications' => ['owner_notifications', 'user_id'],
@@ -120,7 +122,7 @@ final class PrivacyImpact
         $categories = [
             'Credentials and private preferences — review revocation' => [
                 'Sessions', 'OAuth access tokens', 'OAuth authorization codes', 'OAuth device authorization codes', 'OAuth refresh tokens linked to member access tokens', 'Password reset records',
-                'Notification preferences', 'Weather preferences', 'Push device registrations', 'Announcement consent', 'Direct messaging preferences', 'Saved properties and searches', 'Saved Marketplace searches', 'Saved job searches', 'Saved listings', 'Saved jobs', 'Followed discussions', 'Signup community',
+                'Notification preferences', 'Email preferences', 'Weather preferences', 'Push device registrations', 'Announcement consent', 'Direct messaging preferences', 'Saved properties and searches', 'Saved Marketplace searches', 'Saved job searches', 'Saved listings', 'Saved jobs', 'Followed discussions', 'Signup community',
             ],
             'Member profile visibility and personal media — review minimization' => [
                 'Member profile preferences', 'Member profile pictures',
