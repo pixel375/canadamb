@@ -396,11 +396,17 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         const directPreferences = member.locator('form[action="/account/messages/preferences"]');
         await directPreferences.locator('[name=member_messages]').selectOption('1');
         await submit(member, directPreferences, 'Save messaging preferences', '/account/messages/preferences');
+        await visible(member, 'Direct messaging preferences saved.');
+        check(await directPreferences.locator('[name=member_messages]').inputValue() === '1', 'Advertiser member-message opt-in did not persist');
         const readerViewport = reader.viewportSize();
         await reader.setViewportSize({ width: 390, height: 900 });
         for (const host of [main, city]) {
+            // Guest pages do not bootstrap the host-only reader session.
+            await visit(reader, host, '/account/settings');
+            check(await reader.locator('#direct-messaging-preferences').count() === 1, 'Verified reader session or member preferences missing on ' + host);
             await visit(reader, host, detail);
-            await reader.getByRole('link', { name: 'Message advertiser', exact: true }).waitFor();
+            check(await reader.getByRole('link', { name: 'Message advertiser', exact: true }).isVisible(),
+                'Opted-in property advertiser link missing for signed-in reader on ' + host);
         }
         await reader.getByRole('link', { name: 'Message advertiser', exact: true }).click();
         await reader.waitForURL(url => url.origin === city && url.pathname === detail + '/message');
@@ -420,6 +426,8 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await visit(member, city, '/account/settings');
         await directPreferences.locator('[name=member_messages]').selectOption('0');
         await submit(member, directPreferences, 'Save messaging preferences', '/account/messages/preferences');
+        await visible(member, 'Direct messaging preferences saved.');
+        check(await directPreferences.locator('[name=member_messages]').inputValue() === '0', 'Advertiser opt-out did not persist');
         await visit(reader, city, detail);
         await absent(reader, 'Message advertiser');
         await deny(reader, city, detail + '/message');
