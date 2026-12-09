@@ -1119,9 +1119,9 @@ const fs = require('node:fs');
         console.log('PASS: existing listing photo cover and removal persisted through real form submission');
         for (const width of [320, 390, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const path of ['/safety', '/privacy-overview', '/contact?topic=news']) {
+            for (const path of ['/safety', '/privacy-overview', '/policies', '/contact?topic=news']) {
                 check((await page.goto(host + path)).ok(), 'Help page unavailable: ' + path);
-                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Help page overflow: ' + path);
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Help page overflow: ' + path + ' at ' + width + 'px');
             }
             check(await page.locator('select[name="topic"]').inputValue() === 'news', 'Contact topic not retained');
         }
