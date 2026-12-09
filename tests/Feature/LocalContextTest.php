@@ -21,6 +21,30 @@ class LocalContextTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_weather_recovers_only_missing_coordinates_for_the_two_verified_seeded_cities(): void
+    {
+        Http::preventStrayRequests();
+        $weather = app(LocalWeather::class);
+        $settings = ['weather_enabled' => true, 'weather_key_encrypted' => Crypt::encryptString('fixture-weather-coordinates-key')];
+        Http::fake(['https://api.weatherapi.com/v1/current.json*' => Http::response(['current' => [
+            'temp_c' => -5,
+            'condition' => ['text' => 'Cloudy'],
+            'last_updated_epoch' => now()->timestamp,
+        ]])]);
+        foreach (['brandon' => '49.847,-99.952', 'winnipeg' => '49.884,-97.146'] as $slug => $coordinates) {
+            $city = Location::where('slug', $slug)->sole();
+            $city->update(['latitude' => null, 'longitude' => null]);
+            $this->assertTrue(LocalWeather::supported($city));
+            $this->assertSame(-5.0, $weather->current($city, $settings)['temperature_c']);
+            Http::assertSent(fn ($request) => $request['q'] === $coordinates);
+            $this->assertNull($city->fresh()->latitude);
+            $this->assertNull($city->fresh()->longitude);
+            $city->latitude = 48.2;
+            $this->assertFalse(LocalWeather::supported($city));
+        }
+        Http::assertSentCount(2);
+    }
+
     public function test_weather_is_opt_in_encrypted_scoped_cached_and_never_exposes_credentials(): void
     {
         Http::preventStrayRequests();
