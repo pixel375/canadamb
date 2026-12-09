@@ -29,6 +29,7 @@ class AccountExportController extends Controller
     ];
 
     private const OPTIONAL = [
+        'weather-preferences' => ['member_weather_preferences', 'user_id', ['place_name', 'provider_id', 'updated_at']],
         'business-profile-media' => ['business_profile_media', 'author_id', ['id', 'business_id', 'kind', 'status', 'created_at', 'updated_at']],
         'advertising-requests' => ['advertising_campaigns', 'author_id', ['id', 'business_id', 'site_id', 'placement', 'title', 'body', 'starts_on', 'weeks', 'estimated_cents', 'status', 'created_at', 'updated_at']],
         'property-saved-items' => ['property_saved_items', 'user_id', ['id', 'site_id', 'kind', 'property_listing_id', 'name', 'filters', 'created_at']],

@@ -54,6 +54,47 @@
                 <button class="button button-primary">Save public profile</button>
             </form>
         @endif
+        @php($weatherSite = request()->attributes->get('site'))
+        <section class="panel form-stack" aria-labelledby="weather-location-heading">
+            <h2 id="weather-location-heading">Weather location</h2>
+            @if(!$weatherSite->isNetwork())
+                <p>Weather on this site is fixed to {{ $weatherSite->location?->name ?? 'the local community' }}.</p>
+            @elseif(\App\Support\MemberWeather::available() && \App\Support\LocalWeather::configured(app(\App\Support\NetworkSettings::class)->forSite($weatherSite)))
+                @php($weatherPreference = \App\Support\MemberWeather::preference($member->id))
+                @php($weatherOffer = session(\App\Http\Controllers\WeatherPreferencesController::MATCHES))
+                <p>{{ $weatherPreference?->place_name ?? 'Uses your account community.' }}</p>
+                <p class="field-note">This changes weather only. CanadaMB doesn’t use your device location or IP address.</p>
+                <form class="form-stack" method="post" action="/account/settings/weather-location/search">@csrf
+                    <label>Manitoba community <input name="community" maxlength="80" value="{{ old('community') }}" required></label>
+                    @error('community')<p role="alert">{{ $message }}</p>@enderror
+                    <button class="button button-outline">Find community</button>
+                </form>
+                @if(is_array($weatherOffer) && ($weatherOffer['member'] ?? null) === $member->id && ($weatherOffer['expires'] ?? 0) >= now()->timestamp)
+                    <form class="form-stack" method="post" action="/account/settings/weather-location">@csrf
+                        <input type="hidden" name="action" value="save">
+                        <label>Verified Manitoba results
+                            <select name="provider_id" required>
+                                <option value="">Choose a community</option>
+                                @foreach($weatherOffer['places'] as $result)
+                                    <option value="{{ $result['provider_id'] }}">{{ $result['place_name'] }}, Manitoba ({{ round($result['latitude'], 2) }}°, {{ round($result['longitude'], 2) }}°)</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        @error('provider_id')<p role="alert">{{ $message }}</p>@enderror
+                        <button class="button button-primary">Save weather location</button>
+                    </form>
+                @endif
+                @if($weatherPreference)
+                    <form method="post" action="/account/settings/weather-location">@csrf
+                        <input type="hidden" name="action" value="reset">
+                        <button class="button button-outline">Use my account community</button>
+                    </form>
+                @endif
+            @else
+                <p>Weather location settings are unavailable right now.</p>
+            @endif
+        </section>
+
         <section class="panel form-stack" aria-labelledby="device-preferences-heading">
             <h2 id="device-preferences-heading">Device preferences</h2>
             <div class="device-community-setting">

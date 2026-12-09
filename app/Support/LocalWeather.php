@@ -68,6 +68,100 @@ final class LocalWeather
         return [(float) $latitude, (float) $longitude];
     }
 
+    public static function communityKey(string $name): ?string
+    {
+        if (strlen($name) > 300) {
+            return null;
+        }
+        $name = preg_replace('/[ \t]+/u', ' ', trim($name));
+        if (! is_string($name) || ! preg_match('/^[\p{L}][\p{L}\p{M}\p{N} .’\x27-]{1,79}$/uD', $name)) {
+            return null;
+        }
+
+        return mb_strtolower($name);
+    }
+
+    /** @return array<int, array{provider_id: int, place_name: string, latitude: float, longitude: float}> */
+    public function searchManitoba(string $entered, array $settings): array
+    {
+        $name = self::communityKey($entered);
+        if ($name === null || ! self::configured($settings)) {
+            return [];
+        }
+
+        try {
+            $key = Crypt::decryptString($settings['weather_key_encrypted']);
+            if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
+                return [];
+            }
+            $credentialHash = hash_hmac('sha256', $key, (string) config('app.key'));
+            $cooldownKey = 'local-weather:provider-cooldown:v2:'.$credentialHash;
+            $cacheKey = 'local-weather:place-search:v1:'.hash('sha256', $name.'|'.$credentialHash);
+            if (is_array($cached = Cache::get($cacheKey))) {
+                return $cached;
+            }
+
+            $result = Cache::lock($cacheKey.':lock', 15)->get(function () use ($key, $name, $cacheKey, $cooldownKey) {
+                if (is_array($cached = Cache::get($cacheKey))) {
+                    return $cached;
+                }
+                if (Cache::has($cooldownKey) || ! self::reserveProviderRequest()) {
+                    return [];
+                }
+                $response = Http::acceptJson()->connectTimeout(2)->timeout(4)->withoutRedirecting()
+                    ->get('https://api.weatherapi.com/v1/search.json', ['key' => $key, 'q' => $name]);
+                if (in_array($response->status(), [401, 403, 429], true)) {
+                    Cache::put($cooldownKey, true, now()->addMinutes(30));
+                }
+                if (! $response->successful() || ! is_array($items = $response->json()) || ! array_is_list($items)) {
+                    return [];
+                }
+                $verified = [];
+                foreach (array_slice($items, 0, 60) as $item) {
+                    if (! is_array($item) || ($item['country'] ?? null) !== 'Canada' || ($item['region'] ?? null) !== 'Manitoba'
+                        || ! is_string($item['name'] ?? null) || self::communityKey($item['name']) === null) {
+                        continue;
+                    }
+                    $id = filter_var($item['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    $point = self::coordinates(new Location([
+                        'province' => 'MB', 'selectable' => true, 'latitude' => $item['lat'] ?? null,
+                        'longitude' => $item['lon'] ?? null,
+                    ]));
+                    if ($id && $point !== null) {
+                        $verified[$id] = ['provider_id' => $id, 'place_name' => trim($item['name']),
+                            'latitude' => $point[0], 'longitude' => $point[1]];
+                    }
+                    if (count($verified) >= 12) {
+                        break;
+                    }
+                }
+                Cache::put($cacheKey, $verified, now()->addHours(6));
+
+                return $verified;
+            });
+
+            return is_array($result) ? $result : [];
+        } catch (Throwable) {
+            // Provider exceptions may include the secret query string.
+            return [];
+        }
+    }
+
+    private static function reserveProviderRequest(): bool
+    {
+        return Cache::lock('local-weather:budget-lock', 5)->get(function () {
+            $bucket = self::budgetKey();
+            $second = 'local-weather:burst:'.now('UTC')->timestamp;
+            if (RateLimiter::tooManyAttempts($bucket, self::DAILY_LIMIT) || RateLimiter::tooManyAttempts($second, self::SECOND_LIMIT)) {
+                return false;
+            }
+            RateLimiter::hit($second, 2);
+            RateLimiter::hit($bucket, 86400);
+
+            return true;
+        }) === true;
+    }
+
     public function current(Location $place, array $settings, bool $diagnostic = false): ?array
     {
         if (! self::configured($settings) || ($point = self::coordinates($place)) === null) {
@@ -96,21 +190,7 @@ final class LocalWeather
                 if (Cache::has($cooldownKey)) {
                     return null;
                 }
-                // Shared daily ceiling: a 31-day month remains below 100,000 calls.
-                $allowed = Cache::lock('local-weather:budget-lock', 5)->get(function () {
-                    $bucket = self::budgetKey();
-                    // Five per UTC second leaves headroom under the provider's
-                    // ten-per-second free plan even across adjacent buckets.
-                    $second = 'local-weather:burst:'.now('UTC')->timestamp;
-                    if (RateLimiter::tooManyAttempts($bucket, self::DAILY_LIMIT) || RateLimiter::tooManyAttempts($second, self::SECOND_LIMIT)) {
-                        return false;
-                    }
-                    RateLimiter::hit($second, 2);
-                    RateLimiter::hit($bucket, 86400);
-
-                    return true;
-                });
-                if ($allowed !== true) {
+                if (! self::reserveProviderRequest()) {
                     return null;
                 }
                 try {

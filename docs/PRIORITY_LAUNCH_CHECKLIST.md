@@ -15,10 +15,11 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## 1. First batch: no owner testing needed
 
-- [ ] Show the configured support email as plain text under the site description, above the version, on both portals. Keep Contact us and the private gate.
+- [x] Live: configured support email in plain text under the site description and above the version on both portals. Contact us and both passwords remain. [Private production audit](https://github.com/pixel375/canadamb/actions/runs/48236091637/job/148072142998).
 - [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
 - [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
-- [ ] Check live weather responses, scheduler/queue health and uptime/error observations using read-only checks. Separate configuration from successful provider/device execution; make no change merely to tick a checkbox.
+- [x] Scheduler entry and recent scheduler log observed; no queue backlog or failures. [Read-only audit](https://github.com/pixel375/canadamb/actions/runs/48234406077). Actual private notification delivery is a separate acceptance check.
+- [ ] Verify Brandon/Winnipeg weather live, then verify the new private CanadaMB weather preference and provider-supported custom Manitoba town choice. See [weather plan](WEATHER_LOCATION_PLAN.md).
 
 ## 2. Next: selected features with configuration or review gates
 
@@ -36,3 +37,5 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
 
 Deferred: paid ads/checkout, Business Pro, public Move to Manitoba, additional portals, translations and optional promotion. Maintain this checklist with every rollout update: done, in progress, next, and only the specific owner action genuinely needed. Work through GitHub and Actions only; no backup or restore tests as release requirements.
+
+See the [owner’s post-checklist backlog](POST_CHECKLIST_BACKLOG.md) for later location and Marketplace additions.

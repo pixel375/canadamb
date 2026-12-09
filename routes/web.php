@@ -58,6 +58,7 @@ use App\Http\Controllers\PushDeviceController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\RealEstateController;
 use App\Http\Controllers\UserProfileController;
+use App\Http\Controllers\WeatherPreferencesController;
 use App\Support\ContentReports;
 use Illuminate\Support\Facades\Route;
 
@@ -78,6 +79,9 @@ Route::get('/users/{user}/avatar', [UserProfileController::class, 'avatar'])->wh
 Route::middleware('auth')->group(function () {
     Route::get('/account/profile', [UserProfileController::class, 'mine']);
     Route::get('/account/settings', [UserProfileController::class, 'settings']);
+    Route::get('/local-weather/account', [LocalWeatherController::class, 'account'])->middleware('throttle:20,1,local-weather');
+    Route::post('/account/settings/weather-location/search', [WeatherPreferencesController::class, 'search'])->middleware('throttle:6,1,weather-location-search');
+    Route::post('/account/settings/weather-location', [WeatherPreferencesController::class, 'save'])->middleware('throttle:8,1,weather-location-save');
     Route::get('/account/privacy-requests', [AccountPrivacyController::class, 'index']);
     Route::post('/account/privacy-requests', [AccountPrivacyController::class, 'store'])->middleware('throttle:4,1,privacy-submit')->block(8, 8);
     Route::post('/account/privacy-requests/{privacy}/withdraw', [AccountPrivacyController::class, 'withdraw'])->whereNumber('privacy')->middleware('throttle:6,1,privacy-withdraw');

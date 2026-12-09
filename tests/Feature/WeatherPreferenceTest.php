@@ -22,6 +22,7 @@ class WeatherPreferenceTest extends TestCase
     {
         parent::setUp();
         config(['network.signup_locations' => true]);
+        (require database_path('proposed-migrations/2026_11_26_000015_create_user_signup_locations.php'))->up();
         $settings = app(NetworkSettings::class);
         $owner = User::factory()->create(['role' => 'super_admin']);
         $settings->saveDraft($owner->id, fn (array $current) => array_replace($current, [

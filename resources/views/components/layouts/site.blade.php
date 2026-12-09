@@ -107,7 +107,7 @@
 @if($isPreview)<aside class="preview-notice">Preview of {{ $site->name }} <a href="/admin/communities/{{ $site->id }}">Return to community settings</a></aside>@endif
 <header class="site-header">
     @unless($isPreview)
-        <div class="local-context-bar"><div class="container"><x-local-context :place="$browsePlace" :settings="$networkSettings"/></div></div>
+        <div class="local-context-bar"><div class="container"><x-local-context :place="$browsePlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div></div>
     @endunless
     <div class="container masthead">
         @unless($isPreview)
@@ -239,7 +239,7 @@
         <strong>Explore {{ $site->name }}</strong>
         <button id="site-menu-close" class="site-drawer-close" type="button" aria-label="Close menu"><x-icon name="close" size="22"/></button>
     </div>
-    <div class="drawer-local-context"><x-local-context :place="$browsePlace" :settings="$networkSettings"/></div>
+    <div class="drawer-local-context"><x-local-context :place="$browsePlace" :settings="$networkSettings" :account-weather="$site->isNetwork() && $navigationUser !== null"/></div>
     @if($quickSection)
         <div class="site-drawer-quick">
             <form class="site-drawer-search" action="/{{ $quickSection }}" method="get" role="search">

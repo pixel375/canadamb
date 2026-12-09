@@ -1214,14 +1214,14 @@ if (weatherWidgets.length) {
         try {
             const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
             if (!response.ok || response.redirected) throw new Error('Weather unavailable');
-            const { weather } = await response.json();
+            const { weather, place } = await response.json();
             if (!weather || !Number.isFinite(weather.temperature_c) || Math.abs(weather.temperature_c) > 80 ||
                 !Number.isFinite(weather.observed_at) || typeof weather.condition !== 'string' || !weather.condition.trim() ||
                 weather.condition.length > 80 || weather.observed_at * 1000 <= Date.now() - 7200000 ||
                 weather.observed_at * 1000 > Date.now() + 300000) throw new Error('Weather unavailable');
             observedAt = weather.observed_at * 1000;
             for (const widget of weatherWidgets) {
-                widget.querySelector('[data-weather-value]').textContent = weather.temperature_c + '°C · ' + weather.condition;
+                widget.querySelector('[data-weather-value]').textContent = (typeof place === 'string' && place ? place + ' · ' : '') + weather.temperature_c + '°C · ' + weather.condition;
                 widget.querySelector('[data-weather-observed]').textContent = ' · Observed ' + timeFormat.format(new Date(observedAt));
                 widget.hidden = false;
                 widget.parentElement.querySelector('[data-weather-disclaimer]').hidden = false;
