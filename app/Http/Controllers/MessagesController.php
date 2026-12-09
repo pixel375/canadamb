@@ -6,9 +6,11 @@ use App\Models\Business;
 use App\Models\Conversation;
 use App\Models\JobPosting;
 use App\Models\Message;
+use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\AccountActivity;
 use App\Support\AccountRestrictions;
+use App\Support\AgentProfiles;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
@@ -24,6 +26,8 @@ use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
 use App\Support\MessageSubmission;
 use App\Support\MessagingExtensions;
+use App\Support\PropertyInquiry;
+use App\Support\PublicProperties;
 use App\Support\TransactionalEmail;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -235,6 +239,63 @@ class MessagesController extends Controller
         return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
+    public function composeProperty(Request $request, int $property)
+    {
+        abort_unless(DirectMessaging::enabled(), 404);
+        $site = $request->attributes->get('site');
+        [$item, $submission] = DB::transaction(function () use ($request, $site, $property) {
+            PropertyListing::query()->lockForUpdate()->findOrFail($property);
+            $item = PublicProperties::visible($site)->findOrFail($property);
+            $sender = $request->user();
+            $recipient = PropertyInquiry::advertiser($property, $sender);
+            abort_unless($recipient, 404);
+            $authority = DB::table('property_publications')->where('property_listing_id', $property)->value('authority_reference');
+            abort_unless(is_string($authority) && $authority !== '', 404);
+
+            return [$item, MessageSubmission::issue($sender->id, PropertyInquiry::scope($property, $recipient->id, $authority))];
+        }, attempts: 3);
+
+        return response()->view('messages.compose-property', compact('item', 'submission'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function startProperty(Request $request, int $property)
+    {
+        $site = $request->attributes->get('site');
+        abort_unless(DirectMessaging::enabled() && PublicProperties::enabled($site), 404);
+        $sender = $request->user();
+        $thread = DB::transaction(function () use ($request, $site, $sender, $property) {
+            // Match the publication writer's draft-before-snapshot lock order.
+            $draft = PropertyListing::query()->lockForUpdate()->findOrFail($property);
+            $publication = DB::table('property_publications')->where('property_listing_id', $property)->lockForUpdate()->firstOrFail();
+            $this->lockParticipants($sender->id, $draft->owner_id);
+            if (in_array($publication->seller_type, ['agent', 'brokerage'], true)) {
+                // Serialize sends with professional approval/revocation before
+                // the first visibility read, including on repeatable-read DBs.
+                abort_unless(AgentProfiles::record($draft->owner_id, lock: true), 404);
+            }
+            $item = PublicProperties::visible($site)->findOrFail($property);
+            $currentSender = User::findOrFail($sender->id);
+            $recipient = PropertyInquiry::advertiser($property, $currentSender, lock: true);
+            abort_unless($recipient && $recipient->id === $draft->owner_id, 404);
+            $data = $request->validate(['body' => 'required|string|max:2000', 'submission' => 'required|string|max:160']);
+            $receipt = MessageSubmission::receipt($sender->id, PropertyInquiry::scope($property, $recipient->id, $publication->authority_reference), $data['submission']);
+            $key = PropertyInquiry::key($property, $sender->id, $recipient->id);
+            $thread = Conversation::forMember($sender->id)->where('inquiry_key', $key)->first();
+            if (! $thread) {
+                abort_if(Conversation::where('buyer_id', $sender->id)->where('direct_kind', 'property')
+                    ->where('created_at', '>=', now()->subDay())->count() >= 10, 429, 'New property conversation limit reached.');
+                $thread = Conversation::create(['inquiry_key' => $key, 'direct_kind' => 'property',
+                    'buyer_id' => $sender->id, 'seller_id' => $recipient->id, 'inquiry_title' => $item->title]);
+            }
+            $this->writeInquiryOnce($thread, $sender->id, $data['body'], $receipt);
+
+            return $thread;
+        }, attempts: 3);
+
+        return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
+    }
+
     public function startBusiness(Request $request, int $business)
     {
         abort_unless(MessagingExtensions::enabled(), 404);
@@ -428,6 +489,14 @@ class MessagesController extends Controller
             }
 
             return null;
+        }
+        if ($thread->direct_kind === 'property') {
+            $property = PropertyInquiry::listingId($thread);
+            $item = $property ? PublicProperties::visible($site)->find($property) : null;
+            $owner = $item ? PropertyListing::whereKey($item->id)->value('owner_id') : null;
+
+            return $item && (int) $owner === $thread->seller_id
+                ? ['url' => LocationScope::detailUrl('/real-estate/'.$item->id), 'title' => $item->title, 'thumbnail' => null] : null;
         }
         if ($thread->inquiry_job_id) {
             $jobs = app(JobBoard::class);

@@ -1,6 +1,6 @@
 # CanadaMB owner-last launch checklist
 
-**Current owner release rule (2026-12-08):** Backup creation, verification, restore tests and related receipts are optional operations, not prerequisites for commits, CI, merges, deployment, feature activation or launch acceptance. This supersedes conflicting checklist wording below. Preserve existing backup archives. Do not restore or export production data for releases. Keep GitHub Actions verification, reviewed migrations and both private access gates.
+**Current owner release rule (2026-12-08):** Backup creation, verification, restore tests and related receipts are optional operations, not prerequisites for commits, CI, merges, deployment, feature activation or launch acceptance. Historical evidence below may still mention old checks; it does not reinstate them. Preserve existing backup archives. Do not restore or export production data for releases. Keep GitHub Actions verification, reviewed migrations and both private access gates.
 
 > Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
 
@@ -8,8 +8,8 @@
 Private candidate only. No approval implied. Use [current ordered handoff](CURRENT_LAUNCH_HANDOFF.md) for remaining decisions; historical schema activation entries below do not request reapplication. Complete in order and record exact SHA, date, accountable reviewer, decision and evidence reference; never record secrets, private documents or raw applicant data here. A skipped optional feature must stay off.
 
 ## 0. Independent candidate freeze
-- [ ] Exact main SHA: both DB suites, browser suite, dependency audit, populated staged migration and disposable restoration green.
-- [ ] Guarded deployment and separate exact-SHA database/access/PWA/retention audits green on both hosts. Two verified releases and two backup sets; last working release identified.
+- [ ] Exact main SHA: both DB suites, browser suite and dependency audit green. Verify changed migration paths only if included.
+- [ ] Guarded deployment and independent exact-SHA DB/access/PWA proof on both hosts. Record last verified working release.
 - [ ] Read-only staged plan, launch assessment, queue and bounded media inventory reviewed; no unresolved drift, unexplained errors or missing references. Truncated scans require further review.
 - [ ] Unresolved independent source rehearsal and source-monitor report documented. Historical source data is not launch content.
 
@@ -23,17 +23,16 @@ Private candidate only. No approval implied. Use [current ordered handoff](CURRE
 - [ ] Confirm DNS/TLS and shared-root SSO for CanadaMB and BrandonMB; test actual verified email and password recovery with controlled accounts.
 - [ ] SMTP transport and sender accepted in controlled run 48219495191; owner confirmed inbox and support delivery. SPF/DKIM/DMARC and actual private verification/reset/activity acceptance remain separate. Keep global prelaunch array transport; independently authorize only a controlled recipient. No secrets in repository/logs.
 - [ ] Verify separate default-on Messages and Notifications email preferences, verified recipients, delivery-time opt-out, at-most-once event processing and generic authenticated links on both portals. No replay, bulk or announcement mail.
-- [ ] Selected weather and Web Push: configure approved provider/VAPID credentials, consent and revocation; prove controlled delivery. News included but automatic feed polling requires separate reuse/editorial approval. Keep unapproved delivery disabled.
+- [ ] Selected Web Push: configure approved provider signing, consent and revocation; prove a controlled delivery if approved. Weather is already private-live. News is deferred to the owner's ChatGPT Scheduled plan. Keep unapproved delivery disabled.
 - [ ] Selected public real estate: complete RE-01–07, property advertiser/authority/regulatory review, independent publication/renewal/revocation, private-device acceptance and separate feature approval before opening.
 - [ ] Check hPanel 200 GB disk / 600,000 inode / 3 GB RAM / 2 CPU limits against actual account dashboard, including shared storage, DB, mail, backups and temporary builds. Host filesystem df is not account quota. Check PHP processes/connections, 5xx and scheduler/queue logs; record actual baseline and owner-approved headroom/stop criteria.
 - [x] Controlled scheduler canary, no real outbound sends. **Verified:** v0.9.74 `7845460d`, run 47603332229 / job 145936311012; actual hPanel scheduler, ~35s, queue idle/no failures before and after. Single execution only.
 - [ ] Bounded load test only with explicit target/window/request limit and stop thresholds, preferably isolated; no uncontrolled production stress.
 
-## 3. Restore and schema decision
-- [ ] Verify private checksums, permissions and recoverability of both retained backup sets, plus storage and OAuth keys. Test recovery in approved isolated environment using least necessary data; no overwrite of live.
-- [ ] Explicit authorization before any production data leaves hosting. Historical hosted-runner restore workflow copies actual SQL and pins an older backup script; do not invoke as routine diagnostic. Prefer approved isolated in-host or private restore; confirm deletion of temporary copies and retention after rehearsal.
+## 3. Schema decision
+Existing archives and the historical recovery tool remain separate optional operations. They are not launch checks. No production data transfer or recovery testing is part of a normal release; any such exercise needs separate authorization.
 - [ ] Record exact staged manifest and selected migration files (29 core, 2 separate commercial). Review dependencies and approve exact subset; no wildcard production migrations, no migrate:fresh, no destructive down.
-- [ ] Approved maintenance window: pause writes/cron, capture fresh verified backup, run reviewed schema-only procedure, validate independent schema/DB/backup/access checks before resuming. On partial MariaDB DDL failure hold maintenance and investigate; do not blindly rerun or roll down.
+- [ ] Approved maintenance window: pause writes/cron if required by the reviewed procedure, run only the approved schema changes, validate independent schema/DB/access checks before resuming. On partial MariaDB DDL failure hold maintenance and investigate; do not blindly rerun or roll down.
 - [ ] Separate feature flag decisions after schema checks. Inquiry/direct messaging requires conversation extension; alert searches require saved searches; push activity requires registry; announcements require consent; property saves require publication snapshots. Consult current staged plan for exact dependencies.
 
 ## 4. Owner/device acceptance

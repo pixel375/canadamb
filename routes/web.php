@@ -264,6 +264,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/messages/{conversation}/attachments/{message}', [MessagesController::class, 'attachment'])->whereNumber(['conversation', 'message'])->middleware('throttle:60,1,message-attachment');
     Route::post('/businesses/{business}/message', [MessagesController::class, 'startBusiness'])->whereNumber('business')->middleware('throttle:8,1,inquiry-start');
     Route::post('/jobs/{job}/message', [MessagesController::class, 'startJob'])->whereNumber('job')->middleware('throttle:8,1,inquiry-start');
+    Route::get('/real-estate/{property}/message', [MessagesController::class, 'composeProperty'])->whereNumber('property')->middleware('throttle:20,1,property-compose');
+    Route::post('/real-estate/{property}/message', [MessagesController::class, 'startProperty'])->whereNumber('property')->middleware('throttle:8,1,property-inquiry');
     Route::post('/account/messages/{conversation}/archive', [MessagesController::class, 'archive'])->whereNumber('conversation')->middleware('throttle:15,1,message-archive');
     Route::delete('/account/messages/{conversation}/archive', [MessagesController::class, 'unarchive'])->whereNumber('conversation')->middleware('throttle:15,1,message-archive');
     Route::post('/marketplace/{listing}/message', [MessagesController::class, 'start'])->whereNumber('listing')->middleware('throttle:15,1');

@@ -65,7 +65,9 @@ final class DirectMessaging
         $sender = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->buyer_id);
         $recipient = User::query()->when($lock, fn ($query) => $query->lockForUpdate())->find($thread->seller_id);
 
-        return $sender && $recipient && self::allowsWhenEnabled($sender, $recipient, $thread->direct_kind, $lock);
+        $kind = $thread->direct_kind === 'property' && PropertyInquiry::listingId($thread) !== null ? 'member' : $thread->direct_kind;
+
+        return $sender && $recipient && self::allowsWhenEnabled($sender, $recipient, $kind, $lock);
     }
 
     public static function key(int $sender, int $recipient, string $kind): string

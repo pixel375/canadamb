@@ -4,7 +4,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## Done
 
-- [x] December 9 private release receipt: `1d44b5aa` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48352282616/job/148477168978).
+- [x] December 9 private release receipt: `a1ce45c9` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48361323291/job/148509725983).
 - [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
 - [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
 - [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
@@ -32,7 +32,7 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 - [x] Web Push synthetic signing, opt-in/revocation, and fail-closed sender checks passed with no external sends. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48245087806).
 - [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
-- [ ] In-gate real estate: verify listing-specific messaging from both portal interfaces and report the exact private release separately. Never send a real inquiry during QA.
+- [x] In-gate real estate: listing-specific messaging is live for opted-in advertisers. Chromium verified opt-in, same-portal compose, cross-portal conversation, mobile fit, no private detail exposure and retained history after opt-out; no real test messages. [Browser](https://github.com/pixel375/canadamb/actions/runs/48358651842), [private deployment](https://github.com/pixel375/canadamb/actions/runs/48361323291).
 - [ ] Public real estate: keep the password gate. Final Manitoba scope, paid/off-platform arrangements, legal disclosures, actual operator procedures and separate public opening approval remain; the free private portal does not certify regulatory compliance.
 - [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
 
@@ -43,7 +43,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [x] Both portal desktop/narrow-screen Chromium checks passed, including keyboard navigation, installed worker replacement, offline privacy and recovery. [Browser batch](https://github.com/pixel375/canadamb/actions/runs/48253380587).
 - [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
 - [x] Disposable-runner concurrent smoke and automated SEO checks passed; both live gates and indexing restrictions verified. [Runner evidence](https://github.com/pixel375/canadamb/actions/runs/48246350648/job/148105680217). This is not a production capacity or search-indexing measurement.
-- [ ] Production capacity, ongoing monitoring, and release-time search ownership/indexing review remain open. No load test or indexing changes until explicitly authorized.
+- [x] Read-only release audit: no schema blockers, no ready/reserved/retrying/failed queue jobs, and no missing references or truncated scans in inspected media. Scheduler log was 111 seconds old; that is not a new execution proof. [Audit](https://github.com/pixel375/canadamb/actions/runs/48361323291/job/148509725983).
+- [ ] Production account quota/capacity and ongoing monitoring need a real account baseline. No live load test or indexing changes until explicitly authorized.
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
 
 Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.

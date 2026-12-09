@@ -156,7 +156,7 @@
                     <label>Official administrator messages<select name="official_messages"><option value="0" @selected(!$directPreferences['official_messages'])>Do not accept</option><option value="1" @selected($directPreferences['official_messages'])>Accept</option></select></label>
                     <button class="button button-primary">Save messaging preferences</button>
                 </form>
-                <p class="field-note">Applies across CanadaMB communities. Listing and job inquiries are separate.</p>
+                <p class="field-note">Applies across CanadaMB communities. Direct member messages include real estate inquiries. Marketplace, business and job inquiries are separate.</p>
             </section>
         @endif
         <section class="panel form-stack" aria-labelledby="account-security-heading">
