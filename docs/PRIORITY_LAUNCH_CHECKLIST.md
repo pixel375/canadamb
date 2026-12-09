@@ -25,7 +25,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 ## 2. Next: selected features with configuration or review gates
 
 - [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
-- [ ] Web Push: confirm synthetic signing and opt-in/revocation checks in Actions; separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
+- [x] Web Push synthetic signing, opt-in/revocation, and fail-closed sender checks passed with no external sends. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48245087806).
+- [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
 - [ ] News: approved feed rights and coverage, polling/duplicate/retry checks and human editorial approval; no unattended publishing.
 - [ ] Public real estate: keep private preview working, resolve advertiser authority, brokerage disclosure, consent/photos and moderation/takedown, then obtain separate public approval.
 - [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
