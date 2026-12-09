@@ -4,8 +4,9 @@ Start with the [priority checklist](PRIORITY_LAUNCH_CHECKLIST.md). This page sep
 
 ## Verified in private preview
 
-- CanadaMB.ca and BrandonMB.ca are still password-protected. Public signup, indexing, and public property advertising are off. [Exact access and release audit](https://github.com/pixel375/canadamb/actions/runs/48254603755/job/148134089353).
+- CanadaMB.ca and BrandonMB.ca are still password-protected. Public signup, indexing, and public property advertising are off. [Exact access and release audit](https://github.com/pixel375/canadamb/actions/runs/48263423419/job/148163824731).
 - Behind the passwords, real registration, email verification, and password recovery are enabled. The owner confirmed recovery worked. The branded SMTP smoke reached the owner's inbox, and both footers show the configured support address. Ordinary activity notification mail is enabled privately; a successful synthetic result is not an independently confirmed live notification receipt.
+- Private privacy-request reviews now count each member’s email preferences and delivery records without exposing routing metadata or deleting anything. [Exact private release](https://github.com/pixel375/canadamb/actions/runs/48263423419/job/148163824731).
 - Profile photos/privacy, realtor applications/portfolios, business verification, and private property listings/bookmarks are available. Private preview is not authorization for public advertising.
 - Weather uses Winnipeg for CanadaMB guests, account weather choices for signed-in members, and fixed Brandon weather on BrandonMB. The shorter panel and live provider checks are recorded in the priority checklist.
 - Chromium coverage includes keyboard navigation, narrow screens, worker updates, offline recovery, and no caching of private account pages. Physical Android/iOS and screen-reader acceptance are distinct. [Installed-app verification](https://github.com/pixel375/canadamb/actions/runs/48253380587).
@@ -36,6 +37,16 @@ All transitions are separately authorized, first tested on disposable data, and 
 | Public indexing | Off | On (if separately approved) | On | Only approved public pages eligible; correct same-host sitemaps/canonical metadata; private/account/admin/profile/filtered pages stay nonindexable or access-controlled. |
 
 The actual launch may omit signup or indexing until separately ready. Test both domains, anonymous/private routes, existing members and local scope, protected media, robots, sitemaps, email delivery and disabled optional features. Verify no accidental mail/push/news delivery. Record gates and exact release after each approved change. On exposure, severe errors, data/authorization regression or unintended external sends, stop opening, restore the approved safe configuration through the reviewed procedure, preserve evidence, and verify both hosts. No automated destructive rollback; database compatibility and rollback approval remain mandatory.
+
+## Older pull requests: don't lose work or merge duplicates
+
+Reviewed against `5ada8c19`. The open PR count is not the number of missing features.
+
+- [#33 scope browsing](https://github.com/pixel375/canadamb/pull/33) has a direct counterpart in `MarketplaceCategoryNavigationTest`. Home/discovery and desktop navigation in [#31](https://github.com/pixel375/canadamb/pull/31) and [#29](https://github.com/pixel375/canadamb/pull/29) have current dedicated coverage (`HomeDiscoveryNavigationTest` and `DesktopNavigationHotfixTest`); assess remaining visual preferences separately rather than replacing current navigation with the old stack.
+- [#27 business changes](https://github.com/pixel375/canadamb/pull/27) overlaps current invitation/independent transfer and reviewed branch-change coverage. [#26 bulk imports](https://github.com/pixel375/canadamb/pull/26) is a source-rights decision, not a requirement for manually approved opening content.
+- [#24 events](https://github.com/pixel375/canadamb/pull/24) and [#22 discussions](https://github.com/pixel375/canadamb/pull/22) overlap main's linked-event, local agenda, discussion hub, and account edit/review coverage. Current main also has separate tests for moderation, private messaging/attachments, Marketplace seller flows, and account notification preferences: older [#20](https://github.com/pixel375/canadamb/pull/20), [#18](https://github.com/pixel375/canadamb/pull/18), [#16](https://github.com/pixel375/canadamb/pull/16), and [#14](https://github.com/pixel375/canadamb/pull/14) do not by themselves establish missing release work.
+
+This crosswalk is evidence of overlapping behavior, not patch equivalence or authorization to close the PRs. Port a specific, reproduced gap from current main only; do not merge a legacy stack.
 
 ## Deferred and historical
 
