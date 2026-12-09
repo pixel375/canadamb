@@ -1,0 +1,38 @@
+# CanadaMB priority launch checklist
+
+Updated 2026-12-09 (UTC). Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
+
+## Done
+
+- [x] Main and both private sites reconciled: `ddbc6408`; no current release waiting to be migrated.
+- [x] Real accounts, verification and recovery enabled behind the site password; owner confirmed retries of password recovery worked.
+- [x] New message/notification email preferences default on and configurable separately; live delivery enabled, separate end-to-end notification receipt still open.
+- [x] Branded SMTP smoke reached the owner inbox; support address accepts mail and Contact us is configured on both sites.
+- [x] Profile pictures and privacy settings, realtor applications and portfolios, enhanced business verification, private property listings and bookmarks enabled.
+- [x] Both site password gates verified; public signup and indexing stay off.
+
+[Production audit](https://github.com/pixel375/canadamb/actions/runs/48230083073/job/148052684233)
+
+## 1. First batch: no owner testing needed
+
+- [ ] Make the configured support address clickable and copyable in the footer on both portals; keep Contact us and the existing privacy gate.
+- [ ] Verify outbound email DNS (SPF/DKIM/DMARC) from public DNS and existing test evidence; identify anything that genuinely needs a domain or mailbox change. Do not send unsolicited test mail.
+- [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
+- [ ] Check live weather responses, scheduler/queue health and uptime/error observations using read-only checks. Separate configuration from successful provider/device execution; make no change merely to tick a checkbox.
+
+## 2. Next: selected features with configuration or review gates
+
+- [ ] Web Push: signing configuration, opt-in/revocation, controlled delivery, one minimal real-device confirmation if needed.
+- [ ] News: approved feed rights and coverage, polling/duplicate/retry checks and human editorial approval; no unattended publishing.
+- [ ] Public real estate: keep private preview working, resolve advertiser authority, brokerage disclosure, consent/photos and moderation/takedown, then obtain separate public approval.
+- [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
+
+## 3. Launch readiness
+
+- [ ] Final Terms, Privacy, Community Rules, appeals and support/moderator ownership; data retention, evidence holds and privacy request/erasure fulfillment.
+- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events, jobs and news. Review any specific test records before removal; bulk imports are optional.
+- [ ] Device and accessibility acceptance: desktop, Android/iOS PWA and offline/update behavior, keyboard/screen reader, plus core account, listing, messaging, event, business/job and moderation flows. Reuse automated evidence; do not ask the owner to make test fixtures.
+- [ ] Hosting capacity and bounded load check, ongoing monitoring, and SEO metadata, canonicals, sitemaps and indexing rules.
+- [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
+
+Deferred: paid ads/checkout, Business Pro, public Move to Manitoba, additional portals, translations and optional promotion. Maintain this checklist with every rollout update: done, in progress, next, and only the specific owner action genuinely needed. Work through GitHub and Actions only; no backup or restore tests as release requirements.

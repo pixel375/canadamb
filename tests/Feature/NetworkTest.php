@@ -35,6 +35,34 @@ class NetworkTest extends TestCase
         }
     }
 
+    public function test_footer_links_to_local_support_with_network_fallback(): void
+    {
+        Site::where('code', 'network')->update(['contact_email' => 'network-support@example.test']);
+        Site::where('code', 'brandon')->update(['contact_email' => 'brandon-support@example.test']);
+
+        foreach ([
+            ['canadamb.ca', 'network-support@example.test'],
+            ['brandonmb.ca', 'brandon-support@example.test'],
+            ['brandonmb.ca', 'network-support@example.test'],
+        ] as [$host, $address]) {
+            if ($host === 'brandonmb.ca' && $address === 'network-support@example.test') {
+                Site::where('code', 'brandon')->update(['contact_email' => null]);
+            }
+
+            $response = $this->get('https://'.$host.'/')->assertOk();
+            $this->assertSame(1, preg_match('~<footer\b[^>]*>.*?</footer>~s', $response->getContent(), $matches));
+            $this->assertStringContainsString('href="/contact"', $matches[0]);
+            $this->assertStringContainsString('href="mailto:'.$address.'"', $matches[0]);
+            $this->assertStringContainsString('>'.$address.'</a>', $matches[0]);
+        }
+
+        Site::whereIn('code', ['network', 'brandon'])->update(['contact_email' => null]);
+        $response = $this->get('https://brandonmb.ca/')->assertOk();
+        $this->assertSame(1, preg_match('~<footer\b[^>]*>.*?</footer>~s', $response->getContent(), $matches));
+        $this->assertStringContainsString('href="/contact"', $matches[0]);
+        $this->assertStringNotContainsString('mailto:', $matches[0]);
+    }
+
     public function test_browsing_location_lookups_are_memoized_only_within_safe_requests(): void
     {
         $site = Site::where('code', 'network')->sole();
