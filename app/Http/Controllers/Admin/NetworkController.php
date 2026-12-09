@@ -166,13 +166,16 @@ class NetworkController extends Controller
 
         $queue = app(QueueInventory::class)->inspect();
 
-        $launch = app(LaunchAssessment::class)->configuration();
+        $assessment = app(LaunchAssessment::class);
+        $launch = $assessment->configuration();
+        $propertyPreview = $assessment->privatePropertyPreview();
+        $delivery = $assessment->deliveryConfiguration();
 
         $operations = app(OperationalObservations::class)->inspect($queue);
 
         $professional = ProfessionalProfileReadiness::inspect();
 
-        return response()->view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations', 'professional'))
+        return response()->view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations', 'professional', 'propertyPreview', 'delivery'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

@@ -41,14 +41,58 @@ final class LaunchAssessment
         ];
     }
 
+    public function deliveryConfiguration(): array
+    {
+        $smtpHost = strtolower(trim((string) config('mail.mailers.smtp.host')));
+        $smtpPort = filter_var(config('mail.mailers.smtp.port'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+        $smtpUrl = (string) config('mail.mailers.smtp.url');
+        $urlScheme = parse_url($smtpUrl, PHP_URL_SCHEME);
+        $urlHost = strtolower((string) parse_url($smtpUrl, PHP_URL_HOST));
+        $configuredEndpoint = fn (string $host) => $host !== '' && ! in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+        $configuredSmtp = $smtpUrl !== ''
+            ? in_array($urlScheme, ['smtp', 'smtps'], true) && $configuredEndpoint($urlHost)
+            : $configuredEndpoint($smtpHost) && $smtpPort !== false;
+        $sender = (string) config('mail.from.address');
+        $senderDomain = strtolower(substr(strrchr($sender, '@') ?: '', 1));
+        $support = NetworkUrl::main()->contact_email;
+
+        return [
+            'mail' => [
+                'suppressed_for_preview' => (bool) config('network.prelaunch'),
+                'non_delivering_transport' => in_array(config('mail.default'), ['array', 'log'], true),
+                'smtp_endpoint_configured' => $configuredSmtp,
+                'branded_sender_configured' => filter_var($sender, FILTER_VALIDATE_EMAIL) !== false
+                    && in_array($senderDomain, ['canadamb.ca', 'brandonmb.ca'], true),
+                'delivery_verified' => false,
+            ],
+            'support' => [
+                'address_configured' => filter_var($support, FILTER_VALIDATE_EMAIL) !== false,
+                'monitoring_verified' => false,
+            ],
+            'web_push' => [
+                'suppressed_for_preview' => (bool) config('network.prelaunch'),
+                'device_intake_enabled' => PushDevices::enabled(),
+                'signing_configuration_valid' => VapidPush::signingKey() !== null,
+                'sender_enabled' => PushDelivery::enabled(),
+                'physical_device_delivery_verified' => false,
+            ],
+        ];
+    }
+
+    public function privatePropertyPreview(): array
+    {
+        $enabled = PublicProperties::privatePreviewEnabled();
+        $portals = $enabled ? Site::with('domain')->where('status', 'active')->get()
+            ->filter(fn (Site $site) => PublicProperties::enabled($site) && PropertySaves::enabled($site))
+            ->map(fn (Site $site) => $site->domain?->host)->filter()->sort()->values()->all() : [];
+
+        return ['enabled' => $enabled, 'listing_and_bookmark_portals' => $portals];
+    }
+
     public function inspect(): array
     {
         $plan = StagedActivationPlan::inspect();
         $queue = app(QueueInventory::class)->inspect();
-        $propertyPreview = PublicProperties::privatePreviewEnabled();
-        $previewPortals = $propertyPreview ? Site::with('domain')->where('status', 'active')->get()
-            ->filter(fn (Site $site) => PublicProperties::enabled($site) && PropertySaves::enabled($site))
-            ->map(fn (Site $site) => $site->domain?->host)->filter()->sort()->values()->all() : [];
 
         return [
             'mode' => 'read-only; no approval or activation',
@@ -56,7 +100,8 @@ final class LaunchAssessment
             'staged' => ['core_count' => $plan['core_count'], 'commercial_count' => $plan['commercial_count'], 'blockers' => $plan['blockers']],
             'availability' => app(FeatureAvailability::class)->inspect($plan),
             'professional_profiles' => ProfessionalProfileReadiness::inspect(),
-            'private_property_preview' => ['enabled' => $propertyPreview, 'listing_and_bookmark_portals' => $previewPortals],
+            'private_property_preview' => $this->privatePropertyPreview(),
+            'delivery_readiness' => $this->deliveryConfiguration(),
             'queue' => $queue,
             'operations' => app(OperationalObservations::class)->inspect($queue),
             'media' => app(PropertyMediaInventory::class)->inspect(100),

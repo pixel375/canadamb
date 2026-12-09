@@ -44,6 +44,33 @@ class LaunchAssessmentTest extends TestCase
         $this->assertFalse($report['restore_verified']);
     }
 
+    public function test_delivery_setup_report_and_admin_page_never_reveal_credentials_or_claim_delivery(): void
+    {
+        config([
+            'network.prelaunch' => false,
+            'mail.default' => 'array',
+            'mail.from.address' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.url' => 'smtps://test-user:PRIVATE_MAIL_FIXTURE@example.invalid',
+            'network.push_private_key' => 'PRIVATE_PUSH_FIXTURE',
+        ]);
+        $report = app(LaunchAssessment::class)->deliveryConfiguration();
+        $this->assertTrue($report['mail']['smtp_endpoint_configured']);
+        $this->assertTrue($report['mail']['branded_sender_configured']);
+        $this->assertTrue($report['mail']['non_delivering_transport']);
+        $this->assertFalse($report['mail']['delivery_verified']);
+        $this->assertFalse($report['web_push']['signing_configuration_valid']);
+        $this->assertFalse($report['web_push']['physical_device_delivery_verified']);
+        $this->assertFalse($report['support']['monitoring_verified']);
+        $this->assertStringNotContainsString('PRIVATE_', json_encode($report, JSON_THROW_ON_ERROR));
+
+        $this->actingAs(User::factory()->create())->get('https://canadamb.ca/admin/readiness')->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
+            ->assertOk()->assertSee('Property listings and bookmarks')->assertSee('No portals ready')
+            ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')
+            ->assertDontSee('PRIVATE_MAIL_FIXTURE')->assertDontSee('PRIVATE_PUSH_FIXTURE')
+            ->assertDontSee('isolated backup restoration');
+    }
+
     public function test_launch_assessment_is_read_only_and_never_claims_authorization(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_password_hash' => password_hash('fixture-preview', PASSWORD_BCRYPT), 'app.debug' => false, 'session.secure' => true, 'session.http_only' => true, 'session.domain' => null, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);

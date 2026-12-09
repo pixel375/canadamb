@@ -1,6 +1,8 @@
 # CanadaMB — current launch handoff
 
-> Current status: [v0.9.104 readiness reconciliation](CURRENT_READINESS_RECONCILIATION.md). Historical notes below remain for traceability; the current evidence and scope take precedence. No activation or launch authorization.
+> Current status (2026-12-09 UTC): Both password-protected portals have member profiles and avatars, business verification and realtor applications, portfolio and listing history support, and private property listings and bookmarks. Independently verified on the [private release](https://github.com/pixel375/canadamb/actions/runs/48188900938). Public registration, indexing and property advertising remain off.
+>
+> Use **Admin → Launch readiness** for the current property preview and delivery configuration. Account email, a monitored support inbox and physical Web Push delivery still require their own acceptance. No live sends are inferred from checking configuration. Backups and restore tests are not release prerequisites; preserve existing archives. Notes below from earlier releases are historical, not current gates or launch authorization.
 
 
 Status: private prelaunch only. Last independently verified candidate v0.9.77, 28aee79f (audit 145945090569). This document organizes remaining decisions; it is not a launch authorization, final freeze or assertion that the site has no defects. The ordinary guarded workflow continues to reject public switches.
