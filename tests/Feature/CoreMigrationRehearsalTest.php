@@ -104,7 +104,7 @@ class CoreMigrationRehearsalTest extends TestCase
     public function test_requested_comment_and_attachment_subset_works_without_other_proposals(): void
     {
         $seller = User::factory()->create();
-        $buyer = User::factory()->create();
+        $buyer = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole()->id;
         $stamp = now()->subDay()->toDateTimeString();
         $timestamps = ['created_at' => $stamp, 'updated_at' => $stamp];
