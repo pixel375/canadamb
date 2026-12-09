@@ -90,8 +90,17 @@ Artisan::command('network:staged-features', function () {
     return collect($features)->contains(fn ($feature) => $feature['drift'] || ($feature['configured'] && ! $feature['ready'])) ? 1 : 0;
 })->purpose('Read-only inventory of proposed migrations, schema and activation switches');
 
-Artisan::command('network:staged-plan', function () {
-    $plan = StagedActivationPlan::inspect();
+Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the exact reviewed pending transactional email migration}', function () {
+    $reviewed = $this->option('reviewed-email-schema');
+    if ($reviewed && (! app()->isProduction() || getenv('CANADAMB_DEPLOYMENT_MODE') !== 'production-update'
+        || getenv('CANADAMB_ACTIVATION_CONFIRMED') !== basename(base_path())
+        || ! is_file(base_path('.preflight')))) {
+        $this->error('Reviewed email schema requires an exact guarded production preflight.');
+
+        return 1;
+    }
+
+    $plan = StagedActivationPlan::inspect((bool) $reviewed);
     $this->line(json_encode($plan, JSON_THROW_ON_ERROR));
 
     return $plan['blockers'] === [] ? 0 : 1;

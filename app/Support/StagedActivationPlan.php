@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\Schema;
 
 final class StagedActivationPlan
 {
-    public static function inspect(): array
+    private const REVIEWED_EMAIL_MIGRATION = '2026_12_09_000042_create_transactional_email_tables';
+
+    private const REVIEWED_EMAIL_BLOB = '382c75623bc1b0e46a2ad964632a96641699ef69';
+
+    public static function inspect(bool $reviewedEmailSchema = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -68,7 +72,8 @@ final class StagedActivationPlan
                 $blockers[] = 'Duplicate recorded migration; reconcile history';
             }
             $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
-            if (array_diff($standard, $history) !== []) {
+            $missingStandard = array_values(array_diff($standard, $history));
+            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema)) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
@@ -96,5 +101,21 @@ final class StagedActivationPlan
             'other_rural_review' => $review,
             'blockers' => array_values(array_unique($blockers)),
         ];
+    }
+
+    private static function allowedPendingEmailSchema(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_EMAIL_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || ! filled(config('network.prelaunch_password_hash'))
+            || Schema::hasTable('member_email_preferences') || Schema::hasTable('transactional_email_events')) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_EMAIL_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_EMAIL_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 }

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\PrivateResetPassword;
 use App\Notifications\PrivateVerifyEmail;
 use App\Support\MemberEmailPreferences;
+use App\Support\StagedActivationPlan;
 use App\Support\TransactionalEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class TransactionalEmailTest extends TestCase
@@ -30,6 +32,26 @@ class TransactionalEmailTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_only_reviewed_exact_empty_email_schema_is_allowed_in_preflight(): void
+    {
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.prelaunch_password_hash' => 'synthetic-preview-gate',
+        ]);
+        $blocker = 'Standard migration history incomplete; reconcile before ordinary update';
+        DB::table('migrations')->where('migration', '2026_12_09_000042_create_transactional_email_tables')->delete();
+        $this->assertContains($blocker, StagedActivationPlan::inspect(true)['blockers']);
+        Schema::drop('transactional_email_events');
+        Schema::drop('member_email_preferences');
+        $this->assertContains($blocker, StagedActivationPlan::inspect()['blockers']);
+        $this->assertNotContains($blocker, StagedActivationPlan::inspect(true)['blockers']);
+        config(['network.public_registration_enabled' => true]);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(true)['blockers']);
     }
 
     private function allow(User $user): void

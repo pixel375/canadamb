@@ -143,7 +143,38 @@ run_release_step preflight "$site" "$sha"
     echo "Missing migration preflight receipt." >&2
     exit 1
 }
+plan_args=()
+reviewed_email_path=database/migrations/2026_12_09_000042_create_transactional_email_tables.php
+if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
+      "$changed_database" == "$reviewed_email_path" &&
+      $(git -C "$source" diff --name-status "$old_sha" "$sha" -- "$reviewed_email_path") == 
+
+# Failure after this point may have performed schema mutations. NEVER
+# auto-rollback or resume a potentially incompatible release after errors.
+state=activating
+run_release_step activate "$site" "$sha"
+[[ -f "$app/current/artisan" &&
+   $(readlink -f "$app/current") == "$release" &&
+   -s "$web/index.php" && -s "$web/.htaccess" ]] || {
+    echo "Release or public entrypoint was not activated." >&2; exit 1;
+}
+state=verifying
+"$php" "$release/artisan" network:deployment-check --hostinger "--production-database=$database" --database
+"$php" "$release/artisan" migrate:status --no-ansi >/dev/null
 "$php" "$release/artisan" network:staged-plan
+"$php" "$release/artisan" up
+[[ ! -f "$release/storage/framework/down" ]] || {
+    echo "Release remained in maintenance." >&2; exit 1;
+}
+rm -f "$paused_marker"
+state=complete
+echo "CanadaMB prelaunch update OK: $old_sha -> $sha"
+echo "Hostinger PHP/DB verified; manual password-unlocked browser and SSO acceptance is still required."
+A\t'"$reviewed_email_path" &&
+      $(git -C "$source" rev-parse "$sha:$reviewed_email_path") == '382c75623bc1b0e46a2ad964632a96641699ef69' ]]; then
+    plan_args+=(--reviewed-email-schema)
+fi
+"$php" "$release/artisan" network:staged-plan "${plan_args[@]}"
 echo "Read-only migration and staged-plan preflight passed."
 
 # Failure after this point may have performed schema mutations. NEVER
