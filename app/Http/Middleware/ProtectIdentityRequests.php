@@ -30,7 +30,9 @@ class ProtectIdentityRequests
 
         return app(ThrottleRequests::class)->handle($request, function (Request $request) use ($next, $privateIdentity) {
             if (config('network.prelaunch') && $request->is('forgot-password') && ! $privateIdentity) {
-                return app(PasswordResetRequested::class)->toResponse($request);
+                return PrivateMail::ready('identity')
+                    ? app(PasswordResetRequested::class)->toResponse($request)
+                    : redirect('/forgot-password');
             }
             // Fortify normalizes the email before the registration action validates it.
             $request->validate(['email' => 'sometimes|required|string|max:254']);

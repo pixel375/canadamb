@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\PrivateResetPassword;
 use App\Support\NetworkSettings;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,41 @@ class PassOneAuthSecurityTest extends TestCase
         $this->post('https://canadamb.ca/reset-password', [])->assertRedirect('/forgot-password');
         $this->post('https://brandonmb.ca/forgot-password', [])->assertNotFound();
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
+    public function test_private_password_recovery_sends_only_to_controlled_member_and_redeems_link(): void
+    {
+        Notification::fake();
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        config([
+            'network.prelaunch' => true,
+            'network.prelaunch_ips' => ['192.0.2.10'],
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.private_identity_mail' => true,
+            'network.private_mail_recipient_sha256' => hash('sha256', strtolower($member->email)),
+            'mail.default' => 'array',
+        ]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $origin = 'https://canadamb.ca';
+        $known = $this->postJson($origin.'/forgot-password', ['email' => $member->email])->assertOk()->json();
+        $this->postJson($origin.'/forgot-password', ['email' => $other->email])->assertOk()->assertExactJson($known);
+        Notification::assertNotSentTo($other, PrivateResetPassword::class);
+        $this->assertDatabaseCount('password_reset_tokens', 1);
+        Notification::assertSentTo($member, PrivateResetPassword::class, function (PrivateResetPassword $notice) use ($member, $origin) {
+            $link = $notice->toMail($member)->actionUrl;
+            $this->get($link)->assertOk()->assertSee('Choose a new password');
+            $this->post($origin.'/reset-password', [
+                'email' => $member->email, 'token' => $notice->token,
+                'password' => 'Replacement-test-42', 'password_confirmation' => 'Replacement-test-42',
+            ])->assertRedirect('/login')->assertSessionHasNoErrors();
+
+            return true;
+        });
+        $this->assertTrue(Hash::check('Replacement-test-42', $member->fresh()->password));
+        $this->assertTrue(Hash::check('password', $other->fresh()->password));
         $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 
