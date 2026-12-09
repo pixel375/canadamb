@@ -383,6 +383,10 @@
         <div>
             <strong>{{ $site->name }}</strong>
             <p>Independent Manitoba community network.</p>
+            @php($supportEmail = $site->contact_email ?: \App\Support\NetworkUrl::main()->contact_email)
+            @if(filter_var($supportEmail, FILTER_VALIDATE_EMAIL))
+                <p>{{ $supportEmail }}</p>
+            @endif
             @unless($isPreview)<small class="site-build-version" data-build-version="{{ config('release.version') }}">v{{ config('release.version') }}</small>@endunless
         </div>
         @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
