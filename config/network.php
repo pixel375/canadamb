@@ -59,6 +59,7 @@ $settings = [
     'property_drafts' => env('CANADAMB_PROPERTY_DRAFTS_ENABLED', false),
     'agent_profiles' => env('CANADAMB_AGENT_PROFILES_ENABLED', false),
     'agent_portfolios' => env('CANADAMB_AGENT_PORTFOLIOS_ENABLED', false),
+    'private_member_registration' => env('CANADAMB_PRIVATE_MEMBER_REGISTRATION', false),
     'private_mail_all_members' => env('CANADAMB_PRIVATE_MAIL_ALL_MEMBERS', false),
     'private_identity_mail' => env('CANADAMB_PRIVATE_IDENTITY_MAIL', false),
     'private_activity_mail' => env('CANADAMB_PRIVATE_ACTIVITY_MAIL', false),

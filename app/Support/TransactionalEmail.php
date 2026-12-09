@@ -43,7 +43,7 @@ final class TransactionalEmail
         $id = DB::table('transactional_email_events')->where(['user_id' => $member, 'kind' => $kind, 'event_id' => $event])->value('id');
         DB::afterCommit(function () use ($id): void {
             try {
-                DeliverTransactionalEmail::dispatch((int) $id);
+                DeliverTransactionalEmail::dispatch((int) $id)->onQueue('private-email');
             } catch (Throwable) {
                 // No sensitive mail data in logs; never retry an uncertain dispatch.
             }

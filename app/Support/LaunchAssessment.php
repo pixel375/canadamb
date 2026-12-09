@@ -19,6 +19,7 @@ final class LaunchAssessment
             'checks' => [
                 'Prelaunch access enabled' => (bool) config('network.prelaunch'),
                 'Password gate configured' => RestrictPrelaunch::validHash(config('network.prelaunch_password_hash')),
+                'Password-gated real registration enabled' => app(NetworkSettings::class)->privateRegistrationEnabled(),
                 'Public registration switch off' => ! $publicRegistration,
                 'Public indexing switch off' => ! $publicIndexing,
                 'Public property advertising disabled' => ! config('network.real_estate_public_listings'),

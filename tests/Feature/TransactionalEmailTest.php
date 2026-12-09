@@ -71,7 +71,7 @@ class TransactionalEmailTest extends TestCase
         config([
             'network.private_mail_all_members' => true,
             'network.private_mail_recipient_sha256' => null,
-            'network.prelaunch_password_hash' => 'synthetic-preview-gate',
+            'network.prelaunch_password_hash' => password_hash('preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
             'mail.from.address' => 'noreply@canadamb.ca',
             'mail.mailers.smtp.host' => 'smtp.hostinger.com',
             'mail.mailers.smtp.port' => 465,
@@ -91,7 +91,7 @@ class TransactionalEmailTest extends TestCase
         $this->assertTrue(PrivateMail::allowed('activity', $other->email));
         config(['network.prelaunch_password_hash' => null]);
         $this->assertFalse(PrivateMail::allowed('activity', $other->email));
-        config(['network.prelaunch_password_hash' => 'synthetic-preview-gate', 'mail.mailers.smtp.password' => null]);
+        config(['network.prelaunch_password_hash' => password_hash('preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]), 'mail.mailers.smtp.password' => null]);
         $this->assertFalse(PrivateMail::allowed('activity', $other->email));
         config(['mail.mailers.smtp.password' => 'only-a-synthetic-fixture', 'network.public_registration_enabled' => true]);
         $this->assertFalse(PrivateMail::allowed('activity', $other->email));

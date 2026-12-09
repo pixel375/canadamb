@@ -14,7 +14,9 @@ final class PrivateMail
             return false;
         }
         if (config('network.private_mail_all_members')) {
-            return filled(config('network.prelaunch_password_hash')) && self::smtpReady();
+            $hash = config('network.prelaunch_password_hash');
+
+            return is_string($hash) && password_get_info($hash)['algoName'] === 'bcrypt' && self::smtpReady();
         }
 
         $allowed = config('network.private_mail_recipient_sha256');

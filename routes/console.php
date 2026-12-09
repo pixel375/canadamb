@@ -14,6 +14,7 @@ use App\Support\MessageFileInventory;
 use App\Support\OtherRuralRelease;
 use App\Support\OwnerNotifications;
 use App\Support\PrelaunchFeatureRelease;
+use App\Support\PrivateMail;
 use App\Support\PropertyMediaInventory;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
@@ -222,5 +223,10 @@ if (config('network.news_polling') && ! config('network.prelaunch')) {
 }
 if (config('network.cron_queue_drain')) {
     Schedule::command('queue:work database --stop-when-empty --max-jobs=25 --max-time=45 --timeout=30 --tries=3')
+        ->everyMinute()->withoutOverlapping(3);
+}
+
+if (PrivateMail::ready('activity') && config('network.private_mail_all_members')) {
+    Schedule::command('queue:work database --queue=private-email --stop-when-empty --max-jobs=25 --max-time=45 --timeout=30 --tries=1')
         ->everyMinute()->withoutOverlapping(3);
 }

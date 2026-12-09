@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\PrivateVerifyEmail;
 use App\Support\NetworkSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,53 @@ class PassOneRegistrationTest extends TestCase
         config(['network.prelaunch' => false]);
         $this->post("https://canadamb.ca/admin/test-accounts/$account->id/verify")->assertNotFound();
         $this->assertFalse($account->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_password_gated_real_signup_delivers_verification_and_keeps_public_signup_closed(): void
+    {
+        Notification::fake();
+        config([
+            'network.prelaunch' => true,
+            'network.prelaunch_password_hash' => password_hash('preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.private_member_registration' => true,
+            'network.private_mail_all_members' => true,
+            'network.private_identity_mail' => true,
+            'mail.default' => 'array',
+            'mail.from.address' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+            'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.scheme' => 'smtps',
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.username' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.password' => 'synthetic-fixture',
+        ]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/register')->assertForbidden();
+            $this->post($host.'/register', [])->assertForbidden();
+        }
+        $this->assertDatabaseCount('users', 0);
+        $unlock = $this->post('https://canadamb.ca/prelaunch-access', ['preview_password' => 'preview-fixture'])->assertStatus(303);
+        $cookie = $unlock->getCookie('__Host-canadamb-preview', false);
+        $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
+        $this->get('https://canadamb.ca/register')->assertOk()->assertDontSee('Prelaunch does not send verification email');
+        $this->post('https://canadamb.ca/register', [
+            'name' => 'Real Preview Member', 'email' => 'real-member@example.test',
+            'password' => 'Long-test-password-42', 'password_confirmation' => 'Long-test-password-42',
+        ])->assertRedirect('/email/verify');
+        $member = User::where('email', 'real-member@example.test')->sole();
+        $this->assertFalse($member->hasVerifiedEmail());
+        $this->assertSame('member', $member->role);
+        Notification::assertSentTo($member, PrivateVerifyEmail::class, function (PrivateVerifyEmail $notice) use ($member) {
+            $link = $notice->toMail($member)->actionUrl;
+            $this->assertStringStartsWith('https://canadamb.ca/email/verify/', $link);
+            $this->get($link)->assertRedirect();
+
+            return true;
+        });
+        $this->assertTrue($member->fresh()->hasVerifiedEmail());
+        $this->get('https://brandonmb.ca/register')->assertForbidden();
     }
 
     public function test_registration_validates_and_throttles_failed_attempts(): void

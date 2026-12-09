@@ -42,10 +42,21 @@ final class NetworkSettings
         return $this->revision($this->state()->published_id);
     }
 
+    public function privateRegistrationEnabled(): bool
+    {
+        $hash = config('network.prelaunch_password_hash');
+
+        return config('network.private_member_registration') && config('network.prelaunch')
+            && ! config('network.staging') && ! config('network.public_registration_enabled')
+            && ! config('network.public_indexing_enabled') && is_string($hash)
+            && password_get_info($hash)['algoName'] === 'bcrypt'
+            && config('network.private_mail_all_members') && PrivateMail::ready('identity');
+    }
+
     public function registrationAllowed(): bool
     {
         return config('network.prelaunch')
-            ? ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true
+            ? $this->privateRegistrationEnabled() || ($this->published()['prelaunch_test_registration_enabled'] ?? false) === true
             : (bool) config('network.public_registration_enabled');
     }
 

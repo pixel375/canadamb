@@ -29,7 +29,7 @@
             @csrf
             @if($continuation && in_array($mode, ['login', 'register'], true))<input type="hidden" name="continuation" value="{{ $continuation }}">@endif
             @if($mode === 'register' && $registrationCommunity)<input type="hidden" name="community" value="{{ $registrationCommunity }}">@endif
-            @if($mode === 'register' && config('network.prelaunch'))
+            @if($mode === 'register' && config('network.prelaunch') && !app(\App\Support\NetworkSettings::class)->privateRegistrationEnabled())
                 <p>Prelaunch does not send verification email. Your testing administrator will review your account before you can post or use verified features.</p>
             @endif
             @if($mode === 'register')
