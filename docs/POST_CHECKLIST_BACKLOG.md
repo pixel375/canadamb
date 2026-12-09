@@ -1,0 +1,8 @@
+# CanadaMB: after the priority checklist
+
+Owner requested these on 2026-12-09. They are queued after the active launch checklist (see [priority checklist](PRIORITY_LAUNCH_CHECKLIST.md)); they do not expand the current rollout. No changes or bulk imports authorized by this note alone.
+
+- [ ] **Complete the Manitoba community list for places of 2,000 or more people.** At implementation, obtain the latest published official population data and make a reproducible source list with census year, geographic unit and stable identifiers. Match to official community names and existing CanadaMB records first. Include eligible cities, towns and other communities; flag boundary overlaps or municipality-versus-settlement mismatches rather than double-counting. Add only verified missing entries. Keep IDs and existing account, content, signup and browsing preferences intact. Test eligibility and search/signup/settings consistency across CanadaMB and fixed local portals. Do not remove smaller communities or Other/Custom.
+- [ ] **Add Food to Marketplace.** Review the current taxonomy and put Food at the level that best fits the existing categories. Review listing eligibility and moderation for food first; test posting, browsing, search/filters and saved links without changing existing listings.
+- [ ] **Add Hunting & Trapping to Marketplace**, preferably as a subcategory of Outdoors. Keep existing listing restrictions, prohibited goods and moderation rules. Verify posting, discovery/search, filters and existing category links on both portals.
+- [ ] **Visual changes.** Await the owner's specific requests. Do not start redesigns during the priority checklist.
