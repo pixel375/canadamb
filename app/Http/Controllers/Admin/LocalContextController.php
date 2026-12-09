@@ -56,7 +56,7 @@ final class LocalContextController extends Controller
 
     private function diagnosticLocations()
     {
-        return Location::selectable()->whereNotNull('latitude')->whereNotNull('longitude')
+        return Location::selectable()
             ->whereHas('site', fn ($query) => $query->where('status', 'active'));
     }
 

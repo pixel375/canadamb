@@ -37,21 +37,46 @@ final class LocalWeather
 
     public static function supported(?Location $place): bool
     {
-        return $place && $place->province === 'MB' && (bool) $place->selectable
-            && is_numeric($place->latitude) && is_numeric($place->longitude)
-            && (float) $place->latitude >= 49 && (float) $place->latitude <= 60
-            && (float) $place->longitude + 103 >= 0 && (float) $place->longitude + 88 <= 0;
+        return self::coordinates($place) !== null;
+    }
+
+    /** @return array{float, float}|null */
+    private static function coordinates(?Location $place): ?array
+    {
+        if (! $place || $place->province !== 'MB' || ! $place->selectable) {
+            return null;
+        }
+
+        $latitude = $place->latitude;
+        $longitude = $place->longitude;
+        if ($latitude === null && $longitude === null && $place->type === 'city') {
+            // Official Canadian Geographical Names Database city points, used only
+            // for weather when the exact starter city has no stored coordinates.
+            [$latitude, $longitude] = match ([$place->slug, $place->name]) {
+                ['brandon', 'Brandon'] => [49.846944, -99.952222], // GADMZ
+                ['winnipeg', 'Winnipeg'] => [49.884444, -97.146389], // GBEIN
+                default => [null, null],
+            };
+        }
+
+        if (! is_numeric($latitude) || ! is_numeric($longitude)
+            || (float) $latitude < 49 || (float) $latitude > 60
+            || (float) $longitude < -103 || (float) $longitude > -88) {
+            return null;
+        }
+
+        return [(float) $latitude, (float) $longitude];
     }
 
     public function current(Location $place, array $settings, bool $diagnostic = false): ?array
     {
-        if (self::configured($settings) === false || self::supported($place) === false) {
+        if (! self::configured($settings) || ($point = self::coordinates($place)) === null) {
             return null;
         }
         try {
             // Locale-independent coordinates and a keyed fingerprint of the actual
             // credential: encrypting the same key twice must not bypass cooldown.
-            $coordinates = sprintf('%.3F,%.3F', $place->latitude, $place->longitude);
+            $coordinates = sprintf('%.3F,%.3F', ...$point);
             $key = Crypt::decryptString($settings['weather_key_encrypted']);
             if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
                 return null;
