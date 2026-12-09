@@ -154,7 +154,8 @@
                     </label>
                     <div class="discussion-reply-submit">
 
-                        <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Post reply</button>
+                        <x-posting-terms/>
+            <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Post reply</button>
                     </div>
                 </form>
             @elseif(auth()->check())

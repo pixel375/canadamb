@@ -34,13 +34,13 @@ if (app()->environment('local') === false || (bool) config('network.development_
     exit(1);
 }
 
-$member = User::factory()->create([
+$member = User::factory()->withLaunchTerms()->create([
     'name' => 'Browser QA Member',
     'email' => 'browser-notifications@example.test',
     'password' => 'browser-qa-password-only',
     'email_verified_at' => now(),
 ]);
-$author = User::factory()->create(['name' => 'Community QA Volunteer']);
+$author = User::factory()->withLaunchTerms()->create(['name' => 'Community QA Volunteer']);
 $brandon = Location::where('slug', 'brandon')->sole();
 
 $thread = CommunityThread::create([
@@ -81,7 +81,7 @@ DB::table('community_notifications')->insert([
     'created_at' => now(),
 ]);
 
-User::factory()->create([
+User::factory()->withLaunchTerms()->create([
     'name' => 'Browser QA Administrator',
     'email' => 'browser-admin@example.test',
     'password' => 'browser-qa-admin-password-only',
@@ -112,7 +112,7 @@ for ($index = 1; $index <= 34; $index++) {
 $conversation->messages()->create(['sender_id' => $author->id, 'body' => 'The oak bookshelf is still available.']);
 
 // Independent ordinary seller and unused active listing for the integrated buyer journey.
-$journeySeller = User::factory()->create([
+$journeySeller = User::factory()->withLaunchTerms()->create([
     'name' => 'Browser QA Marketplace Seller',
     'email' => 'browser-marketplace-seller@example.test',
     'password' => 'browser-qa-seller-password-only',
@@ -164,7 +164,7 @@ JobPosting::create([
     'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/careers',
     'closing_on' => today()->addWeek()->toDateString(),
 ]);
-User::factory()->create(['name' => 'Browser QA Teammate', 'email' => 'team-qa@example.test']);
+User::factory()->withLaunchTerms()->create(['name' => 'Browser QA Teammate', 'email' => 'team-qa@example.test']);
 
 // Ordinary discovery fixtures use Manitoba calendar dates and the existing
 // date-only semantics. No real event, external source or delivery.

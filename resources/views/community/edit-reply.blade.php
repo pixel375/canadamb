@@ -9,6 +9,7 @@
             @if(old('version') && old('version') !== $item->contentVersion())
                 <p role="alert">This reply changed while the form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/edit', $origin) }}">Reload editor</a> before saving.</p>
             @endif
+            <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Save reply</button><a class="button button-outline" href="{{ $returnPath }}">Cancel</a></div>
         </form>
         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}" data-confirm-action="Delete this comment from public view?">@csrf

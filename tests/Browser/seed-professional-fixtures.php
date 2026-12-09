@@ -30,7 +30,7 @@ $city = Site::where('location_id', $place->id)->sole();
 $network = Site::where('code', 'network')->sole();
 Carbon::setTestNow(now()->subDays(61));
 try {
-    $member = User::factory()->create([
+    $member = User::factory()->withLaunchTerms()->create([
         'name' => 'Professional Browser Member', 'email' => 'professional-browser@example.test',
         'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
     ]);
@@ -55,7 +55,7 @@ foreach ([$network, $city] as $portal) {
         throw new RuntimeException('Synthetic advertisement visible after expiry.');
     }
 }
-$reader = User::factory()->create([
+$reader = User::factory()->withLaunchTerms()->create([
     'name' => 'Professional Browser Reader', 'email' => 'professional-reader@example.test',
     'password' => 'professional-browser-fixture-only', 'email_verified_at' => now(),
 ]);

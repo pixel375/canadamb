@@ -86,7 +86,7 @@ class HomeDiscoveryNavigationTest extends TestCase
     public function test_community_activity_uses_real_approved_posts_events_and_location_scope(): void
     {
         $this->travelTo('2026-11-24 12:00:00');
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
 
@@ -146,7 +146,7 @@ class HomeDiscoveryNavigationTest extends TestCase
 
     public function test_detail_location_does_not_replace_the_browsing_location(): void
     {
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $thread = CommunityThread::create([
             'author_id' => $author->id, 'location_id' => $brandon->id,
@@ -271,7 +271,7 @@ class HomeDiscoveryNavigationTest extends TestCase
 
     public function test_temporary_province_wide_scope_survives_detail_navigation_without_changing_preference(): void
     {
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $thread = CommunityThread::create([
             'author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Province-wide browsing fixture', 'category' => 'general',

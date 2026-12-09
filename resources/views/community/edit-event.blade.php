@@ -17,6 +17,7 @@
             <x-event-schedule-fields :item="$item"/>
             <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $item->event_url) }}"></label>
             <label>Description<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $item->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
+            <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Save event</button><a class="button button-outline" href="{{ $returnUrl }}">Cancel</a></div>
         </form>
     </div>

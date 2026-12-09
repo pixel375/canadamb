@@ -23,8 +23,8 @@ class MarketplaceEngagementTest extends TestCase
 
     public function test_listing_detail_skips_unused_buyer_queries_without_bypassing_blocks(): void
     {
-        $buyer = User::factory()->create();
-        $seller = User::factory()->create();
+        $buyer = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Buyer actions fixture', 'description' => 'A private message fixture.', 'category' => 'furniture',
             'condition' => 'good', 'price_cents' => 100, 'status' => 'pending']);
@@ -73,8 +73,8 @@ class MarketplaceEngagementTest extends TestCase
 
     public function test_marketplace_first_contact_submission_is_scoped_and_replay_safe(): void
     {
-        $buyer = User::factory()->create();
-        $seller = User::factory()->create();
+        $buyer = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'First contact fixture', 'description' => 'A private message fixture.', 'category' => 'furniture',
             'condition' => 'good', 'price_cents' => 100, 'status' => 'pending']);
@@ -93,16 +93,16 @@ class MarketplaceEngagementTest extends TestCase
         $fresh = MessageSubmission::issue($buyer->id, MessageSubmission::inquiryScope($path, $seller->id));
         $this->post($url, array_replace($data, ['submission' => $fresh]))->assertRedirect();
         $this->assertDatabaseCount('messages', 2);
-        $this->actingAs(User::factory()->create())->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('submission');
         $this->assertDatabaseCount('conversations', 1);
         $this->assertDatabaseCount('messages', 2);
     }
 
     public function test_chat_history_cursor_stays_stable_when_new_messages_arrive(): void
     {
-        $buyer = User::factory()->create();
-        $seller = User::factory()->create();
-        $stranger = User::factory()->create();
+        $buyer = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
         $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Cursor history fixture', 'description' => 'A private conversation fixture.', 'category' => 'furniture',
             'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
@@ -127,8 +127,8 @@ class MarketplaceEngagementTest extends TestCase
 
     public function test_bulk_bookmark_cleanup_preserves_active_and_other_portal_items(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         foreach ([['brandon', 'sold'], ['brandon', 'active'], ['winnipeg', 'sold']] as [$place, $status]) {
             $item = Listing::create(['user_id' => $other->id, 'location_id' => Location::where('slug', $place)->sole()->id,
                 'title' => 'Saved '.$place.' '.$status, 'description' => 'A saved listing fixture.', 'category' => 'furniture',
@@ -157,8 +157,8 @@ class MarketplaceEngagementTest extends TestCase
 
     public function test_saved_items_preserve_temporary_browsing_scope_without_filtering_ownership(): void
     {
-        $member = User::factory()->create();
-        $seller = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'winnipeg')->sole()->id,
             'title' => 'Saved scope fixture', 'description' => 'A listing saved outside the temporary browsing community.', 'category' => 'furniture',
             'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
@@ -186,7 +186,7 @@ class MarketplaceEngagementTest extends TestCase
     public function test_listing_photo_access_follows_listing_visibility_and_does_not_leak_a_rural_photo(): void
     {
         Storage::fake('local');
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $rural = Location::where('slug', 'elkhorn')->sole();
         $this->actingAs($seller)->post('https://canadamb.ca/marketplace', [
             'title' => 'Rural patio set', 'description' => 'Comes with chairs.', 'category' => 'furniture',
@@ -197,10 +197,10 @@ class MarketplaceEngagementTest extends TestCase
         $photo = $item->media()->sole();
         Storage::disk('local')->assertExists([$photo->image_path, $photo->thumbnail_path]);
         $path = "/marketplace/$item->id/photo/$photo->id";
-        $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$path)->assertNotFound();
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get('https://canadamb.ca'.$path)->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))
             ->post("https://canadamb.ca/admin/moderation/$item->id", ['status' => 'active', 'version' => $item->fresh()->reviewVersion()])->assertRedirect();
-        $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('Content-Type', 'image/webp');
         $absolute = Storage::disk('local')->path($photo->image_path);
         rename($absolute, $absolute.'.original');
         symlink($absolute.'.original', $absolute);
@@ -226,8 +226,8 @@ class MarketplaceEngagementTest extends TestCase
     public function test_multiple_photos_keep_full_resolution_and_can_be_replaced_on_edit(): void
     {
         Storage::fake('local');
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $brandon = Location::where('slug', 'brandon')->sole();
 
         $this->actingAs($seller)->post('https://brandonmb.ca/marketplace', [
@@ -291,7 +291,7 @@ class MarketplaceEngagementTest extends TestCase
             $this->markTestSkipped('EXIF extension is unavailable.');
         }
         Storage::fake('local');
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $original = UploadedFile::fake()->image('camera.jpg', 1200, 800);
         $jpeg = file_get_contents($original->getRealPath());
         // Minimal little-endian TIFF IFD with Orientation=6 (90 degrees clockwise).
@@ -312,8 +312,8 @@ class MarketplaceEngagementTest extends TestCase
     public function test_existing_photo_edits_preserve_selected_files_and_reject_foreign_or_stale_ids(): void
     {
         Storage::fake('local');
-        $seller = User::factory()->create();
-        $other = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $data = ['title' => 'Oak kitchen table', 'description' => 'Two original photos.', 'category' => 'furniture', 'condition' => 'good', 'price' => '80'];
         $this->actingAs($seller)->post('https://brandonmb.ca/marketplace', $data + ['photos' => [
             UploadedFile::fake()->image('one.jpg'), UploadedFile::fake()->image('two.jpg'),
@@ -347,9 +347,9 @@ class MarketplaceEngagementTest extends TestCase
 
     public function test_members_can_save_and_report_a_listing_and_only_participants_can_read_messages(): void
     {
-        $seller = User::factory()->create();
-        $buyer = User::factory()->create();
-        $stranger = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $buyer = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
         $item = Listing::create([
             'user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Patio set', 'description' => 'Comes with chairs.', 'category' => 'furniture',
@@ -385,7 +385,7 @@ class MarketplaceEngagementTest extends TestCase
         $report = DB::table('listing_reports')->value('id');
         $this->actingAs($buyer)->get('https://canadamb.ca/account/listing-reports?reference='.($report + 1))
             ->assertOk()->assertSee('0 awaiting review')->assertSee('0 completed');
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($reviewer)->post('https://canadamb.ca/admin/moderation/reports/'.$report, ['note' => 'Reviewed the submitted report.'])->assertRedirect();
         $this->post('https://canadamb.ca/admin/moderation/reports/'.$report, ['note' => 'Repeated decision.'])->assertConflict();
         $this->get('https://canadamb.ca/admin/moderation?report_status=resolved&reference='.$report)->assertOk()->assertSee('Report #'.$report)

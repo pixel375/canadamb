@@ -34,8 +34,8 @@ class ContentReportsTest extends TestCase
     public function test_discussion_reporting_display_reuses_availability_without_weakening_report_checks(): void
     {
         config(['network.content_reports' => true]);
-        $author = User::factory()->create();
-        $reader = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $reader = User::factory()->withLaunchTerms()->create();
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'general', 'title' => 'Report links fixture', 'body' => 'A public discussion.']);
         $thread->forceFill(['status' => 'approved'])->save();
@@ -91,8 +91,8 @@ class ContentReportsTest extends TestCase
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null, 'network.content_reports' => true]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
-        $author = User::factory()->create();
-        $reader = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $reader = User::factory()->withLaunchTerms()->create();
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => null, 'category' => 'newcomers', 'title' => 'Newcomer report fixture', 'body' => 'A question about an unverified offer.']);
         $thread->forceFill(['status' => 'approved'])->save();
         $path = '/account/report/discussion/'.$thread->id;
@@ -108,10 +108,10 @@ class ContentReportsTest extends TestCase
 
     public function test_private_message_and_profile_reporting_never_grants_inbox_access(): void
     {
-        $sender = User::factory()->create(['role' => 'network_admin']);
-        $recipient = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
-        $stranger = User::factory()->create();
+        $sender = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $recipient = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $stranger = User::factory()->withLaunchTerms()->create();
         $listing = Listing::create([
             'user_id' => $sender->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'furniture', 'title' => 'Private conversation listing', 'description' => 'A table for sale.',
@@ -173,8 +173,8 @@ class ContentReportsTest extends TestCase
     public function test_event_links_respect_independent_approval_and_cancellation(): void
     {
         config(['network.event_discussions' => true]);
-        $owner = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($owner)->post('https://brandonmb.ca/events', [
             'title' => 'Linked local gathering', 'body' => 'A local gathering for our neighbours.',
             'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club',
@@ -228,9 +228,9 @@ class ContentReportsTest extends TestCase
     public function test_business_and_job_reports_reject_conflicted_reviewers(): void
     {
         config(['network.content_reports' => true]);
-        $owner = User::factory()->create(['role' => 'network_admin']);
-        $reporter = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $reporter = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'report-business', 'name' => 'Report Business', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Test Road']);
@@ -264,10 +264,10 @@ class ContentReportsTest extends TestCase
     public function test_pending_safety_reports_are_prioritized_without_resolving_or_disclosing_evidence(): void
     {
         config(['network.content_reports' => true]);
-        $reporter = User::factory()->create();
-        $target = User::factory()->create();
-        $other = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $reporter = User::factory()->withLaunchTerms()->create();
+        $target = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($reporter)->post('https://canadamb.ca/account/report/profile/'.$target->id, ['reason' => 'other', 'explanation' => 'Routine concern fixture.'])->assertRedirect();
         $this->post('https://canadamb.ca/account/report/profile/'.$other->id, ['reason' => 'privacy', 'explanation' => 'Urgent privacy fixture.'])->assertRedirect();
         $url = 'https://canadamb.ca/admin/content-reports';
@@ -295,8 +295,8 @@ class ContentReportsTest extends TestCase
 
     public function test_report_intake_preserves_browsing_scope_without_expanding_portal_access(): void
     {
-        $author = User::factory()->create();
-        $reporter = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $reporter = User::factory()->withLaunchTerms()->create();
         $thread = CommunityThread::create([
             'author_id' => $author->id, 'location_id' => Location::where('slug', 'winnipeg')->sole()->id,
             'category' => 'general', 'title' => 'Report scope fixture', 'body' => 'A visible discussion fixture.',
@@ -321,9 +321,9 @@ class ContentReportsTest extends TestCase
 
     public function test_reports_are_scoped_private_deduplicated_and_independently_resolved(): void
     {
-        $author = User::factory()->create();
-        $reporter = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $author = User::factory()->withLaunchTerms()->create();
+        $reporter = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = CommunityThread::create([
             'author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'general', 'title' => 'Reported public discussion', 'body' => 'A public discussion body.',

@@ -30,8 +30,8 @@ class EventDateOnlyTest extends TestCase
     public function test_date_only_events_keep_calendar_dates_across_dst_and_mirrored_domains(): void
     {
         $this->travelTo('2026-03-01 12:00:00');
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $base = 'https://brandonmb.ca';
         $data = ['title' => 'Date-only community fixture', 'body' => 'A community event without a known start time.',
             'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club', 'starts_on' => '2026-03-08'];
@@ -84,7 +84,7 @@ class EventDateOnlyTest extends TestCase
         // UTC Saturday is still Friday in Manitoba, before the DST change.
         $this->travelTo(CarbonImmutable::parse('2026-03-07 02:00:00', 'UTC'));
         config(['network.event_date_only' => true]);
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $make = function (string $title, string $start, ?string $end = null, bool $dateOnly = false, ?Location $place = null) use ($author, $brandon) {

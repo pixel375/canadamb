@@ -25,7 +25,7 @@ if (Listing::whereIn('category', $categories)->exists()) {
     fwrite(STDERR, "Recommendation fixture categories must be unused.\n");
     exit(1);
 }
-$owner = User::factory()->create();
+$owner = User::factory()->withLaunchTerms()->create();
 $brandon = Location::where('slug', 'brandon')->sole();
 $make = function (string $title, string $category, bool $photo = false) use ($owner, $brandon): Listing {
     $item = Listing::create([

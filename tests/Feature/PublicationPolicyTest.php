@@ -21,9 +21,9 @@ class PublicationPolicyTest extends TestCase
 
     public function test_property_policy_defaults_to_verified_and_supports_manual_overrides(): void
     {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $member = User::factory()->create();
-        $unverified = User::factory()->unverified()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $unverified = User::factory()->withLaunchTerms()->unverified()->create();
         $settings = app(NetworkSettings::class);
         $site = Site::where('code', 'brandon')->sole();
         $this->assertSame('verified', PublicationPolicy::mode([], 'properties'));
@@ -59,9 +59,9 @@ class PublicationPolicyTest extends TestCase
 
     public function test_explicit_published_policy_applies_only_to_eligible_new_content(): void
     {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $member = User::factory()->create(['created_at' => now()->subDays(8)]);
-        $fresh = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create(['created_at' => now()->subDays(8)]);
+        $fresh = User::factory()->withLaunchTerms()->create();
         $settings = app(NetworkSettings::class);
         $url = 'https://canadamb.ca/admin/publication-policy';
         $data = ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
@@ -98,9 +98,9 @@ class PublicationPolicyTest extends TestCase
 
     public function test_community_restrictions_cannot_be_bypassed_by_the_provincial_portal_or_ordinary_site_edits(): void
     {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $member = User::factory()->create();
-        $operator = User::factory()->create(['role' => 'network_admin']);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $operator = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $settings = app(NetworkSettings::class);
         $settings->saveDraft($admin->id, fn (array $current) => array_replace($current, ['publication_policy' => [
             'listings' => 'verified', 'discussions' => 'verified', 'replies' => 'verified',

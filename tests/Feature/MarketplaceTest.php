@@ -24,8 +24,8 @@ class MarketplaceTest extends TestCase
 
     public function test_listing_has_one_record_and_one_canonical_domain_across_both_feeds(): void
     {
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($seller)->get(self::CITY.'/marketplace/new')->assertOk()->assertSee('readonly', false);
         $this->post(self::CITY.'/marketplace', $this->listing('Oak table'))->assertSessionHasNoErrors()->assertRedirect('/account/listings');
         $item = Listing::sole();
@@ -49,7 +49,7 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/sitemap.xml')->assertSee('<loc>'.self::MAIN.'/marketplace</loc>', false)
             ->assertDontSee("/marketplace/$item->id");
 
-        $this->actingAs(User::factory()->create())->put(self::CITY."/account/listings/$item->id", [])->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->put(self::CITY."/account/listings/$item->id", [])->assertNotFound();
         $oldReview = $item->fresh()->reviewVersion();
         $this->actingAs($seller)->put(self::CITY."/account/listings/$item->id", $this->listing('Oak dining table') + ['version' => $oldReview])->assertRedirect();
         $this->actingAs($admin)->post(self::MAIN."/admin/moderation/$item->id", ['status' => 'active', 'version' => $oldReview])->assertConflict();
@@ -74,10 +74,10 @@ class MarketplaceTest extends TestCase
     public function test_manitoba_feed_includes_rural_items_that_brandon_cannot_see(): void
     {
         $rural = Location::where('slug', 'elkhorn')->sole();
-        $this->actingAs(User::factory()->create())->postJson(self::MAIN.'/api/v1/marketplace', $this->listing('Elkhorn patio set') + ['location_id' => $rural->id])
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->postJson(self::MAIN.'/api/v1/marketplace', $this->listing('Elkhorn patio set') + ['location_id' => $rural->id])
             ->assertCreated()->assertJsonPath('data.location', 'Elkhorn');
         $item = Listing::sole();
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))
             ->post(self::MAIN."/admin/moderation/$item->id", ['status' => 'active', 'version' => $item->fresh()->reviewVersion()])->assertRedirect();
         $this->get(self::MAIN.'/marketplace?view=all&location=elkhorn')->assertSee('Elkhorn patio set');
         $this->get(self::MAIN.'/?location=elkhorn')->assertSee('Elkhorn patio set');
@@ -95,8 +95,8 @@ class MarketplaceTest extends TestCase
 
     public function test_keyword_search_combines_public_fields_and_preserves_visibility(): void
     {
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $rural = Location::where('slug', 'elkhorn')->sole();
 
         $this->actingAs($seller)->postJson(self::MAIN.'/api/v1/marketplace',
@@ -115,8 +115,8 @@ class MarketplaceTest extends TestCase
 
     public function test_category_detail_filters_match_only_public_scoped_listings_and_validate_ranges(): void
     {
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $brandon = Location::where('slug', 'brandon')->sole();
         $rural = Location::where('slug', 'elkhorn')->sole();
         foreach ([
@@ -145,7 +145,7 @@ class MarketplaceTest extends TestCase
 
     public function test_browser_submission_replay_does_not_duplicate_a_listing(): void
     {
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $this->actingAs($seller);
         $page = $this->get(self::CITY.'/marketplace/new')->assertOk();
         $this->assertMatchesRegularExpression('/name="submission_token" value="[a-f0-9-]{36}"/', $page->getContent());
@@ -164,7 +164,7 @@ class MarketplaceTest extends TestCase
 
     public function test_expanded_category_details_are_persisted_and_filtered_with_portal_scope(): void
     {
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $rural = Location::where('slug', 'elkhorn')->sole();
         $input = ['title' => 'Gaming console fixture', 'description' => 'A gaming console.', 'category' => 'gaming', 'condition' => 'good', 'price' => '200', 'details' => ['brand' => 'Sony', 'model' => 'PS5', 'platform' => 'PlayStation', 'mileage' => '100']];
@@ -184,8 +184,8 @@ class MarketplaceTest extends TestCase
 
     public function test_seller_dashboard_filters_own_listings_with_portal_scope(): void
     {
-        $seller = User::factory()->create();
-        $other = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $elkhorn = Location::where('slug', 'elkhorn')->sole();
         foreach ([
@@ -221,8 +221,8 @@ class MarketplaceTest extends TestCase
 
     public function test_seller_filters_scope_expiry_reference_category_and_order_to_owned_listings(): void
     {
-        $seller = User::factory()->create();
-        $other = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $city = Location::where('slug', 'brandon')->sole();
         $rural = Location::where('slug', 'elkhorn')->sole();
         $items = collect();
@@ -249,8 +249,8 @@ class MarketplaceTest extends TestCase
 
     public function test_versioned_listing_edits_do_not_unpublish_unchanged_content(): void
     {
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $data = $this->listing('Oak desk');
         $this->actingAs($seller)->post(self::CITY.'/marketplace', $data)->assertRedirect();
         $item = Listing::sole();
@@ -278,8 +278,8 @@ class MarketplaceTest extends TestCase
 
     public function test_bulk_listing_status_changes_are_atomic_versioned_and_portal_scoped(): void
     {
-        $seller = User::factory()->create();
-        $other = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $items = collect();
         foreach ([[$seller, 'brandon'], [$seller, 'brandon'], [$seller, 'elkhorn'], [$other, 'brandon']] as [$member, $place]) {
             $item = Listing::create(['user_id' => $member->id, 'location_id' => Location::where('slug', $place)->sole()->id,
@@ -312,8 +312,8 @@ class MarketplaceTest extends TestCase
 
     public function test_selected_moderation_is_independent_atomic_and_versioned(): void
     {
-        $seller = User::factory()->create();
-        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $location = Location::where('slug', 'brandon')->sole()->id;
         $items = collect();
         foreach ([$seller, $seller, $reviewer] as $owner) {
@@ -363,8 +363,8 @@ class MarketplaceTest extends TestCase
 
     public function test_member_inventory_is_paginated_searchable_and_never_includes_private_or_other_portal_listings(): void
     {
-        $seller = User::factory()->create();
-        $other = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $rural = Location::where('slug', 'elkhorn')->sole()->id;
         foreach (range(1, 13) as $index) {
@@ -388,8 +388,8 @@ class MarketplaceTest extends TestCase
     public function test_expired_listing_renewal_after_review_is_seven_days_and_edits_do_not_extend_active_period(): void
     {
         $this->freezeSecond();
-        $owner = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $rural = Location::where('slug', 'elkhorn')->sole();
         $this->actingAs($owner)->postJson(self::MAIN.'/api/v1/marketplace', $this->listing('Renewal fixture') + ['location_id' => $rural->id])->assertCreated();
         $item = Listing::sole();
@@ -399,7 +399,7 @@ class MarketplaceTest extends TestCase
         $this->assertSame(now()->addDays(30)->timestamp, $item->fresh()->expires_at->timestamp);
         $this->travel(31)->days();
         $this->artisan('marketplace:expire')->assertSuccessful();
-        $this->actingAs(User::factory()->create())->post($status, ['status' => 'pending', 'version' => $item->fresh()->reviewVersion()])->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post($status, ['status' => 'pending', 'version' => $item->fresh()->reviewVersion()])->assertNotFound();
         $this->actingAs($owner)->get(self::MAIN.'/account/listings?status=expired')->assertOk()->assertSee('Renew for 7 days');
         $version = $item->fresh()->reviewVersion();
         $this->post($status, ['status' => 'pending', 'version' => $version])->assertRedirect();
@@ -417,7 +417,7 @@ class MarketplaceTest extends TestCase
     public function test_seller_renewal_at_exact_expiry_is_consistent_for_single_and_batch_actions(): void
     {
         $this->freezeSecond();
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $items = collect();
         foreach (range(1, 2) as $index) {
             $item = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
@@ -442,7 +442,7 @@ class MarketplaceTest extends TestCase
     public function test_seller_expiry_dashboard_is_accurate_before_scheduler_and_keeps_browse_context(): void
     {
         $this->freezeSecond();
-        $seller = User::factory()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $items = collect();
         foreach (['Due now desk' => now(), 'Still visible desk' => now()->addDay()] as $title => $expiry) {
@@ -500,8 +500,8 @@ class MarketplaceTest extends TestCase
     public function test_active_listing_with_missing_deadline_can_be_reviewed_without_becoming_public(): void
     {
         $this->freezeSecond();
-        $seller = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $place = Location::where('slug', 'brandon')->sole();
         $item = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id,
             'title' => 'Missing deadline fixture', 'description' => 'A legacy listing without an expiry date.', 'category' => 'furniture',

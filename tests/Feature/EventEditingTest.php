@@ -19,7 +19,7 @@ class EventEditingTest extends TestCase
     public function test_event_pagination_preserves_explicit_province_scope_and_validated_filters(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
         for ($i = 1; $i <= 25; $i++) {
@@ -43,7 +43,7 @@ class EventEditingTest extends TestCase
     public function test_selected_day_opens_its_own_calendar_month_and_local_scope_ignores_foreign_filters(): void
     {
         $this->travelTo('2026-11-26 12:00:00');
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         foreach (['brandon', 'winnipeg'] as $slug) {
             CommunityEvent::create(['author_id' => $owner->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
                 'title' => ucfirst($slug).' future calendar fixture', 'body' => 'A local event on a future date.',
@@ -64,7 +64,7 @@ class EventEditingTest extends TestCase
     public function test_cancellation_matches_calendar_end_boundary_and_batch_is_atomic(): void
     {
         $this->travelTo(Carbon::parse('2026-03-01 16:00:00', 'UTC'));
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole();
         $ended = CommunityEvent::create(['author_id' => $owner->id, 'location_id' => $place->id,
             'title' => 'Ended boundary fixture', 'body' => 'A finished community meeting.', 'category' => 'community',
@@ -95,7 +95,7 @@ class EventEditingTest extends TestCase
     public function test_calendar_export_caps_results_and_excludes_unpublished_and_foreign_events(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
         $base = 'https://brandonmb.ca/events';
@@ -120,8 +120,8 @@ class EventEditingTest extends TestCase
     public function test_event_corrections_preserve_identity_and_require_fresh_moderation(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
-        $owner = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $event = CommunityEvent::create(['author_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Community meetup', 'body' => 'A local community meeting.', 'category' => 'community',
             'organizer' => 'Local club', 'venue' => 'Club hall', 'starts_at' => '2026-03-01 16:00:00']);
@@ -131,7 +131,7 @@ class EventEditingTest extends TestCase
         $public = 'https://brandonmb.ca/events/'.$event->id;
         $data = ['title' => $event->title, 'body' => $event->body, 'category' => $event->category,
             'organizer' => $event->organizer, 'venue' => $event->venue, 'starts_at' => '2026-03-01T10:00', 'version' => $event->contentVersion()];
-        $this->actingAs(User::factory()->create())->get($path.'/edit')->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get($path.'/edit')->assertNotFound();
         $this->post($path.'/cancel')->assertNotFound();
         $this->put($path, [])->assertNotFound();
         $this->actingAs($owner)->get($path.'/edit?return_filters%5Bq%5D=0&return_filters%5Bsort%5D=upcoming')->assertOk()->assertSee('Community meetup')

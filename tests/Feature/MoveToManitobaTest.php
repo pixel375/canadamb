@@ -54,8 +54,8 @@ class MoveToManitobaTest extends TestCase
         $main = 'https://canadamb.ca';
         $local = 'https://brandonmb.ca';
         $path = '/move-to-manitoba/discussions';
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
 
@@ -84,7 +84,7 @@ class MoveToManitobaTest extends TestCase
         $this->get($main.$path.'?location=brandon')->assertOk()->assertSee('Brandon newcomer question')->assertDontSee($input['title']);
         $this->get($main.'/community/'.$thread->id)->assertOk()->assertSee('Community experiences, not official immigration advice.');
         $this->get($local.'/community/'.$thread->id)->assertNotFound();
-        $reader = User::factory()->create();
+        $reader = User::factory()->withLaunchTerms()->create();
         $this->actingAs($reader)->post($local.'/community/'.$thread->id.'/follow')->assertNotFound();
         $this->post($main.'/community/'.$thread->id.'/follow')->assertRedirect();
         $this->post($local.'/community/'.$thread->id.'/replies', ['body' => 'Cross-portal reply must be blocked.'])->assertNotFound();
@@ -104,7 +104,7 @@ class MoveToManitobaTest extends TestCase
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         foreach ([
@@ -354,7 +354,7 @@ class MoveToManitobaTest extends TestCase
         $this->get('https://canadamb.ca/move-to-manitoba/countries/colombia')->assertOk()->assertDontSee('Background Verification Certificate')->assertSee('Stored research note withheld')->assertSee('IRCC country police certificate instructions');
         $this->get('https://canadamb.ca/move-to-manitoba/settle')->assertOk()->assertDontSee('six-year period')->assertSee('Stored research note withheld');
         $this->get('https://canadamb.ca/move-to-manitoba/pathways/family-sponsorship')->assertOk()->assertDontSee('parents and grandparents program paused')->assertSee('Stored research note withheld');
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Claim-level research queue')->assertSee('countries/colombia');
     }
 
     public function test_manitoba_pathway_research_distinguishes_transition_and_unverified_intake(): void
@@ -543,7 +543,7 @@ class MoveToManitobaTest extends TestCase
             $this->get($base.'/pathways')->assertOk()->assertDontSee('href="/move-to-manitoba/pathways/express-entry"', false);
             $this->get($base.'/country-directory?country=IN')->assertOk()->assertSee('No country-specific guide has been reviewed');
         }
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))
             ->get('https://canadamb.ca/admin/newcomers')->assertOk()->assertSee('Withdrawn from preview')->assertSee('test correction')
             ->assertSee('Invalid editorial record');
         config(['network.prelaunch' => false]);
@@ -556,9 +556,9 @@ class MoveToManitobaTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $base = 'https://canadamb.ca/admin/newcomers';
         $this->get($base)->assertRedirect();
-        $this->actingAs(User::factory()->create())->get($base)->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get($base)->assertForbidden();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get($base)->assertForbidden();
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'news_editor']))->get($base)->assertForbidden();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($admin);
         $this->travelTo('2026-12-01 18:00:00 UTC');
         $this->get($base)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -593,8 +593,8 @@ class MoveToManitobaTest extends TestCase
         }
         $base = 'https://canadamb.ca/admin/newcomers';
         $this->get($base.'?note_q=Germany')->assertRedirect();
-        $this->actingAs(User::factory()->create())->get($base.'?note_q=Germany')->assertForbidden();
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']));
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get($base.'?note_q=Germany')->assertForbidden();
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']));
         $this->get($base.'?note_q=Germany&note_status=expired')->assertOk()
             ->assertSee('Certificate language and overseas applications')
             ->assertSee('older German certificates issued before February 2019')

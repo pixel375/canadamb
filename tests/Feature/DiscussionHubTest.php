@@ -92,7 +92,7 @@ class DiscussionHubTest extends TestCase
 
     public function test_provincial_discussion_search_preserves_location_in_filters_and_never_leaks_other_towns(): void
     {
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         foreach ([$brandon, $winnipeg] as $place) {
@@ -127,8 +127,8 @@ class DiscussionHubTest extends TestCase
 
     public function test_topic_status_and_following_filters_preserve_public_scope_and_approved_reply_counts(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $threads = collect();
@@ -175,7 +175,7 @@ class DiscussionHubTest extends TestCase
 
     public function test_trending_discussions_rank_recent_public_replies_and_preserve_pins_and_portal_scope(): void
     {
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
         $threads = collect();
@@ -217,7 +217,7 @@ class DiscussionHubTest extends TestCase
     public function test_shared_post_composer_uses_existing_moderated_discussion_and_event_endpoints(): void
     {
         $this->get('https://canadamb.ca/community/new?type=event')->assertRedirect();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->withLaunchTerms()->create());
         $this->get('https://canadamb.ca/community/new')
             ->assertOk()
             ->assertSee('Choose post type')
@@ -240,8 +240,8 @@ class DiscussionHubTest extends TestCase
 
     public function test_discussion_owner_dashboard_is_private_and_composer_preserves_scope(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole();
         foreach ([$member, $other] as $author) {
             CommunityThread::create(['author_id' => $author->id, 'location_id' => $place->id,
@@ -260,7 +260,7 @@ class DiscussionHubTest extends TestCase
 
     public function test_explicit_all_manitoba_browsing_does_not_preselect_remembered_community_in_composer(): void
     {
-        $this->actingAs(User::factory()->create())->withCookie('canadamb_community', 'brandon');
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->withCookie('canadamb_community', 'brandon');
         $place = Location::where('slug', 'brandon')->sole();
         $base = 'https://canadamb.ca';
         $this->get($base.'/community?location=')->assertOk()
@@ -281,7 +281,7 @@ class DiscussionHubTest extends TestCase
 
     public function test_event_owner_dashboard_and_scope_respect_private_submissions(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole();
         $event = $this->event($place->id, 'My private event', now()->addWeek()->format('Y-m-d H:i:s'), 'pending');
         $event->forceFill(['author_id' => $member->id])->save();
@@ -321,7 +321,7 @@ class DiscussionHubTest extends TestCase
     private function event(int $locationId, string $title, string $startsAt, string $status = 'approved'): CommunityEvent
     {
         $event = CommunityEvent::create([
-            'author_id' => User::factory()->create()->id,
+            'author_id' => User::factory()->withLaunchTerms()->create()->id,
             'location_id' => $locationId,
             'title' => $title,
             'body' => 'All community members are welcome to attend this local event.',

@@ -17,18 +17,18 @@ class DiscussionThreadExperienceTest extends TestCase
 
     public function test_guest_sees_an_accessible_thread_but_only_approved_replies_and_city_sign_in(): void
     {
-        $author = User::factory()->create([
+        $author = User::factory()->withLaunchTerms()->create([
             'name' => 'Neighbour Garden Club',
             'email' => 'private-garden@example.test',
         ]);
         $thread = $this->approvedThread($author);
         $approved = $thread->replies()->create([
-            'author_id' => User::factory()->create(['name' => 'Local Helper'])->id,
+            'author_id' => User::factory()->withLaunchTerms()->create(['name' => 'Local Helper'])->id,
             'body' => 'We can bring a trailer of seedlings this weekend.',
         ]);
         $approved->forceFill(['status' => 'approved'])->save();
         $thread->replies()->create([
-            'author_id' => User::factory()->create()->id,
+            'author_id' => User::factory()->withLaunchTerms()->create()->id,
             'body' => 'Hidden reply still awaiting moderation.',
         ]);
 
@@ -56,8 +56,8 @@ class DiscussionThreadExperienceTest extends TestCase
 
     public function test_verified_member_can_reply_follow_unfollow_and_locked_thread_hides_composer(): void
     {
-        $author = User::factory()->create();
-        $member = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $thread = $this->approvedThread($author);
         $url = 'https://brandonmb.ca/community/'.$thread->id;
 
@@ -92,8 +92,8 @@ class DiscussionThreadExperienceTest extends TestCase
 
     public function test_unverified_member_is_not_shown_actions_requiring_verified_email(): void
     {
-        $thread = $this->approvedThread(User::factory()->create());
-        $member = User::factory()->create(['email_verified_at' => null]);
+        $thread = $this->approvedThread(User::factory()->withLaunchTerms()->create());
+        $member = User::factory()->withLaunchTerms()->create(['email_verified_at' => null]);
         $this->actingAs($member)->get('https://brandonmb.ca/community/'.$thread->id)
             ->assertOk()
             ->assertSee('Verify your email to reply')
@@ -104,7 +104,7 @@ class DiscussionThreadExperienceTest extends TestCase
 
     public function test_discussion_feed_displays_author_and_escaped_preview_without_private_data(): void
     {
-        $author = User::factory()->create([
+        $author = User::factory()->withLaunchTerms()->create([
             'name' => 'Local Volunteer',
             'email' => 'not-public@example.test',
         ]);

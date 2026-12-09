@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Support\Audit;
+use App\Support\LaunchTerms;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -31,6 +33,13 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function withLaunchTerms(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            Audit::record(LaunchTerms::ACCEPTED_ACTION, $user->id, null, ['version' => LaunchTerms::VERSION]);
+        });
     }
 
     /**

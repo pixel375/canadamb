@@ -35,9 +35,9 @@ class OwnerNotificationsTest extends TestCase
     public function test_automatic_publication_does_not_send_self_approval_alerts(): void
     {
         config(['network.owner_notifications' => true, 'network.event_discussions' => true]);
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $member = User::factory()->create();
-        $follower = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $follower = User::factory()->withLaunchTerms()->create();
         $settings = app(NetworkSettings::class);
         $this->actingAs($admin)->post('https://canadamb.ca/admin/publication-policy', [
             'configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
@@ -63,8 +63,8 @@ class OwnerNotificationsTest extends TestCase
     public function test_approved_comment_notification_opens_the_public_comment(): void
     {
         config(['network.owner_notifications' => true]);
-        $member = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Notification link fixture', 'body' => 'A visible discussion for the comment link.', 'category' => 'general']);
         $thread->forceFill(['status' => 'approved'])->save();
@@ -86,7 +86,7 @@ class OwnerNotificationsTest extends TestCase
     public function test_listing_expiry_is_recorded_once_and_available_to_the_owner_across_mirrored_portals(): void
     {
         config(['network.owner_notifications' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $listing = Listing::create(['user_id' => $member->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Expired table fixture', 'description' => 'An expired listing for notification tests.', 'category' => 'furniture',
             'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
@@ -100,15 +100,15 @@ class OwnerNotificationsTest extends TestCase
                 ->assertSee('action="/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open"', false);
             $this->get($host.'/account/listings/'.$listing->id.'/history')->assertOk()->assertSee($listing->title);
         }
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $this->actingAs($admin)->get('https://canadamb.ca/admin/notifications')->assertOk()->assertSee('Expired: 1')->assertDontSee($listing->title);
     }
 
     public function test_owner_updates_are_private_scoped_and_created_only_on_review(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $thread = CommunityThread::create(['author_id' => $member->id, 'location_id' => Location::where('slug', 'winnipeg')->sole()->id,
             'title' => 'Private review fixture', 'body' => 'This is a submitted discussion.', 'category' => 'general']);
         OwnerNotifications::record($member->id, 'discussion', $thread->id, 'approved');
@@ -164,7 +164,7 @@ class OwnerNotificationsTest extends TestCase
     public function test_marking_the_last_unread_update_on_a_page_returns_to_the_previous_page(): void
     {
         config(['network.owner_notifications' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole();
         for ($i = 1; $i <= 16; $i++) {
             $thread = CommunityThread::create(['author_id' => $member->id, 'location_id' => $place->id,
@@ -184,9 +184,9 @@ class OwnerNotificationsTest extends TestCase
     public function test_job_review_and_expiry_alerts_require_current_business_membership(): void
     {
         config(['network.owner_notifications' => true]);
-        $member = User::factory()->create();
-        $other = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $business = Business::create(['slug' => 'job-notification-fixture', 'name' => 'Job notification fixture', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($member->id, ['role' => 'manager']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
@@ -216,8 +216,8 @@ class OwnerNotificationsTest extends TestCase
     public function test_property_alerts_link_to_current_draft_or_archived_history(): void
     {
         config(['network.owner_notifications' => true, 'network.property_drafts' => true]);
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $item = PropertyListing::create(['owner_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Private property review fixture', 'description' => 'Private property details for review.', 'transaction' => 'sale',
             'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000]);
@@ -242,9 +242,9 @@ class OwnerNotificationsTest extends TestCase
     public function test_business_profile_review_alerts_are_visible_only_to_current_owners_in_scope(): void
     {
         config(['network.owner_notifications' => true]);
-        $owner = User::factory()->create();
-        $manager = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $manager = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $business = Business::create(['slug' => 'profile-alert-fixture', 'name' => 'Private profile alert fixture', 'category' => 'services', 'status' => 'pending']);
         $business->locations()->create(['location_id' => Location::where('slug', 'winnipeg')->sole()->id, 'address' => '1 Review Road']);
         $business->members()->attach($owner->id, ['role' => 'owner']);

@@ -18,10 +18,10 @@ class DiscussionEditingTest extends TestCase
 
     public function test_reply_lifecycle_preserves_scope_and_requires_fresh_moderation(): void
     {
-        $owner = User::factory()->create();
-        $follower = User::factory()->create();
-        $stranger = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $follower = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = CommunityThread::create([
             'author_id' => $follower->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'general', 'title' => 'Reply lifecycle discussion', 'body' => 'A local community discussion.',
@@ -91,9 +91,9 @@ class DiscussionEditingTest extends TestCase
 
     public function test_owner_changes_return_to_moderation_and_withdrawal_hides_replies(): void
     {
-        $owner = User::factory()->create();
-        $stranger = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = CommunityThread::create([
             'author_id' => $owner->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'category' => 'general', 'title' => 'Original discussion', 'body' => 'An original discussion body.',

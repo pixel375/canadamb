@@ -90,7 +90,7 @@
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit">@if($item->exists)<p>Changes may require review.</p>@endif<button type="submit" class="button button-primary" @unless($item->exists) data-listing-review-trigger @endunless>{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
+            <div class="panel listing-editor-submit"><x-posting-terms/>@if($item->exists)<p>Changes may require review.</p>@endif<button type="submit" class="button button-primary" @unless($item->exists) data-listing-review-trigger @endunless>{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
             @unless($item->exists)
                 <dialog class="panel listing-review-dialog" data-listing-review-dialog aria-labelledby="listing-review-heading">
                     <div class="form-stack">

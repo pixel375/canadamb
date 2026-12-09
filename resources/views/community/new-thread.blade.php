@@ -37,7 +37,8 @@
                 <x-event-repeat-fields/>
                 <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
+                <x-posting-terms/>
+            <div class="discussion-form-footer">@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
             <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" class="panel form-stack">
@@ -51,7 +52,8 @@
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(old('category', $suggestedCategory) === $key)>{{ $label }}</option>@endforeach</select></label>
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-custom="true" :allow-network="true"/>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
-                <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit</button></div>
+                <x-posting-terms/>
+            <div class="discussion-form-footer"><button class="button button-primary" type="submit">Submit</button></div>
             </form>
         @endif
     </div>

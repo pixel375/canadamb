@@ -36,10 +36,10 @@ class SectionJModerationTest extends TestCase
 
     public function test_local_assignment_is_scoped_revocable_and_cannot_review_own_content(): void
     {
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $operator = User::factory()->create(['role' => 'network_admin']);
-        $local = User::factory()->create();
-        $author = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $operator = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $local = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $other = Location::where('slug', 'elkhorn')->sole()->id;
         $make = fn ($user, $place, $title) => CommunityThread::create(['author_id' => $user->id, 'location_id' => $place, 'category' => 'general', 'title' => $title, 'body' => 'A sample community discussion.']);
@@ -109,8 +109,8 @@ class SectionJModerationTest extends TestCase
     public function test_suspension_revokes_delegated_authority_even_with_feature_disabled(): void
     {
         config(['network.local_moderation' => true, 'network.account_restrictions' => true, 'network.owner_notifications' => true]);
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $local = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $local = User::factory()->withLaunchTerms()->create();
         $place = Location::where('slug', 'brandon')->sole()->id;
         $base = 'https://canadamb.ca/admin/members/'.$local->id;
         $this->actingAs($admin)->post($base.'/local-moderator', ['location_id' => $place, 'version' => LocalModeration::version($local->id, null), 'current_password' => 'password', 'confirm_change' => '1'])->assertRedirect()->assertSessionHasNoErrors();
@@ -129,9 +129,9 @@ class SectionJModerationTest extends TestCase
     public function test_warning_and_retention_inspection_are_audited_without_restricting_or_deleting(): void
     {
         config(['network.account_restrictions' => true, 'network.owner_notifications' => true]);
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $operator = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $operator = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $base = 'https://canadamb.ca/admin';
         $warn = $base.'/members/'.$member->id.'/warning';
         $payload = ['reason' => 'spam', 'version' => AccountRestrictions::warningVersion($member->id), 'current_password' => 'password', 'confirm_change' => '1'];

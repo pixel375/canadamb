@@ -12,6 +12,7 @@
             <x-event-repeat-fields/>
             <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
             <label>Description<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
+            <x-posting-terms/>
             <div><button class="button button-primary">Submit event</button></div>
         </form>
     </div>

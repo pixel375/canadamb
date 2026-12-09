@@ -31,8 +31,8 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_known_names_resolve_and_unknown_names_group_by_distinct_member(): void
     {
-        $first = User::factory()->create();
-        $second = User::factory()->create();
+        $first = User::factory()->withLaunchTerms()->create();
+        $second = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $this->assertSame(['location_id' => $brandon->id, 'suggestion_id' => null], CommunitySuggestions::submit($first, '  bRaNdOn  '));
         $this->assertDatabaseCount('community_suggestions', 0);
@@ -53,7 +53,7 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_ambiguous_names_and_invalid_input_do_not_create_suggestions(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         Location::create(['name' => 'Brandon', 'slug' => 'brandon-fixture', 'type' => 'locality',
             'province' => 'MB', 'selectable' => true, 'source_id' => $brandon->source_id]);
@@ -71,8 +71,8 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_admin_can_promote_a_hidden_location_without_changing_its_identity(): void
     {
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $place = CustomCommunities::useName($member, '  rEVIEW fixture  ');
         $this->assertSame('Review Fixture', $place->name);
         $this->assertFalse((bool) $place->selectable);
@@ -96,8 +96,8 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_distinct_member_ranking_does_not_require_location_verification(): void
     {
-        $first = User::factory()->create();
-        $second = User::factory()->create(['email_verified_at' => null]);
+        $first = User::factory()->withLaunchTerms()->create();
+        $second = User::factory()->withLaunchTerms()->create(['email_verified_at' => null]);
         $place = CustomCommunities::useName($first, 'ranking fixture');
         CustomCommunities::useName($first, 'RANKING FIXTURE');
         CustomCommunities::useName($second, 'Ranking Fixture');
@@ -108,7 +108,7 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_custom_preference_and_public_filters_use_hidden_location(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $url = 'https://canadamb.ca/communities';
         $data = ['location' => 'other-rural', 'custom_community' => 'rural preference fixture'];
         $this->actingAs($member)->get($url)->assertOk()->assertDontSee('Other / Custom');
@@ -187,7 +187,7 @@ class CommunitySuggestionsTest extends TestCase
     public function test_cross_section_search_links_keep_hidden_community_scope(): void
     {
         config(['network.community_suggestions' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $place = CustomCommunities::useName($member, 'cross section fixture');
         $main = 'https://canadamb.ca';
         $slug = $place->slug;
@@ -206,7 +206,7 @@ class CommunitySuggestionsTest extends TestCase
     public function test_account_and_admin_filters_resolve_existing_custom_ids_without_creating_locations(): void
     {
         config(['network.community_suggestions' => true, 'network.signup_locations' => true]);
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $place = CustomCommunities::useName($admin, 'hidden filter fixture');
         $this->actingAs($admin);
         foreach (['/account/listings', '/account/events', '/account/properties', '/admin/moderation', '/admin/members'] as $path) {
@@ -220,8 +220,8 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_community_request_export_is_private_and_works_when_intake_is_disabled(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $mine = CommunitySuggestions::submit($member, 'My rural fixture')['suggestion_id'];
         CommunitySuggestions::submit($other, 'Private other fixture');
         $url = 'https://canadamb.ca/account/data-export';
@@ -235,7 +235,7 @@ class CommunitySuggestionsTest extends TestCase
     public function test_publication_custom_names_use_immediately_available_hidden_location(): void
     {
         config(['network.community_suggestions' => true, 'network.property_drafts' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $main = 'https://canadamb.ca';
         $this->actingAs($member);
         foreach (['/marketplace/new', '/community/new', '/community/new?type=event', '/account/properties/new'] as $path) {
@@ -262,7 +262,7 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_publication_custom_names_are_rejected_on_local_portals_and_when_disabled(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $this->actingAs($member);
         config(['network.community_suggestions' => true]);
         $discussion = ['title' => 'Rural bypass fixture', 'body' => 'A sufficiently long discussion body.', 'category' => 'general', 'location_id' => 'other-rural', 'custom_community' => 'Local bypass fixture'];
@@ -278,7 +278,7 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_inline_request_only_returns_canonical_choice_or_pending_without_content(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $this->actingAs($member);
         $url = 'https://canadamb.ca/communities/request';
         $this->postJson($url, ['custom_community' => 'Inline rural fixture'])->assertNotFound();
@@ -294,7 +294,7 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertDatabaseCount('community_threads', 0);
         $this->assertDatabaseCount('listings', 0);
         $this->postJson('https://brandonmb.ca/communities/request', ['custom_community' => 'Local inline fixture'])->assertNotFound();
-        $unverified = User::factory()->create(['email_verified_at' => null]);
+        $unverified = User::factory()->withLaunchTerms()->create(['email_verified_at' => null]);
         $this->actingAs($unverified)->postJson($url, ['custom_community' => 'Unverified inline fixture'])->assertForbidden();
         $this->assertDatabaseCount('community_suggestions', 1);
     }
@@ -302,7 +302,7 @@ class CommunitySuggestionsTest extends TestCase
     public function test_new_business_uses_only_canonical_reviewed_communities(): void
     {
         config(['network.community_suggestions' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $this->actingAs($member);
         $url = 'https://canadamb.ca/account/businesses';
         $this->get($url.'/new')->assertOk()->assertSee('Other / Custom');
@@ -319,8 +319,8 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_retention_inventory_counts_old_requests_without_removing_records(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $orphan = CommunitySuggestions::submit($member, 'Orphan rural fixture')['suggestion_id'];
         $linked = CommunitySuggestions::submit($other, 'Referenced rural fixture')['suggestion_id'];
         DB::table('community_suggestions')->update(['created_at' => now()->subDays(91)]);
@@ -340,7 +340,7 @@ class CommunitySuggestionsTest extends TestCase
 
     public function test_request_limit_and_cascade_removal(): void
     {
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         for ($i = 1; $i <= 5; $i++) {
             CommunitySuggestions::submit($member, 'Rural fixture '.$i);
         }

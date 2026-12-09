@@ -32,8 +32,8 @@ class MarketplaceSearchesTest extends TestCase
     public function test_optional_marketplace_alerts_are_private_scoped_and_keep_later_matches(): void
     {
         config(['network.marketplace_searches' => true]);
-        $member = User::factory()->create();
-        $seller = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         $base = 'https://brandonmb.ca/account/marketplace-searches';
         $location = Location::where('slug', 'brandon')->sole()->id;
         $makeListing = function (User $owner, int $place, string $title, string $status = 'active') {
@@ -89,8 +89,8 @@ class MarketplaceSearchesTest extends TestCase
 
     public function test_saved_marketplace_filters_are_private_and_match_public_scope(): void
     {
-        $member = User::factory()->create();
-        $seller = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
         foreach ([
             ['brandon', 'Oak desk', 'active', 2000],
             ['brandon', 'Oak hidden', 'pending', 2000],

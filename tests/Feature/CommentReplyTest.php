@@ -29,9 +29,9 @@ class CommentReplyTest extends TestCase
 
     public function test_comment_replies_preserve_scope_moderation_and_direct_notification_privacy(): void
     {
-        $author = User::factory()->create();
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $author = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = $this->thread($author, 'brandon');
         $other = $this->thread($author, 'winnipeg');
         $parent = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Original visible comment fixture.']);
@@ -79,9 +79,9 @@ class CommentReplyTest extends TestCase
     public function test_unfollowed_parent_author_is_notified_only_when_preferences_allow_it(): void
     {
         config(['network.reply_links' => true, 'network.notification_preferences' => true]);
-        $author = User::factory()->create();
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $author = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = $this->thread($author, 'brandon');
         $parent = $thread->replies()->create(['author_id' => $author->id, 'body' => 'A parent without a follow.']);
         $parent->forceFill(['status' => 'approved'])->save();
@@ -100,8 +100,8 @@ class CommentReplyTest extends TestCase
     public function test_invalid_comment_reply_recovers_parent_page_and_browsing_scope(): void
     {
         config(['network.reply_links' => true]);
-        $author = User::factory()->create();
-        $member = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $thread = $this->thread($author, 'brandon');
         for ($i = 1; $i <= 26; $i++) {
             $parent = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Visible comment '.$i]);
@@ -126,8 +126,8 @@ class CommentReplyTest extends TestCase
     public function test_duplicate_comment_replies_are_scoped_to_their_parent_and_author(): void
     {
         config(['network.reply_links' => true]);
-        $author = User::factory()->create();
-        $member = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $thread = $this->thread($author, 'brandon');
         $parents = collect(['First visible parent', 'Second visible parent'])->map(function ($body) use ($thread, $author) {
             $reply = $thread->replies()->create(['body' => $body, 'author_id' => $author->id]);

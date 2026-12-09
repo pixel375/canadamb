@@ -32,9 +32,9 @@ class EventSeriesIdentityTest extends TestCase
     {
         $this->travelTo('2026-11-26 12:00:00');
         config(['network.recurring_events' => true, 'network.event_series_identity' => true, 'network.event_discussions' => true]);
-        $member = User::factory()->create();
-        $other = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $base = 'https://brandonmb.ca';
         $input = ['title' => 'Weekly club fixture', 'body' => 'A recurring community club meeting.',
             'category' => 'community', 'venue' => 'Hall', 'organizer' => 'Local club',

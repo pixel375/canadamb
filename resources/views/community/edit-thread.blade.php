@@ -10,6 +10,7 @@
             @if(old('version') && old('version') !== $item->contentVersion())
                 <p role="alert">This discussion changed while the form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}">Reload editor</a> before saving.</p>
             @endif
+            <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Save for review</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions', ['reference' => $item->id]) }}">Cancel</a></div>
         </form>
     </div>

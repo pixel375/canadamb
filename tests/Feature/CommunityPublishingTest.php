@@ -20,7 +20,7 @@ class CommunityPublishingTest extends TestCase
 
     public function test_duplicate_discussion_submissions_are_blocked_across_portals_without_blocking_other_members(): void
     {
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole()->id;
         $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
         $input = ['title' => 'Community duplicate fixture', 'body' => 'A useful local discussion fixture.', 'category' => 'general'];
@@ -31,7 +31,7 @@ class CommunityPublishingTest extends TestCase
         $this->postJson($main, $input + ['location_id' => $brandon])->assertUnprocessable()->assertJsonValidationErrors('title');
         $this->assertDatabaseCount('community_threads', 1);
         $this->post($main, $input + ['location_id' => $winnipeg])->assertRedirect()->assertSessionHasNoErrors();
-        $this->actingAs(User::factory()->create())->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->travel(61)->seconds();
         $this->actingAs($author)->post($local, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('community_threads', 4);
@@ -41,7 +41,7 @@ class CommunityPublishingTest extends TestCase
     public function test_submission_and_event_reuse_keep_browsing_separate_from_publication(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         $main = 'https://canadamb.ca';
@@ -77,9 +77,9 @@ class CommunityPublishingTest extends TestCase
     public function test_brandon_discussions_and_replies_share_moderated_visibility(): void
     {
         $input = ['title' => 'Neighbourhood garden planning', 'body' => 'We are planning a shared neighbourhood garden.', 'category' => 'general'];
-        $author = User::factory()->create();
-        $reader = User::factory()->create();
-        $moderator = User::factory()->create(['role' => 'network_admin']);
+        $author = User::factory()->withLaunchTerms()->create();
+        $reader = User::factory()->withLaunchTerms()->create();
+        $moderator = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
         $this->actingAs($author)->post('https://brandonmb.ca/community', $input + ['location_id' => $winnipeg])->assertSessionHasErrors('location_id');
         $this->post('https://brandonmb.ca/community', $input)->assertSessionHasNoErrors()->assertRedirect();
@@ -145,7 +145,7 @@ class CommunityPublishingTest extends TestCase
     public function test_pending_event_cap_applies_even_without_recurring_events(): void
     {
         config(['network.recurring_events' => false]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $location = Location::where('slug', 'brandon')->sole()->id;
         $start = now('America/Winnipeg')->addDays(7)->startOfHour();
         $data = ['title' => 'Pending limit event', 'body' => 'A community event for moderation.',
@@ -157,7 +157,7 @@ class CommunityPublishingTest extends TestCase
         $input = array_replace($data, ['title' => 'New pending event', 'starts_at' => $start->format('Y-m-d\TH:i')]);
         $this->actingAs($member)->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('starts_at');
         $this->assertDatabaseCount('community_events', 24);
-        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/events', $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post('https://brandonmb.ca/events', $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('community_events', 25);
     }
 
@@ -169,7 +169,7 @@ class CommunityPublishingTest extends TestCase
             'starts_at' => '2026-12-01T12:00', 'ends_at' => '2028-01-01T12:00',
             'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Local club',
         ];
-        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('ends_at');
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('ends_at');
         $this->assertDatabaseCount('community_events', 0);
     }
 
@@ -182,8 +182,8 @@ class CommunityPublishingTest extends TestCase
             'starts_at' => '2026-03-08T02:30', 'ends_at' => '2026-03-08T04:30',
             'category' => 'community', 'venue' => 'Community hall', 'organizer' => 'Garden club',
         ];
-        $organizer = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $organizer = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($organizer)->post('https://brandonmb.ca/events', $input)->assertSessionHasErrors('starts_at');
         $input['starts_at'] = '2026-03-08T03:30';
         $this->post('https://brandonmb.ca/events', $input)->assertSessionHasNoErrors()->assertRedirect();
@@ -198,7 +198,7 @@ class CommunityPublishingTest extends TestCase
         $this->get("https://canadamb.ca/events/$event->id")->assertOk()->assertSee($input['title'])->assertSee('3:30 am');
         $this->get("https://brandonmb.ca/events/$event->id")->assertSee('3:30 am');
 
-        $this->actingAs(User::factory()->create())->post("https://brandonmb.ca/account/events/$event->id/cancel")->assertNotFound();
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post("https://brandonmb.ca/account/events/$event->id/cancel")->assertNotFound();
         $this->actingAs($organizer)->post("https://brandonmb.ca/account/events/$event->id/cancel", ['cancellation_note' => 'Organizer-only cancellation note', 'version' => $event->fresh()->contentVersion()])->assertRedirect();
         $this->get('https://brandonmb.ca/events')->assertDontSee($input['title']);
         $this->get("https://brandonmb.ca/events/$event->id")->assertSee('Cancelled')->assertDontSee('Organizer-only cancellation note');
@@ -209,7 +209,7 @@ class CommunityPublishingTest extends TestCase
     public function test_calendar_export_preserves_explicit_all_and_remembered_location(): void
     {
         $this->travelTo('2026-11-26 12:00:00');
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $events = [];
         foreach (['brandon', 'winnipeg'] as $slug) {
             $events[$slug] = CommunityEvent::create([
@@ -233,13 +233,13 @@ class CommunityPublishingTest extends TestCase
     public function test_an_event_that_overlaps_two_months_is_listed_on_its_later_local_day(): void
     {
         $this->travelTo('2027-03-15 12:00:00');
-        $this->actingAs(User::factory()->create())->post('https://brandonmb.ca/events', [
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post('https://brandonmb.ca/events', [
             'title' => 'Overnight event', 'body' => 'A community event that continues into the next day.',
             'starts_at' => '2027-03-31T21:00', 'ends_at' => '2027-04-01T02:00',
             'category' => 'community', 'venue' => 'Hall', 'organizer' => 'Local club',
         ])->assertSessionHasNoErrors();
         $id = CommunityEvent::sole()->id;
-        $this->actingAs(User::factory()->create(['role' => 'network_admin']))
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['role' => 'network_admin']))
             ->post("https://canadamb.ca/admin/community/events/$id", ['action' => 'approve', 'version' => CommunityEvent::findOrFail($id)->fresh()->contentVersion()])->assertRedirect();
         $this->get('https://brandonmb.ca/events?month=2027-04&day=2027-04-01')->assertOk()->assertSee('Overnight event');
         $this->get('https://brandonmb.ca/events?month=2027-04&day=2027-04-02')->assertOk()->assertDontSee('Overnight event');

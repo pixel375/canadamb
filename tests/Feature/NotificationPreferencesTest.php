@@ -29,8 +29,8 @@ class NotificationPreferencesTest extends TestCase
 
     public function test_preference_state_is_fresh_and_respects_feature_availability(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         DB::table('notification_preferences')->insert(['user_id' => $member->id, 'discussion_replies' => false, 'job_summary' => false, 'updated_at' => now()]);
         config(['network.notification_preferences' => false]);
         $this->assertSame(['enabled' => false, 'preferences' => ['discussion_replies' => true, 'job_summary' => true]], NotificationPreferences::memberState($member->id));
@@ -43,10 +43,10 @@ class NotificationPreferencesTest extends TestCase
 
     public function test_account_preferences_preserve_follows_and_apply_across_portals(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
-        $author = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id, 'title' => 'Preference thread', 'body' => 'Community information.', 'category' => 'general']);
         $thread->forceFill(['status' => 'approved'])->save();
         foreach ([$member, $other] as $follower) {

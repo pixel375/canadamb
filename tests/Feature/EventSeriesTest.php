@@ -18,7 +18,7 @@ class EventSeriesTest extends TestCase
     {
         $this->travelTo('2026-02-25 12:00:00');
         config(['network.recurring_events' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $this->actingAs($member)->post('https://brandonmb.ca/events', ['title' => 'Club shift', 'body' => 'A recurring club meeting.', 'category' => 'community',
             'venue' => 'Hall', 'organizer' => 'Club', 'starts_at' => '2026-03-01T10:00', 'ends_at' => '2026-03-01T11:00', 'repeat' => 'weekly', 'occurrences' => 3])->assertRedirect()->assertSessionHasNoErrors();
         $events = CommunityEvent::orderBy('starts_at')->get();
@@ -41,8 +41,8 @@ class EventSeriesTest extends TestCase
     public function test_bounded_repeat_preserves_local_time_and_exports_only_approved_occurrences(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $url = 'https://brandonmb.ca/events';
         $input = ['title' => 'Weekly club, meeting', 'body' => "Agenda\nBEGIN:VEVENT", 'category' => 'community',
             'venue' => 'Club hall', 'organizer' => 'Local club', 'starts_at' => '2026-03-01T10:00',
@@ -74,7 +74,7 @@ class EventSeriesTest extends TestCase
         $this->get('https://brandonmb.ca/community/new?type=event&reuse='.$events[1]->id)->assertOk()->assertSee('Weekly club, meeting')->assertSee('Choose new dates. Your original event stays unchanged.');
         $this->post($url, array_replace($input, ['title' => 'Invalid DST series', 'starts_at' => '2026-03-01T02:30', 'ends_at' => '2026-03-01T04:00']))->assertSessionHasErrors('starts_at');
         $this->assertDatabaseCount('community_events', 3);
-        $other = User::factory()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $this->actingAs($other)->get('https://brandonmb.ca/community/new?type=event&reuse='.$events[1]->id)->assertNotFound();
         $edit = 'https://brandonmb.ca/account/events/revise-selected';
         $editVersions = [$events[1]->id => $events[1]->fresh()->contentVersion(), $events[2]->id => $events[2]->fresh()->contentVersion()];

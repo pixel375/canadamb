@@ -400,7 +400,7 @@ class NetworkTest extends TestCase
 
     public function test_posting_location_is_enforced_by_web_and_api(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->withLaunchTerms()->create();
         $this->actingAs($user);
         $winnipeg = Location::where('slug', 'winnipeg')->value('id');
         $data = ['title' => 'Oak table', 'description' => 'A solid oak table.', 'price' => 100,

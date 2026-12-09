@@ -23,9 +23,9 @@ $place->update(['latitude' => 49.84, 'longitude' => -99.95]);
 $admin = User::where('email', 'browser-admin@example.test')->sole();
 // Separate fixture: the preceding authentication suite rotates its member password
 // and the staged suite modifies conversation archive/read state.
-$buyer = User::factory()->create(['name' => 'Offline QA Member', 'email' => 'offline-qa@example.test',
+$buyer = User::factory()->withLaunchTerms()->create(['name' => 'Offline QA Member', 'email' => 'offline-qa@example.test',
     'password' => 'offline-qa-password-only', 'email_verified_at' => now()]);
-$seller = User::factory()->create(['name' => 'Offline QA Seller', 'email_verified_at' => now()]);
+$seller = User::factory()->withLaunchTerms()->create(['name' => 'Offline QA Seller', 'email_verified_at' => now()]);
 $listing = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id,
     'title' => 'Offline QA private conversation', 'description' => 'Disposable PWA recovery fixture.',
     'category' => 'furniture', 'condition' => 'good', 'price_cents' => 1500, 'status' => 'pending']);

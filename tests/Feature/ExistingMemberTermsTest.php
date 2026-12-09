@@ -32,6 +32,9 @@ class ExistingMemberTermsTest extends TestCase
             $this->post($host.$path, ['title' => 'Must not be submitted'])->assertStatus(303)
                 ->assertRedirect($host.'/account/terms');
         }
+        $this->postJson($host.'/api/v1/marketplace', ['title' => 'Must not be submitted'])->assertForbidden()
+            ->assertJsonPath('agreement', '/account/terms');
+        $this->get($host.'/marketplace/new')->assertOk()->assertSee('By posting')->assertSee('Accept the terms before posting');
         $this->assertDatabaseMissing('audit_logs', ['action' => LaunchTerms::ACCEPTED_ACTION, 'actor_id' => $user->id]);
     }
 
@@ -50,6 +53,7 @@ class ExistingMemberTermsTest extends TestCase
         $this->post($path, $input)->assertStatus(303);
         $receipt = DB::table('audit_logs')->where('action', LaunchTerms::ACCEPTED_ACTION)->where('actor_id', $user->id)->sole();
         $this->assertSame(['version' => LaunchTerms::VERSION], json_decode($receipt->context, true, 512, JSON_THROW_ON_ERROR));
+        $this->postJson('https://canadamb.ca/api/v1/marketplace', [])->assertUnprocessable();
         $this->get('https://brandonmb.ca/account/terms')->assertOk()->assertSee('Already accepted')->assertDontSee('name="terms_accepted"', false);
     }
 }

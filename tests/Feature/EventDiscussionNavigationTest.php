@@ -33,7 +33,7 @@ class EventDiscussionNavigationTest extends TestCase
     public function test_organizer_manages_linked_event_instead_of_withdrawing_its_discussion(): void
     {
         config(['network.event_discussions' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $base = 'https://brandonmb.ca';
         $this->actingAs($member)->post($base.'/events', [
             'title' => 'Linked event withdrawal fixture', 'body' => 'A local community meeting with a linked discussion.',
@@ -63,8 +63,8 @@ class EventDiscussionNavigationTest extends TestCase
     {
         $this->travelTo('2026-11-26 12:00:00');
         config(['network.event_discussions' => true]);
-        $admin = User::factory()->create(['role' => 'super_admin']);
-        $member = User::factory()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
         $settings = app(NetworkSettings::class);
         $site = Site::where('code', 'brandon')->sole();
         $policy = function (string $events, string $discussions) use ($settings, $admin): void {
@@ -95,9 +95,9 @@ class EventDiscussionNavigationTest extends TestCase
     public function test_approved_event_comments_notify_organizer_once_and_hide_event_classification_after_rejection(): void
     {
         config(['network.event_discussions' => true, 'network.notification_preferences' => true]);
-        $organizer = User::factory()->create();
-        $member = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
+        $organizer = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $event = CommunityEvent::create(['author_id' => $organizer->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Event comment notification fixture', 'body' => 'An upcoming event for our local community.', 'category' => 'community',
             'organizer' => 'Local club', 'venue' => 'Community hall', 'starts_at' => now()->addWeek()->format('Y-m-d H:i:s')]);
@@ -121,7 +121,7 @@ class EventDiscussionNavigationTest extends TestCase
     {
         $this->travelTo('2026-11-26 12:00:00');
         config(['network.event_discussions' => true]);
-        $author = User::factory()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $event = CommunityEvent::create(['author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
             'title' => 'Linked event fixture', 'body' => 'A public discussion about the community event.', 'category' => 'community',
             'organizer' => 'Local club', 'venue' => 'Private unpublished venue fixture', 'starts_at' => '2026-12-02 16:00:00']);
@@ -145,7 +145,7 @@ class EventDiscussionNavigationTest extends TestCase
             $this->get($host.'/events/'.$event->id)->assertOk()->assertSee('Join event discussion')
                 ->assertSee('href="/community/'.$thread->id.'"', false);
         }
-        $thread->forceFill(['author_id' => User::factory()->create()->id])->save();
+        $thread->forceFill(['author_id' => User::factory()->withLaunchTerms()->create()->id])->save();
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->get($host.'/events?month=2026-12')->assertOk()->assertDontSee('href="/community/'.$thread->id.'"', false);
             $this->get($host.'/events/'.$event->id)->assertOk()->assertDontSee('Join event discussion');

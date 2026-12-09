@@ -17,8 +17,8 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_followed_discussions_only_show_approved_threads_visible_on_the_current_portal(): void
     {
-        $member = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = $this->thread($author, 'Brandon garden swap', 'brandon');
         $winnipeg = $this->thread($author, 'Winnipeg local projects', 'winnipeg');
         $pending = $this->thread($author, 'Brandon pending conversation', 'brandon', 'pending');
@@ -48,19 +48,19 @@ class DiscussionNotificationWorkflowTest extends TestCase
             ->assertSee('2 discussions')
             ->assertDontSee('Brandon pending conversation');
 
-        $this->actingAs(User::factory()->create())->get($url)
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get($url)
             ->assertOk()
             ->assertSee("You're not following any discussions here", false)
             ->assertDontSee('Brandon garden swap');
 
-        $this->actingAs(User::factory()->create(['email_verified_at' => null]))
+        $this->actingAs(User::factory()->withLaunchTerms()->create(['email_verified_at' => null]))
             ->get($url)->assertRedirect();
     }
 
     public function test_follow_management_filters_and_removes_only_owned_portal_follows(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $visible = $this->thread($other, 'Garden 0 swap', 'brandon');
         $hidden = $this->thread($other, 'Hidden Brandon topic', 'brandon', 'pending');
         $elsewhere = $this->thread($other, 'Hidden Winnipeg topic', 'winnipeg', 'pending');
@@ -86,9 +86,9 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_unread_filter_and_mark_all_read_respect_approval_user_and_city_scope(): void
     {
-        $member = User::factory()->create();
-        $other = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = $this->notify($member, $author, 'Visible Brandon reply', 'brandon');
         $winnipeg = $this->notify($member, $author, 'Visible Winnipeg reply', 'winnipeg');
         $pending = $this->notify($member, $author, 'Pending reply should not show', 'brandon', false);
@@ -134,8 +134,8 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_read_actions_preserve_search_and_do_not_mark_newer_activity(): void
     {
-        $member = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $first = $this->notify($member, $author, 'Garden 0 swap', 'brandon');
         $url = 'https://brandonmb.ca/account/community-notifications';
         $page = $this->actingAs($member)->get($url.'?view=unread&q=0&period=7')->assertOk();
@@ -152,8 +152,8 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_individual_notification_read_returns_to_requested_safe_filter(): void
     {
-        $member = User::factory()->create();
-        $id = $this->notify($member, User::factory()->create(), 'New approved reply', 'brandon');
+        $member = User::factory()->withLaunchTerms()->create();
+        $id = $this->notify($member, User::factory()->withLaunchTerms()->create(), 'New approved reply', 'brandon');
         $this->actingAs($member)->post('https://brandonmb.ca/account/community-notifications/'.$id.'/read', [
             'return_to' => 'unread',
         ])->assertRedirect('/account/community-notifications?view=unread');
@@ -166,8 +166,8 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_notification_reply_permalink_selects_the_correct_page_and_never_exposes_pending_reply(): void
     {
-        $member = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $thread = $this->thread($author, 'Brandon long conversation', 'brandon');
 
         for ($i = 1; $i <= 27; $i++) {
@@ -195,7 +195,7 @@ class DiscussionNotificationWorkflowTest extends TestCase
             ->assertSee('action="/account/community-notifications/'.$notification.'/open"', false);
 
         $expected = 'https://brandonmb.ca/community/'.$thread->id.'?page=2#reply-'.$last->id;
-        $other = User::factory()->create();
+        $other = User::factory()->withLaunchTerms()->create();
         $elsewhere = $this->notify($member, $author, 'Outside Brandon', 'winnipeg');
         $hidden = $this->notify($member, $author, 'Pending notification', 'brandon', false);
         $otherNotification = $this->notify($other, $author, 'Other recipient', 'brandon');
@@ -228,8 +228,8 @@ class DiscussionNotificationWorkflowTest extends TestCase
 
     public function test_temporary_browsing_scope_survives_discussion_activity_without_changing_visibility(): void
     {
-        $member = User::factory()->create();
-        $author = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $notification = $this->notify($member, $author, 'Winnipeg notification scope fixture', 'winnipeg');
         $reply = DB::table('community_notifications')->where('id', $notification)->value('reply_id');
         $thread = CommunityThread::where('title', 'Winnipeg notification scope fixture')->sole();
