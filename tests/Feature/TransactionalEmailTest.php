@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\PrivateResetPassword;
 use App\Notifications\PrivateVerifyEmail;
 use App\Support\MemberEmailPreferences;
+use App\Support\PrivateMail;
 use App\Support\StagedActivationPlan;
 use App\Support\TransactionalEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -60,6 +61,40 @@ class TransactionalEmailTest extends TestCase
             'network.public_indexing_enabled' => false, 'mail.default' => 'array',
             'network.private_activity_mail' => true, 'network.private_identity_mail' => true,
             'network.private_mail_recipient_sha256' => hash('sha256', strtolower($user->email))]);
+    }
+
+    public function test_all_member_private_email_stays_gated_and_uses_both_scoped_switches(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $this->allow($member);
+        config([
+            'network.private_mail_all_members' => true,
+            'network.private_mail_recipient_sha256' => null,
+            'network.prelaunch_password_hash' => 'synthetic-preview-gate',
+            'mail.from.address' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+            'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.scheme' => 'smtps',
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.username' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.password' => 'only-a-synthetic-fixture',
+        ]);
+        $this->assertTrue(PrivateMail::allowed('identity', $member->email));
+        $this->assertTrue(PrivateMail::allowed('activity', $other->email));
+        $this->assertFalse(PrivateMail::allowed('activity', 'not-an-email'));
+        $this->assertFalse(PrivateMail::allowed('broadcast', $other->email));
+        $this->assertSame('array', PrivateMail::transport());
+
+        config(['network.private_identity_mail' => false]);
+        $this->assertFalse(PrivateMail::allowed('identity', $member->email));
+        $this->assertTrue(PrivateMail::allowed('activity', $other->email));
+        config(['network.prelaunch_password_hash' => null]);
+        $this->assertFalse(PrivateMail::allowed('activity', $other->email));
+        config(['network.prelaunch_password_hash' => 'synthetic-preview-gate', 'mail.mailers.smtp.password' => null]);
+        $this->assertFalse(PrivateMail::allowed('activity', $other->email));
+        config(['mail.mailers.smtp.password' => 'only-a-synthetic-fixture', 'network.public_registration_enabled' => true]);
+        $this->assertFalse(PrivateMail::allowed('activity', $other->email));
     }
 
     public function test_account_preferences_are_independent_and_network_wide(): void

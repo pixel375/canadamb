@@ -63,6 +63,9 @@ final class LaunchAssessment
                 'smtp_endpoint_configured' => $configuredSmtp,
                 'branded_sender_configured' => filter_var($sender, FILTER_VALIDATE_EMAIL) !== false
                     && in_array($senderDomain, ['canadamb.ca', 'brandonmb.ca'], true),
+                'private_identity_mail_ready' => PrivateMail::ready('identity'),
+                'private_activity_mail_ready' => PrivateMail::ready('activity'),
+                'private_mail_all_members' => (bool) config('network.private_mail_all_members'),
                 'delivery_verified' => false,
             ],
             'support' => [
