@@ -1,0 +1,50 @@
+name: Dispatch exact reviewed private CanadaMB weather release
+on:
+  push:
+    branches: [ops/reviewed-weather-migration-db3c4baa]
+    paths: [.github/workflows/hostinger-reviewed-weather-release.yml]
+permissions:
+  contents: read
+  actions: write
+concurrency: canadamb-reviewed-weather-schema-db3c4baa
+jobs:
+  reviewed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: '42c97385c34f593b2957abb3de1a510b12bc842d'
+      TARGET: 'db3c4baacdbd66d540d3377ab923938301ed19f4'
+    steps:
+      - name: Verify exact approved main, database scope and all CI before dispatch
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REPOSITORY" == pixel375/canadamb && "$GITHUB_RUN_ATTEMPT" == 1 ]] || exit 1
+          check_main() {
+            [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$TARGET" ]]
+          }
+          check_main
+          changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$TARGET")
+          jq -e '
+            .status == "ahead" and .behind_by == 0 and
+            ([.files[] | select(.filename|startswith("database/") or startswith(".github/") or startswith("deploy/")) | {filename,status,sha}] ==
+              [{filename:"database/migrations/2026_12_09_000043_create_member_weather_preferences.php",status:"added",sha:"a6286958a2a18a014f5a20a09c5913d456f0d044"},
+               {filename:"deploy/hostinger-upgrade.sh",status:"modified",sha:"eb293b396e6a3142c90b3ba67fa2a8b715c8767f"}])
+          ' <<<"$changes" >/dev/null
+          for i in {1..55}; do
+            check_main
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TARGET&event=push&branch=main&per_page=100" | jq -e --arg sha "$TARGET" '
+              [.workflow_runs[] | select(.head_sha==$sha and .head_branch=="main" and .status=="completed" and .conclusion=="success") | .name] | unique |
+              (index("Verify CanadaMB") != null and index("Prelaunch desktop navigation hotfix browser QA") != null and index("Other Rural feature-enabled browser QA") != null)
+            ' >/dev/null; then
+              check_main
+              gh workflow run hostinger-deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
+                -f commit_sha="$TARGET" -f allow_reviewed_database_changes=true -f reviewed_feature_manifest=
+              echo "Dispatched exact-main guarded private deployment for the one reviewed additive migration."
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "Exact main checks not green; no dispatch."
+          exit 1
