@@ -35,7 +35,7 @@ class NetworkTest extends TestCase
         }
     }
 
-    public function test_footer_links_to_local_support_with_network_fallback(): void
+    public function test_footer_displays_plain_support_address_above_version_with_network_fallback(): void
     {
         Site::where('code', 'network')->update(['contact_email' => 'network-support@example.test']);
         Site::where('code', 'brandon')->update(['contact_email' => 'brandon-support@example.test']);
@@ -50,15 +50,18 @@ class NetworkTest extends TestCase
             }
 
             $response = $this->get('https://'.$host.'/')->assertOk();
-            $this->assertSame(1, preg_match('~<footer\b[^>]*>.*?</footer>~s', $response->getContent(), $matches));
+            $this->assertSame(1, preg_match('~<footer class="site-footer">.*?</footer>~s', $response->getContent(), $matches));
             $this->assertStringContainsString('href="/contact"', $matches[0]);
-            $this->assertStringContainsString('href="mailto:'.$address.'"', $matches[0]);
-            $this->assertStringContainsString('>'.$address.'</a>', $matches[0]);
+            $this->assertMatchesRegularExpression(
+                '~<p>Independent Manitoba community network\.</p>\s*<p>'.preg_quote($address, '~').'</p>\s*<small class="site-build-version"~',
+                $matches[0],
+            );
+            $this->assertStringNotContainsString('mailto:', $matches[0]);
         }
 
         Site::whereIn('code', ['network', 'brandon'])->update(['contact_email' => null]);
         $response = $this->get('https://brandonmb.ca/')->assertOk();
-        $this->assertSame(1, preg_match('~<footer\b[^>]*>.*?</footer>~s', $response->getContent(), $matches));
+        $this->assertSame(1, preg_match('~<footer class="site-footer">.*?</footer>~s', $response->getContent(), $matches));
         $this->assertStringContainsString('href="/contact"', $matches[0]);
         $this->assertStringNotContainsString('mailto:', $matches[0]);
     }

@@ -15,8 +15,8 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 
 ## 1. First batch: no owner testing needed
 
-- [ ] Make the configured support address clickable and copyable in the footer on both portals; keep Contact us and the existing privacy gate.
-- [ ] Verify outbound email DNS (SPF/DKIM/DMARC) from public DNS and existing test evidence; identify anything that genuinely needs a domain or mailbox change. Do not send unsolicited test mail.
+- [ ] Show the configured support email as plain text under the site description, above the version, on both portals. Keep Contact us and the private gate.
+- [x] Inspect public mail DNS: one Hostinger SPF record, a published DKIM key, and DMARC in monitoring mode. [GitHub Actions audit](https://github.com/pixel375/canadamb/actions/runs/48233399998). No DNS change or new mail; DNS presence is not proof of per-message authentication.
 - [ ] Run synthetic cross-site account, recovery and notification email checks; keep live inbox acceptance separate from automated checks. Investigate the intermittent reset connection error only if it recurs or evidence identifies an actionable cause.
 - [ ] Check live weather responses, scheduler/queue health and uptime/error observations using read-only checks. Separate configuration from successful provider/device execution; make no change merely to tick a checkbox.
 
