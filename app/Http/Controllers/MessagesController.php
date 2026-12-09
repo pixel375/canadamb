@@ -10,6 +10,7 @@ use App\Models\PropertyListing;
 use App\Models\User;
 use App\Support\AccountActivity;
 use App\Support\AccountRestrictions;
+use App\Support\AgentProfiles;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
@@ -260,15 +261,20 @@ class MessagesController extends Controller
 
     public function startProperty(Request $request, int $property)
     {
-        abort_unless(DirectMessaging::enabled(), 404);
         $site = $request->attributes->get('site');
+        abort_unless(DirectMessaging::enabled() && PublicProperties::enabled($site), 404);
         $sender = $request->user();
         $thread = DB::transaction(function () use ($request, $site, $sender, $property) {
-            // Use the same draft-before-publication lock order as publication.
+            // Match the publication writer's draft-before-snapshot lock order.
             $draft = PropertyListing::query()->lockForUpdate()->findOrFail($property);
-            $item = PublicProperties::visible($site)->findOrFail($property);
             $publication = DB::table('property_publications')->where('property_listing_id', $property)->lockForUpdate()->firstOrFail();
             $this->lockParticipants($sender->id, $draft->owner_id);
+            if (in_array($publication->seller_type, ['agent', 'brokerage'], true)) {
+                // Serialize sends with professional approval/revocation before
+                // the first visibility read, including on repeatable-read DBs.
+                abort_unless(AgentProfiles::record($draft->owner_id, lock: true), 404);
+            }
+            $item = PublicProperties::visible($site)->findOrFail($property);
             $currentSender = User::findOrFail($sender->id);
             $recipient = PropertyInquiry::advertiser($property, $currentSender, lock: true);
             abort_unless($recipient && $recipient->id === $draft->owner_id, 404);

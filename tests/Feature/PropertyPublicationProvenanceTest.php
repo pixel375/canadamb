@@ -110,6 +110,10 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->post($detail.'/message', $payload)->assertRedirect('/account/messages/'.$thread->id);
         $this->assertDatabaseCount('messages', 1);
         $this->assertDatabaseHas('messages', ['conversation_id' => $thread->id, 'sender_id' => $reader->id, 'body' => 'Can I see the property?']);
+        DB::table('direct_message_preferences')->where('user_id', $owner->id)->update(['member_messages' => false]);
+        $this->get($detail.'/message')->assertNotFound();
+        $this->postJson($detail.'/message', $payload)->assertNotFound();
+        DB::table('direct_message_preferences')->where('user_id', $owner->id)->update(['member_messages' => true]);
         $this->actingAs($owner)->get('https://canadamb.ca/account/messages/'.$thread->id)
             ->assertOk()->assertSee($item->title)->assertSee('Can I see the property?')->assertDontSee('Private fixture road');
         $this->post($account.'/withdraw-publication', ['version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1])
