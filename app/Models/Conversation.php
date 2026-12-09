@@ -34,6 +34,7 @@ class Conversation extends Model
             $this->listing_id !== null => 'Marketplace',
             $this->direct_kind === 'official' => $this->currentOfficialInitiator() ? 'Official administrator' : 'Former official conversation',
             $this->direct_kind === 'member' => 'Direct member',
+            $this->direct_kind === 'property' => 'Property inquiry',
             $this->inquiry_job_id !== null => 'Job inquiry',
             default => 'Business inquiry',
         };

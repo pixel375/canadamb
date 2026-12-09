@@ -35,6 +35,9 @@
                 </form>
             @endif
             @auth
+                @if($canInquire)
+                    <a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id.'/message') }}">Message advertiser</a>
+                @endif
                 @if($canSave)
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/properties/'.$item->id) }}">@csrf @if($saved) @method('DELETE') @endif
                         <input type="hidden" name="return_to" value="property">

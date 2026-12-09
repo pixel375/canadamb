@@ -97,14 +97,18 @@ class PropertyPublicationProvenanceTest extends TestCase
             'user_id' => $owner->id, 'member_messages' => true, 'official_messages' => false, 'updated_at' => now(),
         ]);
         $this->get($detail)->assertOk()->assertSee('Message advertiser');
-        $this->get($detail.'/message')->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
+        $compose = $this->get($detail.'/message')->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
             ->assertDontSee($owner->email);
         $this->assertDatabaseCount('messages', 0);
-        $sent = $this->post($detail.'/message', ['body' => 'Can I see the property?']);
+        $payload = ['body' => 'Can I see the property?', 'submission' => $compose->viewData('submission')];
+        $sent = $this->post($detail.'/message', $payload);
         $thread = DB::table('conversations')->sole();
         $sent->assertRedirect('/account/messages/'.$thread->id);
         $this->assertDatabaseHas('conversations', ['id' => $thread->id, 'buyer_id' => $reader->id,
-            'seller_id' => $owner->id, 'inquiry_property_id' => $item->id]);
+            'seller_id' => $owner->id, 'direct_kind' => 'property']);
+        $this->assertStringStartsWith('property:'.$item->id.':', $thread->inquiry_key);
+        $this->post($detail.'/message', $payload)->assertRedirect('/account/messages/'.$thread->id);
+        $this->assertDatabaseCount('messages', 1);
         $this->assertDatabaseHas('messages', ['conversation_id' => $thread->id, 'sender_id' => $reader->id, 'body' => 'Can I see the property?']);
         $this->actingAs($owner)->get('https://canadamb.ca/account/messages/'.$thread->id)
             ->assertOk()->assertSee($item->title)->assertSee('Can I see the property?')->assertDontSee('Private fixture road');

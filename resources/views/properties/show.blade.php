@@ -99,6 +99,9 @@
                             @foreach(['advertising_consent' => 'I have current authority to advertise this property and consent to publication.', 'public_copy_confirmed' => 'I confirm that the public description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I am eligible to advertise in this capacity and the advertisement is accurate and lawful.'] as $key => $label)
                                 <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
                             @endforeach
+                            @if(\App\Support\DirectMessaging::enabled())
+                                <p class="field-note">To let verified members contact you about this listing, allow member messages in <a class="text-link" href="/account/settings#direct-messaging-preferences">Messaging preferences</a>.</p>
+                            @endif
                             <x-posting-terms />
                             <button class="button button-primary">Submit advertisement</button>
                         </form>
