@@ -67,6 +67,54 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertOk()->assertDontSee('Private fixture road');
     }
 
+    public function test_visible_property_inquiry_uses_member_messages_and_respects_advertiser_preferences(): void
+    {
+        $paths = [
+            'database/proposed-migrations/2026_11_25_000009_extend_conversations_for_inquiries.php',
+            'database/proposed-migrations/2026_11_26_000021_create_direct_message_preferences.php',
+        ];
+        $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
+        $this->beforeApplicationDestroyed(function () use ($paths) {
+            DB::table('messages')->delete();
+            DB::table('conversations')->delete();
+            DB::table('direct_message_preferences')->delete();
+            $this->artisan('migrate:rollback', ['--path' => $paths])->assertSuccessful();
+        });
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
+            'network.property_publication_lifecycle' => true, 'network.extended_messaging' => true, 'network.direct_messaging' => true]);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $reader = User::factory()->withLaunchTerms()->create();
+        $item = $this->draft($owner);
+        $account = 'https://brandonmb.ca/account/properties/'.$item->id;
+        $detail = 'https://brandonmb.ca/real-estate/'.$item->id;
+        $this->actingAs($owner)->post($account.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($detail)->assertOk()->assertDontSee('Message advertiser');
+        $this->actingAs($reader)->get($detail)->assertOk()->assertDontSee('Message advertiser');
+        $this->postJson($detail.'/message', ['body' => 'Can I see the property?'])->assertNotFound();
+        $this->assertDatabaseCount('messages', 0);
+
+        DB::table('direct_message_preferences')->insert([
+            'user_id' => $owner->id, 'member_messages' => true, 'official_messages' => false, 'updated_at' => now(),
+        ]);
+        $this->get($detail)->assertOk()->assertSee('Message advertiser');
+        $this->get($detail.'/message')->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
+            ->assertDontSee($owner->email);
+        $this->assertDatabaseCount('messages', 0);
+        $sent = $this->post($detail.'/message', ['body' => 'Can I see the property?']);
+        $thread = DB::table('conversations')->sole();
+        $sent->assertRedirect('/account/messages/'.$thread->id);
+        $this->assertDatabaseHas('conversations', ['id' => $thread->id, 'buyer_id' => $reader->id,
+            'seller_id' => $owner->id, 'inquiry_property_id' => $item->id]);
+        $this->assertDatabaseHas('messages', ['conversation_id' => $thread->id, 'sender_id' => $reader->id, 'body' => 'Can I see the property?']);
+        $this->actingAs($owner)->get('https://canadamb.ca/account/messages/'.$thread->id)
+            ->assertOk()->assertSee($item->title)->assertSee('Can I see the property?')->assertDontSee('Private fixture road');
+        $this->post($account.'/withdraw-publication', ['version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($reader)->get($detail.'/message')->assertNotFound();
+        $this->postJson($detail.'/message', ['body' => 'Is it still available?'])->assertNotFound();
+        $this->assertDatabaseCount('messages', 1);
+    }
+
     public function test_property_reports_are_scoped_and_preserve_the_snapshot_until_independent_review(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
