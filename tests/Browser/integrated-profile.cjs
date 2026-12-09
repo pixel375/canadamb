@@ -1123,6 +1123,23 @@ async function pwaAcceptance(browser, storageState, check) {
 
 
 
+        const policyViewport = page.viewportSize();
+        try {
+            for (const width of [320, 390, 1024, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                for (const host of [main, city]) {
+                    for (const [path, heading] of [['/policies', 'Community policies'], ['/privacy-overview', 'Account privacy overview'], ['/contact?topic=privacy', 'Contact']]) {
+                        check((await page.goto(host + path))?.ok(), 'Policy or support page unavailable: ' + host + path);
+                        check(await page.getByRole('heading', { level: 1 }).first().isVisible(), 'Missing heading on ' + heading);
+                        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Help page overflow: ' + host + path + ' at ' + width + 'px');
+                    }
+                }
+            }
+            console.log('PASS: policy, privacy and contact pages fit both portals at 320, 390, 1024 and 1440px');
+        } finally {
+            await page.setViewportSize(policyViewport);
+        }
+
         console.log('PASS: integrated private profile with central-to-child SSO, existing listing bookmark, ordinary job bookmarks, retired search routes and controls, unavailable push registration, and protected noindex headers');
     } catch (error) {
         await page.screenshot({ path: 'test-results/integrated-profile-failure.png', fullPage: true }).catch(() => {});

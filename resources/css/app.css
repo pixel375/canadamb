@@ -2211,3 +2211,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .listing-review-description { white-space:pre-wrap; }
 .listing-review-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .listing-review-actions .button { flex:1 1 130px; min-height:44px; }
+
+
+/* Keep the full policy and regulator links readable on narrow screens. */
+.policy-page .form-stack { grid-template-columns: minmax(0, 1fr); }
+.policy-page .text-link { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.policy-page :is(p, li) .text-link { display: inline; }
+.policy-page .inline-actions { min-width: 0; flex-wrap: wrap; }

@@ -71,7 +71,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
             'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
-        $owner = User::factory()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $reader = User::factory()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $item = $this->draft($owner);
@@ -110,7 +110,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
             'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $reader = User::factory()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $item = $this->draft($owner);
@@ -147,7 +147,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     public function test_renewal_and_editing_retire_previous_approval_and_keep_listing_identity(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $item = $this->draft($member);
         $path = 'https://brandonmb.ca/account/properties/'.$item->id;
         $public = 'https://brandonmb.ca/real-estate/'.$item->id;
@@ -175,7 +175,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     public function test_renewal_obeys_new_manual_policy_and_cannot_restore_revoked_listing(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $item = $this->draft($member);
         $path = 'https://brandonmb.ca/account/properties/'.$item->id;
@@ -244,7 +244,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     public function test_owner_submission_creates_real_automatic_snapshot_and_can_withdraw(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $item = $this->draft($member);
         $path = 'https://brandonmb.ca/account/properties/'.$item->id;
         $public = 'https://brandonmb.ca/real-estate/'.$item->id;
@@ -274,7 +274,7 @@ class PropertyPublicationProvenanceTest extends TestCase
     public function test_manual_policy_requires_independent_review_of_current_consent(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $settings = app(NetworkSettings::class);
         $settings->saveDraft($admin->id, function (array $current) {

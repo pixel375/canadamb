@@ -87,11 +87,19 @@
                         <form method="post" action="{{ $path }}/publish" class="form-stack property-attestation">@csrf
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <h2>Request publication</h2>
-                            <p>Review the title, description, property details and photos above. These fields may be displayed publicly. Exact private address and legal description fields remain private.</p>
+                            <p>Review the title, description, property details and photos above. These fields may be shown on the listing. Exact private address and legal description fields remain private.</p>
+                            @if(in_array($item->seller_type, ['agent', 'brokerage'], true))
+                                <p class="field-note">Keep your approved agent profile and brokerage details current, and have the owner's permission to advertise. Your professional details are shown on the ad.</p>
+                            @elseif($item->transaction === 'rent')
+                                <p class="field-note">Confirm you have the right to rent out the property. Describe it accurately and do not discriminate against applicants.</p>
+                            @else
+                                <p class="field-note">Only advertise a property you have the right to sell. Do not include your private contact or address details in the ad.</p>
+                            @endif
                             <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner">I own this property</option><option value="authorized-agent">I have the owner's authorization</option></select></label>
                             @foreach(['advertising_consent' => 'I have current authority to advertise this property and consent to publication.', 'public_copy_confirmed' => 'I confirm that the public description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I am eligible to advertise in this capacity and the advertisement is accurate and lawful.'] as $key => $label)
                                 <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
                             @endforeach
+                            <x-posting-terms />
                             <button class="button button-primary">Submit advertisement</button>
                         </form>
                     @else
@@ -132,6 +140,7 @@
                                 <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
                             @endforeach
                             <p class="field-note">If manual moderation applies, the advertisement will be unavailable until approved.</p>
+                            <x-posting-terms />
                             <button class="button button-primary">Renew advertisement</button>
                         </form>
                     </details>

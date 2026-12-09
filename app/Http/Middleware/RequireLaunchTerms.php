@@ -3,14 +3,21 @@
 namespace App\Http\Middleware;
 
 use App\Support\LaunchTerms;
+use App\Support\PropertyPublishing;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireLaunchTerms
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $surface = null): Response
     {
+        if ($surface === 'property-publishing' || $surface === 'property-renewal') {
+            $site = $request->attributes->get('site');
+            abort_unless($surface === 'property-renewal'
+                ? PropertyPublishing::revisionEnabled($site) : PropertyPublishing::enabled($site), 404);
+        }
+
         if ($request->user() && LaunchTerms::accepted($request->user()->id)) {
             return $next($request);
         }
