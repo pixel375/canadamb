@@ -11,7 +11,7 @@
             @csrf
             <input type="hidden" name="submission" value="{{ $submission }}">
             <p>This is a private CanadaMB message. Don't send deposits, passwords or identity documents in chat.</p>
-            <label>Message<textarea name="body" required maxlength="2000" rows="5" data-character-count>{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
+            <label><span id="property-message-label">Message</span><textarea name="body" aria-labelledby="property-message-label" required maxlength="2000" rows="5" data-character-count>{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
             <button class="button button-primary">Send message</button>
         </form>
     </div>
