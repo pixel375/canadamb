@@ -197,7 +197,7 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         config(['network.agent_profiles' => true, 'network.agent_portfolios' => true, 'network.member_profiles' => true,
             'network.member_avatars' => true, 'network.business_verification' => true, 'network.property_drafts' => true,
             'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
-        $owner = User::factory()->create();
+        $owner = User::factory()->withLaunchTerms()->create();
         $reader = User::factory()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $place = Location::where('slug', 'brandon')->sole();
