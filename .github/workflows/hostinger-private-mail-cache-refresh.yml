@@ -1,0 +1,79 @@
+name: Refresh private CanadaMB mail configuration
+on:
+  push:
+    branches:
+      - ops/refresh-private-mail-config-20261209
+    paths:
+      - .github/workflows/hostinger-private-mail-cache-refresh.yml
+concurrency: canadamb-private-mail-cache-refresh-20261209
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: hostinger-prelaunch
+    env:
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+    steps:
+      - name: Load shared configuration on the exact active private release
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" \
+            -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          actual=$(readlink -e "$app/current")
+          [[ "$actual" == "$app/releases/fd198d1fdef35aac984e7733d85009a81bc7f93f" ]] || { echo 'Active release changed; no changes made.'; exit 1; }
+          cd "$actual"
+          [[ $(readlink -e .env) == "$app/shared/.env" ]] || { echo 'Shared configuration path mismatch.'; exit 1; }
+          [[ ! -e "$app/update.pause" ]] || { echo 'Release maintenance active; no changes made.'; exit 1; }
+          old="$actual/bootstrap/cache/config.php"
+          [[ -f "$old" && ! -L "$old" ]] || { echo 'Expected active configuration cache is missing.'; exit 1; }
+          old_fingerprint=$(stat -c '%i:%s:%y' "$old")
+          tempdir=$(mktemp -d "$actual/bootstrap/cache/.mail-refresh.XXXXXXXX")
+          trap 'rm -rf -- "$tempdir"' EXIT
+          staged="$tempdir/config.php"
+          if ! APP_CONFIG_CACHE="$staged" /usr/bin/php artisan config:cache >/dev/null 2>&1; then
+            echo 'Could not rebuild configuration; live cache left untouched.'
+            exit 1
+          fi
+          if ! /usr/bin/php -d display_errors=0 -r '
+            $old = require $argv[1]; $new = require $argv[2];
+            foreach (["network", "database"] as $key) {
+              if (($new[$key] ?? null) !== ($old[$key] ?? null)) exit(1);
+            }
+            if (($new["app"]["key"] ?? "") !== ($old["app"]["key"] ?? "")) exit(1);
+            $net = $new["network"]; $mail = $new["mail"]; $smtp = $mail["mailers"]["smtp"];
+            $from = $mail["from"]["address"] ?? "";
+            exit(($net["prelaunch"] ?? false) === true && ($net["public_registration_enabled"] ?? true) === false
+              && ($net["public_indexing_enabled"] ?? true) === false && !empty($net["prelaunch_password_hash"])
+              && ($mail["default"] ?? "") === "array"
+              && ($smtp["host"] ?? "") === "smtp.hostinger.com" && (int) ($smtp["port"] ?? 0) === 465
+              && ($smtp["scheme"] ?? "") === "smtps" && empty($smtp["url"])
+              && ($smtp["username"] ?? "") === $from && !empty($smtp["password"])
+              && $from === "noreply@canadamb.ca" && ($mail["from"]["name"] ?? "") === "CanadaMB" ? 0 : 1);
+          ' "$old" "$staged" >/dev/null 2>&1; then
+            echo 'Staged mail settings or privacy guards did not match expectations. Live cache left untouched.'
+            exit 1
+          fi
+          [[ $(readlink -e "$app/current") == "$actual" && ! -e "$app/update.pause" && $(stat -c '%i:%s:%y' "$old") == "$old_fingerprint" ]] || { echo 'Live release or cache changed; no changes made.'; exit 1; }
+          chmod --reference="$old" "$staged"
+          mv -T -- "$staged" "$old"
+          echo 'Refreshed the private configuration cache. Normal mail stays suppressed. No SMTP connection or message sent.'
+          REMOTE
