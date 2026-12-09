@@ -46,6 +46,16 @@ jobs:
               }
               $settings=app(\App\Support\NetworkSettings::class);
               $weather=app(\App\Support\LocalWeather::class);
+              $known=[];
+              foreach (["brandon","winnipeg"] as $slug) {
+                $rows=\App\Models\Location::where("slug",$slug)->limit(2)->get(["id","slug","province","selectable","latitude","longitude"]);
+                $p=$rows->count()===1 ? $rows->first() : null;
+                $known[$slug]=["unique_record"=>$p!==null,"province_mb"=>$p && $p->province==="MB","selectable"=>$p && (bool) $p->selectable,
+                  "latitude_present"=>$p && is_numeric($p->latitude),"longitude_present"=>$p && is_numeric($p->longitude),
+                  "within_supported_bounds"=>$p && is_numeric($p->latitude) && is_numeric($p->longitude)
+                    && (float)$p->latitude>=49 && (float)$p->latitude<=60 && (float)$p->longitude>=-103 && (float)$p->longitude<=-88];
+              }
+              echo "WEATHER_LOCATION_PREREQUISITES ",json_encode($known),PHP_EOL;
               $out=[];
               foreach(["network","brandon"] as $code) {
                 $site=\App\Models\Site::where("code",$code)->where("status","active")->first();
