@@ -1,0 +1,37 @@
+name: Read-only CanadaMB mail DNS audit
+on:
+  push:
+    branches: [ops/public-mail-dns-audit-20261209]
+    paths: [.github/workflows/public-mail-dns-audit.yml]
+permissions: {}
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Assess public records without sending mail
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.parse, urllib.request
+          def query(name, kind, rr):
+              url = 'https://dns.google/resolve?' + urllib.parse.urlencode({'name':name,'type':kind})
+              with urllib.request.urlopen(url, timeout=12) as r:
+                  body=json.load(r)
+              if body.get('Status') not in (0,3):
+                  raise RuntimeError('DNS lookup failed')
+              return [a['data'] for a in body.get('Answer',[]) if a.get('type')==rr]
+          domain='canadamb.ca'
+          spf=[x.strip('"') for x in query(domain,'TXT',16) if x.strip('"').lower().startswith('v=spf1')]
+          dm=[x.strip('"') for x in query('_dmarc.'+domain,'TXT',16) if x.strip('"').lower().startswith('v=dmarc1')]
+          policy=re.search(r'(?:^|;)\s*p\s*=\s*(none|quarantine|reject)\b',dm[0].lower()) if len(dm)==1 else None
+          dkim={}
+          for letter in 'abc':
+              selector='hostingermail-'+letter
+              key=selector+'._domainkey.'+domain
+              expected=selector+'.dkim.mail.hostinger.com'
+              alias=query(key,'CNAME',5)
+              public=query(key,'TXT',16)
+              dkim[letter]={'correct_cname':any(a.lower().rstrip('.')==expected for a in alias),
+                            'public_key_resolves':any(re.search(r'(?:^|;)\s*p\s*=\s*[A-Za-z0-9+/]{32,}',p.strip('"')) for p in public)}
+          print('MAIL_DNS_AUDIT',json.dumps({'domain':domain,'spf_records':len(spf),'hostinger_spf_include':len(spf)==1 and 'include:_spf.mail.hostinger.com' in spf[0].lower().split(),'dmarc_records':len(dm),'dmarc_policy':policy.group(1) if policy else None,'dkim':dkim}))
+          PY
