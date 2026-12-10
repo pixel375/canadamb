@@ -15,6 +15,10 @@
         $seoFiltered = $seoLanding && (request()->query->count() > 0 || request()->attributes->get('ignored_public_location_filter', false));
         $seoCanonical = $canonical ?? (request()->is('/') ? \App\Support\NetworkUrl::to($site) : ($seoLanding && !$seoFiltered ? \App\Support\NetworkUrl::to($site, '/'.request()->path()) : null));
     @endphp
+    @php($iconVersion = \App\Support\NetworkBranding::iconVersion($networkSettings))
+    @if(!$preview && $iconVersion !== '2')
+        <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon.png?v={{ $iconVersion }}">
+    @endif
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
     @if($preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
@@ -28,9 +32,9 @@
     <meta property="og:description" content="{{ $seoDescription }}">
     <meta property="og:site_name" content="{{ $site->name }}">
     @if(!$preview && ($networkSettings['pwa_install_enabled'] ?? true))
-        <meta property="og:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v=2') }}">
+        <meta property="og:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion) }}">
         <meta property="og:image:alt" content="{{ $site->name }} community logo">
-        <meta name="twitter:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v=2') }}">
+        <meta name="twitter:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion) }}">
     @endif
     <meta property="og:locale" content="en_CA">
     <meta property="og:type" content="website">
@@ -42,7 +46,7 @@
     @endif
     @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
         <link rel="manifest" href="/app.webmanifest">
-        <link rel="apple-touch-icon" href="/pwa/icon/180.png?v=2">
+        <link rel="apple-touch-icon" href="/pwa/icon/180.png?v={{ $iconVersion }}">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-title" content="{{ $site->name }}">
         <meta name="theme-color"

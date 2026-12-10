@@ -68,6 +68,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/local-weather/{location}', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
 Route::get('/branding/header.png', [BrandingController::class, 'header']);
+Route::get('/branding/favicon.png', [BrandingController::class, 'favicon']);
 Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->withoutMiddleware('web')->name('pwa.worker');
 Route::get('/pwa/icon/{size}.png', [PwaController::class, 'icon'])->whereIn('size', ['180', '192', '512'])->withoutMiddleware('web')->name('pwa.icon');
@@ -426,6 +427,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::post('/theme', [ThemeController::class, 'draft']);
         Route::post('/theme/branding', [ThemeController::class, 'branding'])->middleware('throttle:6,1,branding-upload');
         Route::get('/theme/branding/header.png', [ThemeController::class, 'brandingPreview']);
+        Route::post('/theme/branding/icon', [ThemeController::class, 'iconBranding'])->middleware('throttle:6,1,branding-icon');
+        Route::get('/theme/branding/icon.png', [ThemeController::class, 'iconPreview']);
         Route::post('/theme/publish', [ThemeController::class, 'publish']);
         Route::post('/theme/rollback', [ThemeController::class, 'rollback']);
     });

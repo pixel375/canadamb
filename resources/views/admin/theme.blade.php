@@ -18,6 +18,28 @@
             </div>
         </form>
     </section>
+    <section class="panel form-stack">
+        <h2>Network website and app icon</h2>
+        @if(\App\Support\NetworkBranding::iconVersion($theme) !== '2')
+            <div class="inline-actions">
+                <div><img src="/admin/theme/branding/icon.png" alt="Standard icon preview" width="84" height="84"><p>Standard</p></div>
+                <div><img src="/admin/theme/branding/icon.png?maskable=1" alt="Circular mask preview" width="84" height="84" style="border-radius:50%"><p>Maskable</p></div>
+            </div>
+        @else
+            <p class="field-note">Default portal icons are used.</p>
+        @endif
+        <form class="form-stack" method="post" action="/admin/theme/branding/icon" enctype="multipart/form-data">
+            @csrf
+            <input type="hidden" name="configuration_version" value="{{ \App\Support\NetworkSettings::stateVersion($state) }}">
+            <label>Master icon (square PNG)<input type="file" name="icon_master" accept="image/png"></label>
+            <label>Apple touch and maskable background<input type="color" name="icon_background" value="{{ \App\Support\NetworkBranding::iconBackground($theme) }}"></label>
+            <p class="field-note">128–2048 px square, up to 4 MB; 512 px or larger recommended. Standard icons preserve transparency. Maskable icons are padded so cropping does not remove the artwork. Installed apps may refresh on their own schedule.</p>
+            <div class="inline-actions">
+                <button class="button button-primary" name="branding_action" value="upload">Save icon draft</button>
+                @if(!empty($theme['icon_master']))<button class="button button-outline" name="branding_action" value="reset">Restore default icons</button>@endif
+            </div>
+        </form>
+    </section>
     @php($presetPalettes = array_combine(array_keys($presets), $palettes))
     <form class="panel form-stack" method="post" action="/admin/theme" x-data="themeEditor(@js($presetPalettes), @js($theme['palette']), @js($theme['preset']))">
         @csrf

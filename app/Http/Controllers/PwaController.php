@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Site;
+use App\Support\NetworkBranding;
 use App\Support\NetworkSettings;
 use App\Support\PushDelivery;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,9 @@ class PwaController extends Controller
     public function manifest(Request $request, NetworkSettings $settings): JsonResponse
     {
         $site = $this->enabledSite($request, $settings);
-        $darkPalette = $settings->forSite($site)['palette']['dark'] ?? [];
+        $configuration = $settings->forSite($site);
+        $darkPalette = $configuration['palette']['dark'] ?? [];
+        $version = NetworkBranding::iconVersion($configuration);
 
         $manifest = [
             'id' => '/',
@@ -30,10 +33,14 @@ class PwaController extends Controller
             'background_color' => $darkPalette['page'] ?? '#0E1622',
             'theme_color' => $darkPalette['header'] ?? '#121C2A',
             'icons' => [
-                ['src' => '/pwa/icon/192.png?v=2', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => '/pwa/icon/512.png?v=2', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
+                ['src' => '/pwa/icon/192.png?v='.$version, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/pwa/icon/512.png?v='.$version, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => $version === '2' ? 'any maskable' : 'any'],
             ],
         ];
+
+        if ($version !== '2') {
+            $manifest['icons'][] = ['src' => '/pwa/icon/512.png?v='.$version.'&maskable=1', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'];
+        }
 
         return response()->json($manifest)
             ->header('Content-Type', 'application/manifest+json; charset=utf-8')
@@ -107,6 +114,10 @@ JS;
     {
         abort_unless(in_array($size, [180, 192, 512], true), 404);
         $site = $this->enabledSite($request, $settings);
+        $custom = NetworkBranding::iconBytes($settings->forSite($site), $size, $request->query('maskable') === '1');
+        if ($custom !== null) {
+            return response($custom, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        }
         // The network launcher uses the same light-blue / navy mark as its
         // header logo in dark mode. Other portals retain their own local accent.
         $iconBackground = $site->isNetwork()
