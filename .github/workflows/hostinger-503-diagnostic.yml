@@ -17,6 +17,7 @@ concurrency:
 jobs:
   connection:
     name: Classify recent server errors without private log content
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment: hostinger-prelaunch
@@ -60,8 +61,9 @@ jobs:
           [[ "$current" == "$app/releases/"* && "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
           date -u '+Diagnostic UTC: %Y-%m-%dT%H:%M:%SZ'
           printf 'Active SHA: %s\n' "$sha"
+          maintenance_at_start=false
           for marker in "$current/storage/framework/down" "$current/storage/framework/maintenance.php" "$app/update.pause"; do
-            if [[ -e "$marker" ]]; then printf 'Marker present: %s\n' "$(basename "$marker")"; else printf 'Marker absent: %s\n' "$(basename "$marker")"; fi
+            if [[ -e "$marker" ]]; then maintenance_at_start=true; printf 'Marker present: %s\n' "$(basename "$marker")"; else printf 'Marker absent: %s\n' "$(basename "$marker")"; fi
           done
           df -Pk "$app" | awk 'NR==2 {print "Filesystem free KiB:",$4}'
           df -Pi "$app" | awk 'NR==2 {print "Filesystem free inodes:",$4}'
@@ -143,5 +145,11 @@ jobs:
             printf 'Readable candidate access logs=%d error logs=%d\n' "$accesses" "$errors"
           done
           echo 'Samples are bounded file tails from files modified within 48 hours, not a complete 48-hour request count; missing logs do not establish absence of errors.'
+          final_current=$(readlink -e "$app/current")
+          if [[ "$maintenance_at_start" == true || "$final_current" != "$current" || -e "$app/update.pause" || -e "$final_current/storage/framework/down" || -e "$final_current/storage/framework/maintenance.php" ]]; then
+            echo 'INCONCLUSIVE: deployment or maintenance overlaps the sample; do not attribute these counts to a stable release.'
+            exit 1
+          fi
+          printf 'Stable active SHA at end: %s\n' "$sha"
           echo 'Read-only bounded classification complete; no raw log lines, URLs, IPs, credentials or request bodies emitted.'
           REMOTE

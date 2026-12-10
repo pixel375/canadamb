@@ -1,0 +1,35 @@
+# Private-preview monitoring and incident response — proposed, not activated
+
+Prepared 2026-12-10 for master launch checklist #35, A30. Owner approval B18 remains outstanding. No recurring workflow, cron, external monitoring provider, new credentials, email or push delivery is enabled by this document. Keep both preview gates intact. Existing guarded release checks continue independently.
+
+## Proposed operating scope
+
+Use existing GitHub Actions read-only receipts and bounded diagnostics. Proposed cadence after B18: unauthenticated HTTPS gate check every 15 minutes, aggregate operations review once daily, and incident-only 503 diagnostics. These are proposals, not active schedules. Suppress ordinary green reports; deliver actionable incidents and one recovery notice to the owner through the approved private channel only. Agree recipient, cadence, retention and escalation responsibility before enabling. No third-party raw logs, cookies, URLs with query strings, request bodies, credentials, personal information or message content.
+
+| Signal | Proposed trigger | Response |
+| --- | --- | --- |
+| Preview access | Either exact HTTPS host unexpectedly returns content (2xx) or redirects away from its expected origin without a preview cookie | Immediate review; do not follow redirects, publish content or automatically modify access. Confirm gate status with existing private audit. |
+| Availability | Two consecutive network failures or 5xx observations, separated by 2–5 minutes outside an active release window | One incident, identify affected host(s), exact SHA and UTC, classify existing bounded logs. An isolated probe failure is not proof of an outage. |
+| Queue | Failed count greater than zero, retryable reservation, or oldest ready job over five minutes | Review aggregate counters and cause; no automatic retry, purge or outbound send. |
+| Scheduler | Log older than five minutes, absent or clock mismatch | Distinguish missing observation from confirmed failure. Recent timestamp is not execution evidence. Existing controlled canary requires separate authorization. |
+| Resource pressure | hPanel shows sustained account-limit faults or an incident-correlated resource ceiling | Owner supplies redacted account-level charts; compare incident UTC. Shared filesystem space, RSS snapshot and old charts do not prove account capacity. |
+| Schema / release | Exact-SHA postdeploy verification fails, drift or required feature readiness fails | Stop new release advancement; inspect actual failed job and correct on main. No unapproved migration, gate change or rollback. |
+| Privacy / security | Confirmed or credible exposure, cross-account access or credential compromise | Immediate private escalation; limit exposure through separately authorized containment, preserve minimal evidence, assess legal obligations. No automatic deletion, exports, disclosure or notification to affected parties without review. |
+
+## Existing evidence paths
+
+- Guarded deployment and independent audits: [v0.9.138 exact live receipt](https://github.com/pixel375/canadamb/actions/runs/48658631105). Both hosts externally returned 403; the independent database/access and PWA checks passed. No ongoing uptime claim.
+- [503 diagnostic](../.github/workflows/hostinger-503-diagnostic.yml): one bounded, read-only sample from existing log tails. Counts may overlap and files may be missing; not complete incident-window rates. Use the stable active SHA receipt and maintenance markers to reject samples overlapping deployment. Do not repeatedly dispatch or expose raw log data.
+- [Protected guest timing](../.github/workflows/hostinger-preview-timing.yml): existing optional preview-authorized sequential guest HTML measurement only. No capacity or signed-in latency inference. No request to change credentials.
+- [Operations runbook](LAUNCH_OPERATIONS.md): existing independent deployment, queue, media and cron evidence. Backup/restore is not a release prerequisite. No production data transfer or restoration.
+- C11: current redacted Hostinger account CPU/RAM, I/O, process/PHP worker, disk/inode and fault charts for an actual incident window. If evidence is missing, record unknown cause instead of guessing.
+
+## Incident record (private)
+
+UTC observed / UTC resolved; incident ID; host(s); confirmed active SHA or unknown; signal and sanitized result; known deployment window; supporting Actions link; severity; owner decision or approved action; next review; recovery evidence. Never include credentials, member details or raw logs.
+
+Deduplicate by signal and affected host(s); correlate related multi-host failures in one incident. For availability, require two normal observations separated by 2–5 minutes before reporting recovery; for privacy/access require independently verified containment and owner review. During a guarded release, suppress expected transient availability warnings but never suppress suspected access exposure. Missing evidence is inconclusive. Escalate changed severity or persistent failure once; no alert storm.
+
+## Approval boundary
+
+B18 decides cadence, private recipient/channel and who owns response. B19 separately decides whether any bounded live capacity test is necessary. A28 remains open for actual 503 cause and account evidence. C11 remains manual. B05 covers policy/legal incident response and evidence holds. This proposal does not change public browse, signup, indexing, property, mail, push, news or commercial settings.

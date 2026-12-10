@@ -89,7 +89,7 @@ At Dec 10 01:11 UTC, the [independent deployment audit](https://github.com/pixel
 | Performance and limits | Distinguish unauthenticated gate timings, authenticated HTML timings and account resource charts. The historical hPanel handoff is an older account-wide snapshot; obtain current quota/fault evidence before drawing capacity conclusions. Do not publish account metrics or raw logs. |
 | Evidence and notification | Record UTC, exact verified SHA where available, the affected site, sanitized status or aggregate fact, and the supporting run. Report the first meaningful change or recovery only. A green parser annotation is not a new uptime, access or capacity measurement. |
 
-This baseline uses existing post-deploy evidence and installs no recurring production job. [Existing operating runbook](LAUNCH_OPERATIONS.md) has the authorized read-only audit and optional protected guest timing procedure.
+This baseline uses existing post-deploy evidence and installs no recurring production job. See the [proposed monitoring cadence, thresholds and incident response](PRIVATE_MONITORING_PROPOSAL.md) for A30/B18; nothing is activated. [Existing operating runbook](LAUNCH_OPERATIONS.md) has the authorized read-only audit and optional protected guest timing procedure.
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
 
 Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.
