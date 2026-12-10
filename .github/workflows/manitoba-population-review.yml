@@ -23,7 +23,27 @@ jobs:
           persist-credentials: false
       - name: Test candidate rules on synthetic data
         run: python3 -m unittest discover -s scripts/geography -p 'test_population_review.py' -v
-      - name: Rehearse the official census source without imports
+  official-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check availability of smaller official table archives
+        run: |
+          for table in 98100011 98100012; do
+            source_zip="$(mktemp)"
+            status="$(curl --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 10 --max-time 40 --max-filesize 30000000 \
+              -w '%{http_code}' -o "$source_zip" "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip")" || status=transport_error
+            echo "Statistics Canada table $table: $status"
+            if [ "$status" = 200 ]; then
+              python3 -c 'import csv,io,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); print("Official header fields:", next(csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig"))))' "$source_zip" "$table"
+            fi
+            rm -f "$source_zip"
+          done
+      - name: Rehearse the official GeoSuite source without imports
         run: |
           source_zip="$(mktemp)"
           trap 'rm -f "$source_zip"' EXIT
