@@ -38,17 +38,8 @@ jobs:
               --connect-timeout 10 --max-time 40 --max-filesize 30000000 \
               -w '%{http_code}' -o "$source_zip" "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip")" || status=transport_error
             echo "Statistics Canada table $table: $status"
-            if [ "$status" = 200 ]; then
-              python3 -c 'import csv,io,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); print("Official header fields:", next(csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig"))))' "$source_zip" "$table"
-            fi
+            test "$status" = 200
+            python3 -c 'import csv,io,sys,zipfile,collections; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); rows=list(csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig"))); print("Archive files:", z.namelist()); print("2021 geography code families:", collections.Counter(r[2][:9] for r in rows[1:])); print("Official known geography examples:", [(r[:5],r[5]) for r in rows[1:] if any(r[1].startswith(n) for n in ("Flin Flon","Brandon","Gimli","Virden","Manitoba"))][:18])' "$source_zip" "$table"
+
             rm -f "$source_zip"
           done
-      - name: Rehearse the official GeoSuite source without imports
-        run: |
-          source_zip="$(mktemp)"
-          trap 'rm -f "$source_zip"' EXIT
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            --connect-timeout 15 --max-time 140 --max-filesize 260000000 \
-            'https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/geosuite/files-fichiers/2021_92-150-X_eng.zip' \
-            -o "$source_zip"
-          python3 scripts/geography/population_review.py "$source_zip"
