@@ -56,6 +56,7 @@ use App\Http\Controllers\PropertyPublicationController;
 use App\Http\Controllers\PropertySavedController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PushDeviceController;
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\PwaController;
 use App\Http\Controllers\RealEstateController;
 use App\Http\Controllers\UserProfileController;
@@ -66,6 +67,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/local-weather/{location}', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
+Route::get('/branding/header.png', [BrandingController::class, 'header']);
 Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->withoutMiddleware('web')->name('pwa.worker');
 Route::get('/pwa/icon/{size}.png', [PwaController::class, 'icon'])->whereIn('size', ['180', '192', '512'])->withoutMiddleware('web')->name('pwa.icon');
@@ -422,6 +424,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::post('/settings/rollback', [SettingsController::class, 'rollback'])->middleware('throttle:8,1,configuration-rollback');
         Route::get('/theme', [ThemeController::class, 'edit']);
         Route::post('/theme', [ThemeController::class, 'draft']);
+        Route::post('/theme/branding', [ThemeController::class, 'branding'])->middleware('throttle:6,1,branding-upload');
+        Route::get('/theme/branding/header.png', [ThemeController::class, 'brandingPreview']);
         Route::post('/theme/publish', [ThemeController::class, 'publish']);
         Route::post('/theme/rollback', [ThemeController::class, 'rollback']);
     });

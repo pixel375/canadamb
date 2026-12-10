@@ -1,5 +1,23 @@
 <x-layouts.admin title="Theme & appearance">
     <div class="page-intro"><div><h1>Theme & appearance</h1><p>Published configuration {{ $state->version }}{{ $state->draft_id ? ' · Draft available' : '' }}</p></div></div>
+    <section class="panel form-stack">
+        <h2>Network header logo</h2>
+        @if(\App\Support\NetworkBranding::headerUrl($theme))
+            <img src="/admin/theme/branding/header.png?v={{ $theme['header_logo'] }}" alt="Logo preview" width="84" height="84" style="object-fit:contain">
+        @else
+            <p class="field-note">Default portal branding is used.</p>
+        @endif
+        <form class="form-stack" method="post" action="/admin/theme/branding" enctype="multipart/form-data">
+            @csrf
+            <input type="hidden" name="configuration_version" value="{{ \App\Support\NetworkSettings::stateVersion($state) }}">
+            <label>Header logo (PNG)<input type="file" name="header_logo" accept="image/png"></label>
+            <p class="field-note">32–2048 px per side, up to 4 MB. Transparency and proportions are preserved.</p>
+            <div class="inline-actions">
+                <button class="button button-primary" name="branding_action" value="upload">Save logo draft</button>
+                @if(!empty($theme['header_logo']))<button class="button button-outline" name="branding_action" value="reset">Restore default</button>@endif
+            </div>
+        </form>
+    </section>
     @php($presetPalettes = array_combine(array_keys($presets), $palettes))
     <form class="panel form-stack" method="post" action="/admin/theme" x-data="themeEditor(@js($presetPalettes), @js($theme['palette']), @js($theme['preset']))">
         @csrf

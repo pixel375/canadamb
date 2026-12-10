@@ -18,6 +18,10 @@ final class ConfigurationReview
         if (($from['palette'] ?? []) !== ($to['palette'] ?? [])) {
             $rows[] = ['label' => 'Theme palette', 'before' => 'Current colors', 'after' => 'Different colors'];
         }
+        if (($from['header_logo'] ?? null) !== ($to['header_logo'] ?? null)) {
+            $rows[] = ['label' => 'Network header logo', 'before' => empty($from['header_logo']) ? 'Default' : 'Uploaded logo',
+                'after' => empty($to['header_logo']) ? 'Default' : 'New uploaded logo'];
+        }
         foreach (NetworkSettings::OPERATIONAL_MODULES as $key => $label) {
             $add($label, $enabled($from['modules'][$key] ?? false), $enabled($to['modules'][$key] ?? false));
             $add($label.' · local hiding',
@@ -45,7 +49,7 @@ final class ConfigurationReview
             $add($product['name'].' rate', $price($fromCatalog[$key]['price_cents']), $price($toCatalog[$key]['price_cents']));
         }
         $known = ['preset', 'palette', 'modules', 'permitted_module_overrides', 'pwa_install_enabled', 'prelaunch_test_registration_enabled',
-            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog'];
+            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog', 'header_logo'];
         if (array_diff_key($from, array_flip($known)) !== array_diff_key($to, array_flip($known))) {
             $rows[] = ['label' => 'Other configuration', 'before' => 'Current values', 'after' => 'Other values changed (not displayed)'];
         }

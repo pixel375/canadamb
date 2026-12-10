@@ -120,8 +120,9 @@
             </button>
         @endunless
         <a class="brand" href="{{ $isPreview ? url()->current() : $browseLink('/') }}" aria-label="{{ $site->name }} home">
-            @if($site->logo_url)
-                <img src="{{ $site->logo_url }}" width="42" height="42" alt="">
+            @php($headerLogo = \App\Support\NetworkBranding::headerUrl($networkSettings) ?? $site->logo_url)
+            @if($headerLogo)
+                <img src="{{ $headerLogo }}" width="42" height="42" alt="">
             @else
                 <span class="brand-mark" aria-hidden="true"><i></i></span>
             @endif

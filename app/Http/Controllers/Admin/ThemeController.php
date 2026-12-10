@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\NetworkBranding;
 use App\Support\NetworkSettings;
 use App\Support\Themes;
 use Illuminate\Http\Request;
@@ -47,6 +48,37 @@ class ThemeController extends Controller
         ]), $data['configuration_version'] ?? null);
 
         return redirect('/admin/theme')->with('status', 'Theme draft saved.');
+    }
+
+    public function branding(Request $request, NetworkSettings $settings)
+    {
+        $data = $request->validate([
+            'configuration_version' => 'required|string|size:64',
+            'branding_action' => 'required|in:upload,reset',
+            'header_logo' => 'required_if:branding_action,upload|nullable|file|mimes:png|max:4096',
+        ]);
+        $hash = $data['branding_action'] === 'upload' ? NetworkBranding::storeHeader($request->file('header_logo')) : null;
+        $settings->saveDraft($request->user()->id, function (array $current) use ($hash) {
+            if ($hash === null) {
+                unset($current['header_logo']);
+            } else {
+                $current['header_logo'] = $hash;
+            }
+
+            return $current;
+        }, $data['configuration_version']);
+
+        return redirect('/admin/theme')->with('status', 'Logo draft saved. Review and publish the configuration to apply it.');
+    }
+
+    public function brandingPreview(NetworkSettings $settings)
+    {
+        $state = $settings->state();
+        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $bytes = NetworkBranding::readHeader($draft['header_logo'] ?? null);
+        abort_if($bytes === null, 404);
+
+        return response($bytes, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function publish(Request $request, NetworkSettings $settings)
