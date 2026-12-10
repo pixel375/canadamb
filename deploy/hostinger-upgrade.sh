@@ -158,6 +158,14 @@ if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other
       $(git -C "$source" rev-parse "$sha:$reviewed_weather_path") == 'a6286958a2a18a014f5a20a09c5913d456f0d044' ]]; then
     plan_args+=(--reviewed-weather-schema)
 fi
+reviewed_category_path=database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php
+if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
+      "$changed_database" == "$reviewed_category_path" &&
+      $(git -C "$source" diff --diff-filter=A --name-only "$old_sha" "$sha" -- "$reviewed_category_path") == "$reviewed_category_path" &&
+      $(git -C "$source" rev-parse "$sha:$reviewed_category_path") == 'e9ffa7700b659e24aa446d4057e220b287669807' &&
+      -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]]; then
+    plan_args+=(--reviewed-category)
+fi
 "$php" "$release/artisan" network:staged-plan "${plan_args[@]}"
 echo "Read-only migration and staged-plan preflight passed."
 

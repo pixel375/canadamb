@@ -15,7 +15,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_WEATHER_BLOB = 'a6286958a2a18a014f5a20a09c5913d456f0d044';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false): array
+    private const REVIEWED_CATEGORY_MIGRATION = '2026_12_10_000044_add_hunting_trapping_listing_category';
+
+    private const REVIEWED_CATEGORY_BLOB = 'e9ffa7700b659e24aa446d4057e220b287669807';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -77,8 +81,9 @@ final class StagedActivationPlan
             }
             $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
             $missingStandard = array_values(array_diff($standard, $history));
-            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema)
-                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema)) {
+            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
+                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory)
+                && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema)) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
@@ -122,6 +127,24 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals(self::REVIEWED_EMAIL_BLOB, sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingCategory(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_CATEGORY_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumns('listing_categories', ['slug', 'name'])
+            || ! Schema::hasColumn('listings', 'category')
+            || DB::table('listing_categories')->where('slug', 'hunting-trapping')->exists()) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_CATEGORY_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_CATEGORY_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 
     private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool

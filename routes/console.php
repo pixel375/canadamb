@@ -91,10 +91,11 @@ Artisan::command('network:staged-features', function () {
     return collect($features)->contains(fn ($feature) => $feature['drift'] || ($feature['configured'] && ! $feature['ready'])) ? 1 : 0;
 })->purpose('Read-only inventory of proposed migrations, schema and activation switches');
 
-Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the exact reviewed pending transactional email migration} {--reviewed-weather-schema : Accept only the exact reviewed pending weather preference migration}', function () {
+Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the exact reviewed pending transactional email migration} {--reviewed-weather-schema : Accept only the exact reviewed pending weather preference migration} {--reviewed-category : Accept only the exact reviewed pending Marketplace category migration}', function () {
     $reviewed = $this->option('reviewed-email-schema');
     $weather = $this->option('reviewed-weather-schema');
-    if (($reviewed || $weather) && (($reviewed && $weather) || ! app()->isProduction() || getenv('CANADAMB_DEPLOYMENT_MODE') !== 'production-update'
+    $category = $this->option('reviewed-category');
+    if (($reviewed || $weather || $category) && (((int) $reviewed + (int) $weather + (int) $category > 1) || ! app()->isProduction() || getenv('CANADAMB_DEPLOYMENT_MODE') !== 'production-update'
         || getenv('CANADAMB_ACTIVATION_CONFIRMED') !== basename(base_path())
         || ! is_file(base_path('.preflight')))) {
         $this->error('Reviewed schema requires an exact guarded production preflight.');
@@ -102,7 +103,7 @@ Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the
         return 1;
     }
 
-    $plan = StagedActivationPlan::inspect((bool) $reviewed, (bool) $weather);
+    $plan = StagedActivationPlan::inspect((bool) $reviewed, (bool) $weather, (bool) $category);
     $this->line(json_encode($plan, JSON_THROW_ON_ERROR));
 
     return $plan['blockers'] === [] ? 0 : 1;
