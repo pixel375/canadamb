@@ -70,3 +70,47 @@ class PopulationReviewTest(unittest.TestCase):
                       {**boundary("2021A0006460001"), "exceededTransferLimit": True}):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):
                 review_table(data, "98100012", wrong)
+
+
+class StarterCrosswalkTest(unittest.TestCase):
+    def test_exact_case_and_unicode_only_no_fuzzy_no_duplicate_assignment(self):
+        from population_review import review_starter_overlap
+        seeds = {"Brandon": "brandon", "St. Rose": "st-rose", "Café": "cafe"}
+        candidates = [
+            ("01", "BRANDON"), ("02", "Brandon"),
+            ("03", "Saint Rose"), ("04", "Cafe\u0301"),
+            ("05", "Unverified raw record"),
+        ]
+        self.assertEqual(review_starter_overlap(candidates, seeds), {
+            "unique_seed_name_overlap_rows": 1,
+            "ambiguous_seed_name_overlap_rows": 2,
+            "no_seed_name_overlap_rows": 2,
+        })
+
+    def test_starter_parser_ignores_other_foreach_loops_and_preserves_slugs(self):
+        from population_review import starter_locations
+        source = """
+        foreach ([
+            ['portage-la-prairie', 'Portage la Prairie', 'city'],
+            ['elkhorn', 'Elkhorn', 'rural community'],
+        ] as [$slug, $name, $type]) {
+            Location::firstOrCreate(['slug' => $slug], [
+        foreach ([['not-a-location', 'Excluded', 'city']] as [$x, $y, $z]) {
+        """
+        self.assertEqual(starter_locations(source), {
+            "Portage la Prairie": "portage-la-prairie", "Elkhorn": "elkhorn",
+        })
+        with self.assertRaises(ValueError):
+            starter_locations(source.replace("Elkhorn", "Portage la Prairie"))
+
+    def test_names_use_eligible_boundary_ids_not_csv_names(self):
+        from population_review import eligible_boundary_names
+        data = archive("98100011", [
+            ("2021S05100001", "2000", ""), ("2021S0511460002", "1999", ""),
+            ("2021S05100002", "3500", ""), ("2021S05100003", "2200", "…"),
+        ])
+        geography = boundary(*(f"2021S051146000{i}" for i in range(1, 4)))
+        for i, feature in enumerate(geography["features"], 1):
+            feature["attributes"]["PCNAME"] = f"Boundary Name {i}"
+        self.assertEqual(eligible_boundary_names(data, "98100011", geography),
+                         [("2021S0511460001", "Boundary Name 1")])
