@@ -42,3 +42,7 @@ Next reconcile existing app records and stable official place identities, and fi
 ## Integration batch 02
 
 Carry the four reviewed source-rehearsal files onto the current main baseline without merging experimental history. This workflow runs on the scoped QA branch and main when its review code changes; manual dispatch remains available. This is read-only official-source and synthetic fixture verification, not live location inventory or an import. Master execution register: [#35](https://github.com/pixel375/canadamb/issues/35), A10–A13. Obtain fresh exact CI evidence before closing A10; A11–A13 remain separate.
+
+## Census-to-CGN identity candidate review
+
+The follow-up compares the eligible census geography labels against the official Manitoba Canadian Geographical Names Database archive, using exact Unicode-normalized case-insensitive names only. Classify each row as a single settlement name candidate, ambiguous or cross-class, area-only or unmatched. Preserve multiple CGN IDs; do not match by fuzzy spelling, equate administrative areas with settlements, or treat a single exact name as identity proof. Logs contain only aggregate counts and archive checksum. All rows remain unreviewed; no production database inventory, location changes, or import. The next step is separate boundary and canonical-ID evidence, especially for rural, northern and Indigenous communities. The existing importer remains unchanged. Fresh exact CI and official download results are required before claiming this rehearsal passed.

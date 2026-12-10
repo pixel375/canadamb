@@ -5,11 +5,14 @@ on:
     branches:
       - qa/manitoba-population-review
       - qa/master-launch-batch-02
+      - qa/master-launch-batch-02-identity
       - main
     paths:
       - '.github/workflows/manitoba-population-review.yml'
       - 'scripts/geography/population_review.py'
       - 'scripts/geography/test_population_review.py'
+      - 'scripts/geography/population_identity_review.py'
+      - 'scripts/geography/test_population_identity_review.py'
   workflow_dispatch:
 
 permissions:
@@ -24,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test candidate rules on synthetic data
-        run: python3 -m unittest discover -s scripts/geography -p 'test_population_review.py' -v
+        run: python3 -m unittest discover -s scripts/geography -p 'test_population*review.py' -v
       - name: Compare official counts with the Manitoba boundary identifiers
         run: |
           sources="$(mktemp -d)"
@@ -42,3 +45,7 @@ jobs:
               -o "$sources/$table.json"
           done
           python3 scripts/geography/population_review.py "$sources" database/seeders/DatabaseSeeder.php
+          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 15 --max-time 90 --max-filesize 15000000 \
+            'https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip' -o "$sources/cgn.zip"
+          python3 scripts/geography/population_identity_review.py "$sources"
