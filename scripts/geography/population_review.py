@@ -31,7 +31,18 @@ def population_rows(source, table):
         with archive.open(members[0]) as raw, io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as text:
             rows = csv.reader(text, strict=True)
             header = next(rows, [])
-            required = ("REF_DATE", "DGUID", POPULATION)
+            population_label = POPULATION
+            if table == "98100002":
+                # The population/dwelling dimension is a different size from
+                # the two other tables. Require a single exact 2021 measure.
+                labels = [field for field in header if re.fullmatch(
+                    r"(?:Population and dwelling counts \([0-9]+\): )?Population, 2021(?: \[[0-9]+\])?", field
+                )]
+                if len(labels) != 1:
+                    hints = [field[:100] for field in header if "population" in field.casefold()][:4]
+                    raise ValueError(f"Unexpected subdivision population column; measure hints {hints!r}")
+                population_label = labels[0]
+            required = ("REF_DATE", "DGUID", population_label)
             if any(header.count(field) != 1 for field in required):
                 raise ValueError("Unexpected Statistics Canada census CSV header")
             year, key, population = (header.index(field) for field in required)
