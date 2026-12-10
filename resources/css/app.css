@@ -41,7 +41,7 @@ h3 { font-size: 1.05rem; }
 p { color: var(--muted); }
 .container { width: min(100% - 48px, 1192px); margin-inline: auto; }
 .skip-link { position: fixed; z-index: 20; left: 16px; top: 16px; padding: 10px 16px; background: var(--card); transform: translateY(-200%); }
-.skip-link:focus { transform: none; }
+.skip-link:focus { z-index: 61; transform: none; }
 .site-header { background: var(--header); }
 .masthead { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: inline-flex; gap: 11px; align-items: center; flex: 0 0 auto; }
