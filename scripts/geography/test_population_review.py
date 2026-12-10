@@ -180,3 +180,15 @@ class CensusSubdivisionReviewTest(unittest.TestCase):
         self.assertEqual(result["city_town_village_rows"]["no_exact_name_seen_in_other_geographies"], 1)
         with self.assertRaisesRegex(ValueError, "Cannot verify malformed subdivision row"):
             review_subdivisions(malformed_source("46"), geography, [])
+
+    def test_flin_flon_nonexact_name_is_evidence_only_and_requires_both_ids(self):
+        from population_review import review_subdivisions
+        ident = "2021A00054621064"
+        geography = boundary(ident)
+        geography["features"][0]["attributes"].update(CSDTYPE="CY", CSDNAME="Flin Flon (Part)")
+        def result(known):
+            return review_subdivisions(archive("98100002", [(ident, "4940", "")]), geography, known)
+        verified = result([("2021S0511460282", "Flin Flon")])
+        self.assertEqual(verified["city_town_village_rows"]["no_exact_name_seen_in_other_geographies"], 1)
+        self.assertEqual(verified["documented_city_name_variant_rows"], 1)
+        self.assertEqual(result([("2021S0511469999", "Flin Flon")])["documented_city_name_variant_rows"], 0)
