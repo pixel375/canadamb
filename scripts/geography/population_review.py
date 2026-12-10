@@ -17,6 +17,9 @@ TABLE_PATTERNS = {
 }
 POPULATION_TABLES = ("98100011", "98100012")
 SETTLEMENT_CSD_TYPES = {"CY", "T", "VL"}
+# SGC 2021 subdivision 4621064 lists Flin Flon as a place name. This
+# review-only evidence pairs two official boundaries, not application IDs.
+CSD_NAME_VARIANT_EVIDENCE = {"2021A00054621064": "2021S0511460282"}
 POP_TOTAL = re.compile(r"2021S0510[0-9]{4}")
 POP_PART = re.compile(r"2021S0511[0-9]{6}")
 POPULATION = "Population and dwelling counts (7): Population, 2021 [1]"
@@ -211,7 +214,10 @@ def review_subdivisions(source, boundary, other_geographies):
     rows = population_rows(source, "98100002")
     types = {}
     overlaps = dict(exact_name_seen_in_other_geographies=0, no_exact_name_seen_in_other_geographies=0)
+    other_geographies = tuple(other_geographies)
     other_names = {name_key(name) for _, name in other_geographies}
+    other_ids = {ident for ident, _ in other_geographies}
+    documented_variants = 0
     for feature in boundary["features"]:
         fields = feature["attributes"]
         kind = fields.get("CSDTYPE")
@@ -239,7 +245,11 @@ def review_subdivisions(source, boundary, other_geographies):
             group = "exact_name_seen_in_other_geographies" if name_key(name) in other_names \
                 else "no_exact_name_seen_in_other_geographies"
             overlaps[group] += 1
-    return {"boundaries": len(ids), "by_type": types, "city_town_village_rows": overlaps}
+            if (group == "no_exact_name_seen_in_other_geographies"
+                    and CSD_NAME_VARIANT_EVIDENCE.get(fields["DGUID"]) in other_ids):
+                documented_variants += 1
+    return {"boundaries": len(ids), "by_type": types, "city_town_village_rows": overlaps,
+            "documented_city_name_variant_rows": documented_variants}
 
 
 def main(root, seed_file=None):
