@@ -37,7 +37,7 @@ class NetworkBrandingTest extends TestCase
         foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
             $this->get("https://$host/")->assertOk()->assertSee('/branding/header.png?v=', false)->assertSee($name);
             $icon = $this->get("https://$host/branding/header.png")->assertOk()->assertHeader('Content-Type', 'image/png')
-                ->assertSessionHas('_previous.url', "https://$host/");
+                ->assertSessionHas('_previous.url', "https://$host");
             $this->assertSame([128, 64], array_slice(getimagesizefromstring($icon->getContent()), 0, 2));
         }
         $this->post($base.'/admin/theme/branding', [
@@ -93,7 +93,7 @@ class NetworkBrandingTest extends TestCase
                 ->assertSee('/pwa/icon/180.png?v='.$version, false)->assertDontSee('/branding/header.png?v=', false);
             foreach ([32 => '/branding/favicon.png', 180 => '/pwa/icon/180.png', 192 => '/pwa/icon/192.png', 512 => '/pwa/icon/512.png?maskable=1'] as $size => $path) {
                 $response = $this->get($url.$path)->assertOk()->assertHeader('Content-Type', 'image/png')
-                    ->assertSessionHas('_previous.url', $url.'/');
+                    ->assertSessionHas('_previous.url', $url);
                 $bitmap = imagecreatefromstring($response->getContent());
                 $this->assertSame([$size, $size], [imagesx($bitmap), imagesy($bitmap)]);
                 $corner = imagecolorsforindex($bitmap, imagecolorat($bitmap, 0, 0));
