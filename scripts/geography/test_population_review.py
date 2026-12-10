@@ -114,3 +114,47 @@ class StarterCrosswalkTest(unittest.TestCase):
             feature["attributes"]["PCNAME"] = f"Boundary Name {i}"
         self.assertEqual(eligible_boundary_names(data, "98100011", geography),
                          [("2021S0511460001", "Boundary Name 1")])
+
+
+class CensusSubdivisionReviewTest(unittest.TestCase):
+    def test_municipal_population_is_not_automatically_a_settlement_count(self):
+        from population_review import review_subdivisions
+        rows = [
+            ("2021A00054600001", "2000", ""),
+            ("2021A00054600002", "2011", ""),
+            ("2021A00054600003", "3100", ""),
+            ("2021A00054600004", "3200", ""),
+            ("2021A00054600005", "5000", ""),
+            ("2021A00054600006", "1900", ""),
+            ("2021A00054600007", "", "…"),
+            ("2021A00054700008", "9000", ""),
+        ]
+        names = ["Already covered", "Different town", "Same region", "Reserve area",
+                 "Unknown category", "Small town", "Incomplete place", "Missing census row"]
+        geography = boundary(*(f"2021A0005460000{i}" for i in range(1, 9)))
+        for feature, name, kind in zip(geography["features"], names,
+                                      ["CY", "T", "RM", "IRI", "ZZ", "VL", "VL", "NO"]):
+            feature["attributes"].update(CSDTYPE=kind, CSDNAME=name)
+        result = review_subdivisions(archive("98100002", rows), geography,
+                                    [("different-geo-id", "Already covered")])
+        self.assertEqual(result["boundaries"], 8)
+        self.assertEqual(result["by_type"]["RM"]["at_or_above_threshold"], 1)
+        self.assertEqual(result["by_type"]["IRI"]["at_or_above_threshold"], 1)
+        self.assertEqual(result["by_type"]["ZZ"]["at_or_above_threshold"], 1)
+        self.assertEqual(result["by_type"]["VL"]["below_threshold"], 1)
+        self.assertEqual(result["by_type"]["VL"]["unknown_or_incomplete"], 1)
+        self.assertEqual(result["by_type"]["NO"]["missing_count_row"], 1)
+        self.assertEqual(result["city_town_village_rows"], {
+            "exact_name_seen_in_other_geographies": 1,
+            "no_exact_name_seen_in_other_geographies": 1,
+        })
+        self.assertNotIn("Different town", str(result))
+
+    def test_wrong_province_or_invalid_type_is_rejected(self):
+        from population_review import review_subdivisions
+        for ident, kind in (("2021A00054700001", "CY"), ("2021A00054600001", None)):
+            data = archive("98100002", [(ident, "2500", "")])
+            geography = boundary(ident)
+            geography["features"][0]["attributes"].update(CSDTYPE=kind, CSDNAME="Fixture")
+            with self.subTest(ident=ident,kind=kind), self.assertRaises(ValueError):
+                review_subdivisions(data, geography, [])
