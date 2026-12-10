@@ -1,0 +1,68 @@
+name: Private preview WebKit companion
+
+on:
+  push:
+    branches: [qa/mobile-webkit-launch]
+    paths:
+      - '.github/workflows/mobile-webkit-launch.yml'
+      - 'tests/Browser/mobile-webkit-launch.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      APP_ENV: local
+      APP_DEBUG: 'false'
+      APP_URL: http://canadamb.localhost:8000
+      DB_CONNECTION: sqlite
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: file
+      MAIL_MAILER: array
+      CANADAMB_DEVELOPMENT_HOSTS: 'true'
+      CANADAMB_PRELAUNCH: 'true'
+      CANADAMB_PRELAUNCH_IPS: 127.0.0.1,::1
+      CANADAMB_PUBLIC_REGISTRATION_ENABLED: 'false'
+      CANADAMB_PUBLIC_INDEXING_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, gd, intl
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Build disposable sites and install WebKit
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate:fresh --seed --force
+          npm ci
+          npm run build
+          npm install --no-save --package-lock=false playwright@1.56.1
+          sudo apt-get update -o Acquire::Retries=3 -qq
+          npx playwright install --with-deps webkit
+      - name: Verify iPhone-style WebKit behavior on both localhost portals
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 --no-reload > "$RUNNER_TEMP/webkit-fixture.log" 2>&1 &
+          child=$!
+          trap 'kill "$child" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://canadamb.localhost:8000/ > /dev/null; then
+              node tests/Browser/mobile-webkit-launch.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          tail -35 "$RUNNER_TEMP/webkit-fixture.log"
+          exit 1
