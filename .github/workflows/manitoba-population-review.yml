@@ -13,6 +13,8 @@ on:
       - 'scripts/geography/test_population_review.py'
       - 'scripts/geography/population_identity_review.py'
       - 'scripts/geography/test_population_identity_review.py'
+      - 'scripts/geography/population_spatial_review.py'
+      - 'scripts/geography/test_population_spatial_review.py'
       - 'database/seeders/DatabaseSeeder.php'
       - 'app/Console/Commands/ImportManitobaPlaces.php'
   workflow_dispatch:
@@ -29,7 +31,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Test candidate rules on synthetic data
-        run: python3 -m unittest discover -s scripts/geography -p 'test_population*review.py' -v
+        run: |
+          python3 -m venv /tmp/canadamb-population-venv
+          /tmp/canadamb-population-venv/bin/pip install --disable-pip-version-check --only-binary=:all: shapely==2.1.2
+          /tmp/canadamb-population-venv/bin/python -m unittest discover -s scripts/geography -p 'test_population*review.py' -v
       - name: Compare official counts with the Manitoba boundary identifiers
         run: |
           sources="$(mktemp -d)"
@@ -51,3 +56,13 @@ jobs:
             --connect-timeout 15 --max-time 90 --max-filesize 15000000 \
             'https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip' -o "$sources/cgn.zip"
           python3 scripts/geography/population_identity_review.py "$sources" database/seeders/DatabaseSeeder.php app/Console/Commands/ImportManitobaPlaces.php
+          for spec in 98100011:7 98100012:8; do
+            IFS=: read -r table layer <<< "$spec"
+            curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 12 --max-time 60 --max-filesize 30000000 --get \
+              --data-urlencode "where=PRUID='46'" --data 'outFields=DGUID,PRUID' \
+              --data 'returnGeometry=true' --data 'outSR=4326' --data 'f=geojson' \
+              "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/$layer/query" \
+              -o "$sources/$table-geometry.json"
+          done
+          /tmp/canadamb-population-venv/bin/python scripts/geography/population_spatial_review.py "$sources" app/Console/Commands/ImportManitobaPlaces.php
