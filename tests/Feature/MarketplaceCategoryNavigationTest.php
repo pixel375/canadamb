@@ -236,6 +236,35 @@ class MarketplaceCategoryNavigationTest extends TestCase
         $this->get(self::CITY.$profile.'?browse=elkhorn')->assertOk()->assertSee('Brandon seller fixture')->assertDontSee('Elkhorn seller fixture');
     }
 
+    public function test_hunting_and_trapping_discovery_and_posting_preserve_existing_scope(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $this->actingAs($seller)->get(self::CITY.'/marketplace/new?category=hunting-trapping')->assertOk()
+            ->assertSee('value="hunting-trapping" selected', false);
+        $this->postJson(self::CITY.'/api/v1/marketplace', [
+            'title' => 'Brandon binoculars fixture', 'description' => 'Synthetic outdoor equipment listing.',
+            'category' => 'hunting-trapping', 'condition' => 'good', 'price' => '50',
+        ])->assertCreated();
+        $item = Listing::where('title', 'Brandon binoculars fixture')->sole();
+        app(Marketplace::class)->changeStatus($item, 'active', null);
+        $this->published($seller, 'Elkhorn outdoor optics fixture', 'hunting-trapping', 'elkhorn');
+        $this->published($seller, 'Legacy outdoor tent fixture', 'outdoor', 'brandon');
+        foreach ([self::MAIN, self::CITY] as $portal) {
+            $this->get($portal.'/marketplace?group=farm-outdoors')->assertOk()
+                ->assertSee('Hunting &amp; Trapping', false)
+                ->assertSee('href="/marketplace?category=hunting-trapping"', false)
+                ->assertSee('href="/marketplace?category=outdoor"', false);
+            $this->get($portal.'/marketplace?category=hunting-trapping&q=binoculars')->assertOk()
+                ->assertSee($item->title)->assertDontSee('Legacy outdoor tent fixture');
+            $this->get($portal.'/marketplace?category=outdoor')->assertOk()
+                ->assertSee('Legacy outdoor tent fixture')->assertDontSee($item->title);
+        }
+        $this->getJson(self::MAIN.'/api/v1/marketplace?category=hunting-trapping')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson(self::CITY.'/api/v1/marketplace?category=hunting-trapping')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->get(self::CITY.'/marketplace?group=farm-outdoors&view=all')->assertOk()
+            ->assertSee($item->title)->assertSee('Legacy outdoor tent fixture')->assertDontSee('Elkhorn outdoor optics fixture');
+    }
+
     private function published(User $seller, string $title, string $category, string $town): Listing
     {
         $item = Listing::create([

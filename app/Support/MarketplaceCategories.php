@@ -31,7 +31,7 @@ final class MarketplaceCategories
             'name' => 'Farm & Outdoors',
             'subtitle' => 'Agricultural equipment and outdoor gear',
             'icon' => 'tractor',
-            'children' => ['farm', 'outdoor'],
+            'children' => ['farm', 'outdoor', 'hunting-trapping'],
         ],
         'lifestyle' => [
             'name' => 'Lifestyle & Family',

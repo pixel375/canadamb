@@ -14,7 +14,7 @@ final class Marketplace
         'trailers' => 'Trailers', 'auto-parts' => 'Auto Parts', 'furniture' => 'Furniture', 'appliances' => 'Appliances',
         'home' => 'Home & Garden', 'electronics' => 'Electronics', 'computers' => 'Computers', 'phones' => 'Phones',
         'gaming' => 'Gaming', 'tools' => 'Tools', 'farm' => 'Farm Equipment', 'outdoor' => 'Outdoor Equipment',
-        'sports' => 'Sports', 'clothing' => 'Clothing', 'collectibles' => 'Collectibles', 'pets' => 'Pet Supplies',
+        'hunting-trapping' => 'Hunting & Trapping', 'sports' => 'Sports', 'clothing' => 'Clothing', 'collectibles' => 'Collectibles', 'pets' => 'Pet Supplies',
         'kids' => 'Baby & Kids', 'other' => 'Other',
     ];
 
