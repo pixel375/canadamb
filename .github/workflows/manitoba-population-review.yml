@@ -1,0 +1,25 @@
+name: Manitoba population source review
+
+on:
+  push:
+    branches:
+      - qa/manitoba-population-review
+    paths:
+      - '.github/workflows/manitoba-population-review.yml'
+      - 'scripts/geography/population_review.py'
+      - 'scripts/geography/test_population_review.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test candidate rules on synthetic data
+        run: python3 -m unittest discover -s scripts/geography -p 'test_population_review.py' -v
