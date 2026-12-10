@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\Business;
+use App\Models\BusinessUpdate;
 use App\Models\CommunityEvent;
 use App\Models\CommunityThread;
+use App\Models\Listing;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class HomeDiscoveryNavigationTest extends TestCase
@@ -15,6 +19,51 @@ class HomeDiscoveryNavigationTest extends TestCase
     use RefreshDatabase;
 
     protected $seed = true;
+
+    public function test_home_hydrates_only_displayed_listing_media_and_preserves_diverse_cards(): void
+    {
+        $location = Location::where('slug', 'brandon')->sole();
+        $owners = User::factory()->count(6)->create();
+        $listings = collect();
+        foreach (range(0, 11) as $index) {
+            $owner = $owners[$index < 6 ? $index : 0];
+            $listing = Listing::create(['user_id' => $owner->id, 'location_id' => $location->id,
+                'category' => 'furniture', 'title' => 'Homepage listing '.$index, 'description' => 'A local fixture.',
+                'condition' => 'good', 'price_cents' => 100]);
+            $listing->forceFill(['status' => 'active', 'published_at' => now()->subMinutes(20 - $index), 'expires_at' => now()->addWeek()])->save();
+            DB::table('listing_media')->insert(['listing_id' => $listing->id, 'position' => 0,
+                'image_path' => 'fixture-'.$index, 'thumbnail_path' => 'thumb-'.$index]);
+            $listings->push($listing);
+        }
+        $business = Business::create(['name' => 'Homepage employer', 'slug' => 'homepage-employer', 'category' => 'retail', 'status' => 'active']);
+        $branch = $business->locations()->create(['location_id' => $location->id, 'address' => '1 Fixture Road']);
+        foreach (range(0, 6) as $index) {
+            BusinessUpdate::create(['business_location_id' => $branch->id, 'author_id' => $owners[0]->id,
+                'title' => 'Homepage update '.$index, 'body' => 'A local business fixture.', 'type' => 'announcement',
+                'status' => 'approved', 'published_at' => now()->subMinutes(20 - $index)]);
+        }
+        DB::enableQueryLog();
+        try {
+            foreach (['https://canadamb.ca/?location=brandon', 'https://brandonmb.ca/'] as $url) {
+                DB::flushQueryLog();
+                $response = $this->get($url)->assertOk();
+                $expected = [$listings[11]->id, $listings[5]->id, $listings[4]->id, $listings[3]->id, $listings[2]->id];
+                $response->assertViewHas('latest', fn ($items) => array_values($items->modelKeys()) === $expected && $items->every(fn ($item) => $item->relationLoaded('media') && $item->relationLoaded('location')));
+                $response->assertViewHas('businessUpdates', fn ($items) => $items->pluck('title')->values()->all() === ['Homepage update 6', 'Homepage update 5', 'Homepage update 4', 'Homepage update 3', 'Homepage update 2']);
+                $queries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains(strtolower(str_replace(['"', chr(96)], '', $query['query'])), 'from listing_media'));
+                $this->assertCount(1, $queries);
+                $sql = $queries->first()['query'];
+                preg_match('/\\bin\\s*\\(([^)]+)\\)/i', $sql, $matches);
+                $ids = isset($matches[1]) ? array_map('intval', explode(',', $matches[1])) : [];
+                sort($ids);
+                sort($expected);
+                $this->assertSame($expected, $ids, 'Only displayed card media may be queried.');
+            }
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
 
     public function test_provincial_home_has_real_module_aware_shortcuts(): void
     {

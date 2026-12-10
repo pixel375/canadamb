@@ -69,24 +69,31 @@ class PublicController extends Controller
 
     public function homeData(Site $site, Marketplace $marketplace, mixed $preferred = null): array
     {
-        $location = $site->isNetwork() && is_string($preferred)
-            ? Location::usable()->where('slug', $preferred)->first()
-            : $site->location;
+        $location = LocationScope::forBrowsing($site, $preferred);
+        // Select the same diverse set of cards before loading display-only relationships.
         $latest = $marketplace->enabled($site)
-            ? $marketplace->visible($site)->when($location, fn ($query) => $query->where('location_id', $location->id))
+            ? $marketplace->visible($site)->without(['location', 'categoryRecord', 'media'])->when($location, fn ($query) => $query->where('location_id', $location->id))
                 ->latest('published_at')->orderByDesc('id')->limit(50)->get()
             : collect();
         $differentSellers = $latest->unique('user_id');
+        $cards = $differentSellers->concat($latest->diff($differentSellers))->take(5);
+        if ($cards->isNotEmpty()) {
+            $cards->load(['location', 'media']);
+        }
         $directory = app(BusinessDirectory::class);
-        $updates = $directory->enabled($site) ? $directory->updates($location?->id)->limit(50)->get() : collect();
+        $updates = $directory->enabled($site) ? $directory->updates($location?->id)->without(['branch.business', 'branch.location'])->with('branch')->limit(50)->get() : collect();
         $differentBusinesses = $updates->unique(fn ($update) => $update->branch->business_id);
+        $updateCards = $differentBusinesses->concat($updates->diff($differentBusinesses))->take(5);
+        if ($updateCards->isNotEmpty()) {
+            $updateCards->loadMissing(['branch.business', 'branch.location']);
+        }
         $news = app(News::class);
         $community = app(Community::class);
         $jobs = app(JobBoard::class);
 
         return [
-            'location' => $location, 'latest' => $differentSellers->concat($latest->diff($differentSellers))->take(5),
-            'businessUpdates' => $differentBusinesses->concat($updates->diff($differentBusinesses))->take(5),
+            'location' => $location, 'latest' => $cards,
+            'businessUpdates' => $updateCards,
             'articles' => $news->enabled($site) ? $news->visible($location?->id)->limit(4)->get() : collect(),
             'recentDiscussions' => $community->enabled($site, 'community')
                 ? $community->threads($location?->id)->latest('last_activity_at')->latest('id')->limit(4)->get() : collect(),
