@@ -27,7 +27,7 @@ jobs:
         run: |
           sources="$(mktemp -d)"
           trap 'rm -rf "$sources"' EXIT
-          for spec in 98100011:7:PCNAME 98100012:8:DPLNAME; do
+          for spec in 98100011:7:PCNAME 98100012:8:DPLNAME 98100002:9:CSDNAME,CSDTYPE; do
             IFS=: read -r table layer name_field <<< "$spec"
             curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
               --connect-timeout 12 --max-time 50 --max-filesize 30000000 \
