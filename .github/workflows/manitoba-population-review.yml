@@ -23,3 +23,12 @@ jobs:
           persist-credentials: false
       - name: Test candidate rules on synthetic data
         run: python3 -m unittest discover -s scripts/geography -p 'test_population_review.py' -v
+      - name: Rehearse the official census source without imports
+        run: |
+          source_zip="$(mktemp)"
+          trap 'rm -f "$source_zip"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 15 --max-time 140 --max-filesize 260000000 \
+            'https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/geosuite/files-fichiers/2021_92-150-X_eng.zip' \
+            -o "$source_zip"
+          python3 scripts/geography/population_review.py "$source_zip"
