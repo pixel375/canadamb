@@ -122,6 +122,41 @@ class ApprovalReceiptTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/main", self.base)
         self.assertNotEqual(self.resolve().returncode, 0)
 
+    def category_receipt(self, baseline=None, extra=False, altered=False):
+        path = Path("database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php")
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / path).read_bytes() + (b"\n" if altered else b""))
+        if extra:
+            (target.parent / "unreviewed.php").write_text("unreviewed")
+        (self.repo / "deploy/approved-marketplace-category-base").write_text((baseline or self.base) + "\n")
+        return self.commit("category approval")
+
+    def test_category_receipt_only_authorizes_exact_single_migration(self):
+        self.category_receipt()
+        result = self.resolve()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "manifest=\nallow=true")
+        (self.repo / "README").write_text("next ordinary release")
+        self.commit("ordinary update")
+        self.assertEqual(self.resolve().stdout.strip(), "manifest=\nallow=false")
+
+    def test_category_receipt_refuses_conflicts_stale_main_and_wrong_base(self):
+        self.category_receipt()
+        self.assertNotEqual(self.resolve("true", MANIFEST).returncode, 0)
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        self.assertNotEqual(self.resolve().returncode, 0)
+        self.category_receipt(baseline="b" * 40)
+        self.assertNotEqual(self.resolve().returncode, 0)
+
+    def test_category_receipt_refuses_altered_migration(self):
+        self.category_receipt(altered=True)
+        self.assertNotEqual(self.resolve().returncode, 0)
+
+    def test_category_receipt_refuses_additional_migration(self):
+        self.category_receipt(extra=True)
+        self.assertNotEqual(self.resolve().returncode, 0)
+
     def test_explicit_conflicting_or_unapproved_inputs_are_refused(self):
         self.assertNotEqual(self.resolve("true", OTHER_RURAL).returncode, 0)
         self.receipt()

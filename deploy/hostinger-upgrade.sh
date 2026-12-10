@@ -80,6 +80,22 @@ if [[ -n "$changed_database" && "$allow_database_changes" != true ]]; then
     exit 1
 fi
 
+# Recheck the commit-bound receipt against the actual live baseline before
+# preparing a release or pausing traffic. No general migration approval.
+category_receipt=deploy/approved-marketplace-category-base
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$category_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$category_receipt" 2>/dev/null; then
+    category_path=database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php
+    [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
+        $(git -C "$source" show "$sha:$category_receipt") == "$old_sha" &&
+        "$changed_database" == "$category_path" &&
+        $(git -C "$source" diff --diff-filter=A --name-only "$old_sha" "$sha" -- "$category_path") == "$category_path" &&
+        $(git -C "$source" rev-parse "$sha:$category_path") == 'e9ffa7700b659e24aa446d4057e220b287669807' &&
+        -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]] || {
+        echo 'Category approval does not match the live baseline or exact migration.' >&2; exit 1;
+    }
+fi
+
 export CANADAMB_DEPLOYMENT_MODE=production-update
 export CANADAMB_PRODUCTION_DB="$database"
 export CANADAMB_PHP_BIN="$php"

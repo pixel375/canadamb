@@ -30,6 +30,25 @@ if [[ -e "$receipt" || -L "$receipt" ]]; then
     fi
 fi
 
+# A fresh category receipt binds this exact deployment to one known migration
+# and the reviewed live baseline. It cannot authorize a later ordinary commit.
+category_receipt=deploy/approved-marketplace-category-base
+category_path=database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php
+category_blob=e9ffa7700b659e24aa446d4057e220b287669807
+if [[ -e "$category_receipt" || -L "$category_receipt" ]]; then
+    [[ -f "$category_receipt" && ! -L "$category_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$category_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(cat "$category_receipt")
+        [[ "$baseline" =~ ^[0-9a-f]{40}$ && $(git show "$sha:$category_receipt") == "$baseline" ]] || exit 1
+        git merge-base --is-ancestor "$baseline" "$sha"
+        [[ $(git diff --name-only "$baseline" "$sha" -- database/migrations/ database/seeders/ database/proposed-migrations/) == "$category_path" &&
+            $(git diff --diff-filter=A --name-only "$baseline" "$sha" -- "$category_path") == "$category_path" &&
+            $(git rev-parse "$sha:$category_path") == "$category_blob" ]] || exit 1
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")
