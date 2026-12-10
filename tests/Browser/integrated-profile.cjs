@@ -123,6 +123,18 @@ async function pwaAcceptance(browser, storageState, check) {
             for (const width of [390, 1440]) {
                 await page.setViewportSize({ width, height: 900 });
                 await visit(host, '/account/saved');
+                // Use a real first Tab, not programmatic focus: the shortcut must be
+                // both reachable and actually painted above the masthead.
+                const skip = page.getByRole('link', { name: 'Skip to content', exact: true });
+                await page.keyboard.press('Tab');
+                const revealed = await skip.evaluate(el => {
+                    const box = el.getBoundingClientRect();
+                    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+                    return document.activeElement === el && el.contains(document.elementFromPoint(x, y));
+                });
+                check(revealed, 'Focused skip link obscured or unreachable at ' + width + 'px: ' + host);
+                await page.keyboard.press('Enter');
+                check(await page.getByRole('main').evaluate(el => document.activeElement === el), 'Skip link did not move focus to main content: ' + host);
                 await page.getByRole('heading', { name: 'Saved listings', exact: true }).waitFor();
                 check(await page.getByRole('link', { name: 'Browser QA oak bookshelf', exact: true }).count() > 0, 'Existing ordinary bookmark missing');
                 const saved = page.locator('.saved-navigation');
