@@ -48,13 +48,23 @@ def population_rows(source, table):
             year, key, population = (header.index(field) for field in required)
             if header[population + 1 : population + 2] != ["Symbols"]:
                 raise ValueError("Expected population status column after population")
+            def data_records():
+                try:
+                    yield from rows
+                except csv.Error as exc:
+                    raise ValueError(f"Malformed census table {table} near physical line {rows.line_num}") from exc
+
             counts = {}
-            for row in rows:
+            for row in data_records():
                 if not row or not any(row):
                     continue
                 if row[year].strip() != "2021":
                     if len(row) < len(header):
-                        continue  # Published archive has trailing footnote rows.
+                        if row[0].strip().strip(":").casefold() in {
+                            "symbols", "notes", "footnotes", "end of table",
+                        }:
+                            break  # Free-form archive footer is not census data.
+                        continue
                     raise ValueError("Unexpected census year")
                 if len(row) != len(header):
                     raise ValueError("Unexpected census row width")
