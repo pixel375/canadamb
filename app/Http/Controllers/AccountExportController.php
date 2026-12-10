@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\MemberEmailPreferences;
 use App\Support\SignupLocations;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -219,6 +220,9 @@ class AccountExportController extends Controller
         $next = null;
         if ($section === 'profile') {
             $profile = $user->only(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at']);
+            if (MemberEmailPreferences::available()) {
+                $profile['email_preferences'] = MemberEmailPreferences::forMember($user->id);
+            }
             if (Schema::hasTable('user_signup_locations')) {
                 $profile['signup_location_id'] = DB::table('user_signup_locations')->where('user_id', $user->id)->value('location_id');
             }

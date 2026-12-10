@@ -18,6 +18,28 @@ class AccountExportTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_profile_export_includes_only_own_effective_email_preferences(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        DB::table('member_email_preferences')->insert(['user_id' => $other->id, 'messages' => false, 'notifications' => false]);
+        $data = ['current_password' => 'password', 'section' => 'profile', 'user_id' => $other->id];
+        $this->actingAs($member)->post('https://canadamb.ca/account/data-export', $data)->assertOk()
+            ->assertJsonPath('records.0.id', $member->id)
+            ->assertJsonPath('records.0.email_preferences', ['messages' => true, 'notifications' => true])
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertJsonMissingPath('records.0.password')->assertJsonMissingPath('records.0.remember_token');
+        DB::table('member_email_preferences')->insert(['user_id' => $member->id, 'messages' => false, 'notifications' => true]);
+        $this->post('https://brandonmb.ca/account/data-export', $data)->assertOk()
+            ->assertJsonPath('records.0.email_preferences', ['messages' => false, 'notifications' => true])
+            ->assertJsonMissingPath('records.0.transactional_email_events');
+        $this->post('https://canadamb.ca/account/data-export', array_replace($data, ['section' => 'transactional_email_events']))
+            ->assertSessionHasErrors('section');
+        $this->actingAs($other)->post('https://canadamb.ca/account/data-export', $data)->assertOk()
+            ->assertJsonPath('records.0.id', $other->id)
+            ->assertJsonPath('records.0.email_preferences', ['messages' => false, 'notifications' => false]);
+    }
+
     public function test_conversation_metadata_exports_only_participant_local_fields(): void
     {
         $member = User::factory()->create();
