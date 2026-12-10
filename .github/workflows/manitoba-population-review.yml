@@ -13,6 +13,8 @@ on:
       - 'scripts/geography/test_population_review.py'
       - 'scripts/geography/population_identity_review.py'
       - 'scripts/geography/test_population_identity_review.py'
+      - 'database/seeders/DatabaseSeeder.php'
+      - 'app/Console/Commands/ImportManitobaPlaces.php'
   workflow_dispatch:
 
 permissions:
@@ -48,4 +50,4 @@ jobs:
           curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
             --connect-timeout 15 --max-time 90 --max-filesize 15000000 \
             'https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip' -o "$sources/cgn.zip"
-          python3 scripts/geography/population_identity_review.py "$sources"
+          python3 scripts/geography/population_identity_review.py "$sources" database/seeders/DatabaseSeeder.php app/Console/Commands/ImportManitobaPlaces.php
