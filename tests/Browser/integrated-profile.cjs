@@ -135,6 +135,31 @@ async function pwaAcceptance(browser, storageState, check) {
                 check(revealed, 'Focused skip link obscured or unreachable at ' + width + 'px: ' + host);
                 await page.keyboard.press('Enter');
                 check(await page.getByRole('main').evaluate(el => document.activeElement === el), 'Skip link did not move focus to main content: ' + host);
+                if (width === 390) {
+                    const openMenu = page.locator('#site-menu-open');
+                    const drawer = page.locator('#site-drawer');
+                    const closeMenu = drawer.locator('#site-menu-close');
+                    await openMenu.focus();
+                    await page.keyboard.press('Enter');
+                    await drawer.waitFor({ state: 'visible' });
+                    check(await openMenu.getAttribute('aria-expanded') === 'true' &&
+                        await drawer.evaluate(el => el.matches(':modal')), 'Navigation did not open as an expanded modal: ' + host);
+                    check((await drawer.ariaSnapshot()).includes('dialog "') &&
+                        await closeMenu.evaluate(el => document.activeElement === el), 'Navigation lacks a spoken dialog name or initial close focus: ' + host);
+                    await page.keyboard.press('Tab');
+                    check(await drawer.evaluate(el => el.contains(document.activeElement)), 'Tab escaped the navigation drawer: ' + host);
+                    await page.keyboard.press('Shift+Tab');
+                    check(await closeMenu.evaluate(el => document.activeElement === el), 'Shift+Tab did not return to the close button: ' + host);
+                    await page.keyboard.press('Escape');
+                    await drawer.waitFor({ state: 'hidden' });
+                    await page.waitForFunction(() => document.querySelector('#site-menu-open')?.getAttribute('aria-expanded') === 'false');
+                    check(await openMenu.evaluate(el => document.activeElement === el), 'Escape did not restore navigation focus: ' + host);
+                    await page.keyboard.press('Enter');
+                    await drawer.waitFor({ state: 'visible' });
+                    await page.setViewportSize({ width: 1440, height: 900 });
+                    await drawer.waitFor({ state: 'hidden' });
+                    await page.waitForFunction(() => document.activeElement?.matches('.masthead .brand'));
+                }
                 await page.getByRole('heading', { name: 'Saved listings', exact: true }).waitFor();
                 check(await page.getByRole('link', { name: 'Browser QA oak bookshelf', exact: true }).count() > 0, 'Existing ordinary bookmark missing');
                 const saved = page.locator('.saved-navigation');
@@ -626,6 +651,19 @@ async function pwaAcceptance(browser, storageState, check) {
             check(await reviewImage.evaluate(image => image.naturalWidth === 64 && image.naturalHeight === 48), 'Review photo did not decode');
             check(posts === 0, 'Review submitted before confirmation');
             check(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Review overflows at mobile width');
+            check(await review.evaluate(el => el.matches(':modal') && el.contains(document.activeElement)),
+                'Keyboard did not place focus in the modal listing review: ' + host);
+            await trigger.evaluate(el => el.focus());
+            check(await review.evaluate(el => el.contains(document.activeElement)),
+                'Background form took focus while listing review was open: ' + host);
+            await page.keyboard.press('Escape');
+            await review.waitFor({ state: 'hidden' });
+            check(await trigger.evaluate(el => el === document.activeElement) &&
+                await form.locator('[name=title]').inputValue() === title &&
+                await input.evaluate(el => el.files.length === 1) && posts === 0,
+                'Escape must restore review focus without submitting or losing listing data: ' + host);
+            await page.keyboard.press('Enter');
+            await review.waitFor({ state: 'visible' });
             await review.getByRole('button', { name: 'Edit listing' }).click();
             await review.waitFor({ state: 'hidden' });
             check(await form.locator('[name=title]').inputValue() === title && await carMake.inputValue() === 'Fixture make', 'Edit lost entered details');
@@ -653,6 +691,7 @@ async function pwaAcceptance(browser, storageState, check) {
             check(await storedPhoto.evaluate(image => image.naturalWidth > 0), 'Selected photo not persisted');
         }
         console.log('PASS: Marketplace mobile review, edit with retained fields and selected file, category/price refresh, single final submission and saved photo on both portals');
+        console.log('PASS: both portals expose named modal navigation, restore keyboard focus and dismiss listing review without data loss');
 
         // A no-JavaScript context uses the already authenticated local session
         // and ordinary native form submit, without requiring the review dialog.
