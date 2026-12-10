@@ -23,36 +23,20 @@ jobs:
           persist-credentials: false
       - name: Test candidate rules on synthetic data
         run: python3 -m unittest discover -s scripts/geography -p 'test_population_review.py' -v
-  official-source:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - name: Check availability of smaller official table archives
+      - name: Compare official counts with the Manitoba boundary identifiers
         run: |
-          for table in 98100011 98100012; do
-            source_zip="$(mktemp)"
-            status="$(curl --silent --show-error --location --proto '=https' --proto-redir '=https' \
-              --connect-timeout 10 --max-time 40 --max-filesize 30000000 \
-              -w '%{http_code}' -o "$source_zip" "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip")" || status=transport_error
-            echo "Statistics Canada table $table: $status"
-            test "$status" = 200
-            python3 -c 'import csv,io,sys,zipfile,collections; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); rows=[r for r in csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig")) if len(r)>=6]; print("Archive files:", z.namelist()); print("2021 geography code families:", collections.Counter(r[2][:9] for r in rows[1:])); print("Official known geography examples:", [(r[:5],r[5]) for r in rows[1:] if any(r[1].startswith(n) for n in ("Flin Flon","Brandon","Gimli","Virden","Manitoba"))][:18])' "$source_zip" "$table"
-
-            rm -f "$source_zip"
-          done
-      - name: Check Statistics Canada Manitoba boundary identifiers
-        run: |
-          for layer in 7 8; do
-            response="$(mktemp)"
+          sources="$(mktemp -d)"
+          trap 'rm -rf "$sources"' EXIT
+          for spec in 98100011:7 98100012:8; do
+            IFS=: read -r table layer <<< "$spec"
             curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
-              --connect-timeout 12 --max-time 45 --max-filesize 1000000 --get \
+              --connect-timeout 12 --max-time 50 --max-filesize 30000000 \
+              "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip" -o "$sources/$table.zip"
+            curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 12 --max-time 50 --max-filesize 1000000 --get \
               --data-urlencode "where=PRUID='46'" --data 'outFields=DGUID,PRUID' \
               --data 'returnGeometry=false' --data 'f=json' \
               "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/$layer/query" \
-              -o "$response"
-            python3 -c 'import collections,json,sys; d=json.load(open(sys.argv[1])); f=d["features"]; assert f and not d.get("exceededTransferLimit"); print("Manitoba boundary ID families:",collections.Counter(r["attributes"]["DGUID"][:9] for r in f)); print("Flin Flon ID matches:", [r["attributes"]["DGUID"] for r in f if r["attributes"]["DGUID"].endswith("0282")])' "$response"
-            rm -f "$response"
+              -o "$sources/$table.json"
           done
+          python3 scripts/geography/population_review.py "$sources"
