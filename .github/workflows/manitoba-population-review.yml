@@ -27,16 +27,16 @@ jobs:
         run: |
           sources="$(mktemp -d)"
           trap 'rm -rf "$sources"' EXIT
-          for spec in 98100011:7 98100012:8; do
-            IFS=: read -r table layer <<< "$spec"
+          for spec in 98100011:7:PCNAME 98100012:8:DPLNAME; do
+            IFS=: read -r table layer name_field <<< "$spec"
             curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
               --connect-timeout 12 --max-time 50 --max-filesize 30000000 \
               "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip" -o "$sources/$table.zip"
             curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
               --connect-timeout 12 --max-time 50 --max-filesize 1000000 --get \
-              --data-urlencode "where=PRUID='46'" --data 'outFields=DGUID,PRUID' \
+              --data-urlencode "where=PRUID='46'" --data "outFields=DGUID,PRUID,$name_field" \
               --data 'returnGeometry=false' --data 'f=json' \
               "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/$layer/query" \
               -o "$sources/$table.json"
           done
-          python3 scripts/geography/population_review.py "$sources"
+          python3 scripts/geography/population_review.py "$sources" database/seeders/DatabaseSeeder.php
