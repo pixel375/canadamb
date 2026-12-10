@@ -33,7 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Recovery and preview credentials must never be copied into old form input.
-        $exceptions->dontFlash(['weather_api_key', 'contact_confirmation', 'token', 'preview_password']);
+        $exceptions->dontFlash(['weather_api_key', 'contact_confirmation', 'token', 'preview_password',
+            'access_token', 'refresh_token', 'client_secret', 'code_verifier', 'endpoint', 'keys']);
         $exceptions->render(function (AuthenticationException $error, Request $request) {
             if ($request->routeIs('passport.authorizations.authorize') && ! $request->expectsJson()
                 && ($ticket = Identity::rememberCentralAuthorization($request))) {

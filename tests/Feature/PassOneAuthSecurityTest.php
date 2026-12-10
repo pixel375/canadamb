@@ -198,6 +198,9 @@ class PassOneAuthSecurityTest extends TestCase
             'preview_password' => 'preview-secret-fixture',
             'weather_api_key' => 'weather-secret-fixture',
             'contact_confirmation' => 'trap-fixture',
+            'access_token' => 'access-fixture', 'refresh_token' => 'refresh-fixture',
+            'client_secret' => 'client-fixture', 'code_verifier' => 'verifier-fixture',
+            'endpoint' => 'https://example.test/private-subscription', 'keys' => ['auth' => 'subscription-secret-fixture'],
         ])->assertRedirect()->assertSessionHasErrors('token')
             ->assertSessionHas('_old_input.email', 'member@example.test')
             ->assertSessionMissing('_old_input.token')
@@ -205,7 +208,10 @@ class PassOneAuthSecurityTest extends TestCase
             ->assertSessionMissing('_old_input.password_confirmation')
             ->assertSessionMissing('_old_input.preview_password')
             ->assertSessionMissing('_old_input.weather_api_key')
-            ->assertSessionMissing('_old_input.contact_confirmation');
+            ->assertSessionMissing('_old_input.contact_confirmation')
+            ->assertSessionMissing('_old_input.access_token')->assertSessionMissing('_old_input.refresh_token')
+            ->assertSessionMissing('_old_input.client_secret')->assertSessionMissing('_old_input.code_verifier')
+            ->assertSessionMissing('_old_input.endpoint')->assertSessionMissing('_old_input.keys');
         $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 

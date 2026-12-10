@@ -20,10 +20,14 @@ class DocumentSession extends StartSession
         $mode = $request->header('Sec-Fetch-Mode');
         if ($request->expectsJson() || ($destination !== null && ! in_array($destination, ['document', 'iframe'], true))
             || ($mode !== null && $mode !== 'navigate')
-            || $request->is('sw.js', 'app.webmanifest', 'pwa/icon/*', 'robots.txt', 'sitemap.xml', 'local-weather/*',
+            // Resource requests may omit Fetch Metadata (older clients and direct downloads).
+            // Never let a credential-bearing OAuth callback or a media response replace navigation history.
+            || $request->is('auth/callback', 'sw.js', 'app.webmanifest', 'pwa/icon/*', 'robots.txt', 'sitemap.xml', 'local-weather/*',
+                'branding/header.png', 'branding/favicon.png', 'users/*/avatar', 'admin/theme/branding/*.png',
                 'account/activity-counts', 'marketplace/*/photo/*', 'marketplace/*/thumbnail/*', 'real-estate/*/photo/*',
                 'businesses/*/media/*', 'account/messages/*/attachments/*', 'account/messages/*/documents/*',
-                'account/properties/*/media/*', 'admin/properties/*/media/*', 'account/businesses/*/media/*')) {
+                'account/properties/*/media/*', 'admin/properties/*/media/*', 'account/businesses/*/media/*',
+                'admin/business-media/*', 'account/businesses/*/advertising/export')) {
             return;
         }
         parent::storeCurrentUrl($request, $session);

@@ -65,9 +65,10 @@ class PassOneSsoTest extends TestCase
         $this->assertStringNotContainsString('access_token', $callback);
 
         Auth::forgetGuards();
-        $this->flushSession()->withSession(['community_oauth' => $flows]);
+        $this->flushSession()->withSession(['community_oauth' => $flows, '_previous' => ['url' => $path]]);
         $localSessionId = session()->getId();
         $this->get($callback)->assertRedirect($path)->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringNotContainsString('/auth/callback', (string) session('_previous.url'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($localSessionId, session()->getId());
         $this->assertSame('brandonmb.ca', session('session_host'));
@@ -75,6 +76,7 @@ class PassOneSsoTest extends TestCase
         $this->assertDatabaseHas('oauth_access_tokens', ['user_id' => $user->id, 'revoked' => 1]);
         $this->assertDatabaseHas('oauth_refresh_tokens', ['revoked' => 1]);
         $this->get($callback)->assertForbidden()->assertSee('Try again');
+        $this->assertStringNotContainsString('/auth/callback', (string) session('_previous.url'));
         Auth::forgetGuards();
         $this->flushSession()->withSession(['community_oauth' => $flows]);
         $this->get($callback)->assertForbidden()->assertSee('Try again');

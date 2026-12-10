@@ -27,13 +27,17 @@ class NetworkBrandingTest extends TestCase
             'branding_action' => 'upload',
             'header_logo' => UploadedFile::fake()->image('logo.png', 128, 64),
         ])->assertSessionHasNoErrors()->assertRedirect('/admin/theme');
-        $this->get($base.'/admin/theme/branding/header.png')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($base.'/admin/theme')->assertOk();
+        $this->get($base.'/admin/theme/branding/header.png')->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSessionHas('_previous.url', $base.'/admin/theme');
         $this->get($base.'/branding/header.png')->assertNotFound();
         $this->get($base.'/admin/settings')->assertOk()->assertSee('Network header logo');
         $this->post($base.'/admin/settings/publish')->assertRedirect();
         foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
             $this->get("https://$host/")->assertOk()->assertSee('/branding/header.png?v=', false)->assertSee($name);
-            $icon = $this->get("https://$host/branding/header.png")->assertOk()->assertHeader('Content-Type', 'image/png');
+            $icon = $this->get("https://$host/branding/header.png")->assertOk()->assertHeader('Content-Type', 'image/png')
+                ->assertSessionHas('_previous.url', "https://$host/");
             $this->assertSame([128, 64], array_slice(getimagesizefromstring($icon->getContent()), 0, 2));
         }
         $this->post($base.'/admin/theme/branding', [
@@ -70,7 +74,9 @@ class NetworkBrandingTest extends TestCase
         $this->actingAs(User::factory()->create())->post($base.'/admin/theme/branding/icon', $data)->assertForbidden();
         $this->get($base.'/admin/theme/branding/icon.png')->assertForbidden();
         $this->actingAs($admin)->post($base.'/admin/theme/branding/icon', $data)->assertSessionHasNoErrors()->assertRedirect();
-        $this->get($base.'/admin/theme/branding/icon.png?maskable=1')->assertOk();
+        $this->get($base.'/admin/theme')->assertOk();
+        $this->get($base.'/admin/theme/branding/icon.png?maskable=1')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertSessionHas('_previous.url', $base.'/admin/theme');
         $this->get($base.'/app.webmanifest')->assertJsonPath('icons.0.src', '/pwa/icon/192.png?v=2');
         $this->get($base.'/branding/favicon.png')->assertNotFound();
         $this->get($base.'/admin/settings')->assertSee('Network app icon');
@@ -86,7 +92,8 @@ class NetworkBrandingTest extends TestCase
             $this->get($url.'/')->assertSee('/branding/favicon.png?v='.$version, false)
                 ->assertSee('/pwa/icon/180.png?v='.$version, false)->assertDontSee('/branding/header.png?v=', false);
             foreach ([32 => '/branding/favicon.png', 180 => '/pwa/icon/180.png', 192 => '/pwa/icon/192.png', 512 => '/pwa/icon/512.png?maskable=1'] as $size => $path) {
-                $response = $this->get($url.$path)->assertOk()->assertHeader('Content-Type', 'image/png');
+                $response = $this->get($url.$path)->assertOk()->assertHeader('Content-Type', 'image/png')
+                    ->assertSessionHas('_previous.url', $url.'/');
                 $bitmap = imagecreatefromstring($response->getContent());
                 $this->assertSame([$size, $size], [imagesx($bitmap), imagesy($bitmap)]);
                 $corner = imagecolorsforindex($bitmap, imagecolorat($bitmap, 0, 0));
