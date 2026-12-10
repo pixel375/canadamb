@@ -1,6 +1,6 @@
 # CanadaMB priority launch checklist
 
-Updated 2026-12-09 (UTC). Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
+Updated 2026-12-10 (UTC). Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
 
 ## Done
 
@@ -34,12 +34,35 @@ Updated 2026-12-09 (UTC). Start here for the current working order. [Master chec
 - [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
 - [x] In-gate real estate: listing-specific messaging is live for opted-in advertisers. Chromium verified opt-in, same-portal compose, cross-portal conversation, mobile fit, no private detail exposure and retained history after opt-out; no real test messages. [Browser](https://github.com/pixel375/canadamb/actions/runs/48358651842), [private deployment](https://github.com/pixel375/canadamb/actions/runs/48361323291).
 - [ ] Public real estate: keep the password gate. Final Manitoba scope, paid/off-platform arrangements, legal disclosures, actual operator procedures and separate public opening approval remain; the free private portal does not certify regulatory compliance.
-- [ ] Reconcile the few branch-only legacy changes against the running app; port only a useful, demonstrated gap. Do not merge the old PR stack or revive retired saved searches.
+- [x] Reconciled the legacy feature stack on December 10. No bulk merge; document genuine gaps separately. See branch disposition below.
+
+
+### December 10 branch disposition
+
+Reviewed 16 legacy feature/fix/foundation refs and 11 open stacked PRs against the last independently verified live main, [`1ccfa478`](https://github.com/pixel375/canadamb/commit/1ccfa478dad994a2c0a04d5afda4e0ca4bc605d4). The 12 legacy feature refs are 1,129–1,130 commits behind and diverged; two fix/foundation refs are already ancestors. Treat diffs as historical proposals, not unapplied release patches.
+
+- Retain current main for profiles and notifications ([#14](https://github.com/pixel375/canadamb/pull/14)), Marketplace photos and seller workflows ([#16](https://github.com/pixel375/canadamb/pull/16)), messages ([#18](https://github.com/pixel375/canadamb/pull/18)), moderation/reports ([#20](https://github.com/pixel375/canadamb/pull/20)), and discussions/events ([#22](https://github.com/pixel375/canadamb/pull/22), [#24](https://github.com/pixel375/canadamb/pull/24)). Main has updated implementations, including scoped reports, linked discussions and the events agenda; this is not a claim that every historical subfeature is identical.
+- Retain current main for navigation and Marketplace category browsing ([#29](https://github.com/pixel375/canadamb/pull/29), [#31](https://github.com/pixel375/canadamb/pull/31), [#33](https://github.com/pixel375/canadamb/pull/33)). Main's market controller/view keeps validated location on category, subcategory, and quick-search links; the homepage already has search and module shortcuts. Do not restore the old “Coming later” tile or saved searches.
+- Business imports ([#26](https://github.com/pixel375/canadamb/pull/26)): current `businesses:import` already supports pre-reviewed licensed CSV, dry run and staging for review. The old revision registry/identity reconciliation is not in main in that form. Revisit only when an approved source actually requires it; never use the legacy stack as import authority.
+- Business team ([#27](https://github.com/pixel375/canadamb/pull/27)): main supports direct owner-managed team roles on existing verified accounts. The proposed invitee acceptance before granting a role is a concrete option for a separate, launch-hardening change; test no access before acceptance, revocation, and protection of historical conversations, without sending new mail by default. The old independent transfer/dispute/branch-change controls are not a prerequisite for getting first-party launch content ready and must not be copied as a block. Keep existing team access and business claims unchanged in this audit.
+- Keep the November PWA experiments archived. Current PWA implementation and private browser coverage supersede them; physical-device checks remain open. No branch was merged, closed or deleted.
+
+### Opening content: source review and private staging list
+
+| Area | Starter candidates and approved preparation boundary |
+| --- | --- |
+| Events | Two genuine drafts to prepare as original fact-only summaries: **Festival du Voyageur**, Winnipeg, Feb 12–21, 2027 ([organizer](https://heho.ca/en/)); **Royal Manitoba Winter Fair**, Brandon, Mar 29–Apr 3, 2027 ([organizer](https://provincialexhibition.com/)). Reconfirm dates and venue before posting. Winnipeg belongs on CanadaMB; scope Brandon to its existing community so both eligible portals can discover it. Use the organizers' links, not copied descriptions, images or logos. |
+| Jobs | First-party submission first. [City of Brandon careers](https://www.brandon.ca/city-hall/careers) and [Manitoba government jobs](https://jobsearch.gov.mb.ca/jow/search.action) are source links for manual verification only. Verify employer permission, original application URL and closing date before creating any listing; never submit as the employer or copy a public job board feed without authorization. |
+| Business directory | Use the [Brandon Chamber member directory](https://members.brandonchamber.ca/list) to discover candidates, not as a licensed import. Safest opening set is profiles submitted or expressly approved by the businesses. Verify official URL, community and branch identity; never mark a profile claimed or verified on the basis of directory appearance. |
+| Locations | Use current verified locations first. For later expansion, review Statistics Canada population centres and census subdivisions separately, retain census year/identifier and attribution, and reconcile with existing IDs. This preparation does not activate or import the separate 2,000+ community backlog. |
+
+Before staging a real record, capture source URL, last-checked date, scope, permission/attribution, intended expiry/recheck, and an existing-record duplicate check. Keep unpublished drafts out of production pending content approval. Do not copy third-party text/photos, contact anyone, import a feed, create synthetic public content, or remove existing records. News stays deferred to ChatGPT Scheduled.
 
 ## 3. Launch readiness
 
 - [ ] Final public legal review: verify what mailing contact, if applicable, and provider details need to be published. Confirm retention, evidence holds and request/erasure fulfillment. Private policy and agreed consent are already deployed; automated deletion has not been enabled.
 - [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events and jobs. Prepare and review geography against official place records and source licence before any database change. News is deferred; no bulk import or test-record removal is assumed.
+- [x] Prepared initial event candidates and a source-rights review for jobs, businesses and geography. No records created or sources approved for copying.
 - [x] Both portal desktop/narrow-screen Chromium checks passed, including keyboard navigation, installed worker replacement, offline privacy and recovery. [Browser batch](https://github.com/pixel375/canadamb/actions/runs/48253380587).
 - [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
 - [x] Disposable-runner concurrent smoke and automated SEO checks passed; both live gates and indexing restrictions verified. [Runner evidence](https://github.com/pixel375/canadamb/actions/runs/48246350648/job/148105680217). This is not a production capacity or search-indexing measurement.
