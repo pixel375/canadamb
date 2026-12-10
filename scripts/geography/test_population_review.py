@@ -1,71 +1,72 @@
-"""Synthetic contract checks for the read-only 2021 GeoSuite rehearsal."""
+"""Tests for the two-table, two-boundary Manitoba source review."""
 import csv
 import io
-import tempfile
 import unittest
 import zipfile
-from pathlib import Path
 
-from population_review import review
-
-
-def table(header, rows):
-    result = io.StringIO(newline="")
-    writer = csv.writer(result)
-    writer.writerow(header.split())
-    writer.writerows(rows)
-    return result.getvalue().encode("cp1252")
+from population_review import review_table
 
 
-DPL = "PRuid DPLuid DPLdguid DPLname DPLpop_2021 DPLir_2021"
-POP = (
-    "PRuid POPCTRRAuid POPCTRRAPuid POPCTRRAPdguid "
-    "POPCTRRAname POPCTRRAclass POPCTRRApop_2021 POPCTRRAir_2021 XPRuid"
-)
-CENTRES = [
-    ["46", "0282", "460282", "2021S0511460282", "Flin Flon", "2", "4640", "0", "47"],
-    ["47", "0282", "470282", "2021S0511470282", "Flin Flon", "2", "100", "0", "46"],
-    ["46", "0999", "460999", "2021S0511460999", "Rural Manitoba", "1", "139900", "0", ""],
-    ["46", "0001", "460001", "2021S0511460001", "Saint-André", "2", "1999", "0", ""],
-]
-DESIGNATED = [
-    ["46", "460001", "2021A0006460001", "Shared name", "2000", "0"],
-    ["46", "460002", "2021A0006460002", "Shared name", "2500", "0"],
-    ["46", "460003", "2021A0006460003", "Below", "1999", "0"],
-    ["46", "460004", "2021A0006460004", "Incomplete", "2200", "1"],
-    ["46", "460005", "2021A0006460005", "Unknown", "", "0"],
-]
+def archive(table, records):
+    target = io.BytesIO()
+    text = io.StringIO()
+    columns = ["REF_DATE", "GEO", "DGUID", "Coordinate",
+               "Population and dwelling counts (7): Population, 2021 [1]", "Symbols"]
+    writer = csv.writer(text)
+    writer.writerow(columns)
+    for key, population, symbol in records:
+        writer.writerow(("2021", "Same name", key, "101", population, symbol))
+    writer.writerow([])
+    writer.writerow(["Footnotes:"])
+    with zipfile.ZipFile(target, "w") as z:
+        z.writestr(f"{table}.csv", text.getvalue())
+    target.seek(0)
+    return target
+
+
+def boundary(*ids):
+    return {"features": [{"attributes": {"DGUID": key, "PRUID": "46"}} for key in ids]}
 
 
 class PopulationReviewTest(unittest.TestCase):
-    def checked(self, centres=CENTRES, designated=DESIGNATED):
-        with tempfile.TemporaryDirectory() as root:
-            archive = Path(root) / "review.zip"
-            with zipfile.ZipFile(archive, "w") as z:
-                z.writestr("snapshot/centres.csv", table(POP, centres))
-                z.writestr("snapshot/designated.csv", table(DPL, designated))
-                z.writestr("snapshot/irrelevant.csv", b"not,population")
-            return review(archive)
-
-    def test_population_centre_uses_manitoba_part_and_skips_rural(self):
-        result = self.checked()["population_centres"]
+    def test_cross_border_never_uses_national_total_or_other_province(self):
+        data = archive("98100011", [
+            ("2021S05100282", "2500", ""),
+            ("2021S0511460282", "1999", ""),
+            ("2021S0511470282", "501", ""),
+            ("2021S05100012", "3000", ""),
+            ("2021S0511470012", "3000", ""),
+            ("2021S05100013", "2200", ""),
+        ])
+        result = review_table(data, "98100011",
+                              boundary("2021S0511460282", "2021S0511460012", "2021S0511460013"))
         self.assertEqual(result["eligible"], 1)
         self.assertEqual(result["below_threshold"], 1)
-        self.assertEqual(result["excluded_rural"], 1)
-        self.assertEqual(result["incomplete_or_unknown"], 0)
+        self.assertEqual(result["missing_count_row"], 1)
+        self.assertEqual(result["used_manitoba_part"], 1)
 
-    def test_threshold_inclusive_names_not_deduplicated_unknown_separate(self):
-        result = self.checked()["designated_places"]
+    def test_designated_uses_exact_geography_and_preserves_equal_names(self):
+        data = archive("98100012", [
+            ("2021A0006460001", "2000", ""),
+            ("2021A0006460002", "2500", ""),
+            ("2021A0006460003", "1999", ""),
+            ("2021A0006460004", "2200", "…"),
+            ("2021A0006460005", "", ""),
+            ("2021A0006470006", "5000", ""),
+        ])
+        result = review_table(data, "98100012", boundary(*(f"2021A000646000{i}" for i in range(1, 6))))
         self.assertEqual(result["eligible"], 2)
         self.assertEqual(result["below_threshold"], 1)
         self.assertEqual(result["incomplete_or_unknown"], 2)
 
-    def test_duplicate_stable_identifier_is_rejected(self):
-        with self.assertRaises(ValueError):
-            self.checked(designated=DESIGNATED + [DESIGNATED[0]])
+    def test_duplicate_id_is_rejected(self):
+        data = archive("98100012", [("2021A0006460001", "2000", "")] * 2)
+        with self.assertRaisesRegex(ValueError, "Duplicate census geography"):
+            review_table(data, "98100012", boundary("2021A0006460001"))
 
-    def test_ambiguous_geography_is_rejected(self):
-        with self.assertRaises(ValueError):
-            self.checked(centres=CENTRES + [
-                ["46", "0282", "470282", "2021S0511470282", "Flin Flon", "2", "100", "0", "47"]
-            ])
+    def test_wrong_or_truncated_boundary_is_rejected(self):
+        data = archive("98100012", [("2021A0006460001", "2000", "")])
+        for wrong in (boundary("2021A0006470001"),
+                      {**boundary("2021A0006460001"), "exceededTransferLimit": True}):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                review_table(data, "98100012", wrong)
