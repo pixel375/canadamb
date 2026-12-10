@@ -49,10 +49,23 @@ def population_rows(source, table):
             if header[population + 1 : population + 2] != ["Symbols"]:
                 raise ValueError("Expected population status column after population")
             def data_records():
-                try:
+                if table != "98100002":
                     yield from rows
-                except csv.Error as exc:
-                    raise ValueError(f"Malformed census table {table} near physical line {rows.line_num}") from exc
+                    return
+                # The national CSD archive contains malformed quoting in some
+                # geography records. Only skip it when the raw record and parsed
+                # DGUID agree unambiguously that the row is an out-of-province CSD.
+                for line_number, raw_line in enumerate(text, rows.line_num + 1):
+                    try:
+                        yield next(csv.reader([raw_line], strict=True))
+                    except csv.Error as exc:
+                        recovered = next(csv.reader([raw_line]))
+                        ids_in_line = re.findall(r'(?:^|,)"?(2021A0005[0-9]{7})"?(?=,|$)', raw_line.rstrip())
+                        if (
+                            len(recovered) != len(header) or recovered[year].strip() != "2021"
+                            or ids_in_line != [recovered[key]] or recovered[key].startswith("2021A000546")
+                        ):
+                            raise ValueError(f"Cannot verify malformed subdivision row {line_number}") from exc
 
             counts = {}
             for row in data_records():
