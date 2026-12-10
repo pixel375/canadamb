@@ -7,6 +7,7 @@ use App\Models\JobPosting;
 use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BusinessActors;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -112,7 +113,7 @@ class JobController extends Controller
         LocationScope::forPublication($site, $branch->location_id);
         DB::transaction(function () use ($request, $employer, $data) {
             Business::lockForUpdate()->findOrFail($employer->id);
-            $current = $this->managedBusiness($request, $employer->id);
+            $current = $this->lockedEmployer($request, $employer->id);
             $branch = $current->openLocations()->findOrFail($data['business_location_id']);
             LocationScope::forPublication($request->attributes->get('site'), $branch->location_id);
             if (JobPosting::where('business_location_id', $branch->id)->where('title', $data['title'])
@@ -165,7 +166,7 @@ class JobController extends Controller
         $filters = $this->employerReturnFilters($request, $employer);
         $changed = DB::transaction(function () use ($request, $employer, $job) {
             Business::lockForUpdate()->findOrFail($employer->id);
-            $this->managedBusiness($request, $employer->id);
+            $this->lockedEmployer($request, $employer->id);
             $item = $this->managedJob($request, $employer->id, $job, lock: true);
             abort_unless($item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'rejected', 'expired'], true), 409);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
@@ -203,7 +204,7 @@ class JobController extends Controller
         $filters = $this->employerReturnFilters($request, $employer);
         DB::transaction(function () use ($request, $employer, $job) {
             Business::lockForUpdate()->findOrFail($employer->id);
-            $this->managedBusiness($request, $employer->id);
+            $this->lockedEmployer($request, $employer->id);
             $item = $this->managedJob($request, $employer->id, $job, lock: true);
             abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
             $data = $request->validate(['version' => 'required|string|size:64']);
@@ -230,7 +231,7 @@ class JobController extends Controller
         ]);
         DB::transaction(function () use ($request, $business, $site, $data, $today) {
             Business::lockForUpdate()->findOrFail($business);
-            $this->managedBusiness($request, $business);
+            $this->lockedEmployer($request, $business);
             $items = $this->jobs->scope($site->location_id)->whereHas('branch', fn ($branch) => $branch->where('business_id', $business))
                 ->whereIn('id', $data['jobs'])->orderBy('id')->lockForUpdate()->get();
             abort_unless($items->count() === count($data['jobs']), 404);
@@ -274,7 +275,7 @@ class JobController extends Controller
         ]);
         DB::transaction(function () use ($request, $business, $site, $data) {
             Business::lockForUpdate()->findOrFail($business);
-            $this->managedBusiness($request, $business);
+            $this->lockedEmployer($request, $business);
             $items = $this->jobs->scope($site->location_id)->whereHas('branch', fn ($branch) => $branch->where('business_id', $business))
                 ->whereIn('id', $data['jobs'])->orderBy('id')->lockForUpdate()->get();
             abort_unless($items->count() === count($data['jobs']), 404);
@@ -420,6 +421,16 @@ class JobController extends Controller
     private function managedBusiness(Request $request, int $business): Business
     {
         return Business::where('status', 'active')->managedBy($request->user()->id, ['owner', 'manager'])->findOrFail($business);
+    }
+
+    // Called only while the business row is locked. Recheck current
+    // membership, verification and restrictions before any posting mutation.
+    private function lockedEmployer(Request $request, int $business): Business
+    {
+        $item = Business::where('status', 'active')->findOrFail($business);
+        abort_unless(BusinessActors::currentMember($item, $request->user()->id, ['owner', 'manager']), 404);
+
+        return $item;
     }
 
     private function managedJob(Request $request, int $business, int $job, bool $lock = false): JobPosting

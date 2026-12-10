@@ -301,9 +301,17 @@ class ExtendedMessagingTest extends TestCase
         $this->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Restricted business owner'])->assertForbidden();
         $this->post($base.'/jobs/'.$job->id.'/message', ['body' => 'Restricted job owner'])->assertForbidden();
         DB::table('account_restrictions')->where('user_id', $owner->id)->delete();
+        $job->forceFill(['closing_on' => today('America/Winnipeg')->subDay()->toDateString()])->save();
+        $this->actingAs($other)->post($base.'/jobs/'.$job->id.'/message', ['body' => 'New inquiry after deadline'])->assertNotFound();
+        $this->get($base.'/jobs/'.$job->id)->assertNotFound();
+        $this->assertDatabaseCount('conversations', 2);
         $job->forceFill(['status' => 'withdrawn'])->save();
         $this->actingAs($member)->post($url, ['body' => 'Withdrawn job question'])->assertForbidden();
+        $this->actingAs($other)->post($base.'/jobs/'.$job->id.'/message', ['body' => 'New withdrawn job inquiry'])->assertNotFound();
         $job->forceFill(['status' => 'expired'])->save();
+        $this->actingAs($other)->post($base.'/jobs/'.$job->id.'/message', ['body' => 'New expired job inquiry'])->assertNotFound();
+        $this->assertDatabaseCount('conversations', 2);
+        $this->actingAs($member);
         $this->post($url, ['body' => 'Existing question after expiry'])->assertRedirect();
         $owner->forceFill(['email_verified_at' => null])->save();
         $this->post($url, ['body' => 'Unverified owner'])->assertForbidden();

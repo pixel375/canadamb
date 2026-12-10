@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Support\Audit;
+use App\Support\BusinessActors;
 use App\Support\BusinessInquirySettings;
 use App\Support\LocationScope;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class BusinessInquirySettingsController extends Controller
             $item = Business::lockForUpdate()->findOrFail($business);
             $id = $request->user()->id;
             abort_unless($item->status === 'active' && $item->members()->wherePivot('role', 'owner')->count() === 1
-                && $item->members()->whereKey($id)->wherePivot('role', 'owner')->exists(), 404);
+                && BusinessActors::currentMember($item, $id, ['owner']), 404);
             $data = $request->validate(['business_inquiries' => 'required|boolean', 'job_inquiries' => 'required|boolean', 'version' => 'required|string|size:64']);
             $current = BusinessInquirySettings::preferences($item, $id);
             if (! hash_equals(BusinessInquirySettings::version($item, $id, $current), $data['version'])) {
