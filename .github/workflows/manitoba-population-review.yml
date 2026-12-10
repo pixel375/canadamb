@@ -39,7 +39,20 @@ jobs:
               -w '%{http_code}' -o "$source_zip" "https://www150.statcan.gc.ca/n1/tbl/csv/$table-eng.zip")" || status=transport_error
             echo "Statistics Canada table $table: $status"
             test "$status" = 200
-            python3 -c 'import csv,io,sys,zipfile,collections; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); rows=list(csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig"))); print("Archive files:", z.namelist()); print("2021 geography code families:", collections.Counter(r[2][:9] for r in rows[1:])); print("Official known geography examples:", [(r[:5],r[5]) for r in rows[1:] if any(r[1].startswith(n) for n in ("Flin Flon","Brandon","Gimli","Virden","Manitoba"))][:18])' "$source_zip" "$table"
+            python3 -c 'import csv,io,sys,zipfile,collections; z=zipfile.ZipFile(sys.argv[1]); f=z.open(sys.argv[2]+".csv"); rows=[r for r in csv.reader(io.TextIOWrapper(f,encoding="utf-8-sig")) if len(r)>=6]; print("Archive files:", z.namelist()); print("2021 geography code families:", collections.Counter(r[2][:9] for r in rows[1:])); print("Official known geography examples:", [(r[:5],r[5]) for r in rows[1:] if any(r[1].startswith(n) for n in ("Flin Flon","Brandon","Gimli","Virden","Manitoba"))][:18])' "$source_zip" "$table"
 
             rm -f "$source_zip"
+          done
+      - name: Check Statistics Canada Manitoba boundary identifiers
+        run: |
+          for layer in 7 8; do
+            response="$(mktemp)"
+            curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 12 --max-time 45 --max-filesize 1000000 --get \
+              --data-urlencode "where=PRUID='46'" --data 'outFields=DGUID,PRUID' \
+              --data 'returnGeometry=false' --data 'f=json' \
+              "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/$layer/query" \
+              -o "$response"
+            python3 -c 'import collections,json,sys; d=json.load(open(sys.argv[1])); f=d["features"]; assert f and not d.get("exceededTransferLimit"); print("Manitoba boundary ID families:",collections.Counter(r["attributes"]["DGUID"][:9] for r in f)); print("Flin Flon ID matches:", [r["attributes"]["DGUID"] for r in f if r["attributes"]["DGUID"].endswith("0282")])' "$response"
+            rm -f "$response"
           done
