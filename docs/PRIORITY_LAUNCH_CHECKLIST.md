@@ -56,6 +56,11 @@ Reviewed 16 legacy feature/fix/foundation refs and 11 open stacked PRs against t
 | Business directory | Use the [Brandon Chamber member directory](https://members.brandonchamber.ca/list) to discover candidates, not as a licensed import. Safest opening set is profiles submitted or expressly approved by the businesses. Verify official URL, community and branch identity; never mark a profile claimed or verified on the basis of directory appearance. |
 | Locations | Use current verified locations first. For later expansion, review Statistics Canada population centres and census subdivisions separately, retain census year/identifier and attribution, and reconcile with existing IDs. This preparation does not activate or import the separate 2,000+ community backlog. |
 
+**Unpublished editorial drafts (source-checked Dec 10):**
+
+- **Festival du Voyageur** · Winnipeg · Feb 12–21, 2027. A winter festival in Winnipeg. See the [organizer](https://heho.ca/en/) for the program and tickets. CanadaMB scope. Reconfirm site-specific venue and times before posting; no copied text or graphics.
+- **Royal Manitoba Winter Fair** · Brandon · Mar 29–Apr 3, 2027 · Keystone Centre. The Royal Manitoba Winter Fair returns to Brandon for six days. Check the [organizer’s event page](https://provincialexhibition.com/rmwf-royal-manitoba-winter-fair/) for schedule and tickets. Use the Brandon community for eligible CanadaMB and BrandonMB views.
+
 Before staging a real record, capture source URL, last-checked date, scope, permission/attribution, intended expiry/recheck, and an existing-record duplicate check. Keep unpublished drafts out of production pending content approval. Do not copy third-party text/photos, contact anyone, import a feed, create synthetic public content, or remove existing records. News stays deferred to ChatGPT Scheduled.
 
 ## 3. Launch readiness
@@ -67,7 +72,22 @@ Before staging a real record, capture source URL, last-checked date, scope, perm
 - [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
 - [x] Disposable-runner concurrent smoke and automated SEO checks passed; both live gates and indexing restrictions verified. [Runner evidence](https://github.com/pixel375/canadamb/actions/runs/48246350648/job/148105680217). This is not a production capacity or search-indexing measurement.
 - [x] Read-only release audit: no schema blockers, no ready/reserved/retrying/failed queue jobs, and no missing references or truncated scans in inspected media. Scheduler log was 111 seconds old; that is not a new execution proof. [Audit](https://github.com/pixel375/canadamb/actions/runs/48361323291/job/148509725983).
-- [ ] Production account quota/capacity and ongoing monitoring need a real account baseline. No live load test or indexing changes until explicitly authorized.
+- [x] Established a read-only operational baseline from the Dec 10 deployment and documented a low-noise triage procedure below.
+- [ ] Confirm current hosting-account quota and enable ongoing monitoring only within separately reviewed scope. Do not infer capacity from the shared host; no live load test or indexing changes.
+
+### Private-preview operational baseline and triage
+
+At Dec 10 01:11 UTC, the [independent deployment audit](https://github.com/pixel375/canadamb/actions/runs/48446057077/job/148810724842) confirmed exact live `d18656e1` on both sites and unauthenticated HTTP 403 on both. The queue snapshot showed zero ready, delayed, reserved, retryable or failed jobs. Scheduler log age was 108 seconds, with no operational observations. These are a point-in-time receipt, not continuous uptime, proof of cron execution or mail delivery, nor application latency for a signed-in member.
+
+| Signal | Review rule while private |
+| --- | --- |
+| Password-gated response | Expected 403 from both exact HTTPS hosts with no cookie or credentials. A response that appears to expose content or redirect to another origin warrants immediate review; do not follow redirects or change the gate automatically. |
+| Brief network/5xx error | Recheck once after a short interval, away from a known deployment window. Report repeated or multi-host failure, not a single transient runner/host error. Do not generate load or run repeated probes. |
+| Queue or scheduler | Review a failed job count, a ready job older than five minutes, or a stale or missing scheduler observation from an authorized aggregate audit. Distinguish unavailable data from zero. Observe only; do not retry jobs or enqueue mail. |
+| Performance and limits | Distinguish unauthenticated gate timings, authenticated HTML timings and account resource charts. The historical hPanel handoff is an older account-wide snapshot; obtain current quota/fault evidence before drawing capacity conclusions. Do not publish account metrics or raw logs. |
+| Evidence and notification | Record UTC, exact verified SHA where available, the affected site, sanitized status or aggregate fact, and the supporting run. Report the first meaningful change or recovery only. A green parser annotation is not a new uptime, access or capacity measurement. |
+
+This baseline uses existing post-deploy evidence and installs no recurring production job. [Existing operating runbook](LAUNCH_OPERATIONS.md) has the authorized read-only audit and optional protected guest timing procedure.
 - [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
 
 Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.
