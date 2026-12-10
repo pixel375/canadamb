@@ -10,7 +10,13 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
-TABLE_PATTERNS = {"98100011": r"2021S051146[0-9]{4}", "98100012": r"2021A000646[0-9]{4}"}
+TABLE_PATTERNS = {
+    "98100011": r"2021S051146[0-9]{4}",
+    "98100012": r"2021A000646[0-9]{4}",
+    "98100002": r"2021A000546[0-9]{5}",
+}
+POPULATION_TABLES = ("98100011", "98100012")
+SETTLEMENT_CSD_TYPES = {"CY", "T", "VL"}
 POP_TOTAL = re.compile(r"2021S0510[0-9]{4}")
 POP_PART = re.compile(r"2021S0511[0-9]{6}")
 POPULATION = "Population and dwelling counts (7): Population, 2021 [1]"
@@ -166,17 +172,55 @@ def review_starter_overlap(candidates, seeds):
     return metrics
 
 
+def review_subdivisions(source, boundary, other_geographies):
+    ids = boundary_ids("98100002", boundary)
+    rows = population_rows(source, "98100002")
+    types = {}
+    overlaps = dict(exact_name_seen_in_other_geographies=0, no_exact_name_seen_in_other_geographies=0)
+    other_names = {name_key(name) for _, name in other_geographies}
+    for feature in boundary["features"]:
+        fields = feature["attributes"]
+        kind = fields.get("CSDTYPE")
+        if not isinstance(kind, str) or not re.fullmatch(r"[A-ZÉ-]{1,3}", kind):
+            raise ValueError("Invalid census subdivision type")
+        metrics = types.setdefault(kind, dict(at_or_above_threshold=0, below_threshold=0,
+                                            unknown_or_incomplete=0, missing_count_row=0))
+        record = rows.get(fields["DGUID"])
+        if record is None:
+            metrics["missing_count_row"] += 1
+            continue
+        count = known_count(record)
+        if count is None:
+            metrics["unknown_or_incomplete"] += 1
+        elif count < THRESHOLD:
+            metrics["below_threshold"] += 1
+        else:
+            metrics["at_or_above_threshold"] += 1
+            if kind not in SETTLEMENT_CSD_TYPES:
+                continue  # Not evidence that any one settlement in the area qualifies.
+            name = fields.get("CSDNAME")
+            if (not isinstance(name, str) or not name.strip() or len(name) > 100
+                    or any(unicodedata.category(char).startswith("C") for char in name)):
+                raise ValueError("Invalid eligible city, town or village name")
+            group = "exact_name_seen_in_other_geographies" if name_key(name) in other_names \
+                else "no_exact_name_seen_in_other_geographies"
+            overlaps[group] += 1
+    return {"boundaries": len(ids), "by_type": types, "city_town_village_rows": overlaps}
+
+
 def main(root, seed_file=None):
     results = {}
     candidates = []
-    for table in TABLE_PATTERNS:
+    subdivision_table = "98100002"
+    has_subdivisions = (root / f"{subdivision_table}.zip").exists()
+    for table in POPULATION_TABLES:
         with (root / f"{table}.zip").open("rb") as source:
             source_sha = hashlib.file_digest(source, "sha256").hexdigest()
             source.seek(0)
             boundary_raw = (root / f"{table}.json").read_bytes()
             boundary = json.loads(boundary_raw)
             result = review_table(source, table, boundary)
-            if seed_file is not None:
+            if seed_file is not None or has_subdivisions:
                 source.seek(0)
                 candidates.extend(eligible_boundary_names(source, table, boundary))
             results[table] = {
@@ -193,6 +237,17 @@ def main(root, seed_file=None):
             "editorial_seed_rows": len(seeds),
             **review_starter_overlap(candidates, seeds),
         }
+    if has_subdivisions:
+        with (root / f"{subdivision_table}.zip").open("rb") as source:
+            source_sha = hashlib.file_digest(source, "sha256").hexdigest()
+            source.seek(0)
+            boundary_raw = (root / f"{subdivision_table}.json").read_bytes()
+            report["subdivisions"] = {
+                "table": subdivision_table,
+                "census_archive_sha256": source_sha,
+                "boundary_response_sha256": hashlib.sha256(boundary_raw).hexdigest(),
+                **review_subdivisions(source, json.loads(boundary_raw), candidates),
+            }
     print(json.dumps(report, sort_keys=True))
 
 
