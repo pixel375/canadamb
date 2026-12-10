@@ -2,6 +2,8 @@
 
 Updated 2026-12-10 (UTC). Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
 
+**Active execution register:** [GitHub issue #35](https://github.com/pixel375/canadamb/issues/35) tracks automated batches, owner decisions and manual acceptance with individual IDs and evidence. Check off only verified work; preserve this historical checklist and the master TODO as supporting detail. Do not treat a green isolated candidate as deployed.
+
 ## Done
 
 - [x] December 9 private release receipt: `a1ce45c9` on both sites. [Exact SHA and access audit](https://github.com/pixel375/canadamb/actions/runs/48361323291/job/148509725983).
