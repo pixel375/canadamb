@@ -158,3 +158,25 @@ class CensusSubdivisionReviewTest(unittest.TestCase):
             geography["features"][0]["attributes"].update(CSDTYPE=kind, CSDNAME="Fixture")
             with self.subTest(ident=ident,kind=kind), self.assertRaises(ValueError):
                 review_subdivisions(data, geography, [])
+
+    def test_malformed_sibling_province_row_never_relaxes_manitoba_validation(self):
+        from population_review import review_subdivisions
+
+        def malformed_source(province):
+            content = (
+                'REF_DATE,GEO,DGUID,Coordinate,"Population and dwelling counts (8): Population, 2021 [1]",Symbols\n'
+                '2021,Fixture,2021A00054600001,101,2000,\n'
+                f'2021,"Broken"quote,2021A0005{province}00002,102,3000,\n'
+            )
+            target = io.BytesIO()
+            with zipfile.ZipFile(target, "w") as raw:
+                raw.writestr("98100002.csv", content)
+            target.seek(0)
+            return target
+
+        geography = boundary("2021A00054600001")
+        geography["features"][0]["attributes"].update(CSDTYPE="T", CSDNAME="Fixture")
+        result = review_subdivisions(malformed_source("47"), geography, [])
+        self.assertEqual(result["city_town_village_rows"]["no_exact_name_seen_in_other_geographies"], 1)
+        with self.assertRaisesRegex(ValueError, "Cannot verify malformed subdivision row"):
+            review_subdivisions(malformed_source("46"), geography, [])
