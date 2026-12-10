@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Business;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\BusinessAccess;
+use App\Support\BusinessActors;
 use App\Support\LocationScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,7 @@ class BusinessTeamController extends Controller
 
     public function store(Request $request, int $business)
     {
-        abort_if(config('network.business_access_requests'), 404);
+        abort_unless(BusinessAccess::legacyGrantAllowed(), 404);
         DB::transaction(function () use ($request, $business) {
             $item = $this->owner($request, $business);
             $data = $request->validate([
@@ -98,7 +100,7 @@ class BusinessTeamController extends Controller
     private function owner(Request $request, int $business): Business
     {
         $item = Business::lockForUpdate()->findOrFail($business);
-        abort_unless($item->status === 'active' && $item->members()->whereKey($request->user()->id)->wherePivot('role', 'owner')->exists(), 404);
+        abort_unless($item->status === 'active' && BusinessActors::currentMember($item, $request->user()->id, ['owner']), 404);
 
         return $item;
     }

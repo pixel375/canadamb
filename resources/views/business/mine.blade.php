@@ -5,6 +5,13 @@
         @if(\App\Support\BusinessAccess::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">Invitations and ownership transfers</a>@endif
         @if(\App\Support\BusinessDisputes::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes') }}">My ownership disputes</a>@endif
         </div>
+        @if($pendingInvitations > 0)
+            <div class="panel form-stack mb-4">
+                <h2>{{ $pendingInvitations }} pending {{ \Illuminate\Support\Str::plural('invitation', $pendingInvitations) }}</h2>
+                <p>Review requests from business owners. No new role is granted until you accept.</p>
+                <div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}{{ \App\Support\LocationScope::detailParams() ? '&' : '?' }}direction=received&amp;status=open">Review received requests</a></div>
+            </div>
+        @endif
         <?php $site = request()->attributes->get('site'); ?>
         @if($total > 0)
             <form method="get" action="/account/businesses" class="panel form-stack mb-4">

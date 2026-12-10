@@ -28,13 +28,13 @@
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/access-requests') }}" class="form-stack">@csrf
                         <label>Verified account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
                         <label>Request type<select name="kind"><option value="editor">Invite editor</option><option value="manager">Invite manager</option><option value="transfer">Transfer ownership</option></select></label>
-                        <p class="field-note">The recipient must accept in their account. Transfers also require independent review and remove your own membership on approval. Requests expire in seven days.</p>
+                        <p class="field-note">The recipient must accept in their account. Transfers also require independent review and remove your own membership on approval. Requests expire in seven days. The recipient can find them in My businesses → Invitations and ownership transfers. No invitation email is sent.</p>
                         <label>Current password<input name="current_password" type="password" required maxlength="72" autocomplete="current-password"></label>
                         <button class="button button-primary">Send access request</button>
                     </form>
                 @endif
             </section>
-        @elseif(!config('network.business_access_requests') && $isOwner && $item->status === 'active')
+        @elseif(\App\Support\BusinessAccess::legacyGrantAllowed() && $isOwner && $item->status === 'active')
             <section class="panel form-stack"><h2>Add a team member</h2><p>Grant access to an existing verified CanadaMB account. Confirm the account holder agrees before granting access. No invitation email is sent.</p>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team') }}" class="form-stack">@csrf
                     <label>Account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
@@ -44,6 +44,8 @@
                 </form>
                 <p class="field-note">Maximum 20 team members, including the owner.</p>
             </section>
+        @elseif($isOwner && $item->status === 'active')
+            <p class="notice">New team invitations are temporarily unavailable. Existing team management remains available; access cannot be granted without the recipient accepting.</p>
         @endif
     </div>
 </x-layouts.site>

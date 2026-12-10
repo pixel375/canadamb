@@ -7,6 +7,7 @@ use App\Models\BusinessUpdate;
 use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessVerification;
@@ -217,7 +218,9 @@ class BusinessController extends Controller
             ->when($filters['claim_reference'] ?? null, fn ($query, $id) => $query->where('business_claims.id', $id))
             ->latest('business_claims.id')->paginate(15, ['business_claims.id', 'businesses.name', 'business_claims.status', 'business_claims.created_at'], 'claims_page', total: $claimTotal)->appends($filters + LocationScope::detailParams());
 
-        return view('business.mine', compact('businesses', 'claims', 'filters', 'total', 'claimCounts'));
+        $pendingInvitations = BusinessAccess::pendingReceived($user);
+
+        return view('business.mine', compact('businesses', 'claims', 'filters', 'total', 'claimCounts', 'pendingInvitations'));
     }
 
     public function create(Request $request)
