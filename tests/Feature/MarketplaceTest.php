@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\CommunityRadius;
 use App\Support\ListingPhotos;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -619,16 +620,16 @@ class MarketplaceTest extends TestCase
         $places = Location::selectable()->get();
         $this->assertCount(10, $places);
         foreach ($places as $place) {
-            $this->assertNotNull(\App\Support\CommunityRadius::point($place), $place->slug);
-            $this->assertContains($place->id, \App\Support\CommunityRadius::within($place, 25));
+            $this->assertNotNull(CommunityRadius::point($place), $place->slug);
+            $this->assertContains($place->id, CommunityRadius::within($place, 25));
         }
         $virden = $places->firstWhere('slug', 'virden');
         $elkhorn = $places->firstWhere('slug', 'elkhorn');
         $brandon = $places->firstWhere('slug', 'brandon');
-        $this->assertContains($elkhorn->id, \App\Support\CommunityRadius::within($virden, 50));
-        $this->assertNotContains($brandon->id, \App\Support\CommunityRadius::within($virden, 50));
-        $this->assertContains($brandon->id, \App\Support\CommunityRadius::within($virden, 100));
-        $this->assertNull(\App\Support\CommunityRadius::point(new Location([
+        $this->assertContains($elkhorn->id, CommunityRadius::within($virden, 50));
+        $this->assertNotContains($brandon->id, CommunityRadius::within($virden, 50));
+        $this->assertContains($brandon->id, CommunityRadius::within($virden, 100));
+        $this->assertNull(CommunityRadius::point(new Location([
             'slug' => 'virden', 'name' => 'Different place', 'type' => 'town', 'province' => 'MB', 'selectable' => true,
         ])));
         foreach (range(1, 19) as $index) {
