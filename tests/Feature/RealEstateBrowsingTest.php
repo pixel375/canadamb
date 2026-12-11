@@ -223,6 +223,40 @@ class RealEstateBrowsingTest extends TestCase
         $this->getJson('https://brandonmb.ca/real-estate?min_price=100&max_price=50')->assertUnprocessable()->assertJsonValidationErrors('max_price');
     }
 
+    public function test_radius_uses_only_approved_property_locations_and_preserves_local_scope(): void
+    {
+        $near = $this->property('virden', 'Near approved home', 'published');
+        $origin = $this->property('elkhorn', 'Origin approved home', 'published');
+        $far = $this->property('brandon', 'Far approved home', 'published');
+        foreach ([$near, $origin, $far] as $item) {
+            $this->approve($item);
+        }
+        $this->property('virden', 'Unapproved nearby home', 'reviewed');
+        $expired = $this->property('virden', 'Expired nearby home', 'published');
+        $this->approve($expired);
+        DB::table('property_publications')->where('property_listing_id', $expired->id)->update(['expires_at' => now()->subSecond()]);
+        $base = 'https://canadamb.ca/real-estate';
+        $query = '?location=elkhorn&radius=50';
+        $this->get($base.$query)->assertOk()->assertDontSee($near->title);
+        config(['network.real_estate_public_listings' => true, 'network.property_saves' => true, 'network.property_searches' => true]);
+        $this->get($base.$query)->assertOk()->assertSee($near->title)->assertSee($origin->title)
+            ->assertDontSee($far->title)->assertDontSee('Unapproved nearby home')->assertDontSee($expired->title)
+            ->assertSee('Within 50 km', false)->assertViewHas('items', fn ($items) => $items->total() === 2);
+        $this->get($base.'?location=elkhorn')->assertOk()->assertSee($origin->title)->assertDontSee($near->title);
+        $this->get($base.'?location=elkhorn&radius=100&property_type=house')->assertOk()->assertSee($far->title);
+        $this->get('https://brandonmb.ca/real-estate'.$query)->assertOk()->assertSee($far->title)
+            ->assertDontSee($near->title)->assertDontSee('name="radius"', false);
+        $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson($base.'?location=elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $member = User::factory()->create();
+        $saved = 'https://canadamb.ca/account/saved-properties';
+        $this->actingAs($member)->post($saved.'/searches', ['name' => 'Nearby homes', 'location' => 'elkhorn', 'radius' => '50'])->assertRedirect()->assertSessionHasNoErrors();
+        $search = DB::table('property_saved_items')->where('kind', 'search')->sole();
+        $this->assertSame(50, json_decode($search->filters, true)['radius']);
+        $this->get($saved)->assertOk()->assertSee('Distance: 50 km (straight-line)');
+        $this->get($base.'?'.http_build_query(json_decode($search->filters, true)))->assertOk()->assertSee($near->title)->assertDontSee($far->title);
+    }
+
     public function test_pagination_preserves_explicit_province_scope_and_validated_filters(): void
     {
         config(['network.real_estate_public_listings' => true]);

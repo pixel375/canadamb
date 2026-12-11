@@ -4,10 +4,10 @@
         'q' => 'Keywords', 'location' => 'Location', 'employer' => 'Employer', 'type' => 'Employment type',
         'workplace' => 'Workplace', 'pay_unit' => 'Pay period', 'minimum_pay' => 'Minimum pay',
         'category' => 'Category', 'group' => 'Category group', 'condition' => 'Condition',
-        'min_price' => 'Minimum price', 'max_price' => 'Maximum price',
+        'min_price' => 'Minimum price', 'max_price' => 'Maximum price', 'radius' => 'Distance',
     ] + array_map(fn ($field) => $field['label'], \App\Support\MarketplaceDetailFilters::FIELDS);
     if ($kind === 'marketplace') {
-        $labels += ['negotiable' => 'Negotiable price', 'radius' => 'Distance'];
+        $labels += ['negotiable' => 'Negotiable price'];
     }
     if ($kind === 'properties') {
         $labels += ['transaction' => 'Listing type', 'property_type' => 'Property type', 'bedrooms' => 'Minimum bedrooms', 'bathrooms' => 'Minimum bathrooms', 'min_floor_area' => 'Minimum sq ft', 'min_acreage' => 'Minimum acres', 'year_min' => 'Built in or after', 'available_by' => 'Available by', 'pets' => 'Pets', 'sort' => 'Sort'];

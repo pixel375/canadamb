@@ -34,7 +34,7 @@
             <div>
                 <p class="section-label"><x-icon name="pin" size="16"/> {{ $selectedLocation?->name ?? $site->location?->name ?? 'Manitoba' }} · Homes and rentals</p>
                 <h1 id="property-heading">Real Estate</h1>
-                <p>Find a place to call home. Explore houses, apartments, acreages, land and commercial properties across {{ $selectedLocation?->name ?? $site->location?->name ?? 'Manitoba' }}.</p>
+                <p>@if(isset($filters['radius'])) Browse properties within {{ $filters['radius'] }} km of {{ $selectedLocation?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find a place to call home. Explore houses, apartments, acreages, land and commercial properties across {{ $selectedLocation?->name ?? $site->location?->name ?? 'Manitoba' }}. @endif</p>
                                 @unless($publicEnabled)<p class="field-note mt-3">Public property advertisements are not open yet.</p>@endunless
                 @if(config('network.property_drafts'))<div class="inline-actions mt-3"><a class="button button-primary" href="/account/properties/new{{ $draftParams ? '?'.http_build_query($draftParams) : '' }}">Prepare a private property draft</a>@auth<a class="text-link" href="/account/properties">My property drafts</a>@endauth</div>@endif
             </div>
@@ -76,6 +76,9 @@
                 </label>
                 @if($site->isNetwork())
                     <x-community-filter :places="$locations" :selected="$filters['location'] ?? null" label="Community"/>
+                    <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
+                @elseif(\App\Support\CommunityRadius::point($site->location) !== null)
+                    <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/real-estate?'.http_build_query(['location' => $site->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
@@ -93,6 +96,7 @@
                 <div class="inline-actions">
                     <button type="submit" class="button button-primary"><x-icon name="search" size="17"/> Apply filters</button>
                     <a class="text-link" href="{{ $browseLink() }}">Clear filters</a>
+                    @if(isset($filters['radius']))<a class="text-link" href="/real-estate?location=">Search all Manitoba</a>@endif
                 </div>
             </form>
         </details>

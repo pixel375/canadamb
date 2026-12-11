@@ -7,6 +7,7 @@ use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class RealEstateSearch
 {
@@ -30,15 +31,25 @@ final class RealEstateSearch
         ];
         if ($site->isNetwork()) {
             $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
+            $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
         }
 
-        return array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
+        $filters = array_filter($request->validate($rules), fn ($value) => $value !== null && $value !== '');
+        if (isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            if (CommunityRadius::point($origin) === null) {
+                throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance, or select this community only.']);
+            }
+            $filters['radius'] = (int) $filters['radius'];
+        }
+
+        return $filters;
     }
 
     public static function matching(Site $site, array $filters): Builder
     {
         $query = PublicProperties::visible($site)
-            ->when(isset($filters['location']) && $site->isNetwork(), fn (Builder $query) => $query->whereHas('location', fn (Builder $place) => $place->usable()->where('slug', $filters['location'])))
+            ->when(isset($filters['location']) && ! isset($filters['radius']) && $site->isNetwork(), fn (Builder $query) => $query->whereHas('location', fn (Builder $place) => $place->usable()->where('slug', $filters['location'])))
             ->when(filled($filters['q'] ?? null), fn (Builder $query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']))
             ->when($filters['transaction'] ?? null, fn (Builder $query, string $value) => $query->where('transaction', $value))
             ->when($filters['property_type'] ?? null, fn (Builder $query, string $value) => $query->where('property_type', $value))
@@ -51,6 +62,11 @@ final class RealEstateSearch
             ->when(isset($filters['year_min']), fn (Builder $query) => $query->where('year_built', '>=', $filters['year_min']))
             ->when(isset($filters['available_by']), fn (Builder $query) => $query->where('available_on', '<=', $filters['available_by']))
             ->when(isset($filters['pets']), fn (Builder $query) => $query->where('transaction', 'rent')->where('pets_allowed', true));
+
+        if ($site->isNetwork() && isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            $query->whereIntegerInRaw('location_id', CommunityRadius::within($origin, (int) $filters['radius']));
+        }
 
         match ($filters['sort'] ?? 'newest') {
             'price_asc' => $query->orderBy('price_cents')->orderByDesc('id'),
