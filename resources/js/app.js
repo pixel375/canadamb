@@ -508,9 +508,14 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             const checkbox = figure.querySelector('input');
             const index = retained.indexOf(checkbox);
             figure.classList.toggle('photo-will-remove', index < 0);
-            figure.querySelector('[data-existing-caption]').textContent = index < 0 ? 'Will be removed' : index === 0 ? 'Cover photo' : 'Photo ' + (index + 1);
-            figure.querySelector('[data-existing-cover]').disabled = index <= 0;
-            figure.querySelector('[data-existing-move]').disabled = index <= 0;
+            const caption = figure.querySelector('[data-existing-caption]');
+            caption.textContent = index < 0 ? 'Will be removed' : index === 0 ? 'Cover photo' : 'Photo ' + (index + 1);
+            const cover = figure.querySelector('[data-existing-cover]');
+            const move = figure.querySelector('[data-existing-move]');
+            cover.disabled = index <= 0;
+            move.disabled = index <= 0;
+            cover.setAttribute('aria-label', index > 0 ? 'Make existing photo ' + (index + 1) + ' the cover' : 'Make cover');
+            move.setAttribute('aria-label', index > 0 ? 'Move existing photo ' + (index + 1) + ' earlier' : 'Move earlier');
         }
         existingFeedback.textContent = retained.length + ' existing photo(s) retained. ' + (limit - retained.length) + ' upload slot(s) available.';
     };
@@ -535,7 +540,9 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         feedback.textContent = error || (files.length ? (files.length + kept().length) + ' of ' + limit + ' photos selected.' : '');
         if (error) return;
         const editable = typeof DataTransfer === 'function';
-        const apply = updated => {
+        // Rebuilding the preview removes the original focused button.
+        // Keep keyboard users at the affected photo, or return to the picker.
+        const apply = (updated, focusIndex) => {
             try {
                 const transfer = new DataTransfer();
                 for (const file of updated) transfer.items.add(file);
@@ -545,6 +552,8 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                 return;
             }
             render();
+            const target = preview.querySelectorAll('[data-remove-selected-photo]')[focusIndex];
+            (target || input).focus();
         };
         for (const [index, file] of files.entries()) {
             const url = URL.createObjectURL(file);
@@ -567,15 +576,17 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                     control.setAttribute('aria-label', accessible);
                     control.addEventListener('click', action);
                     actions.append(control);
+                    return control;
                 };
-                if (index > 0) button(kept().length ? 'Move first among new photos' : 'Make cover', 'Make photo ' + (index + 1) + ' the cover', () => {
+                if (index > 0) button(kept().length ? 'Move first among new photos' : 'Make cover', kept().length ? 'Move new photo ' + (index + 1) + ' first among new photos' : 'Make photo ' + (index + 1) + ' the cover', () => {
                     const updated = [...files];
                     updated.unshift(updated.splice(index, 1)[0]);
-                    apply(updated);
+                    apply(updated, 0);
                 });
-                button('Remove', 'Remove photo ' + (index + 1), () => {
-                    apply(files.filter((_, position) => position !== index));
+                const remove = button('Remove', 'Remove photo ' + (index + 1), () => {
+                    apply(files.filter((_, position) => position !== index), Math.min(index, files.length - 2));
                 });
+                remove.dataset.removeSelectedPhoto = '';
                 figure.append(actions);
             }
             preview.append(figure);
@@ -589,12 +600,15 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             figure.querySelector('[data-existing-cover]').addEventListener('click', () => {
                 existing.prepend(figure);
                 updateExisting(); render();
+                figure.querySelector('input').focus();
             });
             figure.querySelector('[data-existing-move]').addEventListener('click', () => {
                 const retained = kept();
                 const index = retained.indexOf(figure.querySelector('input'));
                 if (index > 0) existing.insertBefore(figure, retained[index - 1].closest('figure'));
                 updateExisting(); render();
+                const move = figure.querySelector('[data-existing-move]');
+                (move.disabled ? figure.querySelector('input') : move).focus();
             });
         }
         updateExisting();

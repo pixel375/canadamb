@@ -53,7 +53,7 @@
             <label>Description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="6">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             </section>
             <section class="panel form-stack listing-editor-section"><h2>4. Private photos</h2>
-                <label>{{ $item->exists ? 'Add photos' : 'Property photos' }}<input data-listing-photos data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small class="field-note">Up to six JPEG, PNG or WebP images, 5 MB each. Photos stay private. Choose a cover or remove selected files before saving.</small></label>
+                <label>{{ $item->exists ? 'Add photos' : 'Property photos' }}<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to six JPEG, PNG or WebP images, 5 MB each. Photos stay private. Choose a cover or remove selected files before saving.</small></label>
                 @if($item->exists && $item->photos->isNotEmpty())
                     <input type="hidden" name="manage_photos" value="1">
                     <h3>Current photos</h3><p class="field-note">Keep, remove or reorder existing photos. New photos are appended after retained photos.</p>
@@ -65,8 +65,8 @@
                         @foreach($selection['photos'] as $photo)
                             <figure data-existing-photo="{{ $photo->id }}">
                                 <img src="/account/properties/{{ $item->id }}/media/{{ $photo->id }}" alt="Current property photo {{ $loop->iteration }}" loading="lazy">
-                                <figcaption data-existing-caption>{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
-                                <label class="checkbox"><input type="checkbox" name="keep_photos[]" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
+                                <figcaption data-existing-caption id="existing-photo-caption-{{ $photo->id }}">{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
+                                <label class="checkbox"><input type="checkbox" name="keep_photos[]" aria-describedby="existing-photo-caption-{{ $photo->id }}" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
                                 <div class="listing-photo-actions" data-existing-controls hidden>
                                     <button type="button" class="button button-outline" data-existing-cover>Make cover</button>
                                     <button type="button" class="button button-outline" data-existing-move>Move earlier</button>
@@ -76,7 +76,7 @@
                     </div>
                     <p class="field-note" data-existing-feedback role="status"></p>
                 @endif
-                <p class="field-note" data-photo-feedback role="status" aria-live="polite"></p><div class="listing-photo-preview" data-photo-preview hidden></div>
+                <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p><div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <div><button class="button button-primary">Save private draft</button></div>
         </form>

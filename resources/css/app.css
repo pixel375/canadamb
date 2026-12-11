@@ -1602,7 +1602,8 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 }
 
 .listing-photo-actions { display: grid; gap: 5px; padding: 6px; }
-.listing-photo-actions .button { min-height: 32px; font-size: .73rem; padding: 5px; white-space: normal; }
+.listing-photo-actions .button { min-height: 40px; font-size: .78rem; padding: 6px; white-space: normal; overflow-wrap: anywhere; }
+.listing-photo-preview :where(button,input):focus-visible { outline-offset: -2px; }
 
 /* Seller inventory: responsive overview and deliberate lifecycle actions. */
 .seller-status-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }

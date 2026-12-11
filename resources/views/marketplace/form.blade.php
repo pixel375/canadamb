@@ -62,8 +62,8 @@
                         @foreach($selection['photos'] as $photo)
                             <figure data-existing-photo="{{ $photo->id }}">
                                 <img src="/marketplace/{{ $item->id }}/thumbnail/{{ $photo->id }}" alt="Existing listing photo {{ $loop->iteration }}" loading="lazy">
-                                <figcaption data-existing-caption>{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
-                                <label class="checkbox"><input type="checkbox" name="keep_photos[]" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
+                                <figcaption data-existing-caption id="existing-photo-caption-{{ $photo->id }}">{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
+                                <label class="checkbox"><input type="checkbox" name="keep_photos[]" aria-describedby="existing-photo-caption-{{ $photo->id }}" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
                                 <div class="listing-photo-actions" data-existing-controls hidden>
                                     <button type="button" class="button button-outline" data-existing-cover>Make cover</button>
                                     <button type="button" class="button button-outline" data-existing-move>Move earlier</button>
@@ -74,8 +74,8 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
-            <p class="field-note" data-photo-feedback role="status" aria-live="polite"></p>
+            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
+            <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p>
             <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-location-heading">
