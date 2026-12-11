@@ -586,7 +586,7 @@ class MarketplaceTest extends TestCase
             'virden' => [49.85, -100.85],
             'elkhorn' => [49.85, -101.20],
             'winnipeg' => [49.884444, -97.146389],
-            'dauphin' => [null, null],
+            'dauphin' => [51.149444, null],
         ];
         foreach ($places as $slug => [$lat, $lon]) {
             $place = Location::where('slug', $slug)->sole();
@@ -611,6 +611,40 @@ class MarketplaceTest extends TestCase
         $this->getJson(self::MAIN.'/api/v1/marketplace?radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->get(self::CITY.'/marketplace?view=all&location=virden&radius=250')->assertOk()
             ->assertSee('Radius fixture brandon')->assertDontSee('Radius fixture virden');
+    }
+
+    public function test_radius_uses_all_editorial_starter_points_and_preserves_pagination(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $places = Location::selectable()->get();
+        $this->assertCount(10, $places);
+        foreach ($places as $place) {
+            $this->assertNotNull(\App\Support\CommunityRadius::point($place), $place->slug);
+            $this->assertContains($place->id, \App\Support\CommunityRadius::within($place, 25));
+        }
+        $virden = $places->firstWhere('slug', 'virden');
+        $elkhorn = $places->firstWhere('slug', 'elkhorn');
+        $brandon = $places->firstWhere('slug', 'brandon');
+        $this->assertContains($elkhorn->id, \App\Support\CommunityRadius::within($virden, 50));
+        $this->assertNotContains($brandon->id, \App\Support\CommunityRadius::within($virden, 50));
+        $this->assertContains($brandon->id, \App\Support\CommunityRadius::within($virden, 100));
+        $this->assertNull(\App\Support\CommunityRadius::point(new Location([
+            'slug' => 'virden', 'name' => 'Different place', 'type' => 'town', 'province' => 'MB', 'selectable' => true,
+        ])));
+        foreach (range(1, 19) as $index) {
+            $listing = Listing::create(['user_id' => $seller->id, 'location_id' => $index % 2 ? $virden->id : $elkhorn->id,
+                'title' => 'Nearby fixture '.$index, 'description' => 'Distance pagination fixture', 'category' => 'furniture',
+                'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
+            $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        }
+        $path = self::MAIN.'/marketplace?location=virden&radius=50&category=furniture';
+        $page = $this->get($path)->assertOk();
+        $this->assertSame(19, $page->viewData('items')->total());
+        $this->assertStringContainsString('radius=50', $page->viewData('items')->url(2));
+        $this->assertStringContainsString('location=virden', $page->viewData('items')->url(2));
+        $this->assertCount(1, $this->get($path.'&page=2')->assertOk()->viewData('items'));
+        $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=50&category=furniture&page=2')->assertOk()
+            ->assertJsonPath('meta.total', 19)->assertJsonCount(1, 'data');
     }
 
     private function listing(string $title): array

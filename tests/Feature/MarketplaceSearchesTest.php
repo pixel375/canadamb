@@ -87,6 +87,34 @@ class MarketplaceSearchesTest extends TestCase
         $this->assertNull($search->fresh()->checked_at);
     }
 
+    public function test_saved_radius_search_preserves_origin_and_can_be_edited(): void
+    {
+        config(['network.marketplace_searches' => true]);
+        $member = User::factory()->withLaunchTerms()->create();
+        $seller = User::factory()->withLaunchTerms()->create();
+        foreach (['virden', 'elkhorn', 'brandon', 'winnipeg'] as $slug) {
+            $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
+                'title' => 'Radius saved '.$slug, 'description' => 'Saved radius fixture', 'category' => 'furniture',
+                'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
+            $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        }
+        $base = 'https://canadamb.ca/account/marketplace-searches';
+        $filters = ['name' => 'Nearby furniture', 'location' => 'virden', 'radius' => '50', 'category' => 'furniture'];
+        $this->actingAs($member)->post($base, $filters)->assertRedirect()->assertSessionHasNoErrors();
+        $search = MarketplaceSearch::sole();
+        $this->assertSame(50, $search->filters['radius']);
+        $this->get($base)->assertOk()->assertSee('2 matching listings')->assertSee('Distance: 50 km (straight-line)');
+        $this->get('https://canadamb.ca/marketplace?'.http_build_query($search->filters))->assertOk()
+            ->assertSee('Radius saved elkhorn')->assertDontSee('Radius saved brandon');
+        $this->get($base.'/'.$search->id.'/edit')->assertOk()->assertSee('name="radius"', false);
+        $this->put($base.'/'.$search->id, array_replace($filters, ['radius' => '100', 'version' => $search->editVersion()]))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base)->assertOk()->assertSee('3 matching listings');
+        $this->get('https://brandonmb.ca/account/marketplace-searches/'.$search->id.'/edit')->assertNotFound();
+        Location::where('slug', 'virden')->update(['selectable' => false]);
+        $this->get($base)->assertOk()->assertSee('0 matching listings');
+    }
+
     public function test_saved_marketplace_filters_are_private_and_match_public_scope(): void
     {
         $member = User::factory()->withLaunchTerms()->create();

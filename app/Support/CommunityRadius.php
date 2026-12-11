@@ -8,11 +8,20 @@ final class CommunityRadius
 {
     public const OPTIONS = [25, 50, 100, 250];
 
-    // Already verified CGNDB starter city points; extend only from exact official
-    // identifier evidence, not name-only guesses. Do not mutate stored locations.
+    // Exact CGNDB starter mapping and public point receipt: Actions 48712748191.
+    // Archive SHA-256: 702474db0b71bd1e4b025f292aede77acced3f9b8f282af87093cac3cf0ce70f.
+    // Match editorial slug, name and type; never override stored coordinates.
     private const STARTER_POINTS = [
-        'brandon' => ['Brandon', 'city', 49.846944, -99.952222],
-        'winnipeg' => ['Winnipeg', 'city', 49.884444, -97.146389],
+        'brandon' => ['Brandon', 'city', 49.846944, -99.952222], // GADMZ
+        'dauphin' => ['Dauphin', 'city', 51.149444, -100.04944], // GAGDE
+        'elkhorn' => ['Elkhorn', 'rural community', 49.975556, -101.23944], // GAHPW
+        'flin-flon' => ['Flin Flon', 'city', 54.768056, -101.8641699], // GAILW
+        'portage-la-prairie' => ['Portage la Prairie', 'city', 49.972778, -98.291944], // GAWDD
+        'steinbach' => ['Steinbach', 'city', 49.525833, -96.683889], // GBAML
+        'thompson' => ['Thompson', 'city', 55.743333, -97.855278], // GBBRP
+        'virden' => ['Virden', 'town', 49.850833, -100.93167], // GBCSD
+        'winkler' => ['Winkler', 'city', 49.181667, -97.940278], // GBSLJ
+        'winnipeg' => ['Winnipeg', 'city', 49.884444, -97.146389], // GBEIN
     ];
 
     public static function point(?Location $place): ?array
