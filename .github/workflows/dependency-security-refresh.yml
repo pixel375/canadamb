@@ -1,4 +1,4 @@
-name: Resolve targeted Laravel security update
+name: Resolve targeted dependency security update
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
       - name: Resolve compatible security patches without scripts or installation
         run: |
           cp composer.lock /tmp/original.lock
-          composer update 'laravel/framework:13.44.1' --with-all-dependencies --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
+          composer update 'lcobucci/jwt:5.6.2' --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
           composer validate --strict
           composer audit --locked
       - name: Emit only resolved package metadata and lock checksum
