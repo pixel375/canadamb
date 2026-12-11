@@ -110,9 +110,28 @@ run_release_step() {
       bash -s -- "$@"  # pipefail required
 }
 
+# Reclaim only known older code releases, retaining active and previous complete
+# code. No backup inspection or retention prerequisite. Failure is non-blocking.
+if ! git -C "$source" show "$sha:deploy/reclaim-inactive-code.sh" | bash -s -- "$app" "$old_sha"; then
+    echo 'Code-only housekeeping unavailable; continuing guarded preparation.' >&2
+fi
+
 # First prepare release while the OLD application is still live.
 echo "Preparing private update $sha; prior release $old_sha."
-run_release_step prepare "$site" "$sha" "$assets"
+if ! run_release_step prepare "$site" "$sha" "$assets"; then
+    # Only classify the private log; never forward raw lines or credentials.
+    log="$app/shared/storage/logs/release-$sha.log"
+    if [[ -f "$log" && ! -L "$log" ]]; then
+        if tail -n 100 "$log" | grep -Ei 'Disk quota exceeded|No space left on device' >/dev/null; then
+            echo 'Preparation failure classification: storage quota or space error.' >&2
+        elif tail -n 100 "$log" | grep -Ei 'Permission denied|Read-only file system' >/dev/null; then
+            echo 'Preparation failure classification: filesystem access error.' >&2
+        else
+            echo 'Preparation failure classification: other or unknown; private log retained.' >&2
+        fi
+    fi
+    exit 1
+fi
 [[ -f "$release/.prepared" && -s "$release/artisan" ]] || {
     echo "Prepared receipt missing; stopping before downtime." >&2
     exit 1

@@ -73,6 +73,8 @@ jobs:
       - run: npm run build
       - run: npm audit
       - run: bash -n deploy/hostinger-release.sh && bash -n deploy/hostinger-upgrade.sh && bash -n deploy/hostinger-cron.sh && bash -n deploy/smoke.sh
+      - name: Verify inactive code reclamation without touching archives
+        run: bash -n deploy/reclaim-inactive-code.sh && bash tests/Deployment/hostinger-code-reclaim.sh
       - name: Validate protected preview timing script syntax
         run: bash -n tools/preview-page-timing.sh
       - name: Verify SSH argument transport for ordinary and approved deployments
