@@ -54,6 +54,41 @@ class WeatherPreferenceTest extends TestCase
             && $request['q'] === '49.884,-97.146');
     }
 
+    public function test_forecast_uses_same_weather_scope_and_caches_only_valid_fields(): void
+    {
+        $member = User::factory()->create();
+        $winnipeg = Location::where('slug', 'winnipeg')->sole();
+        $brandon = Location::where('slug', 'brandon')->sole();
+        DB::table('user_signup_locations')->insert(['user_id' => $member->id, 'location_id' => $winnipeg->id, 'created_at' => now()]);
+        $date = now('America/Winnipeg')->toDateString();
+        Http::fake(['https://api.weatherapi.com/v1/forecast.json*' => Http::response([
+            'forecast' => ['forecastday' => [[
+                'date' => $date, 'day' => ['maxtemp_c' => -3, 'mintemp_c' => -15, 'condition' => ['text' => 'Fixture snow']],
+                'hour' => [
+                    ['time' => $date.' 12:00', 'temp_c' => -7, 'condition' => ['text' => 'Fixture hourly'], 'feelslike_c' => -12, 'chance_of_snow' => 90],
+                    ['time' => $date.' 13:00', 'temp_c' => 999, 'condition' => ['text' => 'Invalid hour']],
+                ],
+            ]]],
+            'secret' => 'never-render-provider-body',
+        ])]);
+        $this->actingAs($member)->get('https://canadamb.ca/?location=brandon')->assertOk()
+            ->assertSee('href="/local-weather/account/forecast"', false);
+        Http::assertNothingSent();
+        $path = 'https://canadamb.ca/local-weather/account/forecast';
+        $this->get($path.'?location=brandon')->assertOk()->assertSee('Winnipeg forecast')
+            ->assertSee('Fixture snow')->assertSee('Fixture hourly')->assertSee('Feels like -12°C')
+            ->assertDontSee('Invalid hour')->assertDontSee('never-render-provider-body')
+            ->assertDontSee('fixture-weather-preference-key')->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->get($path)->assertOk();
+        Http::assertSentCount(1);
+        $this->get('https://brandonmb.ca/local-weather/account/forecast')->assertNotFound();
+        $this->get('https://brandonmb.ca/local-weather/'.$winnipeg->id.'/forecast')->assertNotFound();
+        $this->get('https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast')->assertOk()->assertSee('Brandon forecast');
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request['days'] === 3 && $request['q'] === '49.884,-97.146');
+    }
+
     public function test_custom_lookup_saves_only_a_member_selected_verified_manitoba_match_and_can_reset(): void
     {
         $member = User::factory()->create();

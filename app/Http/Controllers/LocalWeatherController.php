@@ -19,6 +19,9 @@ final class LocalWeatherController extends Controller
         abort_unless(LocalWeather::configured($published), 404);
         $fallback = LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE));
         $place = MemberWeather::chosenPlace($request->user()->id, $weather, $published, $fallback);
+        if ($request->is('local-weather/*/forecast')) {
+            return $this->forecastPage($place, $weather, $published);
+        }
         $current = $place ? $weather->current($place, $published) : null;
 
         return response()->json(['weather' => $current, 'place' => $place?->name], $current ? 200 : 503)
@@ -32,8 +35,21 @@ final class LocalWeatherController extends Controller
         abort_unless(LocalWeather::configured($published), 404);
         $place = Location::selectable()->when($site->location_id, fn ($query, $id) => $query->whereKey($id))->findOrFail($location);
         abort_unless(LocalWeather::supported($place), 404);
+        if ($request->is('local-weather/*/forecast')) {
+            return $this->forecastPage($place, $weather, $published);
+        }
         $current = $weather->current($place, $published);
 
         return response()->json(['weather' => $current, 'place' => $place->name], $current ? 200 : 503)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function forecastPage(?Location $place, LocalWeather $weather, array $published)
+    {
+        return response()->view('pages.weather-forecast', [
+            'place' => $place?->name,
+            'days' => $place ? $weather->forecast($place, $published) : null,
+        ])->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 }

@@ -67,6 +67,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/local-weather/{location}', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
+Route::get('/local-weather/{location}/forecast', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
 Route::get('/branding/header.png', [BrandingController::class, 'header']);
 Route::get('/branding/favicon.png', [BrandingController::class, 'favicon']);
 Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
@@ -86,6 +87,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/profile', [UserProfileController::class, 'mine']);
     Route::get('/account/settings', [UserProfileController::class, 'settings']);
     Route::get('/local-weather/account', [LocalWeatherController::class, 'account'])->middleware('throttle:20,1,local-weather');
+    Route::get('/local-weather/account/forecast', [LocalWeatherController::class, 'account'])->middleware('throttle:20,1,local-weather');
     Route::post('/account/settings/weather-location/search', [WeatherPreferencesController::class, 'search'])->middleware('throttle:6,1,weather-location-search');
     Route::post('/account/settings/weather-location', [WeatherPreferencesController::class, 'save'])->middleware('throttle:8,1,weather-location-save');
     Route::get('/account/terms', [LaunchTermsController::class, 'show']);

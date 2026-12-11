@@ -231,6 +231,121 @@ final class LocalWeather
         }
     }
 
+    public function forecast(Location $place, array $settings): ?array
+    {
+        if (! self::configured($settings) || ($point = self::coordinates($place)) === null) {
+            return null;
+        }
+        try {
+            $coordinates = sprintf('%.3F,%.3F', ...$point);
+            $key = Crypt::decryptString($settings['weather_key_encrypted']);
+            if (! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key)) {
+                return null;
+            }
+            $credentialHash = hash_hmac('sha256', $key, (string) config('app.key'));
+            $cooldownKey = 'local-weather:provider-cooldown:v2:'.$credentialHash;
+            $today = now('America/Winnipeg')->toDateString();
+            $cacheKey = 'local-weather:forecast:v1:'.hash('sha256', $coordinates.'|'.$credentialHash.'|'.$today);
+
+            return Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $key, $cacheKey, $cooldownKey, $today) {
+                if (is_array($cached = Cache::get($cacheKey))) {
+                    return $cached['days'] ?? null;
+                }
+                if (Cache::has($cooldownKey) || ! self::reserveProviderRequest()) {
+                    return null;
+                }
+                try {
+                    $response = Http::acceptJson()->connectTimeout(2)->timeout(4)->withoutRedirecting()
+                        ->get('https://api.weatherapi.com/v1/forecast.json', [
+                            'key' => $key, 'q' => $coordinates, 'days' => 3, 'aqi' => 'no', 'alerts' => 'no',
+                        ]);
+                    if (in_array($response->status(), [401, 403, 429], true)) {
+                        Cache::put($cooldownKey, true, now()->addMinutes(30));
+                    }
+                    if ($response->successful() && strlen($response->body()) <= 512000) {
+                        $days = self::forecastDays($response->json('forecast.forecastday'), $today);
+                        if ($days !== []) {
+                            Cache::put($cacheKey, ['days' => $days], now()->addMinutes(30));
+
+                            return $days;
+                        }
+                    }
+                } catch (Throwable) {
+                    // Never log provider exceptions or credential-bearing request URLs.
+                }
+                Cache::put($cacheKey, ['unavailable' => true], now()->addMinutes(10));
+
+                return null;
+            }) ?: null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function forecastNumber(mixed $value, float $min, float $max): ?float
+    {
+        return is_numeric($value) && is_finite((float) $value) && (float) $value >= $min && (float) $value <= $max
+            ? round((float) $value) : null;
+    }
+
+    private static function forecastCondition(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' && mb_strlen($value) <= 80
+            && preg_match('/[\x00-\x1f\x7f]/', $value) === 0 ? $value : null;
+    }
+
+    private static function forecastDays(mixed $items, string $today): array
+    {
+        if (! is_array($items) || ! array_is_list($items) || count($items) > 3) {
+            return [];
+        }
+        $dates = array_map(fn (int $offset) => now('America/Winnipeg')->addDays($offset)->toDateString(), [0, 1, 2]);
+        if ($dates[0] !== $today) {
+            return [];
+        }
+        $days = [];
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_string($date = $item['date'] ?? null) || ! in_array($date, $dates, true)
+                || isset($days[$date]) || ! is_array($daily = $item['day'] ?? null)) {
+                continue;
+            }
+            $high = self::forecastNumber($daily['maxtemp_c'] ?? null, -80, 80);
+            $low = self::forecastNumber($daily['mintemp_c'] ?? null, -80, 80);
+            $condition = self::forecastCondition($daily['condition']['text'] ?? null);
+            if ($high === null || $low === null || $high < $low || $condition === null) {
+                continue;
+            }
+            $hours = [];
+            $hourItems = $item['hour'] ?? [];
+            if (is_array($hourItems) && array_is_list($hourItems) && count($hourItems) <= 25) {
+                foreach ($hourItems as $hour) {
+                    if (! is_array($hour) || ! is_string($time = $hour['time'] ?? null)
+                        || ! preg_match('/^'.preg_quote($date, '/').' (?:[01][0-9]|2[0-3]):00$/D', $time)) {
+                        continue;
+                    }
+                    $temp = self::forecastNumber($hour['temp_c'] ?? null, -80, 80);
+                    $text = self::forecastCondition($hour['condition']['text'] ?? null);
+                    if ($temp !== null && $text !== null) {
+                        $hours[$time] = ['time' => substr($time, 11), 'temperature' => $temp, 'condition' => $text,
+                            'feels_like' => self::forecastNumber($hour['feelslike_c'] ?? null, -100, 100),
+                            'wind' => self::forecastNumber($hour['wind_kph'] ?? null, 0, 400),
+                            'rain' => self::forecastNumber($hour['chance_of_rain'] ?? null, 0, 100),
+                            'snow' => self::forecastNumber($hour['chance_of_snow'] ?? null, 0, 100)];
+                    }
+                }
+            }
+            ksort($hours);
+            $days[$date] = ['date' => $date, 'high' => $high, 'low' => $low, 'condition' => $condition,
+                'wind' => self::forecastNumber($daily['maxwind_kph'] ?? null, 0, 400),
+                'rain' => self::forecastNumber($daily['daily_chance_of_rain'] ?? null, 0, 100),
+                'snow' => self::forecastNumber($daily['daily_chance_of_snow'] ?? null, 0, 100),
+                'hours' => array_values($hours)];
+        }
+        ksort($days);
+
+        return array_values($days);
+    }
+
     private static function validObservation(mixed $value): bool
     {
         return is_array($value)

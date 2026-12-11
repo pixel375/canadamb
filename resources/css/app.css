@@ -1851,6 +1851,13 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .local-weather { border-left:1px solid var(--border); padding-left:10px; min-width:0; overflow-wrap:anywhere; }
 @media(max-width:1023px) { .local-weather { border-left:0; padding-left:0; flex-basis:100%; } }
 .local-weather strong { color:var(--text); }
+.weather-forecast-link { color:var(--text); text-decoration:underline; text-underline-offset:3px; }
+.weather-forecast-days { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+.weather-forecast-day { min-width:0; }
+.weather-hour-list { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+.weather-hour { border:1px solid var(--border); border-radius:8px; padding:10px; min-width:0; }
+.weather-hour p { margin:4px 0; }
+.weather-hour-heading { cursor:pointer; font-weight:600; }
 .local-weather .weather-credit { margin-inline-start:.5rem; font-size:.75rem; font-weight:400; color:var(--muted); text-decoration:underline; text-underline-offset:2px; }
 @media(max-width:1023px) { .local-weather .weather-credit { display:block; margin-inline-start:0; margin-top:2px; } }
 .weather-disclaimer { font-size:.72rem; color:var(--muted); }
