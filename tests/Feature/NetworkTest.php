@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\LocationScope;
 use App\Support\NetworkSettings;
+use App\Support\Themes;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -20,6 +21,20 @@ class NetworkTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public function test_builtin_theme_text_contrast_across_shared_surfaces(): void
+    {
+        foreach (array_keys(Themes::LABELS) as $preset) {
+            if ($preset === 'custom') {
+                continue;
+            }
+            foreach (Themes::preset($preset) as $mode => $tokens) {
+                foreach (Themes::TEXT_CONTRAST_PAIRS as [$foreground, $background]) {
+                    $this->assertGreaterThanOrEqual(4.5, Themes::contrast($tokens[$foreground], $tokens[$background]), $preset.' '.$mode.' '.$foreground.' on '.$background);
+                }
+            }
+        }
+    }
 
     public function test_both_portals_display_the_same_release_local_build_version(): void
     {

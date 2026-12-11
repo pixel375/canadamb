@@ -17,7 +17,7 @@ class ThemeController extends Controller
         $theme = $settings->revision($state->draft_id ?? $state->published_id);
         $warnings = [];
         foreach ($theme['palette'] as $mode => $tokens) {
-            foreach ([['text', 'page'], ['text', 'card'], ['muted', 'card'], ['link', 'page'], ['button_text', 'button']] as [$text, $surface]) {
+            foreach (Themes::TEXT_CONTRAST_PAIRS as [$text, $surface]) {
                 if (Themes::contrast($tokens[$text], $tokens[$surface]) < 4.5) {
                     $warnings[] = ucfirst($mode).' · '.Themes::TOKENS[$text].' on '.strtolower(Themes::TOKENS[$surface]).' has contrast below 4.5:1.';
                 }

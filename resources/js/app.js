@@ -126,7 +126,7 @@ Alpine.data('themeEditor', (palettes, current, selected) => ({
             .map(([key, value]) => ['--sample-' + key.replace('_', '-'), value]));
     },
     contrast(mode) {
-        const { text, page, card, muted, link, button, button_text: buttonText } = this.current[mode];
+        const { text, page, card, header, secondary, hover, muted, link, button, button_text: buttonText } = this.current[mode];
         const luminance = hex => {
             if (!/^#[\da-f]{6}$/i.test(hex)) return NaN;
             const values = hex.slice(1).match(/.{2}/g).map(value => parseInt(value, 16) / 255)
@@ -134,7 +134,12 @@ Alpine.data('themeEditor', (palettes, current, selected) => ({
             return values[0] * .2126 + values[1] * .7152 + values[2] * .0722;
         };
         // Match the saved-palette warning checks in ThemeController.
-        return [[text, page], [text, card], [muted, card], [link, page], [buttonText, button]].some(pair => {
+        return [
+            [text, page], [text, card], [text, header], [text, secondary],
+            [muted, page], [muted, card], [muted, header], [muted, secondary],
+            [link, page], [link, card], [link, header], [link, secondary], [link, hover],
+            [buttonText, button],
+        ].some(pair => {
             const values = pair.map(luminance);
             return (Math.max(...values) + .05) / (Math.min(...values) + .05) < 4.5;
         });

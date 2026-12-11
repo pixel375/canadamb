@@ -63,6 +63,26 @@ const fs = require('node:fs');
                             check(response?.ok(), 'Theme route unavailable: ' + host + route + ' HTTP ' + response?.status());
                             await page.waitForFunction(value => document.documentElement.dataset.theme === value && getComputedStyle(document.documentElement).colorScheme === value, scheme);
                             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Theme layout overflow: ' + host + route + ' ' + width + ' ' + scheme);
+                            // Check effective palette tokens from the loaded page, not just preset data.
+                            if (route === '/' && width === 320) {
+                                const failures = await page.evaluate(() => {
+                                    const styles = getComputedStyle(document.documentElement);
+                                    const luminance = token => {
+                                        const hex = styles.getPropertyValue('--' + token).trim();
+                                        if (!/^#[0-9a-f]{6}$/i.test(hex)) return NaN;
+                                        const rgb = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255)
+                                            .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+                                        return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
+                                    };
+                                    return [['text', 'page'], ['text', 'card'], ['muted', 'page'], ['muted', 'card'],
+                                        ['muted', 'soft'], ['link', 'header'], ['link', 'soft'], ['button-text', 'button']]
+                                        .filter(pair => {
+                                            const values = pair.map(luminance);
+                                            return !((Math.max(...values) + .05) / (Math.min(...values) + .05) >= 4.5);
+                                        });
+                                });
+                                check(failures.length === 0, 'Effective theme contrast failed: ' + host + ' ' + scheme + ' ' + JSON.stringify(failures));
+                            }
                             const meta = page.locator('meta[name="theme-color"]');
                             check((await meta.getAttribute('content')).toLowerCase() === (await meta.getAttribute('data-' + scheme + '-color')).toLowerCase(), 'PWA theme colour mismatch');
                         }

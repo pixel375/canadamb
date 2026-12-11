@@ -657,6 +657,16 @@ async function pwaAcceptance(browser, storageState, check) {
             await trigger.evaluate(el => el.focus());
             check(await review.evaluate(el => el.contains(document.activeElement)),
                 'Background form took focus while listing review was open: ' + host);
+            const reviewEdit = review.getByRole('button', { name: 'Edit listing', exact: true });
+            const reviewSubmit = review.getByRole('button', { name: 'Submit listing', exact: true });
+            await reviewEdit.focus();
+            await page.keyboard.press('Tab');
+            check(await reviewSubmit.evaluate(el => el === document.activeElement), 'Review confirmation not reachable by Tab');
+            await page.keyboard.press('Shift+Tab');
+            check(await reviewEdit.evaluate(el => el === document.activeElement), 'Review edit not reachable by reverse Tab');
+            await page.setViewportSize({ width: 320, height: 700 });
+            check(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().width <= innerWidth), 'Review overflows at 320px');
+            await page.setViewportSize({ width: 390, height: 900 });
             await page.keyboard.press('Escape');
             await review.waitFor({ state: 'hidden' });
             check(await trigger.evaluate(el => el === document.activeElement) &&

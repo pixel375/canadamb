@@ -12,6 +12,14 @@ final class Themes
         'card' => 'Card', 'border' => 'Border', 'text' => 'Text', 'muted' => 'Muted text', 'hover' => 'Hover',
     ];
 
+    // Normal-sized text on the main surfaces and tinted cards, plus buttons.
+    public const TEXT_CONTRAST_PAIRS = [
+        ['text', 'page'], ['text', 'card'], ['text', 'header'], ['text', 'secondary'],
+        ['muted', 'page'], ['muted', 'card'], ['muted', 'header'], ['muted', 'secondary'],
+        ['link', 'page'], ['link', 'card'], ['link', 'header'], ['link', 'secondary'], ['link', 'hover'],
+        ['button_text', 'button'],
+    ];
+
     public static function preset(string $name): array
     {
         $colors = match ($name) {
