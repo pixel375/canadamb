@@ -11,6 +11,7 @@ use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessVerification;
+use App\Support\CommunityRadius;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -36,10 +37,20 @@ class BusinessController extends Controller
             'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
             'contact' => 'nullable|in:website,phone,email',
             'sort' => 'nullable|in:name,name-desc,newest',
-        ]);
+        ] + ($site->isNetwork() ? ['radius' => ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)]] : []));
+        $radiusIds = null;
+        if (isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            if (CommunityRadius::point($origin) === null) {
+                throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance.']);
+            }
+            $filters['radius'] = (int) $filters['radius'];
+            $radiusIds = CommunityRadius::within($origin, $filters['radius']);
+        }
         $matching = $this->directory->visible($site)
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
-            ->when($site->isNetwork() && filled($filters['location'] ?? null), fn ($query) => $query->whereHas('openLocations.location', fn ($location) => $location->where('slug', $filters['location'])));
+            ->when($radiusIds !== null, fn ($query) => $query->whereHas('openLocations', fn ($branch) => $branch->whereIntegerInRaw('location_id', $radiusIds)))
+            ->when($radiusIds === null && $site->isNetwork() && filled($filters['location'] ?? null), fn ($query) => $query->whereHas('openLocations.location', fn ($location) => $location->where('slug', $filters['location'])));
         if (isset($filters['contact'])) {
             $column = match ($filters['contact']) {
                 'email' => 'public_email',
@@ -49,7 +60,7 @@ class BusinessController extends Controller
             $matching->whereNotNull($column)->where($column, '!=', '');
         }
         $categoryCounts = (clone $matching)->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category');
-        $query = $matching->with(['openLocations.location'])
+        $query = $matching->with(['openLocations' => fn ($branch) => $branch->when($radiusIds !== null, fn ($local) => $local->whereIntegerInRaw('location_id', $radiusIds)), 'openLocations.location'])
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
         match ($filters['sort'] ?? 'name') {
             'name-desc' => $query->orderByDesc('name')->orderBy('id'),
@@ -61,7 +72,7 @@ class BusinessController extends Controller
         $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
         $searchContext = [];
-        if (filled($filters['q'] ?? null)) {
+        if (filled($filters['q'] ?? null) || isset($filters['radius'])) {
             $searchContext = array_filter($filters, fn ($value) => $value !== null && $value !== '');
             // Preserve the filter used by this request, not the remembered community.
             if ($site->isNetwork() && array_key_exists('location', $filters)) {
@@ -106,7 +117,7 @@ class BusinessController extends Controller
         $context = $request->query->all()['from_businesses'] ?? null;
         if (is_array($context)) {
             $rules = [
-                'q' => 'required|string|max:100',
+                'q' => 'required_without:radius|nullable|string|max:100',
                 'category' => ['nullable', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
                 'contact' => 'nullable|in:website,phone,email',
                 'sort' => 'nullable|in:name,name-desc,newest',
@@ -114,6 +125,7 @@ class BusinessController extends Controller
             ];
             if ($site->isNetwork()) {
                 $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
+                $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
             }
             $validator = Validator::make($context, $rules);
             if (! $validator->fails()) {
@@ -121,7 +133,9 @@ class BusinessController extends Controller
                 if ($site->isNetwork() && array_key_exists('location', $returnFilters)) {
                     $returnFilters['location'] ??= '';
                 }
-                $searchReturn = '/businesses?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986);
+                if (! isset($returnFilters['radius']) || CommunityRadius::point(LocationScope::forBrowsing($site, $returnFilters['location'] ?? null)) !== null) {
+                    $searchReturn = '/businesses?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986);
+                }
             }
         }
 

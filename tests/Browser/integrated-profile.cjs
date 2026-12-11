@@ -312,6 +312,7 @@ async function pwaAcceptance(browser, storageState, check) {
             const editShortcut = overview.getByRole('link', { name: 'Edit profile information', exact: true });
             await editShortcut.focus();
             await page.keyboard.press('Enter');
+            await page.waitForURL(url => url.origin === host && url.pathname === editPath && url.hash === '#profile-information');
             check(new URL(page.url()).hash === '#profile-information', 'Profile edit shortcut did not land at form');
             const profile = page.locator('form').filter({ has: page.locator('#profile-information') });
             await profile.getByText('Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.', { exact: true }).waitFor();

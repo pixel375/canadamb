@@ -27,6 +27,38 @@ class EventDateOnlyTest extends TestCase
         });
     }
 
+    public function test_event_radius_applies_to_list_calendar_export_and_detail_return(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-03-07 02:00:00', 'UTC'));
+        $author = User::factory()->withLaunchTerms()->create();
+        $near = null;
+        foreach ([['elkhorn', 'Radius origin', 'approved'], ['virden', 'Radius nearby', 'approved'], ['brandon', 'Radius distant', 'approved'], ['virden', 'Radius pending', 'pending']] as [$slug, $title, $status]) {
+            $event = CommunityEvent::create([
+                'author_id' => $author->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
+                'title' => $title, 'body' => 'Synthetic event radius fixture.', 'category' => 'community',
+                'venue' => 'Community hall', 'organizer' => 'Local club', 'starts_at' => '2026-03-08 18:00:00',
+            ]);
+            $event->forceFill(['status' => $status])->save();
+            if ($title === 'Radius nearby') {
+                $near = $event;
+            }
+        }
+        $base = 'https://canadamb.ca/events';
+        $filters = ['location' => 'elkhorn', 'radius' => 50, 'month' => '2026-03'];
+        $query = http_build_query($filters);
+        $page = $this->get($base.'?'.$query)->assertOk()->assertSee('Radius nearby')->assertSee('Radius origin')->assertDontSee('Radius distant')->assertDontSee('Radius pending');
+        $this->assertSame(2, $page->viewData('items')->total());
+        $this->assertSame(2, $page->viewData('calendar')['2026-03-08']);
+        $this->get($base.'/calendar?'.$query)->assertOk()->assertSee('Radius nearby')->assertDontSee('Radius distant')->assertDontSee('Radius pending');
+        $returned = $this->get($base.'/'.$near->id.'?'.http_build_query(['from_events' => $filters]))->assertOk()->viewData('browseReturn');
+        parse_str(parse_url($returned, PHP_URL_QUERY), $actual);
+        $this->assertEquals($filters, $actual);
+        $this->get($base.'?location=elkhorn')->assertOk()->assertDontSee('Radius nearby');
+        $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->get('https://brandonmb.ca/events?location=elkhorn&radius=50')->assertOk()->assertSee('Radius distant')->assertDontSee('Radius nearby')->assertDontSee('name="radius"', false);
+        $this->travelBack();
+    }
+
     public function test_date_only_events_keep_calendar_dates_across_dst_and_mirrored_domains(): void
     {
         $this->travelTo('2026-03-01 12:00:00');

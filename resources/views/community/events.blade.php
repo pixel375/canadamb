@@ -8,7 +8,7 @@
 ?>
 <x-layouts.site title="Events in Discussions" :location="$place">
     <div class="container page-shell browse-page">
-        <div class="page-intro"><div><h1>Community events</h1><p>Find upcoming events in {{ $place?->name ?? 'Manitoba' }}.</p></div><a class="button button-primary" href="{{ $createEventUrl }}">Submit an event</a></div>
+        <div class="page-intro"><div><h1>Community events</h1><p>@if(isset($filters['radius'])) Find upcoming events within {{ $filters['radius'] }} km of {{ $place?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find upcoming events in {{ $place?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ $createEventUrl }}">Submit an event</a></div>
         <div class="inline-actions mb-4">
             @if(app(\App\Support\Community::class)->enabled($eventSite, 'community'))<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', $place) }}"><x-icon name="discussions" size="17"/> Discussions</a>@endif
             @auth<a class="button button-outline" href="/account/events">My events</a>@endauth
@@ -31,14 +31,20 @@
             <label>Period<select name="period"><option value="">All upcoming</option>@foreach(['today' => 'Today', 'week' => 'Next 7 days', 'weekend' => 'This weekend', 'month' => 'Next 30 days'] as $key => $label)<option value="{{ $key }}" @selected(($filters['period'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <label>Calendar month<input type="month" name="month" value="{{ $filters['month'] ?? '' }}"></label>
             <label>Specific date<input type="date" name="day" value="{{ $filters['day'] ?? '' }}"></label>
-            @if($places->isNotEmpty())<x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>@endif
+            @if($places->isNotEmpty())
+                <x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>
+                <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
+            @elseif(\App\Support\CommunityRadius::point($eventSite->location) !== null)
+                <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/events?'.http_build_query(['location' => $eventSite->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
+            @endif
             <button class="button button-primary">Filter events</button>
         </form>
         </details>
         <div class="browse-results-column">
+        @if(isset($filters['radius']))<p class="field-note mb-4"><a class="text-link" href="/events?{{ http_build_query(array_diff_key($returnFilters, ['radius' => true, 'location' => true, 'page' => true]) + ['location' => '']) }}">Search all Manitoba</a></p>@endif
         @if($month)
             @php
-                $calendarFilters = array_intersect_key($returnFilters, array_flip(['q', 'category', 'location', 'period']));
+                $calendarFilters = array_intersect_key($returnFilters, array_flip(['q', 'category', 'location', 'period', 'radius']));
                 $currentMonth = $month->format('Y-m');
                 $calendarUrl = fn (array $values) => '/events?'.http_build_query(\App\Support\LocationScope::preserveAll($calendarFilters + $values));
             @endphp

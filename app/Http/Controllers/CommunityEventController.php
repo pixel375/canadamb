@@ -10,6 +10,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\CalendarExport;
 use App\Support\Community;
+use App\Support\CommunityRadius;
 use App\Support\EventDiscussions;
 use App\Support\EventSchedule;
 use App\Support\EventSeries;
@@ -86,7 +87,17 @@ class CommunityEventController extends Controller
         $place = ! $site->isNetwork() ? $site->location : ($request->query->has('location')
             ? LocationScope::forBrowsing($site, $filters['location'] ?? null)
             : LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)));
-        $query = $this->community->upcoming($this->community->events($place?->id))
+        $radiusIds = null;
+        if (isset($filters['radius'])) {
+            if (CommunityRadius::point($place) === null) {
+                throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance.']);
+            }
+            $filters['radius'] = (int) $filters['radius'];
+            $filters['location'] = $place->slug;
+            $radiusIds = CommunityRadius::within($place, $filters['radius']);
+        }
+        $query = $this->community->upcoming($this->community->events($radiusIds === null ? $place?->id : null))
+            ->when($radiusIds !== null, fn ($query) => $query->whereIntegerInRaw('location_id', $radiusIds))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body', 'venue', 'organizer']))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
 
@@ -114,6 +125,7 @@ class CommunityEventController extends Controller
         ];
         if ($network) {
             $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
+            $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
         }
 
         return $rules;
@@ -133,6 +145,9 @@ class CommunityEventController extends Controller
             return null;
         }
         $filters = $validator->validated();
+        if (isset($filters['radius']) && CommunityRadius::point(LocationScope::forBrowsing($site, $filters['location'] ?? null)) === null) {
+            return null;
+        }
         if (isset($filters['day'], $filters['month']) && substr($filters['day'], 0, 7) !== $filters['month']) {
             return null;
         }

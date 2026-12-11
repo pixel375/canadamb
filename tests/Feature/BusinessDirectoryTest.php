@@ -18,6 +18,30 @@ class BusinessDirectoryTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_directory_radius_uses_open_branch_locations_and_preserves_search_context(): void
+    {
+        $business = Business::create(['slug' => 'radius-workshop', 'name' => 'Radius Workshop', 'category' => 'services', 'status' => 'active']);
+        foreach (['virden', 'brandon'] as $slug) {
+            $business->locations()->create(['location_id' => Location::where('slug', $slug)->sole()->id, 'address' => '1 Radius Road']);
+        }
+        $closed = Business::create(['slug' => 'radius-closed', 'name' => 'Radius Closed', 'category' => 'services', 'status' => 'active']);
+        $closed->locations()->create(['location_id' => Location::where('slug', 'elkhorn')->sole()->id, 'address' => '2 Radius Road'])->update(['location_status' => 'closed']);
+        $closed->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '3 Radius Road']);
+        $base = 'https://canadamb.ca/businesses';
+        $filters = ['location' => 'elkhorn', 'radius' => 50];
+        $page = $this->get($base.'?'.http_build_query($filters))->assertOk()->assertSee('Radius Workshop')->assertDontSee('Radius Closed');
+        $this->assertSame(1, $page->viewData('businesses')->total());
+        $this->assertSame(1, (int) $page->viewData('categoryCounts')->sum());
+        $this->assertSame(['Virden'], $page->viewData('businesses')->first()->openLocations->pluck('location.name')->all());
+        $this->get($base.'/radius-workshop?'.http_build_query(['from_businesses' => $filters]))->assertOk()
+            ->assertViewHas('searchReturn', fn ($url) => str_contains($url, 'location=elkhorn') && str_contains($url, 'radius=50'));
+        $this->get($base.'?location=elkhorn')->assertOk()->assertDontSee('Radius Workshop');
+        $this->get($base.'?location=elkhorn&radius=100')->assertOk()->assertSee('Radius Closed');
+        $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson($base.'?location=elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->get('https://brandonmb.ca/businesses?location=elkhorn&radius=50')->assertOk()->assertSee('Radius Closed')->assertDontSee('name="radius"', false);
+    }
+
     public function test_business_update_retries_do_not_duplicate_posts_or_consume_daily_limit(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();
