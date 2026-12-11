@@ -11,7 +11,7 @@
                 <h1>{{ $item->title }}</h1>
                 <p class="listing-price">{{ $item->priceLabel() }} <small>{{ $item->negotiable ? 'Negotiable' : '' }}</small></p>
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
-                <div class="listing-key-facts"><span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span><span><x-icon name="photo" size="16"/> {{ $item->media->count() }} {{ \Illuminate\Support\Str::plural('photo', $item->media->count()) }}</span></div>
+                <div class="listing-key-facts">@if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif<span><x-icon name="photo" size="16"/> {{ $item->media->count() }} {{ \Illuminate\Support\Str::plural('photo', $item->media->count()) }}</span></div>
                 @if($item->media->isNotEmpty())
                     <div class="listing-gallery" data-listing-gallery aria-label="Photos of {{ $item->title }}">
                         @foreach($item->media as $photo)
@@ -43,13 +43,15 @@
                 @endif
                 <h2 class="listing-detail-subhead">Description</h2>
                 <p class="prose-text">{{ $item->description }}</p>
+                @if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]) || collect(\App\Support\Marketplace::FIELDS[$item->category] ?? [])->keys()->contains(fn ($field) => is_scalar(($item->getAttribute('attributes') ?? [])[$field] ?? null) && trim((string) ($item->getAttribute('attributes') ?? [])[$field]) !== ''))
                 <dl class="attributes-list">
-                    <div><dt>Condition</dt><dd>{{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</dd></div>
+                    @if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<div><dt>Condition</dt><dd>{{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</dd></div>@endif
                     @foreach(\App\Support\Marketplace::FIELDS[$item->category] ?? [] as $field => $label)
                         @php($value = ($item->getAttribute('attributes') ?? [])[$field] ?? null)
                         @if(is_scalar($value) && trim((string) $value) !== '')<div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>@endif
                     @endforeach
                 </dl>
+                @endif
             </article>
             <aside class="listing-detail-aside" aria-label="Seller and other listings">
                 <section class="panel seller-panel">

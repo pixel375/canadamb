@@ -37,7 +37,7 @@ class SaveListing extends FormRequest
             'title' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:5000'],
             'category' => ['required', 'string', 'exists:listing_categories,slug'],
-            'condition' => ['required', Rule::in(array_keys(Marketplace::CONDITIONS))],
+            'condition' => ['nullable', 'string', Rule::in(array_keys(Marketplace::CONDITIONS))],
             'price' => ['required', 'numeric', 'decimal:0,2', 'between:0,9999999.99'],
             'negotiable' => ['nullable', 'boolean'],
             'location_id' => PublicationCommunity::rules($this, $this->attributes->get('site')->isNetwork()),
@@ -75,6 +75,8 @@ class SaveListing extends FormRequest
         $data['location_id'] = LocationScope::forPublication($site, PublicationCommunity::resolve($this, $data['location_id'] ?? null));
         $data['price_cents'] = (int) round((float) $data['price'] * 100);
         $data['negotiable'] = (bool) ($data['negotiable'] ?? false);
+        // Keep the existing non-null column and use an empty value for unspecified condition.
+        $data['condition'] = $data['condition'] ?? '';
         $fields = Marketplace::FIELDS[$data['category']] ?? [];
         $data['attributes'] = array_filter(Arr::only($data['details'] ?? [], array_keys($fields)), fn ($value) => $value !== null);
         unset($data['submission_token'], $data['price'], $data['details'], $data['photos'], $data['manage_photos'], $data['photo_version'], $data['keep_photos'], $data['version']);

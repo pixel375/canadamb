@@ -528,6 +528,56 @@ class MarketplaceTest extends TestCase
         $this->get(self::CITY.'/marketplace/'.$item->id)->assertOk();
     }
 
+    public function test_condition_is_optional_and_can_be_cleared_without_changing_filters_or_review(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $data = $this->listing('Unspecified fixture');
+        unset($data['condition']);
+        $this->actingAs($seller)->get(self::CITY.'/marketplace/new')->assertOk()
+            ->assertSee('Condition (optional)')->assertSee('Not applicable / not specified')
+            ->assertDontSee('name="condition" required', false);
+        $this->postJson(self::MAIN.'/api/v1/marketplace', $data + ['location_id' => $brandon->id, 'condition' => 'invalid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('condition');
+        $this->postJson(self::MAIN.'/api/v1/marketplace', $data + ['location_id' => $brandon->id])
+            ->assertCreated()->assertJsonPath('data.condition', '');
+        $item = Listing::where('title', 'Unspecified fixture')->sole();
+        $this->assertSame('', $item->condition);
+        $this->post(self::CITY.'/marketplace', $this->listing('Condition fixture'))->assertSessionHasNoErrors()->assertRedirect();
+        $other = Listing::where('title', 'Condition fixture')->sole();
+        $this->actingAs($admin);
+        foreach ([$item, $other] as $listing) {
+            $this->post(self::MAIN.'/admin/moderation/'.$listing->id, ['status' => 'active', 'version' => $listing->fresh()->reviewVersion()])->assertRedirect();
+        }
+        foreach ([self::MAIN, self::CITY] as $host) {
+            $this->get($host.'/marketplace/'.$item->id)->assertOk()->assertSee('Unspecified fixture')
+                ->assertDontSee('<dt>Condition</dt>', false)->assertDontSee('class="attributes-list"', false);
+            $this->get($host.'/marketplace/'.$other->id)->assertOk()->assertSee('<dt>Condition</dt>', false);
+            $this->get($host.'/marketplace?view=all&condition=good')->assertOk()
+                ->assertSee('Condition fixture')->assertDontSee('Unspecified fixture');
+            $this->get($host.'/marketplace?view=all')->assertOk()->assertSee('Unspecified fixture');
+        }
+        $this->actingAs($seller)->put(self::CITY.'/account/listings/'.$other->id,
+            array_replace($this->listing('Condition fixture'), ['condition' => '', 'version' => $other->fresh()->reviewVersion()]))
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('', $other->fresh()->condition);
+        $this->assertSame('pending', $other->fresh()->status);
+        $this->actingAs($admin)->post(self::MAIN.'/admin/moderation/'.$other->id,
+            ['status' => 'active', 'version' => $other->fresh()->reviewVersion()])->assertRedirect();
+        $this->get(self::CITY.'/marketplace/'.$other->id)->assertOk()->assertDontSee('<dt>Condition</dt>', false);
+        $this->actingAs($seller)->put(self::CITY.'/account/listings/'.$item->id,
+            array_replace($data, ['condition' => 'new', 'version' => $item->fresh()->reviewVersion()]))
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('new', $item->fresh()->condition);
+        $this->actingAs($admin)->post(self::MAIN.'/admin/moderation/'.$item->id,
+            ['status' => 'active', 'version' => $item->fresh()->reviewVersion()])->assertRedirect();
+        $this->get(self::CITY.'/marketplace/'.$item->id)->assertOk()->assertSee('<dt>Condition</dt><dd>New</dd>', false);
+        $this->actingAs($seller)->post(self::CITY.'/account/listings/'.$other->id.'/status',
+            ['status' => 'sold', 'version' => $other->fresh()->reviewVersion()])->assertRedirect();
+        $this->get(self::CITY.'/account/listings/'.$other->id.'/duplicate')->assertOk()->assertSee('Not applicable / not specified');
+    }
+
     private function listing(string $title): array
     {
         return ['title' => $title, 'description' => 'Includes the table and chairs.', 'category' => 'furniture',

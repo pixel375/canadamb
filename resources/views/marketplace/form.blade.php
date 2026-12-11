@@ -17,7 +17,7 @@
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-details-heading">
                 <h2 id="listing-details-heading">1. Item details</h2>
             <label>Title<input name="title" value="{{ old('title', $item->title) }}" required maxlength="120" placeholder="e.g. Solid oak dining table"></label>
-            <label>Description<textarea data-character-count name="description" rows="5" required maxlength="5000" placeholder="Describe your item, its condition and anything a buyer should know.">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
+            <label>Description<textarea data-character-count name="description" rows="5" required maxlength="5000" placeholder="Describe your item and anything a buyer should know.">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <div class="form-grid">
                 <label>Category<select name="category" x-model="category" required><option value="">Choose a subcategory</option>
                     @foreach(\App\Support\MarketplaceCategories::grouped($categories->all()) as $group)
@@ -26,7 +26,7 @@
                         </optgroup>
                     @endforeach
                 </select></label>
-                <label>Condition<select name="condition" required><option value="">Choose a condition</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label>Condition (optional)<select name="condition"><option value="" @selected(blank(old('condition', $item->condition)))>Not applicable / not specified</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
             </div>
             @foreach($fields as $category => $attributes)
                 <fieldset class="form-grid" x-show="category === @js($category)" x-bind:disabled="category !== @js($category)" @disabled(old('category', $item->category) !== $category) style="{{ old('category', $item->category) !== $category ? 'display:none' : '' }}">
