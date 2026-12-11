@@ -51,7 +51,7 @@
         <div class="member-listing-manager seller-listing-grid">
             @forelse($items as $item)
                 @php($sellerStatus = $item->sellerStatus($asOf))
-                <article class="panel seller-listing-card">
+                <article class="panel seller-listing-card" aria-labelledby="listing-title-{{ $item->id }}">
                     <div class="seller-listing-top">
                         <div class="seller-listing-thumbnail">
                             @if($photo = $item->media->first())
@@ -62,11 +62,11 @@
                         </div>
                         <div class="member-listing-info">
                             <span class="member-listing-status" data-status="{{ $sellerStatus }}">{{ ucfirst($sellerStatus) }}</span>
-                            <h3>{{ $item->title }}</h3>
+                            <h2 id="listing-title-{{ $item->id }}">{{ $item->title }}</h2>
                             <p>{{ $item->location->name }} · {{ $item->priceLabel() }}<br><small>{{ $item->categoryRecord?->name }} · #{{ $item->id }}</small></p>
                         </div>
                     </div>
-                    <p class="seller-lifecycle-note">
+                    <p class="seller-lifecycle-note" id="listing-status-{{ $item->id }}">
                         @switch($sellerStatus)
                             @case('active')
                                 @if($item->expires_at?->isFuture()) Visible to buyers · Expires {{ $item->expires_at->format('M j, Y') }}
@@ -94,13 +94,13 @@
                         @endif
                     </div>
                     @if($item->allowsSellerStatus('sold') || $item->allowsSellerStatus('pending'))
-                        <label class="checkbox-line"><input form="listing-batch-status" type="checkbox" name="listings[]" value="{{ $item->id }}"> {{ $item->allowsSellerStatus('sold') ? 'Select to mark sold' : 'Select for renewal' }}</label>
+                        <label class="checkbox-line"><input form="listing-batch-status" type="checkbox" name="listings[]" value="{{ $item->id }}" aria-describedby="listing-title-{{ $item->id }} listing-status-{{ $item->id }}"> {{ $item->allowsSellerStatus('sold') ? 'Select to mark sold' : 'Select for renewal' }}</label>
                         <input form="listing-batch-status" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
                     @endif
                     <details class="seller-remove-listing">
                         <summary>Remove listing</summary>
                         <p class="field-note">This removes the listing from your dashboard and Marketplace. It cannot be restored here. Moderation records may be retained.</p>
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline" name="status" value="removed">Confirm removal</button></form>
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline" name="status" value="removed" aria-describedby="listing-title-{{ $item->id }}">Confirm removal</button></form>
                     </details>
                 </article>
             @empty

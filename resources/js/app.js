@@ -594,7 +594,19 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         preview.hidden = files.length === 0;
     };
     if (existing) {
-        for (const figure of existing.querySelectorAll('[data-existing-photo]')) {
+        const initialOrder = [...existing.querySelectorAll('[data-existing-photo]')];
+        // Native reset restores checkbox values but not a reordered DOM.
+        // Restore the server-rendered order as well, without changing history restoration.
+        form.addEventListener('reset', event => {
+            if (event.defaultPrevented) return;
+            setTimeout(() => {
+                if (event.defaultPrevented) return;
+                for (const figure of initialOrder) existing.append(figure);
+                updateExisting();
+                render();
+            }, 0);
+        });
+        for (const figure of initialOrder) {
             figure.querySelector('[data-existing-controls]').hidden = false;
             figure.querySelector('input').addEventListener('change', () => { updateExisting(); render(); });
             figure.querySelector('[data-existing-cover]').addEventListener('click', () => {

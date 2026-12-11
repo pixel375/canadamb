@@ -191,6 +191,8 @@ a.listing-image:hover { background: var(--hover); }
 .listing-lightbox-stage img { display: block; min-width: 0; width: 100%; max-height: calc(90dvh - 126px); object-fit: contain; flex: 1; }
 .listing-gallery-arrow { flex: 0 0 auto; width: 42px; height: 52px; border-radius: 8px; background: #263447; color: white; font-size: 2rem; line-height: 1; }
 .listing-gallery-arrow:hover { background: #42546c; }
+/* The viewer has a fixed dark surface, independent of the selected site theme. */
+.listing-lightbox :where(button,a):focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .listing-gallery-arrow[hidden] { display: none; }
 .listing-lightbox-hint { color: #d4dbea; text-align: center; font-size: .77rem; }
 html.listing-lightbox-open { overflow: hidden; }
@@ -1623,6 +1625,9 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .seller-listing-top .member-listing-info { min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .seller-lifecycle-note { font-size: .82rem; color: var(--muted); padding: 10px; border-radius: 7px; background: var(--soft); }
 .seller-listing-actions { margin-top: auto; }
+.seller-listing-actions > *, .seller-remove-listing > * { min-width: 0; max-width: 100%; }
+.seller-listing-actions .button, .seller-listing-actions .text-link { white-space: normal; overflow-wrap: anywhere; }
+.seller-listing-card .checkbox-line { overflow-wrap: anywhere; }
 .seller-remove-listing { border-top: 1px solid var(--border); padding-top: 10px; font-size: .82rem; }
 .seller-remove-listing summary { cursor: pointer; color: var(--muted); }
 .seller-remove-listing p { margin: 8px 0; }

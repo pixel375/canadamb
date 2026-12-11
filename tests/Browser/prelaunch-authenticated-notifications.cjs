@@ -526,8 +526,11 @@ const fs = require('node:fs');
             const secondSrc = await secondPhoto.getAttribute('href');
             check(firstSrc.endsWith('?size=full') && secondSrc.endsWith('?size=full'), 'Property gallery full-resolution fallback missing');
             await gallery.and(page.locator('[data-gallery-ready="true"]')).waitFor({ state: 'attached' });
-            await firstPhoto.click();
+            await firstPhoto.focus();
+            await page.keyboard.press('Enter');
             await dialog.waitFor({ state: 'visible' });
+            const galleryClose = dialog.getByRole('button', { name: 'Close photo viewer' });
+            check(await galleryClose.evaluate(el => el === document.activeElement), 'Gallery opening lost keyboard focus');
             check(await counter.textContent() === '1 of 2', 'Gallery initial counter incorrect');
             await page.waitForFunction(() => { const img = document.querySelector('[data-gallery-preview]'); return img.complete && img.naturalWidth === 320; });
             await page.keyboard.press('ArrowRight');
@@ -1100,10 +1103,17 @@ const fs = require('node:fs');
         await sellerFilters.getByRole('button', { name: 'Search', exact: true }).click();
         await page.waitForURL(url => url.searchParams.get('category') === 'furniture' && url.searchParams.get('sort') === 'price-high');
         check(await page.locator('.seller-listing-card').count() === 1, 'Seller category search did not isolate the owned listing');
-        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seller inventory filters overflow mobile');
+        const sellerCard = page.locator('.seller-listing-card');
+        check(await sellerCard.evaluate(el => document.getElementById(el.getAttribute('aria-labelledby'))?.textContent === el.querySelector('h2').textContent), 'Seller card missing accessible listing context');
+        for (const width of [320, 390, 1024, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seller inventory overflows at ' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 900 });
         await page.getByRole('link', { name: 'Edit', exact: true }).click();
         const existing = page.locator('[data-existing-photo]');
         check(await existing.count() === 2, 'Existing photos missing from editor');
+        const firstId = await existing.first().getAttribute('data-existing-photo');
         const secondId = await existing.nth(1).getAttribute('data-existing-photo');
         // Restored checkbox values must update the retained count and controls.
         await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => {
@@ -1121,6 +1131,11 @@ const fs = require('node:fs');
         await page.keyboard.press('Enter');
         check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Existing cover did not move first');
         check(await existing.first().getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => el === document.activeElement), 'Existing cover reorder lost focus');
+        await existing.first().getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => el.form.reset());
+        await page.waitForFunction(id => document.querySelector('[data-existing-photo]').dataset.existingPhoto === id, firstId);
+        check(await existing.first().locator('[data-existing-caption]').textContent() === 'Cover photo', 'Reset did not restore original cover');
+        await existing.nth(1).locator('[data-existing-cover]').click();
+        check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Cover reorder after reset failed');
         await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).uncheck();
         await page.getByRole('button', { name: 'Save changes' }).click();
         await page.waitForURL(url => url.pathname === '/account/listings');

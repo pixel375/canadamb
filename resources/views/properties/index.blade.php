@@ -51,18 +51,18 @@
         @endif
         <section class="seller-listing-grid">
             @forelse($items as $item)
-                <article class="panel seller-listing-card">
-                    <div class="seller-listing-top"><div class="seller-listing-thumbnail">@if($photo = $item->photos->first())<img src="/account/properties/{{ $item->id }}/media/{{ $photo->id }}" alt="" loading="lazy">@else<x-icon name="house" size="28"/>@endif</div><div class="member-listing-info"><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span><h2>{{ $item->title }}</h2><p>{{ $item->location->name }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }}</p><p>CAD {{ number_format($item->price_cents / 100, 2) }}{{ $item->transaction === 'rent' ? ' / month' : '' }}</p></div></div>
+                <article class="panel seller-listing-card" aria-labelledby="property-title-{{ $item->id }}">
+                    <div class="seller-listing-top"><div class="seller-listing-thumbnail">@if($photo = $item->photos->first())<img src="/account/properties/{{ $item->id }}/media/{{ $photo->id }}" alt="" loading="lazy">@else<x-icon name="house" size="28"/>@endif</div><div class="member-listing-info"><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span><h2 id="property-title-{{ $item->id }}">{{ $item->title }}</h2><p>{{ $item->location->name }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }}</p><p>CAD {{ number_format($item->price_cents / 100, 2) }}{{ $item->transaction === 'rent' ? ' / month' : '' }}</p></div></div>
                     <p class="seller-lifecycle-note">{{ match($item->status) { 'draft' => 'Not submitted. Edit and complete the authority declaration when ready.', 'submitted' => 'Waiting for private review.', 'changes_requested' => 'The reviewer has requested changes.', 'reviewed' => 'Private review completed. Not authorized for publication.', 'published' => 'Publication record created. Expiry and current eligibility determine visibility.', 'withdrawn' => 'Advertisement withdrawn from public view.', 'sold' => 'Property reported sold.', default => 'Private property record.' } }}</p>
                     @if($item->status === 'published' && ($expiry = $publicationDates->get($item->id)))
                         <p class="field-note">{{ \Illuminate\Support\Carbon::parse($expiry)->isPast() ? 'Expired on' : 'Expires' }} {{ \Illuminate\Support\Carbon::parse($expiry)->format('M j, Y') }}</p>
                     @endif
                     @if(in_array($item->status, ['submitted', 'reviewed'], true))
-                        <label class="checkbox-line"><input form="property-batch-withdraw" type="checkbox" name="properties[]" value="{{ $item->id }}"> Select to return to draft</label>
+                        <label class="checkbox-line"><input form="property-batch-withdraw" type="checkbox" name="properties[]" value="{{ $item->id }}" aria-describedby="property-title-{{ $item->id }}"> Select to return to draft</label>
                         <input form="property-batch-withdraw" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
                     @if(in_array($item->status, ['draft', 'changes_requested'], true))
-                        <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}"> Select for private review</label>
+                        <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}" aria-describedby="property-title-{{ $item->id }}"> Select for private review</label>
                         <input form="property-batch-submit" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
                     <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="/account/properties/{{ $item->id }}{{ $returnQuery }}">Open draft</a><a class="text-link" href="/account/properties/{{ $item->id }}/duplicate{{ $returnQuery }}">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="/account/properties/{{ $item->id }}/edit{{ $returnQuery }}">Edit draft</a>@endif</div>
