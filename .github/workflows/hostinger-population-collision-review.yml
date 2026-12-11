@@ -1,5 +1,8 @@
 name: Manitoba production population collision review (read only)
 on:
+  workflow_run:
+    workflows: ['Deploy CanadaMB Prelaunch']
+    types: [completed]
   workflow_dispatch:
     inputs:
       commit_sha:
@@ -19,32 +22,63 @@ permissions:
   actions: read
 jobs:
   source:
+    if: >-
+      github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == 'pixel375/canadamb' &&
+      github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 6
+    outputs:
+      ready: ${{ steps.receipts.outputs.ready }}
+      sha: ${{ steps.receipts.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
-      EXPECTED_SHA: ${{ inputs.commit_sha }}
+      EXPECTED_SHA: ${{ inputs.commit_sha || github.event.workflow_run.head_sha }}
       SOURCE_RUN: ${{ inputs.population_run }}
-      DEPLOY_RUN: ${{ inputs.deployment_run }}
+      DEPLOY_RUN: ${{ inputs.deployment_run || github.event.workflow_run.id }}
     steps:
       - name: Require successful exact main source and deployment receipts
+        id: receipts
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$SOURCE_RUN" =~ ^[0-9]+$ && "$DEPLOY_RUN" =~ ^[0-9]+$ ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$DEPLOY_RUN" =~ ^[0-9]+$ ]]
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" || "$EXPECTED_SHA" != "$latest" ]]; then
+            echo 'The release is no longer current main; no production review.'
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            # Only geographically relevant commits have an exact source push run.
+            # Never substitute a prior commit, or use a PR artifact.
+            indexed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/manitoba-population-review.yml/runs?head_sha=$EXPECTED_SHA&event=push&branch=main&per_page=100")
+            SOURCE_RUN=$(jq -r --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push" and .head_repository.full_name == $repo)] | if length > 0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$indexed")
+            if [[ -z "$SOURCE_RUN" ]]; then
+              echo 'No exact-main population source run found; no production review.'
+              exit 0
+            fi
+          fi
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
           for pair in "$SOURCE_RUN:manitoba-population-review.yml" "$DEPLOY_RUN:hostinger-deploy.yml"; do
             id=${pair%%:*}
             file=${pair#*:}
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$file" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success" and .path == $path' >/dev/null
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$file" --arg repo "$GITHUB_REPOSITORY" '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .conclusion == "success" and .path == $path' >/dev/null
           done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
+          echo "source_run=$SOURCE_RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: steps.receipts.outputs.ready == 'true'
         with:
           name: population-evidence-unreviewed
           path: ${{ runner.temp }}/population-review
-          run-id: ${{ inputs.population_run }}
+          run-id: ${{ steps.receipts.outputs.source_run }}
           github-token: ${{ github.token }}
       - name: Bind public CGN snapshot to the exact source receipt
+        if: steps.receipts.outputs.ready == 'true'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -70,6 +104,7 @@ jobs:
           PY
           tar -czf "$RUNNER_TEMP/population-public-inputs.tar.gz" -C "$dir" population-evidence.json cgn.csv
       - uses: actions/upload-artifact@v4
+        if: steps.receipts.outputs.ready == 'true'
         with:
           name: population-public-inputs
           path: ${{ runner.temp }}/population-public-inputs.tar.gz
@@ -77,6 +112,7 @@ jobs:
           retention-days: 1
   review:
     needs: source
+    if: needs.source.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: hostinger-prelaunch
@@ -88,7 +124,7 @@ jobs:
       - name: Run bounded read-only collision review on exact active release
         shell: bash
         env:
-          EXPECTED_SHA: ${{ inputs.commit_sha }}
+          EXPECTED_SHA: ${{ needs.source.outputs.sha }}
           SSH_HOST: ${{ vars.HOSTINGER_HOST }}
           SSH_PORT: ${{ vars.HOSTINGER_PORT }}
           SSH_USER: ${{ vars.HOSTINGER_USER }}

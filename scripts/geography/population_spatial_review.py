@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from shapely.geometry import Point, shape
 
-from population_identity_review import cgn_names, identity_review, importer_starters
+from population_identity_review import AREA_TERMS, SETTLEMENT_TERMS, cgn_names, identity_review, importer_starters
 from population_review import POPULATION_TABLES, THRESHOLD, boundary_ids, eligible_boundary_names, joined_counts, known_count
 
 CRS_NAMES = {
@@ -168,6 +168,39 @@ def candidate_receipt(evidence, points, names, starters, populations, sources):
     }
 
 
+def public_review_summary(receipt, names, public_labels, starters):
+    """Bounded public CGN source labels; never names from the application database."""
+    if len(receipt["candidates"]) > 100:
+        raise ValueError("Too many public candidates for bounded review")
+    by_name = defaultdict(list)
+    for ident, (key, term) in names.items():
+        by_name[key].append((ident, term))
+    review = []
+    for row in receipt["candidates"]:
+        ident = row["cgn_id"]
+        matches = by_name[names[ident][0]]
+        review.append({
+            "cgn_id": ident, "official_source_name": public_labels[ident],
+            "source_feature_class": names[ident][1],
+            "census_geographies": row["corroborated_geographies"],
+            "same_name_other_settlement_ids": sorted(key for key, term in matches
+                                                     if key != ident and term in SETTLEMENT_TERMS),
+            "same_name_area_ids": sorted(key for key, term in matches if term in AREA_TERMS),
+            "decision": "unreviewed",
+        })
+    counts = Counter(term for _, term in names.values())
+    area_overlap = sum(any(term in AREA_TERMS for _, term in group)
+                       and any(term in SETTLEMENT_TERMS for _, term in group)
+                       for group in by_name.values())
+    return {
+        "public_candidate_review": review,
+        "public_source_inventory_by_class": dict(sorted(counts.items())),
+        "cross_class_name_groups": area_overlap,
+        "mapped_starter_count": len(starters),
+        "scope": "Official names only; classes are not approval, inhabited status or Indigenous identity.",
+    }
+
+
 def main(root, importer_file, output=None):
     census, polygons, hashes, populations, sources = [], {}, {}, {}, {}
     for table in POPULATION_TABLES:
@@ -200,7 +233,8 @@ def main(root, importer_file, output=None):
             with archive.open(members[0]) as csv_file:
                 sources["cgn_csv_sha256"] = hashlib.file_digest(csv_file, "sha256").hexdigest()
         source.seek(0)
-        names = cgn_names(source)
+        labels = {}
+        names = cgn_names(source, labels)
         rows, _ = identity_review(census, names)
         source.seek(0)
         points = candidate_points(source, {ident for row in rows for ident in row["settlement_candidate_ids"]})
@@ -214,6 +248,8 @@ def main(root, importer_file, output=None):
             json.dump(receipt, stream, sort_keys=True, indent=2, allow_nan=False)
             stream.write("\n")
         print("Evidence receipt:", len(receipt["candidates"]), "unreviewed distinct candidates; no selection created.")
+        # Public-source-only record labels enable actual editorial identity review.
+        print(json.dumps(public_review_summary(receipt, names, labels, starters), sort_keys=True, ensure_ascii=True))
     print(json.dumps({"geometry_sha256": hashes, "eligible_census_rows": len(rows),
                       **spatial_review(rows, points, polygons, starters)}, sort_keys=True))
     print("Point containment is corroboration only; all candidates remain unreviewed. No import.")

@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import Polygon
 
-from population_spatial_review import candidate_receipt, census_polygons, spatial_evidence, spatial_review
+from population_spatial_review import candidate_receipt, census_polygons, public_review_summary, spatial_evidence, spatial_review
 
 
 class SpatialReviewTest(unittest.TestCase):
@@ -59,6 +59,23 @@ class SpatialReviewTest(unittest.TestCase):
         self.assertEqual(evidence, spatial_evidence(list(reversed(rows)), points, polygons, starters))
         with self.assertRaises(ValueError):
             spatial_evidence(rows + [rows[0]], points, polygons, starters)
+
+    def test_public_review_summary_separates_settlements_from_administrative_names(self):
+        names = {"AAAAA": ("fixture", "Locality"), "BBBBB": ("fixture", "Northern Community"),
+                 "CCCCC": ("fixture", "Indian Reserve"), "DDDDD": ("other", "Rural Municipality")}
+        receipt = {"candidates": [{"cgn_id": "AAAAA", "corroborated_geographies": ["example"]}]}
+        labels = {key: value[0].title() for key, value in names.items()}
+        result = public_review_summary(receipt, names, labels, {})
+        self.assertEqual(result["public_candidate_review"], [{
+            "cgn_id": "AAAAA", "official_source_name": "Fixture", "source_feature_class": "Locality",
+            "census_geographies": ["example"], "same_name_other_settlement_ids": ["BBBBB"],
+            "same_name_area_ids": ["CCCCC"], "decision": "unreviewed",
+        }])
+        self.assertEqual(result["cross_class_name_groups"], 1)
+        self.assertEqual(result["public_source_inventory_by_class"]["Indian Reserve"], 1)
+        self.assertNotIn("ids", result)
+        with self.assertRaises(ValueError):
+            public_review_summary({"candidates": receipt["candidates"] * 101}, names, labels, {})
 
     def test_polygon_snapshot_requires_exact_ids_and_valid_coordinates(self):
         feature = {"type": "Feature", "properties": {"DGUID": "one", "PRUID": "46"},

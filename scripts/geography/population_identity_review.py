@@ -22,8 +22,8 @@ AREA_TERMS = {
 REQUIRED = ("CGNDB ID", "Geographical Name", "Generic Term", "Province - Territory")
 
 
-def cgn_names(source):
-    """Index only importer-supported Manitoba feature classes; do not emit raw labels."""
+def cgn_names(source, public_labels=None):
+    """Index importer-supported Manitoba feature classes; optional official labels for bounded review."""
     with ZipFile(source) as archive:
         members = [member for member in archive.infolist()
                    if not member.is_dir() and member.filename.lower().endswith(".csv")]
@@ -50,6 +50,13 @@ def cgn_names(source):
                 if ident in records and records[ident] != record:
                     raise ValueError("Conflicting CGN identifier")
                 records[ident] = record
+                if public_labels is not None:
+                    label = name.strip()
+                    if any(ord(char) < 32 or ord(char) == 127 for char in label):
+                        raise ValueError("Control character in public place label")
+                    if ident in public_labels and public_labels[ident] != label:
+                        raise ValueError("Conflicting public place label")
+                    public_labels[ident] = label
     if not records:
         raise ValueError("No supported Manitoba records")
     return records

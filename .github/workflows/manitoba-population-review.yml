@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - '.github/workflows/manitoba-population-review.yml'
+      - '.github/workflows/hostinger-population-collision-review.yml'
       - 'scripts/geography/population_review.py'
       - 'scripts/geography/test_population_review.py'
       - 'scripts/geography/population_identity_review.py'
