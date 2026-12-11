@@ -3,7 +3,8 @@ set -Eeuo pipefail
 repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-app="$tmp/app"
+export HOME="$tmp"
+app="$HOME/domains/canadamb.ca/canadamb-app"
 source="$app/source"
 mkdir -p "$app/releases" "$app/shared/storage/app" "$app/shared/storage/logs" "$app/shared/backups" "$source"
 printf 'private fixture\n' > "$app/shared/.env"
@@ -30,12 +31,13 @@ for i in 1 2 3 4 5; do
     case "$i" in 1) oldest=$id;; 2) older=$id;; 3) unknown=$id;; 4) rollback=$id;; 5) active=$id;; esac
 done
 ln -s "$app/releases/$active" "$app/current"
+touch "$app/update.lock"
 rm "$app/releases/$unknown/.prepared"
 touch "$app/update.pause"
-if bash "$repo/deploy/reclaim-inactive-code.sh" "$app" "$active"; then exit 1; fi
+if bash "$repo/deploy/reclaim-inactive-code.sh" --pre-intake; then exit 1; fi
 test -d "$app/releases/$oldest"
 rm "$app/update.pause"
-bash "$repo/deploy/reclaim-inactive-code.sh" "$app" "$active"
+bash "$repo/deploy/reclaim-inactive-code.sh" --pre-intake
 test ! -e "$app/releases/$oldest"
 test ! -e "$app/releases/$older"
 test -d "$app/releases/$unknown"

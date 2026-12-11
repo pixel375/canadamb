@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Invoked inside the guarded update lock, before preparation. Code releases only.
+# Code releases only. Pre-intake mode owns both locks; the upgrade caller already owns update.lock.
 # Never inspect, require, modify or delete any backup, shared data or unknown release.
 set -Eeuo pipefail
-[[ $# == 2 ]] || exit 2
-app=$1
-expected=$2
+if [[ $# == 1 && "$1" == --pre-intake ]]; then
+    app="$HOME/domains/canadamb.ca/canadamb-app"
+    [[ -d "$app" && ! -L "$app" && "$(readlink -e "$app")" == "$app" &&
+       ! -L "$app/update.lock" && -f "$app/update.lock" ]] || exit 1
+    exec 8>"$app/update.lock"
+    flock -w 30 8 || exit 1
+    pointer=$(readlink -e "$app/current")
+    expected=${pointer##*/}
+    [[ "$pointer" == "$app/releases/$expected" ]] || exit 1
+elif [[ $# == 2 ]]; then
+    app=$1
+    expected=$2
+else
+    exit 2
+fi
 releases="$app/releases"
 source="$app/source"
 shared="$app/shared"

@@ -165,6 +165,11 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
       SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
     steps:
+      - name: Checkout verified release helpers
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: prelaunch-build-${{ inputs.commit_sha }}
@@ -192,6 +197,23 @@ jobs:
             }
           done
           echo "Trusted source and asset archive verified."
+      - name: Reclaim verified inactive code before asset intake
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REPOSITORY" == pixel375/canadamb && "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ &&
+             "$(git rev-parse HEAD)" == "$DEPLOY_SHA" ]] || exit 1
+          # Stream the immutable reviewed script: no extra remote file, Git fetch,
+          # archive extraction or Composer install is needed before reclamation.
+          if git cat-file -e "$DEPLOY_SHA:deploy/reclaim-inactive-code.sh" 2>/dev/null; then
+            if ! git show "$DEPLOY_SHA:deploy/reclaim-inactive-code.sh" | \
+              ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+                -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
+                -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
+                "$SSH_USER@$SSH_HOST" bash -s -- --pre-intake; then
+              echo 'Pre-intake code housekeeping unavailable; continuing guarded update.'
+            fi
+          fi
       - name: Create private Hostinger intake directory
         shell: bash
         run: |
