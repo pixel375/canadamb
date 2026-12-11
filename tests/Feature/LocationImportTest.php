@@ -6,6 +6,9 @@ use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\CommunityRadius;
+use App\Support\LocalWeather;
+use App\Support\LocationScope;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +150,42 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_population_evidence_collision_review_is_read_only_and_cannot_be_applied(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $manifest = tempnam(sys_get_temp_dir(), 'canadamb-evidence-');
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,Review Place,Locality,50.1,-99.1,Manitoba\n"
+                ."TST02,New Place,Locality,50.2,-99.2,Manitoba\n";
+            file_put_contents($file, $csv);
+            Location::create(['name' => 'Review Place', 'slug' => 'existing-review-place', 'type' => 'rural locality',
+                'province' => 'MB', 'selectable' => true, 'source_id' => Location::where('slug', 'manitoba')->sole()->source_id]);
+            $before = DB::table('locations')->orderBy('id')->get()->toArray();
+            $sourceCount = DB::table('location_sources')->count();
+            $evidence = ['schema' => 'canadamb-population-evidence-v1', 'decision' => 'unreviewed',
+                'sources' => ['cgn_csv_sha256' => hash('sha256', $csv)], 'candidates' => [
+                    ['cgn_id' => 'TST01', 'source_feature_class' => 'Locality', 'latitude' => 50.1, 'longitude' => -99.1, 'decision' => 'unreviewed'],
+                    ['cgn_id' => 'TST02', 'source_feature_class' => 'Locality', 'latitude' => 50.2, 'longitude' => -99.2, 'decision' => 'unreviewed'],
+                ]];
+            file_put_contents($manifest, json_encode($evidence));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])
+                ->expectsOutputToContain('existing_name_requires_review')
+                ->expectsOutputToContain('no_exact_collision_detected')
+                ->assertSuccessful();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest, '--apply' => true])->assertFailed();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertFailed();
+            $evidence['candidates'][] = $evidence['candidates'][0];
+            file_put_contents($manifest, json_encode($evidence));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])->assertFailed();
+            $this->assertEquals($before, DB::table('locations')->orderBy('id')->get()->toArray());
+            $this->assertDatabaseCount('location_sources', $sourceCount);
+        } finally {
+            unlink($file);
+            unlink($manifest);
+        }
+    }
+
     public function test_reviewed_duplicate_name_settlements_preserve_distinct_ids_and_publication_scope(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
@@ -166,10 +205,10 @@ class LocationImportTest extends TestCase
             $this->assertNotSame($near->id, $far->id);
             $this->assertNotSame($near->slug, $far->slug);
             $this->assertDatabaseMissing('locations', ['source_key' => 'TST03']);
-            $this->assertTrue(\App\Support\LocalWeather::supported($near));
-            $this->assertContains($near->id, \App\Support\CommunityRadius::within(Location::where('slug', 'elkhorn')->sole(), 50));
-            $this->assertNotContains($far->id, \App\Support\CommunityRadius::within($near, 50));
-            $this->assertSame('place:'.$near->slug, \App\Support\LocationScope::jobValue($near));
+            $this->assertTrue(LocalWeather::supported($near));
+            $this->assertContains($near->id, CommunityRadius::within(Location::where('slug', 'elkhorn')->sole(), 50));
+            $this->assertNotContains($far->id, CommunityRadius::within($near, 50));
+            $this->assertSame('place:'.$near->slug, LocationScope::jobValue($near));
             $member = User::factory()->withLaunchTerms()->create();
             $this->actingAs($member)->post('https://canadamb.ca/community?location='.$far->slug, [
                 'title' => 'Imported community scope fixture', 'body' => 'A synthetic publication at the selected community.',

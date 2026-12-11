@@ -10,7 +10,7 @@ use RuntimeException;
 
 class ImportManitobaPlaces extends Command
 {
-    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--review-output= : Write a new local JSON candidate review file without applying} {--rehearsal-only : Permit full import in a disposable testing environment only}';
+    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--review-output= : Write a new local JSON candidate review file without applying} {--rehearsal-only : Permit full import in a disposable testing environment only} {--population-evidence= : Read-only collision review of unapproved population evidence}';
 
     protected $description = 'Validate or import a reviewed English Manitoba CGNDB CSV';
 
@@ -75,6 +75,21 @@ class ImportManitobaPlaces extends Command
             fclose($stream);
         }
 
+        if ($this->option('population-evidence') !== null) {
+            try {
+                if ($this->option('apply') || $this->option('selection') !== null || $this->option('review-output') !== null || $this->option('rehearsal-only')) {
+                    throw new RuntimeException('Population evidence is read-only and cannot be combined with other import options.');
+                }
+                $this->reviewPopulationEvidence($rows, $checksum);
+            } catch (RuntimeException $exception) {
+                $this->error($exception->getMessage());
+
+                return self::FAILURE;
+            }
+
+            return self::SUCCESS;
+        }
+
         if ($rows === []) {
             $this->error('The CSV contained no eligible Manitoba place records.');
 
@@ -136,6 +151,67 @@ class ImportManitobaPlaces extends Command
         $this->info('Imported selected places and preserved existing starter location IDs.');
 
         return self::SUCCESS;
+    }
+
+    private function reviewPopulationEvidence(array $rows, string $checksum): void
+    {
+        $path = $this->option('population-evidence');
+        if (! is_string($path) || ! is_file($path) || ! is_readable($path)) {
+            throw new RuntimeException('Provide a readable population evidence file.');
+        }
+        $bytes = file_get_contents($path, false, null, 1_000_001);
+        if ($bytes === false || strlen($bytes) > 1_000_000) {
+            throw new RuntimeException('Population evidence exceeds its size limit.');
+        }
+        $evidence = json_decode($bytes, true);
+        $candidates = $evidence['candidates'] ?? null;
+        if (($evidence['schema'] ?? null) !== 'canadamb-population-evidence-v1'
+            || ($evidence['decision'] ?? null) !== 'unreviewed'
+            || ($evidence['sources']['cgn_csv_sha256'] ?? null) !== $checksum
+            || ! is_array($candidates) || ! array_is_list($candidates) || count($candidates) > 100
+            || array_key_exists('ids', $evidence)) {
+            throw new RuntimeException('Population evidence must be unreviewed, bounded and bound to the exact CSV.');
+        }
+        $selected = [];
+        foreach ($candidates as $candidate) {
+            $id = $candidate['cgn_id'] ?? null;
+            if (! is_string($id) || ! preg_match('/^[A-Z0-9]{5}$/D', $id)
+                || ! isset($rows[$id]) || isset($selected[$id]) || isset(self::STARTERS[$id])
+                || ($candidate['decision'] ?? null) !== 'unreviewed'
+                || $this->reviewClass($rows[$id]) !== 'settlement candidate'
+                || (self::TYPES[$candidate['source_feature_class'] ?? ''] ?? null) !== $rows[$id]['type']
+                || ! is_numeric($candidate['latitude'] ?? null) || ! is_numeric($candidate['longitude'] ?? null)
+                || (float) $candidate['latitude'] !== (float) $rows[$id]['latitude']
+                || (float) $candidate['longitude'] !== (float) $rows[$id]['longitude']) {
+                throw new RuntimeException('Population evidence contains an inconsistent or repeated candidate.');
+            }
+            $selected[$id] = $rows[$id];
+        }
+        $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
+        $inventory = Location::where('province', 'MB')->orderBy('id')->limit(5001)
+            ->get(['id', 'name', 'slug', 'source_id', 'source_key', 'selectable']);
+        if ($inventory->count() > 5000) {
+            throw new RuntimeException('Location inventory exceeds the bounded collision review limit.');
+        }
+        $results = [];
+        foreach ($selected as $id => $record) {
+            $existing = $inventory->first(fn (Location $place) => $sourceId !== null && (int) $place->source_id === (int) $sourceId && $place->source_key === $id);
+            $sameName = $inventory->contains(fn (Location $place) => (! $existing || ! $place->is($existing))
+                && $this->normalizedName(['name' => $place->name]) === $this->normalizedName($record));
+            $slug = $this->slug($id, $record);
+            $slugConflict = Location::where('slug', $slug)->when($existing, fn ($query) => $query->whereKeyNot($existing->id))->exists();
+            $status = match (true) {
+                $slugConflict => 'slug_conflict',
+                $existing !== null && ($existing->slug !== $slug || $existing->name !== $record['name'] || ! $existing->selectable) => 'existing_source_requires_review',
+                $sameName => 'existing_name_requires_review',
+                $existing !== null => 'existing_source_match',
+                default => 'no_exact_collision_detected',
+            };
+            $results[] = ['cgn_id' => $id, 'status' => $status];
+        }
+        $this->line(json_encode(['csv_sha256' => $checksum, 'candidate_count' => count($selected),
+            'results' => $results, 'decision' => 'unreviewed'], JSON_THROW_ON_ERROR));
+        $this->info('Read-only collision review. No records written; no import approval.');
     }
 
     private function selectedRows(array $rows, string $checksum): array
