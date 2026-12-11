@@ -349,6 +349,20 @@ const fs = require('node:fs');
                         check(await more.locator('[name="' + advancedField + '"]').count() === 1, 'Advanced control missing: ' + path);
                         await more.locator('summary').click();
                         check(await more.locator('[name="' + advancedField + '"]').isVisible(), 'Advanced field inaccessible: ' + path);
+                        if (path === '/jobs') {
+                            if (host === hosts[1]) {
+                                const nearby = form.getByRole('link', { name: 'Browse within 50 km on CanadaMB' });
+                                check(await nearby.isVisible(), 'Local job radius link missing');
+                                const target = new URL(await nearby.getAttribute('href'), host);
+                                check(target.origin === hosts[0] && target.pathname === '/jobs' && target.searchParams.get('radius') === '50' && target.searchParams.get('location') === 'Brandon', 'Invalid local job radius link');
+                                check(await nearby.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Local job radius link overflows its own track');
+                                check(await form.locator('[name="radius"]').count() === 0, 'Local jobs must not expose network radius filtering');
+                            } else {
+                                const radius = form.getByRole('combobox', { name: 'Search radius' });
+                                check(await radius.isVisible(), 'Network job radius control missing');
+                                check(await radius.getAttribute('aria-describedby') === 'community-radius-help', 'Radius help not associated with control');
+                            }
+                        }
                         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Expanded filters overflow: ' + host + path + ' ' + width);
                     }
                     await page.goto(host + '/jobs?sort=deadline');

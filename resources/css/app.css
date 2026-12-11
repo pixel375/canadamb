@@ -135,6 +135,10 @@ p { color: var(--muted); }
 .form-stack { display: grid; gap: 14px; }
 .form-grid, .filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); align-items: end; gap: 12px; }
 .filter-bar { margin-bottom: 20px; }
+/* Radius help and cross-portal links must not overflow narrow auto-fit tracks. */
+.filter-bar .radius-network-link, .filter-bar .radius-help { grid-column: 1 / -1; min-width: 0; max-width: 100%; }
+.radius-network-link { display: block; white-space: normal; overflow-wrap: anywhere; }
+.radius-help { overflow-wrap: anywhere; }
 .form-stack label,.form-grid label,.filter-bar label { display: grid; gap: 4px; font-weight: 700; font-size: .88rem; }
 .form-stack label.checkbox, .form-stack label.checkbox-line { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: fit-content; max-width: 100%; }
 .form-stack label.checkbox-line input[type=checkbox] { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; }

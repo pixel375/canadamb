@@ -78,7 +78,7 @@
                     <x-community-filter :places="$locations" :selected="$filters['location'] ?? null" label="Community"/>
                     <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
                 @elseif(\App\Support\CommunityRadius::point($site->location) !== null)
-                    <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/real-estate?'.http_build_query(['location' => $site->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
+                    <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/real-estate?'.http_build_query(['location' => $site->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
