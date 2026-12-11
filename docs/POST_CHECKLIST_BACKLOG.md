@@ -7,3 +7,11 @@ Owner requested these on 2026-12-09. They are queued after the active launch che
 - [ ] **Add Hunting & Trapping to Marketplace**, preferably as a subcategory of Outdoors. Keep existing listing restrictions, prohibited goods and moderation rules. Verify posting, discovery/search, filters and existing category links on both portals.
 - [ ] **Add a network-wide logo and icon uploader in Admin.** Current code has an optional site logo URL and generated default icons, but no upload control in Admin Settings or Theme. Provide separate uploads for the shared site-header logo and one high-resolution square icon master. Generate the browser tab/bookmark favicon, Apple touch icon, and installable app (PWA) icons, including a separately composed maskable variant. Preserve intentional transparency and logo proportions, preview small icons and maskable crops before publishing, and keep existing branding as the fallback. Use admin-only validation and a single publish across CanadaMB, BrandonMB and future network sites; keep each portal’s name, theme and app identity separate. Verify asset refresh on both current sites and preserve the private access gates.
 - [ ] **Visual changes.** Await the owner's specific requests. Do not start redesigns during the priority checklist.
+
+## Owner additions — 2026-12-10
+
+Active pre-launch scope, tracked in [master checklist #35](https://github.com/pixel375/canadamb/issues/35), A38–A40:
+
+- [ ] Distance-based discovery: radius from a selected community, using verified public community coordinates and straight-line kilometres. Preserve fixed local publishing scope and exact-location browsing; support explicit nearby discovery through CanadaMB, compatible filters and pagination. No precise device GPS collection by default.
+- [ ] Clickable full local weather forecast: hourly and upcoming days supported by the existing provider plan, same account/fixed-portal weather location, shared provider budget, bounded caching and accessible mobile/desktop detail; graceful provider failure.
+- [ ] Less intrusive WeatherAPI credit: retain the existing linked attribution, reduce visual prominence and keep readable. Do not remove attribution without confirming applicable terms; reassess placement when forecast detail is implemented.

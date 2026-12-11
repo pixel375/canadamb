@@ -66,6 +66,7 @@ class LocalContextTest extends TestCase
             ->assertSee('data-manitoba-clock', false)
             ->assertDontSee('Manitoba time')
             ->assertDontSee('data-weather-observed', false)
+            ->assertSee('class="weather-credit" href="https://www.weatherapi.com/"', false)
             ->assertDontSee('Informational only');
         $this->get('https://brandonmb.ca/?location=winnipeg')->assertOk()
             ->assertSee('data-local-weather="/local-weather/'.$brandon->id.'"', false);
