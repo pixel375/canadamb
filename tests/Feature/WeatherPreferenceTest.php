@@ -35,6 +35,28 @@ class WeatherPreferenceTest extends TestCase
         Http::preventStrayRequests();
     }
 
+    public function test_imported_community_weather_uses_its_coordinates_and_keeps_portal_scope(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        try {
+            file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\nTST01,Weather Expansion Fixture,Locality,50.123,-99.456,Manitoba\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertSuccessful();
+        } finally {
+            unlink($file);
+        }
+        $place = Location::where('source_key', 'TST01')->sole();
+        $member = User::factory()->create();
+        DB::table('user_signup_locations')->insert(['user_id' => $member->id, 'location_id' => $place->id, 'created_at' => now()]);
+        Http::fake(['https://api.weatherapi.com/v1/current.json*' => Http::response(['current' => [
+            'temp_c' => -8, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp,
+        ]])]);
+        $this->actingAs($member)->getJson('https://canadamb.ca/local-weather/account?location=brandon')->assertOk()->assertJsonPath('place', $place->name);
+        $this->getJson('https://canadamb.ca/local-weather/'.$place->id)->assertOk()->assertJsonPath('place', $place->name);
+        $this->getJson('https://brandonmb.ca/local-weather/'.$place->id)->assertNotFound();
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['q'] === '50.123,-99.456');
+    }
+
     public function test_account_weather_does_not_follow_the_browse_filter_or_override_the_local_portal(): void
     {
         $member = User::factory()->create();

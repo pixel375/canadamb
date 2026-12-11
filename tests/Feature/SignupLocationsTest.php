@@ -98,6 +98,32 @@ class SignupLocationsTest extends TestCase
         $this->assertDatabaseCount('users', 1);
     }
 
+    public function test_new_imported_community_signup_is_distinct_from_browsing_preference(): void
+    {
+        Notification::fake();
+        config(['network.signup_locations' => true]);
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        try {
+            file_put_contents($file, "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\nTST01,Signup Expansion Fixture,Locality,50.1,-99.1,Manitoba\n");
+            $this->artisan('locations:import-cgn', ['file' => $file, '--apply' => true, '--rehearsal-only' => true])->assertSuccessful();
+        } finally {
+            unlink($file);
+        }
+        $place = Location::where('source_key', 'TST01')->sole();
+        $main = 'https://canadamb.ca';
+        $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Expansion member',
+            'email' => 'expansion@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567',
+            'location_id' => $place->id, 'location_public' => '1'];
+        $this->get($main.'/register')->assertOk()->assertSee($place->name);
+        $this->post('https://brandonmb.ca/register', $data)->assertSessionHasErrors('location_id');
+        $this->post($main.'/register', $data)->assertSessionHasNoErrors()->assertRedirect();
+        $member = User::where('email', $data['email'])->sole();
+        $member->forceFill(['email_verified_at' => now()])->save();
+        $this->actingAs($member)->get($main.'/account/settings')->assertOk()->assertSee($place->name);
+        $this->post($main.'/communities/preference', ['location' => 'brandon'])->assertRedirect();
+        $this->assertDatabaseHas('user_signup_locations', ['user_id' => $member->id, 'location_id' => $place->id]);
+    }
+
     public function test_provincial_signup_requires_selectable_community_and_public_acknowledgment(): void
     {
         Notification::fake();

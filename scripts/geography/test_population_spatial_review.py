@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import Polygon
 
-from population_spatial_review import census_polygons, spatial_review
+from population_spatial_review import candidate_receipt, census_polygons, spatial_evidence, spatial_review
 
 
 class SpatialReviewTest(unittest.TestCase):
@@ -29,6 +29,36 @@ class SpatialReviewTest(unittest.TestCase):
         })
         self.assertEqual(result["distinct_unmapped_interior_candidate_ids"], 1)
         self.assertEqual(result["unmapped_ids_seen_in_multiple_census_rows"], 1)
+
+    def test_receipt_deduplicates_ids_preserves_conflicts_and_never_approves(self):
+        polygon = Polygon([(-100, 50), (-99, 50), (-99, 51), (-100, 51)])
+        rows = [
+            {"census_dguid": "a", "settlement_candidate_ids": ["NEW"], "area_candidate_ids": []},
+            {"census_dguid": "b", "settlement_candidate_ids": ["NEW"], "area_candidate_ids": []},
+            {"census_dguid": "c", "settlement_candidate_ids": ["NEW"], "area_candidate_ids": ["AREA"]},
+            {"census_dguid": "d", "settlement_candidate_ids": ["OLD"], "area_candidate_ids": []},
+            {"census_dguid": "e", "settlement_candidate_ids": ["EDGE"], "area_candidate_ids": []},
+        ]
+        points = {"NEW": (-99.5, 50.5), "OLD": (-99.6, 50.6), "EDGE": (-100, 50.5)}
+        polygons = {row["census_dguid"]: polygon for row in rows}
+        starters = {"OLD": "old"}
+        names = {key: ("private fixture name", "Town") for key in points}
+        populations = {key: {"table": "fixture", "population_2021": 2000} for key in polygons}
+        evidence = spatial_evidence(rows, points, polygons, starters)
+        receipt = candidate_receipt(evidence, points, names, starters, populations, {"fixture": "hash"})
+        self.assertEqual(len(receipt["candidates"]), 1)
+        candidate = receipt["candidates"][0]
+        self.assertEqual(candidate["cgn_id"], "NEW")
+        self.assertEqual(candidate["corroborated_geographies"], ["a", "b"])
+        self.assertEqual(candidate["all_related_geographies"], ["a", "b", "c"])
+        self.assertTrue(candidate["additional_identity_review_required"])
+        self.assertEqual(candidate["decision"], "unreviewed")
+        self.assertEqual(len(receipt["geographies"]), 5)
+        self.assertNotIn("ids", receipt)
+        self.assertNotIn("private fixture name", str(receipt))
+        self.assertEqual(evidence, spatial_evidence(list(reversed(rows)), points, polygons, starters))
+        with self.assertRaises(ValueError):
+            spatial_evidence(rows + [rows[0]], points, polygons, starters)
 
     def test_polygon_snapshot_requires_exact_ids_and_valid_coordinates(self):
         feature = {"type": "Feature", "properties": {"DGUID": "one", "PRUID": "46"},

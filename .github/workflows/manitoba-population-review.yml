@@ -66,5 +66,12 @@ jobs:
               "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/$layer/query" \
               -o "$sources/$table-geometry.json"
           done
-          /tmp/canadamb-population-venv/bin/python scripts/geography/population_spatial_review.py "$sources" app/Console/Commands/ImportManitobaPlaces.php
+          /tmp/canadamb-population-venv/bin/python scripts/geography/population_spatial_review.py "$sources" app/Console/Commands/ImportManitobaPlaces.php "$RUNNER_TEMP/population-evidence.json"
           /tmp/canadamb-population-venv/bin/python scripts/geography/starter_coordinate_review.py "$sources" database/seeders/DatabaseSeeder.php app/Console/Commands/ImportManitobaPlaces.php
+      - name: Retain bounded public-source evidence (unreviewed, no selection)
+        uses: actions/upload-artifact@v4
+        with:
+          name: population-evidence-unreviewed
+          path: ${{ runner.temp }}/population-evidence.json
+          if-no-files-found: error
+          retention-days: 14

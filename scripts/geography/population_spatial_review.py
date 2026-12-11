@@ -5,14 +5,14 @@ import io
 import json
 import math
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from zipfile import ZipFile
 
 from shapely.geometry import Point, shape
 
 from population_identity_review import cgn_names, identity_review, importer_starters
-from population_review import POPULATION_TABLES, boundary_ids, eligible_boundary_names
+from population_review import POPULATION_TABLES, THRESHOLD, boundary_ids, eligible_boundary_names, joined_counts, known_count
 
 CRS_NAMES = {
     "urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:OGC::CRS84",
@@ -79,18 +79,22 @@ def census_polygons(boundary, expected_ids):
     return result
 
 
-def spatial_review(rows, points, polygons, starters):
-    counts = Counter()
-    interior_unmapped = Counter()
+def spatial_evidence(rows, points, polygons, starters):
+    evidence = []
+    seen = set()
     for row in rows:
+        dguid = row["census_dguid"]
+        if dguid in seen:
+            raise ValueError("Duplicate census geography in evidence")
+        seen.add(dguid)
         candidates = row["settlement_candidate_ids"]
-        polygon = polygons[row["census_dguid"]]
+        polygon = polygons[dguid]
+        inside, edge = [], []
         if not candidates:
             status = "no_settlement_candidate"
         elif polygon is None:
             status = "invalid_or_missing_geometry"
         else:
-            inside, edge = [], []
             for ident in candidates:
                 point = Point(*points[ident])
                 if polygon.contains(point):
@@ -109,8 +113,21 @@ def spatial_review(rows, points, polygons, starters):
                 status = "single_interior_starter_candidate"
             else:
                 status = "single_interior_unmapped_candidate"
-                interior_unmapped[inside[0]] += 1
-        counts[status] += 1
+        evidence.append({
+            "census_dguid": dguid, "classification": status,
+            "settlement_candidate_ids": sorted(candidates),
+            "area_candidate_ids": sorted(row["area_candidate_ids"]),
+            "interior_ids": sorted(inside), "edge_ids": sorted(edge),
+            "decision": "unreviewed",
+        })
+    return sorted(evidence, key=lambda row: row["census_dguid"])
+
+
+def spatial_review(rows, points, polygons, starters):
+    evidence = spatial_evidence(rows, points, polygons, starters)
+    counts = Counter(row["classification"] for row in evidence)
+    interior_unmapped = Counter(row["interior_ids"][0] for row in evidence
+                               if row["classification"] == "single_interior_unmapped_candidate")
     return {
         "spatial_review": dict(sorted(counts.items())),
         "distinct_unmapped_interior_candidate_ids": len(interior_unmapped),
@@ -118,27 +135,91 @@ def spatial_review(rows, points, polygons, starters):
     }
 
 
-def main(root, importer_file):
-    census, polygons, hashes = [], {}, {}
+def candidate_receipt(evidence, points, names, starters, populations, sources):
+    """Public-source identifiers only; not an importer selection or identity approval."""
+    grouped = defaultdict(list)
+    for row in evidence:
+        for ident in row["settlement_candidate_ids"]:
+            grouped[ident].append(row)
+    records = []
+    for ident, related in sorted(grouped.items()):
+        clean = [row for row in related
+                 if row["classification"] == "single_interior_unmapped_candidate"
+                 and row["interior_ids"] == [ident]]
+        if not clean or ident in starters:
+            continue
+        lon, lat = points[ident]
+        records.append({
+            "cgn_id": ident, "source_feature_class": names[ident][1],
+            "latitude": lat, "longitude": lon,
+            "corroborated_geographies": [row["census_dguid"] for row in clean],
+            "all_related_geographies": [row["census_dguid"] for row in related],
+            "additional_identity_review_required": len(clean) != len(related),
+            "decision": "unreviewed", "production_collision_review": "not_performed",
+        })
+    return {
+        "schema": "canadamb-population-evidence-v1", "decision": "unreviewed",
+        "census_year": 2021, "population_threshold": THRESHOLD,
+        "sources": sources, "candidates": records,
+        "geographies": [{**row, **populations[row["census_dguid"]]} for row in evidence],
+        "limitations": ["Census geography counts are not settlement counts or additive.",
+                        "Point containment does not establish identity or permission to import.",
+                        "No production inventory, rural/northern/Indigenous name or alias review."],
+    }
+
+
+def main(root, importer_file, output=None):
+    census, polygons, hashes, populations, sources = [], {}, {}, {}, {}
     for table in POPULATION_TABLES:
-        boundary = json.loads((root / f"{table}.json").read_bytes())
+        boundary_bytes = (root / f"{table}.json").read_bytes()
+        boundary = json.loads(boundary_bytes)
         with (root / f"{table}.zip").open("rb") as source:
-            census.extend(eligible_boundary_names(source, table, boundary))
+            count_hash = hashlib.file_digest(source, "sha256").hexdigest()
+            source.seek(0)
+            eligible = eligible_boundary_names(source, table, boundary)
+            census.extend(eligible)
+            source.seek(0)
+            eligible_ids = {ident for ident, _ in eligible}
+            for ident, count, used_part in joined_counts(source, table, boundary):
+                if ident in eligible_ids:
+                    populations[ident] = {"table": table, "population_2021": known_count(count),
+                                          "used_manitoba_part": used_part}
         geometry = (root / f"{table}-geometry.json").read_bytes()
         hashes[table] = hashlib.sha256(geometry).hexdigest()
+        sources[table] = {"count_archive_sha256": count_hash,
+                          "boundary_identifiers_sha256": hashlib.sha256(boundary_bytes).hexdigest(),
+                          "geometry_sha256": hashes[table]}
         polygons.update(census_polygons(json.loads(geometry), boundary_ids(table, boundary)))
     with (root / "cgn.zip").open("rb") as source:
+        sources["cgn_archive_sha256"] = hashlib.file_digest(source, "sha256").hexdigest()
+        source.seek(0)
+        with ZipFile(source) as archive:
+            members = [m for m in archive.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv")]
+            if len(members) != 1 or not 0 < members[0].file_size <= 15_000_000:
+                raise ValueError("Unexpected CGN archive layout")
+            with archive.open(members[0]) as csv_file:
+                sources["cgn_csv_sha256"] = hashlib.file_digest(csv_file, "sha256").hexdigest()
+        source.seek(0)
         names = cgn_names(source)
         rows, _ = identity_review(census, names)
         source.seek(0)
         points = candidate_points(source, {ident for row in rows for ident in row["settlement_candidate_ids"]})
-    starters = importer_starters(importer_file.read_text(encoding="utf-8"))
+    importer_bytes = importer_file.read_bytes()
+    starters = importer_starters(importer_bytes.decode("utf-8"))
+    sources["importer_sha256"] = hashlib.sha256(importer_bytes).hexdigest()
+    if output is not None:
+        receipt = candidate_receipt(spatial_evidence(rows, points, polygons, starters), points, names,
+                                    starters, populations, sources)
+        with output.open("x", encoding="utf-8") as stream:
+            json.dump(receipt, stream, sort_keys=True, indent=2, allow_nan=False)
+            stream.write("\n")
+        print("Evidence receipt:", len(receipt["candidates"]), "unreviewed distinct candidates; no selection created.")
     print(json.dumps({"geometry_sha256": hashes, "eligible_census_rows": len(rows),
                       **spatial_review(rows, points, polygons, starters)}, sort_keys=True))
     print("Point containment is corroboration only; all candidates remain unreviewed. No import.")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: population_spatial_review.py SOURCE_DIRECTORY IMPORTER_FILE")
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit("Usage: population_spatial_review.py SOURCE_DIRECTORY IMPORTER_FILE [NEW_EVIDENCE_FILE]")
+    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) == 4 else None)

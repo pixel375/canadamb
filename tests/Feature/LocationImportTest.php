@@ -147,6 +147,55 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_reviewed_duplicate_name_settlements_preserve_distinct_ids_and_publication_scope(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $manifest = tempnam(sys_get_temp_dir(), 'canadamb-selection-');
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,Expansion Fixture,Locality,49.98,-101.20,Manitoba\n"
+                ."TST02,Expansion Fixture,Locality,54.80,-99.90,Manitoba\n"
+                ."TST03,Unselected fixture,Indian Reserve,50.1,-99.1,Manitoba\n";
+            file_put_contents($file, $csv);
+            file_put_contents($manifest, json_encode(['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST01', 'TST02']]));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest])->assertSuccessful();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertSuccessful();
+            $near = Location::where('source_key', 'TST01')->sole();
+            $far = Location::where('source_key', 'TST02')->sole();
+            $this->assertNotSame($near->id, $far->id);
+            $this->assertNotSame($near->slug, $far->slug);
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST03']);
+            $this->assertTrue(\App\Support\LocalWeather::supported($near));
+            $this->assertContains($near->id, \App\Support\CommunityRadius::within(Location::where('slug', 'elkhorn')->sole(), 50));
+            $this->assertNotContains($far->id, \App\Support\CommunityRadius::within($near, 50));
+            $this->assertSame('place:'.$near->slug, \App\Support\LocationScope::jobValue($near));
+            $member = User::factory()->withLaunchTerms()->create();
+            $this->actingAs($member)->post('https://canadamb.ca/community?location='.$far->slug, [
+                'title' => 'Imported community scope fixture', 'body' => 'A synthetic publication at the selected community.',
+                'category' => 'general', 'location_id' => $near->id,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+            $thread = CommunityThread::where('title', 'Imported community scope fixture')->sole();
+            $this->assertSame($near->id, $thread->location_id);
+            $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+            $this->get('https://canadamb.ca/community?location='.$near->slug)->assertOk()->assertSee($thread->title);
+            $this->get('https://canadamb.ca/community?location='.$far->slug)->assertOk()->assertDontSee($thread->title);
+            $this->get('https://brandonmb.ca/community?location='.$near->slug)->assertOk()->assertDontSee($thread->title);
+            $this->post('https://brandonmb.ca/community', ['title' => 'Invalid local scope', 'body' => 'A synthetic invalid publication.',
+                'category' => 'general', 'location_id' => $near->id])->assertSessionHasErrors('location_id');
+            $this->post('https://canadamb.ca/communities/preference', ['location' => $near->slug])->assertRedirect();
+            $this->get('https://canadamb.ca/jobs?location=place:'.$near->slug)->assertOk();
+            $this->get('https://canadamb.ca/businesses?location='.$near->slug.'&radius=50')->assertOk();
+            $this->get('https://canadamb.ca/events?location='.$near->slug.'&radius=50')->assertOk();
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertSuccessful();
+            $this->assertSame($near->id, Location::where('source_key', 'TST01')->sole()->id);
+            $this->assertSame($near->id, $thread->fresh()->location_id);
+        } finally {
+            unlink($file);
+            unlink($manifest);
+        }
+    }
+
     public function test_long_imported_slug_fits_existing_public_filter_limits(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
