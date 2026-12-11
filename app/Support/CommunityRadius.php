@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Location;
+
+final class CommunityRadius
+{
+    public const OPTIONS = [25, 50, 100, 250];
+
+    // Already verified CGNDB starter city points; extend only from exact official
+    // identifier evidence, not name-only guesses. Do not mutate stored locations.
+    private const STARTER_POINTS = [
+        'brandon' => ['Brandon', 'city', 49.846944, -99.952222],
+        'winnipeg' => ['Winnipeg', 'city', 49.884444, -97.146389],
+    ];
+
+    public static function point(?Location $place): ?array
+    {
+        if (! $place || $place->province !== 'MB' || ! $place->selectable || $place->type === Location::CUSTOM_TYPE) {
+            return null;
+        }
+        $lat = $place->latitude;
+        $lon = $place->longitude;
+        if ($lat === null && $lon === null && isset(self::STARTER_POINTS[$place->slug])) {
+            [$name, $type, $fallbackLat, $fallbackLon] = self::STARTER_POINTS[$place->slug];
+            if ($place->name === $name && $place->type === $type) {
+                [$lat, $lon] = [$fallbackLat, $fallbackLon];
+            }
+        }
+        if (! is_numeric($lat) || ! is_numeric($lon) || ! is_finite((float) $lat) || ! is_finite((float) $lon)
+            || (float) $lat < 48.9 || (float) $lat > 60.1 || (float) $lon < -102.1 || (float) $lon > -88.8) {
+            return null;
+        }
+
+        return [(float) $lat, (float) $lon];
+    }
+
+    public static function within(?Location $origin, int $radius): array
+    {
+        if (! in_array($radius, self::OPTIONS, true) || ($point = self::point($origin)) === null) {
+            return [];
+        }
+        // Bound the DB work using a conservative bounding rectangle, then
+        // compute exact spherical distance in PHP (same SQLite/MariaDB behavior).
+        // Near Manitoba's northern edge, a longitude degree is ~55 km.
+        [$lat, $lon] = $point;
+        $places = Location::selectable()->where(function ($query) use ($lat, $lon, $radius) {
+            $query->where(fn ($bounds) => $bounds->whereBetween('latitude', [$lat - $radius / 110, $lat + $radius / 110])
+                ->whereBetween('longitude', [$lon - $radius / 50, $lon + $radius / 50]))
+                ->orWhereIn('slug', array_keys(self::STARTER_POINTS));
+        })->select(['id', 'name', 'slug', 'type', 'province', 'selectable', 'latitude', 'longitude'])
+            ->orderBy('id')->limit(5001)->get();
+        if ($places->count() > 5000) {
+            return [];
+        }
+
+        return $places->filter(function (Location $place) use ($point, $radius) {
+            $candidate = self::point($place);
+
+            return $candidate !== null && self::distance($point, $candidate) <= $radius;
+        })->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    private static function distance(array $from, array $to): float
+    {
+        [$lat1, $lon1] = array_map('deg2rad', $from);
+        [$lat2, $lon2] = array_map('deg2rad', $to);
+        $a = sin(($lat2 - $lat1) / 2) ** 2 + cos($lat1) * cos($lat2) * sin(($lon2 - $lon1) / 2) ** 2;
+
+        return 6371.0088 * 2 * asin(sqrt(min(1, max(0, $a))));
+    }
+}

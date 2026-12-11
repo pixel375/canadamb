@@ -578,6 +578,41 @@ class MarketplaceTest extends TestCase
         $this->get(self::CITY.'/account/listings/'.$other->id.'/duplicate')->assertOk()->assertSee('Not applicable / not specified');
     }
 
+    public function test_radius_search_preserves_public_filters_and_fixed_portal_scope(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $places = [
+            'brandon' => [49.846944, -99.952222],
+            'virden' => [49.85, -100.85],
+            'elkhorn' => [49.85, -101.20],
+            'winnipeg' => [49.884444, -97.146389],
+            'dauphin' => [null, null],
+        ];
+        foreach ($places as $slug => [$lat, $lon]) {
+            $place = Location::where('slug', $slug)->sole();
+            $place->update(['latitude' => $lat, 'longitude' => $lon]);
+            $listing = Listing::create(['user_id' => $seller->id, 'location_id' => $place->id,
+                'title' => 'Radius fixture '.$slug, 'description' => 'Distance fixture', 'category' => 'furniture',
+                'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
+            $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addWeek()])->save();
+        }
+        $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good')->assertOk()
+            ->assertSee('100 km of Virden')->assertSee('Radius fixture brandon')->assertSee('Radius fixture elkhorn')
+            ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture winnipeg')->assertDontSee('Radius fixture dauphin')
+            ->assertSee('name="radius"', false);
+        $this->get(self::MAIN.'/marketplace?location=virden&radius=25')->assertOk()
+            ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture brandon');
+        $this->get(self::MAIN.'/marketplace?location=virden&view=all')->assertOk()
+            ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture brandon');
+        $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=100&condition=good')->assertOk()
+            ->assertJsonPath('meta.total', 3);
+        $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=900')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson(self::MAIN.'/api/v1/marketplace?location=dauphin&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson(self::MAIN.'/api/v1/marketplace?radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->get(self::CITY.'/marketplace?view=all&location=virden&radius=250')->assertOk()
+            ->assertSee('Radius fixture brandon')->assertDontSee('Radius fixture virden');
+    }
+
     private function listing(string $title): array
     {
         return ['title' => $title, 'description' => 'Includes the table and chairs.', 'category' => 'furniture',

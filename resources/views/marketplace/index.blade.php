@@ -16,14 +16,14 @@
     @endphp
     <div class="container page-shell browse-page">
         <div class="page-intro">
-            <div><h1>Marketplace</h1><p>Browse listings in {{ $marketPlace ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }}.</p></div>
+            <div><h1>Marketplace</h1><p>@if(isset($filters['radius'])) Browse listings within {{ $filters['radius'] }} km of {{ $marketPlace }} (straight-line distance). @else Browse listings in {{ $marketPlace ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }}. @endif</p></div>
             <div class="inline-actions">
                 @auth<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">Saved listings</a>@endauth
                 <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="16"/> Post a listing</a>
             </div>
         </div>
         @if($marketPlace)
-            <p class="field-note">Browsing <strong>{{ $marketPlace }}</strong> listings. <a class="text-link" href="/marketplace?location=">See all Manitoba categories</a></p>
+            <p class="field-note">@if(isset($filters['radius'])) Within <strong>{{ $filters['radius'] }} km of {{ $marketPlace }}</strong>. Communities without known coordinates are excluded. @else Browsing <strong>{{ $marketPlace }}</strong> listings. @endif <a class="text-link" href="/marketplace?location=">See all Manitoba categories</a></p>
         @endif
         @if($isDiscovery)
             <section class="market-discovery" aria-labelledby="market-discovery-heading">
@@ -138,7 +138,12 @@
                 @if($selectedGroup)
                     <a class="text-link" href="{{ $marketLink(array_diff_key($filters, ['group' => true]) + ['view' => 'all']) }}">Search across all categories</a>
                 @endif
-                @if($locations->isNotEmpty())<x-community-filter :places="$locations" :selected="$filters['location'] ?? null"/>@endif
+                @if($locations->isNotEmpty())
+                    <x-community-filter :places="$locations" :selected="$filters['location'] ?? null"/>
+                    <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
+                @elseif(request()->attributes->get('site')->location)
+                    <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/marketplace?'.http_build_query(['view' => 'all', 'location' => request()->attributes->get('site')->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
+                @endif
                 <x-marketplace-detail-filters :filters="$filters"/>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
@@ -199,7 +204,7 @@
                                 <a class="button button-outline" href="{{ $marketLink(['view' => 'all']) }}">Clear search filters</a>
                             @endif
                             @if($marketPlace)
-                                <a class="button button-outline" href="{{ '/marketplace?'.http_build_query(array_diff_key($filters, ['location' => true]) + ['view' => 'all', 'location' => '']) }}">Search all Manitoba</a>
+                                <a class="button button-outline" href="{{ '/marketplace?'.http_build_query(array_diff_key($filters, ['location' => true, 'radius' => true]) + ['view' => 'all', 'location' => '']) }}">Search all Manitoba</a>
                             @endif
                             <a class="button button-outline" href="{{ $marketLink() }}">Browse categories</a>
                             <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="16"/> Post a listing</a>

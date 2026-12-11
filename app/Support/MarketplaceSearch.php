@@ -7,6 +7,7 @@ use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class MarketplaceSearch
 {
@@ -32,8 +33,16 @@ final class MarketplaceSearch
         ];
         if ($site->isNetwork()) {
             $rules['location'] = ['bail', 'nullable', 'string', 'max:100', LocationScope::filterRule()];
+            $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
         }
         $filters = MarketplaceDetailFilters::normalize(array_filter($request->validate($rules + MarketplaceDetailFilters::rules()), fn ($value) => $value !== null && $value !== ''));
+        if (isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            if (CommunityRadius::point($origin) === null) {
+                throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance, or select this community only.']);
+            }
+            $filters['radius'] = (int) $filters['radius'];
+        }
         if (($filters['sort'] ?? null) === 'newest') {
             unset($filters['sort']);
         }
@@ -51,7 +60,7 @@ final class MarketplaceSearch
         $labels = [
             'q' => 'Keywords', 'category' => 'Category', 'group' => 'Category group',
             'condition' => 'Condition', 'negotiable' => 'Negotiable price',
-            'min_price' => 'Minimum price', 'max_price' => 'Maximum price', 'sort' => 'Sort',
+            'min_price' => 'Minimum price', 'max_price' => 'Maximum price', 'sort' => 'Sort', 'radius' => 'Distance',
         ] + array_map(fn ($field) => $field['label'], MarketplaceDetailFilters::FIELDS);
         $result = [];
         foreach (array_intersect_key($filters, $labels) as $key => $value) {
@@ -62,6 +71,7 @@ final class MarketplaceSearch
                 'negotiable' => 'Yes',
                 'min_price', 'max_price' => '$'.number_format((float) $value, 2),
                 'sort' => self::SORT_OPTIONS[$value] ?? $value,
+                'radius' => $value.' km',
                 default => $value,
             };
             $remaining = array_diff_key($filters, [$key => true]);
@@ -88,7 +98,11 @@ final class MarketplaceSearch
             ->when(($filters['negotiable'] ?? null) === 'yes', fn ($query) => $query->where('negotiable', true))
             ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round((float) $filters['min_price'] * 100)))
             ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round((float) $filters['max_price'] * 100)))
-            ->when(isset($filters['location']), fn ($query) => $query->whereHas('location', fn ($location) => $location->usable()->where('slug', $filters['location'])));
+            ->when(isset($filters['location']) && ! isset($filters['radius']), fn ($query) => $query->whereHas('location', fn ($location) => $location->usable()->where('slug', $filters['location'])));
+        if ($site->isNetwork() && isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            $query->whereIntegerInRaw('location_id', CommunityRadius::within($origin, (int) $filters['radius']));
+        }
         MarketplaceDetailFilters::apply($query, $filters);
         if (isset($filters['sort'])) {
             $query->orderBy('price_cents', $filters['sort'] === 'price_asc' ? 'asc' : 'desc');

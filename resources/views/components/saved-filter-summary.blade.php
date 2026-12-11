@@ -7,7 +7,7 @@
         'min_price' => 'Minimum price', 'max_price' => 'Maximum price',
     ] + array_map(fn ($field) => $field['label'], \App\Support\MarketplaceDetailFilters::FIELDS);
     if ($kind === 'marketplace') {
-        $labels += ['negotiable' => 'Negotiable price'];
+        $labels += ['negotiable' => 'Negotiable price', 'radius' => 'Distance'];
     }
     if ($kind === 'properties') {
         $labels += ['transaction' => 'Listing type', 'property_type' => 'Property type', 'bedrooms' => 'Minimum bedrooms', 'bathrooms' => 'Minimum bathrooms', 'min_floor_area' => 'Minimum sq ft', 'min_acreage' => 'Minimum acres', 'year_min' => 'Built in or after', 'available_by' => 'Available by', 'pets' => 'Pets', 'sort' => 'Sort'];
@@ -31,6 +31,7 @@
                         'group' => $groups[$value]['name'] ?? $value,
                         'condition' => \App\Support\Marketplace::CONDITIONS[$value] ?? $value,
                         'negotiable' => $value === 'yes' ? 'Yes' : $value,
+                        'radius' => $value.' km (straight-line)',
                         'location' => $places[$value] ?? $value,
                         'min_price', 'max_price', 'minimum_pay' => '$'.number_format((float) $value, 2),
                         default => $value,

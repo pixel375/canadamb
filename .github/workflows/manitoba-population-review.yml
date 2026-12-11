@@ -14,6 +14,7 @@ on:
       - 'scripts/geography/population_identity_review.py'
       - 'scripts/geography/test_population_identity_review.py'
       - 'scripts/geography/population_spatial_review.py'
+      - 'scripts/geography/starter_coordinate_review.py'
       - 'scripts/geography/test_population_spatial_review.py'
       - 'database/seeders/DatabaseSeeder.php'
       - 'app/Console/Commands/ImportManitobaPlaces.php'
@@ -66,3 +67,4 @@ jobs:
               -o "$sources/$table-geometry.json"
           done
           /tmp/canadamb-population-venv/bin/python scripts/geography/population_spatial_review.py "$sources" app/Console/Commands/ImportManitobaPlaces.php
+          /tmp/canadamb-population-venv/bin/python scripts/geography/starter_coordinate_review.py "$sources" database/seeders/DatabaseSeeder.php app/Console/Commands/ImportManitobaPlaces.php
