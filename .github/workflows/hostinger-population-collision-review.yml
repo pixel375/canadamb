@@ -1,0 +1,137 @@
+name: Manitoba production population collision review (read only)
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Exact verified live main commit'
+        required: true
+        type: string
+      population_run:
+        description: 'Successful exact-commit population source review run ID'
+        required: true
+        type: string
+      deployment_run:
+        description: 'Successful exact-commit guarded deployment run ID'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_SHA: ${{ inputs.commit_sha }}
+      SOURCE_RUN: ${{ inputs.population_run }}
+      DEPLOY_RUN: ${{ inputs.deployment_run }}
+    steps:
+      - name: Require successful exact main source and deployment receipts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ && "$DEPLOY_RUN" =~ ^[0-9]+$ ]]
+          for pair in "$SOURCE_RUN:manitoba-population-review.yml" "$DEPLOY_RUN:hostinger-deploy.yml"; do
+            id=${pair%%:*}
+            file=${pair#*:}
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$file" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success" and .path == $path' >/dev/null
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: population-evidence-unreviewed
+          path: ${{ runner.temp }}/population-review
+          run-id: ${{ inputs.population_run }}
+          github-token: ${{ github.token }}
+      - name: Bind public CGN snapshot to the exact source receipt
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          dir="$RUNNER_TEMP/population-review"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --max-filesize 15000000 'https://ftp.maps.canada.ca/pub/nrcan_rncan/vector/geobase_cgn_toponyme/prov_csv_eng/cgn_mb_csv_eng.zip' -o "$RUNNER_TEMP/cgn.zip"
+          python3 - "$dir" "$RUNNER_TEMP/cgn.zip" <<'PY'
+          import hashlib, json, pathlib, sys, zipfile
+          directory, archive = map(pathlib.Path, sys.argv[1:])
+          receipt = directory / "population-evidence.json"
+          assert receipt.is_file() and not receipt.is_symlink() and 0 < receipt.stat().st_size <= 1_000_000
+          evidence = json.loads(receipt.read_bytes())
+          assert evidence["schema"] == "canadamb-population-evidence-v1" and evidence["decision"] == "unreviewed"
+          assert 0 < len(evidence["candidates"]) <= 100 and all(r["decision"] == "unreviewed" for r in evidence["candidates"])
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == evidence["sources"]["cgn_archive_sha256"]
+          with zipfile.ZipFile(archive) as z:
+              members = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith(".csv")]
+              assert len(members) == 1 and 0 < members[0].file_size <= 15_000_000
+              with z.open(members[0]) as src:
+                  data = src.read(15_000_001)
+              assert len(data) <= 15_000_000 and hashlib.sha256(data).hexdigest() == evidence["sources"]["cgn_csv_sha256"]
+              (directory / "cgn.csv").write_bytes(data)
+          print("Exact public source snapshot verified; no production access.")
+          PY
+          tar -czf "$RUNNER_TEMP/population-public-inputs.tar.gz" -C "$dir" population-evidence.json cgn.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: population-public-inputs
+          path: ${{ runner.temp }}/population-public-inputs.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+  review:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: hostinger-prelaunch
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: population-public-inputs
+          path: ${{ runner.temp }}/population-inputs
+      - name: Run bounded read-only collision review on exact active release
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          ssh-keygen -y -P '' -f "$dir/key" >/dev/null
+          archive="$RUNNER_TEMP/population-inputs/population-public-inputs.tar.gz"
+          [[ -f "$archive" && ! -L "$archive" && $(stat -c %s "$archive") -le 16000000 ]]
+          remote=$(cat <<'REMOTE'
+          set -Eeuo pipefail
+          sha=$1
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          active=$(readlink -e "$app/current")
+          [[ "$active" == "$app/releases/$sha" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          tar -xzf - -C "$tmp" -- population-evidence.json cgn.csv
+          [[ -f "$tmp/population-evidence.json" && ! -L "$tmp/population-evidence.json" && -f "$tmp/cgn.csv" && ! -L "$tmp/cgn.csv" ]]
+          cd "$active"
+          /usr/bin/php artisan locations:import-cgn "$tmp/cgn.csv" --population-evidence="$tmp/population-evidence.json"
+          [[ $(readlink -e "$app/current") == "$active" ]]
+          echo "Read-only population collision review completed on exact active release $sha."
+          REMOTE
+          )
+          printf -v command 'bash -c %q -- %q' "$remote" "$EXPECTED_SHA"
+          for attempt in 1 2 3; do
+            if ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$command" < "$archive"; then
+              break
+            else
+              code=$?
+              [[ "$code" == 255 && "$attempt" != 3 ]] || exit "$code"
+              sleep "$((attempt * 5))"
+            fi
+          done

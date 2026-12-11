@@ -175,6 +175,14 @@ class LocationImportTest extends TestCase
                 ->assertSuccessful();
             $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest, '--apply' => true])->assertFailed();
             $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertFailed();
+            file_put_contents($manifest, str_repeat(' ', 1_000_001));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])->assertFailed();
+            file_put_contents($manifest, json_encode(array_replace($evidence, ['sources' => ['cgn_csv_sha256' => str_repeat('0', 64)]])));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])->assertFailed();
+            $wrongClass = $evidence;
+            $wrongClass['candidates'][0]['source_feature_class'] = ['Locality'];
+            file_put_contents($manifest, json_encode($wrongClass));
+            $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])->assertFailed();
             $evidence['candidates'][] = $evidence['candidates'][0];
             file_put_contents($manifest, json_encode($evidence));
             $this->artisan('locations:import-cgn', ['file' => $file, '--population-evidence' => $manifest])->assertFailed();

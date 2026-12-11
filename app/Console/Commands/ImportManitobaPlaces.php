@@ -159,13 +159,13 @@ class ImportManitobaPlaces extends Command
         if (! is_string($path) || ! is_file($path) || ! is_readable($path)) {
             throw new RuntimeException('Provide a readable population evidence file.');
         }
-        $bytes = file_get_contents($path, false, null, 1_000_001);
+        $bytes = file_get_contents($path, false, null, 0, 1_000_001);
         if ($bytes === false || strlen($bytes) > 1_000_000) {
             throw new RuntimeException('Population evidence exceeds its size limit.');
         }
         $evidence = json_decode($bytes, true);
         $candidates = $evidence['candidates'] ?? null;
-        if (($evidence['schema'] ?? null) !== 'canadamb-population-evidence-v1'
+        if (! is_array($evidence) || ($evidence['schema'] ?? null) !== 'canadamb-population-evidence-v1'
             || ($evidence['decision'] ?? null) !== 'unreviewed'
             || ($evidence['sources']['cgn_csv_sha256'] ?? null) !== $checksum
             || ! is_array($candidates) || ! array_is_list($candidates) || count($candidates) > 100
@@ -175,11 +175,12 @@ class ImportManitobaPlaces extends Command
         $selected = [];
         foreach ($candidates as $candidate) {
             $id = $candidate['cgn_id'] ?? null;
-            if (! is_string($id) || ! preg_match('/^[A-Z0-9]{5}$/D', $id)
+            if (! is_array($candidate) || ! is_string($id) || ! preg_match('/^[A-Z0-9]{5}$/D', $id)
                 || ! isset($rows[$id]) || isset($selected[$id]) || isset(self::STARTERS[$id])
                 || ($candidate['decision'] ?? null) !== 'unreviewed'
                 || $this->reviewClass($rows[$id]) !== 'settlement candidate'
-                || (self::TYPES[$candidate['source_feature_class'] ?? ''] ?? null) !== $rows[$id]['type']
+                || ! is_string($candidate['source_feature_class'] ?? null)
+                || (self::TYPES[$candidate['source_feature_class']] ?? null) !== $rows[$id]['type']
                 || ! is_numeric($candidate['latitude'] ?? null) || ! is_numeric($candidate['longitude'] ?? null)
                 || (float) $candidate['latitude'] !== (float) $rows[$id]['latitude']
                 || (float) $candidate['longitude'] !== (float) $rows[$id]['longitude']) {
