@@ -1049,15 +1049,15 @@
             ],
             "description": "Guzzle is a PHP HTTP client library",
             "keywords": [
+                "HTTP client",
+                "PSR-18",
+                "PSR-7",
+                "client",
+                "curl",
                 "framework",
                 "http",
                 "rest",
-                "web service",
-                "curl",
-                "client",
-                "HTTP client",
-                "PSR-7",
-                "PSR-18"
+                "web service"
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
@@ -1257,14 +1257,14 @@
             ],
             "description": "PSR-7 message implementation that also provides common utility methods",
             "keywords": [
+                "http",
+                "message",
+                "psr-7",
                 "request",
                 "response",
-                "message",
                 "stream",
-                "http",
                 "uri",
-                "url",
-                "psr-7"
+                "url"
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
@@ -2011,16 +2011,16 @@
         },
         {
             "name": "lcobucci/jwt",
-            "version": "5.6.1",
+            "version": "5.6.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/lcobucci/jwt.git",
-                "reference": "482760068e5a55a9045feddb3e2fc3f878cbd577"
+                "reference": "5e82acfd2b5944dd9a43c59690fb3dc3563d1c87"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/lcobucci/jwt/zipball/482760068e5a55a9045feddb3e2fc3f878cbd577",
-                "reference": "482760068e5a55a9045feddb3e2fc3f878cbd577",
+                "url": "https://api.github.com/repos/lcobucci/jwt/zipball/5e82acfd2b5944dd9a43c59690fb3dc3563d1c87",
+                "reference": "5e82acfd2b5944dd9a43c59690fb3dc3563d1c87",
                 "shasum": ""
             },
             "require": {
@@ -2068,7 +2068,7 @@
             ],
             "support": {
                 "issues": "https://github.com/lcobucci/jwt/issues",
-                "source": "https://github.com/lcobucci/jwt/tree/5.6.1"
+                "source": "https://github.com/lcobucci/jwt/tree/5.6.2"
             },
             "funding": [
                 {
@@ -2080,8 +2080,8 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-10-10T09:42:14+00:00",
-            "published-time": "2026-10-10T09:43:25+00:00"
+            "time": "2026-11-19T17:12:02+00:00",
+            "published-time": "2026-11-19T19:43:04+00:00"
         },
         {
             "name": "league/commonmark",
