@@ -181,6 +181,7 @@ class JobSearchController extends Controller
         if (isset($filters['minimum_pay'])) {
             $filters['minimum_pay'] = number_format((float) $filters['minimum_pay'], 2, '.', '');
         }
+        $filters = JobBoard::normalizeRadius($site, $filters);
         ksort($filters);
 
         return $filters;

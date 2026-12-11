@@ -28,6 +28,51 @@ class JobSearchesTest extends TestCase
         });
     }
 
+    public function test_radius_matches_active_job_branches_and_preserves_portal_and_saved_search_scope(): void
+    {
+        $business = Business::create(['name' => 'Distance employer', 'slug' => 'distance-employer', 'category' => 'retail', 'status' => 'active']);
+        foreach ([
+            ['elkhorn', 'Origin clerk', 'approved', false, false],
+            ['virden', 'Nearby clerk', 'approved', false, false],
+            ['brandon', 'Far clerk', 'approved', false, false],
+            ['virden', 'Pending clerk', 'pending', false, false],
+            ['virden', 'Expired clerk', 'approved', true, false],
+            ['virden', 'Closed branch clerk', 'approved', false, true],
+        ] as [$slug, $title, $status, $expired, $closed]) {
+            $branch = $business->locations()->create(['location_id' => Location::where('slug', $slug)->sole()->id, 'address' => $title.' Road']);
+            $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => $title, 'description' => 'A local employment opportunity.',
+                'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/apply',
+                'closing_on' => today('America/Winnipeg')->addDays($expired ? -1 : 7)->toDateString()]);
+            $job->forceFill(['status' => $status, 'published_at' => now()])->save();
+            if ($closed) {
+                $branch->update(['location_status' => 'closed']);
+            }
+        }
+        $base = 'https://canadamb.ca/jobs';
+        $this->get($base.'?location=Elkhorn&radius=50')->assertOk()->assertSee('Origin clerk')->assertSee('Nearby clerk')
+            ->assertDontSee('Far clerk')->assertDontSee('Pending clerk')->assertDontSee('Expired clerk')->assertDontSee('Closed branch clerk')
+            ->assertViewHas('items', fn ($items) => $items->total() === 2);
+        $this->get($base.'?location=Elkhorn')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk');
+        $this->get($base.'?location=place:elkhorn&radius=100')->assertOk()->assertSee('Far clerk');
+        $this->get($base.'?location=Elk')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk');
+        $this->getJson($base.'?location=Elk&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->getJson($base.'?location=Elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
+        $this->get('https://brandonmb.ca/jobs?location=Elkhorn&radius=50')->assertOk()->assertSee('Far clerk')->assertDontSee('Nearby clerk')->assertDontSee('name="radius"', false);
+        config(['network.job_searches' => true]);
+        $saved = 'https://canadamb.ca/account/job-searches';
+        $this->actingAs(User::factory()->create())->post($saved, ['name' => 'Nearby jobs', 'location' => 'Elkhorn', 'radius' => '50'])->assertRedirect()->assertSessionHasNoErrors();
+        $search = JobSearch::sole();
+        $this->assertSame(50, $search->filters['radius']);
+        $this->get($saved)->assertOk()->assertSee('Distance: 50 km (straight-line)');
+        $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertSee('Nearby clerk')->assertDontSee('Far clerk');
+        $this->get($saved.'/'.$search->id.'/edit')->assertOk()->assertSee('name="radius"', false);
+        $this->put($saved.'/'.$search->id, ['name' => 'Wider search', 'location' => 'Elkhorn', 'radius' => '100', 'version' => $search->fresh()->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertSee('Far clerk');
+        Location::where('slug', 'elkhorn')->update(['latitude' => 49.9, 'longitude' => null]);
+        $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertDontSee('Far clerk')->assertDontSee('Nearby clerk');
+    }
+
     public function test_saved_job_searches_are_private_scoped_and_show_only_new_visible_matches(): void
     {
         $member = User::factory()->create();

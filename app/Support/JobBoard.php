@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class JobBoard
 {
@@ -46,9 +47,24 @@ class JobBoard
         ];
         if ($site && ! $site->isNetwork()) {
             unset($rules['location']);
+        } else {
+            $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
         }
 
         return $rules;
+    }
+
+    public static function normalizeRadius(Site $site, array $filters): array
+    {
+        if (isset($filters['radius'])) {
+            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null, byName: true);
+            if (CommunityRadius::point($origin) === null) {
+                throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance, or select this community only.']);
+            }
+            $filters['radius'] = (int) $filters['radius'];
+        }
+
+        return $filters;
     }
 
     public function filter(Builder $query, Site $site, array $filters): Builder
@@ -60,7 +76,12 @@ class JobBoard
             ->when($filters['workplace'] ?? null, fn ($query, $workplace) => $query->where('workplace', $workplace))
             ->when($filters['pay_unit'] ?? null, fn ($query, $unit) => $query->where('pay_unit', $unit))
             ->when(isset($filters['minimum_pay']), fn ($query) => $query->where('pay_max', '>=', (int) round($filters['minimum_pay'] * 100)))
-            ->when($site->isNetwork() && filled($filters['location'] ?? null), function ($query) use ($filters, $site) {
+            ->when($site->isNetwork() && isset($filters['radius']), function ($query) use ($filters, $site) {
+                $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null, byName: true);
+                $ids = CommunityRadius::within($origin, (int) $filters['radius']);
+                $query->whereHas('branch', fn ($branch) => $branch->whereIntegerInRaw('location_id', $ids));
+            })
+            ->when($site->isNetwork() && ! isset($filters['radius']) && filled($filters['location'] ?? null), function ($query) use ($filters, $site) {
                 $place = LocationScope::forBrowsing($site, $filters['location'], byName: true);
                 if ($place) {
                     $query->whereHas('branch', fn ($branch) => $branch->where('location_id', $place->id));

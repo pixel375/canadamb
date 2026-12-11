@@ -10,6 +10,9 @@
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())
                 <x-community-filter :places="$places" :selected="$filters['location'] ?? null" :jobs="true"/>
+                <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
+            @elseif(\App\Support\CommunityRadius::point(request()->attributes->get('site')->location) !== null)
+                <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/jobs?'.http_build_query(['location' => \App\Support\LocationScope::jobValue(request()->attributes->get('site')->location), 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">
@@ -29,7 +32,7 @@
             $localSite = request()->attributes->get('site')->location;
             $scope = \App\Support\LocationScope::preserveAll(!$localSite && filled($activeFilters['location'] ?? null) ? ['location' => $activeFilters['location']] : []);
             $clearUrl = '/jobs'.($scope ? '?'.http_build_query($scope) : '');
-            $wideFilters = array_diff_key($activeFilters, ['location' => true]) + ['location' => ''];
+            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
             $wideUrl = '/jobs'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
         @endphp
         @auth
@@ -48,7 +51,8 @@
         <section class="market-results" aria-labelledby="jobs-results-title">
             <div class="market-results-heading">
                 <div>
-                    <h2 id="jobs-results-title">Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }}</h2>
+                    <h2 id="jobs-results-title">@if(isset($filters['radius'])) Jobs within {{ $filters['radius'] }} km of {{ \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name }} @else Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }} @endif</h2>
+                    @if(isset($filters['radius']))<p class="field-note">Straight-line distance; communities without known coordinates are excluded. <a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a></p>@endif
                 </div>
                 <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
             </div>
