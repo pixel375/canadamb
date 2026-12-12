@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/hostinger-push-signing.yml'
+      - 'app/Support/PushSigningProfile.php'
+      - 'app/Console/Commands/ProvisionPushSigning.php'
 permissions:
   contents: read
   actions: read

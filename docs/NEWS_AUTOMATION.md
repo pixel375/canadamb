@@ -36,3 +36,8 @@ Hostinger initial live diagnostic (run 46417584229) parsed 20 Manitoba RCMP Atom
 Repeat actual Hostinger audit 46417873656 confirmed government RSS explicitly ISO-8859-1 with no doctype; diagnostic conversion accepted 30 same-host entries, RCMP Atom accepted 20. The probe used the old deployed parser with isolated conversion. The new parser source must pass CI and be verified live before source activation.
 
 Direct live audit 46419398907 (job 141850330386) confirmed active 9de90075 after guarded deployment 46418819484: the unmodified provincial RSS response yielded 30 same-host candidates (14,265 raw bytes) and the RCMP Atom response yielded 20 (15,199 raw bytes) using the actual deployed parser, without isolated conversion. Both prelaunch gates passed. No source records, articles, polling flags or rights were changed.
+
+
+## Daily draft handoff preparation (December 12)
+
+No schedule or source activation is implied. Prepare at most a bounded daily packet for the previous completed America/Winnipeg date. Before submitting, record the actual enabled source ID and configuration version, confirm item-specific reuse rights and same-host URL, check geography and source date, and reject sensitive, stale, duplicate or ambiguous candidates from unattended intake. Use the existing rules and authenticated draft-only endpoint; never write directly to news tables. Recheck the source version immediately before review and submission. Keep the source token outside the repository and do not put actual packets or private incidents in public Actions artifacts. The November sample packet is historical and must not be replayed. No invented source IDs, automated summaries, publication or source polling.

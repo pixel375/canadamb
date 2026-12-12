@@ -1,0 +1,35 @@
+name: Daily locked dependency security review
+
+on:
+  schedule:
+    - cron: '37 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canadamb-dependency-monitor
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Review committed PHP and frontend lockfiles without installation
+        run: |
+          composer audit --locked
+          npm audit --package-lock-only

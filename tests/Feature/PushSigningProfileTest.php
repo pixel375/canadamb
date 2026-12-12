@@ -41,6 +41,35 @@ class PushSigningProfileTest extends TestCase
         }
     }
 
+    public function test_exclusive_creation_fallback_preserves_existing_and_incomplete_profiles(): void
+    {
+        $path = sys_get_temp_dir().'/canadamb-push-'.bin2hex(random_bytes(12));
+        try {
+            $profile = PushSigningProfile::generate('mailto:operator@example.test');
+            PushSigningProfile::create($path, $profile, false);
+            $this->assertSame(0600, fileperms($path) & 0777);
+            $this->assertSame($profile, PushSigningProfile::read($path));
+            try {
+                PushSigningProfile::create($path, PushSigningProfile::generate('mailto:other@example.test'), false);
+                $this->fail('Existing profile must not be replaced.');
+            } catch (RuntimeException) {
+                $this->assertSame($profile, PushSigningProfile::read($path));
+            }
+            file_put_contents($path, '{"schema":');
+            $this->assertNull(PushSigningProfile::read($path));
+            try {
+                PushSigningProfile::create($path, $profile, false);
+                $this->fail('Incomplete profile requires manual review.');
+            } catch (RuntimeException) {
+                $this->assertSame('{"schema":', file_get_contents($path));
+            }
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
     public function test_external_profile_preserves_existing_configuration_and_refuses_partial_settings(): void
     {
         $path = sys_get_temp_dir().'/canadamb-push-'.bin2hex(random_bytes(12));

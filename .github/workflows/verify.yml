@@ -55,6 +55,8 @@ jobs:
             if [ "$result" -ne 100 ] || [ "$attempt" -eq 3 ]; then exit "$result"; fi
             sleep $((attempt * 5))
           done
+      - name: Test private preview monitoring decisions without live requests
+        run: python3 tests/Tools/test_preview_monitor.py
       - name: Verify newcomer source monitor without network access
         run: |
           python3 tests/Tools/test_newcomer_sources.py

@@ -33,3 +33,8 @@ Deduplicate by signal and affected host(s); correlate related multi-host failure
 ## Approval boundary
 
 B18 decides cadence, private recipient/channel and who owns response. B19 separately decides whether any bounded live capacity test is necessary. A28 remains open for actual 503 cause and account evidence. C11 remains manual. B05 covers policy/legal incident response and evidence holds. This proposal does not change public browse, signup, indexing, property, mail, push, news or commercial settings.
+
+
+## December 12 implementation boundary
+
+Owner approval B18 is recorded in checklist #35. Repository visibility was verified as public. Do not create private incident records in its issues, Actions artifacts or logs: those are not a confidential channel. The daily locked dependency audit uses only public source and advisory information; it has no production credentials and never modifies lockfiles. The preview classifier and regression fixtures establish safe decisions for 403 password form, exposure, transient errors, release suppression, deduplication and recovery. They perform no live requests. The live 15-minute probe and daily production aggregate collection remain pending a private incident sink; do not infer uptime or delivery from synthetic tests. Keep C11 manual. Do not expose production incidents or automatically close security cases.

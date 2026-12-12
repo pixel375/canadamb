@@ -34,6 +34,7 @@ final class ProvisionPushSigning extends Command
             return self::FAILURE;
         }
 
+        $phase = 'verification';
         try {
             if ($this->option('verify')) {
                 if (! VapidPush::signingKey() || ! config('network.private_push_test') || PushDelivery::enabled()) {
@@ -43,6 +44,7 @@ final class ProvisionPushSigning extends Command
 
                 return self::SUCCESS;
             }
+            $phase = 'profile-inspection';
             $path = PushSigningProfile::path();
             if (file_exists($path) || is_link($path)) {
                 if (! PushSigningProfile::read($path)) {
@@ -63,15 +65,17 @@ final class ProvisionPushSigning extends Command
                 if (DB::table('push_devices')->exists()) {
                     throw new \RuntimeException('Existing subscriptions require review before creating a key.');
                 }
+                $phase = 'key-generation';
                 $profile = PushSigningProfile::generate('mailto:support@canadamb.ca');
             }
+            $phase = 'profile-persistence';
             PushSigningProfile::create($path, $profile);
             $this->info('Private signing profile created without sending notifications.');
 
             return self::SUCCESS;
         } catch (Throwable) {
             // Do not print exceptions that might include private configuration.
-            $this->error('Signing profile operation not confirmed; review before changing keys.');
+            $this->error('Signing profile operation not confirmed ('.$phase.'); review before changing keys.');
 
             return self::FAILURE;
         }

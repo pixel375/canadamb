@@ -1,0 +1,39 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+spec = importlib.util.spec_from_file_location(
+    "preview_monitor", Path(__file__).resolve().parents[2] / "tools/preview-monitor.py"
+)
+monitor = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(monitor)
+
+
+class PreviewMonitorTest(unittest.TestCase):
+    def test_private_requires_actual_password_form(self):
+        self.assertEqual("private", monitor.classify(403, True))
+        self.assertEqual("gate_unconfirmed", monitor.classify(403, False))
+        self.assertEqual("gate_unconfirmed", monitor.classify(404, False))
+
+    def test_exposure_never_suppressed(self):
+        for status in (200, 204, 301, 302):
+            signal = monitor.classify(status, False)
+            self.assertEqual("security_review", monitor.incident(signal, release_active=True))
+
+    def test_transient_failure_and_release_window(self):
+        self.assertEqual("inconclusive", monitor.incident("availability", "private"))
+        self.assertEqual("availability_review", monitor.incident("availability", "availability"))
+        self.assertEqual("defer_availability", monitor.incident("availability", "availability", True))
+        self.assertEqual("availability", monitor.classify(None, False))
+        self.assertEqual("availability", monitor.classify(503, False))
+
+    def test_recovery_requires_two_observations_and_security_remains_open(self):
+        self.assertEqual("inconclusive", monitor.incident("private"))
+        self.assertEqual("healthy", monitor.incident("private", "private"))
+        self.assertEqual("recovery", monitor.transition("availability_review", "healthy"))
+        self.assertEqual("retain_security_review", monitor.transition("security_review", "healthy"))
+        self.assertEqual("no_change", monitor.transition("availability_review", "availability_review"))
+
+
+if __name__ == "__main__":
+    unittest.main()

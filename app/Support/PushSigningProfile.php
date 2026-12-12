@@ -72,7 +72,7 @@ final class PushSigningProfile
         return ['schema' => 1, 'mode' => 'managed', 'public' => rtrim(strtr(base64_encode($point), '+/', '-_'), '='), 'private' => base64_encode($pem), 'subject' => $subject];
     }
 
-    public static function create(string $path, array $profile): void
+    public static function create(string $path, array $profile, bool $preferHardLink = true): void
     {
         if (! is_dir(dirname($path)) || is_link(dirname($path)) || file_exists($path) || is_link($path)) {
             throw new RuntimeException('Private signing profile already exists or path is unsafe.');
@@ -84,9 +84,32 @@ final class PushSigningProfile
         try {
             $bytes = json_encode($profile, JSON_THROW_ON_ERROR).PHP_EOL;
             // Atomic no-overwrite publication: an existing file is never rotated.
-            if (! chmod($temporary, 0600) || file_put_contents($temporary, $bytes) !== strlen($bytes)
-                || ! link($temporary, $path)) {
-                throw new RuntimeException('Could not persist private signing profile.');
+            if (! chmod($temporary, 0600) || file_put_contents($temporary, $bytes) !== strlen($bytes)) {
+                throw new RuntimeException('Could not stage private signing profile.');
+            }
+            if ($preferHardLink && function_exists('link') && @link($temporary, $path)) {
+                return;
+            }
+            // Shared hosting can disable hard links. An exclusive create cannot
+            // overwrite a profile, even if another writer wins the race. The
+            // production caller holds both release locks; readers fail closed
+            // on incomplete JSON. Never remove a partially written target.
+            if (is_link(dirname($path)) || file_exists($path) || is_link($path)) {
+                throw new RuntimeException('Private signing target already exists or is unsafe.');
+            }
+            $handle = @fopen($path, 'xb');
+            if ($handle === false) {
+                throw new RuntimeException('Could not exclusively create signing profile.');
+            }
+            try {
+                if (! chmod($path, 0600) || fwrite($handle, $bytes) !== strlen($bytes) || ! fflush($handle)) {
+                    throw new RuntimeException('Could not persist exclusive signing profile.');
+                }
+            } finally {
+                fclose($handle);
+            }
+            if (self::read($path) !== $profile) {
+                throw new RuntimeException('Exclusive signing profile readback failed.');
             }
         } finally {
             unlink($temporary);
