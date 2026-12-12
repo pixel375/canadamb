@@ -16,3 +16,7 @@ Status at the December 9 [private deployment](https://github.com/pixel375/canada
 4. **When to open.** Get an actual hosting account baseline (not host filesystem size), agree qualitative/quantitative monitoring and an opening window, and obtain separate explicit authorization for public browsing, public signup and indexing. The private deployment workflow is not permission to do any of them. No backup/restore prerequisite or unauthorized capacity/load test.
 
 The owner does not need to create test content for work already proven with synthetic accounts. This is preparation, not approval, legal advice or a command to change production.
+
+## Owner approvals — 2026-12-12 Winnipeg
+
+Group 1 B01–B05 explicitly approved. See [approved policy directions](LAUNCH_POLICY_HANDOFF.md#stage-2-group-1--owner-approvals-2026-12-12-winnipeg). C13 and C14 remain open, including contact applicability, provider/region verification, final wording, dataset lifecycle and safe manual fulfillment. No automated deletion or public activation authorized. Continue with Group 2 B06–B09 (real estate); existing owner decisions about sale/rental and ordinary automatic publication remain in force without re-asking them.
