@@ -209,7 +209,7 @@ def review_starter_overlap(candidates, seeds):
     return metrics
 
 
-def review_subdivisions(source, boundary, other_geographies):
+def review_subdivisions(source, boundary, other_geographies, public_review=False):
     ids = boundary_ids("98100002", boundary)
     rows = population_rows(source, "98100002")
     types = {}
@@ -218,6 +218,7 @@ def review_subdivisions(source, boundary, other_geographies):
     other_names = {name_key(name) for _, name in other_geographies}
     other_ids = {ident for ident, _ in other_geographies}
     documented_variants = 0
+    public_rows = []
     for feature in boundary["features"]:
         fields = feature["attributes"]
         kind = fields.get("CSDTYPE")
@@ -236,6 +237,23 @@ def review_subdivisions(source, boundary, other_geographies):
             metrics["below_threshold"] += 1
         else:
             metrics["at_or_above_threshold"] += 1
+            if public_review:
+                label = fields.get("CSDNAME")
+                if (not isinstance(label, str) or not label.strip() or len(label) > 100
+                        or any(unicodedata.category(char).startswith("C") for char in label)):
+                    raise ValueError("Invalid public subdivision label")
+                related = sorted(ident for ident, name in other_geographies
+                                 if name_key(name) == name_key(label))
+                documented = CSD_NAME_VARIANT_EVIDENCE.get(fields["DGUID"])
+                if documented in other_ids and documented not in related:
+                    related.append(documented)
+                decision = ("existing_centre_identity_review" if related else "settlement_identity_review") \
+                    if kind in SETTLEMENT_CSD_TYPES else (
+                        "first_nation_reserve_identity_review" if kind == "IRI" else "area_not_settlement_count")
+                public_rows.append({"census_dguid": fields["DGUID"], "census_label": label,
+                                    "census_type": kind, "population_2021": count,
+                                    "related_centre_or_designated_place_ids": sorted(related),
+                                    "decision": decision})
             if kind not in SETTLEMENT_CSD_TYPES:
                 continue  # Not evidence that any one settlement in the area qualifies.
             name = fields.get("CSDNAME")
@@ -248,8 +266,13 @@ def review_subdivisions(source, boundary, other_geographies):
             if (group == "no_exact_name_seen_in_other_geographies"
                     and CSD_NAME_VARIANT_EVIDENCE.get(fields["DGUID"]) in other_ids):
                 documented_variants += 1
-    return {"boundaries": len(ids), "by_type": types, "city_town_village_rows": overlaps,
-            "documented_city_name_variant_rows": documented_variants}
+    result = {"boundaries": len(ids), "by_type": types, "city_town_village_rows": overlaps,
+              "documented_city_name_variant_rows": documented_variants}
+    if public_review:
+        if len(public_rows) > 200:
+            raise ValueError("Too many qualifying subdivision rows for bounded review")
+        result["public_subdivision_review"] = sorted(public_rows, key=lambda row: row["census_dguid"])
+    return result
 
 
 def main(root, seed_file=None):
@@ -290,7 +313,7 @@ def main(root, seed_file=None):
                 "table": subdivision_table,
                 "census_archive_sha256": source_sha,
                 "boundary_response_sha256": hashlib.sha256(boundary_raw).hexdigest(),
-                **review_subdivisions(source, json.loads(boundary_raw), candidates),
+                **review_subdivisions(source, json.loads(boundary_raw), candidates, public_review=True),
             }
     print(json.dumps(report, sort_keys=True))
 

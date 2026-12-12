@@ -150,6 +150,27 @@ class CensusSubdivisionReviewTest(unittest.TestCase):
         })
         self.assertNotIn("Different town", str(result))
 
+    def test_public_subdivision_review_holds_reserve_and_area_rows_separately(self):
+        from population_review import review_subdivisions
+        records = [("2021A00054600001", "2500", ""), ("2021A00054600002", "3000", ""),
+                   ("2021A00054600003", "3200", ""), ("2021A00054600004", "1999", ""),
+                   ("2021A00054600005", "", "…")]
+        geography = boundary(*(ident for ident, _, _ in records))
+        for feature, name, kind in zip(geography["features"],
+                                      ["Town fixture", "Reserve fixture", "Area fixture", "Small", "Unknown"],
+                                      ["T", "IRI", "RM", "T", "IRI"]):
+            feature["attributes"].update(CSDTYPE=kind, CSDNAME=name)
+        result = review_subdivisions(archive("98100002", records), geography,
+                                    [("centre-fixture", "Town fixture")], public_review=True)
+        rows = result["public_subdivision_review"]
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["related_centre_or_designated_place_ids"], ["centre-fixture"])
+        self.assertEqual(rows[0]["decision"], "existing_centre_identity_review")
+        self.assertEqual(rows[1]["decision"], "first_nation_reserve_identity_review")
+        self.assertEqual(rows[2]["decision"], "area_not_settlement_count")
+        self.assertNotIn("ids", result)
+        self.assertNotIn("Unknown", str(rows))
+
     def test_wrong_province_or_invalid_type_is_rejected(self):
         from population_review import review_subdivisions
         for ident, kind in (("2021A00054700001", "CY"), ("2021A00054600001", None)):
