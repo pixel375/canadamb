@@ -168,7 +168,7 @@ def candidate_receipt(evidence, points, names, starters, populations, sources):
     }
 
 
-def public_review_summary(receipt, names, public_labels, starters):
+def public_review_summary(receipt, names, public_labels, starters, census_labels=None):
     """Bounded public CGN source labels; never names from the application database."""
     if len(receipt["candidates"]) > 100:
         raise ValueError("Too many public candidates for bounded review")
@@ -188,12 +188,34 @@ def public_review_summary(receipt, names, public_labels, starters):
             "same_name_area_ids": sorted(key for key, term in matches if term in AREA_TERMS),
             "decision": "unreviewed",
         })
+    # Surface the held rows for separate identity research. These are public
+    # census geography labels, not necessarily inhabited settlement names.
+    held = []
+    if census_labels is not None:
+        for row in receipt["geographies"]:
+            if row["classification"] in ("single_interior_starter_candidate", "single_interior_unmapped_candidate"):
+                continue
+            if len(held) >= 100:
+                raise ValueError("Too many held census rows for bounded review")
+            label = census_labels[row["census_dguid"]]
+            if not 0 < len(label) <= 200 or any(ord(char) < 32 or ord(char) == 127 for char in label):
+                raise ValueError("Invalid public census label")
+            held.append({
+                "census_dguid": row["census_dguid"], "census_label": label,
+                "population_2021": row["population_2021"], "classification": row["classification"],
+                "settlement_matches": [{"cgn_id": ident, "name": public_labels[ident], "class": names[ident][1]}
+                                       for ident in row["settlement_candidate_ids"]],
+                "area_matches": [{"cgn_id": ident, "name": public_labels[ident], "class": names[ident][1]}
+                                 for ident in row["area_candidate_ids"]],
+                "decision": "hold_for_identity_review",
+            })
     counts = Counter(term for _, term in names.values())
     area_overlap = sum(any(term in AREA_TERMS for _, term in group)
                        and any(term in SETTLEMENT_TERMS for _, term in group)
                        for group in by_name.values())
     return {
         "public_candidate_review": review,
+        "held_census_geographies": held,
         "public_source_inventory_by_class": dict(sorted(counts.items())),
         "cross_class_name_groups": area_overlap,
         "mapped_starter_count": len(starters),
@@ -249,7 +271,7 @@ def main(root, importer_file, output=None):
             stream.write("\n")
         print("Evidence receipt:", len(receipt["candidates"]), "unreviewed distinct candidates; no selection created.")
         # Public-source-only record labels enable actual editorial identity review.
-        print(json.dumps(public_review_summary(receipt, names, labels, starters), sort_keys=True, ensure_ascii=True))
+        print(json.dumps(public_review_summary(receipt, names, labels, starters, dict(census)), sort_keys=True, ensure_ascii=True))
     print(json.dumps({"geometry_sha256": hashes, "eligible_census_rows": len(rows),
                       **spatial_review(rows, points, polygons, starters)}, sort_keys=True))
     print("Point containment is corroboration only; all candidates remain unreviewed. No import.")

@@ -70,3 +70,32 @@ The read-only collision workflow can now start after a successful guarded main d
 ## One-shot review trigger correction (v0.9.161)
 
 The completed v0.9.160 deployment 48902837218 did not produce the expected downstream workflow-run collision receipt. Replace that trigger with a narrowly path-scoped main push workflow that waits for exact current-main successful source and guarded deployment receipts (bounded to 55 checks, 30-second intervals). This does not depend on chaining workflow_run events or a manual connector dispatch, does not run on unrelated pushes, and skips production access if main changes or either receipt remains unavailable. The normal deployment and its independent audits remain unchanged; this is not a deployment gate. Manual exact SHA/run inputs remain available. Public-source review 48901575734 passed 20 tests and identified 14 corroborated candidate labels: Altona, Beausejour, Carman, Killarney, La Salle, Minnedosa, Morden, Neepawa, Niverville, Oakbank, Selkirk, Stonewall, Stony Mountain and The Pas. None has a same-name settlement or area match in this source snapshot. Morden's source class is Town; review current municipal status separately rather than treating the historical class as definitive. No production collision result, final identity approval or import yet. The 74 cross-class name groups in the wider source inventory are not automatically distinct communities.
+
+## Production collision receipt and bounded owner decision package (2026-12-11 Winnipeg)
+
+Exact active release v0.9.161 `4ed818fd3a318c5f8e37294e40b67d91e6a8e391`, [guarded deployment 48909752502](https://github.com/pixel375/canadamb/actions/runs/48909752502) attempt 3, [collision review 48908694446](https://github.com/pixel375/canadamb/actions/runs/48908694446) attempt 2, job 150444228170: exact public CSV SHA-256 `8ae7dd0670dafc335f5bf6a8b9d71acd519b5d399c70ad20029df25135b9b3e2`; 14 candidates checked, 13 no exact collision detected, Morden GASBB existing-name conflict. No production writes. No exact collision is not blanket identity approval.
+
+The following **12-place proposed first tranche** is a human-review proposal only, not an importer manifest or authority to apply. All are single-interior corroborated source candidates, no same-name CGN area or settlement collision, no exact production collision in the above receipt. All must be checked again against the same exact CSV and current production before any authorized import. No claim that this is the full 2,000+ population coverage. Census rows are not additive. Retain exact CGN IDs, source metadata, coordinates, and unique canonical slugs; no merging or renaming existing records.
+
+| Candidate | CGN ID | Proposed editorial class | Decision |
+| --- | --- | --- | --- |
+| Altona | GAAPV | town | Proposed, B15 |
+| Beausejour | GABYK | town | Proposed, B15 |
+| Carman | GAEKX | town | Proposed, B15 |
+| La Salle | GAOFZ | rural community | Proposed, B15 |
+| Minnedosa | GARKU | town | Proposed, B15 |
+| Neepawa | GASYI | town | Proposed, B15 |
+| Niverville | GATGY | town | Proposed, B15 |
+| Oakbank | GATUG | rural community | Proposed, B15 |
+| Selkirk | GAYRY | city | Proposed, B15 |
+| Stonewall | GBAQH | town | Proposed, B15 |
+| Stony Mountain | GBARX | rural community | Proposed, B15 |
+| The Pas | GBBOH | town | Proposed, B15 |
+| Killarney | GANKU | community within Killarney–Turtle Mountain | HOLD: CGN Town is historical; editorial classification needs a separate reviewed override |
+| Morden | GASBB | city | HOLD: existing-name collision and historical Town classification; reconcile existing ID rather than insert |
+
+Sources: [Statistics Canada population centres, 2021](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810001101), [Manitoba municipal program listings](https://www.gov.mb.ca/sd/wastewise/wastereduction/index.html), [federal Manitoba municipal registry](https://www.canada.ca/en/revenue-agency/services/charities-giving/other-organizations-that-issue-donation-receipts-qualified-donees/other-qualified-donees-listings/list-municipalities-manitoba.html), [La Salle](https://www.rmofmacdonald.com/p/la-salle), [Springfield](https://www.rmofspringfield.ca/p/community-services), [Rockwood](https://www.rockwood.ca/index.asp?SEC=69323DB2-81E2-4EF9-9340-F1111E8B07B4), [Killarney amalgamation regulation](https://web2.gov.mb.ca/laws/regs/current/160-2006.php?lang=en), [City of Morden](https://morden.ca/). CGN data source and Open Government Licence attribution remain handled by the existing importer. This table does not license copying any unrelated third-party content.
+
+Unresolved: 7 ambiguous census rows and 4 without a settlement match, and the distinct qualifying census subdivision review. The source workflow now emits their bounded official census labels, individual census counts and public CGN match/class evidence (not application records) to enable review, including northern and First Nation administrative geography. Do not assume reserve, band membership, health district or municipal area counts are settlement population counts. [Manitoba Northern Affairs community profiles](https://www.gov.mb.ca/mr/northern/community_profiles.html) and [Statistics Canada census subdivisions/designated places](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810000401) are separate corroborating sources, not automatic crosswalks. Actual inclusion, alias and population identity decisions remain open for these held records.
+
+After explicit B15 approval of named candidates only: revalidate exact CSV checksum and live collision receipt (fail closed on new conflict or changed source), generate a separate explicit selection manifest for approved IDs only, run existing selected dry-run and disposable import/ID preservation regression, and perform the selected import only through a separately authorized guarded GitHub procedure. Do not include the two held candidates or wider administrative inventory. No selection manifest was generated or applied here.

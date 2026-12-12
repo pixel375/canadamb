@@ -77,6 +77,27 @@ class SpatialReviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             public_review_summary({"candidates": receipt["candidates"] * 101}, names, labels, {})
 
+    def test_held_rows_show_public_area_matches_without_approving_them(self):
+        names = {"AAAAA": ("fixture", "Community"), "BBBBB": ("fixture", "Indian Reserve")}
+        receipt = {"candidates": [], "geographies": [{
+            "census_dguid": "example", "population_2021": 2500,
+            "classification": "single_interior_with_name_ambiguity",
+            "settlement_candidate_ids": ["AAAAA"], "area_candidate_ids": ["BBBBB"],
+        }, {
+            "census_dguid": "starter", "population_2021": 3000,
+            "classification": "single_interior_starter_candidate",
+            "settlement_candidate_ids": [], "area_candidate_ids": [],
+        }]}
+        result = public_review_summary(receipt, names, {"AAAAA": "Fixture", "BBBBB": "Fixture"}, {},
+                                       {"example": "Fixture reserve", "starter": "Starter"})
+        self.assertEqual(len(result["held_census_geographies"]), 1)
+        row = result["held_census_geographies"][0]
+        self.assertEqual(row["population_2021"], 2500)
+        self.assertEqual(row["area_matches"][0]["class"], "Indian Reserve")
+        self.assertEqual(row["decision"], "hold_for_identity_review")
+        self.assertEqual(result["public_candidate_review"], [])
+        self.assertNotIn("ids", result)
+
     def test_polygon_snapshot_requires_exact_ids_and_valid_coordinates(self):
         feature = {"type": "Feature", "properties": {"DGUID": "one", "PRUID": "46"},
                    "geometry": {"type": "Polygon", "coordinates": [[[-100, 50], [-99, 50], [-99, 51], [-100, 50]]]}}
