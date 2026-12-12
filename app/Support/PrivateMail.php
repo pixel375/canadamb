@@ -33,7 +33,7 @@ final class PrivateMail
                 || hash_equals(config('network.private_mail_recipient_sha256'), hash('sha256', $email)));
     }
 
-    private static function smtpReady(): bool
+    public static function smtpReady(): bool
     {
         $smtp = config('mail.mailers.smtp', []);
         $from = (string) config('mail.from.address');

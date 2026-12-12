@@ -16,20 +16,43 @@ final class TransactionalEmail
 {
     private const KINDS = ['message' => 'messages', 'discussion' => 'notifications', 'owner' => 'notifications'];
 
+    public static function publicReady(): bool
+    {
+        return (bool) config('network.public_activity_mail') && ! config('network.prelaunch')
+            && ! config('network.staging') && config('mail.default') === 'smtp'
+            && PrivateMail::smtpReady();
+    }
+
+    public static function queueReady(): bool
+    {
+        return self::publicReady() || (PrivateMail::ready('activity') && config('network.private_mail_all_members'));
+    }
+
+    private static function allowed(string $email): bool
+    {
+        return config('network.prelaunch')
+            ? PrivateMail::allowed('activity', $email)
+            : self::publicReady() && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+    }
+
     private static function fingerprint(User $user): string
     {
-        return hash_hmac('sha256', strtolower(trim($user->email)), (string) config('app.key'));
+        // Preserve private fingerprints; refuse pending events across modes.
+        $address = strtolower(trim($user->email));
+        $scope = config('network.prelaunch') ? $address : 'public-activity|'.$address;
+
+        return hash_hmac('sha256', $scope, (string) config('app.key'));
     }
 
     // Only invoked at event creation, never scan historical events.
     public static function record(string $kind, int $event, int $member): void
     {
-        if (! config('network.private_activity_mail') || ! isset(self::KINDS[$kind])
+        if (! isset(self::KINDS[$kind])
             || ! MemberEmailPreferences::available() || ! Schema::hasTable('transactional_email_events')) {
             return;
         }
         $user = User::find($member);
-        if (! $user || ! $user->hasVerifiedEmail() || ! PrivateMail::allowed('activity', $user->email)
+        if (! $user || ! $user->hasVerifiedEmail() || ! self::allowed($user->email)
             || AccountRestrictions::blocked($member) || ! MemberEmailPreferences::forMember($member)[self::KINDS[$kind]]) {
             return;
         }
@@ -52,7 +75,7 @@ final class TransactionalEmail
 
     public static function deliver(int $id): void
     {
-        if (! config('network.private_activity_mail') || ! Schema::hasTable('transactional_email_events')) {
+        if ((! PrivateMail::ready('activity') && ! self::publicReady()) || ! Schema::hasTable('transactional_email_events')) {
             return;
         }
         // Burn the attempt before contacting SMTP. An ambiguous transport failure
@@ -66,7 +89,7 @@ final class TransactionalEmail
                 $event = DB::table('transactional_email_events')->where('id', $id)->first();
                 $user = $event ? User::lockForUpdate()->find($event->user_id) : null;
                 if (! $user || ! $user->hasVerifiedEmail() || ! isset(self::KINDS[$event->kind])
-                    || ! MemberEmailPreferences::available() || ! PrivateMail::allowed('activity', $user->email)
+                    || ! MemberEmailPreferences::available() || ! self::allowed($user->email)
                     || ! hash_equals($event->recipient_fingerprint, self::fingerprint($user))
                     || AccountRestrictions::blocked($user->id) || ! MemberEmailPreferences::forMember($user->id)[self::KINDS[$event->kind]]
                     || $event->created_at < now()->subMinutes(15)->toDateTimeString() || ! self::eligible($event, $user)) {

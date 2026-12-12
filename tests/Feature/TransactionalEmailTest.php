@@ -120,6 +120,49 @@ class TransactionalEmailTest extends TestCase
         $this->assertFalse(PrivateMail::allowed('activity', $other->email));
     }
 
+    public function test_public_activity_mail_has_separate_switch_and_refuses_private_pending_events(): void
+    {
+        Mail::fake();
+        Queue::fake();
+        $member = User::factory()->create();
+        $sender = User::factory()->create();
+        $this->allow($member);
+        $thread = Conversation::create(['buyer_id' => $sender->id, 'seller_id' => $member->id, 'inquiry_title' => 'scope fixture', 'direct_kind' => 'member']);
+        $first = $thread->messages()->create(['sender_id' => $sender->id, 'body' => 'Private fixture']);
+        TransactionalEmail::record('message', $first->id, $member->id);
+        $privateId = DB::table('transactional_email_events')->sole()->id;
+        config([
+            'network.prelaunch' => false,
+            'network.staging' => false,
+            'network.public_activity_mail' => false,
+            'mail.default' => 'smtp',
+            'mail.from.address' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+            'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.scheme' => 'smtps',
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.username' => 'noreply@canadamb.ca',
+            'mail.mailers.smtp.password' => 'synthetic-fixture',
+        ]);
+        $next = $thread->messages()->create(['sender_id' => $sender->id, 'body' => 'Public fixture']);
+        TransactionalEmail::record('message', $next->id, $member->id);
+        $this->assertDatabaseCount('transactional_email_events', 1);
+        config(['network.public_activity_mail' => true]);
+        $this->assertTrue(TransactionalEmail::queueReady());
+        TransactionalEmail::deliver($privateId);
+        Mail::assertNothingSent();
+        TransactionalEmail::record('message', $next->id, $member->id);
+        $publicId = DB::table('transactional_email_events')->where('event_id', $next->id)->sole()->id;
+        TransactionalEmail::deliver($publicId);
+        TransactionalEmail::deliver($publicId);
+        Mail::assertSent(ActivityEmail::class, 1);
+        $this->assertDatabaseCount('transactional_email_events', 2);
+        config(['network.staging' => true]);
+        $this->assertFalse(TransactionalEmail::queueReady());
+        config(['network.staging' => false, 'mail.mailers.smtp.password' => null]);
+        $this->assertFalse(TransactionalEmail::publicReady());
+    }
+
     public function test_account_preferences_are_independent_and_network_wide(): void
     {
         $member = User::factory()->create();

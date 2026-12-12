@@ -66,6 +66,7 @@ final class LaunchAssessment
                     && in_array($senderDomain, ['canadamb.ca', 'brandonmb.ca'], true),
                 'private_identity_mail_ready' => PrivateMail::ready('identity'),
                 'private_activity_mail_ready' => PrivateMail::ready('activity'),
+                'public_activity_mail_ready' => TransactionalEmail::publicReady(),
                 'private_mail_all_members' => (bool) config('network.private_mail_all_members'),
                 'delivery_verified' => false,
             ],

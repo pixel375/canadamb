@@ -63,6 +63,7 @@ $settings = [
     'private_mail_all_members' => env('CANADAMB_PRIVATE_MAIL_ALL_MEMBERS', false),
     'private_identity_mail' => env('CANADAMB_PRIVATE_IDENTITY_MAIL', false),
     'private_activity_mail' => env('CANADAMB_PRIVATE_ACTIVITY_MAIL', false),
+    'public_activity_mail' => env('CANADAMB_PUBLIC_ACTIVITY_MAIL', false),
     'private_mail_recipient_sha256' => env('CANADAMB_PRIVATE_MAIL_RECIPIENT_SHA256'),
     'member_profiles' => env('CANADAMB_MEMBER_PROFILES_ENABLED', false),
     'member_avatars' => env('CANADAMB_MEMBER_AVATARS_ENABLED', false),
