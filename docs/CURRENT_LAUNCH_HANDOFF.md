@@ -58,3 +58,10 @@ This crosswalk is evidence of overlapping behavior, not patch equivalence or aut
 ## Deferred and historical
 
 Paid ads/checkout, newcomer publication, new portals, translations, and bulk imports are outside the active release checklist. News is deferred as described above. For the original Stage 2 preferences and older engineering evidence, see the [previous handoff](https://github.com/pixel375/canadamb/blob/5ada8c19cdb1b17f32d6f40ff8aa41e47100eb27/docs/CURRENT_LAUNCH_HANDOFF.md#stage-2-owner-revision--2026-12-05-winnipeg) and the [launch policy draft](LAUNCH_POLICY_DRAFTS.md). Those records are not current configuration or launch authorization.
+
+
+## December 12 current ordered acceptance checkpoint
+
+Last verified live v0.9.171 (6f42744ed81008e91c7bff54f2709c653cb285c3): backend 478 tests and 14,714 assertions on each engine; exact guarded deployment 49021500180 and independent private-access/database audits passed. Web Push provisioning 49020574271 attempt 2 succeeded; ordinary preview sender remains off. No physical push or activity email receipt is claimed. v0.9.172 formatting failed; v0.9.173 contains the exact import-order correction, improved initial monitoring receipt and read-only news packet validation. Verify all exact CI and deployment before advancing. Checklist #35 remains authoritative.
+
+Manual sequence after verified candidate: (1) branding and both-host navigation/registration/SSO and account workflows on real devices; (2) one approved ordinary activity email to an owner-controlled verified recipient and one opted-in device test, followed by revocation; (3) actual hPanel resource charts and private monitoring readiness; (4) representative owner content, privacy/support/moderation and legal acceptance as applicable, with genuine opening content deferred; (5) record exact release and separate owner approval for opening, signup and indexing. Do not mark a physical or operational acceptance complete from synthetic QA. News schedules and publishing remain off; paid advertising and newcomer publication remain deferred.

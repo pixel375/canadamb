@@ -41,6 +41,7 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
           DAILY: ${{ github.event.schedule == '13 12 * * *' }}
+          POSTDEPLOY: ${{ github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' }}
         run: |
           set -Eeuo pipefail
           umask 077
@@ -70,11 +71,16 @@ jobs:
             else
               /usr/bin/php artisan network:record-monitoring gates --no-ansi >/dev/null 2>&1
             fi
+            if [[ "$1" == both ]]; then
+              [[ "$busy" == false ]] || exit 1
+              /usr/bin/php artisan network:record-monitoring daily --no-ansi >/dev/null 2>&1
+            fi
           fi
           REMOTE
           )
           mode=gates
           input="$RUNNER_TEMP/preview-signals.json"
+          if [[ "$POSTDEPLOY" == true ]]; then mode=both; fi
           if [[ "$DAILY" == true ]]; then mode=daily; input=/dev/null; fi
           printf -v command 'bash -c %q -- %q' "$remote" "$mode"
           if ! ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$command" < "$input" >/dev/null 2>&1; then
