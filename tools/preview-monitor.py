@@ -14,6 +14,17 @@ def classify(status, password_form):
     return "gate_unconfirmed"
 
 
+def classify_public(status, expected_portal, password_form, redirected=False):
+    """Future public-mode policy; never selected by the private probe."""
+    if status is None or status == 429 or 500 <= status <= 599:
+        return "availability"
+    if redirected or (status is not None and 300 <= status < 400):
+        return "gate_unconfirmed"
+    if status == 200 and expected_portal is True and password_form is False:
+        return "private"  # shared confirmed-healthy observation token
+    return "gate_unconfirmed"
+
+
 def incident(first, second=None, release_active=False):
     # Suspected exposure must never be suppressed by a release window.
     if "suspected_exposure" in (first, second):

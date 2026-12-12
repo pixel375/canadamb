@@ -27,6 +27,15 @@ class PreviewMonitorTest(unittest.TestCase):
         self.assertEqual("availability", monitor.classify(None, False))
         self.assertEqual("availability", monitor.classify(503, False))
 
+    def test_future_public_policy_requires_expected_portal_without_redirect_or_gate(self):
+        self.assertEqual("private", monitor.classify_public(200, True, False))
+        self.assertEqual("gate_unconfirmed", monitor.classify_public(200, False, False))
+        self.assertEqual("gate_unconfirmed", monitor.classify_public(403, True, True))
+        self.assertEqual("gate_unconfirmed", monitor.classify_public(302, True, False))
+        self.assertEqual("gate_unconfirmed", monitor.classify_public(200, True, False, True))
+        self.assertEqual("availability", monitor.classify_public(503, False, False))
+        self.assertEqual("suspected_exposure", monitor.classify(200, False))
+
     def test_recovery_requires_two_observations_and_security_remains_open(self):
         self.assertEqual("inconclusive", monitor.incident("private"))
         self.assertEqual("healthy", monitor.incident("private", "private"))

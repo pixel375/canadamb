@@ -60,12 +60,12 @@
     </section>
     @can('manage-theme')
         <section class="panel form-stack mt-4"><h2>Private scheduled monitoring</h2>
-            <p class="field-note">Latest observations only; scheduled checks may be delayed. Security reviews do not close automatically. No incident details are sent to GitHub.</p>
+            <p class="field-note">Latest observations only; scheduled checks may be delayed. Gate observations older than 45 minutes and daily observations older than 36 hours require review. Security reviews do not close automatically. No incident details are sent to GitHub.</p>
             @foreach(\App\Support\PrivateOperationalMonitor::HOSTS as $host)
                 @php($gate = $monitoring['gates'][$host] ?? [])
-                <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Last observation: {{ $gate['observed_at'] ?? 'Unavailable' }}</p></div><strong>{{ str_replace('_', ' ', $gate['open'] ?? $gate['last'] ?? 'Unavailable') }}</strong></article>
+                <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Last observation: {{ $gate['observed_at'] ?? 'Unavailable' }} @if(isset($gate['observed_at']) && \Illuminate\Support\Carbon::parse($gate['observed_at'])->lt(now()->subMinutes(45))) · Stale — review required @endif</p></div><strong>{{ str_replace('_', ' ', $gate['open'] ?? $gate['last'] ?? 'Unavailable') }}</strong></article>
             @endforeach
-            <p>Daily observation: {{ $monitoring['daily']['observed_at'] ?? 'Unavailable' }}</p>
+            <p>Daily observation: {{ $monitoring['daily']['observed_at'] ?? 'Unavailable' }} @if(isset($monitoring['daily']['observed_at']) && \Illuminate\Support\Carbon::parse($monitoring['daily']['observed_at'])->lt(now()->subHours(36))) · Stale — review required @endif</p>
             @foreach(['failed_jobs' => 'Failed jobs', 'retryable_jobs' => 'Retryable reservations', 'oldest_ready_seconds' => 'Oldest ready job (seconds)', 'scheduler_age_seconds' => 'Scheduler log age (seconds)', 'push_retry_or_failed_states' => 'Recent push retry or failed states', 'news_sources_with_failures' => 'Enabled news sources with failures', 'news_failed_checks' => 'Recent failed feed checks'] as $key => $label)
                 <article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $monitoring['daily'][$key] ?? 'Unavailable' }}</strong></article>
             @endforeach
