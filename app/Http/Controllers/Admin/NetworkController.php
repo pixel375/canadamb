@@ -31,6 +31,7 @@ use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
 use App\Support\OperationalObservations;
 use App\Support\OwnerNotifications;
+use App\Support\PrivateOperationalMonitor;
 use App\Support\PrivacyRequests;
 use App\Support\ProfessionalProfileReadiness;
 use App\Support\PropertyMediaInventory;
@@ -174,8 +175,9 @@ class NetworkController extends Controller
         $operations = app(OperationalObservations::class)->inspect($queue);
 
         $professional = ProfessionalProfileReadiness::inspect();
+        $monitoring = auth()->user()->can('manage-theme') ? app(PrivateOperationalMonitor::class)->read() : [];
 
-        return response()->view('admin.readiness', compact('checks', 'unverified', 'staged', 'queue', 'launch', 'operations', 'professional', 'propertyPreview', 'delivery'))
+        return response()->view('admin.readiness', compact('monitoring', 'checks', 'unverified', 'staged', 'queue', 'launch', 'operations', 'professional', 'propertyPreview', 'delivery'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

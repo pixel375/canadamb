@@ -59,6 +59,24 @@
         <p class="field-note">Verify actual hPanel account quotas and scheduler execution separately.</p>
     </section>
     @can('manage-theme')
+        <section class="panel form-stack mt-4"><h2>Private scheduled monitoring</h2>
+            <p class="field-note">Latest observations only; scheduled checks may be delayed. Security reviews do not close automatically. No incident details are sent to GitHub.</p>
+            @foreach(\App\Support\PrivateOperationalMonitor::HOSTS as $host)
+                @php($gate = $monitoring['gates'][$host] ?? [])
+                <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Last observation: {{ $gate['observed_at'] ?? 'Unavailable' }}</p></div><strong>{{ str_replace('_', ' ', $gate['open'] ?? $gate['last'] ?? 'Unavailable') }}</strong></article>
+            @endforeach
+            <p>Daily observation: {{ $monitoring['daily']['observed_at'] ?? 'Unavailable' }}</p>
+            @foreach(['failed_jobs' => 'Failed jobs', 'retryable_jobs' => 'Retryable reservations', 'oldest_ready_seconds' => 'Oldest ready job (seconds)', 'scheduler_age_seconds' => 'Scheduler log age (seconds)', 'push_retry_or_failed_states' => 'Recent push retry or failed states', 'news_sources_with_failures' => 'Enabled news sources with failures', 'news_failed_checks' => 'Recent failed feed checks'] as $key => $label)
+                <article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $monitoring['daily'][$key] ?? 'Unavailable' }}</strong></article>
+            @endforeach
+            <p class="field-note">News polling: {{ isset($monitoring['daily']['news_polling_active']) ? ($monitoring['daily']['news_polling_active'] ? 'Active' : 'Off') : 'Unavailable' }}. A zero count does not prove delivery or polling.</p>
+            @forelse(($monitoring['mail'] ?? []) as $day => $counts)
+                <article class="item-row readiness-row"><div><h3>Activity mail — {{ $day }} UTC</h3><p class="field-note">Transport returned: {{ $counts['transport_returned'] ?? 0 }} · Uncertain: {{ $counts['uncertain'] ?? 0 }} · Dispatch uncertain: {{ $counts['dispatch_uncertain'] ?? 0 }}</p></div></article>
+            @empty
+                <p>No recorded mail outcomes; inbox delivery remains unverified.</p>
+            @endforelse
+            <p class="field-note">Mail counts are best effort, not delivery receipts; no recipient, event or content is stored.</p>
+        </section>
         <section class="panel form-stack mt-4"><h2>Retention review</h2><p class="field-note">Audited aggregate age observations only. No record or file deletion, no automatic expiry, and no legal retention policy inferred.</p><form method="post" action="/admin/retention-inventory" class="inline-actions">@csrf<label>Older than<select name="days">@foreach([30,90,180,365] as $days)<option value="{{ $days }}">{{ $days }} days</option>@endforeach</select></label><button class="button button-outline">Inspect retention counts</button></form></section>
         <section class="panel form-stack mt-4"><h2>Media storage observations</h2><p class="field-note">Inspect bounded aggregate media counts, missing files and potential orphan candidates. The report does not reveal file paths or change stored data.</p><a class="button button-outline" href="/admin/media-inventory">Inspect media storage</a></section>
     @endcan

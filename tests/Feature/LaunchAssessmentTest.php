@@ -66,7 +66,7 @@ class LaunchAssessmentTest extends TestCase
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca/admin/readiness')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
             ->assertOk()->assertSee('Property listings and bookmarks')->assertSee('No portals ready')
-            ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')
+            ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')->assertSee('Private scheduled monitoring')
             ->assertDontSee('PRIVATE_MAIL_FIXTURE')->assertDontSee('PRIVATE_PUSH_FIXTURE')
             ->assertDontSee('isolated backup restoration');
     }

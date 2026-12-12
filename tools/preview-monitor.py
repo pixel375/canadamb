@@ -1,4 +1,4 @@
-"""Pure classification for private preview monitoring; no requests or incident writes."""
+"""Bounded private-preview probes. No response bodies or signal output to logs."""
 
 HOSTS = ("canadamb.ca", "brandonmb.ca")
 
@@ -38,3 +38,46 @@ def transition(previous, current):
     if current == "healthy":
         return "recovery" if previous in ("availability_review", "gate_review") else "no_change"
     return "review"
+
+
+def probe(host):
+    import urllib.error
+    import urllib.request
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect())
+    request = urllib.request.Request(
+        "https://" + host + "/", headers={"Cache-Control": "no-cache", "User-Agent": "CanadaMB-Preview-Check/1"}
+    )
+    try:
+        try:
+            response = opener.open(request, timeout=15)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return classify(response.code, b'name="preview_password"' in response.read(131072))
+    except (OSError, urllib.error.URLError):
+        return classify(None, False)
+
+
+def main():
+    import json
+    import sys
+    import time
+
+    first = {host: probe(host) for host in HOSTS}
+    # Do not wait to record a suspected security issue.
+    if "suspected_exposure" in first.values():
+        result = {host: incident(first[host]) for host in HOSTS}
+    else:
+        time.sleep(120)
+        result = {host: incident(first[host], probe(host)) for host in HOSTS}
+    with open(sys.argv[1], "x", encoding="utf-8") as output:
+        json.dump(result, output)
+
+
+if __name__ == "__main__":
+    main()

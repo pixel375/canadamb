@@ -1,0 +1,84 @@
+name: Private preview monitoring
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+    - cron: '13 12 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy CanadaMB Prelaunch"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canadamb-private-monitor
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    environment: hostinger-prelaunch
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Bounded external observations without credentials
+        if: github.event.schedule != '13 12 * * *'
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          python3 tools/preview-monitor.py "$RUNNER_TEMP/preview-signals.json"
+      - name: Record fixed observations in private hosting storage
+        shell: bash
+        env:
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          DAILY: ${{ github.event.schedule == '13 12 * * *' }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"; rm -f -- "$RUNNER_TEMP/preview-signals.json"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known"
+          chmod 600 "$dir/key" "$dir/known"
+          ssh-keygen -y -P '' -f "$dir/key" >/dev/null
+          remote=$(cat <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          active=$(readlink -e "$app/current")
+          [[ "$active" == "$app/releases/"* && -f "$active/app/Console/Commands/RecordOperationalMonitoring.php" ]] || exit 1
+          cd "$active"
+          exec 9>"$app/release.lock"
+          busy=false
+          if ! flock -n 9 || [[ -e "$app/update.pause" ]]; then busy=true; fi
+          if [[ "$1" == daily ]]; then
+            [[ "$busy" == false ]] || exit 1
+            /usr/bin/php artisan network:record-monitoring daily --no-ansi >/dev/null 2>&1
+          else
+            if [[ "$busy" == true ]]; then
+              /usr/bin/php artisan network:record-monitoring gates --release-active --no-ansi >/dev/null 2>&1
+            else
+              /usr/bin/php artisan network:record-monitoring gates --no-ansi >/dev/null 2>&1
+            fi
+          fi
+          REMOTE
+          )
+          mode=gates
+          input="$RUNNER_TEMP/preview-signals.json"
+          if [[ "$DAILY" == true ]]; then mode=daily; input=/dev/null; fi
+          printf -v command 'bash -c %q -- %q' "$remote" "$mode"
+          if ! ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$command" < "$input" >/dev/null 2>&1; then
+            echo '::error::Private monitoring receipt unavailable.'
+            exit 1
+          fi
+          echo 'Private monitoring receipt recorded. Details remain in the protected administration panel.'

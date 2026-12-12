@@ -69,6 +69,7 @@ final class TransactionalEmail
                 DeliverTransactionalEmail::dispatch((int) $id)->onQueue('private-email');
             } catch (Throwable) {
                 // No sensitive mail data in logs; never retry an uncertain dispatch.
+                app(PrivateOperationalMonitor::class)->mailOutcome('dispatch_uncertain');
             }
         });
     }
@@ -85,7 +86,7 @@ final class TransactionalEmail
             return;
         }
         try {
-            DB::transaction(function () use ($id): void {
+            $sent = DB::transaction(function () use ($id): bool {
                 $event = DB::table('transactional_email_events')->where('id', $id)->first();
                 $user = $event ? User::lockForUpdate()->find($event->user_id) : null;
                 if (! $user || ! $user->hasVerifiedEmail() || ! isset(self::KINDS[$event->kind])
@@ -93,14 +94,20 @@ final class TransactionalEmail
                     || ! hash_equals($event->recipient_fingerprint, self::fingerprint($user))
                     || AccountRestrictions::blocked($user->id) || ! MemberEmailPreferences::forMember($user->id)[self::KINDS[$event->kind]]
                     || $event->created_at < now()->subMinutes(15)->toDateTimeString() || ! self::eligible($event, $user)) {
-                    return;
+                    return false;
                 }
                 $path = $event->kind === 'message' ? '/account/messages' : '/account/notifications';
                 Mail::mailer(PrivateMail::transport())->to($user->email)->send(new ActivityEmail($event->kind === 'message', NetworkUrl::to(NetworkUrl::main(), $path)));
+
+                return true;
             });
+            if ($sent) {
+                app(PrivateOperationalMonitor::class)->mailOutcome('transport_returned');
+            }
         } catch (Throwable) {
             // SMTP acceptance may be ambiguous. Do not log recipient, body or
             // transport exception, and never replay a claimed event.
+            app(PrivateOperationalMonitor::class)->mailOutcome('uncertain');
         }
     }
 
