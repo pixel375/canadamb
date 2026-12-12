@@ -150,6 +150,40 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_strict_selection_rechecks_name_conflicts_and_preserves_existing_identity(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $manifest = tempnam(sys_get_temp_dir(), 'canadamb-selection-');
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,New Place,Town,50.1,-99.1,Manitoba\n"
+                ."TST02,Other Place,Community,50.2,-99.2,Manitoba\n"
+                ."TST03,Reserve Place,Indian Reserve,50.3,-99.3,Manitoba\n";
+            file_put_contents($file, $csv);
+            file_put_contents($manifest, json_encode(['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST01', 'TST02']]));
+            $args = ['file' => $file, '--selection' => $manifest, '--strict-settlements' => true];
+            $this->artisan('locations:import-cgn', $args)->assertSuccessful();
+            $collision = Location::create(['name' => 'Other  Place', 'slug' => 'conflicting-place', 'type' => 'town', 'province' => 'MB', 'selectable' => true, 'source_id' => Location::where('slug', 'manitoba')->sole()->source_id]);
+            $before = DB::table('locations')->orderBy('id')->get()->toArray();
+            $this->artisan('locations:import-cgn', $args)->assertFailed();
+            $this->artisan('locations:import-cgn', $args + ['--apply' => true])->assertFailed();
+            $this->assertEquals($before, DB::table('locations')->orderBy('id')->get()->toArray());
+            $collision->delete();
+            $this->artisan('locations:import-cgn', $args + ['--apply' => true])->assertSuccessful();
+            $id = Location::where('source_key', 'TST01')->sole()->id;
+            $this->artisan('locations:import-cgn', $args + ['--apply' => true])->assertSuccessful();
+            $this->assertSame($id, Location::where('source_key', 'TST01')->sole()->id);
+            Location::whereKey($id)->update(['selectable' => false]);
+            $this->artisan('locations:import-cgn', $args + ['--apply' => true])->assertFailed();
+            file_put_contents($manifest, json_encode(['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST03']]));
+            $this->artisan('locations:import-cgn', $args + ['--apply' => true])->assertFailed();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST03']);
+        } finally {
+            unlink($file);
+            unlink($manifest);
+        }
+    }
+
     public function test_population_evidence_collision_review_is_read_only_and_cannot_be_applied(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');

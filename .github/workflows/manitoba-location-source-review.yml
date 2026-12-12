@@ -7,6 +7,7 @@ on:
       - 'app/Console/Commands/ImportManitobaPlaces.php'
       - 'tests/Feature/LocationImportTest.php'
       - 'scripts/geography/**'
+      - 'docs/geography/manitoba-approved-tranche-01.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,6 +75,68 @@ jobs:
           print('Local review file validated:', len(ids), 'unreviewed identifiers; no names or records published.')
           PY
           echo 'Snapshot parsing and aggregate candidate classification only. No production data or human name/boundary review performed.'
+
+      - name: Rehearse exact owner-approved first tranche (disposable only)
+        run: |
+          test "$APP_ENV" = testing
+          test "$DB_CONNECTION" = sqlite
+          test "$DB_DATABASE" = /tmp/canadamb-location-review.sqlite
+          selection=docs/geography/manitoba-approved-tranche-01.json
+          python3 - "$selection" <<'PY'
+          import json, hashlib, pathlib, sys, sqlite3
+          selection = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert selection['csv_sha256'] == hashlib.sha256(pathlib.Path('/tmp/manitoba-names.csv').read_bytes()).hexdigest()
+          assert selection['ids'] == ["GAAPV","GABYK","GAEKX","GAOFZ","GARKU","GASYI","GATGY","GATUG","GAYRY","GBAQH","GBARX","GBBOH"]
+          review = json.loads(pathlib.Path('/tmp/manitoba-candidate-review.json').read_text())
+          records = {r['id']: r for r in review['records']}
+          for ident in selection['ids']:
+              row = records[ident]
+              assert row['review_class'] == 'settlement candidate' and row['starter_mapping'] is None
+              assert not row['repeated_name_ids'] and not row['cross_class_name']
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              existing = db.execute('SELECT id, slug FROM locations ORDER BY id').fetchall()
+              refs = db.execute('SELECT id, location_id, title FROM community_threads ORDER BY id').fetchall()
+              sites = db.execute('SELECT id, location_id FROM sites ORDER BY id').fetchall()
+          pathlib.Path('/tmp/selected-before.json').write_text(json.dumps([existing, refs, sites]))
+          PY
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --selection="$selection" --strict-settlements
+          for attempt in 1 2; do
+            php artisan locations:import-cgn /tmp/manitoba-names.csv --selection="$selection" --strict-settlements --apply
+            python3 - "$selection" "$attempt" <<'PY'
+          import json, pathlib, sqlite3, sys
+          selection = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          before, refs, sites = json.loads(pathlib.Path('/tmp/selected-before.json').read_text())
+          with sqlite3.connect('/tmp/canadamb-location-review.sqlite') as db:
+              after = db.execute('SELECT id, slug FROM locations ORDER BY id').fetchall()
+              selected = db.execute('SELECT source_key, id, selectable FROM locations WHERE source_key IN ('+','.join('?' for _ in selection['ids'])+') ORDER BY source_key', selection['ids']).fetchall()
+              assert len(after) == len(before)+12
+              assert set(map(tuple, before)) <= set(after)
+              assert [r[0] for r in selected] == sorted(selection['ids']) and all(r[2] == 1 for r in selected)
+              assert json.loads(json.dumps(db.execute('SELECT id, location_id, title FROM community_threads ORDER BY id').fetchall())) == refs
+              assert json.loads(json.dumps(db.execute('SELECT id, location_id FROM sites ORDER BY id').fetchall())) == sites
+              assert not db.execute('PRAGMA foreign_key_check').fetchall()
+          receipt = pathlib.Path('/tmp/selected-after.json')
+          encoded = json.dumps(selected)
+          if sys.argv[2] == '1':
+              receipt.write_text(encoded)
+          else:
+              assert receipt.read_text() == encoded
+          print('Approved 12-place disposable rehearsal: exact selection, existing IDs and references preserved.')
+          PY
+          done
+          # Fresh disposable baseline for existing full-source rehearsal.
+          php artisan migrate:fresh --force --seed
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $place = App\Models\Location::where('slug', 'brandon')->sole();
+          $user = App\Models\User::factory()->create();
+          $thread = App\Models\CommunityThread::create(['author_id' => $user->id, 'location_id' => $place->id,
+              'title' => 'Disposable import rehearsal', 'category' => 'general', 'body' => 'Existing location reference fixture.']);
+          $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+          PHP
 
       - name: Rehearse municipal boundary crosswalk (read-only)
         run: |

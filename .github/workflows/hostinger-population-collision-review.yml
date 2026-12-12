@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/hostinger-population-collision-review.yml'
+      # Recheck exact live inventory following owner-approved tranche.
   workflow_dispatch:
     inputs:
       commit_sha:

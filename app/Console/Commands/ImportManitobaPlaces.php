@@ -10,7 +10,7 @@ use RuntimeException;
 
 class ImportManitobaPlaces extends Command
 {
-    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--review-output= : Write a new local JSON candidate review file without applying} {--rehearsal-only : Permit full import in a disposable testing environment only} {--population-evidence= : Read-only collision review of unapproved population evidence}';
+    protected $signature = 'locations:import-cgn {file} {--apply : Import explicitly reviewed identifiers} {--selection= : Local JSON manifest bound to the CSV SHA-256} {--review-output= : Write a new local JSON candidate review file without applying} {--rehearsal-only : Permit full import in a disposable testing environment only} {--population-evidence= : Read-only collision review of unapproved population evidence} {--strict-settlements : Require distinct settlement names and exact existing source identity for a reviewed selection}';
 
     protected $description = 'Validate or import a reviewed English Manitoba CGNDB CSV';
 
@@ -40,6 +40,11 @@ class ImportManitobaPlaces extends Command
 
     public function handle(): int
     {
+        if ($this->option('strict-settlements') && ($this->option('selection') === null || $this->option('population-evidence') !== null || $this->option('rehearsal-only') || $this->option('review-output') !== null)) {
+            $this->error('Strict settlement import requires only an explicit reviewed selection.');
+
+            return self::FAILURE;
+        }
         $file = $this->argument('file');
         if (! is_file($file) || ! is_readable($file) || filesize($file) > 15_000_000) {
             $this->error('Provide an extracted local CSV under 15 MB.');
@@ -126,6 +131,9 @@ class ImportManitobaPlaces extends Command
         if (! $this->option('apply')) {
             try {
                 $sourceId = DB::table('location_sources')->where('name', self::SOURCE)->value('id');
+                if ($this->option('strict-settlements')) {
+                    $this->checkStrictSettlements($rows, $sourceId, false);
+                }
                 foreach ($rows as $key => $record) {
                     $this->checkCollision($key, $record, $sourceId, false);
                 }
@@ -399,6 +407,38 @@ class ImportManitobaPlaces extends Command
         return null;
     }
 
+    private function checkStrictSettlements(array $rows, ?int $sourceId, bool $lock): void
+    {
+        $query = Location::where('province', 'MB')->orderBy('id')->limit(5001);
+        $inventory = ($lock ? $query->lockForUpdate() : $query)->get();
+        if ($inventory->count() > 5000 || count($rows) > 100) {
+            throw new RuntimeException('Strict settlement inventory exceeds the review limit.');
+        }
+        $names = [];
+        foreach ($rows as $key => $record) {
+            $name = $this->normalizedName($record);
+            if (isset($names[$name]) || isset(self::STARTERS[$key]) || $this->reviewClass($record) !== 'settlement candidate') {
+                throw new RuntimeException('Strict selection contains a starter, repeated name or non-settlement record.');
+            }
+            $names[$name] = true;
+            $existing = $sourceId === null ? null : $inventory->first(fn (Location $place) => (int) $place->source_id === $sourceId && $place->source_key === $key);
+            if ($existing && ($existing->slug !== $this->slug($key, $record) || $existing->name !== $record['name'] || $existing->type !== $record['type'] || ! $existing->selectable)) {
+                throw new RuntimeException('Strict settlement source identity differs from the approved record.');
+            }
+            if ($inventory->contains(fn (Location $place) => (! $existing || ! $place->is($existing))
+                && $this->normalizedName(['name' => $place->name]) === $name)) {
+                throw new RuntimeException('Strict settlement name conflicts with an existing location.');
+            }
+            if ($sourceId !== null) {
+                $sourceQuery = Location::where('source_id', $sourceId)->where('source_key', $key);
+                $sourced = ($lock ? $sourceQuery->lockForUpdate() : $sourceQuery)->first();
+                if ($sourced && (! $existing || ! $sourced->is($existing))) {
+                    throw new RuntimeException('Strict settlement source identity belongs to another location.');
+                }
+            }
+        }
+    }
+
     private function persist(array $rows): void
     {
         // Serialize new location writes with the staged administrator review.
@@ -409,6 +449,9 @@ class ImportManitobaPlaces extends Command
             'license' => 'Open Government Licence – Canada', 'imported_at' => now(),
         ]);
         $source = DB::table('location_sources')->where($reference)->lockForUpdate()->firstOrFail();
+        if ($this->option('strict-settlements')) {
+            $this->checkStrictSettlements($rows, $source->id, true);
+        }
         $records = [];
         foreach ($rows as $key => $record) {
             $record += [

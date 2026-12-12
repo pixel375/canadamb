@@ -22,6 +22,8 @@ class LaunchPolicyPagesTest extends TestCase
                 ->assertSee('/contact?topic=appeal')
                 ->assertSee('/contact?topic=copyright')
                 ->assertSee('five business days')
+                ->assertSee('Food listings')
+                ->assertSee('expired, recalled, unsafe or unlawfully prepared food')
                 ->assertDontSee('Draft for review');
             $this->get($site.'/privacy-overview')->assertOk()
                 ->assertSee('/contact?topic=privacy')
