@@ -1,8 +1,9 @@
 name: Manitoba production population collision review (read only)
 on:
-  workflow_run:
-    workflows: ['Deploy CanadaMB Prelaunch']
-    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hostinger-population-collision-review.yml'
   workflow_dispatch:
     inputs:
       commit_sha:
@@ -20,47 +21,63 @@ on:
 permissions:
   contents: read
   actions: read
+  checks: read
 jobs:
   source:
-    if: >-
-      github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == 'pixel375/canadamb' &&
-      github.event.workflow_run.event == 'workflow_dispatch'))
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 35
     outputs:
       ready: ${{ steps.receipts.outputs.ready }}
       sha: ${{ steps.receipts.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
-      EXPECTED_SHA: ${{ inputs.commit_sha || github.event.workflow_run.head_sha }}
+      EXPECTED_SHA: ${{ inputs.commit_sha || github.sha }}
       SOURCE_RUN: ${{ inputs.population_run }}
-      DEPLOY_RUN: ${{ inputs.deployment_run || github.event.workflow_run.id }}
+      DEPLOY_RUN: ${{ inputs.deployment_run }}
     steps:
       - name: Require successful exact main source and deployment receipts
         id: receipts
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$DEPLOY_RUN" =~ ^[0-9]+$ ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" || "$EXPECTED_SHA" != "$latest" ]]; then
             echo 'The release is no longer current main; no production review.'
             exit 0
           fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            # Only geographically relevant commits have an exact source push run.
-            # Never substitute a prior commit, or use a PR artifact.
-            indexed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/manitoba-population-review.yml/runs?head_sha=$EXPECTED_SHA&event=push&branch=main&per_page=100")
-            SOURCE_RUN=$(jq -r --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push" and .head_repository.full_name == $repo)] | if length > 0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$indexed")
-            if [[ -z "$SOURCE_RUN" ]]; then
-              echo 'No exact-main population source run found; no production review.'
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # This one-shot geographically scoped push waits for the normal
+            # release; it is neither a deployment gate nor a recurring task.
+            # Discover run IDs through check records as well as the run index.
+            for attempt in {1..55}; do
+              latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+              if [[ "$latest" != "$EXPECTED_SHA" ]]; then
+                echo 'Main superseded this review; no production access.'
+                exit 0
+              fi
+              indexed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_SHA&per_page=100")
+              checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$EXPECTED_SHA/check-runs?filter=all&per_page=100")
+              ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '[.[].check_runs[] | select(.app.slug == "github-actions") | .details_url | select(type == "string" and startswith($prefix)) | ltrimstr($prefix) | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber] | unique[]' <<<"$checks")
+              ids=$(printf '%s\n' "$ids" "$(jq -r '.workflow_runs[].id' <<<"$indexed")" | sed '/^$/d' | sort -u)
+              runs=$(while IFS= read -r id; do
+                [[ "$id" =~ ^[0-9]+$ ]] || continue
+                gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
+              done <<<"$ids" | jq -s --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo)]')
+              SOURCE_RUN=$(jq -r '[.[] | select(.path == ".github/workflows/manitoba-population-review.yml" and .event == "push" and .conclusion == "success")] | if length>0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$runs")
+              DEPLOY_RUN=$(jq -r '[.[] | select(.path == ".github/workflows/hostinger-deploy.yml" and .event == "workflow_dispatch" and .conclusion == "success")] | if length>0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$runs")
+              if [[ -n "$SOURCE_RUN" && -n "$DEPLOY_RUN" ]]; then
+                break
+              fi
+              [[ "$attempt" == 55 ]] || sleep 30
+            done
+            if [[ -z "$SOURCE_RUN" || -z "$DEPLOY_RUN" ]]; then
+              echo '::warning::Exact source and deployment receipts did not both become available; no production review.'
               exit 0
             fi
           fi
+          [[ "$DEPLOY_RUN" =~ ^[0-9]+$ ]]
           [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
           for pair in "$SOURCE_RUN:manitoba-population-review.yml" "$DEPLOY_RUN:hostinger-deploy.yml"; do
             id=${pair%%:*}
@@ -125,6 +142,7 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ needs.source.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
           SSH_HOST: ${{ vars.HOSTINGER_HOST }}
           SSH_PORT: ${{ vars.HOSTINGER_PORT }}
           SSH_USER: ${{ vars.HOSTINGER_USER }}
@@ -133,6 +151,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$EXPECTED_SHA" ]]
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
           umask 077
           dir=$(mktemp -d)
