@@ -3,6 +3,7 @@
 use App\Support\MemberProfileRelease;
 use App\Support\OtherRuralRelease;
 use App\Support\PrelaunchFeatureRelease;
+use App\Support\PushSigningProfile;
 
 $settings = [
     'staging' => env('CANADAMB_STAGING', false),
@@ -110,6 +111,10 @@ if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(Membe
 
 if (env('APP_ENV') === 'production' && MemberProfileRelease::markerPresent(MemberProfileRelease::PROPERTY_PREVIEW)) {
     $settings['private_property_preview'] = true;
+}
+
+if (env('APP_ENV') === 'production') {
+    $settings = PushSigningProfile::apply($settings, PushSigningProfile::path());
 }
 
 return $settings;
