@@ -33,6 +33,49 @@ class PushDeliveryTest extends TestCase
         });
     }
 
+    public function test_private_owner_can_test_only_own_registered_device_without_enabling_scheduler(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $this->assertTrue(openssl_pkey_export($key, $pem));
+        $ec = openssl_pkey_get_details($key)['ec'];
+        $encode = fn (string $value) => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+        $point = $encode(chr(4).str_pad($ec['x'], 32, chr(0), STR_PAD_LEFT).str_pad($ec['y'], 32, chr(0), STR_PAD_LEFT));
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1'], 'network.prelaunch_password_hash' => null,
+            'network.staging' => false, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false,
+            'network.private_push_test' => true, 'network.push_devices' => true, 'network.push_delivery' => true,
+            'network.push_public_key' => $point, 'network.push_private_key' => base64_encode($pem), 'network.push_subject' => 'mailto:operator@example.test']);
+        $transport = new class extends VapidPush
+        {
+            public array $endpoints = [];
+
+            public function send(string $endpoint, OpenSSLAsymmetricKey $key): int
+            {
+                $this->endpoints[] = $endpoint;
+
+                return 201;
+            }
+        };
+        $this->app->instance(VapidPush::class, $transport);
+        $owner = User::factory()->create();
+        $owner->forceFill(['role' => 'super_admin'])->save();
+        $member = User::factory()->create();
+        $url = 'https://canadamb.ca/account/notifications/devices';
+        $endpoint = 'https://fcm.googleapis.com/fcm/send/owner-fixture';
+        $data = ['endpoint' => $endpoint, 'keys' => ['p256dh' => $point, 'auth' => $encode(str_repeat('b', 16))]];
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->actingAs($owner)->postJson($url, $data)->assertOk();
+        $device = DB::table('push_devices')->where('user_id', $owner->id)->sole();
+        $this->actingAs($member)->post($url.'/'.$device->id.'/test')->assertNotFound();
+        $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Send one test notification');
+        $this->post($url.'/'.$device->id.'/test')->assertRedirect('/account/notifications');
+        $this->assertSame([$endpoint], $transport->endpoints);
+        $this->assertSame(0, app(PushDelivery::class)->run($transport)['examined']);
+        $this->postJson($url.'/unsubscribe', ['endpoint' => $endpoint])->assertOk();
+        $this->post($url.'/'.$device->id.'/test')->assertNotFound();
+        $this->assertSame([$endpoint], $transport->endpoints);
+        $this->assertDatabaseCount('push_devices', 0);
+        $this->assertDatabaseCount('push_delivery_states', 0);
+    }
+
     public function test_generic_delivery_is_opt_in_bounded_and_revocable_without_external_requests(): void
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);

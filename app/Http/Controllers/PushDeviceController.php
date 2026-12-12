@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\PushDevices;
+use App\Support\VapidPush;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,42 @@ final class PushDeviceController extends Controller
         }, attempts: 3);
 
         return response()->json(['registered' => true])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function testDelivery(Request $request, int $device, VapidPush $transport)
+    {
+        $site = $request->attributes->get('site');
+        abort_unless(config('network.prelaunch') && ! config('network.staging')
+            && config('network.private_push_test') && ! config('network.public_registration_enabled')
+            && ! config('network.public_indexing_enabled') && $request->user()->role === 'super_admin'
+            && PushDevices::available($site), 404);
+        $key = VapidPush::signingKey();
+        abort_unless($key, 503);
+        $member = $request->user()->id;
+        $sessionVersion = (int) $request->user()->session_version;
+        $accepted = DB::transaction(function () use ($member, $sessionVersion, $device, $site, $transport, $key) {
+            $user = User::lockForUpdate()->findOrFail($member);
+            abort_unless($user->role === 'super_admin' && $user->hasVerifiedEmail()
+                && (int) $user->session_version === $sessionVersion && ! AccountRestrictions::blocked($member), 403);
+            $row = DB::table('push_devices')->where('id', $device)->where('user_id', $member)
+                ->where('site_id', $site->id)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            try {
+                $subscription = json_decode(Crypt::decryptString($row->subscription), true, flags: JSON_THROW_ON_ERROR);
+                $endpoint = $subscription['endpoint'] ?? null;
+            } catch (\Throwable) {
+                abort(409, 'Register the device again.');
+            }
+            abort_unless(is_string($endpoint) && PushDevices::endpointValid($endpoint)
+                && hash_equals($row->endpoint_hash, hash('sha256', $endpoint)), 409);
+            $status = $transport->send($endpoint, $key);
+
+            return $status >= 200 && $status < 300;
+        });
+
+        return redirect('/account/notifications')->with('status', $accepted
+            ? 'Test accepted by the push provider. Confirm the notification on your device.'
+            : 'Test delivery was not confirmed. Check the device before trying again.');
     }
 
     public function destroy(Request $request, int $device)

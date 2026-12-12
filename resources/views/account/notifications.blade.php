@@ -27,6 +27,9 @@
                 <h3>Devices</h3>
                 @forelse($pushDevices as $device)
                     <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
+                        @if($privatePushTest && (int) $device->site_id === (int) request()->attributes->get('site')->id)
+                            <form method="post" action="/account/notifications/devices/{{ $device->id }}/test">@csrf<button class="button button-outline">Send one test notification</button></form>
+                        @endif
                         <form method="post" action="/account/notifications/devices/{{ $device->id }}">@csrf @method('DELETE')<button class="button button-outline">Remove</button></form>
                     </div>
                 @empty<p>No registered devices.</p>@endforelse

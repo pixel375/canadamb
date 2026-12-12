@@ -155,6 +155,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/notifications/announcements/{receipt}', [AccountNotificationsController::class, 'announcement'])->whereNumber('receipt');
     Route::post('/account/notifications/announcements/{receipt}/read', [AccountNotificationsController::class, 'readAnnouncement'])->whereNumber('receipt')->middleware('throttle:30,1,announcement-read');
     Route::post('/account/notifications/devices', [PushDeviceController::class, 'store'])->middleware('throttle:8,1,push-register');
+    Route::post('/account/notifications/devices/{device}/test', [PushDeviceController::class, 'testDelivery'])->whereNumber('device')->middleware('throttle:2,1,push-owner-test');
     Route::post('/account/notifications/devices/unsubscribe', [PushDeviceController::class, 'unsubscribe'])->middleware('throttle:12,1,push-unsubscribe');
     Route::delete('/account/notifications/devices/{device}', [PushDeviceController::class, 'destroy'])->whereNumber('device')->middleware('throttle:12,1,push-remove');
     Route::post('/account/notifications/updates/{notification}/read', [AccountNotificationsController::class, 'readOwnerAlert'])->whereNumber('notification')->middleware('throttle:30,1,owner-notification-read');

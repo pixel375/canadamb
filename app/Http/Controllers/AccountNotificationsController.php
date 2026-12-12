@@ -224,9 +224,12 @@ final class AccountNotificationsController extends Controller
         $pushEnabled = $push['enabled'];
         $pushKey = $push['key'];
         $pushDelivery = PushDelivery::available($site);
+        $privatePushTest = config('network.prelaunch') && ! config('network.staging') && config('network.private_push_test')
+            && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')
+            && $user->role === 'super_admin' && $pushKey !== null;
         $pushDevices = $pushEnabled ? DB::table('push_devices')->join('sites', 'sites.id', '=', 'push_devices.site_id')
             ->where('push_devices.user_id', $user->id)->orderByDesc('push_devices.id')
-            ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.created_at']) : collect();
+            ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.site_id', 'push_devices.created_at']) : collect();
         $directReplies = ReplyLinks::directNotificationIds($user->id, $replyItems->pluck('target_id')->all());
         $eventThreads = EventDiscussions::publicThreadIds($site, $replyItems->pluck('thread_id')->all());
         $preferenceState = NotificationPreferences::memberState($user->id);
@@ -236,7 +239,7 @@ final class AccountNotificationsController extends Controller
         $jobAlertsEnabled = $jobSearchesEnabled && $preferences['job_summary'];
         $matchingSearches = $jobAlertsEnabled ? JobSearches::alertingSearchCount($user->id, $site) : 0;
 
-        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobSearchesEnabled', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'broadcastEnabled', 'broadcastOptedIn'))
+        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobSearchesEnabled', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'privatePushTest', 'broadcastEnabled', 'broadcastOptedIn'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

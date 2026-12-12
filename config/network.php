@@ -33,6 +33,7 @@ $settings = [
     'message_documents' => env('CANADAMB_MESSAGE_DOCUMENTS', false),
     'push_public_key' => env('CANADAMB_PUSH_PUBLIC_KEY'),
     'push_delivery' => env('CANADAMB_PUSH_DELIVERY', false),
+    'private_push_test' => env('CANADAMB_PRIVATE_PUSH_TEST', false),
     'push_private_key' => env('CANADAMB_PUSH_PRIVATE_KEY'),
     'push_subject' => env('CANADAMB_PUSH_SUBJECT'),
     'event_date_only' => env('CANADAMB_EVENT_DATE_ONLY', false),
