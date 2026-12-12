@@ -17,6 +17,8 @@ on:
       - 'scripts/geography/population_spatial_review.py'
       - 'scripts/geography/starter_coordinate_review.py'
       - 'scripts/geography/test_population_spatial_review.py'
+      - 'scripts/geography/population_held_identity_review.py'
+      - 'scripts/geography/test_population_held_identity_review.py'
       - 'database/seeders/DatabaseSeeder.php'
       - 'app/Console/Commands/ImportManitobaPlaces.php'
   workflow_dispatch:
@@ -69,6 +71,15 @@ jobs:
           done
           /tmp/canadamb-population-venv/bin/python scripts/geography/population_spatial_review.py "$sources" app/Console/Commands/ImportManitobaPlaces.php "$RUNNER_TEMP/population-evidence.json"
           /tmp/canadamb-population-venv/bin/python scripts/geography/starter_coordinate_review.py "$sources" database/seeders/DatabaseSeeder.php app/Console/Commands/ImportManitobaPlaces.php
+          # Exact fixed DGUIDs only; never assume the whole reserve is an inhabited point.
+          where="PRUID='46' AND DGUID IN ('2021A00054608069','2021A00054619050','2021A00054619059','2021A00054621043','2021A00054622048','2021A00054622052','2021A00054622058','2021A00054622059','2021A00054622063','2021A00054622800','2021A00054622801')"
+          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 12 --max-time 60 --max-filesize 30000000 --get \
+            --data-urlencode "where=$where" --data 'outFields=DGUID,PRUID' \
+            --data 'returnGeometry=true' --data 'outSR=4326' --data 'f=geojson' \
+            'https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/9/query' \
+            -o "$sources/98100002-geometry.json"
+          /tmp/canadamb-population-venv/bin/python scripts/geography/population_held_identity_review.py "$sources"
       - name: Retain bounded public-source evidence (unreviewed, no selection)
         uses: actions/upload-artifact@v4
         with:
