@@ -49,3 +49,7 @@ Both portals' manual receipt owner-attested, exact .182 deployment and audits gr
 ### v0.9.184 acceptance and UI completion
 
 Complete managed-device labels and safe legacy test exclusion; stop also removes local opt-in even if provider readback fails. Update credential screen to distinguish owner pilot from general sending, prevent overlapping enroll/disconnect, and add full staged-schema synthetic integration test for per-origin credentials, preferences, encrypted registration, historical baseline, new-only generic delivery, disabled-provider removal, preview flag gating and logout cascade. No new migrations. Private automatic test requires explicit new enrollment; the public sender is still disabled.
+
+### v0.9.185 verification correction
+
+Exact .184 desktop and integrated browser suites passed; backend 49066819745 stopped at Pint with three formatting/import issues (no database test verdict). Apply the reported import and namespace corrections in PushDeviceController, OneSignalActivity and routes/console.php; no logic, schema, guard or rate-limit changes. Provider idempotency reference https://documentation.onesignal.com/reference/idempotent-notification-requests documents RFC 9562 UUID keys retained for 30 days; physical automatic delivery remains unverified. Fresh exact CI and private deployment required.

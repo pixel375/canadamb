@@ -8,6 +8,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Ramsey\Uuid\Uuid;
 use Throwable;
 
 final class OneSignalActivity
@@ -143,7 +144,7 @@ final class OneSignalActivity
                 }
                 // Stable per previous cursor state: even an interrupted commit cannot
                 // generate a second logical notification for the same batch.
-                $attempt = (string) \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL,
+                $attempt = (string) Uuid::uuid5(Uuid::NAMESPACE_URL,
                     'canadamb-onesignal-v1|'.$row->id.'|'.$state->message_cursor.'|'.$state->discussion_cursor.'|'.$state->owner_cursor);
                 $accepted = $confirmed === true && $transport->send($host, $identity, $data['id'], $attempt, activity: true);
                 // Uncertain requests are consumed, never automatically replayed.
