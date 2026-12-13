@@ -51,7 +51,19 @@ def transition(previous, current):
     return "review"
 
 
-def probe(host):
+def classify_robots(status, body, robots_header):
+    if status is None or status == 429 or 500 <= status <= 599:
+        return "availability"
+    if status == 200:
+        lines = {line.strip().lower() for line in body.splitlines() if line.strip()}
+        # The private application has exactly one all-disallow group.
+        if lines == {b"user-agent: *", b"disallow: /"} and "noindex" in robots_header.lower().split(","):
+            return "private"
+        return "suspected_exposure"
+    return "gate_unconfirmed"
+
+
+def fetch(host, path):
     import urllib.error
     import urllib.request
 
@@ -61,17 +73,37 @@ def probe(host):
 
     opener = urllib.request.build_opener(NoRedirect())
     request = urllib.request.Request(
-        "https://" + host + "/", headers={"Cache-Control": "no-cache", "User-Agent": "CanadaMB-Preview-Check/1"}
+        "https://" + host + path, headers={"Cache-Control": "no-cache", "User-Agent": "CanadaMB-Preview-Check/1"}
     )
     try:
         try:
-            response = opener.open(request, timeout=15)
+            response = opener.open(request, timeout=10)
         except urllib.error.HTTPError as error:
             response = error
         with response:
-            return classify(response.code, b'name="preview_password"' in response.read(131072))
+            body = response.read(131073)
+            if len(body) > 131072:
+                return response.code, b"", ""
+            header = response.headers.get("X-Robots-Tag", "")
+            return response.code, body, ",".join(part.strip() for part in header.split(","))
     except (OSError, urllib.error.URLError):
-        return classify(None, False)
+        return None, b"", ""
+
+
+def probe(host):
+    results = []
+    for path in ("/", "/account/messages"):
+        status, body, _ = fetch(host, path)
+        signal = classify(status, b'name="preview_password"' in body)
+        if signal == "suspected_exposure":
+            return signal
+        results.append(signal)
+    status, body, header = fetch(host, "/robots.txt")
+    results.append(classify_robots(status, body, header))
+    for signal in ("suspected_exposure", "gate_unconfirmed", "availability"):
+        if signal in results:
+            return signal
+    return "private"
 
 
 def main():

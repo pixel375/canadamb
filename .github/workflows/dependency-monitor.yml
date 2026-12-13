@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '37 11 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-monitor.yml'
+      - 'composer.lock'
+      - 'package-lock.json'
 
 permissions:
   contents: read
@@ -31,5 +37,14 @@ jobs:
           node-version: '24'
       - name: Review committed PHP and frontend lockfiles without installation
         run: |
-          composer audit --locked
+          set -Eeuo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            composer audit --locked
+            result=$?
+            set -e
+            if [[ "$result" == 0 ]]; then break; fi
+            if [[ "$result" != 100 || "$attempt" == 3 ]]; then exit "$result"; fi
+            sleep $((attempt * 5))
+          done
           npm audit --package-lock-only

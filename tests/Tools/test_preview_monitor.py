@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "preview_monitor", Path(__file__).resolve().parents[2] / "tools/preview-monitor.py"
@@ -35,6 +36,24 @@ class PreviewMonitorTest(unittest.TestCase):
         self.assertEqual("gate_unconfirmed", monitor.classify_public(200, True, False, True))
         self.assertEqual("availability", monitor.classify_public(503, False, False))
         self.assertEqual("suspected_exposure", monitor.classify(200, False))
+
+    def test_robots_requires_exact_disallow_and_noindex(self):
+        valid = b"User-agent: *\nDisallow: /\n"
+        self.assertEqual("private", monitor.classify_robots(200, valid, "noindex,nofollow"))
+        self.assertEqual("suspected_exposure", monitor.classify_robots(200, valid + b"Sitemap: https://example.test/sitemap.xml\n", "noindex"))
+        self.assertEqual("suspected_exposure", monitor.classify_robots(200, valid, "index"))
+        self.assertEqual("suspected_exposure", monitor.classify_robots(200, b"User-agent: *\nAllow: /\n", "noindex"))
+        self.assertEqual("availability", monitor.classify_robots(503, b"", ""))
+        self.assertEqual("gate_unconfirmed", monitor.classify_robots(302, b"", ""))
+
+    def test_probe_checks_account_route_and_robots_not_only_homepage(self):
+        gated = (403, b'<input name="preview_password">', "noindex")
+        robots = (200, b"User-agent: *\nDisallow: /\n", "noindex,nofollow")
+        with patch.object(monitor, "fetch", side_effect=[gated, gated, robots]) as fetch:
+            self.assertEqual("private", monitor.probe("canadamb.ca"))
+            self.assertEqual(["/", "/account/messages", "/robots.txt"], [call.args[1] for call in fetch.call_args_list])
+        with patch.object(monitor, "fetch", side_effect=[gated, (200, b"fixture", ""), robots]):
+            self.assertEqual("suspected_exposure", monitor.probe("canadamb.ca"))
 
     def test_recovery_requires_two_observations_and_security_remains_open(self):
         self.assertEqual("inconclusive", monitor.incident("private"))
