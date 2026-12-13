@@ -83,7 +83,7 @@ final class OneSignalPilotController extends Controller
     {
         $this->identity($request);
         $site = $request->attributes->get('site');
-        abort_unless(OneSignalActivity::available($site), 404);
+        abort_unless(! OneSignalActivity::memberEnabled() && OneSignalActivity::available($site), 404);
         $data = $request->validate(['subscription' => 'required|string|uuid', 'confirm_activity' => 'accepted',
             'messages' => 'required|boolean', 'activity' => 'required|boolean']);
         abort_unless($data['messages'] || $data['activity'], 422);

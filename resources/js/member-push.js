@@ -51,6 +51,8 @@ if (root) {
             return;
         }
         if (!record?.id) { subscribed = false; render(); return; }
+        // Avoid provider calls on unrelated pages once the prompt was shown.
+        if (!controls.length && shown) { subscribed = true; render(); return; }
         busy = true; render();
         try {
             if (Notification.permission !== 'granted' || !await browserSubscription()) {
@@ -88,7 +90,7 @@ if (root) {
                 if (expired) return;
                 try {
                     OneSignal.setConsentRequired(true);
-                    await OneSignal.init({appId: credentials.app_id, autoResubscribe: false, welcomeNotification: {disable: true}, notifyButton: {enable: false}, promptOptions: {slidedown: {prompts: [{type: 'push', autoPrompt: false}]} }});
+                    await OneSignal.init({appId: credentials.app_id, serviceWorkerPath: '/push/onesignal/OneSignalSDKWorker.js', serviceWorkerParam: {scope: '/push/onesignal/'}, autoResubscribe: false, welcomeNotification: {disable: true}, notifyButton: {enable: false}, promptOptions: {slidedown: {prompts: [{type: 'push', autoPrompt: false}]} }});
                     await OneSignal.setConsentGiven(true);
                     await OneSignal.login(credentials.external_id, credentials.token);
                     sdk = OneSignal;

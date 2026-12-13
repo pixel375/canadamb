@@ -42,7 +42,7 @@ class OneSignalPilotTest extends TestCase
             Http::fake(function ($request) use ($identity, $api, $device, $receipt, &$enabled) {
                 if ($request->method() === 'GET' && str_contains($request->url(), '/users/by/external_id/')) {
                     $this->assertTrue(str_ends_with($request->url(), $identity['external_id']));
-                    $this->assertStringStartsWith('Bearer ', $request->header('Authorization')[0]);
+                    $this->assertTrue($request->hasHeader('Authorization', 'Key '.$api));
 
                     return Http::response(['identity' => ['external_id' => $identity['external_id']], 'subscriptions' => [
                         ['id' => $device, 'app_id' => $identity['app_id'], 'type' => 'ChromePush', 'enabled' => $enabled],

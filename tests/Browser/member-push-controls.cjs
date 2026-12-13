@@ -56,7 +56,9 @@ module.exports = async function memberPushControls(browser, host, check) {
             sdkLoads++;
             return route.fulfill({contentType: 'application/javascript', body: `
                 const fake = {
-                    setConsentRequired() {}, async init() {}, async setConsentGiven() {},
+                    setConsentRequired() {}, async init(options) {
+                        if (options.serviceWorkerPath !== '/push/onesignal/OneSignalSDKWorker.js' || options.serviceWorkerParam.scope !== '/push/onesignal/') throw new Error('Wrong worker scope');
+                    }, async setConsentGiven() {},
                     async login(alias) { this.User.externalId = alias; },
                     async logout() { this.User.externalId = null; },
                     User: {externalId: null, PushSubscription: {

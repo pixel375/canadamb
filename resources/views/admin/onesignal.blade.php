@@ -1,8 +1,8 @@
 <x-layouts.admin title="OneSignal">
-    <div class="page-intro"><div><p class="section-label">Configuration</p><h1>OneSignal</h1><p>Prepare credentials for both portals. Members can opt in on their own devices; separate owner diagnostic tests remain available.</p></div></div>
+    <div class="page-intro"><div><p class="section-label">Configuration</p><h1>OneSignal</h1><p>Manage notification credentials for both portals. Members opt in on their own devices.</p></div></div>
     <section class="panel form-stack">
         <h2>Private credential setup</h2>
-        <p>In each OneSignal application, open Settings → Keys &amp; IDs. Use its Identity Verification private key (PEM) and App API key. After the owner test release is verified, enable Token Identity Verification for each configured application before connecting the test device.</p>
+        <p>In each OneSignal application, open Settings → Keys &amp; IDs. Use its Identity Verification private key (PEM) and App API key. Keep Token Identity Verification enabled for each application. Saved credentials alone do not confirm provider-side identity enforcement.</p>
         <p>Keys are encrypted in private persistent storage, never shown again, and not sent to OneSignal by this page. Both keys must be supplied together when replacing credentials. Revoke retired keys at OneSignal separately.</p>
         @if(!$state['available'])
             <p role="alert">Credential storage is unavailable. No changes can be made.</p>
@@ -12,7 +12,7 @@
         <h2>Private owner test</h2>
         <p>Only explicitly enrolled member devices receive automatic activity alerts. Enable identity verification at OneSignal before using these links; each test requires explicit consent.</p>
         @foreach($apps as $host => $app)
-            @if($state['configured'][$host] ?? false)
+            @if(config('network.prelaunch') && ($state['configured'][$host] ?? false))
                 <a class="button button-outline" href="https://{{ $host }}/account/notifications/onesignal">Test {{ $host }}</a>
             @endif
         @endforeach

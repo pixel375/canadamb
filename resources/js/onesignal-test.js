@@ -44,7 +44,7 @@ if (panel) {
                     try {
                         sdk = OneSignal;
                         OneSignal.setConsentRequired(true);
-                        await OneSignal.init({appId: identity.app_id, autoResubscribe: false, welcomeNotification: {disable: true}, notifyButton: {enable: false}, promptOptions: {slidedown: {prompts: [{type: 'push', autoPrompt: false}]} }});
+                        await OneSignal.init({appId: identity.app_id, serviceWorkerPath: '/push/onesignal/OneSignalSDKWorker.js', serviceWorkerParam: {scope: '/push/onesignal/'}, autoResubscribe: false, welcomeNotification: {disable: true}, notifyButton: {enable: false}, promptOptions: {slidedown: {prompts: [{type: 'push', autoPrompt: false}]} }});
                         await OneSignal.setConsentGiven(true);
                         await OneSignal.login(alias, identity.token);
                         clearTimeout(timer);
@@ -120,10 +120,12 @@ if (panel) {
                 subscription = sdk.User.PushSubscription.id || subscription;
                 if (subscription) await post('revoke', {subscription});
                 await sdk.User.PushSubscription.optOut();
+            }
+            const result = await post('stop', {subscription: subscription || null});
+            if (sdk && sdk.User.externalId === alias) {
                 await sdk.logout();
                 await sdk.setConsentGiven(false);
             }
-            const result = await post('stop', {subscription: subscription || null});
             status.textContent = result.disabled ? 'Provider confirms subscription disabled. Test disconnected.' : 'Local test closed; provider unsubscribe not confirmed. Check device notification permissions or the OneSignal dashboard.';
         } catch {
             status.textContent = 'Disconnect not confirmed. Check device notification permissions and remove the subscription in the provider dashboard.';

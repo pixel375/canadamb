@@ -228,11 +228,18 @@ final class OneSignalActivity
 
                     return 'removed';
                 }
+                if ($confirmed === null) {
+                    // No send attempted. Retry the read-only ownership check,
+                    // not a potentially accepted notification.
+                    $this->save($row->id, ['next_check_at' => now()->addMinutes(5), 'last_result' => 'retry']);
+
+                    return 'failed';
+                }
                 // Stable per previous cursor state: even an interrupted commit cannot
                 // generate a second logical notification for the same batch.
                 $attempt = (string) Uuid::uuid5(Uuid::NAMESPACE_URL,
                     'canadamb-onesignal-v1|'.$row->id.'|'.$state->message_cursor.'|'.$state->discussion_cursor.'|'.$state->owner_cursor);
-                $accepted = $confirmed === true && $transport->send($host, $identity, $data['id'], $attempt, activity: true);
+                $accepted = $transport->send($host, $identity, $data['id'], $attempt, activity: true);
                 // Uncertain requests are consumed, never automatically replayed.
                 $this->save($row->id, $next + ['next_check_at' => now()->addMinutes($accepted ? 1 : 15),
                     'last_result' => $accepted ? 'accepted' : 'failed',

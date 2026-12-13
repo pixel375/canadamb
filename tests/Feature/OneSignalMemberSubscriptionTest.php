@@ -67,13 +67,18 @@ class OneSignalMemberSubscriptionTest extends TestCase
             $this->assertNotSame($identity['external_id'], OneSignalIdentity::memberToken('brandonmb.ca', $member)['external_id']);
             $this->assertFalse(PushDelivery::enabled());
             $sent = 0;
-            Http::fake(function ($request) use ($identity, $device, $api, &$sent) {
+            $lookup = 'enabled';
+            Http::fake(function ($request) use ($identity, $device, $api, &$sent, &$lookup) {
                 if ($request->method() === 'GET') {
+                    $this->assertTrue($request->hasHeader('Authorization', 'Key '.$api));
+                    if ($lookup === 'unavailable') {
+                        return Http::response([], 503);
+                    }
                     if (! str_ends_with($request->url(), $identity['external_id'])) {
                         return Http::response([], 404);
                     }
 
-                    return Http::response(['identity' => ['external_id' => $identity['external_id']], 'subscriptions' => [
+                    return Http::response(['identity' => ['external_id' => $identity['external_id']], 'subscriptions' => $lookup === 'missing' ? [] : [
                         ['id' => $device, 'app_id' => $identity['app_id'], 'type' => 'ChromePush', 'enabled' => true],
                     ]]);
                 }
@@ -112,11 +117,25 @@ class OneSignalMemberSubscriptionTest extends TestCase
             $this->assertSame(0, $activity->run($transport)['accepted']);
             $thread->messages()->create(['sender_id' => $other->id, 'body' => 'New private activity']);
             $this->travel(2)->minutes();
+            $lookup = 'unavailable';
+            $this->assertSame(1, $activity->run($transport)['failed']);
+            $this->assertSame(0, $sent);
+            $this->postJson($base.'/status', ['subscription' => $device])->assertOk()->assertExactJson(['subscribed' => null]);
+            $this->assertDatabaseCount('push_devices', 1);
+            $lookup = 'enabled';
+            $this->travel(6)->minutes();
             $this->assertSame(1, $activity->run($transport)['accepted']);
             $this->assertSame(1, $sent);
             $this->postJson($base.'/revoke', ['subscription' => $device])->assertOk()->assertExactJson(['subscribed' => false]);
             $this->assertDatabaseCount('push_devices', 0);
             $this->postJson($base.'/status', ['subscription' => $device])->assertOk()->assertExactJson(['subscribed' => false]);
+            $this->postJson($base.'/start', ['consent' => true])->assertOk();
+            $this->postJson($base.'/enroll', ['subscription' => $device, 'consent' => true])->assertOk();
+            $lookup = 'missing';
+            $this->postJson($base.'/status', ['subscription' => $device])->assertOk()->assertExactJson(['subscribed' => false]);
+            $this->assertDatabaseCount('push_devices', 0);
+            $lookup = 'enabled';
+            $this->travel(2)->minutes();
             $this->postJson($base.'/start', ['consent' => true])->assertOk();
             $this->postJson($base.'/enroll', ['subscription' => $device, 'consent' => true])->assertOk();
             Identity::revoke($member);

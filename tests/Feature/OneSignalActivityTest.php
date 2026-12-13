@@ -65,6 +65,7 @@ class OneSignalActivityTest extends TestCase
             $enabled = true;
             Http::fake(function ($request) use ($devices, $identities, $api, &$sent, &$enabled) {
                 if ($request->method() === 'GET') {
+                    $this->assertTrue($request->hasHeader('Authorization', 'Key '.$api));
                     foreach ($identities as $host => $identity) {
                         if (str_ends_with($request->url(), $identity['external_id'])) {
                             return Http::response(['identity' => ['external_id' => $identity['external_id']], 'subscriptions' => [

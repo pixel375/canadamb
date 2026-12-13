@@ -71,3 +71,7 @@ Outstanding engineering A08 hosting triage, A28 intermittent 503 root cause (C11
 ## Current verified baseline: v0.9.190
 
 Exact 34efabaf4dd05d42c94466c66a6dcecb2699fef4, backend 49099760749 (487 tests / 15,006 assertions per DB), desktop 49099760780 (including managed push browser regression), integrated 49099760747, actual guarded deployment 49100264096 and independent DB/PWA audits green. Both credentials configured, member sending enabled, legacy sender disabled, gates intact. Food implementation .191 pending exact verification and category-only deployment. See #35 for the complete three-group checklist; C15 deferred and not a seeding prerequisite. No public activation.
+
+## v0.9.191 receipt and v0.9.192 cleanup
+
+Exact .191 64b51d5966e93129376ed80d071095ced7da4dbf CI 49119486689/49119486650/49119486663 green (489 tests / 15,036 assertions per engine); actual private deployment 49120079750 attempt 2 and independent audits 151104052308/151104052190 green, both gates intact. Food category live. .192 improves OneSignal API lookup authentication, dedicated worker scope, ownership-status handling and diagnostic separation. No news or public launch change; .192 verification pending.

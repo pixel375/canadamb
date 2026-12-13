@@ -18,11 +18,20 @@ final class OneSignalPilot
     // subscription, or credentials to the browser or logs.
     public function subscription(array $identity, string $subscription): ?bool
     {
-        if (! self::uuid($subscription)) {
+        $host = null;
+        foreach (array_keys(config('onesignal.apps', [])) as $candidate) {
+            if (OneSignalIdentity::appId($candidate) === ($identity['app_id'] ?? null)) {
+                $host = $candidate;
+                break;
+            }
+        }
+        $key = $host === null ? null : OneSignalCredentials::api($host);
+        if (! $key || ! self::uuid($subscription) || ! is_string($identity['external_id'] ?? null)
+            || ! preg_match('/^cmb-[a-f0-9]{64}$/D', $identity['external_id'])) {
             return null;
         }
         try {
-            $response = Http::withToken($identity['token'])->acceptJson()->withoutRedirecting()
+            $response = Http::withHeaders(['Authorization' => 'Key '.$key])->acceptJson()->withoutRedirecting()
                 ->connectTimeout(3)->timeout(8)->get(self::API.'/apps/'.$identity['app_id'].'/users/by/external_id/'.$identity['external_id']);
             if (! $response->ok() || strlen($response->body()) > 262144
                 || $response->json('identity.external_id') !== $identity['external_id']) {
@@ -33,13 +42,18 @@ final class OneSignalPilot
                 return null;
             }
             foreach ($subscriptions as $candidate) {
-                if (is_array($candidate) && ($candidate['id'] ?? null) === $subscription
-                    && ($candidate['app_id'] ?? null) === $identity['app_id']
-                    && in_array($candidate['type'] ?? null, ['ChromePush', 'FirefoxPush', 'SafariPush', 'SafariLegacyPush'], true)
-                    && is_bool($candidate['enabled'] ?? null)) {
-                    return $candidate['enabled'];
+                if (! is_array($candidate) || ! self::uuid($candidate['id'] ?? null)) {
+                    return null;
+                }
+                if ($candidate['id'] === $subscription) {
+                    return ($candidate['app_id'] ?? null) === $identity['app_id']
+                        && in_array($candidate['type'] ?? null, ['ChromePush', 'FirefoxPush', 'SafariPush', 'SafariLegacyPush'], true)
+                        && is_bool($candidate['enabled'] ?? null) ? $candidate['enabled'] : null;
                 }
             }
+
+            // A well-formed authenticated response no longer owns this device.
+            return false;
         } catch (Throwable) {
             // No transport exception or response body may escape.
         }

@@ -56,6 +56,8 @@ class OneSignalCredentialsTest extends TestCase
             $this->post($url, array_replace($data, ['action' => 'remove', 'version' => OneSignalCredentials::status()['version']]))->assertRedirect('/admin/onesignal');
             $this->assertNull(OneSignalCredentials::identity('canadamb.ca'));
             $this->assertNotNull(OneSignalCredentials::identity('brandonmb.ca'));
+            config(['network.prelaunch' => false, 'network.public_registration_enabled' => true, 'network.public_indexing_enabled' => true]);
+            $this->get($url)->assertOk()->assertSee('Configured (hidden)')->assertDontSee($api);
             config(['onesignal.private_pilot' => true]);
             $this->get($url)->assertNotFound();
             Http::assertNothingSent();

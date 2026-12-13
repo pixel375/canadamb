@@ -13,8 +13,8 @@ final class OneSignalController extends Controller
     private function guard(Request $request): void
     {
         abort_unless($request->isSecure() && $request->getHost() === 'canadamb.ca'
-            && config('network.prelaunch') && ! config('network.staging') && ! config('onesignal.private_pilot')
-            && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')
+            && ! config('network.staging') && ! config('onesignal.private_pilot')
+            && (! config('network.prelaunch') || (! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')))
             && $request->user()?->role === 'super_admin', 404);
     }
 
