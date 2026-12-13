@@ -66,6 +66,9 @@ final class OneSignalSubscriptionController extends Controller
         $identity = $this->identity($request, $request->user());
         $registered = OneSignalActivity::registered($request->user(), $request->attributes->get('site'), $data['subscription']);
         $subscribed = $registered ? $transport->subscription($identity, $data['subscription']) : false;
+        if ($registered && $subscribed === false) {
+            app(OneSignalActivity::class)->revoke($request->user(), $request->attributes->get('site'), $data['subscription']);
+        }
 
         return response()->json(['subscribed' => $subscribed])->header('Cache-Control', 'private, no-store');
     }

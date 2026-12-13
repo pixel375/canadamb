@@ -1223,6 +1223,7 @@ const fs = require('node:fs');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Account export overflow');
         }
         console.log('PASS: private account export interface at three widths');
+        await require('./member-push-controls.cjs')(browser, host, check);
 
 
 

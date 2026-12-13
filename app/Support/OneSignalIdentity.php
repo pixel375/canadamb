@@ -29,6 +29,7 @@ final class OneSignalIdentity
             || $user->role !== 'super_admin' || ! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
             return null;
         }
+
         return self::sign($host, $user, $manualTest);
     }
 

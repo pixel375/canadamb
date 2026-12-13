@@ -159,8 +159,13 @@ final class OneSignalActivity
         $candidates = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
             ->where('device.endpoint_hash', 'like', self::PREFIX.'%')
             ->where(fn (Builder $query) => $query->whereNull('state.device_id')->orWhere('state.next_check_at', '<=', now()))
-            ->orderBy('state.next_check_at')->orderBy('device.id')->limit(2)->get(['device.id', 'device.user_id']);
+            ->orderBy('state.next_check_at')->orderBy('device.id')->limit(self::memberEnabled() ? 25 : 2)->get(['device.id', 'device.user_id']);
+        // Bound shared-host execution while allowing more inexpensive idle checks.
+        $deadline = hrtime(true) + 30_000_000_000;
         foreach ($candidates as $candidate) {
+            if (hrtime(true) >= $deadline) {
+                break;
+            }
             $counts['examined']++;
             $result = DB::transaction(function () use ($candidate, $transport) {
                 $user = User::lockForUpdate()->find($candidate->user_id);
