@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\NetworkSettings;
+use App\Support\OneSignalIdentity;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -27,6 +28,17 @@ class RestrictPrelaunch
         $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow'];
         if ($request->is('robots.txt')) {
             return response("User-agent: *\nDisallow: /\n", 200, $headers + ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+
+        // OneSignal requires one exact, public, credential-free script.
+        // No root worker, application page, updater or folder is exempt.
+        if ($request->getPathInfo() === OneSignalIdentity::WORKER_PATH
+            && OneSignalIdentity::appId($request->getHost())
+            && in_array($request->method(), ['GET', 'HEAD'], true)) {
+            $response = $next($request);
+            $response->headers->add($headers);
+
+            return $response;
         }
 
         // Chrome's WebAPK service may request the manifest and icons from an

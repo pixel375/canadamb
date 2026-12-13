@@ -49,7 +49,14 @@ jobs:
           print('Public PWA icon verified:', expected)
           PY
             done < "$tmp/icons.tsv"
-            for sensitive in / /marketplace /real-estate /real-estate/1 /real-estate/1/photo/1 /account/saved-properties /account/messages /admin /sw.js /register /policies /sitemap.xml /move-to-manitoba /move-to-manitoba/countries/colombia; do
+            worker_status=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/onesignal.js" -w '%{http_code}' "https://$host/push/onesignal/OneSignalSDKWorker.js")
+            [[ "$worker_status" == 200 ]] || { echo "::error::$host dedicated push worker returned HTTP $worker_status"; exit 1; }
+            grep -qi '^content-type: application/javascript' "$tmp/headers" || exit 1
+            grep -qi '^service-worker-allowed: /push/onesignal/' "$tmp/headers" || exit 1
+            grep -qi '^x-robots-tag:.*noindex' "$tmp/headers" || exit 1
+            cmp resources/onesignal/OneSignalSDKWorker.js "$tmp/onesignal.js"
+            echo "$host dedicated push worker verified; no SDK registration or outbound notification exercised"
+            for sensitive in /push/onesignal/ /push/onesignal/OneSignalSDKUpdaterWorker.js /OneSignalSDKWorker.js / /marketplace /real-estate /real-estate/1 /real-estate/1/photo/1 /account/saved-properties /account/messages /admin /sw.js /register /policies /sitemap.xml /move-to-manitoba /move-to-manitoba/countries/colombia; do
               code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
                 "https://$host$sensitive")
               [[ "$code" == 403 ]] || {
