@@ -65,6 +65,8 @@ class OneSignalPilotTest extends TestCase
             $this->postJson($base.'/start', ['consent' => true, 'verification_enabled' => true])->assertOk()
                 ->assertJsonPath('external_id', $identity['external_id'])->assertJsonMissingPath('api');
             $this->postJson($base.'/send', ['subscription' => $foreign, 'confirm_send' => true])->assertConflict();
+            $this->postJson($base.'/send', ['subscription' => $device, 'confirm_send' => true])->assertStatus(429);
+            $this->travel(2)->minutes();
             $this->postJson($base.'/send', ['subscription' => $device, 'confirm_send' => true])->assertOk()->assertExactJson(['accepted' => true]);
             $this->travel(2)->minutes();
             $this->postJson($base.'/send', ['subscription' => $device, 'confirm_send' => true])->assertConflict();

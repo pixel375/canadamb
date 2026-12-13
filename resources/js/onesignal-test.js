@@ -30,6 +30,8 @@ if (panel) {
             return;
         }
         connect.disabled = true;
+        panel.querySelector('[data-onesignal-verification]').disabled = true;
+        panel.querySelector('[data-onesignal-consent]').disabled = true;
         try {
             const identity = await post('start', {consent: true, verification_enabled: true});
             alias = identity.external_id;
