@@ -2237,3 +2237,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .policy-page .text-link { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .policy-page :is(p, li) .text-link { display: inline; }
 .policy-page .inline-actions { min-width: 0; flex-wrap: wrap; }
+
+/* Readiness and push controls wrap on small screens. */
+.readiness-row, .readiness-row > div, .readiness-row p, .readiness-row h3 { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.member-push-prompt { margin-block: 12px; min-width: 0; overflow-wrap: anywhere; }
+.member-push-control { margin-bottom: 12px; min-width: 0; }
+.member-push-prompt[hidden], .member-push-control[hidden] { display: none !important; }
+.member-push-control button { white-space: normal; max-width: 100%; }

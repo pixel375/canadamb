@@ -19,7 +19,7 @@ final class PushDeviceController extends Controller
     public function store(Request $request)
     {
         $site = $request->attributes->get('site');
-        abort_unless(PushDevices::available($site), 404);
+        abort_unless(PushDevices::available($site) && ! config('onesignal.member_delivery'), 404);
         abort_unless($request->isJson() && $request->expectsJson(), 415);
         $data = $request->validate([
             'endpoint' => 'required|string|max:2048',

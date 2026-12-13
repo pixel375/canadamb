@@ -220,8 +220,8 @@ Artisan::command('notifications:push-activity', function (PushDelivery $delivery
 Artisan::command('notifications:onesignal-owner-activity', function (OneSignalActivity $activity, OneSignalPilot $transport) {
     $this->line(json_encode($activity->run($transport), JSON_THROW_ON_ERROR));
 });
-if (config('onesignal.owner_activity') && config('network.prelaunch') && ! config('network.staging')
-    && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')) {
+if (! config('network.staging') && (config('onesignal.member_delivery') || (config('onesignal.owner_activity') && config('network.prelaunch')
+    && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')))) {
     Schedule::command('notifications:onesignal-owner-activity')->everyMinute()->withoutOverlapping(3);
 }
 if (config('network.push_delivery') && ! config('network.prelaunch')) {

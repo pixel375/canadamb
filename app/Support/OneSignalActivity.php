@@ -17,9 +17,49 @@ final class OneSignalActivity
 
     public static function enabled(): bool
     {
-        return config('onesignal.owner_activity') && config('network.prelaunch') && ! config('network.staging')
+        return self::memberEnabled() || (config('onesignal.owner_activity') && config('network.prelaunch') && ! config('network.staging')
             && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')
+            && PushDevices::enabled() && Schema::hasTable('push_delivery_states'));
+    }
+
+    public static function memberEnabled(): bool
+    {
+        return config('onesignal.member_delivery') && ! config('network.staging')
+            && (! config('network.prelaunch') || (! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')))
             && PushDevices::enabled() && Schema::hasTable('push_delivery_states');
+    }
+
+    public static function memberAvailable(Site $site): bool
+    {
+        return self::memberEnabled() && self::available($site)
+            && (OneSignalCredentials::status()['configured'][$site->domain?->host ?? ''] ?? false);
+    }
+
+    public static function eligible(Site $site, ?User $user): bool
+    {
+        return $user !== null && $user->hasVerifiedEmail() && self::memberAvailable($site)
+            && ! AccountRestrictions::blocked($user->id);
+    }
+
+    public static function registered(User $user, Site $site, string $subscription): bool
+    {
+        $app = OneSignalIdentity::appId($site->domain?->host ?? '');
+        if (! $app || ! OneSignalPilot::uuid($subscription) || ! Schema::hasTable('push_devices')) {
+            return false;
+        }
+        $row = DB::table('push_devices')->where('user_id', $user->id)->where('site_id', $site->id)
+            ->where('endpoint_hash', self::hash($app, $subscription))->first();
+        if (! $row) {
+            return false;
+        }
+        try {
+            $data = json_decode(Crypt::decryptString($row->subscription), true, flags: JSON_THROW_ON_ERROR);
+
+            return ($data['provider'] ?? null) === 'onesignal-v1' && ($data['app'] ?? null) === $app
+                && ($data['id'] ?? null) === $subscription && ($data['session_version'] ?? null) === (int) $user->session_version;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     // Read-only aggregate setup and delivery state, never credentials, aliases,
@@ -53,7 +93,7 @@ final class OneSignalActivity
         return [
             'credential_storage_available' => $credentials['available'],
             'owner_activity_enabled' => self::enabled(),
-            'general_member_delivery_enabled' => false,
+            'general_member_delivery_enabled' => self::memberEnabled(),
             'physical_device_delivery_verified' => false,
             'portals' => $portals,
         ];
@@ -72,7 +112,7 @@ final class OneSignalActivity
 
     public function enroll(User $user, Site $site, array $identity, string $subscription, array $preferences): void
     {
-        abort_unless(self::available($site) && $user->role === 'super_admin'
+        abort_unless(self::available($site) && (self::memberEnabled() || $user->role === 'super_admin')
             && OneSignalPilot::uuid($subscription) && $identity['app_id'] === OneSignalIdentity::appId($site->domain->host), 409);
         $hash = self::hash($identity['app_id'], $subscription);
         $existing = DB::table('push_devices')->where('endpoint_hash', $hash)->lockForUpdate()->first();
@@ -89,6 +129,9 @@ final class OneSignalActivity
                 'user_id' => $user->id, 'site_id' => $site->id, 'created_at' => now()]) === 1, 409);
             $id = DB::table('push_devices')->where('endpoint_hash', $hash)->value('id');
         }
+        // No silent fallback to an old direct registration after opt-out.
+        DB::table('push_devices')->where('user_id', $user->id)->where('site_id', $site->id)
+            ->where('endpoint_hash', 'not like', self::PREFIX.'%')->delete();
         // Baseline at explicit consent; never replay earlier unread activity.
         $this->save($id, app(PushDelivery::class)->current($user, $site) + [
             'next_check_at' => now()->addMinute(), 'last_result' => 'idle', 'attempts' => 0,
@@ -130,13 +173,14 @@ final class OneSignalActivity
                 if ($state && $state->next_check_at > now()->format('Y-m-d H:i:s')) {
                     return 'idle';
                 }
-                if (! $user->hasVerifiedEmail() || $user->role !== 'super_admin' || AccountRestrictions::blocked($user->id)) {
+                if (! $user->hasVerifiedEmail() || (! self::memberEnabled() && $user->role !== 'super_admin') || AccountRestrictions::blocked($user->id)) {
                     DB::table('push_devices')->where('id', $row->id)->delete();
 
                     return 'removed';
                 }
                 $host = $site?->domain?->host ?? '';
-                $identity = $site && self::available($site) ? OneSignalIdentity::ownerToken($host, $user, manualTest: true) : null;
+                $identity = $site && self::available($site)
+                    ? (self::memberEnabled() ? OneSignalIdentity::memberToken($host, $user) : OneSignalIdentity::ownerToken($host, $user, manualTest: true)) : null;
                 if (! $identity) {
                     $this->save($row->id, ['last_result' => 'paused', 'next_check_at' => now()->addMinutes(30)]);
 

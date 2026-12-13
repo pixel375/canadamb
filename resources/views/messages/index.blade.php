@@ -5,6 +5,7 @@
                 <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
             @endif
         </div>
+        <x-member-push-button/>
         <?php
             $unreadOnly = ($filters['view'] ?? null) === 'unread';
             $archived = ($filters['view'] ?? null) === 'archived';

@@ -42,7 +42,7 @@ class OneSignalActivityTest extends TestCase
         app()->useStoragePath($directory);
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1'], 'network.prelaunch_password_hash' => null,
             'network.staging' => false, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false,
-            'network.push_devices' => true, 'network.push_delivery' => false, 'onesignal.owner_activity' => true]);
+            'network.push_devices' => true, 'network.push_delivery' => false, 'onesignal.owner_activity' => true, 'onesignal.member_delivery' => false]);
         $owner = User::factory()->create(['role' => 'super_admin']);
         $sender = User::factory()->create();
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);

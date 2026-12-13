@@ -29,9 +29,23 @@ final class OneSignalIdentity
             || $user->role !== 'super_admin' || ! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
             return null;
         }
+        return self::sign($host, $user, $manualTest);
+    }
+
+    public static function memberToken(string $host, User $user): ?array
+    {
+        if (! OneSignalActivity::memberEnabled() || ! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
+            return null;
+        }
+
+        return self::sign($host, $user, true);
+    }
+
+    private static function sign(string $host, User $user, bool $storedRequired): ?array
+    {
         $id = self::appId($host);
         $stored = OneSignalCredentials::identity($host);
-        if ($manualTest && ($stored === null || OneSignalCredentials::api($host) === null)) {
+        if ($storedRequired && ($stored === null || OneSignalCredentials::api($host) === null)) {
             return null;
         }
         $encoded = $stored !== null ? base64_encode($stored) : (config('onesignal.apps', [])[$host]['identity_key'] ?? null);

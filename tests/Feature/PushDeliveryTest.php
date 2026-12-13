@@ -22,6 +22,12 @@ class PushDeliveryTest extends TestCase
 {
     use DatabaseMigrations;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['onesignal.member_delivery' => false]);
+    }
+
     public function runDatabaseMigrations()
     {
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();

@@ -15,7 +15,7 @@ final class PushDelivery
 {
     public static function enabled(): bool
     {
-        return (bool) config('network.push_delivery') && ! config('network.prelaunch')
+        return (bool) config('network.push_delivery') && ! config('onesignal.member_delivery') && ! config('network.prelaunch')
             && PushDevices::enabled() && Schema::hasTable('push_delivery_states');
     }
 

@@ -1,6 +1,7 @@
 <x-layouts.site title="Notifications">
     <div class="container page-shell narrow notification-feed">
         <div class="page-intro"><div><h1>Notifications</h1></div></div>
+        <x-member-push-button/>
         @if(auth()->user()->role === 'super_admin' && config('onesignal.owner_test') && config('network.prelaunch') && !config('network.staging') && !config('network.public_registration_enabled') && !config('network.public_indexing_enabled') && (\App\Support\OneSignalCredentials::status()['configured'][request()->getHost()] ?? false))
             <section class="panel"><a class="text-link" href="/account/notifications/onesignal">Private OneSignal device test</a></section>
         @endif
@@ -18,8 +19,9 @@
             </section>
         @endif
         @if($pushEnabled)
-            <section class="panel form-stack" data-push-devices data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}" data-private-test="{{ $privatePushTest ? '1' : '0' }}">
+            <section class="panel form-stack" @unless(config('onesignal.member_delivery')) data-push-devices @endunless data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}" data-private-test="{{ $privatePushTest ? '1' : '0' }}">
                 <h2>Device notifications</h2>
+                @if(config('onesignal.member_delivery'))<p>Manage registered devices. Use Turn on Notifications above to subscribe through OneSignal.</p>@else
                 <p>{{ $pushDelivery ? 'Activity alerts' : ($privatePushTest ? 'Private owner test available. Ordinary activity push is off.' : 'Delivery not available yet.') }}</p>
                 <form hidden data-push-token>@csrf</form>
                 <div class="form-grid" hidden data-push-controls>
@@ -27,10 +29,11 @@
                     <button type="button" class="button button-outline" data-push-unsubscribe aria-label="Unsubscribe this browser">Disable on this device</button>
                 </div>
                 <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
+                @endif
                 <h3>Devices</h3>
                 @forelse($pushDevices as $device)
                     <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>{{ str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) ? 'OneSignal' : 'Direct push' }} · Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
-                        @if($privatePushTest && !str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) && (int) $device->site_id === (int) request()->attributes->get('site')->id)
+                        @if(!config('onesignal.member_delivery') && $privatePushTest && !str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) && (int) $device->site_id === (int) request()->attributes->get('site')->id)
                             <form method="post" action="/account/notifications/devices/{{ $device->id }}/test">@csrf<button class="button button-outline">Send one test notification</button></form>
                         @endif
                         <form method="post" action="/account/notifications/devices/{{ $device->id }}">@csrf @method('DELETE')<button class="button button-outline">Remove</button></form>

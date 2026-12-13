@@ -384,6 +384,18 @@
             </div>
         @endif
     @endunless
+    @if(!$isPreview && !$chat && !request()->is('admin*', 'account/notifications/onesignal', 'auth*', 'oauth*') && \App\Support\OneSignalActivity::eligible($site, auth()->user()))
+        <div class="container" data-member-push
+            data-member-key="{{ hash_hmac('sha256', 'push-browser|'.$site->id.'|'.auth()->id().'|'.auth()->user()->session_version, config('app.key')) }}"
+            data-prompt-key="{{ hash_hmac('sha256', 'push-prompt|'.session()->getId(), config('app.key')) }}">
+            <form hidden data-member-push-token>@csrf</form>
+            <section class="panel form-stack member-push-prompt" data-member-push-prompt hidden aria-label="Enable notifications">
+                <h2>Stay up to date</h2><p>Get notifications for new messages and activity, even when the app is closed. OneSignal processes your browser subscription and a pseudonymous account identifier. No message contents are shared.</p>
+                <div class="inline-actions"><button type="button" class="button button-primary" data-member-push-toggle>Turn on Notifications</button><button type="button" class="button button-outline" data-member-push-dismiss>Not now</button></div>
+                <p role="status" data-member-push-status></p>
+            </section>
+        </div>
+    @endif
     {{ $slot }}
 </main>
 @unless($chat)

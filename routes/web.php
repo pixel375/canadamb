@@ -54,6 +54,7 @@ use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\MoveToManitobaController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\OneSignalPilotController;
+use App\Http\Controllers\OneSignalSubscriptionController;
 use App\Http\Controllers\OneSignalWorkerController;
 use App\Http\Controllers\PropertyDraftController;
 use App\Http\Controllers\PropertyPublicationController;
@@ -155,6 +156,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/communities/request', [PublicController::class, 'requestCommunity'])->middleware('throttle:8,1,community-request');
     Route::post('/account/notifications/preferences', [AccountNotificationsController::class, 'preferences'])->middleware('throttle:8,1,notification-preferences');
     Route::get('/account/notifications', [AccountNotificationsController::class, 'index']);
+    Route::post('/account/notifications/push/start', [OneSignalSubscriptionController::class, 'start'])->middleware('throttle:6,1,managed-push-start');
+    Route::post('/account/notifications/push/enroll', [OneSignalSubscriptionController::class, 'enroll'])->middleware('throttle:6,1,managed-push-enroll');
+    Route::post('/account/notifications/push/status', [OneSignalSubscriptionController::class, 'status'])->middleware('throttle:12,1,managed-push-status');
+    Route::post('/account/notifications/push/revoke', [OneSignalSubscriptionController::class, 'revoke'])->middleware('throttle:12,1,managed-push-revoke');
     Route::get('/account/notifications/onesignal', [OneSignalPilotController::class, 'index']);
     Route::post('/account/notifications/onesignal/start', [OneSignalPilotController::class, 'start'])->middleware('throttle:4,1,onesignal-start');
     Route::post('/account/notifications/onesignal/send', [OneSignalPilotController::class, 'send'])->middleware('throttle:2,1,onesignal-send');

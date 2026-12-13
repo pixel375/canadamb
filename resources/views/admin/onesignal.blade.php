@@ -1,5 +1,5 @@
 <x-layouts.admin title="OneSignal">
-    <div class="page-intro"><div><p class="section-label">Configuration</p><h1>OneSignal</h1><p>Prepare credentials for both portals. General member delivery remains disabled; an explicit owner activity test is available.</p></div></div>
+    <div class="page-intro"><div><p class="section-label">Configuration</p><h1>OneSignal</h1><p>Prepare credentials for both portals. Members can opt in on their own devices; separate owner diagnostic tests remain available.</p></div></div>
     <section class="panel form-stack">
         <h2>Private credential setup</h2>
         <p>In each OneSignal application, open Settings → Keys &amp; IDs. Use its Identity Verification private key (PEM) and App API key. After the owner test release is verified, enable Token Identity Verification for each configured application before connecting the test device.</p>
@@ -10,7 +10,7 @@
     </section>
     <section class="panel form-stack">
         <h2>Private owner test</h2>
-        <p>Only explicitly enrolled owner devices receive automatic private activity alerts. Enable identity verification at OneSignal before using these links; each test requires explicit consent.</p>
+        <p>Only explicitly enrolled member devices receive automatic activity alerts. Enable identity verification at OneSignal before using these links; each test requires explicit consent.</p>
         @foreach($apps as $host => $app)
             @if($state['configured'][$host] ?? false)
                 <a class="button button-outline" href="https://{{ $host }}/account/notifications/onesignal">Test {{ $host }}</a>

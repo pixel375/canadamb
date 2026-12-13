@@ -47,6 +47,7 @@ class LaunchAssessmentTest extends TestCase
     public function test_delivery_setup_report_and_admin_page_never_reveal_credentials_or_claim_delivery(): void
     {
         config([
+            'onesignal.member_delivery' => false,
             'network.prelaunch' => false,
             'mail.default' => 'array',
             'mail.from.address' => 'noreply@canadamb.ca',

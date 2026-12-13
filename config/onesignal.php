@@ -18,4 +18,6 @@ return [
     'owner_test' => true,
     // Private owner-only activity pilot, with a separate explicit device opt-in.
     'owner_activity' => true,
+    // Owner-approved production opt-in, including password-gated preview.
+    'member_delivery' => true,
 ];

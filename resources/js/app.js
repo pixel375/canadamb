@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import './onesignal-test';
+import './member-push';
 
 // Immediate feedback for ordinary same-origin navigation; never intercept links,
 // prefetch private pages, or delay the browser's default navigation.

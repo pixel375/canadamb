@@ -57,6 +57,6 @@ final class OneSignalController extends Controller
             return redirect('/admin/onesignal')->withErrors(['credentials' => 'Credential change not confirmed. Check both keys, reload the page and try again.']);
         }
 
-        return redirect('/admin/onesignal')->with('status', 'Credential configuration saved. General member push delivery remains disabled.');
+        return redirect('/admin/onesignal')->with('status', 'Credential configuration saved. Member delivery requires explicit device opt-in.');
     }
 }
