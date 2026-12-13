@@ -145,6 +145,7 @@ final class PrivateOperationalMonitor
                 ->where('news_sources.enabled', true)->where('news_feed_checks.status', 'failed')
                 ->where('news_feed_checks.created_at', '>=', now()->subDay())->count()
             : null;
+        $managed = OneSignalActivity::readiness();
         $daily = [
             'observed_at' => now()->utc()->toIso8601String(),
             'failed_jobs' => $queue['failed'],
@@ -152,6 +153,8 @@ final class PrivateOperationalMonitor
             'oldest_ready_seconds' => $queue['oldest_ready_seconds'],
             'scheduler_age_seconds' => $operations['scheduler']['age_seconds'],
             'push_retry_or_failed_states' => $push,
+            'onesignal_owner_activity_enabled' => $managed['owner_activity_enabled'],
+            'onesignal_portals' => $managed['portals'],
             'news_sources_with_failures' => $news,
             'news_failed_checks' => $feed,
             'news_polling_active' => (bool) config('network.news_polling') && ! config('network.prelaunch'),

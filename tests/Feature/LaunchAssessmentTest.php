@@ -61,12 +61,15 @@ class LaunchAssessmentTest extends TestCase
         $this->assertFalse($report['web_push']['signing_configuration_valid']);
         $this->assertFalse($report['web_push']['physical_device_delivery_verified']);
         $this->assertFalse($report['support']['monitoring_verified']);
+        $this->assertFalse($report['onesignal']['general_member_delivery_enabled']);
+        $this->assertFalse($report['onesignal']['physical_device_delivery_verified']);
+        $this->assertFalse($report['onesignal']['owner_activity_enabled']);
         $this->assertStringNotContainsString('PRIVATE_', json_encode($report, JSON_THROW_ON_ERROR));
 
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca/admin/readiness')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get('https://canadamb.ca/admin/readiness')
             ->assertOk()->assertSee('Property listings and bookmarks')->assertSee('No portals ready')
-            ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')->assertSee('Private scheduled monitoring')
+            ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')->assertSee('Private scheduled monitoring')->assertSee('OneSignal managed Web Push')
             ->assertDontSee('PRIVATE_MAIL_FIXTURE')->assertDontSee('PRIVATE_PUSH_FIXTURE')
             ->assertDontSee('isolated backup restoration');
     }

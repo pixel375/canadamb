@@ -1,6 +1,6 @@
 # CanadaMB priority launch checklist
 
-Updated 2026-12-10 (UTC). Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
+Updated 2026-12-13 (UTC); older dated evidence remains historical. Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
 
 **Active execution register:** [GitHub issue #35](https://github.com/pixel375/canadamb/issues/35) tracks automated batches, owner decisions and manual acceptance with individual IDs and evidence. Check off only verified work; preserve this historical checklist and the master TODO as supporting detail. Do not treat a green isolated candidate as deployed.
 
@@ -31,9 +31,9 @@ Updated 2026-12-10 (UTC). Start here for the current working order. [Master chec
 
 ## 2. Next: selected features with configuration or review gates
 
-- [x] Web Push production status checked: installable apps and device-storage schema are present, but no valid signing configuration is loaded. Registration is unavailable and private preview suppresses the sender. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
+- [x] Historical Web Push production status checked before signing setup: installable apps and device-storage schema present; at that checkpoint signing/registration were unavailable. Superseded by the verified OneSignal pilot below. [Read-only production audit](https://github.com/pixel375/canadamb/actions/runs/48242780847/job/148094556859).
 - [x] Web Push synthetic signing, opt-in/revocation, and fail-closed sender checks passed with no external sends. [GitHub Actions](https://github.com/pixel375/canadamb/actions/runs/48245087806).
-- [ ] Web Push: separately approve signing setup and a controlled, opt-in device delivery test before activation. Keep preview sending disabled.
+- [x] Web Push signing preparation and controlled OneSignal manual test deployed: v0.9.182 owner attested receipt on both portals; v0.9.185 private owner automatic activity opt-in independently verified live. See [OneSignal pilot](ONESIGNAL_PILOT.md). C10 still open for physical automatic delivery, click and revocation. General member delivery remains off.
 - [x] In-gate real estate: listing-specific messaging is live for opted-in advertisers. Chromium verified opt-in, same-portal compose, cross-portal conversation, mobile fit, no private detail exposure and retained history after opt-out; no real test messages. [Browser](https://github.com/pixel375/canadamb/actions/runs/48358651842), [private deployment](https://github.com/pixel375/canadamb/actions/runs/48361323291).
 - [ ] Public real estate: keep the password gate. Final Manitoba scope, paid/off-platform arrangements, legal disclosures, actual operator procedures and separate public opening approval remain; the free private portal does not certify regulatory compliance.
 - [x] Reconciled the legacy feature stack on December 10. No bulk merge; document genuine gaps separately. See branch disposition below.

@@ -36,6 +36,8 @@ class PrivateOperationalMonitorTest extends TestCase
             $monitor->collectDaily();
             $this->assertArrayHasKey('failed_jobs', $monitor->read()['daily']);
             $this->assertArrayHasKey('push_retry_or_failed_states', $monitor->read()['daily']);
+            $this->assertArrayHasKey('onesignal_owner_activity_enabled', $monitor->read()['daily']);
+            $this->assertSame(PrivateOperationalMonitor::HOSTS, array_keys($monitor->read()['daily']['onesignal_portals']));
         } finally {
             app()->useStoragePath($original);
             foreach (glob($directory.'/app/private/*') as $file) {

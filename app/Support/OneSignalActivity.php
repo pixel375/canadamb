@@ -22,6 +22,43 @@ final class OneSignalActivity
             && PushDevices::enabled() && Schema::hasTable('push_delivery_states');
     }
 
+    // Read-only aggregate setup and delivery state, never credentials, aliases,
+    // subscription identifiers, account identities or provider response bodies.
+    public static function readiness(): array
+    {
+        $credentials = OneSignalCredentials::status();
+        $schema = Schema::hasColumns('push_devices', ['id', 'site_id', 'endpoint_hash'])
+            && Schema::hasColumns('push_delivery_states', ['device_id', 'last_result', 'accepted_count']);
+        $portals = [];
+        $sites = Site::with('domain')->get();
+        foreach (PrivateOperationalMonitor::HOSTS as $host) {
+            $site = $sites->first(fn (Site $candidate) => $candidate->domain?->host === $host);
+            $configured = ($credentials['configured'][$host] ?? false) === true;
+            $counts = ['devices' => null, 'accepted' => null, 'failed' => null];
+            if ($schema && $site) {
+                $rows = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
+                    ->where('device.site_id', $site->id)->where('device.endpoint_hash', 'like', self::PREFIX.'%');
+                $counts = [
+                    'devices' => (clone $rows)->count(),
+                    'accepted' => (int) (clone $rows)->sum('state.accepted_count'),
+                    'failed' => (clone $rows)->whereIn('state.last_result', ['failed', 'retry'])->count(),
+                ];
+            }
+            $portals[$host] = [
+                'credentials_configured' => $configured,
+                'owner_activity_available' => $configured && $schema && $site !== null && self::available($site),
+            ] + $counts;
+        }
+
+        return [
+            'credential_storage_available' => $credentials['available'],
+            'owner_activity_enabled' => self::enabled(),
+            'general_member_delivery_enabled' => false,
+            'physical_device_delivery_verified' => false,
+            'portals' => $portals,
+        ];
+    }
+
     public static function hash(string $app, string $subscription): string
     {
         return self::PREFIX.substr(hash('sha256', $app.'|'.$subscription), 0, 60);

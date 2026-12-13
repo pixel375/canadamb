@@ -95,6 +95,18 @@ class OneSignalActivityTest extends TestCase
             }
             $this->assertDatabaseCount('push_devices', 2);
             $this->assertDatabaseCount('push_delivery_states', 2);
+            $readiness = OneSignalActivity::readiness();
+            $this->assertTrue($readiness['owner_activity_enabled']);
+            $this->assertFalse($readiness['general_member_delivery_enabled']);
+            $this->assertFalse($readiness['physical_device_delivery_verified']);
+            foreach ($devices as $host => $device) {
+                $this->assertTrue($readiness['portals'][$host]['credentials_configured']);
+                $this->assertTrue($readiness['portals'][$host]['owner_activity_available']);
+                $this->assertSame(1, $readiness['portals'][$host]['devices']);
+                $this->assertSame(0, $readiness['portals'][$host]['accepted']);
+                $this->assertStringNotContainsString($device, json_encode($readiness, JSON_THROW_ON_ERROR));
+            }
+            $this->assertStringNotContainsString($api, json_encode($readiness, JSON_THROW_ON_ERROR));
             $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('OneSignal');
             $this->assertStringNotContainsString($devices['canadamb.ca'], DB::table('push_devices')->first()->subscription);
             $activity = app(OneSignalActivity::class);
@@ -106,6 +118,8 @@ class OneSignalActivityTest extends TestCase
             $this->travel(2)->minutes();
             $this->assertSame(1, $activity->run($transport)['accepted']);
             $this->assertCount(1, $sent);
+            $this->assertSame(1, OneSignalActivity::readiness()['portals']['canadamb.ca']['accepted']);
+            $this->assertSame(0, OneSignalActivity::readiness()['portals']['brandonmb.ca']['accepted']);
             $this->travel(2)->minutes();
             $this->assertSame(0, $activity->run($transport)['accepted']);
             $this->assertCount(1, $sent);
@@ -121,6 +135,8 @@ class OneSignalActivityTest extends TestCase
             Identity::revoke($owner);
             $this->assertDatabaseCount('push_devices', 0);
             $this->assertDatabaseCount('push_delivery_states', 0);
+            $this->assertSame(0, OneSignalActivity::readiness()['portals']['canadamb.ca']['devices']);
+            $this->assertSame(0, OneSignalActivity::readiness()['portals']['brandonmb.ca']['devices']);
             $this->assertSame(0, $activity->run($transport)['examined']);
         } finally {
             app()->useStoragePath($original);

@@ -74,6 +74,7 @@ final class LaunchAssessment
                 'address_configured' => filter_var($support, FILTER_VALIDATE_EMAIL) !== false,
                 'monitoring_verified' => false,
             ],
+            'onesignal' => OneSignalActivity::readiness(),
             'web_push' => [
                 'suppressed_for_preview' => (bool) config('network.prelaunch'),
                 'device_intake_enabled' => PushDevices::enabled(),
