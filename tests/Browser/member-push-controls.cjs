@@ -95,7 +95,7 @@ module.exports = async function memberPushControls(browser, host, check) {
         await page.evaluate(() => sessionStorage.setItem('qa-permission', 'denied'));
         const before = calls.length;
         await toggles.last().click();
-        await page.locator('[data-member-push-control] [data-member-push-status]').first().getByText(/blocked/).waitFor();
+        await page.waitForFunction(() => document.querySelector('[data-member-push-control] [data-member-push-status]').textContent.includes('blocked'));
         check(calls.length === before, 'Denied permission still initiated provider enrollment');
         console.log('PASS: managed push initial consent, both toggles, reload status, revoke, denied permission');
     } finally {

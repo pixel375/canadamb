@@ -1,21 +1,21 @@
 <x-layouts.admin title="Launch readiness">
     <div class="page-intro"><div><p class="section-label">Operations</p><h1>Launch readiness</h1><p>Read-only configuration indicators and outstanding acceptance checks.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
     <p class="notice">Configuration is not proof of service health or authorization to launch. This page cannot change operational settings.</p>
-    <section class="panel form-stack"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
+    <section class="panel form-stack readiness-panel"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
         @foreach($launch['checks'] as $label => $passed)<article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $passed ? 'Expected' : 'Review required' }}</strong></article>@endforeach
         <p>Registration: {{ $launch['registration_mode'] }} · Indexing: {{ $launch['indexing_mode'] }}</p>
         <article class="item-row readiness-row"><div><h3>Weather — selected launch scope</h3><p class="field-note">Configuration only; provider and physical-device acceptance remain separate.</p></div><strong>{{ $launch['weather']['provider_configured'] ? 'Configured' : ($launch['weather']['enabled'] ? 'Provider configuration required' : 'Disabled') }}</strong></article>
         <p class="field-note">Manual approval, physical-device acceptance, legal policy and live service evidence remain separate. <a class="text-link" href="/policies">Review draft community policies</a>.</p>
     </section>
-    <section class="panel admin-overview-section"><h2>Current configuration</h2>
+    <section class="panel admin-overview-section readiness-panel"><h2>Current configuration</h2>
         @foreach($checks as $check)<article class="item-row readiness-row"><div><h3>{{ $check['label'] }}</h3><p class="field-note">{{ $check['note'] }}</p></div><strong>{{ $check['value'] }}</strong></article>@endforeach
         <article class="item-row readiness-row"><div><h3>Unverified accounts</h3><p class="field-note">Accounts still requiring verification.</p></div><strong>{{ $unverified }}</strong></article>
     </section>
-    <section class="panel form-stack mt-4"><h2>Property listings and bookmarks</h2>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Property listings and bookmarks</h2>
         <article class="item-row readiness-row"><div><h3>Password-protected preview</h3><p class="field-note">Preview and public advertising are independent. Preview does not open the portals.</p></div><strong>{{ $propertyPreview['enabled'] ? 'Preview enabled' : 'Preview off' }}</strong></article>
         <p>Listings and bookmarks: {{ $propertyPreview['listing_and_bookmark_portals'] ? implode(', ', $propertyPreview['listing_and_bookmark_portals']) : 'No portals ready' }}</p>
     </section>
-    <section class="panel form-stack mt-4"><h2>Email, support and Web Push</h2>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Email, support and Web Push</h2>
         <p class="field-note">Read-only setup checks. No email or push notification is sent from this page, and configuration alone does not verify delivery.</p>
         <article class="item-row readiness-row"><div><h3>Account email</h3><p class="field-note">SMTP endpoint: {{ $delivery['mail']['smtp_endpoint_configured'] ? 'Configured' : 'Needs setup' }} · Branded sender: {{ $delivery['mail']['branded_sender_configured'] ? 'Configured' : 'Needs setup' }}. Verify delivery for sign-up and password reset separately.</p></div><strong>{{ $delivery['mail']['suppressed_for_preview'] ? 'Not sent during preview' : ($delivery['mail']['non_delivering_transport'] ? 'Non-delivering transport' : 'Delivery unverified') }}</strong></article>
         <article class="item-row readiness-row"><div><h3>Support inbox</h3><p class="field-note">Confirm someone receives and monitors the mailbox before launch.</p></div><strong>{{ $delivery['support']['address_configured'] ? 'Address set; monitoring unverified' : 'Address needed' }}</strong></article>
@@ -29,7 +29,7 @@
             <p class="field-note">Removing a device also removes its counters. These are not lifetime totals or proof of delivery. <a href="/admin/onesignal" class="text-link">Manage OneSignal credentials and test devices</a>.</p>
         @endcan
     </section>
-    <section class="panel form-stack mt-4"><h2>Staged feature inventory</h2><p class="field-note">Read-only migration history and schema checks. A schema match does not approve activation, retention or public use.</p>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Staged feature inventory</h2><p class="field-note">Read-only migration history and schema checks. A schema match does not approve activation, retention or public use.</p>
         <p class="field-note">{{ collect($staged)->where('configured', true)->count() }} enabled switches · {{ collect($staged)->where('schema_ready', true)->count() }} recorded schema checks passed · {{ collect($staged)->where('ready', true)->count() }} ready including dependencies · {{ collect($staged)->pluck('migration')->unique()->count() }} proposed migrations</p>
         @foreach($staged as $feature)
             <article class="item-row readiness-row"><div><h3>{{ $feature['label'] }}</h3><p>{{ ucfirst($feature['group']) }} · {{ $feature['state'] }} · {{ $feature['configured'] ? 'Feature switch on' : 'Feature switch off' }}</p><p class="field-note">{{ $feature['note'] }}</p>
@@ -38,7 +38,7 @@
             </article>
         @endforeach
     </section>
-    <section class="panel form-stack mt-4"><h2>Professional profiles and property schema</h2>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Professional profiles and property schema</h2>
         <p class="field-note">{{ $professional['proposal_count'] }} tracked migrations. Status below reflects current schema and settings; this panel cannot authorize changes.</p>
         @foreach($professional['migrations'] as $name => $proposal)
             <article class="item-row readiness-row"><div><h3>{{ str_replace('_', ' ', $proposal['table']) }}</h3><p class="field-note">{{ $name === '2026_12_06_000041_extend_content_report_generations' && $propertyPreview['enabled'] ? 'Private preview on' : ($proposal['configured'] ? 'Switch on' : 'Switch off') }}</p></div><strong>{{ $proposal['drift'] ? 'Schema drift' : ($proposal['schema_ready'] ? 'Recorded schema' : 'Not applied') }}</strong></article>
@@ -47,7 +47,7 @@
         @foreach($professional['blockers'] as $blocker)<p class="field-note">{{ $blocker }}</p>@endforeach
         <p class="field-note">{{ $professional['production_guard_note'] }}</p>
     </section>
-    <section class="panel form-stack mt-4"><h2>Queue observations</h2>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Queue observations</h2>
         <p class="field-note">Job states are counted in one database snapshot across all queues in the configured table. Failed jobs are counted separately. A quiet queue does not prove the scheduler is running. No payloads or exceptions are exposed.</p>
         @if($queue['database_queue'])
             @foreach(['ready' => 'Ready jobs', 'delayed' => 'Delayed jobs', 'reserved' => 'Reserved jobs', 'retryable_reservations' => 'Reservations past retry window', 'oldest_ready_seconds' => 'Oldest ready job (seconds)', 'failed' => 'Recorded failed jobs'] as $key => $label)
@@ -57,7 +57,7 @@
             <p>Database queue observations unavailable.</p>
         @endif
     </section>
-    <section class="panel form-stack mt-4"><h2>Operational observations</h2>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Operational observations</h2>
         <p class="field-note">Read-only signals, not proof of cron execution, recovery or hosting quota. No log contents or private paths are displayed.</p>
         <article class="item-row readiness-row"><h3>Scheduler log activity</h3><strong>{{ $operations['scheduler']['state'] }}</strong></article>
         <article class="item-row readiness-row"><h3>Scheduler log age (seconds)</h3><strong>{{ $operations['scheduler']['age_seconds'] ?? 'Unavailable' }}</strong></article>
@@ -67,7 +67,7 @@
         <p class="field-note">Verify actual hPanel account quotas and scheduler execution separately.</p>
     </section>
     @can('manage-theme')
-        <section class="panel form-stack mt-4"><h2>Private scheduled monitoring</h2>
+        <section class="panel form-stack readiness-panel mt-4"><h2>Private scheduled monitoring</h2>
             <p class="field-note">Latest observations only; scheduled checks may be delayed. Gate observations older than 45 minutes and daily observations older than 36 hours require review. Security reviews do not close automatically. No incident details are sent to GitHub.</p>
             @foreach(\App\Support\PrivateOperationalMonitor::HOSTS as $host)
                 @php($gate = $monitoring['gates'][$host] ?? [])
@@ -88,8 +88,8 @@
             @endforelse
             <p class="field-note">Mail counts are best effort, not delivery receipts; no recipient, event or content is stored.</p>
         </section>
-        <section class="panel form-stack mt-4"><h2>Retention review</h2><p class="field-note">Audited aggregate age observations only. No record or file deletion, no automatic expiry, and no legal retention policy inferred.</p><form method="post" action="/admin/retention-inventory" class="inline-actions">@csrf<label>Older than<select name="days">@foreach([30,90,180,365] as $days)<option value="{{ $days }}">{{ $days }} days</option>@endforeach</select></label><button class="button button-outline">Inspect retention counts</button></form></section>
-        <section class="panel form-stack mt-4"><h2>Media storage observations</h2><p class="field-note">Inspect bounded aggregate media counts, missing files and potential orphan candidates. The report does not reveal file paths or change stored data.</p><a class="button button-outline" href="/admin/media-inventory">Inspect media storage</a></section>
+        <section class="panel form-stack readiness-panel mt-4"><h2>Retention review</h2><p class="field-note">Audited aggregate age observations only. No record or file deletion, no automatic expiry, and no legal retention policy inferred.</p><form method="post" action="/admin/retention-inventory" class="inline-actions">@csrf<label>Older than<select name="days">@foreach([30,90,180,365] as $days)<option value="{{ $days }}">{{ $days }} days</option>@endforeach</select></label><button class="button button-outline">Inspect retention counts</button></form></section>
+        <section class="panel form-stack readiness-panel mt-4"><h2>Media storage observations</h2><p class="field-note">Inspect bounded aggregate media counts, missing files and potential orphan candidates. The report does not reveal file paths or change stored data.</p><a class="button button-outline" href="/admin/media-inventory">Inspect media storage</a></section>
     @endcan
-    <section class="panel form-stack mt-4"><h2>Separate acceptance required</h2><ul class="help-guidelines"><li>Real-device authentication and Android standalone installation.</li><li>Verified outgoing mail and monitored support mailbox.</li><li>Reporting and privacy intake: real acceptance, retention and fulfillment policy.</li><li>Privacy policy, terms, retention and moderation procedures.</li><li>Scheduler health and external access checks.</li><li>Explicit approval before public registration and removal of prelaunch access controls.</li></ul><p class="field-note">None of these items is marked complete automatically.</p></section>
+    <section class="panel form-stack readiness-panel mt-4"><h2>Separate acceptance required</h2><ul class="help-guidelines"><li>Real-device authentication and Android standalone installation.</li><li>Verified outgoing mail and monitored support mailbox.</li><li>Reporting and privacy intake: real acceptance, retention and fulfillment policy.</li><li>Privacy policy, terms, retention and moderation procedures.</li><li>Scheduler health and external access checks.</li><li>Explicit approval before public registration and removal of prelaunch access controls.</li></ul><p class="field-note">None of these items is marked complete automatically.</p></section>
 </x-layouts.admin>

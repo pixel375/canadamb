@@ -740,8 +740,15 @@ const fs = require('node:fs');
                 const response = await adminPage.goto(host + path);
                 check(response.ok(), 'Admin page failed: ' + path + ' at ' + width);
                 check(await adminPage.locator('.admin-shell').isVisible(), 'Admin layout missing: ' + path);
+                const overflow = await adminPage.evaluate(() => {
+                    if (document.documentElement.scrollWidth <= innerWidth) return [];
+                    return [...document.querySelectorAll('main *')].filter(el => {
+                        const rect = el.getBoundingClientRect();
+                        return rect.width > 0 && rect.right > innerWidth + 1;
+                    }).slice(0, 10).map(el => ({tag: el.tagName, class: typeof el.className === 'string' ? el.className : '', width: Math.round(el.getBoundingClientRect().width), right: Math.round(el.getBoundingClientRect().right)}));
+                });
                 check(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-                    'Admin page overflow: ' + path + ' at ' + width);
+                    'Admin page overflow: ' + path + ' at ' + width + ' ' + JSON.stringify(overflow));
                 check(await adminPage.locator('.admin-nav-group').count() >= 5, 'Grouped admin navigation is missing');
                 check(await adminPage.locator('.admin-nav a[aria-current="page"]').count() === 1, 'Admin current section is ambiguous');
                 if (path === '/admin/local-context') {

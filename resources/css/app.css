@@ -2244,3 +2244,12 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .member-push-control { margin-bottom: 12px; min-width: 0; }
 .member-push-prompt[hidden], .member-push-control[hidden] { display: none !important; }
 .member-push-control button { white-space: normal; max-width: 100%; }
+
+/* Grid tracks must be allowed to shrink below their content's intrinsic width. */
+.readiness-panel { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.readiness-panel > * { min-width: 0; max-width: 100%; }
+.readiness-panel .readiness-row > * { min-width: 0; max-width: 100%; }
+@media (max-width: 420px) {
+    .readiness-panel .readiness-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    .readiness-panel .readiness-row > strong { width: auto; }
+}

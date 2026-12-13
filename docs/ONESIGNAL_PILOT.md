@@ -65,3 +65,7 @@ Owner explicitly superseded owner-only activity restriction: password-gated site
 ### v0.9.188 verification corrections and subscriber capacity
 
 .187 backend stopped at two Pint issues (blank line and unused import); corrected precisely. Add isolated Chromium source-level regression of first prompt, consent gesture, synchronized toggles, reload status, revoke and blocked permission without external calls. Managed production scans now examine up to 25 due rows with a 30-second start budget, retaining two for isolated owner mode; each provider request retains its bounded timeout. This improves idle-device throughput, not a measured hosting capacity guarantee. A confirmed provider-disabled status immediately revokes the local enrollment. Exact CI/deployment required.
+
+### v0.9.189 narrow readiness layout correction
+
+.187 Chromium still reported /admin/readiness overflow at 320 px. Apply explicit minmax(0,1fr) grid tracks to readiness panels, shrinkable children and stacked narrow rows, without hiding overflow or changing any access/delivery policy. Add class/width-only browser failure diagnostics, no private content. .189 includes the complete owner-approved member rollout. Verify exact CI and deploy.
