@@ -57,6 +57,8 @@ jobs:
           done
       - name: Test private preview monitoring decisions without live requests
         run: python3 tests/Tools/test_preview_monitor.py
+      - name: Verify default and customized PWA manifest audit fixtures
+        run: python3 tests/Tools/test_pwa_manifest.py
       - name: Verify newcomer source monitor without network access
         run: |
           python3 tests/Tools/test_newcomer_sources.py

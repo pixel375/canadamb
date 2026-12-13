@@ -10,6 +10,8 @@ on:
     paths:
       - '.github/workflows/private-preview-monitor.yml'
       - 'tools/preview-monitor.py'
+      - '.github/workflows/pwa-external-installability-smoke.yml'
+      - 'tools/validate-pwa-manifest.py'
       - 'app/Support/PrivateOperationalMonitor.php'
       - 'app/Console/Commands/RecordOperationalMonitoring.php'
 
