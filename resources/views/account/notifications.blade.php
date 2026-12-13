@@ -1,6 +1,9 @@
 <x-layouts.site title="Notifications">
     <div class="container page-shell narrow notification-feed">
         <div class="page-intro"><div><h1>Notifications</h1></div></div>
+        @if(auth()->user()->role === 'super_admin' && config('onesignal.owner_test') && config('network.prelaunch') && !config('network.staging') && !config('network.public_registration_enabled') && !config('network.public_indexing_enabled') && (\App\Support\OneSignalCredentials::status()['configured'][request()->getHost()] ?? false))
+            <section class="panel"><a class="text-link" href="/account/notifications/onesignal">Private OneSignal device test</a></section>
+        @endif
         @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
             <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
         @if($broadcastEnabled)

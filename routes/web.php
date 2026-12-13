@@ -53,6 +53,7 @@ use App\Http\Controllers\MarketplaceSearchController;
 use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\MoveToManitobaController;
 use App\Http\Controllers\NewsController;
+use App\Http\Controllers\OneSignalPilotController;
 use App\Http\Controllers\OneSignalWorkerController;
 use App\Http\Controllers\PropertyDraftController;
 use App\Http\Controllers\PropertyPublicationController;
@@ -154,6 +155,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/communities/request', [PublicController::class, 'requestCommunity'])->middleware('throttle:8,1,community-request');
     Route::post('/account/notifications/preferences', [AccountNotificationsController::class, 'preferences'])->middleware('throttle:8,1,notification-preferences');
     Route::get('/account/notifications', [AccountNotificationsController::class, 'index']);
+    Route::get('/account/notifications/onesignal', [OneSignalPilotController::class, 'index']);
+    Route::post('/account/notifications/onesignal/start', [OneSignalPilotController::class, 'start'])->middleware('throttle:4,1,onesignal-start');
+    Route::post('/account/notifications/onesignal/send', [OneSignalPilotController::class, 'send'])->middleware('throttle:2,1,onesignal-send');
+    Route::post('/account/notifications/onesignal/stop', [OneSignalPilotController::class, 'stop'])->middleware('throttle:4,1,onesignal-stop');
     Route::post('/account/notifications/announcement-consent', [AccountNotificationsController::class, 'announcementConsent'])->middleware('throttle:8,1,broadcast-consent');
     Route::get('/account/notifications/announcements/{receipt}', [AccountNotificationsController::class, 'announcement'])->whereNumber('receipt');
     Route::post('/account/notifications/announcements/{receipt}/read', [AccountNotificationsController::class, 'readAnnouncement'])->whereNumber('receipt')->middleware('throttle:30,1,announcement-read');

@@ -20,19 +20,20 @@ final class OneSignalIdentity
         return is_string($id) && preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $id) ? $id : null;
     }
 
-    /**
-     * Staged helper only. No HTTP endpoint calls this until the consent,
-     * subscription ownership and revocation integration is reviewed.
-     */
-    public static function ownerToken(string $host, User $user): ?array
+    // The manual owner-only test capability is distinct from automatic delivery.
+    // The controller requires a fresh, explicit consent grant before using it.
+    public static function ownerToken(string $host, User $user, bool $manualTest = false): ?array
     {
-        if (! config('onesignal.private_pilot') || ! config('network.prelaunch') || config('network.staging')
+        if (! config($manualTest ? 'onesignal.owner_test' : 'onesignal.private_pilot') || ! config('network.prelaunch') || config('network.staging')
             || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
             || $user->role !== 'super_admin' || ! $user->hasVerifiedEmail() || AccountRestrictions::blocked($user->id)) {
             return null;
         }
         $id = self::appId($host);
         $stored = OneSignalCredentials::identity($host);
+        if ($manualTest && ($stored === null || OneSignalCredentials::api($host) === null)) {
+            return null;
+        }
         $encoded = $stored !== null ? base64_encode($stored) : (config('onesignal.apps', [])[$host]['identity_key'] ?? null);
         $aliasKey = config('app.key');
         if (! $id || ! is_string($encoded) || strlen($encoded) > 5500 || ! is_string($aliasKey) || strlen($aliasKey) < 32) {

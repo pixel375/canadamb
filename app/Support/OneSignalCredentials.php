@@ -82,6 +82,17 @@ final class OneSignalCredentials
         }
     }
 
+    public static function api(string $host): ?string
+    {
+        try {
+            $pair = self::read()['apps'][$host] ?? null;
+
+            return $pair ? Crypt::decryptString($pair['api']) : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     public static function change(string $host, string $action, string $version, ?string $identity, ?string $api): void
     {
         if (! OneSignalIdentity::appId($host) || ! in_array($action, ['replace', 'remove'], true)

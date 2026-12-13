@@ -14,4 +14,6 @@ return [
     ],
     // Preparation only. Do not load the SDK or send notifications.
     'private_pilot' => false,
+    // Explicit, authenticated owner test only. No ordinary sender or guest SDK.
+    'owner_test' => true,
 ];
