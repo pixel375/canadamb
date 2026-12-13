@@ -218,7 +218,10 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+          # Only this idempotent pre-activation intake step is retried.
+          # Exit 255 is SSH transport failure; remote validation errors stop.
+          for attempt in 1 2 3; do
+          if ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
               "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" <<'REMOTE'
@@ -237,6 +240,15 @@ jobs:
           fi
           install -d -m 700 "$site/.builds/$sha"
           REMOTE
+          then
+            break
+          else
+            code=$?
+            if [[ "$code" != 255 || "$attempt" == 3 ]]; then exit "$code"; fi
+            echo "::warning::Intake SSH transport failed (attempt $attempt); retrying."
+            sleep "$((attempt * 5))"
+          fi
+          done
       - name: Upload only reviewed public assets into private intake
         shell: bash
         run: |

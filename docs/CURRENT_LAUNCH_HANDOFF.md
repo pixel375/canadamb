@@ -21,8 +21,8 @@ Start with the [priority checklist](PRIORITY_LAUNCH_CHECKLIST.md). This page sep
 | Real notification receipt | Owner-attested ordinary activity email receipt recorded in C09. Do not repeat SMTP setup or already-confirmed recovery unless something changes or fails. |
 | Web Push and devices | OneSignal credentials saved; the owner confirmed manual test receipt in both portals on .182. The .190 general-member OneSignal rollout is verified live on both portals. Explicit opt-in, new activity receipt, notification click and provider unsubscribe/revocation remain C10 physical acceptance; no owner-only restriction. |
 | Public property | Private advertiser contact is live; keep the preview gates. Before separate public approval, confirm Manitoba scope and professional disclosure requirements and review the authority, moderation and takedown procedure. |
-| Opening content | Approve genuine local listings, events, and jobs and any source reuse. Do not import or delete records automatically. Leave all news feed work until closer to release; the owner plans to use ChatGPT Scheduled. |
-| Operations and access | Agree how to monitor service health and whether to run a bounded production capacity check. Review release-time SEO ownership. Then freeze a candidate and authorize browsing, signup, and indexing separately. |
+| Opening content | Deferred by B13; not a launch prerequisite. No artificial seeding, unauthorized imports or automatic deletion. News remains deferred. |
+| Operations and access | B18 exception-only monitoring, B19 no artificial production load, B20 Search Console and B22–B25 conditional opening choices are resolved. C11 actual hosting resource/incident evidence, final acceptance and separate opening execution authorization remain. |
 
 No backup or restore checks are release prerequisites. Preserve existing archives and do not run destructive operations. No approvals, real sends, public indexing, or opening are implied by this handoff.
 
@@ -74,4 +74,10 @@ Exact 34efabaf4dd05d42c94466c66a6dcecb2699fef4, backend 49099760749 (487 tests /
 
 ## v0.9.191 receipt and v0.9.192 cleanup
 
-Exact .191 64b51d5966e93129376ed80d071095ced7da4dbf CI 49119486689/49119486650/49119486663 green (489 tests / 15,036 assertions per engine); actual private deployment 49120079750 attempt 2 and independent audits 151104052308/151104052190 green, both gates intact. Food category live. .192 improves OneSignal API lookup authentication, dedicated worker scope, ownership-status handling and diagnostic separation. No news or public launch change; .192 verification pending.
+Exact .191 64b51d5966e93129376ed80d071095ced7da4dbf CI 49119486689/49119486650/49119486663 green (489 tests / 15,036 assertions per engine); actual private deployment 49120079750 attempt 2 and independent audits 151104052308/151104052190 green, both gates intact. Food category live. .192 improves OneSignal API lookup authentication, dedicated worker scope, ownership-status handling and diagnostic separation. No news or public launch change; .192 exact CI and deployment now verified (see current receipt below).
+
+## Current verified baseline — v0.9.192 (December 13)
+
+Exact c911fc6fd10de5c1ede33946670112b80e61d104; backend 49125448146 (445 formatted PHP files; 489 tests / 15,062 assertions on each engine), desktop 49125448130, integrated 49125448144, actual deployment 49126395308 attempt 1, independent database 151123561517 and PWA 151123561470 all passed. Exact live SHA and both HTTP 403 gates confirmed at 15:29 UTC. Both OneSignal apps configured and general member delivery enabled; snapshot one registered CanadaMB device, zero BrandonMB devices, no accepted/failed states on current rows. No physical receipt inferred. No staged blockers or operational warnings reported. A42/A43/A44 implementation complete; C10 remains actual receipt/click/opt-out acceptance. No news change or public opening.
+
+v0.9.193 adds bounded transport-only retries to private deployment intake and read-only 503 diagnostics, with disposable CI regression. Activation is not automatically retried; remote nontransport failures stop. Final integrated freeze A37 remains open until final acceptance. A08/A28 still require actual hosting quota/incident-window evidence C11; SSH timeouts are not proof of the cause of HTTP 503.

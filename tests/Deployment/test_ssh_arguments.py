@@ -60,6 +60,44 @@ class SSHArgumentsTest(unittest.TestCase):
                 self.assertNotEqual(self.run_prefix(allow, manifest, sha).returncode, 0)
 
 
+class TransportRetryTest(unittest.TestCase):
+    def run_step(self, workflow, start, end, statuses):
+        source = (ROOT / workflow).read_text()
+        step = source.split(start, 1)[1]
+        if end:
+            step = step.split(end, 1)[0]
+        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        # Skip local diagnostic SSH setup; exercise only the actual retry loop.
+        script = "for attempt in 1 2 3; do" + script.split("for attempt in 1 2 3; do", 1)[1]
+        prefix = """set -Eeuo pipefail
+attempts=0
+ssh() {
+    cat >/dev/null
+    attempts=$((attempts+1))
+    echo "mock attempt $attempts"
+    return "${statuses[$((attempts-1))]}"
+}
+sleep() { :; }
+"""
+        script = "statuses=(" + " ".join(map(str, statuses)) + ")\n" + prefix + script
+        env = dict(os.environ, DEPLOY_SHA=SHA, RUNNER_TEMP="/tmp", SSH_PORT="22",
+                   SSH_USER="test", SSH_HOST="example.invalid", dir="/tmp")
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+
+    def test_only_transport_failure_retried_in_intake_and_diagnostic(self):
+        steps = [
+            (".github/workflows/hostinger-deploy.yml", "- name: Create private Hostinger intake directory", "- name: Upload only reviewed public assets"),
+            (".github/workflows/hostinger-503-diagnostic.yml", "- name: Validate configuration and connect read-only", None),
+        ]
+        for workflow, start, end in steps:
+            for codes, expected, attempts in [([0], 0, 1), ([255, 0], 0, 2), ([255, 255, 0], 0, 3),
+                                               ([255, 255, 255], 255, 3), ([1], 1, 1), ([255, 2], 2, 2)]:
+                with self.subTest(workflow=workflow, codes=codes):
+                    result = self.run_step(workflow, start, end, codes)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    self.assertEqual(result.stdout.count("mock attempt "), attempts)
+
+
 class ApprovalReceiptTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
