@@ -24,6 +24,16 @@ final class PushDelivery
         return self::enabled() && $site->status === 'active' && PushDevices::available($site) && VapidPush::signingKey() !== null;
     }
 
+    // The controlled test receiver is independent of the ordinary activity
+    // sender. Only an authorized owner may initiate a private test.
+    public static function privateTestAvailable(Site $site): bool
+    {
+        return config('network.prelaunch') && ! config('network.staging')
+            && config('network.private_push_test') && ! config('network.public_registration_enabled')
+            && ! config('network.public_indexing_enabled') && $site->status === 'active'
+            && PushDevices::available($site) && VapidPush::signingKey() !== null;
+    }
+
     private function current(User $user, Site $site): array
     {
         $member = $user->id;

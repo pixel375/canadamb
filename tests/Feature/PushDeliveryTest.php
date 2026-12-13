@@ -42,7 +42,7 @@ class PushDeliveryTest extends TestCase
         $point = $encode(chr(4).str_pad($ec['x'], 32, chr(0), STR_PAD_LEFT).str_pad($ec['y'], 32, chr(0), STR_PAD_LEFT));
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['127.0.0.1'], 'network.prelaunch_password_hash' => null,
             'network.staging' => false, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false,
-            'network.private_push_test' => true, 'network.push_devices' => true, 'network.push_delivery' => true,
+            'network.private_push_test' => true, 'network.push_devices' => true, 'network.push_delivery' => false,
             'network.push_public_key' => $point, 'network.push_private_key' => base64_encode($pem), 'network.push_subject' => 'mailto:operator@example.test']);
         $transport = new class extends VapidPush
         {
@@ -65,7 +65,20 @@ class PushDeliveryTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->actingAs($owner)->postJson($url, $data)->assertOk();
         $device = DB::table('push_devices')->where('user_id', $owner->id)->sole();
         $this->actingAs($member)->post($url.'/'.$device->id.'/test')->assertNotFound();
-        $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Send one test notification');
+        $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Send one test notification')
+            ->assertSee('Private owner test available. Ordinary activity push is off.');
+        foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
+            $this->get("https://$host/sw.js")->assertOk()
+                ->assertSee('showNotification(notificationIdentity.title', false)
+                ->assertSee('"title":"'.$name.'"', false)
+                ->assertSee('client.focus()', false)
+                ->assertDontSee('event.data', false);
+        }
+        config(['network.private_push_test' => false]);
+        $this->get('https://canadamb.ca/sw.js')->assertOk()->assertDontSee('showNotification', false);
+        $this->post($url.'/'.$device->id.'/test')->assertNotFound();
+        config(['network.private_push_test' => true]);
+        $this->assertSame([], $transport->endpoints);
         $this->post($url.'/'.$device->id.'/test')->assertRedirect('/account/notifications');
         $this->assertSame([$endpoint], $transport->endpoints);
         $this->assertSame(0, app(PushDelivery::class)->run($transport)['examined']);

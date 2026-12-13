@@ -81,15 +81,18 @@ self.addEventListener('fetch', event => {
     )));
 });
 JS;
-        if (PushDelivery::available($site)) {
+        if (PushDelivery::available($site) || PushDelivery::privateTestAvailable($site)) {
             // Ignore all incoming payloads; do not read/store private account
             // data or navigate to a provider-controlled URL.
+            $version = NetworkBranding::iconVersion($settings->forSite($site));
+            $identity = json_encode(['title' => $site->name, 'icon' => '/pwa/icon/192.png?v='.$version], JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            $javascript .= "\nconst notificationIdentity = ".$identity.";\n";
             $javascript .= <<<'JS'
 
 self.addEventListener('push', event => {
-    event.waitUntil(self.registration.showNotification('CanadaMB', {
-        body: 'You may have new account activity. Open CanadaMB to check.',
-        icon: '/pwa/icon/192.png?v=2',
+    event.waitUntil(self.registration.showNotification(notificationIdentity.title, {
+        body: 'You may have new account activity. Open the app to check.',
+        icon: notificationIdentity.icon,
         tag: 'canadamb-activity',
         renotify: false
     }));
@@ -97,7 +100,19 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
     if (event.notification.tag !== 'canadamb-activity') return;
     event.notification.close();
-    event.waitUntil(self.clients.openWindow(new URL('/account/notifications', self.location.origin).href));
+    event.waitUntil((async () => {
+        const destination = new URL('/account/notifications', self.location.origin);
+        // Focus an already-open notifications page rather than create a
+        // duplicate window. Never navigate an unrelated page with a draft.
+        const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+        for (const client of windows) {
+            const current = new URL(client.url);
+            if (current.origin === destination.origin && current.pathname === destination.pathname) {
+                return client.focus();
+            }
+        }
+        return self.clients.openWindow(destination.href);
+    })());
 });
 JS;
         }

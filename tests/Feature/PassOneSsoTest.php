@@ -89,6 +89,21 @@ class PassOneSsoTest extends TestCase
         $this->get('https://canadamb.ca/account/listings')->assertRedirect('/login');
     }
 
+    public function test_brandon_inbox_stays_local_with_a_valid_session_and_retains_destination_when_sign_in_is_required(): void
+    {
+        $site = Site::with('domain')->where('code', 'brandon')->sole();
+        Identity::provision($site);
+        $local = 'https://brandonmb.ca';
+        $target = $local.'/account/messages';
+        $this->get($target)->assertRedirect('/auth/start');
+        $start = $this->get($local.'/auth/start')->assertRedirect()->headers->get('Location');
+        $this->assertStringStartsWith('https://canadamb.ca/oauth/authorize?', $start);
+        parse_str(parse_url($start, PHP_URL_QUERY), $query);
+        $this->assertSame('/account/messages', session('community_oauth.'.$query['state'].'.path'));
+        $this->actingAs(User::factory()->create())->get($local.'/')->assertOk()->assertSee('href="/account/messages"', false);
+        $this->get($target)->assertOk()->assertHeader('Cache-Control', 'private, no-store');
+    }
+
     public function test_state_is_per_tab_and_rejects_expiry_cancellation_client_changes_and_missing_sessions(): void
     {
         $site = Site::with('domain')->where('code', 'brandon')->sole();

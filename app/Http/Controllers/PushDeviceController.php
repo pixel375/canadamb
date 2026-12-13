@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
+use App\Support\PushDelivery;
 use App\Support\PushDevices;
 use App\Support\VapidPush;
 use Illuminate\Http\Request;
@@ -58,10 +59,7 @@ final class PushDeviceController extends Controller
     public function testDelivery(Request $request, int $device, VapidPush $transport)
     {
         $site = $request->attributes->get('site');
-        abort_unless(config('network.prelaunch') && ! config('network.staging')
-            && config('network.private_push_test') && ! config('network.public_registration_enabled')
-            && ! config('network.public_indexing_enabled') && $request->user()->role === 'super_admin'
-            && PushDevices::available($site), 404);
+        abort_unless($request->user()->role === 'super_admin' && PushDelivery::privateTestAvailable($site), 404);
         $key = VapidPush::signingKey();
         abort_unless($key, 503);
         $member = $request->user()->id;

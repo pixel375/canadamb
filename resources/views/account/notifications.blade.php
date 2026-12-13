@@ -15,9 +15,9 @@
             </section>
         @endif
         @if($pushEnabled)
-            <section class="panel form-stack" data-push-devices data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}">
+            <section class="panel form-stack" data-push-devices data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}" data-private-test="{{ $privatePushTest ? '1' : '0' }}">
                 <h2>Device notifications</h2>
-                <p>{{ $pushDelivery ? 'Activity alerts' : 'Delivery not available yet.' }}</p>
+                <p>{{ $pushDelivery ? 'Activity alerts' : ($privatePushTest ? 'Private owner test available. Ordinary activity push is off.' : 'Delivery not available yet.') }}</p>
                 <form hidden data-push-token>@csrf</form>
                 <div class="form-grid" hidden data-push-controls>
                     @if($pushKey)<button type="button" class="button button-primary" data-push-register aria-label="Register this device">Enable on this device</button>@endif

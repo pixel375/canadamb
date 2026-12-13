@@ -1613,8 +1613,8 @@ if (pushPanel) {
                 status.textContent = 'Notification permission was not granted.';
                 return;
             }
-            const worker = await navigator.serviceWorker.register('/sw.js', {scope: '/'});
-            await waitForWorker();
+            await navigator.serviceWorker.register('/sw.js', {scope: '/', updateViaCache: 'none'});
+            const worker = await waitForWorker();
             const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
             const applicationServerKey = Uint8Array.from(raw, character => character.charCodeAt(0));
             let subscription = await worker.pushManager.getSubscription();
@@ -1638,7 +1638,7 @@ if (pushPanel) {
                 if (created && !(error instanceof DeviceUpdateUnconfirmed)) await subscription.unsubscribe().catch(() => {});
                 throw error;
             }
-            status.textContent = pushPanel.dataset.deliveryEnabled === '1' ? 'Device registered for generic activity alerts. Reload to see the registered device.' : 'Device registered. Delivery is not enabled yet. Reload to see the registered device.';
+            status.textContent = pushPanel.dataset.deliveryEnabled === '1' ? 'Device registered for generic activity alerts. Reload to see the registered device.' : pushPanel.dataset.privateTest === '1' ? 'Device registered for a private test. Reload to see the test button; ordinary activity push is off.' : 'Device registered. Delivery is not enabled yet. Reload to see the registered device.';
         }));
         pushPanel.querySelector('[data-push-unsubscribe]').addEventListener('click', () => act(async () => {
             const worker = await navigator.serviceWorker.getRegistration('/');

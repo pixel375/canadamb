@@ -224,9 +224,7 @@ final class AccountNotificationsController extends Controller
         $pushEnabled = $push['enabled'];
         $pushKey = $push['key'];
         $pushDelivery = PushDelivery::available($site);
-        $privatePushTest = config('network.prelaunch') && ! config('network.staging') && config('network.private_push_test')
-            && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')
-            && $user->role === 'super_admin' && $pushKey !== null;
+        $privatePushTest = $user->role === 'super_admin' && PushDelivery::privateTestAvailable($site);
         $pushDevices = $pushEnabled ? DB::table('push_devices')->join('sites', 'sites.id', '=', 'push_devices.site_id')
             ->where('push_devices.user_id', $user->id)->orderByDesc('push_devices.id')
             ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.site_id', 'push_devices.created_at']) : collect();
