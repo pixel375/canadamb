@@ -2253,3 +2253,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
     .readiness-panel .readiness-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
     .readiness-panel .readiness-row > strong { width: auto; }
 }
+
+/* Inline readiness links must wrap with their surrounding explanatory text. */
+.readiness-panel p .text-link { display: inline; white-space: normal; overflow-wrap: anywhere; }

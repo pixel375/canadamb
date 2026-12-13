@@ -69,3 +69,7 @@ Owner explicitly superseded owner-only activity restriction: password-gated site
 ### v0.9.189 narrow readiness layout correction
 
 .187 Chromium still reported /admin/readiness overflow at 320 px. Apply explicit minmax(0,1fr) grid tracks to readiness panels, shrinkable children and stacked narrow rows, without hiding overflow or changing any access/delivery policy. Add class/width-only browser failure diagnostics, no private content. .189 includes the complete owner-approved member rollout. Verify exact CI and deploy.
+
+### v0.9.190 exact browser correction
+
+.189 backend 49098636002 and integrated browser 49098635981 passed. Desktop 49098636024 identified a single .text-link (319px wide, right edge 348px) on /admin/readiness at 320px. The shared text-link class intentionally uses nowrap. Override only inline links within readiness paragraphs to wrap, and shorten the managed settings link. No overflow masking, test relaxation, sender, consent or gate change. All preceding member rollout changes retained. Exact CI and actual guarded deployment required.

@@ -26,7 +26,7 @@
             @foreach($delivery['onesignal']['portals'] as $host => $portal)
                 <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Credentials: {{ $portal['credentials_configured'] ? 'Configured' : 'Unavailable or missing' }} · Device enrollment: {{ $portal['owner_activity_available'] ? 'Available' : 'Unavailable' }}</p><p class="field-note">Devices: {{ $portal['devices'] ?? 'Unavailable' }} · Accepted: {{ $portal['accepted'] ?? 'Unavailable' }} · Failed/retry: {{ $portal['failed'] ?? 'Unavailable' }}</p></div></article>
             @endforeach
-            <p class="field-note">Removing a device also removes its counters. These are not lifetime totals or proof of delivery. <a href="/admin/onesignal" class="text-link">Manage OneSignal credentials and test devices</a>.</p>
+            <p class="field-note">Removing a device also removes its counters. These are not lifetime totals or proof of delivery. <a href="/admin/onesignal" class="text-link">OneSignal settings</a>.</p>
         @endcan
     </section>
     <section class="panel form-stack readiness-panel mt-4"><h2>Staged feature inventory</h2><p class="field-note">Read-only migration history and schema checks. A schema match does not approve activation, retention or public use.</p>
