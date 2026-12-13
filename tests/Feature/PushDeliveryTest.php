@@ -83,7 +83,11 @@ class PushDeliveryTest extends TestCase
         $this->assertSame([$endpoint], $transport->endpoints);
         $this->assertSame(0, app(PushDelivery::class)->run($transport)['examined']);
         $this->postJson($url.'/unsubscribe', ['endpoint' => $endpoint])->assertOk();
+        // The owner test is deliberately limited to two requests per minute.
+        $this->post($url.'/'.$device->id.'/test')->assertStatus(429);
+        $this->travel(2)->minutes();
         $this->post($url.'/'.$device->id.'/test')->assertNotFound();
+        $this->travelBack();
         $this->assertSame([$endpoint], $transport->endpoints);
         $this->assertDatabaseCount('push_devices', 0);
         $this->assertDatabaseCount('push_delivery_states', 0);

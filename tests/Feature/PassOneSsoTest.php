@@ -101,7 +101,7 @@ class PassOneSsoTest extends TestCase
         parse_str(parse_url($start, PHP_URL_QUERY), $query);
         $this->assertSame('/account/messages', session('community_oauth.'.$query['state'].'.path'));
         $this->actingAs(User::factory()->create())->get($local.'/')->assertOk()->assertSee('href="/account/messages"', false);
-        $this->get($target)->assertOk()->assertHeader('Cache-Control', 'private, no-store');
+        $this->get($target)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_state_is_per_tab_and_rejects_expiry_cancellation_client_changes_and_missing_sessions(): void
