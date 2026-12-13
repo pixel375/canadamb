@@ -32,7 +32,8 @@ final class OneSignalIdentity
             return null;
         }
         $id = self::appId($host);
-        $encoded = config('onesignal.apps', [])[$host]['identity_key'] ?? null;
+        $stored = OneSignalCredentials::identity($host);
+        $encoded = $stored !== null ? base64_encode($stored) : (config('onesignal.apps', [])[$host]['identity_key'] ?? null);
         $aliasKey = config('app.key');
         if (! $id || ! is_string($encoded) || strlen($encoded) > 5500 || ! is_string($aliasKey) || strlen($aliasKey) < 32) {
             return null;

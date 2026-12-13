@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\LocalModeratorController;
 use App\Http\Controllers\Admin\NetworkController;
 use App\Http\Controllers\Admin\NewcomerEditorialController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\OneSignalController;
 use App\Http\Controllers\Admin\PropertyReviewController;
 use App\Http\Controllers\Admin\PublicationPolicyController;
 use App\Http\Controllers\Admin\SeoController;
@@ -414,6 +415,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::get('/local-context', [LocalContextController::class, 'edit']);
         Route::post('/local-context', [LocalContextController::class, 'save'])->middleware('throttle:6,1,local-context');
         Route::post('/local-context/diagnostic', [LocalContextController::class, 'diagnostic'])->middleware('throttle:4,1,weather-diagnostic');
+        Route::get('/onesignal', [OneSignalController::class, 'index']);
+        Route::post('/onesignal', [OneSignalController::class, 'save'])->middleware('throttle:5,1,onesignal-credentials');
         Route::get('/notifications', [NotificationController::class, 'index'])->middleware('throttle:12,1,notification-admin');
         Route::post('/notifications/preview', [NotificationController::class, 'preview'])->middleware('throttle:8,1,broadcast-preview');
         Route::post('/notifications/send', [NotificationController::class, 'send'])->middleware('throttle:3,1,broadcast-send');

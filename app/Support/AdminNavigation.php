@@ -54,6 +54,7 @@ final class AdminNavigation
                 ['/admin/seo', 'SEO & search visibility', 'search'],
                 ['/admin/local-context', 'Local time & weather', 'clock'],
                 ['/admin/notifications', 'Notifications', 'bell'],
+                ...((config('network.prelaunch') && ! config('network.staging') && ! config('onesignal.private_pilot') && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')) ? [['/admin/onesignal', 'OneSignal', 'bell']] : []),
             ];
             $groups['Commercial planning'] = array_values(array_filter([
                 ['/admin/commercial', 'Advertising & subscriptions', 'tag'],
