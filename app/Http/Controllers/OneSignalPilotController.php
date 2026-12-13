@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\OneSignalActivity;
 use App\Support\OneSignalCredentials;
 use App\Support\OneSignalIdentity;
 use App\Support\OneSignalPilot;
@@ -76,6 +77,35 @@ final class OneSignalPilotController extends Controller
         });
 
         return response()->json(['accepted' => $accepted])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function enroll(Request $request, OneSignalPilot $pilot, OneSignalActivity $activity)
+    {
+        $this->identity($request);
+        $site = $request->attributes->get('site');
+        abort_unless(OneSignalActivity::available($site), 404);
+        $data = $request->validate(['subscription' => 'required|string|uuid', 'confirm_activity' => 'accepted',
+            'messages' => 'required|boolean', 'activity' => 'required|boolean']);
+        abort_unless($data['messages'] || $data['activity'], 422);
+        DB::transaction(function () use ($request, $site, $pilot, $activity, $data) {
+            $user = User::lockForUpdate()->findOrFail($request->user()->id);
+            $identity = $this->identity($request, $user);
+            $this->grant($request, $user);
+            abort_unless($pilot->subscription($identity, $data['subscription']) === true, 409);
+            $this->grant($request, $user);
+            $activity->enroll($user, $site, $identity, $data['subscription'],
+                ['messages' => (bool) $data['messages'], 'activity' => (bool) $data['activity']]);
+        });
+
+        return response()->json(['registered' => true])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function revoke(Request $request, OneSignalActivity $activity)
+    {
+        $data = $request->validate(['subscription' => 'required|string|uuid']);
+        $activity->revoke($request->user(), $request->attributes->get('site'), $data['subscription']);
+
+        return response()->json(['removed' => true])->header('Cache-Control', 'private, no-store');
     }
 
     public function stop(Request $request, OneSignalPilot $pilot)

@@ -16,4 +16,6 @@ return [
     'private_pilot' => false,
     // Explicit, authenticated owner test only. No ordinary sender or guest SDK.
     'owner_test' => true,
+    // Private owner-only activity pilot, with a separate explicit device opt-in.
+    'owner_activity' => true,
 ];

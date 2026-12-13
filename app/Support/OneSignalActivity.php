@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Site;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+final class OneSignalActivity
+{
+    public const PREFIX = 'os1:';
+
+    public static function enabled(): bool
+    {
+        return config('onesignal.owner_activity') && config('network.prelaunch') && ! config('network.staging')
+            && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')
+            && PushDevices::enabled() && Schema::hasTable('push_delivery_states');
+    }
+
+    public static function hash(string $app, string $subscription): string
+    {
+        return self::PREFIX.substr(hash('sha256', $app.'|'.$subscription), 0, 60);
+    }
+
+    public static function available(Site $site): bool
+    {
+        return self::enabled() && $site->status === 'active' && OneSignalIdentity::appId($site->domain?->host ?? '') !== null
+            && (app(NetworkSettings::class)->forSite($site)['pwa_install_enabled'] ?? true);
+    }
+
+    public function enroll(User $user, Site $site, array $identity, string $subscription, array $preferences): void
+    {
+        abort_unless(self::available($site) && $user->role === 'super_admin'
+            && OneSignalPilot::uuid($subscription) && $identity['app_id'] === OneSignalIdentity::appId($site->domain->host), 409);
+        $hash = self::hash($identity['app_id'], $subscription);
+        $existing = DB::table('push_devices')->where('endpoint_hash', $hash)->lockForUpdate()->first();
+        abort_if($existing && ((int) $existing->user_id !== $user->id || (int) $existing->site_id !== $site->id), 409);
+        abort_if(! $existing && DB::table('push_devices')->where('user_id', $user->id)->count() >= 10, 422);
+        $data = ['provider' => 'onesignal-v1', 'app' => $identity['app_id'], 'id' => $subscription,
+            'session_version' => (int) $user->session_version, 'preferences' => $preferences];
+        $values = ['subscription' => Crypt::encryptString(json_encode($data, JSON_THROW_ON_ERROR)), 'updated_at' => now()];
+        if ($existing) {
+            DB::table('push_devices')->where('id', $existing->id)->update($values);
+            $id = $existing->id;
+        } else {
+            abort_unless(DB::table('push_devices')->insertOrIgnore($values + ['endpoint_hash' => $hash,
+                'user_id' => $user->id, 'site_id' => $site->id, 'created_at' => now()]) === 1, 409);
+            $id = DB::table('push_devices')->where('endpoint_hash', $hash)->value('id');
+        }
+        // Baseline at explicit consent; never replay earlier unread activity.
+        $this->save($id, app(PushDelivery::class)->current($user, $site) + [
+            'next_check_at' => now()->addMinute(), 'last_result' => 'idle', 'attempts' => 0,
+        ]);
+    }
+
+    public function revoke(User $user, Site $site, string $subscription): void
+    {
+        $app = OneSignalIdentity::appId($site->domain?->host ?? '');
+        if ($app && OneSignalPilot::uuid($subscription)) {
+            DB::transaction(function () use ($user, $site, $app, $subscription) {
+                User::lockForUpdate()->findOrFail($user->id);
+                DB::table('push_devices')->where('user_id', $user->id)->where('site_id', $site->id)
+                    ->where('endpoint_hash', self::hash($app, $subscription))->delete();
+            });
+        }
+    }
+
+    public function run(OneSignalPilot $transport): array
+    {
+        $counts = ['examined' => 0, 'accepted' => 0, 'idle' => 0, 'removed' => 0, 'failed' => 0];
+        if (! self::enabled()) {
+            return $counts;
+        }
+        $candidates = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
+            ->where('device.endpoint_hash', 'like', self::PREFIX.'%')
+            ->where(fn (Builder $query) => $query->whereNull('state.device_id')->orWhere('state.next_check_at', '<=', now()))
+            ->orderBy('state.next_check_at')->orderBy('device.id')->limit(2)->get(['device.id', 'device.user_id']);
+        foreach ($candidates as $candidate) {
+            $counts['examined']++;
+            $result = DB::transaction(function () use ($candidate, $transport) {
+                $user = User::lockForUpdate()->find($candidate->user_id);
+                $row = DB::table('push_devices')->where('id', $candidate->id)->lockForUpdate()->first();
+                if (! $user || ! $row) {
+                    return 'idle';
+                }
+                $site = Site::find($row->site_id);
+                $state = DB::table('push_delivery_states')->where('device_id', $row->id)->lockForUpdate()->first();
+                if ($state && $state->next_check_at > now()->format('Y-m-d H:i:s')) {
+                    return 'idle';
+                }
+                if (! $user->hasVerifiedEmail() || $user->role !== 'super_admin' || AccountRestrictions::blocked($user->id)) {
+                    DB::table('push_devices')->where('id', $row->id)->delete();
+
+                    return 'removed';
+                }
+                $host = $site?->domain?->host ?? '';
+                $identity = $site && self::available($site) ? OneSignalIdentity::ownerToken($host, $user, manualTest: true) : null;
+                if (! $identity) {
+                    $this->save($row->id, ['last_result' => 'paused', 'next_check_at' => now()->addMinutes(30)]);
+
+                    return 'idle';
+                }
+                try {
+                    $data = json_decode(Crypt::decryptString($row->subscription), true, flags: JSON_THROW_ON_ERROR);
+                    if (($data['provider'] ?? null) !== 'onesignal-v1' || ($data['app'] ?? null) !== $identity['app_id']
+                        || ! OneSignalPilot::uuid($data['id'] ?? null) || ! hash_equals($row->endpoint_hash, self::hash($data['app'], $data['id']))
+                        || ($data['session_version'] ?? null) !== (int) $user->session_version
+                        || ! is_bool($data['preferences']['messages'] ?? null) || ! is_bool($data['preferences']['activity'] ?? null)) {
+                        throw new \UnexpectedValueException('Invalid device.');
+                    }
+                } catch (Throwable) {
+                    DB::table('push_devices')->where('id', $row->id)->delete();
+
+                    return 'removed';
+                }
+                $current = app(PushDelivery::class)->current($user, $site);
+                if (! $state || $state->last_result === 'paused') {
+                    $this->save($row->id, $current + ['last_result' => 'idle', 'next_check_at' => now()->addMinute()]);
+
+                    return 'idle';
+                }
+                $next = [];
+                $notify = false;
+                foreach ($current as $column => $cursor) {
+                    $next[$column] = max($cursor, (int) $state->$column);
+                    $allowed = $data['preferences'][$column === 'message_cursor' ? 'messages' : 'activity'];
+                    $notify = $notify || ($allowed && $next[$column] > (int) $state->$column);
+                }
+                if (! $notify) {
+                    $this->save($row->id, $next + ['next_check_at' => now()->addMinute(), 'last_result' => 'idle']);
+
+                    return 'idle';
+                }
+                $confirmed = $transport->subscription($identity, $data['id']);
+                if ($confirmed === false) {
+                    DB::table('push_devices')->where('id', $row->id)->delete();
+
+                    return 'removed';
+                }
+                // Stable per previous cursor state: even an interrupted commit cannot
+                // generate a second logical notification for the same batch.
+                $attempt = (string) \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL,
+                    'canadamb-onesignal-v1|'.$row->id.'|'.$state->message_cursor.'|'.$state->discussion_cursor.'|'.$state->owner_cursor);
+                $accepted = $confirmed === true && $transport->send($host, $identity, $data['id'], $attempt, activity: true);
+                // Uncertain requests are consumed, never automatically replayed.
+                $this->save($row->id, $next + ['next_check_at' => now()->addMinutes($accepted ? 1 : 15),
+                    'last_result' => $accepted ? 'accepted' : 'failed',
+                    'accepted_count' => (int) $state->accepted_count + ($accepted ? 1 : 0)]
+                    + ($accepted ? ['last_accepted_at' => now()] : []));
+
+                return $accepted ? 'accepted' : 'failed';
+            });
+            $counts[$result]++;
+        }
+
+        return $counts;
+    }
+
+    private function save(int $id, array $values): void
+    {
+        DB::table('push_delivery_states')->updateOrInsert(['device_id' => $id], $values + ['updated_at' => now()]);
+    }
+}

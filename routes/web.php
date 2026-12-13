@@ -158,6 +158,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/notifications/onesignal', [OneSignalPilotController::class, 'index']);
     Route::post('/account/notifications/onesignal/start', [OneSignalPilotController::class, 'start'])->middleware('throttle:4,1,onesignal-start');
     Route::post('/account/notifications/onesignal/send', [OneSignalPilotController::class, 'send'])->middleware('throttle:2,1,onesignal-send');
+    Route::post('/account/notifications/onesignal/enroll', [OneSignalPilotController::class, 'enroll'])->middleware('throttle:4,1,onesignal-enroll');
+    Route::post('/account/notifications/onesignal/revoke', [OneSignalPilotController::class, 'revoke'])->middleware('throttle:8,1,onesignal-revoke');
     Route::post('/account/notifications/onesignal/stop', [OneSignalPilotController::class, 'stop'])->middleware('throttle:4,1,onesignal-stop');
     Route::post('/account/notifications/announcement-consent', [AccountNotificationsController::class, 'announcementConsent'])->middleware('throttle:8,1,broadcast-consent');
     Route::get('/account/notifications/announcements/{receipt}', [AccountNotificationsController::class, 'announcement'])->whereNumber('receipt');

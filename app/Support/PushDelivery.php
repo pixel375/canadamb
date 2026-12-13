@@ -34,7 +34,7 @@ final class PushDelivery
             && PushDevices::available($site) && VapidPush::signingKey() !== null;
     }
 
-    private function current(User $user, Site $site): array
+    public function current(User $user, Site $site): array
     {
         $member = $user->id;
         $messages = DB::table('messages as message')->join('conversations as conversation', 'conversation.id', '=', 'message.conversation_id')
@@ -56,6 +56,10 @@ final class PushDelivery
             return $counts;
         }
         $devices = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
+            ->where('device.endpoint_hash', 'not like', OneSignalActivity::PREFIX.'%')
+            ->whereNotExists(fn (Builder $query) => $query->selectRaw('1')->from('push_devices as managed')
+                ->whereColumn('managed.user_id', 'device.user_id')->whereColumn('managed.site_id', 'device.site_id')
+                ->where('managed.endpoint_hash', 'like', OneSignalActivity::PREFIX.'%'))
             ->where(fn (Builder $query) => $query->whereNull('state.device_id')->orWhere('state.next_check_at', '<=', now()))
             ->orderByRaw('CASE WHEN state.next_check_at IS NULL THEN 0 ELSE 1 END')
             ->orderBy('state.next_check_at')->orderBy('device.id')->limit(5)->get(['device.id', 'device.user_id']);

@@ -15,6 +15,8 @@ use App\Support\OtherRuralRelease;
 use App\Support\OwnerNotifications;
 use App\Support\PrelaunchFeatureRelease;
 use App\Support\PropertyMediaInventory;
+use App\Support\OneSignalActivity;
+use App\Support\OneSignalPilot;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
 use App\Support\SearchAlertPreview;
@@ -215,6 +217,13 @@ Artisan::command('notifications:push-activity', function (PushDelivery $delivery
     $this->line(json_encode($delivery->run($transport), JSON_THROW_ON_ERROR));
 })->purpose('Deliver bounded, consented generic activity signals; no message payloads');
 
+Artisan::command('notifications:onesignal-owner-activity', function (OneSignalActivity $activity, OneSignalPilot $transport) {
+    $this->line(json_encode($activity->run($transport), JSON_THROW_ON_ERROR));
+});
+if (config('onesignal.owner_activity') && config('network.prelaunch') && ! config('network.staging')
+    && ! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')) {
+    Schedule::command('notifications:onesignal-owner-activity')->everyMinute()->withoutOverlapping(3);
+}
 if (config('network.push_delivery') && ! config('network.prelaunch')) {
     Schedule::command('notifications:push-activity')->everyMinute()->withoutOverlapping(3);
 }
