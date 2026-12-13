@@ -39,6 +39,12 @@ final class MarketplaceCategories
             'icon' => 'shopping-bag',
             'children' => ['sports', 'clothing', 'collectibles', 'pets', 'kids'],
         ],
+        'food' => [
+            'name' => 'Food',
+            'subtitle' => 'Packaged food, produce and prepared food',
+            'icon' => 'shopping-bag',
+            'children' => ['food'],
+        ],
         'miscellaneous' => [
             'name' => 'Other Listings',
             'subtitle' => 'Everything else you might be looking for',

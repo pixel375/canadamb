@@ -265,6 +265,31 @@ class MarketplaceCategoryNavigationTest extends TestCase
             ->assertSee($item->title)->assertSee('Legacy outdoor tent fixture')->assertDontSee('Elkhorn outdoor optics fixture');
     }
 
+    public function test_food_category_is_available_with_optional_condition_and_fixed_portal_scope(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $this->actingAs($seller)->get(self::CITY.'/marketplace/new?category=food')->assertOk()
+            ->assertSee('value="food" selected', false)->assertSee('food listing rules');
+        $this->postJson(self::CITY.'/api/v1/marketplace', [
+            'title' => 'Brandon produce fixture', 'description' => 'Synthetic food listing.',
+            'category' => 'food', 'price' => '5',
+        ])->assertCreated();
+        $item = Listing::where('title', 'Brandon produce fixture')->sole();
+        $this->assertSame('', $item->condition);
+        app(Marketplace::class)->changeStatus($item, 'active', null);
+        $this->published($seller, 'Elkhorn produce fixture', 'food', 'elkhorn');
+        $this->published($seller, 'Unrelated garden equipment fixture', 'home', 'brandon');
+        foreach ([self::MAIN, self::CITY] as $portal) {
+            $this->get($portal.'/marketplace')->assertOk()->assertSee('href="/marketplace?category=food"', false);
+            $this->get($portal.'/marketplace?category=food')->assertOk()
+                ->assertSee($item->title)->assertDontSee('Unrelated garden equipment fixture');
+        }
+        $this->getJson(self::MAIN.'/api/v1/marketplace?category=food')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson(self::CITY.'/api/v1/marketplace?category=food')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->get(self::CITY.'/marketplace?group=food&view=all')->assertOk()
+            ->assertSee($item->title)->assertDontSee('Elkhorn produce fixture');
+    }
+
     private function published(User $seller, string $title, string $category, string $town): Listing
     {
         $item = Listing::create([

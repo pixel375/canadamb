@@ -51,6 +51,29 @@ class StagedFeaturesTest extends TestCase
         $this->assertContains($blocker, StagedActivationPlan::inspect(false, false, true)['blockers']);
     }
 
+    public function test_reviewed_food_migration_is_single_exact_private_exception(): void
+    {
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.prelaunch_password_hash' => password_hash('synthetic-gate', PASSWORD_BCRYPT, ['cost' => 4]),
+        ]);
+        $blocker = 'Standard migration history incomplete; reconcile before ordinary update';
+        DB::table('migrations')->where('migration', '2026_12_13_000045_add_food_listing_category')->delete();
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, false, true)['blockers']);
+        DB::table('listing_categories')->where('slug', 'food')->delete();
+        $this->assertContains($blocker, StagedActivationPlan::inspect()['blockers']);
+        $this->assertNotContains($blocker, StagedActivationPlan::inspect(false, false, true)['blockers']);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, true, true)['blockers']);
+        config(['network.public_registration_enabled' => true]);
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, false, true)['blockers']);
+        config(['network.public_registration_enabled' => false]);
+        DB::table('migrations')->where('migration', '2026_12_10_000044_add_hunting_trapping_listing_category')->delete();
+        $this->assertContains($blocker, StagedActivationPlan::inspect(false, false, true)['blockers']);
+    }
+
     public function test_manifest_covers_every_proposal_and_detects_enabled_missing_schema(): void
     {
         $paths = glob(database_path('proposed-migrations/*.php'));

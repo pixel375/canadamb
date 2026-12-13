@@ -86,11 +86,16 @@ category_receipt=deploy/approved-marketplace-category-base
 if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$category_receipt") == "$sha" ]] &&
    git -C "$source" cat-file -e "$sha:$category_receipt" 2>/dev/null; then
     category_path=database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php
+    category_blob=e9ffa7700b659e24aa446d4057e220b287669807
+    if [[ "$changed_database" == 'database/migrations/2026_12_13_000045_add_food_listing_category.php' ]]; then
+        category_path=database/migrations/2026_12_13_000045_add_food_listing_category.php
+        category_blob=aa1321a9b6565f0545de76ac99de156f59c60102
+    fi
     [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
         $(git -C "$source" show "$sha:$category_receipt") == "$old_sha" &&
         "$changed_database" == "$category_path" &&
         $(git -C "$source" diff --diff-filter=A --name-only "$old_sha" "$sha" -- "$category_path") == "$category_path" &&
-        $(git -C "$source" rev-parse "$sha:$category_path") == 'e9ffa7700b659e24aa446d4057e220b287669807' &&
+        $(git -C "$source" rev-parse "$sha:$category_path") == "$category_blob" &&
         -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]] || {
         echo 'Category approval does not match the live baseline or exact migration.' >&2; exit 1;
     }
@@ -194,10 +199,15 @@ if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other
     plan_args+=(--reviewed-weather-schema)
 fi
 reviewed_category_path=database/migrations/2026_12_10_000044_add_hunting_trapping_listing_category.php
+reviewed_category_blob=e9ffa7700b659e24aa446d4057e220b287669807
+if [[ "$changed_database" == 'database/migrations/2026_12_13_000045_add_food_listing_category.php' ]]; then
+    reviewed_category_path=database/migrations/2026_12_13_000045_add_food_listing_category.php
+    reviewed_category_blob=aa1321a9b6565f0545de76ac99de156f59c60102
+fi
 if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
       "$changed_database" == "$reviewed_category_path" &&
       $(git -C "$source" diff --diff-filter=A --name-only "$old_sha" "$sha" -- "$reviewed_category_path") == "$reviewed_category_path" &&
-      $(git -C "$source" rev-parse "$sha:$reviewed_category_path") == 'e9ffa7700b659e24aa446d4057e220b287669807' &&
+      $(git -C "$source" rev-parse "$sha:$reviewed_category_path") == "$reviewed_category_blob" &&
       -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]]; then
     plan_args+=(--reviewed-category)
 fi

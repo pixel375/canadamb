@@ -42,6 +42,10 @@ if [[ -e "$category_receipt" || -L "$category_receipt" ]]; then
         baseline=$(cat "$category_receipt")
         [[ "$baseline" =~ ^[0-9a-f]{40}$ && $(git show "$sha:$category_receipt") == "$baseline" ]] || exit 1
         git merge-base --is-ancestor "$baseline" "$sha"
+        if [[ $(git diff --name-only "$baseline" "$sha" -- database/migrations/ database/seeders/ database/proposed-migrations/) == 'database/migrations/2026_12_13_000045_add_food_listing_category.php' ]]; then
+            category_path=database/migrations/2026_12_13_000045_add_food_listing_category.php
+            category_blob=aa1321a9b6565f0545de76ac99de156f59c60102
+        fi
         [[ $(git diff --name-only "$baseline" "$sha" -- database/migrations/ database/seeders/ database/proposed-migrations/) == "$category_path" &&
             $(git diff --diff-filter=A --name-only "$baseline" "$sha" -- "$category_path") == "$category_path" &&
             $(git rev-parse "$sha:$category_path") == "$category_blob" ]] || exit 1

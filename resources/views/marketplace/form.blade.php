@@ -28,6 +28,7 @@
                 </select></label>
                 <label>Condition (optional)<select name="condition"><option value="" @selected(blank(old('condition', $item->condition)))>Not applicable / not specified</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
             </div>
+            <p class="field-note" x-show="category === 'food'" style="{{ old('category', $item->category) === 'food' ? '' : 'display:none' }}">Only lawful, safe food may be listed by authorized sellers. Follow the <a href="/policies">food listing rules</a>.</p>
             @foreach($fields as $category => $attributes)
                 <fieldset class="form-grid" x-show="category === @js($category)" x-bind:disabled="category !== @js($category)" @disabled(old('category', $item->category) !== $category) style="{{ old('category', $item->category) !== $category ? 'display:none' : '' }}">
                     <legend class="mb-2 font-bold">{{ $categories[$category] }} details</legend>

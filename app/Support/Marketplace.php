@@ -15,7 +15,7 @@ final class Marketplace
         'home' => 'Home & Garden', 'electronics' => 'Electronics', 'computers' => 'Computers', 'phones' => 'Phones',
         'gaming' => 'Gaming', 'tools' => 'Tools', 'farm' => 'Farm Equipment', 'outdoor' => 'Outdoor Equipment',
         'hunting-trapping' => 'Hunting & Trapping', 'sports' => 'Sports', 'clothing' => 'Clothing', 'collectibles' => 'Collectibles', 'pets' => 'Pet Supplies',
-        'kids' => 'Baby & Kids', 'other' => 'Other',
+        'kids' => 'Baby & Kids', 'food' => 'Food', 'other' => 'Other',
     ];
 
     public const CONDITIONS = ['new' => 'New', 'like-new' => 'Like new', 'good' => 'Good', 'fair' => 'Fair', 'parts' => 'For parts'];

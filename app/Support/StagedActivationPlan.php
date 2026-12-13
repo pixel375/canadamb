@@ -19,6 +19,10 @@ final class StagedActivationPlan
 
     private const REVIEWED_CATEGORY_BLOB = 'e9ffa7700b659e24aa446d4057e220b287669807';
 
+    private const REVIEWED_FOOD_MIGRATION = '2026_12_13_000045_add_food_listing_category';
+
+    private const REVIEWED_FOOD_BLOB = 'aa1321a9b6565f0545de76ac99de156f59c60102';
+
     public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false): array
     {
         $features = StagedFeatures::inspect();
@@ -131,20 +135,25 @@ final class StagedActivationPlan
 
     private static function allowedPendingCategory(array $missing, bool $approved): bool
     {
-        if (! $approved || $missing !== [self::REVIEWED_CATEGORY_MIGRATION]
+        $reviewed = match ($missing) {
+            [self::REVIEWED_CATEGORY_MIGRATION] => [self::REVIEWED_CATEGORY_MIGRATION, self::REVIEWED_CATEGORY_BLOB, 'hunting-trapping'],
+            [self::REVIEWED_FOOD_MIGRATION] => [self::REVIEWED_FOOD_MIGRATION, self::REVIEWED_FOOD_BLOB, 'food'],
+            default => null,
+        };
+        if (! $approved || $reviewed === null
             || ! config('network.prelaunch') || config('network.staging')
             || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
             || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
             || ! Schema::hasColumns('listing_categories', ['slug', 'name'])
             || ! Schema::hasColumn('listings', 'category')
-            || DB::table('listing_categories')->where('slug', 'hunting-trapping')->exists()) {
+            || DB::table('listing_categories')->where('slug', $reviewed[2])->exists()) {
             return false;
         }
 
-        $path = database_path('migrations/'.self::REVIEWED_CATEGORY_MIGRATION.'.php');
+        $path = database_path('migrations/'.$reviewed[0].'.php');
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
-        return $source !== false && hash_equals(self::REVIEWED_CATEGORY_BLOB, sha1('blob '.strlen($source)."\0".$source));
+        return $source !== false && hash_equals($reviewed[1], sha1('blob '.strlen($source)."\0".$source));
     }
 
     private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool
