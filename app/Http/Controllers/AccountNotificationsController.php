@@ -227,7 +227,7 @@ final class AccountNotificationsController extends Controller
         $privatePushTest = $user->role === 'super_admin' && PushDelivery::privateTestAvailable($site);
         $pushDevices = $pushEnabled ? DB::table('push_devices')->join('sites', 'sites.id', '=', 'push_devices.site_id')
             ->where('push_devices.user_id', $user->id)->orderByDesc('push_devices.id')
-            ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.site_id', 'push_devices.created_at']) : collect();
+            ->limit(10)->get(['push_devices.id', 'sites.name as site_name', 'push_devices.site_id', 'push_devices.created_at', 'push_devices.endpoint_hash']) : collect();
         $directReplies = ReplyLinks::directNotificationIds($user->id, $replyItems->pluck('target_id')->all());
         $eventThreads = EventDiscussions::publicThreadIds($site, $replyItems->pluck('thread_id')->all());
         $preferenceState = NotificationPreferences::memberState($user->id);

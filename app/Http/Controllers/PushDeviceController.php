@@ -69,7 +69,7 @@ final class PushDeviceController extends Controller
             abort_unless($user->role === 'super_admin' && $user->hasVerifiedEmail()
                 && (int) $user->session_version === $sessionVersion && ! AccountRestrictions::blocked($member), 403);
             $row = DB::table('push_devices')->where('id', $device)->where('user_id', $member)
-                ->where('site_id', $site->id)->lockForUpdate()->first();
+                ->where('site_id', $site->id)->where('endpoint_hash', 'not like', \App\Support\OneSignalActivity::PREFIX.'%')->lockForUpdate()->first();
             abort_unless($row, 404);
             try {
                 $subscription = json_decode(Crypt::decryptString($row->subscription), true, flags: JSON_THROW_ON_ERROR);

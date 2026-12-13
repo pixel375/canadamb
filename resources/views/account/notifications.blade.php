@@ -29,7 +29,7 @@
                 <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
                 <h3>Devices</h3>
                 @forelse($pushDevices as $device)
-                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
+                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>{{ str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) ? 'OneSignal' : 'Direct push' }} · Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
                         @if($privatePushTest && !str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) && (int) $device->site_id === (int) request()->attributes->get('site')->id)
                             <form method="post" action="/account/notifications/devices/{{ $device->id }}/test">@csrf<button class="button button-outline">Send one test notification</button></form>
                         @endif

@@ -113,6 +113,9 @@ final class OneSignalPilotController extends Controller
         $identity = $this->identity($request);
         $data = $request->validate(['subscription' => 'nullable|string|uuid']);
         $this->grant($request, $request->user());
+        if (isset($data['subscription'])) {
+            app(OneSignalActivity::class)->revoke($request->user(), $request->attributes->get('site'), $data['subscription']);
+        }
         $request->session()->forget(self::GRANT);
         $disabled = isset($data['subscription']) && $pilot->subscription($identity, $data['subscription']) === false;
 

@@ -60,7 +60,7 @@ final class OneSignalActivity
     public function revoke(User $user, Site $site, string $subscription): void
     {
         $app = OneSignalIdentity::appId($site->domain?->host ?? '');
-        if ($app && OneSignalPilot::uuid($subscription)) {
+        if ($app && OneSignalPilot::uuid($subscription) && Schema::hasTable('push_devices')) {
             DB::transaction(function () use ($user, $site, $app, $subscription) {
                 User::lockForUpdate()->findOrFail($user->id);
                 DB::table('push_devices')->where('user_id', $user->id)->where('site_id', $site->id)
@@ -118,7 +118,7 @@ final class OneSignalActivity
                     return 'removed';
                 }
                 $current = app(PushDelivery::class)->current($user, $site);
-                if (! $state || $state->last_result === 'paused') {
+                if (! $state || in_array($state->last_result, ['paused', 'baseline'], true)) {
                     $this->save($row->id, $current + ['last_result' => 'idle', 'next_check_at' => now()->addMinute()]);
 
                     return 'idle';

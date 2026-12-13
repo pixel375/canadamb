@@ -8,7 +8,7 @@ if (panel) {
     const send = panel.querySelector('[data-onesignal-send]');
     const stop = panel.querySelector('[data-onesignal-stop]');
     const enroll = panel.querySelector('[data-onesignal-enroll]');
-    let sdk, alias, subscription, attempted = false, disconnected = false;
+    let sdk, alias, subscription, attempted = false, disconnected = false, enrolling = false;
     const post = async (action, data) => {
         const response = await fetch('/account/notifications/onesignal/' + action, {
             method: 'POST', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(25000),
@@ -23,7 +23,7 @@ if (panel) {
         const push = linked && sdk.User.PushSubscription;
         if (push?.id) subscription = push.id;
         send.disabled = disconnected || attempted || !(linked && push?.optedIn && push.id);
-        if (enroll) enroll.disabled = disconnected || !(linked && push?.optedIn && push.id);
+        if (enroll) enroll.disabled = enrolling || disconnected || !(linked && push?.optedIn && push.id);
         if (!send.disabled) status.textContent = 'This device is subscribed. Send one private test.';
     };
     connect.addEventListener('click', async () => {
@@ -93,7 +93,9 @@ if (panel) {
     });
     enroll?.addEventListener('click', async () => {
         if (disconnected || !sdk || sdk.User.externalId !== alias || !sdk.User.PushSubscription.optedIn || !subscription) return;
+        enrolling = true;
         enroll.disabled = true;
+        stop.disabled = true;
         try {
             await post('enroll', {subscription, confirm_activity: true,
                 messages: panel.querySelector('[data-onesignal-messages]').checked,
@@ -101,7 +103,10 @@ if (panel) {
             status.textContent = 'Private activity opt-in saved. Only new activity will trigger notifications.';
         } catch {
             status.textContent = 'Activity opt-in not confirmed. Reconnect before trying again.';
-        } finally { if (!disconnected) enroll.disabled = false; }
+        } finally {
+            enrolling = false;
+            if (!disconnected) { enroll.disabled = false; stop.disabled = false; }
+        }
     });
     stop.addEventListener('click', async () => {
         disconnected = true;

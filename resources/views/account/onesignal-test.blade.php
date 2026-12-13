@@ -18,7 +18,7 @@
             @endif
             <button type="button" class="button button-outline" data-onesignal-stop disabled>Unsubscribe and disconnect</button>
             <p role="status" data-onesignal-status>Not connected. No SDK has been loaded.</p>
-            <p class="field-note">Keep this page open until you see the notification, then unsubscribe and disconnect. If you save activity opt-in, you may leave this page and receive new activity while signed in. Signing out or removing the device from Notifications revokes CanadaMB delivery. Return here to unsubscribe at OneSignal. Browser permission can also be removed in device settings.</p>
+            <p class="field-note">For a one-off test, keep this page open until you see the notification, then unsubscribe and disconnect. For the automatic activity test, save the opt-in and leave this page without disconnecting. New activity can arrive until you remove the device or sign out. Signing out or removing the device from Notifications revokes CanadaMB delivery. Return here to unsubscribe at OneSignal. Browser permission can also be removed in device settings.</p>
             <a href="/account/notifications">Return to notifications</a>
         </section>
     </div>
