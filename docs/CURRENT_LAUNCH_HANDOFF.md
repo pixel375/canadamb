@@ -94,3 +94,7 @@ The .195 exact-main backend run 49208981273 failed 22 tests; both browser runs 4
 ### v0.9.197 — filter disclosure acceptance alignment (CI pending)
 
 The .196 backend (49210211664) and integrated browser (49210211693) succeeded. Desktop browser 49210211731 failed an obsolete expectation that applied advanced filters remain collapsed. Scope automatic advanced expansion to Marketplace, Business, Jobs and Real Estate; preserve the prior disclosure behavior for News and account/admin forms. Desktop regression now verifies actual active category and advanced values, visibility, manual collapse/reopen, and preserved News behavior. No production release is claimed pending exact-main checks.
+
+### v0.9.198 — distinct search recovery controls (CI pending)
+
+Exact .197 backend 49211489009 and Other Rural browser 49211488976 passed; desktop/authenticated browser 49211488975 failed because Business/Jobs sidebar and empty-result reset links shared the same accessible name. Sidebar now uses Reset filters, shown only when resettable filters exist, while empty results retain Clear search filters. Regression exercises both links, their identical scoped destination and actual reset navigation. .197 automatic deploy coordinator completed but no actual .197 release was established. Keep A45 open until exact green checks and guarded deployment are verified.

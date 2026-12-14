@@ -13,7 +13,8 @@
             $wideUrl = '/jobs'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
         @endphp
         @php
-            $visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+            $resettableFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count();
+            $visibleFilterCount = $resettableFilterCount + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         @endphp
         <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search jobs @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
@@ -36,7 +37,7 @@
             </x-more-filters>
             <div class="inline-actions">
                 <button type="submit" class="button button-primary">Filter jobs</button>
-                @if($visibleFilterCount)<a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>@endif
+                @if($resettableFilterCount)<a class="text-link" href="{{ $clearUrl }}">Reset filters</a>@endif
             </div>
         </form>
         </details>
@@ -68,7 +69,7 @@
                     <h3>{{ $activeFilters ? 'No active jobs match these filters.' : 'No active jobs posted yet' }}</h3>
                     <p>{{ $activeFilters ? 'Try another keyword or fewer filters to find more opportunities.' : 'Check back for new opportunities from Manitoba employers.' }}</p>
                     <div class="market-empty-actions">
-                        @if(array_diff_key($activeFilters, ['location' => true]))
+                        @if($resettableFilterCount)
                             <a class="button button-outline" href="{{ $clearUrl }}">Clear search filters</a>
                         @endif
                         @if(filled($scope['location'] ?? null))

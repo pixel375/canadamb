@@ -213,6 +213,15 @@ const fs = require('node:fs');
                 const wide = new URL(await page.getByRole('link', { name: 'Search all Manitoba', exact: true }).getAttribute('href'), host);
                 check(clear.searchParams.get('location') === location && !clear.searchParams.has('q'),
                     'Reset lost community or retained query: ' + section);
+                if (section === 'businesses' || section === 'jobs') {
+                    const reset = page.locator('.browse-sidebar').getByRole('link', { name: 'Reset filters', exact: true });
+                    check(await reset.isVisible(), 'Sidebar reset missing: ' + section);
+                    check(new URL(await reset.getAttribute('href'), host).href === clear.href, 'Sidebar reset differs from empty-state recovery: ' + section);
+                    await reset.click();
+                    await page.waitForURL(url => url.pathname === '/' + section && !url.searchParams.has('q'));
+                    check(new URL(page.url()).searchParams.get('location') === location, 'Sidebar reset lost community: ' + section);
+                    check(await reset.count() === 0, 'Location-only search should not offer a no-op reset: ' + section);
+                }
                 check(wide.searchParams.get('location') === '' && wide.searchParams.get('q') === missing,
                     'Broader search lost query or retained location: ' + section);
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
