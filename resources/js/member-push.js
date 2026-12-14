@@ -15,8 +15,9 @@ if (root) {
             const label = button.querySelector('[data-member-push-label]') || button;
             label.textContent = subscribed ? 'Turn off Notifications' : 'Turn on Notifications';
             button.disabled = busy;
+            button.setAttribute('aria-pressed', String(subscribed));
         }
-        controls.forEach(el => el.hidden = false);
+        controls.forEach(el => { el.hidden = false; el.setAttribute('aria-busy', String(busy)); });
         if (subscribed) prompt.hidden = true;
     };
     const post = async (action, data) => {
@@ -152,7 +153,8 @@ if (root) {
             // Preserve a recovery handle even if the enrollment response is lost.
             localStorage.setItem(key, JSON.stringify(record));
             const result = await post('enroll', {subscription: pendingId, consent: true});
-            subscribed = result.subscribed === true;
+            if (result.subscribed !== true) throw new Error('Enrollment not confirmed');
+            subscribed = true;
             dismiss();
             note('Notifications are on for this device.');
         } catch {

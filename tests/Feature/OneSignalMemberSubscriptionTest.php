@@ -85,7 +85,7 @@ class OneSignalMemberSubscriptionTest extends TestCase
                 $this->assertSame('https://api.onesignal.com/notifications?c=push', $request->url());
                 $this->assertTrue($request->hasHeader('Authorization', 'Key '.$api));
                 $this->assertSame([$device], $request['include_subscription_ids']);
-                $this->assertSame('https://canadamb.ca/account/notifications', $request['url']);
+                $this->assertSame('https://canadamb.ca/account/messages', $request['url']);
                 $this->assertSame('You have new activity. Open the app to view it.', $request['contents']['en']);
                 $sent++;
 
@@ -116,6 +116,9 @@ class OneSignalMemberSubscriptionTest extends TestCase
             $this->travel(2)->minutes();
             $this->assertSame(0, $activity->run($transport)['accepted']);
             $thread->messages()->create(['sender_id' => $other->id, 'body' => 'New private activity']);
+            // Reconfirming an existing enrollment must not consume unread activity.
+            $this->postJson($base.'/start', ['consent' => true])->assertOk();
+            $this->postJson($base.'/enroll', ['subscription' => $device, 'consent' => true])->assertOk();
             $this->travel(2)->minutes();
             $lookup = 'unavailable';
             $this->assertSame(1, $activity->run($transport)['failed']);

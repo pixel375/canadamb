@@ -4,8 +4,9 @@
             @auth <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved-jobs') }}" class="button button-outline">Saved jobs</a> @endauth
         </div>
         <div class="browse-workspace">
-        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
-            <summary><x-icon name="search" size="18"/> Search jobs <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+        @php($visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0))
+        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search jobs @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())

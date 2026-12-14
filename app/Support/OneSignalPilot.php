@@ -61,7 +61,7 @@ final class OneSignalPilot
         return null;
     }
 
-    public function send(string $host, array $identity, string $subscription, string $attempt, bool $activity = false): bool
+    public function send(string $host, array $identity, string $subscription, string $attempt, bool $activity = false, bool $messagesOnly = false): bool
     {
         $key = OneSignalCredentials::api($host);
         if (! $key || $identity['app_id'] !== OneSignalIdentity::appId($host)
@@ -75,7 +75,7 @@ final class OneSignalPilot
                     'include_subscription_ids' => [$subscription],
                     'headings' => ['en' => $host === 'canadamb.ca' ? 'CanadaMB' : 'BrandonMB'],
                     'contents' => ['en' => $activity ? 'You have new activity. Open the app to view it.' : 'Private OneSignal test notification.'],
-                    'url' => 'https://'.$host.($activity ? '/account/notifications' : '/account/notifications/onesignal'),
+                    'url' => 'https://'.$host.($activity ? ($messagesOnly ? '/account/messages' : '/account/notifications') : '/account/notifications/onesignal'),
                     'ttl' => 300,
                     'idempotency_key' => $attempt,
                 ]);

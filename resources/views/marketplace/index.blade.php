@@ -118,7 +118,7 @@
             </div>
         @endif
         <div @class(['browse-workspace' => !$isDiscovery])>
-        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any()) open @endif>
+        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any() || (!$isDiscovery && $activeFilterCount && request()->query->count() > 0 && request()->except('view', 'location', 'page'))) open @endif>
             <summary>
                 <x-icon name="search" size="18"/>
                 <span>Search Marketplace @if($activeFilterCount) <small>({{ $activeFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeFilterCount) }})</small> @endif</span>

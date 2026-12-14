@@ -2,8 +2,9 @@
     <div class="container page-shell browse-page">
         <div class="page-intro"><div><h1>Business directory</h1><p>@if(isset($filters['radius'])) Find businesses within {{ $filters['radius'] }} km of {{ $places->firstWhere('slug', $filters['location'] ?? null)?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find businesses and services in {{ request()->attributes->get('site')->location?->name ?? $places->firstWhere('slug', $filters['location'] ?? null)?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/account/businesses/new', $places->firstWhere('slug', $filters['location'] ?? null)) }}"><x-icon name="plus" size="16"/> Add your business</a></div>
         <div class="browse-workspace">
-        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
-            <summary><x-icon name="search" size="18"/> Find businesses <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+        @php($visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'name'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0))
+        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Find businesses @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form action="/businesses" method="get" class="panel filter-bar">
             <label>Business or service<input type="search" name="q" placeholder="Search names and services" value="{{ $filters['q'] ?? '' }}" maxlength="100"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $key => $category)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $category }}</option>@endforeach</select></label>

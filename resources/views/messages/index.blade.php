@@ -16,10 +16,11 @@
             $allUrl = $urlFor();
             $unreadUrl = $urlFor(['view' => 'unread']);
             $currentView = $filters['view'] ?? '';
+            $inboxFilterCount = count(array_filter($params, fn ($value, $field) => $field !== 'sort' || $value !== 'recent', ARRAY_FILTER_USE_BOTH));
             $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
-            <details class="search-disclosure inbox-search"><summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
+            <details class="search-disclosure inbox-search" @if($inboxFilterCount || $errors->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($inboxFilterCount)<small>({{ $inboxFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $inboxFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
             <form class="message-search" method="get" action="/account/messages" role="search">
                 @foreach(\App\Support\LocationScope::detailParams() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                 @if($unreadOnly || $archived)<input type="hidden" name="view" value="{{ $archived ? 'archived' : 'unread' }}">@endif

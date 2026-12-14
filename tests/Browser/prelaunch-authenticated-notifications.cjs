@@ -339,6 +339,18 @@ const fs = require('node:fs');
         check(await page.locator('.browse-workspace').count() === 0,
             'Marketplace category discovery should remain full width');
         console.log('PASS: desktop filter sidebars and mobile disclosure behavior across six browse pages');
+        for (const width of [390, 1280]) {
+            await page.setViewportSize({width, height: 900});
+            for (const route of ['/marketplace?view=all&q=fixture', '/businesses?q=fixture', '/jobs?q=fixture', '/real-estate?q=fixture']) {
+                const response = await page.goto(host + route);
+                check(response && response.ok(), 'Filtered browse request failed: ' + route);
+                const sidebar = page.locator('.browse-workspace > details.browse-sidebar');
+                check(await sidebar.evaluate(el => el.open), 'Active filter hidden: ' + route);
+                check(await sidebar.locator('summary').first().textContent().then(value => value.includes('active filter')), 'Active filter count missing: ' + route);
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Filtered browse overflow: ' + route + ' at ' + width);
+            }
+        }
+        console.log('PASS: active search filters remain visible on mobile and desktop');
 
         for (const width of [320, 390, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });

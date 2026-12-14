@@ -132,8 +132,27 @@ final class OneSignalActivity
         // No silent fallback to an old direct registration after opt-out.
         DB::table('push_devices')->where('user_id', $user->id)->where('site_id', $site->id)
             ->where('endpoint_hash', 'not like', self::PREFIX.'%')->delete();
-        // Baseline at explicit consent; never replay earlier unread activity.
-        $this->save($id, app(PushDelivery::class)->current($user, $site) + [
+        // Preserve a current enrollment's pending work and monotonic cursors.
+        // Fresh consent or changed preferences start from a safe high-water mark.
+        $state = DB::table('push_delivery_states')->where('device_id', $id)->lockForUpdate()->first();
+        if ($existing && $state) {
+            try {
+                $previous = json_decode(Crypt::decryptString($existing->subscription), true, flags: JSON_THROW_ON_ERROR);
+                if (($previous['session_version'] ?? null) === (int) $user->session_version
+                    && ($previous['preferences'] ?? null) === $preferences) {
+                    return;
+                }
+            } catch (Throwable) {
+                // Invalid prior data is replaced, but cursors never regress.
+            }
+        }
+        $current = app(PushDelivery::class)->current($user, $site);
+        if ($state) {
+            foreach ($current as $column => $cursor) {
+                $current[$column] = max($cursor, (int) $state->$column);
+            }
+        }
+        $this->save($id, $current + [
             'next_check_at' => now()->addMinute(), 'last_result' => 'idle', 'attempts' => 0,
         ]);
     }
@@ -206,16 +225,29 @@ final class OneSignalActivity
                 }
                 $current = app(PushDelivery::class)->current($user, $site);
                 if (! $state || in_array($state->last_result, ['paused', 'baseline'], true)) {
+                    if ($state) {
+                        foreach ($current as $column => $cursor) {
+                            $current[$column] = max($cursor, (int) $state->$column);
+                        }
+                    }
                     $this->save($row->id, $current + ['last_result' => 'idle', 'next_check_at' => now()->addMinute()]);
 
                     return 'idle';
                 }
                 $next = [];
                 $notify = false;
+                $newMessages = false;
+                $newActivity = false;
                 foreach ($current as $column => $cursor) {
                     $next[$column] = max($cursor, (int) $state->$column);
                     $allowed = $data['preferences'][$column === 'message_cursor' ? 'messages' : 'activity'];
-                    $notify = $notify || ($allowed && $next[$column] > (int) $state->$column);
+                    $new = $allowed && $next[$column] > (int) $state->$column;
+                    $notify = $notify || $new;
+                    if ($column === 'message_cursor') {
+                        $newMessages = $new;
+                    } else {
+                        $newActivity = $newActivity || $new;
+                    }
                 }
                 if (! $notify) {
                     $this->save($row->id, $next + ['next_check_at' => now()->addMinute(), 'last_result' => 'idle']);
@@ -239,7 +271,7 @@ final class OneSignalActivity
                 // generate a second logical notification for the same batch.
                 $attempt = (string) Uuid::uuid5(Uuid::NAMESPACE_URL,
                     'canadamb-onesignal-v1|'.$row->id.'|'.$state->message_cursor.'|'.$state->discussion_cursor.'|'.$state->owner_cursor);
-                $accepted = $transport->send($host, $identity, $data['id'], $attempt, activity: true);
+                $accepted = $transport->send($host, $identity, $data['id'], $attempt, activity: true, messagesOnly: $newMessages && ! $newActivity);
                 // Uncertain requests are consumed, never automatically replayed.
                 $this->save($row->id, $next + ['next_check_at' => now()->addMinutes($accepted ? 1 : 15),
                     'last_result' => $accepted ? 'accepted' : 'failed',

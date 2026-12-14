@@ -96,6 +96,7 @@ final class PushDeviceController extends Controller
         $member = $request->user()->id;
         $site = $request->attributes->get('site');
         DB::transaction(function () use ($device, $member, $site) {
+            User::lockForUpdate()->findOrFail($member);
             $deleted = DB::table('push_devices')->where('id', $device)->where('user_id', $member)->delete();
             abort_unless($deleted, 404);
             Audit::record('push.device-removed', $member, $site->id);

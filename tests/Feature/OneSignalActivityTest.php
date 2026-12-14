@@ -80,7 +80,7 @@ class OneSignalActivityTest extends TestCase
                 $this->assertTrue($request->hasHeader('Authorization', 'Key '.$api));
                 $this->assertSame([$devices['canadamb.ca']], $request['include_subscription_ids']);
                 $this->assertSame($identities['canadamb.ca']['app_id'], $request['app_id']);
-                $this->assertSame('https://canadamb.ca/account/notifications', $request['url']);
+                $this->assertSame('https://canadamb.ca/account/messages', $request['url']);
                 $this->assertSame('You have new activity. Open the app to view it.', $request['contents']['en']);
                 $this->assertTrue(OneSignalPilot::uuid($request['idempotency_key']));
                 $sent[] = $request['idempotency_key'];

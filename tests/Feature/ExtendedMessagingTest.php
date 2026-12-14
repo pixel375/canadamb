@@ -241,7 +241,7 @@ class ExtendedMessagingTest extends TestCase
         $this->actingAs($member)->post($base.'/businesses/'.$business->id.'/message', ['body' => 'Business question'])->assertRedirect();
         $this->post($base.'/jobs/'.$job->id.'/message', ['body' => 'Job question'])->assertRedirect();
         $this->assertDatabaseCount('conversations', 2);
-        $this->get($base.'/account/messages?kind=job')->assertSee('Local helper')->assertDontSee('Business question');
+        $this->get($base.'/account/messages?kind=job')->assertSee('Local helper')->assertDontSee('Business question')->assertSee('1 active filter');
         $this->get($base.'/account/messages?kind=business')->assertSee('Business question')->assertDontSee('Local helper');
         $this->get($base.'/account/messages?kind=marketplace')->assertSee('No conversations match your search.');
         $this->getJson($base.'/account/messages?kind=invalid')->assertUnprocessable();
