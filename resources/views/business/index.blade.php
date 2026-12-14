@@ -24,7 +24,7 @@
             @elseif(\App\Support\CommunityRadius::point(request()->attributes->get('site')->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/businesses?'.http_build_query(['location' => request()->attributes->get('site')->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
-            <x-more-filters :filters="$filters" :fields="['contact']" :force-open="($filters['sort'] ?? 'name') !== 'name' || $errors->has('sort')">
+            <x-more-filters :expand-active="true" :filters="$filters" :fields="['contact']" :force-open="($filters['sort'] ?? 'name') !== 'name' || $errors->has('sort')">
 <label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
                         </x-more-filters>

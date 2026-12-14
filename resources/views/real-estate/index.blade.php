@@ -85,7 +85,7 @@
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
-                <x-more-filters :filters="$filters" :fields="['bedrooms', 'bathrooms', 'min_floor_area', 'min_acreage', 'year_min', 'available_by', 'pets', 'sort']">
+                <x-more-filters :expand-active="true" :filters="$filters" :fields="['bedrooms', 'bathrooms', 'min_floor_area', 'min_acreage', 'year_min', 'available_by', 'pets', 'sort']">
                 <label>Minimum bedrooms<input type="number" name="bedrooms" min="0" max="100" value="{{ $filters['bedrooms'] ?? '' }}" placeholder="Any"></label>
                 <label>Minimum bathrooms<input type="number" name="bathrooms" min="0" max="100" step="0.5" value="{{ $filters['bathrooms'] ?? '' }}"></label>
                 <label>Minimum floor area (sq ft)<input type="number" name="min_floor_area" min="0" max="10000000" value="{{ $filters['min_floor_area'] ?? '' }}"></label>

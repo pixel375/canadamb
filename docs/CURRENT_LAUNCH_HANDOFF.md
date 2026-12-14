@@ -90,3 +90,7 @@ Verified baseline .194 f1109c0c0b1a7f498af27400229ef0004b5864f2: backend 4920531
 ### v0.9.196 — active-filter regression correction (CI pending)
 
 The .195 exact-main backend run 49208981273 failed 22 tests; both browser runs 49208981258 and 49208981295 failed on Business directory HTTP 500. Use block-form Blade calculations before rendering, retain the intended active search disclosure, make non-default Marketplace sort visible, add clear links to Business and Jobs, and align the mobile regression with the new intended behavior on both portals. No production deployment or acceptance is claimed until exact-main checks and the guarded release pass. News, public access and all unrelated flags remain unchanged.
+
+### v0.9.197 — filter disclosure acceptance alignment (CI pending)
+
+The .196 backend (49210211664) and integrated browser (49210211693) succeeded. Desktop browser 49210211731 failed an obsolete expectation that applied advanced filters remain collapsed. Scope automatic advanced expansion to Marketplace, Business, Jobs and Real Estate; preserve the prior disclosure behavior for News and account/admin forms. Desktop regression now verifies actual active category and advanced values, visibility, manual collapse/reopen, and preserved News behavior. No production release is claimed pending exact-main checks.
