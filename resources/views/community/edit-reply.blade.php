@@ -12,10 +12,12 @@
             <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Save reply</button><a class="button button-outline" href="{{ $returnPath }}">Cancel</a></div>
         </form>
+        <section class="panel form-stack mt-4" aria-label="Remove your reply"><h2>Remove reply</h2><p class="field-note">This hides the reply from public view.</p>
         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}" data-confirm-action="Delete this comment from public view?">@csrf
             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
             @if(($origin['from'] ?? null) === 'discussion')<input type="hidden" name="from" value="discussion"><input type="hidden" name="page" value="{{ $origin['page'] ?? 1 }}">@endif
             <button class="button button-outline">Delete comment</button>
         </form>
+        </section>
     </div>
 </x-layouts.site>

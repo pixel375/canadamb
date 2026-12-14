@@ -110,6 +110,20 @@ class MobileNavigationTest extends TestCase
         }
     }
 
+    public function test_community_workspace_filters_expand_for_actual_criteria_on_both_portals(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['discussions' => 'newest', 'replies' => 'newest', 'events' => 'recent'] as $path => $sort) {
+                $base = "https://$host/account/$path";
+                $initial = $this->get($base.'?sort='.$sort)->assertOk()->getContent();
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure owner-search-disclosure"\\s*>/', $initial);
+                $filtered = $this->get($base.'?q=0')->assertOk()->assertSee('1 active filter')->getContent();
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure owner-search-disclosure"\\s+open\\s*>/', $filtered);
+            }
+        }
+    }
+
     public function test_admin_navigation_is_a_compact_responsive_disclosure(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

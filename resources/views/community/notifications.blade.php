@@ -13,6 +13,7 @@
             </div>
             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}"><x-icon name="bell" size="17"/> Following</a>
         </div>
+        <x-community-workspace-navigation current="notifications"/>
         <div class="discussion-notification-tools">
             <nav class="discussion-notification-filters" aria-label="Filter discussion notifications">
                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications', array_replace($filters, ['view' => 'all'])) }}" @if($view === 'all') aria-current="page" @endif>All activity</a>
@@ -35,6 +36,7 @@
                 </form>
             @endif
         </div>
+        <x-saved-search-disclosure :filters="\Illuminate\Support\Arr::only($filters, ['q', 'period'])">
         <form method="get" action="/account/community-notifications" class="panel saved-search mb-4">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             <input type="hidden" name="view" value="{{ $view }}">
@@ -42,6 +44,7 @@
             <label>Period<select name="period"><option value="">All time</option>@foreach([7,30,90] as $days)<option value="{{ $days }}" @selected((string) ($filters['period'] ?? '') === (string) $days)>Last {{ $days }} days</option>@endforeach</select></label>
             <button class="button button-primary">Filter activity</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications', ['view' => $view]) }}">Reset</a>
         </form>
+        </x-saved-search-disclosure>
         <p class="field-note">{{ $notifications->total() }} matching notifications</p>
         @if($notifications->isNotEmpty())
             <details class="panel form-stack mb-4"><summary>Manage selected notifications</summary>

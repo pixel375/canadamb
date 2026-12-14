@@ -2,8 +2,10 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a><h1>My replies</h1></div><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse discussions</a></div>
         
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
-            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+        <x-community-workspace-navigation current="replies"/>
+        <?php $activeFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && ($key !== 'sort' || $value !== 'newest') && ($key !== 'status' || $value !== 'all'))->count(); ?>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $activeFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeFilterCount)<small>({{ $activeFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <nav class="seller-status-grid discussion-owner-status" aria-label="Reply status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''))
@@ -22,8 +24,8 @@
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('reply', $items->total()) }} found</p>
         <section class="seller-listing-grid">
             @forelse($items as $item)
-                <article class="panel seller-listing-card">
-                    <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2>{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p></div>
+                <article class="panel seller-listing-card" aria-labelledby="owned-reply-{{ $item->id }}">
+                    <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2 id="owned-reply-{{ $item->id }}">{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p></div>
                     <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
                     @if($item->thread->status === 'approved')
                         
@@ -34,7 +36,7 @@
                         @endif
                     @endif
                 </article>
-            @empty<div class="panel"><p>No replies match these filters.</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">View all my replies</a></div>@endforelse
+            @empty<div class="panel"><h2>{{ $activeFilterCount ? 'No replies match these filters.' : 'You have not posted any replies here yet.' }}</h2>@if($activeFilterCount)<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">View all my replies</a>@else<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Explore discussions</a>@endif</div>@endforelse
         </section>
         {{ $items->links() }}
     </div>

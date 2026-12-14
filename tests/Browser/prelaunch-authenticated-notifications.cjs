@@ -416,9 +416,17 @@ const fs = require('node:fs');
             response = await page.goto(host + '/account/discussions');
             check(response.ok(), 'Private discussion dashboard failed');
             check(await page.locator('.seller-status-tile').count() === 5, 'Discussion statuses missing');
+            check(await page.locator('.community-workspace-navigation [aria-current="page"]').count() === 1, 'Discussion workspace current page missing');
+            check(await page.locator('.owner-search-disclosure').evaluate(el => !el.open), 'Default discussion filters should be closed');
+            await page.goto(host + '/account/discussions?q=zzmissingdiscussion');
+            check(await page.locator('.owner-search-disclosure').evaluate(el => el.open), 'Applied discussion filters hidden');
+            check(await page.getByRole('heading', { name: 'No discussions match these filters.' }).isVisible(), 'Discussion search empty state missing');
             response = await page.goto(host + '/account/events');
             check(response.ok(), 'Private event dashboard failed');
             check(await page.locator('.seller-status-tile').count() === 6, 'Event statuses missing');
+            await page.goto(host + '/account/events?sort=upcoming');
+            check(await page.locator('.owner-search-disclosure').evaluate(el => el.open), 'Applied event date filter hidden');
+            check(await page.locator('.owner-search-disclosure select[name="sort"]').inputValue() === 'upcoming', 'Event date filter lost');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Event dashboard overflow at ' + width);
         }
         console.log('PASS: discussion and event discovery, scoped composer and private dashboards at four widths');
