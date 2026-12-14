@@ -98,3 +98,7 @@ The .196 backend (49210211664) and integrated browser (49210211693) succeeded. D
 ### v0.9.198 — distinct search recovery controls (CI pending)
 
 Exact .197 backend 49211489009 and Other Rural browser 49211488976 passed; desktop/authenticated browser 49211488975 failed because Business/Jobs sidebar and empty-result reset links shared the same accessible name. Sidebar now uses Reset filters, shown only when resettable filters exist, while empty results retain Clear search filters. Regression exercises both links, their identical scoped destination and actual reset navigation. .197 automatic deploy coordinator completed but no actual .197 release was established. Keep A45 open until exact green checks and guarded deployment are verified.
+
+### v0.9.199 — inbox search and recovery acceptance (CI pending)
+
+Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; desktop/authenticated portions passed before staged browser QA 49214710012 stopped at an obsolete active-inbox collapse assertion. Preserve expanded active inbox filters, distinguish default recent sort from actual search criteria, and offer a clear empty-result recovery that retains unread/archive context. Staged Chromium now tests default, active and cleared inbox searches plus manual disclosure toggling; backend checks both hosts. A45 remains open pending exact CI and guarded live release. No flags, access gates, data, or news changes.

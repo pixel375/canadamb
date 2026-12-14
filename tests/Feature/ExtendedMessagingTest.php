@@ -189,6 +189,32 @@ class ExtendedMessagingTest extends TestCase
         $this->actingAs(User::factory()->create())->get($base.$path.'?browse=')->assertNotFound();
     }
 
+    public function test_inbox_search_disclosure_and_reset_distinguish_default_sort_from_active_filters(): void
+    {
+        config(['network.extended_messaging' => true]);
+        $this->actingAs(User::factory()->create());
+
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $base = $host.'/account/messages';
+            $response = $this->get($base.'?sort=recent')->assertOk()
+                ->assertSee('You have no conversations yet.')
+                ->assertDontSee('Clear search')
+                ->assertDontSee('No conversations match your search.');
+            $this->assertMatchesRegularExpression('/<details class="search-disclosure inbox-search"\\s*>/', $response->getContent());
+
+            $response = $this->get($base.'?view=archived&q=0&role=sent&sort=oldest')->assertOk()
+                ->assertSee('3 active filters')
+                ->assertSee('No conversations match your search.')
+                ->assertSee('href="/account/messages?view=archived">Reset search filters', false);
+            $this->assertMatchesRegularExpression('/<details class="search-disclosure inbox-search"\\s+open\\s*>/', $response->getContent());
+
+            $this->get($base.'?view=archived')->assertOk()
+                ->assertSee('You have no archived conversations.')
+                ->assertDontSee('Clear search')
+                ->assertDontSee('Reset search filters');
+        }
+    }
+
     public function test_filtered_inbox_returns_to_the_original_page(): void
     {
         config(['network.extended_messaging' => true]);

@@ -17,6 +17,7 @@
             $unreadUrl = $urlFor(['view' => 'unread']);
             $currentView = $filters['view'] ?? '';
             $inboxFilterCount = count(array_filter($params, fn ($value, $field) => $field !== 'sort' || $value !== 'recent', ARRAY_FILTER_USE_BOTH));
+            $clearSearchUrl = \App\Support\LocationScope::detailUrl('/account/messages', $currentView ? ['view' => $currentView] : []);
             $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
@@ -34,7 +35,7 @@
                 <a href="{{ $allUrl }}" @if(!$unreadOnly && !$archived) aria-current="page" @endif>All messages</a>
                 <a href="{{ $unreadUrl }}" @if($unreadOnly) aria-current="page" @endif>Unread</a>
                 @if($extended)<a href="{{ $urlFor(['view' => 'archived']) }}" @if($archived) aria-current="page" @endif>Archived</a>@endif
-                @if($params)<a href="{{ \App\Support\LocationScope::detailUrl('/account/messages', $currentView ? ['view' => $currentView] : []) }}">Clear search</a>@endif
+                @if($inboxFilterCount)<a href="{{ $clearSearchUrl }}">Clear search</a>@endif
             </nav>
             @if($readCutoff && !$archived)
                 <details class="form-stack mb-4">
@@ -78,9 +79,9 @@
                 @empty
                     <div class="market-results-empty">
                         <span class="empty-icon"><x-icon name="messages" size="24"/></span>
-                        <h3>{{ ($params) ? 'No conversations match your search.' : ($archived ? 'You have no archived conversations.' : ($unreadOnly ? 'You have no unread messages.' : 'You have no conversations yet.')) }}</h3>
-                        <p>{{ $params || $unreadOnly || $archived ? 'Browse all conversations to see your message history.' : 'When you contact a seller or receive an inquiry, your conversation will appear here.' }}</p>
-                        @if($params || $unreadOnly || $archived)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">All conversations</a>@else<a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse Marketplace</a>@endif
+                        <h3>{{ $inboxFilterCount ? 'No conversations match your search.' : ($archived ? 'You have no archived conversations.' : ($unreadOnly ? 'You have no unread messages.' : 'You have no conversations yet.')) }}</h3>
+                        <p>{{ $inboxFilterCount ? 'Try another keyword or clear your search filters.' : ($unreadOnly || $archived ? 'Browse all conversations to see your message history.' : 'When you contact a seller or receive an inquiry, your conversation will appear here.') }}</p>
+                        @if($inboxFilterCount)<a class="button button-outline" href="{{ $clearSearchUrl }}">Reset search filters</a>@elseif($unreadOnly || $archived)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">All conversations</a>@else<a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse Marketplace</a>@endif
                     </div>
                 @endforelse
             </div>
