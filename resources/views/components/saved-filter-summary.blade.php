@@ -12,13 +12,14 @@
     if ($kind === 'properties') {
         $labels += ['transaction' => 'Listing type', 'property_type' => 'Property type', 'bedrooms' => 'Minimum bedrooms', 'bathrooms' => 'Minimum bathrooms', 'min_floor_area' => 'Minimum sq ft', 'min_acreage' => 'Minimum acres', 'year_min' => 'Built in or after', 'available_by' => 'Available by', 'pets' => 'Pets', 'sort' => 'Sort'];
     }
+    $displayFilters = array_filter(array_intersect_key($filters, $labels), fn ($value) => $value !== null && $value !== '');
 @endphp
-@if(count(array_intersect_key($labels, $filters)))
-    <ul class="field-note" aria-label="Saved filters">
+@if(count($displayFilters))
+    <ul class="field-note saved-filter-summary" aria-label="Saved filters">
         @foreach($labels as $key => $label)
-            @if(isset($filters[$key]))
+            @if(array_key_exists($key, $displayFilters))
                 @php
-                    $value = $filters[$key];
+                    $value = $displayFilters[$key];
                     $display = match($key) {
                         'type' => \App\Support\JobBoard::TYPES[$value] ?? $value,
                         'workplace' => \App\Support\JobBoard::WORKPLACES[$value] ?? $value,
@@ -37,7 +38,7 @@
                         default => $value,
                     };
                 @endphp
-                <li>{{ $label }}: {{ $display }}</li>
+                <li><strong>{{ $label }}:</strong> {{ $display }}</li>
             @endif
         @endforeach
     </ul>

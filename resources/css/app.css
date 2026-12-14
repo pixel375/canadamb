@@ -2267,3 +2267,13 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .account-shortcut-group h3 { font-size:.95rem; color:var(--muted); margin-bottom:8px; }
 .editor-return { margin-top:16px; }
 @media(max-width:480px) { .section-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; } .section-links a { min-width:0; padding:6px 9px; font-size:.85rem; } }
+
+/* Saved content and search management */
+.saved-navigation { display:flex; flex-wrap:wrap; gap:8px; }
+.saved-navigation .button { min-height:44px; white-space:normal; text-align:center; }
+.saved-filter-summary { display:flex; flex-wrap:wrap; gap:6px; list-style:none; padding:0; margin:0; }
+.saved-filter-summary li { max-width:100%; overflow-wrap:anywhere; padding:5px 9px; border:1px solid var(--border); border-radius:8px; background:var(--soft); }
+.saved-search-disclosure { margin-block:12px; }
+.saved-search-disclosure > summary small { font-weight:500; }
+.saved-unavailable-shortcut { margin-block:10px; }
+@media(max-width:650px) { .saved-navigation { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .saved-navigation .button { min-width:0; padding-inline:8px; font-size:.85rem; } }

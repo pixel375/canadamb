@@ -3,6 +3,7 @@
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches') }}">Saved Marketplace searches</a><h1>Edit saved Marketplace search</h1><p>Choose the filters you want to reuse on this portal.</p></div></div>
         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/marketplace-searches/'.$item->id) }}" class="panel form-stack" x-data="{ detailCategory: @js(old('category', $item->filters['category'] ?? '')) }">@csrf @method('PUT')
             <input type="hidden" name="version" value="{{ old('version', $item->editVersion()) }}">
+            @error('version')<p class="notice notice-error" role="alert">{{ $message }} <a href="{{ url()->current() }}">Reload current search</a></p>@enderror
             <label>Search name<input name="name" required maxlength="80" value="{{ old('name', $item->name) }}"></label>
             <label>Keywords<input name="q" maxlength="100" value="{{ old('q', $item->filters['q'] ?? '') }}"></label>
             @if(request()->attributes->get('site')->isNetwork())<label>Location<select name="location"><option value="">All Manitoba</option>@foreach($places as $place)<option value="{{ $place->slug }}" @selected(old('location', $item->filters['location'] ?? '') === $place->slug)>{{ $place->name }}</option>@endforeach</select></label><x-marketplace-radius :selected="$item->filters['radius'] ?? null"/>@endif

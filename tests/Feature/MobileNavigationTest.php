@@ -96,6 +96,20 @@ class MobileNavigationTest extends TestCase
         }
     }
 
+    public function test_saved_inventory_disclosures_are_server_rendered_and_ignore_default_sort(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['saved', 'saved-jobs'] as $path) {
+                $base = "https://$host/account/$path";
+                $default = $this->get($base.'?sort=recent')->assertOk()->getContent();
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure compact-search-disclosure saved-search-disclosure"\\s*>/', $default);
+                $active = $this->get($base.'?q=0')->assertOk()->assertSee('1 active filter')->getContent();
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure compact-search-disclosure saved-search-disclosure"\\s+open\\s*>/', $active);
+            }
+        }
+    }
+
     public function test_admin_navigation_is_a_compact_responsive_disclosure(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

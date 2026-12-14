@@ -13,6 +13,8 @@
             </div>
             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications') }}"><x-icon name="bell" size="17"/> Reply notifications</a>
         </div>
+        <x-saved-navigation current="following"/>
+        <x-saved-search-disclosure :filters="$filters">
         <form method="get" action="/account/followed-discussions" class="panel form-stack mb-4">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             <div class="form-grid">
@@ -21,6 +23,7 @@
             </div>
             <div class="inline-actions"><button class="button button-primary">Search followed discussions</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}">Clear filters</a></div>
         </form>
+        </x-saved-search-disclosure>
         @if($hidden > 0)
             <details class="panel form-stack mb-4"><summary>{{ $hidden }} unavailable {{ \Illuminate\Support\Str::plural('discussion', $hidden) }} followed</summary>
                 <p class="field-note">Some discussions are no longer public or are awaiting moderation. Their contents are hidden. You can keep following them or remove those follows on this portal.</p>
@@ -64,7 +67,7 @@
                 <div class="discussion-notifications-empty">
                     <x-icon name="discussions" size="28"/>
                     @if(filled($filters['q'] ?? null) || filled($filters['category'] ?? null))
-                        <h2>No followed discussions match these filters</h2>
+                        <h2>No followed discussions match these filters</h2><p>Try a different keyword or category.</p><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}">View all followed discussions</a>
                     @else
                         <h2>You're not following any discussions here</h2>
                     @endif

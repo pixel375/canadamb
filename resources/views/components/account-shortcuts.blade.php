@@ -16,12 +16,13 @@
         ['path' => '/account/saved-jobs', 'icon' => 'briefcase', 'label' => 'Saved jobs', 'enabled' => $networkSettings['modules']['jobs'] ?? false],
         ['path' => '/account/job-searches', 'icon' => 'briefcase', 'label' => 'Job searches and alerts', 'enabled' => \App\Support\JobSearches::enabled($site)],
         ['path' => '/account/businesses', 'icon' => 'building', 'label' => 'My businesses', 'enabled' => $networkSettings['modules']['businesses'] ?? false],
+        ['path' => '/account/saved-properties', 'icon' => 'house', 'label' => 'Saved properties', 'enabled' => \App\Support\PropertySaves::manageable()],
         ['path' => '/account/properties', 'icon' => 'house', 'label' => 'Private property drafts', 'enabled' => config('network.property_drafts')],
         ['path' => '/account/settings', 'icon' => 'settings', 'label' => 'Settings', 'enabled' => true],
     ];
     $groups = [
         'Activity' => ['/account/messages', '/account/notifications'],
-        'Marketplace and work' => ['/account/listings', '/account/saved', '/account/marketplace-searches', '/account/businesses', '/account/saved-jobs', '/account/job-searches', '/account/properties'],
+        'Marketplace and work' => ['/account/listings', '/account/saved', '/account/marketplace-searches', '/account/businesses', '/account/saved-jobs', '/account/job-searches', '/account/saved-properties', '/account/properties'],
         'Community' => ['/account/discussions', '/account/replies', '/account/followed-discussions', '/account/events'],
         'Preferences' => ['/account/settings'],
     ];
@@ -36,7 +37,7 @@
                 <h3>{{ $group }}</h3>
                 <div class="account-shortcut-grid">
                     @foreach($groupEntries as $entry)
-                <a class="account-shortcut" href="{{ in_array($entry['path'], ['/account/discussions', '/account/replies', '/account/events', '/account/listings', '/account/saved', '/account/saved-jobs', '/account/marketplace-searches', '/account/job-searches', '/account/messages', '/account/notifications', '/account/followed-discussions', '/account/businesses'], true) ? \App\Support\LocationScope::detailUrl($entry['path']) : $entry['path'] }}" @if(request()->is(ltrim($entry['path'], '/'))) aria-current="page" @endif>
+                <a class="account-shortcut" href="{{ in_array($entry['path'], ['/account/discussions', '/account/replies', '/account/events', '/account/listings', '/account/saved', '/account/saved-jobs', '/account/marketplace-searches', '/account/job-searches', '/account/messages', '/account/notifications', '/account/followed-discussions', '/account/businesses', '/account/saved-properties'], true) ? \App\Support\LocationScope::detailUrl($entry['path']) : $entry['path'] }}" @if(request()->is(ltrim($entry['path'], '/'))) aria-current="page" @endif>
                     <span class="account-shortcut-icon"><x-icon :name="$entry['icon']" size="22"/></span>
                     <span class="account-shortcut-copy"><strong>{{ $entry['label'] }}</strong></span>
                     @if(($entry['count'] ?? 0) > 0)<x-nav-count :count="$entry['count']" :label="$entry['label']"/>@else<x-icon name="chevron" size="16"/>@endif
