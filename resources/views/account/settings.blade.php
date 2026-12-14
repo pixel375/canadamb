@@ -1,10 +1,21 @@
 <x-layouts.site title="My settings">
     <div class="container page-shell narrow compact-account-settings">
         <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>My settings</h1></div></div>
+        <x-section-links label="Settings sections" :links="array_filter([
+            'display-name-heading' => 'Display name',
+            'email-notifications-heading' => $emailPreferences !== null ? 'Email notifications' : null,
+            'profile-picture' => ($avatarEnabled || $avatar?->image_path) ? 'Profile picture' : null,
+            'public-profile-heading' => $profilePreferences !== null ? 'Public profile' : null,
+            'weather-location-heading' => 'Weather',
+            'device-preferences-heading' => 'Device',
+            'account-privacy-heading' => 'Account and privacy',
+            'direct-messaging-preferences' => ($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled()) ? 'Messaging' : null,
+            'account-security-heading' => 'Security',
+        ])"/>
         <form class="panel form-stack" method="post" action="/account/settings">
             @csrf
             <input type="hidden" name="version" value="{{ old('version', $member->profileVersion()) }}">
-            <h2>Public display name</h2>
+            <h2 id="display-name-heading" tabindex="-1" class="section-link-target">Public display name</h2>
             <label>Name<input name="name" value="{{ old('name', $member->name) }}" maxlength="80" autocomplete="name" required></label>
             
             @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
@@ -12,7 +23,7 @@
         </form>
         @if($emailPreferences !== null)
             <form class="panel form-stack" method="post" action="/account/settings/email-preferences">@csrf
-                <h2>Email notifications</h2>
+                <h2 id="email-notifications-heading" tabindex="-1" class="section-link-target">Email notifications</h2>
                 <input type="hidden" name="email_version" value="{{ \App\Support\MemberEmailPreferences::version($emailPreferences) }}">
                 <label>Messages<select name="messages"><option value="1" @selected($emailPreferences['messages'])>On</option><option value="0" @selected(!$emailPreferences['messages'])>Off</option></select></label>
                 <label>Notifications<select name="notifications"><option value="1" @selected($emailPreferences['notifications'])>On</option><option value="0" @selected(!$emailPreferences['notifications'])>Off</option></select></label>
@@ -20,7 +31,7 @@
             </form>
         @endif
         @if($avatarEnabled || $avatar?->image_path)
-            <section class="panel form-stack" id="profile-picture">
+            <section class="panel form-stack" id="profile-picture" tabindex="-1" data-section-link-target>
                 <h2>Profile picture</h2>
                 <span class="member-profile-avatar">@if(\App\Support\MemberAvatars::visible($member))<img src="/users/{{ $member->id }}/avatar" alt="Current profile picture" width="68" height="68">@else<x-icon name="person" size="30"/>@endif</span>
                 @if($avatarEnabled && $member->hasVerifiedEmail() && !\App\Support\AccountRestrictions::blocked($member->id))
@@ -41,7 +52,7 @@
         @endif
         @if($profilePreferences !== null)
             <form class="panel form-stack" method="post" action="/account/settings/public-profile">@csrf
-                <h2>Public profile</h2>
+                <h2 id="public-profile-heading" tabindex="-1" class="section-link-target">Public profile</h2>
                 <input type="hidden" name="profile_version" value="{{ old('profile_version', \App\Support\MemberProfiles::version($profilePreferences)) }}">
                 <label>About me (optional)<textarea name="biography" maxlength="500" rows="3">{{ old('biography', $profilePreferences['biography']) }}</textarea></label>
                 <h3>Activity visibility</h3>
@@ -56,7 +67,7 @@
         @endif
         @php($weatherSite = request()->attributes->get('site'))
         <section class="panel form-stack" aria-labelledby="weather-location-heading">
-            <h2 id="weather-location-heading">Weather location</h2>
+            <h2 id="weather-location-heading" tabindex="-1" class="section-link-target">Weather location</h2>
             @if(!$weatherSite->isNetwork())
                 <p>Weather on this site is fixed to {{ $weatherSite->location?->name ?? 'the local community' }}.</p>
             @elseif(\App\Support\MemberWeather::available() && \App\Support\LocalWeather::configured(app(\App\Support\NetworkSettings::class)->forSite($weatherSite)))
@@ -96,7 +107,7 @@
         </section>
 
         <section class="panel form-stack" aria-labelledby="device-preferences-heading">
-            <h2 id="device-preferences-heading">Device preferences</h2>
+            <h2 id="device-preferences-heading" tabindex="-1" class="section-link-target">Device preferences</h2>
             <div class="device-community-setting">
                 <?php $settingsSite = request()->attributes->get("site"); $savedCommunity = \App\Support\LocationScope::preferred($settingsSite, request()->cookie(\App\Support\LocationScope::PREFERENCE_COOKIE)); ?>
                 <strong>Preferred community</strong>
@@ -115,7 +126,7 @@
             <p class="field-note" id="device-preference-status" role="status" aria-live="polite"></p>
         </section>
         <div class="panel form-stack">
-            <h2>Account and privacy</h2>
+            <h2 id="account-privacy-heading" tabindex="-1" class="section-link-target">Account and privacy</h2>
             <div><strong>Email verification</strong><p>{{ $member->hasVerifiedEmail() ? 'Verified' : 'Not verified' }}</p>@unless($member->hasVerifiedEmail())<a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/email/verify') }}">Complete email verification</a>@endunless</div>
             <div><strong>Email address</strong><p>{{ $member->email }} (visible only to you)</p></div>
             @if(\App\Support\SignupLocations::enabled())
@@ -146,7 +157,7 @@
         </div>
         @if($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
             @php($directPreferences = \App\Support\DirectMessaging::preferences($member->id))
-            <section id="direct-messaging-preferences" class="panel form-stack" aria-labelledby="direct-messaging-heading">
+            <section id="direct-messaging-preferences" tabindex="-1" data-section-link-target class="panel form-stack" aria-labelledby="direct-messaging-heading">
                 <h2 id="direct-messaging-heading">Direct messaging preferences</h2>
                 <p>Choose who can message you directly. Existing conversations stay available.</p>
                 <form method="post" action="/account/messages/preferences" class="form-stack">@csrf
@@ -160,7 +171,7 @@
             </section>
         @endif
         <section class="panel form-stack" aria-labelledby="account-security-heading">
-            <h2 id="account-security-heading">Account security</h2>
+            <h2 id="account-security-heading" tabindex="-1" class="section-link-target">Account security</h2>
             @if($member->hasVerifiedEmail())<a class="text-link" href="/account/blocked-members">Manage blocked members</a><a class="text-link" href="/account/listing-reports">My listing reports</a>@if(\App\Support\ContentReports::enabled())<a class="text-link" href="/account/content-reports">My content reports</a>@endif @endif
             <details @if($errors->has('current_password') || $errors->has('password')) open @endif>
                 <summary>Change password</summary>

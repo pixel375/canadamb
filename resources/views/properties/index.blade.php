@@ -5,8 +5,9 @@
         <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="/account/properties/history{{ $returnQuery }}">Archived history</a><a class="button button-primary" href="/account/properties/new{{ $returnQuery }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
         <div class="property-private-notice"><strong>Private workspace</strong><p>Drafts, submitted properties and reviewed properties are not public advertisements. Review does not authorize publication.</p></div>
         
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
-            <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'sort' || $value !== 'recent')->count(); ?>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_diff_key($filters, ['status' => true]) + ['status' => $status === 'all' ? null : $status], fn ($value) => $value !== null && $value !== ''); ?>

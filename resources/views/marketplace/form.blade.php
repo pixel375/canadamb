@@ -3,6 +3,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Previous photos are not copied.</p>@endif
+        <x-section-links label="Listing form sections" :links="['listing-details-heading' => 'Item details', 'listing-price-heading' => 'Price', 'listing-photos-heading' => 'Photos', 'listing-location-heading' => 'Location', 'listing-submit' => 'Review and save']"/>
         <form class="listing-editor-form form-stack" @unless($item->exists) data-listing-review @endunless method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @unless($item->exists)
@@ -15,7 +16,7 @@
             @unless($item->exists)<x-shared-publication-note/><p class="field-note">Listings last 30 days. Renewals last 7 days.</p>@endunless
             @if($item->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $item->reviewVersion()) }}">@endif
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-details-heading">
-                <h2 id="listing-details-heading">1. Item details</h2>
+                <h2 id="listing-details-heading" tabindex="-1" class="section-link-target">1. Item details</h2>
             <label>Title<input name="title" value="{{ old('title', $item->title) }}" required maxlength="120" placeholder="e.g. Solid oak dining table"></label>
             <label>Description<textarea data-character-count name="description" rows="5" required maxlength="5000" placeholder="Describe your item and anything a buyer should know.">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <div class="form-grid">
@@ -40,12 +41,12 @@
             @endforeach
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-price-heading">
-                <h2 id="listing-price-heading">2. Price</h2>
+                <h2 id="listing-price-heading" tabindex="-1" class="section-link-target">2. Price</h2>
             <label>Price (CAD)<input name="price" type="number" value="{{ old('price', $item->price_cents !== null ? number_format($item->price_cents / 100, 2, '.', '') : '') }}" min="0" max="9999999.99" step=".01" required><small class="field-note">Enter 0 for a free item.</small></label>
             <input type="hidden" name="negotiable" value="0"><label class="checkbox"><input type="checkbox" name="negotiable" value="1" @checked(old('negotiable', $item->negotiable))> Negotiable</label>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-photos-heading">
-                <h2 id="listing-photos-heading">3. Photos</h2>
+                <h2 id="listing-photos-heading" tabindex="-1" class="section-link-target">3. Photos</h2>
             @if($item->exists)
                 <input type="hidden" name="manage_photos" value="1">
                 <input type="hidden" name="photo_version" value="{{ old('photo_version', $photoVersion) }}">
@@ -80,7 +81,7 @@
             <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-location-heading">
-                <h2 id="listing-location-heading">4. Location</h2>
+                <h2 id="listing-location-heading" tabindex="-1" class="section-link-target">4. Location</h2>
             @if($site->isNetwork())
                 <x-community-location :places="$locations" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else
@@ -91,7 +92,7 @@
             @if($item->exists && old('version') && old('version') !== $item->reviewVersion())
                 <p class="notice notice-error">The listing changed while this form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload the editor</a> before continuing.</p>
             @endif
-            <div class="panel listing-editor-submit"><x-posting-terms/>@if($item->exists)<p>Changes may require review.</p>@endif<button type="submit" class="button button-primary" @unless($item->exists) data-listing-review-trigger @endunless>{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
+            <div class="panel listing-editor-submit" id="listing-submit" tabindex="-1" data-section-link-target><x-posting-terms/>@if($item->exists)<p>Changes may require review.</p>@endif<button type="submit" class="button button-primary" @unless($item->exists) data-listing-review-trigger @endunless>{{ $item->exists ? 'Save changes' : 'Submit' }}</button></div>
             @unless($item->exists)
                 <dialog class="panel listing-review-dialog" data-listing-review-dialog aria-labelledby="listing-review-heading">
                     <div class="form-stack">
@@ -114,5 +115,6 @@
                 </dialog>
             @endunless
         </form>
+        <p class="editor-return"><a class="text-link" href="{{ $returnUrl }}">Back to my listings</a></p>
     </div>
 </x-layouts.site>

@@ -445,6 +445,14 @@ const fs = require('node:fs');
 
 
 
+        const checkSectionLinks = async (expected) => {
+            const links = page.locator('.section-links a');
+            check(await links.count() === expected, 'Wrong number of section shortcuts');
+            check(await links.evaluateAll(nodes => nodes.every(a => {
+                const target = document.getElementById(a.hash.slice(1));
+                return target && target.tabIndex === -1 && a.getBoundingClientRect().height >= 44;
+            })), 'Section shortcut has no focusable target or touch size');
+        };
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             const profileResponse = await page.goto(host + '/account/profile');
@@ -453,11 +461,19 @@ const fs = require('node:fs');
             check(await dashboard.getByRole('link', { name: /My listings/ }).isVisible(), 'Dashboard missing listings');
             check(await dashboard.getByRole('link', { name: /Saved jobs/ }).isVisible(), 'Dashboard missing saved jobs');
             check(await dashboard.getByRole('link', { name: /Notifications/ }).isVisible(), 'Dashboard missing notifications');
+            check(await dashboard.locator('.account-shortcut-group').count() >= 3, 'Dashboard shortcuts are not organized');
             check(await dashboard.locator('.account-shortcut-copy small').count() === 0, 'Dashboard repeats shortcut labels in descriptions');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Account dashboard overflow');
             const editorResponse = await page.goto(host + '/marketplace/new?location=brandon');
             check(editorResponse?.ok(), 'Listing editor request failed');
             check(await page.locator('.listing-editor-section').count() === 4, 'Listing editor missing sections');
+            await checkSectionLinks(5);
+            const title = page.locator('input[name="title"]');
+            await title.fill('Unsaved section navigation fixture');
+            await page.locator('.section-links').getByRole('link', { name: 'Photos', exact: true }).click();
+            check(new URL(page.url()).hash === '#listing-photos-heading', 'Listing photo section shortcut failed');
+            check(await title.inputValue() === 'Unsaved section navigation fixture', 'Section navigation lost unsaved listing values');
+            await title.fill('');
             check(await page.locator('select[name="location_id"] option:checked').innerText() === 'Brandon', 'New listing lost browsing community');
             const input = page.locator('[data-listing-photos][data-photo-ready="true"]');
             await input.waitFor();
@@ -513,6 +529,9 @@ const fs = require('node:fs');
             check(await page.locator('.property-type-card[aria-current="page"]').count() === 1, 'Property selected category incorrect');
             await page.getByRole('link', { name: 'Prepare a private property draft' }).click();
             check(await page.locator('.listing-editor-section').count() === 4, 'Private property editor missing sections');
+            await checkSectionLinks(5);
+            await page.locator('.section-links').getByRole('link', { name: 'Private information', exact: true }).click();
+            check(new URL(page.url()).hash === '#property-private-heading', 'Property private information shortcut failed');
             check(await page.locator('select[name="location_id"] option:checked').innerText() === 'Brandon', 'Property draft lost community');
             check(await page.locator('select[name="transaction"]').inputValue() === 'rent', 'Property draft lost rental selection');
             const input = page.locator('[data-listing-photos][data-photo-ready="true"]');
@@ -1119,7 +1138,7 @@ const fs = require('node:fs');
         await page.setViewportSize({ width: 390, height: 900 });
         await page.goto(host + '/account/listings?q=private+photo+editor');
         const sellerFilters = page.locator('form[action="/account/listings"][method="get"]');
-        await sellerFilters.locator('xpath=..').locator(':scope > summary').click();
+        check(await sellerFilters.locator('xpath=..').evaluate(el => el.open), 'Active seller filters should be visible');
         const sellerAdvanced = sellerFilters.locator('.more-filters');
         check(!(await sellerAdvanced.evaluate(el => el.open)), 'Seller advanced filters should start collapsed');
         await sellerAdvanced.locator(':scope > summary').click();
@@ -1130,6 +1149,7 @@ const fs = require('node:fs');
         await sellerFilters.locator('select[name="sort"]').selectOption('price-high');
         await sellerFilters.getByRole('button', { name: 'Search', exact: true }).click();
         await page.waitForURL(url => url.searchParams.get('category') === 'furniture' && url.searchParams.get('sort') === 'price-high');
+        check(await sellerFilters.locator('xpath=..').evaluate(el => el.open), 'Applied seller filters were hidden');
         check(await page.locator('.seller-listing-card').count() === 1, 'Seller category search did not isolate the owned listing');
         const sellerCard = page.locator('.seller-listing-card');
         check(await sellerCard.evaluate(el => document.getElementById(el.getAttribute('aria-labelledby'))?.textContent === el.querySelector('h2').textContent), 'Seller card missing accessible listing context');

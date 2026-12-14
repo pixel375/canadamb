@@ -2,8 +2,15 @@
 <x-layouts.site :title="$business->exists ? 'Manage '.$business->name : 'Add a business'">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><h1>{{ $business->exists ? $business->name : 'Add a business' }}</h1><a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">My businesses</a></div></div>
+        <x-section-links label="Business form sections" :links="array_filter([
+            'business-overview' => $business->exists ? 'Overview' : null,
+            'profile-information' => 'Profile information',
+            'business-contact-heading' => 'Public contact',
+            'business-save' => 'Save profile',
+            'business-updates' => $business->exists ? 'Updates' : null,
+        ])"/>
         @if($business->exists)
-            <section class="panel form-stack" aria-label="Business overview">
+            <section class="panel form-stack" aria-label="Business overview" id="business-overview" tabindex="-1" data-section-link-target>
                 <div class="inline-actions"><span class="member-listing-status" data-status="{{ $business->status }}">{{ ucfirst($business->status) }}</span><span class="field-note">{{ $business->status !== 'active' ? 'This profile is not currently public.' : (!$directoryEnabled ? 'The business directory is disabled on this portal.' : ($branches->contains(fn ($branch) => $branch->isOpen()) ? 'Your profile is public on this portal.' : 'Your profile is approved but has no open branches on this portal.')) }}</span></div>
                 <div class="inline-actions"><a class="button button-primary" href="#profile-information">Edit profile information</a><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/team') }}">Business team and permissions</a>
                 @if(\App\Support\BusinessMedia::enabled())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/media') }}">Logo, cover and photos</a>@endif</div>
@@ -25,6 +32,10 @@
                     && (\App\Support\BusinessVerification::renewalEnabled() || \App\Support\BusinessVerification::pendingRenewal($business->id, auth()->id())))
                     <a class="button button-outline" href="/account/businesses/{{ $business->id }}/verification">Business verification</a>
                 @endif
+        @if($business->status === 'active' && app(\App\Support\JobBoard::class)->enabled($site)
+            && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
+            <div><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}" class="button button-outline">Manage job postings</a></div>
+        @endif
                 <h2>Branches on this portal</h2>
                 @forelse($branches as $branch)<div><strong>{{ $branch->location->name }}</strong><p>{{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</p></div>@empty<p>No branches on this portal. Manage other locations on CanadaMB.ca.</p>@endforelse
                 @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>@endif
@@ -33,7 +44,7 @@
         <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
             @csrf
             @unless($business->exists)<x-shared-publication-note/>@endunless
-            <h2 id="profile-information">{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
+            <h2 id="profile-information" tabindex="-1" class="section-link-target">{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
             @if($business->exists)
                 <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.' : 'Saving profile information does not publish this profile.' }}</p>
             @endif
@@ -53,17 +64,14 @@
             @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <label>Business-wide hours and service area<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
+            <h3 id="business-contact-heading" tabindex="-1" class="section-link-target">Public contact information</h3>
             <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>
             <p class="field-note">Only enter contact details you want to share publicly.</p>
             <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
             @unless($business->exists)<x-posting-terms/>@endunless
-            <div><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>
+            <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>
         </form>
-        @if($business->status === 'active' && app(\App\Support\JobBoard::class)->enabled($site)
-            && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
-            <div class="panel"><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}" class="button button-outline">Manage job postings</a></div>
-        @endif
         @if($business->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
             <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">@csrf
                 <x-shared-publication-note/>
@@ -76,7 +84,7 @@
                 <div><button class="button button-primary">Submit update for review</button></div>
             </form>
         @endif
-        @if($business->exists)<div class="panel"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">Manage all business updates</a></div>@endif
+        @if($business->exists)<div class="panel" id="business-updates" tabindex="-1" data-section-link-target><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">Manage all business updates</a></div>@endif
         @if($business->exists && ($recentUpdates ?? collect())->isNotEmpty())
             <section class="panel mt-4"><h2>Recent business updates</h2><p class="field-note">Public visibility also depends on the profile, branch and portal availability.</p>
                 @foreach($recentUpdates as $update)<article class="item-row"><div><h3>{{ $update->title }}</h3><p>{{ ucfirst($update->type) }} · {{ $update->branch->location->name }} · {{ $update->created_at->format('M j, Y') }}</p>

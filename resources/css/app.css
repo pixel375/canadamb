@@ -2256,3 +2256,14 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 
 /* Inline readiness links must wrap with their surrounding explanatory text. */
 .readiness-panel p .text-link { display: inline; white-space: normal; overflow-wrap: anywhere; }
+
+/* Member workspace navigation: real fragment links, no script or state changes. */
+.section-links { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px; margin-bottom:16px; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+.section-links a { display:inline-flex; align-items:center; min-height:44px; padding:6px 12px; border:1px solid var(--border); border-radius:8px; color:var(--link); font-weight:650; text-decoration:none; overflow-wrap:anywhere; }
+.section-links a:hover,.section-links a:focus-visible { background:var(--soft); border-color:var(--primary); }
+.section-link-target,[data-section-link-target] { scroll-margin-top:16px; }
+.section-link-target:target,[data-section-link-target]:target { outline:2px solid var(--primary); outline-offset:4px; border-radius:4px; }
+.account-shortcut-group { margin-block:16px; }
+.account-shortcut-group h3 { font-size:.95rem; color:var(--muted); margin-bottom:8px; }
+.editor-return { margin-top:16px; }
+@media(max-width:480px) { .section-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; } .section-links a { min-width:0; padding:6px 9px; font-size:.85rem; } }

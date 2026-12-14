@@ -80,6 +80,22 @@ class MobileNavigationTest extends TestCase
         }
     }
 
+    public function test_account_section_shortcuts_only_link_to_rendered_settings_on_both_portals(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $html = $this->get("https://$host/account/settings")->assertOk()
+                ->assertSee('aria-label="Settings sections"', false)->getContent();
+            preg_match('/<nav class="section-links"[^>]*>(.*?)<\\/nav>/s', $html, $navigation);
+            $this->assertArrayHasKey(1, $navigation);
+            preg_match_all('/href="#([a-z-]+)"/', $navigation[1], $links);
+            $this->assertGreaterThanOrEqual(5, count($links[1]));
+            foreach ($links[1] as $id) {
+                $this->assertSame(1, substr_count($html, 'id="'.$id.'"'), $id);
+            }
+        }
+    }
+
     public function test_admin_navigation_is_a_compact_responsive_disclosure(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);
