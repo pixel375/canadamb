@@ -1,0 +1,56 @@
+name: CanadaMB bounded runner connectivity comparison
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hostinger-connectivity.yml'
+      - 'tools/hostinger-connectivity.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canadamb-runner-connectivity
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    name: Read-only connectivity sample ${{ matrix.sample }}
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        sample: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: hostinger-prelaunch
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify diagnostic fixture before hosting access
+        run: python3 tests/Tools/test_hostinger_connectivity.py
+      - name: One SSH observation and two bounded HTTPS observations
+        shell: bash
+        env:
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known"
+          chmod 600 "$dir/key" "$dir/known"
+          ssh-keygen -y -P '' -f "$dir/key" >/dev/null 2>&1
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          date -u '+Observation UTC: %Y-%m-%dT%H:%M:%SZ'
+          python3 tools/hostinger-connectivity.py --key "$dir/key" --known "$dir/known"

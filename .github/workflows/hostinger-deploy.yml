@@ -197,6 +197,11 @@ jobs:
             }
           done
           echo "Trusted source and asset archive verified."
+      - name: Optional runner network observation
+        shell: bash
+        run: |
+          # Best-effort, no credential or host information goes to IP service.
+          timeout 8 python3 tools/hostinger-connectivity.py --egress-only || echo 'Runner egress network unavailable.'
       - name: Reclaim verified inactive code before asset intake
         shell: bash
         run: |
