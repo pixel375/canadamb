@@ -38,7 +38,7 @@
                         default => $value,
                     };
                 @endphp
-                <li><strong>{{ $label }}:</strong> {{ $display }}</li>
+                <li>{{ $label }}: {{ $display }}</li>
             @endif
         @endforeach
     </ul>
