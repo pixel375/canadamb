@@ -2,7 +2,17 @@
     <div class="container page-shell browse-page">
         <div class="page-intro"><div><h1>Business directory</h1><p>@if(isset($filters['radius'])) Find businesses within {{ $filters['radius'] }} km of {{ $places->firstWhere('slug', $filters['location'] ?? null)?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find businesses and services in {{ request()->attributes->get('site')->location?->name ?? $places->firstWhere('slug', $filters['location'] ?? null)?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/account/businesses/new', $places->firstWhere('slug', $filters['location'] ?? null)) }}"><x-icon name="plus" size="16"/> Add your business</a></div>
         <div class="browse-workspace">
-        @php($visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'name'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0))
+        @php
+            $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
+            $selectedPlace = $places->firstWhere('slug', $activeFilters['location'] ?? null);
+            $scope = \App\Support\LocationScope::preserveAll($selectedPlace ? ['location' => $selectedPlace->slug] : []);
+            $clearUrl = '/businesses'.($scope ? '?'.http_build_query($scope) : '');
+            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
+            $wideUrl = '/businesses'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
+        @endphp
+        @php
+            $visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'name'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+        @endphp
         <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Find businesses @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form action="/businesses" method="get" class="panel filter-bar">
@@ -18,18 +28,13 @@
 <label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
                         </x-more-filters>
-            <button class="button button-primary"><x-icon name="search" size="16"/> Find businesses</button>
+            <div class="inline-actions">
+                <button class="button button-primary"><x-icon name="search" size="16"/> Find businesses</button>
+                @if($visibleFilterCount)<a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>@endif
+            </div>
         </form>
         </details>
         <div class="browse-results-column">
-        @php
-            $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-            $selectedPlace = $places->firstWhere('slug', $activeFilters['location'] ?? null);
-            $scope = \App\Support\LocationScope::preserveAll($selectedPlace ? ['location' => $selectedPlace->slug] : []);
-            $clearUrl = '/businesses'.($scope ? '?'.http_build_query($scope) : '');
-            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
-            $wideUrl = '/businesses'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
-        @endphp
         <section class="panel business-category-discovery" aria-labelledby="business-category-heading">
             <div class="section-heading"><h2 id="business-category-heading">Browse by category</h2><a class="text-link" href="{{ $clearUrl }}">View all businesses</a></div>
             <?php

@@ -4,7 +4,17 @@
             @auth <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved-jobs') }}" class="button button-outline">Saved jobs</a> @endauth
         </div>
         <div class="browse-workspace">
-        @php($visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0))
+        @php
+            $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
+            $localSite = request()->attributes->get('site')->location;
+            $scope = \App\Support\LocationScope::preserveAll(!$localSite && filled($activeFilters['location'] ?? null) ? ['location' => $activeFilters['location']] : []);
+            $clearUrl = '/jobs'.($scope ? '?'.http_build_query($scope) : '');
+            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
+            $wideUrl = '/jobs'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
+        @endphp
+        @php
+            $visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+        @endphp
         <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search jobs @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
@@ -24,18 +34,13 @@
             <label>Sort<select name="sort" aria-describedby="job-pay-sort-help">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
             <small id="job-pay-sort-help" class="field-note">Select a pay period before sorting by compensation.</small>
             </x-more-filters>
-            <button type="submit" class="button button-primary">Filter jobs</button>
+            <div class="inline-actions">
+                <button type="submit" class="button button-primary">Filter jobs</button>
+                @if($visibleFilterCount)<a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>@endif
+            </div>
         </form>
         </details>
         <div class="browse-results-column">
-        @php
-            $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-            $localSite = request()->attributes->get('site')->location;
-            $scope = \App\Support\LocationScope::preserveAll(!$localSite && filled($activeFilters['location'] ?? null) ? ['location' => $activeFilters['location']] : []);
-            $clearUrl = '/jobs'.($scope ? '?'.http_build_query($scope) : '');
-            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
-            $wideUrl = '/jobs'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
-        @endphp
         @auth
             @if(auth()->user()->hasVerifiedEmail() && \App\Support\JobSearches::enabled(request()->attributes->get('site')))
                 <details class="panel mb-4"><summary>Save this job search</summary>

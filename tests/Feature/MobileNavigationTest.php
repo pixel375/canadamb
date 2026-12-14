@@ -46,19 +46,37 @@ class MobileNavigationTest extends TestCase
             ->assertSee('href="/account/settings"', false);
     }
 
-    public function test_search_filters_are_collapsed_initially_and_with_query_present(): void
+    public function test_search_filters_are_collapsed_initially_and_active_filters_are_visible(): void
     {
-        foreach (['marketplace', 'businesses', 'jobs', 'news', 'community', 'events'] as $page) {
-            $empty = $this->get('https://canadamb.ca/'.$page)->assertOk()->getContent();
-            preg_match('/<details class="search-disclosure(?: browse-sidebar)?"([^>]*)>/', $empty, $initial);
-            $this->assertArrayHasKey(1, $initial, $page.' must render a filter disclosure');
-            $this->assertDoesNotMatchRegularExpression('/\bopen\b/', $initial[1]);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            foreach (['marketplace', 'businesses', 'jobs', 'news', 'community', 'events', 'real-estate'] as $page) {
+                $base = "https://$host/$page";
+                $pattern = '/<details class="(?:search-disclosure(?: browse-sidebar)?|property-search-panel browse-sidebar)"([^>]*)>/';
+                $empty = $this->get($base)->assertOk()->getContent();
+                preg_match($pattern, $empty, $initial);
+                $this->assertArrayHasKey(1, $initial, $page.' must render a filter disclosure');
+                $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $initial[1], $page);
 
-            $response = $this->get('https://canadamb.ca/'.$page.'?q=test')->assertOk()->getContent();
-            preg_match('/<details class="search-disclosure(?: browse-sidebar)?"([^>]*)>/', $response, $filtered);
-            $this->assertArrayHasKey(1, $filtered);
-            $this->assertDoesNotMatchRegularExpression('/\bopen\b/', $filtered[1], $page);
-            $this->assertStringContainsString('value="test"', $response, $page.' must retain the submitted query');
+                $response = $this->get($base.'?q=test')->assertOk()->getContent();
+                preg_match($pattern, $response, $filtered);
+                $this->assertArrayHasKey(1, $filtered, $page);
+                if (in_array($page, ['marketplace', 'businesses', 'jobs', 'real-estate'], true)) {
+                    $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                    $this->assertStringContainsString('1 active filter', $response, $page);
+                } else {
+                    $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                }
+                $this->assertStringContainsString('value="test"', $response, $page.' must retain the submitted query');
+            }
+
+            foreach (['jobs?sort=deadline', 'businesses?sort=newest', 'marketplace?sort=price_asc', 'real-estate?bedrooms=0'] as $route) {
+                $response = $this->get("https://$host/$route")->assertOk()->getContent();
+                preg_match($pattern, $response, $filtered);
+                $this->assertArrayHasKey(1, $filtered, $route);
+                $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $route);
+                $this->assertStringContainsString('1 active filter', $response, $route);
+                $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"[^>]*\\bopen\\b/', $response, $route);
+            }
         }
     }
 

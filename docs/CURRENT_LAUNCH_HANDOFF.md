@@ -85,3 +85,8 @@ v0.9.193 adds bounded transport-only retries to private deployment intake and re
 ## v0.9.195 website polish batch
 
 Verified baseline .194 f1109c0c0b1a7f498af27400229ef0004b5864f2: backend 49205310061, desktop 49205310103, integrated 49205310062, actual deployment 49205961033 and monitoring 49207539299 passed. .195 keeps active searches visible on Marketplace, Jobs, Business directory, Real Estate and Messages, shows filter counts, expands advanced filters when selected, preserves default collapsed unfiltered behavior, and improves push toggle accessibility and enrollment confirmation. Re-enrollment preserves pending notifications and cursor high-water marks, device removal uses consistent user lock, and message-only notifications open Messages rather than Notifications. Generic payloads remain unchanged. Tests cover re-enrollment and correct destination, visible active filters and narrow-screen overflow. No news, migration, public gate or deferred-feature change. Exact .195 CI and deployment pending; physical acceptance remains separate.
+
+
+### v0.9.196 — active-filter regression correction (CI pending)
+
+The .195 exact-main backend run 49208981273 failed 22 tests; both browser runs 49208981258 and 49208981295 failed on Business directory HTTP 500. Use block-form Blade calculations before rendering, retain the intended active search disclosure, make non-default Marketplace sort visible, add clear links to Business and Jobs, and align the mobile regression with the new intended behavior on both portals. No production deployment or acceptance is claimed until exact-main checks and the guarded release pass. News, public access and all unrelated flags remain unchanged.

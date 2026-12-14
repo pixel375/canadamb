@@ -12,6 +12,7 @@
         };
         $marketPlace = isset($filters['location']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'])?->name : null;
         $postParams = \App\Support\LocationScope::preserveAll(array_intersect_key($filters, ['category' => true, 'location' => true]));
+        $visibleFilterCount = count($removableFilters) + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         $postUrl = '/marketplace/new'.($postParams ? '?'.http_build_query($postParams) : '');
     @endphp
     <div class="container page-shell browse-page">
@@ -118,10 +119,10 @@
             </div>
         @endif
         <div @class(['browse-workspace' => !$isDiscovery])>
-        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any() || (!$isDiscovery && $activeFilterCount && request()->query->count() > 0 && request()->except('view', 'location', 'page'))) open @endif>
+        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any() || (!$isDiscovery && $visibleFilterCount)) open @endif>
             <summary>
                 <x-icon name="search" size="18"/>
-                <span>Search Marketplace @if($activeFilterCount) <small>({{ $activeFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeFilterCount) }})</small> @endif</span>
+                <span>Search Marketplace @if($visibleFilterCount) <small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small> @endif</span>
                 <x-icon class="disclosure-arrow" name="chevron-down" size="17"/>
             </summary>
             <form class="panel filter-bar" method="get" action="/marketplace" x-data="{ detailCategory: @js($filters['category'] ?? '') }">

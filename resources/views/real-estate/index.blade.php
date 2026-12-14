@@ -61,7 +61,9 @@
         </section>
 
         <div class="browse-workspace">
-        @php($visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0))
+        @php
+            $visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+        @endphp
         <details class="property-search-panel browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search and filter Real Estate @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" size="17"/></summary>
             <form action="/real-estate" method="get" class="panel filter-bar" role="search">
