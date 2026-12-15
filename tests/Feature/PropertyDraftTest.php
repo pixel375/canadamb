@@ -331,7 +331,9 @@ class PropertyDraftTest extends TestCase
         $this->assertSame('submitted', $draft->fresh()->status);
         $base = 'https://canadamb.ca/admin/properties';
         $path = $base.'/'.$draft->id;
-        $filters = ['status' => 'submitted', 'q' => '0', 'location' => (string) $place->id];
+        $this->actingAs($admin)->get($base.'?reference='.$draft->id)->assertOk()->assertSee('1 matching property drafts');
+        $this->get($base.'?reference='.($draft->id + 1))->assertOk()->assertSee('0 matching property drafts')->assertDontSee('Property 0');
+        $filters = ['status' => 'submitted', 'q' => '0', 'location' => (string) $place->id, 'reference' => (string) $draft->id];
         $query = http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986);
         $back = '/admin/properties?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
         $this->actingAs($admin)->get($base.'?'.http_build_query($filters))->assertOk()
@@ -342,7 +344,7 @@ class PropertyDraftTest extends TestCase
         $input = ['version' => $draft->fresh()->contentVersion(), 'action' => 'request-changes', 'note' => 'Please verify the property details.'];
         $this->post($path, $input + ['return_filters' => ['status' => 'published']])->assertSessionHasErrors('return_filters.status');
         $this->assertSame('submitted', $draft->fresh()->status);
-        $this->post($path, $input + ['return_filters' => $filters + ['redirect' => 'https://example.com']])->assertRedirect($back);
+        $this->post($path, $input + ['return_filters' => $filters + ['page' => 2, 'redirect' => 'https://example.com']])->assertRedirect($back.'&page=2');
         $this->assertSame('changes_requested', $draft->fresh()->status);
         $this->get($path)->assertNotFound();
     }

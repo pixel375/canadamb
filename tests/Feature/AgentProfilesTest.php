@@ -85,9 +85,12 @@ class AgentProfilesTest extends TestCase
         $this->actingAs($other)->get($url)->assertOk()->assertDontSee('agent@example.test');
         $this->get($review)->assertForbidden();
         $this->actingAs($admin)->get($review)->assertOk()->assertSee('agent@example.test');
+        $this->get($review.'?q=fixture%20brokerage&reference='.$member->id)->assertOk()->assertSee('1 matching agent profiles')->assertSee('name="return_filters[q]" value="fixture brokerage"', false);
+        $this->get($review.'?q=nonexistent')->assertOk()->assertSee('0 matching agent profiles')->assertDontSee('agent@example.test');
+        $this->get($review.'?reference='.$other->id)->assertOk()->assertSee('0 matching agent profiles');
         $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'approve'])->assertUnprocessable();
         $this->post($review.'/'.$member->id, ['version' => $version, 'action' => 'approve',
-            'registry_confirmed' => 1, 'email_confirmed' => 1])->assertRedirect('/admin/agent-profiles');
+            'registry_confirmed' => 1, 'email_confirmed' => 1, 'return_filters' => ['q' => 'fixture brokerage', 'reference' => $member->id, 'page' => 2, 'redirect' => 'https://example.test']])->assertRedirect('/admin/agent-profiles?q=fixture%20brokerage&reference='.$member->id.'&page=2');
         $this->assertNotNull(AgentProfiles::approvedCard($member->id));
         $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke'])->assertStatus(409);
         $version = AgentProfiles::version(AgentProfiles::record($member->id));

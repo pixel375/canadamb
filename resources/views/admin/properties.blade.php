@@ -1,13 +1,13 @@
 <x-layouts.admin title="Private property review">
     <div class="page-intro"><div><h1>Private property review</h1><p>Verify advertising authority, seller role, property information and photo privacy before recording a private review. Review does not publish a property.</p></div></div>
-    <x-admin-queue-filters path="/admin/properties" :filters="$filters" :counts="$counts" :statuses="$statuses" :places="$places" search-label="Search property title or description"/>
-    @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
+    <x-admin-queue-filters path="/admin/properties" :filters="$filters" :counts="$counts" :statuses="$statuses" :places="$places" search-label="Search property title or description" reference-label="Property reference"/>
+    @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ($items->currentPage() > 1 ? ['page' => $items->currentPage()] : []))
     @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
     <p class="field-note seller-results-count">{{ $items->total() }} matching property drafts</p>
     <section class="panel">
         @forelse($items as $item)
-            <article class="item-row"><div><h2>{{ $item->title }}</h2><p>{{ $item->location->name }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span></div><a class="button button-outline" href="/admin/properties/{{ $item->id }}{{ $returnQuery }}">Open private draft</a></article>
-        @empty<p>No property drafts have been submitted.</p><a class="text-link" href="/admin/properties">Reset property filters</a>@endforelse
+            <article class="item-row"><div><h2>{{ $item->title }}</h2><p class="field-note">Property #{{ $item->id }}</p><p>{{ $item->location->name }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span></div><a class="button button-outline" href="/admin/properties/{{ $item->id }}{{ $returnQuery }}">Open private draft</a></article>
+        @empty<p>No property drafts match these filters.</p><a class="text-link" href="/admin/properties">Reset property filters</a>@endforelse
         {{ $items->links() }}
     </section>
 </x-layouts.admin>

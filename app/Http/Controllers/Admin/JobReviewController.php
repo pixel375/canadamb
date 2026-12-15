@@ -25,6 +25,7 @@ class JobReviewController extends Controller
         $matching = $board->scope(isset($filters['location']) ? (int) $filters['location'] : null)->whereIn('status', ['pending', 'approved', 'rejected', 'expired', 'withdrawn'])
             ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
             ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
+            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
@@ -120,13 +121,13 @@ class JobReviewController extends Controller
 
     private function filterRules(string $prefix = ''): array
     {
-        return [$prefix.'status' => 'nullable|in:pending,approved,rejected,expired,withdrawn', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+        return [$prefix.'status' => 'nullable|in:pending,approved,rejected,expired,withdrawn', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id', $prefix.'reference' => 'nullable|integer|min:1'];
     }
 
     private function returnFilters(Request $request): array
     {
-        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.'));
-        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules());
+        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.') + ['return_filters.page' => 'nullable|integer|min:1|max:9999999']);
+        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules() + ['page' => true]);
 
         return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
     }

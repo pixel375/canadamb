@@ -86,7 +86,10 @@ class CommunitySuggestionsTest extends TestCase
         $this->actingAs($admin)->get($url)->assertOk()->assertSee('Review Fixture')->assertDontSee($member->email);
         $this->get('https://brandonmb.ca/admin/community-suggestions')->assertNotFound();
         $this->postJson($url.'/'.$id, ['action' => 'reject'])->assertUnprocessable();
-        $this->post($url.'/'.$id, ['action' => 'add'])->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->get($url.'?q=review&reference='.$id)->assertOk()->assertSee('1 matching custom communities')->assertSee('name="return_filters[reference]" value="'.$id.'"', false);
+        $this->get($url.'?q=nonexistent')->assertOk()->assertSee('0 matching custom communities')->assertDontSee('Review Fixture');
+        $this->postJson($url.'/'.$id, ['action' => 'add', 'return_filters' => ['page' => 0]])->assertUnprocessable()->assertJsonValidationErrors('return_filters.page');
+        $this->post($url.'/'.$id, ['action' => 'add', 'return_filters' => ['q' => 'review', 'reference' => $id, 'page' => 2, 'redirect' => 'https://example.test']])->assertRedirect('/admin/community-suggestions?q=review&reference='.$id.'&page=2')->assertSessionHasNoErrors();
         $this->assertTrue((bool) $place->fresh()->selectable);
         $this->assertSame($place->id, CustomCommunities::useName($member, 'review fixture')->id);
         $this->assertDatabaseHas('community_suggestions', ['id' => $id, 'location_id' => $place->id, 'status' => 'approved']);

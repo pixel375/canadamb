@@ -286,7 +286,9 @@ class JobPostingTest extends TestCase
         $this->assertSame('pending', $items[0]->fresh()->status);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
         $versions[$items[1]->id] = $items[1]->fresh()->reviewVersion();
-        $filters = ['status' => 'pending', 'q' => '0', 'location' => (string) $branch->location_id];
+        $this->get('https://canadamb.ca/admin/jobs?reference='.$items[0]->id)->assertOk()->assertSee('1 matching job postings')->assertDontSee('Job review fixture 1');
+        $this->get('https://canadamb.ca/admin/jobs?reference='.$items[2]->id)->assertOk()->assertSee('0 matching job postings')->assertDontSee('Job review fixture 2');
+        $filters = ['status' => 'pending', 'q' => '0', 'location' => (string) $branch->location_id, 'reference' => (string) $items[0]->id];
         $back = '/admin/jobs?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
         $this->get('https://canadamb.ca'.$back)->assertOk()->assertSee('name="return_filters[q]" value="0"', false);
         $this->post($url, array_replace($input, ['versions' => $versions, 'return_filters' => ['status' => 'invalid']]))->assertSessionHasErrors('return_filters.status');
@@ -299,7 +301,7 @@ class JobPostingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'jobs.approve', 'actor_id' => $reviewer->id]);
         $single = 'https://canadamb.ca/admin/jobs/'.$items[0]->id;
         $this->post($single, ['version' => str_repeat('0', 64)])->assertConflict();
-        $this->post($single, ['version' => $items[0]->fresh()->reviewVersion(), 'action' => 'reject', 'reason' => 'Independent review correction.', 'return_filters' => $filters])->assertRedirect($back);
+        $this->post($single, ['version' => $items[0]->fresh()->reviewVersion(), 'action' => 'reject', 'reason' => 'Independent review correction.', 'return_filters' => $filters + ['page' => 2]])->assertRedirect($back.'&page=2');
         $this->assertSame('rejected', $items[0]->fresh()->status);
     }
 

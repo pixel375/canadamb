@@ -26,6 +26,7 @@ class PropertyReviewController extends Controller
         $filters = $request->validate($this->filterRules());
         $matching = $this->reviewable($request)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
+            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
@@ -115,13 +116,13 @@ class PropertyReviewController extends Controller
 
     private function filterRules(string $prefix = ''): array
     {
-        return [$prefix.'status' => PropertyPublishing::hasWorkspacePublications() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id'];
+        return [$prefix.'status' => PropertyPublishing::hasWorkspacePublications() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id', $prefix.'reference' => 'nullable|integer|min:1'];
     }
 
     private function returnFilters(Request $request): array
     {
-        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.'));
-        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules());
+        $data = $request->validate(['return_filters' => 'nullable|array'] + $this->filterRules('return_filters.') + ['return_filters.page' => 'nullable|integer|min:1|max:9999999']);
+        $allowed = array_intersect_key($data['return_filters'] ?? [], $this->filterRules() + ['page' => true]);
 
         return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
     }
