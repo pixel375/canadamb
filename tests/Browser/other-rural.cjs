@@ -172,6 +172,13 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=photo]') }).waitFor({ state: 'visible' });
             await member.locator('.chat-composer label.chat-file-icon').filter({ has: member.locator('input[name=document]') }).waitFor({ state: 'visible' });
             const body = member.locator('.chat-composer textarea[name=body]');
+            // Navigation can expose the server-rendered composer before the module
+            // initializes attachment-dependent native validation. Wait for the
+            // same required/empty constraint, rather than sampling it mid-load.
+            await member.waitForFunction(() => {
+                const field = document.querySelector('.chat-composer textarea[name=body]');
+                return field?.required && field.validity.valueMissing;
+            }, null, { timeout: 5000 });
             check(await body.evaluate(el => el.required && el.validity.valueMissing), 'Empty message without an attachment must be rejected');
             await member.locator('input[name=document]').setInputFiles({ name: 'qa.txt', mimeType: 'text/plain', buffer: Buffer.from('Disposable text attachment fixture') });
             await member.locator('[data-chat-selected-file]').waitFor({ state: 'visible' });
