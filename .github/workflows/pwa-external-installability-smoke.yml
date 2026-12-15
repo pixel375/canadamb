@@ -10,7 +10,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
@@ -19,12 +19,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          source tools/pwa-http.sh
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
 
           for host in canadamb.ca brandonmb.ca; do
             echo "Inspecting https://$host without prelaunch access credentials"
-            manifest_status=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/manifest.json" \
+            manifest_status=$(pwa_http -D "$tmp/headers" -o "$tmp/manifest.json" \
               -w '%{http_code}' "https://$host/app.webmanifest")
             [[ "$manifest_status" == 200 ]] || { echo "::error::$host manifest returned HTTP $manifest_status"; exit 1; }
             grep -qi '^content-type: application/manifest+json' "$tmp/headers" || exit 1
@@ -34,7 +35,7 @@ jobs:
             echo "Valid host-specific manifest and complete versioned icon set."
 
             while IFS=$'\t' read -r size icon_path; do
-              code=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/icon.png" \
+              code=$(pwa_http -D "$tmp/headers" -o "$tmp/icon.png" \
                 -w '%{http_code}' "https://$host$icon_path")
               [[ "$code" == 200 ]] || { echo "::error::$host icon $size returned HTTP $code"; exit 1; }
               grep -qi '^content-type: image/png' "$tmp/headers" || exit 1
@@ -49,7 +50,7 @@ jobs:
           print('Public PWA icon verified:', expected)
           PY
             done < "$tmp/icons.tsv"
-            worker_status=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/onesignal.js" -w '%{http_code}' "https://$host/push/onesignal/OneSignalSDKWorker.js")
+            worker_status=$(pwa_http -D "$tmp/headers" -o "$tmp/onesignal.js" -w '%{http_code}' "https://$host/push/onesignal/OneSignalSDKWorker.js")
             [[ "$worker_status" == 200 ]] || { echo "::error::$host dedicated push worker returned HTTP $worker_status"; exit 1; }
             grep -qi '^content-type: application/javascript' "$tmp/headers" || exit 1
             grep -qi '^service-worker-allowed: /push/onesignal/' "$tmp/headers" || exit 1
@@ -57,13 +58,13 @@ jobs:
             cmp resources/onesignal/OneSignalSDKWorker.js "$tmp/onesignal.js"
             echo "$host dedicated push worker verified; no SDK registration or outbound notification exercised"
             for sensitive in /push/onesignal/ /push/onesignal/OneSignalSDKUpdaterWorker.js /OneSignalSDKWorker.js / /marketplace /real-estate /real-estate/1 /real-estate/1/photo/1 /account/saved-properties /account/messages /admin /sw.js /register /policies /sitemap.xml /move-to-manitoba /move-to-manitoba/countries/colombia; do
-              code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
+              code=$(pwa_http -o /dev/null -w '%{http_code}' \
                 "https://$host$sensitive")
               [[ "$code" == 403 ]] || {
                 echo "::error::$host$sensitive unexpectedly returned HTTP $code"; exit 1;
               }
             done
-            robots_status=$(curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/robots" -w '%{http_code}' "https://$host/robots.txt")
+            robots_status=$(pwa_http -D "$tmp/headers" -o "$tmp/robots" -w '%{http_code}' "https://$host/robots.txt")
             [[ "$robots_status" == 200 ]] && grep -qi '^x-robots-tag:.*noindex' "$tmp/headers" && grep -Fxq 'Disallow: /' "$tmp/robots" || exit 1
             if grep -qi '^Sitemap:' "$tmp/robots"; then echo '::error::Private robots file advertises sitemap'; exit 1; fi
             echo "$host install metadata publicly fetchable, private site and worker still HTTP 403; registration/policy/sitemap gated and robots disallowed"
