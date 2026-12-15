@@ -54,8 +54,9 @@
             <form class="panel form-stack" method="post" action="/account/settings/public-profile">@csrf
                 <h2 id="public-profile-heading" tabindex="-1" class="section-link-target">Public profile</h2>
                 <input type="hidden" name="profile_version" value="{{ old('profile_version', \App\Support\MemberProfiles::version($profilePreferences)) }}">
-                <label>About me (optional)<textarea name="biography" maxlength="500" rows="3">{{ old('biography', $profilePreferences['biography']) }}</textarea></label>
+                <label>About me (optional)<textarea name="biography" maxlength="500" rows="3" data-character-count>{{ old('biography', $profilePreferences['biography']) }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <h3>Activity visibility</h3>
+                <p class="field-note">Hide all activity overrides the individual activity choices below. Your individual choices can still be saved for later.</p>
                 <label class="checkbox-line"><input type="checkbox" name="hide_all" value="1" @checked(old('profile_version') ? old('hide_all') : $profilePreferences['hide_all'])> Hide all activity from my profile</label>
                 @foreach(['marketplace' => 'Marketplace listings', 'discussions' => 'Discussion posts', 'businesses' => 'Verified business profiles', 'active_properties' => 'Available properties', 'sold_properties' => 'Sold properties'] as $key => $label)
                     <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" @checked(old('profile_version') ? old($key) : $profilePreferences[$key])> Show {{ $label }}</label>
@@ -152,6 +153,8 @@
 
             <a class="text-link" href="/account/profile">View my public profile</a>
             <a class="text-link" href="/account/notifications">Notifications</a>
+            <a class="text-link" href="/privacy-overview">Account privacy overview</a>
+            <a class="text-link" href="/account/terms">Terms of Service agreement</a>
             <a class="text-link" href="/account/data-export">Download my data</a>
             @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="/account/privacy-requests">Request account deletion or data review</a>@endif
         </div>

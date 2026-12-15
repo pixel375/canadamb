@@ -59,7 +59,7 @@ class NotificationPreferencesTest extends TestCase
         $version = NotificationPreferences::version(NotificationPreferences::forMember($member->id));
         $this->post($path, $settings + ['user_id' => $other->id, 'version' => $version])->assertRedirect();
         $this->post($path, ['discussion_replies' => '1', 'job_summary' => '1', 'version' => $version])->assertSessionHasErrors('version');
-        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Pause new notifications');
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Pause new notifications')->assertSee('aria-label="Notification preference sections"', false)->assertSee('href="#discussion-alerts"', false);
         $this->assertDatabaseHas('notification_preferences', ['user_id' => $member->id, 'discussion_replies' => false]);
         $this->assertDatabaseMissing('notification_preferences', ['user_id' => $other->id]);
         $reply = $thread->replies()->create(['author_id' => $author->id, 'body' => 'First approved reply.']);

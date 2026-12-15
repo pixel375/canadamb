@@ -25,9 +25,18 @@
                 <a class="text-link mt-2" href="/account/settings">Manage account settings</a>
             </details>
         @endif
+        @php($profileSections = array_filter([
+            'member-agent-heading' => $agentCard ? 'Agent credentials' : null,
+            'member-properties-heading' => $activeProperties && $activeProperties->isNotEmpty() ? 'Browse properties' : null,
+            'member-sold-heading' => $soldProperties && $soldProperties->isNotEmpty() ? 'Sold portfolio' : null,
+            'member-businesses-heading' => $businesses && $businesses->isNotEmpty() ? 'Business profiles' : null,
+            'member-listings-heading' => $marketEnabled ? 'Browse listings' : null,
+            'member-discussions-heading' => $discussions && $discussions->isNotEmpty() ? 'Browse discussions' : null,
+        ]))
+        @if(count($profileSections) > 1)<x-section-links label="Visible profile sections" :links="$profileSections"/>@endif
         @if($agentCard)
             <section class="panel form-stack" aria-label="Verified real estate agent">
-                <h2><x-icon name="check" size="18"/> Verified real estate agent</h2>
+                <h2 id="member-agent-heading" tabindex="-1" data-section-link-target><x-icon name="check" size="18"/> Verified real estate agent</h2>
                 <strong>{{ $agentCard['name'] }}</strong>
                 <p>{{ $agentCard['designation'] }} · {{ $agentCard['brokerage'] }}</p>
                 @if($isOwn)<a class="text-link" href="/account/agent-profile">Manage agent profile</a>@endif
@@ -35,14 +44,14 @@
         @endif
         @if($activeProperties && $activeProperties->isNotEmpty())
             <section class="homepage-section" aria-labelledby="member-properties-heading">
-                <div class="section-heading"><h2 id="member-properties-heading">Available properties</h2></div>
+                <div class="section-heading"><h2 id="member-properties-heading" tabindex="-1" data-section-link-target>Available properties</h2></div>
                 <div class="property-result-grid">@foreach($activeProperties as $item)<x-property-card :item="$item"/>@endforeach</div>
                 {{ $activeProperties->fragment('member-properties-heading')->links() }}
             </section>
         @endif
         @if($soldProperties && $soldProperties->isNotEmpty())
             <section class="homepage-section" aria-labelledby="member-sold-heading">
-                <div class="section-heading"><h2 id="member-sold-heading">Sold properties</h2></div>
+                <div class="section-heading"><h2 id="member-sold-heading" tabindex="-1" data-section-link-target>Sold properties</h2></div>
                 <div class="panel">
                     @foreach($soldProperties as $sold)<article class="item-row"><div><h3>{{ \App\Models\PropertyListing::TYPES[$sold->property_type] }} · {{ $sold->community }}</h3><p>Agent-reported sold · {{ \Illuminate\Support\Carbon::parse($sold->sold_at)->format('M j, Y') }}</p></div></article>@endforeach
                     {{ $soldProperties->fragment('member-sold-heading')->links() }}
@@ -51,7 +60,7 @@
         @endif
         @if($businesses && $businesses->isNotEmpty())
             <section class="homepage-section" aria-labelledby="member-businesses-heading">
-                <div class="section-heading"><h2 id="member-businesses-heading">Verified business profiles</h2></div>
+                <div class="section-heading"><h2 id="member-businesses-heading" tabindex="-1" data-section-link-target>Verified business profiles</h2></div>
                 <div class="panel">
                     @foreach($businesses as $business)<article class="item-row"><div><h3><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">{{ $business->name }}</a></h3><p>Verified owner</p></div></article>@endforeach
                     {{ $businesses->fragment('member-businesses-heading')->links() }}
@@ -60,8 +69,9 @@
         @endif
         @if($marketEnabled)
         <section class="homepage-section" id="member-listings" aria-labelledby="member-listings-heading">
-            <div class="section-heading"><h2 id="member-listings-heading">Public Marketplace listings</h2><span class="field-note">{{ $listingCount }} active {{ \Illuminate\Support\Str::plural('listing', $listingCount) }} {{ $networkInventory ? 'across Manitoba' : 'in this community' }}</span></div>
+            <div class="section-heading"><h2 id="member-listings-heading" tabindex="-1" data-section-link-target>Public Marketplace listings</h2><span class="field-note">{{ $listingCount }} active {{ \Illuminate\Support\Str::plural('listing', $listingCount) }} {{ $networkInventory ? 'across Manitoba' : 'in this community' }}</span></div>
             @if($listingCount || array_filter($filters, fn ($value) => $value !== null && $value !== ''))
+                <x-saved-search-disclosure :filters="$filters" default-sort="recent">
                 <form method="get" action="{{ $isOwn ? '/account/profile' : '/users/'.$member->id }}#member-listings" class="panel filter-bar mb-3">
                     @foreach(\App\Support\LocationScope::detailParams() as $key => $value)
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
@@ -81,6 +91,7 @@
                 </x-more-filters>
                     <div class="inline-actions"><button class="button button-primary">Filter listings</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl($isOwn ? '/account/profile' : '/users/'.$member->id, [], '#member-listings') }}">Reset</a></div>
                 </form>
+                </x-saved-search-disclosure>
                 <p class="field-note">{{ $listings->total() }} matching listings</p>
             @endif
             @if($listings->isNotEmpty())
@@ -95,7 +106,7 @@
         @endif
         @if($discussions && $discussions->isNotEmpty())
             <section class="homepage-section" aria-labelledby="member-discussions-heading">
-                <div class="section-heading"><h2 id="member-discussions-heading">Discussion posts</h2></div>
+                <div class="section-heading"><h2 id="member-discussions-heading" tabindex="-1" data-section-link-target>Discussion posts</h2></div>
                 <div class="panel">
                     @foreach($discussions as $thread)<article class="item-row"><div><h3><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$thread->id) }}">{{ $thread->title }}</a></h3><p>{{ $thread->location->name }} · {{ $thread->created_at->format('M j, Y') }}</p></div></article>@endforeach
                     {{ $discussions->fragment('member-discussions-heading')->links() }}

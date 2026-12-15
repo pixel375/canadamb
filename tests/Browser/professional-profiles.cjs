@@ -227,6 +227,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         const admin = await newPage(1440);
         await login(admin, 'browser-admin@example.test', 'browser-qa-admin-password-only');
         await visit(member, city, '/account/agent-profile');
+        check(await member.locator('.section-links[aria-label="Agent profile sections"] a').evaluateAll(links => links.length >= 1 && links.every(a => document.getElementById(a.hash.slice(1))?.tabIndex === -1)), 'Agent profile shortcut targets missing');
         const agent = member.locator('form[action="/account/agent-profile"]');
         await agent.locator('[name=registered_name]').fill('Professional Browser Agent');
         await agent.locator('[name=brokerage_name]').fill('Browser Fixture Realty');

@@ -116,10 +116,7 @@ jobs:
             [[ "$id" =~ ^[0-9]+$ ]] || exit 1
             gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
           done <<<"$ids" | jq -s '{workflow_runs: .}')
-          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA"]'
-          if [[ "$REVIEWED_FEATURE_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]]; then
-            required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA"]'
-          fi
+          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA"]'
           jq -e --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson required "$required" '
             [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
               .head_repository.full_name == $repo and (.name as $name | $required | index($name) != null))]

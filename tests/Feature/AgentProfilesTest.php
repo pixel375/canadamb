@@ -91,7 +91,9 @@ class AgentProfilesTest extends TestCase
         $this->assertNotNull(AgentProfiles::approvedCard($member->id));
         $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke'])->assertStatus(409);
         $version = AgentProfiles::version(AgentProfiles::record($member->id));
-        $this->post($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke'])->assertRedirect();
+        $this->get($review.'?status=approved')->assertOk()->assertSee('name="return_status" value="approved"', false);
+        $this->postJson($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke', 'return_status' => 'https://example.test'])->assertUnprocessable();
+        $this->post($review.'/'.$member->id, ['version' => $version, 'action' => 'revoke', 'return_status' => 'approved'])->assertRedirect('/admin/agent-profiles?status=approved');
         $this->assertNull(AgentProfiles::approvedCard($member->id));
         $this->actingAs($member)->postJson($url, $this->application() + ['version' => AgentProfiles::version(AgentProfiles::record($member->id))])->assertStatus(409);
         $this->assertSame($member->email, $member->fresh()->email);

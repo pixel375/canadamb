@@ -30,6 +30,7 @@ final class AgentProfileReviewController extends Controller
         $data = $request->validate([
             'version' => 'required|string|size:64',
             'action' => 'required|in:approve,decline,revoke,reopen',
+            'return_status' => ['nullable', Rule::in(['pending', 'approved', 'withdrawn', 'declined', 'revoked'])],
             'registry_confirmed' => 'exclude_unless:action,approve|required|accepted',
             'email_confirmed' => 'exclude_unless:action,approve|required|accepted',
         ]);
@@ -39,7 +40,9 @@ final class AgentProfileReviewController extends Controller
             AgentProfiles::reviewStatus($request->user(), $member, $data['version'], $data['action']);
         }
 
-        return redirect('/admin/agent-profiles')->with('status', 'Agent review saved.');
+        $status = $data['return_status'] ?? 'pending';
+
+        return redirect('/admin/agent-profiles'.($status === 'pending' ? '' : '?'.http_build_query(['status' => $status])))->with('status', 'Agent review saved.');
     }
 
     private function guard(Request $request): void
