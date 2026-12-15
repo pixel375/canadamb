@@ -30,13 +30,13 @@
                 @endif
                 @if($business->status === 'active' && $business->members()->whereKey(auth()->id())->wherePivot('role', 'owner')->exists()
                     && (\App\Support\BusinessVerification::renewalEnabled() || \App\Support\BusinessVerification::pendingRenewal($business->id, auth()->id())))
-                    <a class="button button-outline" href="/account/businesses/{{ $business->id }}/verification">Business verification</a>
+                    <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/verification') }}">Business verification</a>
                 @endif
         @if($business->status === 'active' && app(\App\Support\JobBoard::class)->enabled($site)
             && $business->members()->whereKey(auth()->id())->wherePivotIn('role', ['owner', 'manager'])->exists())
             <div><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}" class="button button-outline">Manage job postings</a></div>
         @endif
-                <h2>Branches on this portal</h2>
+                <h2>Branches on this portal ({{ $branches->count() }})</h2>
                 @forelse($branches as $branch)<div><strong>{{ $branch->location->name }}</strong><p>{{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</p></div>@empty<p>No branches on this portal. Manage other locations on CanadaMB.ca.</p>@endforelse
                 @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>@endif
             </section>

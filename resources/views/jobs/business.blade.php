@@ -45,9 +45,10 @@
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
         @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
             <details class="panel form-stack mb-4"><summary>Withdraw selected postings</summary>
-                <form id="job-batch-withdraw" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/withdraw-selected') }}" class="form-stack mt-3">@csrf
+                <form id="job-batch-withdraw" data-review-selection data-selection-limit="10" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/withdraw-selected') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Choose up to ten pending or approved jobs below. Existing messages and posting history are preserved.</p>
+                    <x-review-selection-status/>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Confirm withdrawal of selected postings</label>
                     <button class="button button-outline">Withdraw selected jobs</button>
                 </form>
@@ -55,9 +56,10 @@
         @endif
         @if($items->contains(fn ($item) => $item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'expired'], true)))
             <details class="panel form-stack mb-4"><summary>Extend selected closing dates</summary>
-                <form id="job-batch-extend" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/extend-selected') }}" class="form-stack mt-3">@csrf
+                <form id="job-batch-extend" data-review-selection data-selection-limit="10" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/extend-selected') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Select up to ten eligible postings. The new closing date must be later than every selected deadline. Changed postings require review before publication.</p>
+                    <x-review-selection-status/>
                     <label>New closing date<input type="date" name="new_closing_on" required min="{{ today('America/Winnipeg')->toDateString() }}" max="{{ today('America/Winnipeg')->addYear()->toDateString() }}"></label>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_extend" value="1" required> Confirm deadline changes</label>
                     <x-posting-terms/>

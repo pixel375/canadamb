@@ -2,7 +2,8 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Manage business updates</h1><p>{{ $item->name }} · Updates on this portal</p></div></div>
         
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif><summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
+        @php($ownerFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count())
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
         <nav class="seller-status-grid" aria-label="Filter business updates by status">
             @foreach(['all', 'pending', 'approved', 'rejected', 'withdrawn'] as $status)
                 @php($params = array_filter(array_diff_key($filters, ['status' => true]) + ['status' => $status === 'all' ? null : $status], fn ($value) => $value !== null && $value !== ''))
@@ -16,8 +17,9 @@
         <p class="field-note">{{ $updates->total() }} matching updates · {{ $counts['pending'] ?? 0 }} pending · {{ $counts['approved'] ?? 0 }} approved</p>
         @if($updates->contains(fn ($update) => ($canManageAll || $update->author_id === auth()->id()) && in_array($update->status, ['pending','approved','rejected'], true)))
             <details class="panel form-stack mb-4"><summary>Withdraw selected updates</summary>
-                <form id="update-batch" class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/withdraw-selected') }}">@csrf
+                <form id="update-batch" data-review-selection data-selection-limit="10" class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/withdraw-selected') }}">@csrf
                     <p class="field-note">Select up to ten updates below. This hides them from public view and preserves their history.</p>
+                    <x-review-selection-status/>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Confirm withdrawal</label>
                     <button class="button button-outline">Withdraw selected updates</button>
                 </form>
@@ -37,7 +39,7 @@
                                     <input type="hidden" name="version" value="{{ $update->reviewVersion() }}">
                                     <label>Type<select name="type">@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected($update->type === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                                     <label>Title<input name="title" maxlength="140" required value="{{ $update->title }}"></label>
-                                    <label>Update<textarea name="body" required maxlength="3000" rows="5">{{ $update->body }}</textarea></label>
+                                    <label>Update<textarea data-character-count name="body" required maxlength="3000" rows="5">{{ $update->body }}</textarea><small class="field-note" data-character-feedback></small></label>
                                     <p class="field-note">Changed approved content is hidden until independently reviewed again.</p><x-posting-terms/>
                         <button class="button button-primary">Save revision</button>
                                 </form>
@@ -46,7 +48,7 @@
                         <details><summary>Withdraw update</summary><form method="post" class="form-stack mt-2" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/'.$update->id.'/withdraw') }}">@csrf<input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><p>Remove this update from public view while retaining its history.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
                     @endif
                 </article>
-            @empty<p>No matching updates.</p>@endforelse
+            @empty<p>No matching updates.</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates') }}">View all updates</a>@endforelse
             {{ $updates->links() }}
         </section>
     </div>

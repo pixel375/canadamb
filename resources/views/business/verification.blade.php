@@ -1,18 +1,20 @@
 <x-layouts.site :title="'Business verification | '.$item->name">
     <div class="container page-shell">
-        <a class="text-link" href="/account/businesses/{{ $item->id }}">Back to business</a>
+        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Back to business</a>
         <section class="panel form-stack">
             <h1>Business verification</h1>
             <h2>{{ $item->name }}</h2>
             @if($current)
-                <p>Current business authority verified.</p>
+                <p><span class="member-listing-status">Verified</span> Current business authority verified.</p>
             @elseif($pending)
-                <p>Waiting for independent review.</p>
+                <p><span class="member-listing-status" data-status="pending">Pending</span> Waiting for independent review.</p>
                 <p class="field-note">Questions? Contact support@canadamb.ca. Your login email and business management access are unchanged.</p>
                 <form method="post" action="/account/businesses/{{ $item->id }}/verification/withdraw" class="form-stack">@csrf
                     <input type="hidden" name="verification_version" value="{{ \App\Support\BusinessVerification::version($pending) }}">
                     <button class="button button-outline">Withdraw application</button>
                 </form>
+            @else
+                <p class="field-note">No current verification or pending application.</p>
             @endif
             @if(!$current && (!$pending || $pending->profile_version !== $item->profileVersion()) && \App\Support\BusinessVerification::renewalEnabled())
                 @if($pending)<p>Business details have changed. Submit a new application to replace the outdated request.</p>@endif

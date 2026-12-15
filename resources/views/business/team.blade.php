@@ -1,7 +1,8 @@
 <x-layouts.site :title="$item->name.' team'">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>{{ $item->name }} team</h1><p>Team access applies to the business profile across its branches.</p></div></div>
-        <section class="panel form-stack"><h2>Team members ({{ $members->count() }})</h2>
+        <x-section-links label="Team management sections" :links="array_filter(['team-members' => 'Team members', 'team-permissions' => 'Role permissions', 'team-requests' => (\App\Support\BusinessAccess::enabled() ? 'Invitations and transfers' : null), 'team-grant' => (!\App\Support\BusinessAccess::enabled() && \App\Support\BusinessAccess::legacyGrantAllowed() && $isOwner && $item->status === 'active' ? 'Add member' : null)])"/>
+        <section class="panel form-stack"><h2 id="team-members" tabindex="-1" data-section-link-target>Team members ({{ $members->count() }})</h2>
             @foreach($members as $member)
                 <article class="item-row business-team-row"><div><strong>{{ $member->name }}</strong><p>{{ ucfirst($member->pivot->role) }} @if($member->id === auth()->id()) · You @endif</p></div>
                 @if($isOwner && $item->status === 'active' && in_array($member->pivot->role, ['manager','editor'], true))
@@ -21,21 +22,21 @@
                 </article>
             @endforeach
         </section>
-        <section class="panel form-stack"><h2>Permissions</h2><dl class="job-detail-facts"><div><dt>Owner</dt><dd>Manage team, profile, updates and jobs.</dd></div><div><dt>Manager</dt><dd>Manage profile, updates and jobs.</dd></div><div><dt>Editor</dt><dd>Manage profile and updates only.</dd></div></dl><p class="field-note">Ownership changes and disputes require independent review. Owners cannot be removed or demoted here.</p><a class="text-link" href="/contact?topic=business">Contact about ownership</a></section>
+        <section class="panel form-stack"><h2 id="team-permissions" tabindex="-1" data-section-link-target>Permissions</h2><dl class="job-detail-facts"><div><dt>Owner</dt><dd>Manage team, profile, updates and jobs.</dd></div><div><dt>Manager</dt><dd>Manage profile, updates and jobs.</dd></div><div><dt>Editor</dt><dd>Manage profile and updates only.</dd></div></dl><p class="field-note">Ownership changes and disputes require independent review. Owners cannot be removed or demoted here.</p><a class="text-link" href="/contact?topic=business">Contact about ownership</a></section>
         @if(\App\Support\BusinessAccess::enabled())
-            <section class="panel form-stack"><h2>Access requests</h2><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">My invitations and transfers</a>
+            <section class="panel form-stack"><h2 id="team-requests" tabindex="-1" data-section-link-target>Access requests</h2><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">My invitations and transfers</a>
                 @if($isOwner && $item->status === 'active')
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/access-requests') }}" class="form-stack">@csrf
-                        <label>Verified account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
-                        <label>Request type<select name="kind"><option value="editor">Invite editor</option><option value="manager">Invite manager</option><option value="transfer">Transfer ownership</option></select></label>
+                        <label>Verified account email<input name="email" type="email" maxlength="254" required autocomplete="off" value="{{ old('email') }}"></label>
+                        <label>Request type<select name="kind"><option value="editor" @selected(old('kind') === 'editor')>Invite editor</option><option value="manager" @selected(old('kind') === 'manager')>Invite manager</option><option value="transfer" @selected(old('kind') === 'transfer')>Transfer ownership</option></select></label>
                         <p class="field-note">The recipient must accept in their account. Transfers also require independent review and remove your own membership on approval. Requests expire in seven days. The recipient can find them in My businesses → Invitations and ownership transfers. No invitation email is sent.</p>
-                        <label>Current password<input name="current_password" type="password" required maxlength="72" autocomplete="current-password"></label>
+                        <x-password-field name="current_password" label="Current password" autocomplete="current-password" :maximum="72" field-id="business-team-password"/>
                         <button class="button button-primary">Send access request</button>
                     </form>
                 @endif
             </section>
         @elseif(\App\Support\BusinessAccess::legacyGrantAllowed() && $isOwner && $item->status === 'active')
-            <section class="panel form-stack"><h2>Add a team member</h2><p>Grant access to an existing verified CanadaMB account. Confirm the account holder agrees before granting access. No invitation email is sent.</p>
+            <section class="panel form-stack"><h2 id="team-grant" tabindex="-1" data-section-link-target>Add a team member</h2><p>Grant access to an existing verified CanadaMB account. Confirm the account holder agrees before granting access. No invitation email is sent.</p>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/team') }}" class="form-stack">@csrf
                     <label>Account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
                     <label>Role<select name="role"><option value="editor">Editor</option><option value="manager">Manager</option></select></label>

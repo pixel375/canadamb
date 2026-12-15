@@ -1,7 +1,9 @@
 <x-layouts.site title="Business access requests">
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">My businesses</a><h1>Invitations and ownership transfers</h1><p>Accept only requests you recognize. No access is granted by an invitation alone.</p></div></div>
-        <form method="get" action="/account/business-access" class="panel form-stack mb-4">
+        <div class="page-intro"><div><h1>Invitations and ownership transfers</h1><p>Accept only requests you recognize. No access is granted by an invitation alone.</p></div></div>
+        <x-business-account-navigation current="access"/>
+        <x-saved-search-disclosure :filters="$filters">
+            <form method="get" action="/account/business-access" class="panel form-stack mb-4">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
 
             <div class="form-grid">
@@ -12,6 +14,7 @@
             </div>
             <div class="inline-actions"><button class="button button-primary">Filter requests</button><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access') }}">Reset</a></div>
         </form>
+            </x-saved-search-disclosure>
         <p class="field-note">{{ $items->total() }} matching access requests</p>
         <section class="panel form-stack">@forelse($items as $item)
             @php($expired = in_array($item->status, ['pending','accepted'], true) && $item->expires_at <= now()->toDateTimeString())
@@ -21,7 +24,7 @@
                 @if(!$expired && $item->status === 'pending' && (int) $item->recipient_id === auth()->id())
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-access/'.$item->id.'/respond') }}" class="form-stack">@csrf
                         <p class="field-note">{{ $item->kind === 'transfer' ? 'Acceptance requests independent review. You will not become owner until approved.' : 'Acceptance grants the indicated team role.' }}</p>
-                        <label>Current password<input type="password" name="current_password" required maxlength="72" autocomplete="current-password"></label>
+                        <x-password-field name="current_password" label="Current password" autocomplete="current-password" :maximum="72" :field-id="'business-access-password-'.$item->id"/>
                         <div class="inline-actions"><button class="button button-primary" name="action" value="accept">Accept</button><button class="button button-outline" name="action" value="decline">Decline</button></div>
                     </form>
                 @endif

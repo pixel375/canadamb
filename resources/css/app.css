@@ -2305,3 +2305,9 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .admin-queue-filters .seller-listing-search .button { white-space:normal; }
 .admin-queue-filters > summary span { min-width:0; overflow-wrap:anywhere; }
 .admin-queue-filters > summary svg { flex-shrink:0; }
+
+/* Business management navigation uses the same touch-friendly controls as saved content. */
+.business-account-navigation { margin-block:12px; }
+.business-account-navigation a[aria-current=page] { border-color:var(--link); color:var(--link); background:var(--soft); }
+.business-team-row > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.business-team-row details { flex:1 1 200px; }

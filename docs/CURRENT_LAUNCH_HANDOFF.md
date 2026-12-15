@@ -130,3 +130,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.206 — administration queue responsive correction (CI pending)
 
 .205 backend 49451997997 and integrated 49451997935 passed. Desktop/staged 49451997985 failed Chromium at 768px on expanded Marketplace moderation filters: the grid and flex form exceeded the available admin content column. Use a zero-minimum grid track and responsive form columns with bounded input/select widths, keeping active filters open and all server review semantics intact. No test relaxation, no schema, flags, news, access or hosting changes. A50 remains open; last verified live .204. Exact fresh CI and guarded deployment pending.
+
+### v0.9.207 — business management workspaces (CI pending)
+
+.206 exact b38cc3a00146176fd4392f58e8ac529d8de18874 passed backend 49455445379, desktop/staged 49455445373 and integrated 49455445358; guarded deploy 49456278581 attempt 2 passed with independent PWA/access 152312795101 and DB/access 152312795225. A50 complete. A51 adds conditional business account navigation, independent profile/claim filters and reset paths, access/dispute filtering, team/branch/media section shortcuts, targeted branch validation recovery, media status/selection, verification context, update filtering, advisory owner batch-selection controls, character counts and regression coverage. Existing ownership rules, permissions, passwords, policy, publication, schema, feature flags, gates and news unchanged. Exact CI and guarded deployment pending.

@@ -156,7 +156,7 @@ class BusinessDirectoryTest extends TestCase
         $versions = $records->mapWithKeys(fn ($record) => [$record->id => $record->fresh()->reviewVersion()])->all();
         $data = ['updates' => [$records[0]->id, $records[1]->id], 'versions' => $versions, 'confirm_withdraw' => '1'];
         $this->actingAs($editor)->post($url, $data)->assertNotFound();
-        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates');
+        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates')->assertSee('2 active filters')->assertSee('data-review-selection-count', false);
         DB::enableQueryLog();
         try {
             foreach (['https://canadamb.ca' => 3, 'https://brandonmb.ca' => 2] as $host => $total) {
@@ -576,7 +576,7 @@ class BusinessDirectoryTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->get('https://brandonmb.ca/account/businesses?q=Repair&role=owner')->assertOk()->assertSee('Manage jobs')->assertSee('1 matching');
+        $this->get('https://brandonmb.ca/account/businesses?q=Repair&role=owner')->assertOk()->assertSee('Manage jobs')->assertSee('1 matching')->assertSee('2 active filters');
         $this->get('https://brandonmb.ca/account/businesses?role=editor')->assertOk()->assertSee('No managed profiles match your filters.')->assertDontSee('Manage jobs');
         $this->get('https://brandonmb.ca/account/businesses?claim_status=withdrawn')->assertOk()->assertSee('No claims match this status.');
         $this->get('https://brandonmb.ca/account/businesses?claim_reference='.$claimId)->assertOk()->assertSee('Reference #'.$claimId);
