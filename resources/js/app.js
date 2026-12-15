@@ -1809,3 +1809,25 @@ for (const section of document.querySelectorAll('[data-sale-agent-profile]')) {
     syncRestoredForm(form, update);
     update();
 }
+
+// Selection feedback is advisory only. The existing server-side eligibility,
+// version and confirmation checks remain authoritative for every batch action.
+for (const form of document.querySelectorAll('form[data-review-selection]')) {
+    const feedback = form.querySelector('[data-review-selection-count]');
+    const clear = form.querySelector('[data-review-selection-clear]');
+    if (!feedback || !clear) continue;
+    const selected = () => Array.from(form.elements).filter(el => el instanceof HTMLInputElement && el.type === 'checkbox' && el.name.endsWith('[]'));
+    const limit = Number(form.dataset.selectionLimit);
+    const update = () => {
+        const count = selected().filter(el => el.checked).length;
+        feedback.textContent = count + ' of ' + limit + ' selected' + (count > limit ? ' — reduce the selection before submitting.' : '');
+        clear.disabled = count === 0;
+    };
+    clear.hidden = false;
+    feedback.hidden = false;
+    document.addEventListener('change', event => { if (event.target.form === form) update(); });
+    clear.addEventListener('click', () => { selected().forEach(el => { el.checked = false; }); update(); });
+    window.addEventListener('pageshow', update);
+    form.addEventListener('reset', () => setTimeout(update, 0));
+    update();
+}

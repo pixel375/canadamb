@@ -3,10 +3,11 @@
     <x-admin-queue-filters path="/admin/properties" :filters="$filters" :counts="$counts" :statuses="$statuses" :places="$places" search-label="Search property title or description"/>
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
     @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
+    <p class="field-note seller-results-count">{{ $items->total() }} matching property drafts</p>
     <section class="panel">
         @forelse($items as $item)
             <article class="item-row"><div><h2>{{ $item->title }}</h2><p>{{ $item->location->name }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span></div><a class="button button-outline" href="/admin/properties/{{ $item->id }}{{ $returnQuery }}">Open private draft</a></article>
-        @empty<p>No property drafts have been submitted.</p>@endforelse
+        @empty<p>No property drafts have been submitted.</p><a class="text-link" href="/admin/properties">Reset property filters</a>@endforelse
         {{ $items->links() }}
     </section>
 </x-layouts.admin>

@@ -2,6 +2,7 @@
     <div class="page-intro"><div><h1>Community websites</h1><p>Review portal settings, appearance, moderation and deployment readiness.</p></div><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div>
     @if(\App\Support\CommunitySuggestions::enabled())<p><a class="text-link" href="/admin/community-suggestions">Requested communities</a></p>@endif
     <section class="panel form-stack">
+        <x-saved-search-disclosure :filters="$filters">
         <form method="get" action="/admin/communities" class="form-stack">
             <div class="form-grid">
                 <label>Search portals<input type="search" name="q" maxlength="100" placeholder="Name, domain or community" value="{{ $filters['q'] ?? '' }}"></label>
@@ -10,6 +11,7 @@
             </div>
             <div class="inline-actions"><button class="button button-primary">Filter portals</button><a href="/admin/communities" class="text-link">Clear filters</a></div>
         </form>
+        </x-saved-search-disclosure>
         <p class="field-note">{{ $sites->total() }} matching portal{{ $sites->total() === 1 ? '' : 's' }}. Readiness is based on saved operator confirmations, not a live DNS or TLS probe.</p>
     </section>
     <div class="admin-portal-grid">

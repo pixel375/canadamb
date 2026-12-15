@@ -1,7 +1,8 @@
 <x-layouts.admin title="Marketplace moderation">
     <div class="page-intro"><div><h1>Marketplace moderation</h1><p>Review new listings and remove approved listings when needed. Your own listings and reports involving your account require an independent reviewer.</p></div></div>
     <x-admin-queue-filters path="/admin/moderation" :filters="$filters" :counts="$counts" :statuses="['pending','active','rejected','expired','sold','removed']" :places="$places" search-label="Search listing title or description"/>
-    <section class="panel mb-4" id="reports">
+    <nav class="section-links" aria-label="Marketplace review sections"><a href="#reports">Listing reports ({{ $reports->total() }})</a><a href="#listing-review-results">Listings ({{ $items->total() }})</a></nav>
+    <section class="panel mb-4" id="reports" tabindex="-1" data-section-link-target>
         <h2>Listing report queue</h2>
         <form method="get" action="/admin/moderation#reports" class="form-grid">
             @foreach(['status', 'q', 'location'] as $field)
@@ -28,12 +29,14 @@
             @endforelse
             {{ $reports->links() }}
     </section>
+    <h2 id="listing-review-results" tabindex="-1" data-section-link-target>Listings for review ({{ $items->total() }})</h2>
     @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'active'], true)))
         <details class="panel form-stack mb-4">
             <summary>Review selected listings</summary>
-            <form method="post" action="/admin/moderation/selected" id="listing-batch-review" class="form-stack mt-3">
+            <form method="post" action="/admin/moderation/selected" id="listing-batch-review" data-review-selection data-selection-limit="10" class="form-stack mt-3">
                 @csrf
                 <p class="field-note">Select up to ten listings on this page after individually reviewing their content and photos. All selected listings must be eligible for the same action. Nothing is changed if any selected listing is stale or ineligible.</p>
+                <x-review-selection-status/>
                 <label>Review action<select name="status"><option value="active">Approve pending listings</option><option value="rejected">Reject pending listings</option><option value="removed">Remove active listings</option></select></label>
                 <label>Shared reason (required for rejection or removal)<input name="reason" maxlength="240"></label>
                 <label class="checkbox"><input name="confirm_review" type="checkbox" value="1" required> I have independently reviewed every selected listing</label>
@@ -67,6 +70,6 @@
                 <p class="field-note">Historical record · no moderation actions available.</p>
             @endif
         </article>
-    @empty<div class="panel"><p>There are no listings awaiting review.</p></div>@endforelse
+    @empty<div class="panel"><p>There are no listings awaiting review.</p><a class="text-link" href="/admin/moderation">Reset listing filters</a></div>@endforelse
     {{ $items->links() }}
 </x-layouts.admin>

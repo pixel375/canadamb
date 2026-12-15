@@ -2287,3 +2287,11 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .public-profile-layout .panel, .listing-detail-layout .panel { min-width:0; }
 .public-profile-layout :is(p,h1,h2,h3,dd), .listing-detail-layout :is(p,h1,h2,h3,dd), .property-private-detail :is(p,h1,h2,h3) { overflow-wrap:anywhere; }
 .property-private-detail [data-section-link-target] { scroll-margin-top:100px; }
+
+/* Keep admin review shortcuts and selection feedback legible on small screens. */
+.admin-main .section-links { margin-block:12px; }
+.admin-main .admin-review-card { min-width:0; overflow-wrap:anywhere; }
+.review-selection-feedback { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.review-selection-feedback .button { min-height:44px; }
+
+.review-selection-feedback [hidden] { display:none !important; }

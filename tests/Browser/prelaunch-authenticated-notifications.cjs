@@ -811,7 +811,11 @@ const fs = require('node:fs');
                         check(await adminPage.locator('select[name="policy[' + key + ']"]').inputValue() === 'manual', 'Default policy must require review');
                     }
                 }
+                if (path.includes('?status=pending')) {
+                    check(await adminPage.locator('.admin-queue-filters').evaluate(el => el.open), 'Applied review queue filters hidden: ' + path);
+                }
                 if (path === '/admin') {
+                    check(await adminPage.locator('.section-links a').evaluateAll(links => links.length >= 3 && links.every(a => document.getElementById(a.hash.slice(1))?.tabIndex === -1)), 'Admin overview shortcut targets missing');
                     check(await adminPage.locator('.admin-queue-card').count() >= 9, 'Dashboard review counts missing');
                     check(await adminPage.locator('.admin-queue-card').filter({ hasText: 'Discussions' }).locator('strong').innerText() === '1',
                         'Pending discussion count incorrect');
@@ -829,6 +833,7 @@ const fs = require('node:fs');
         await adminPage.getByRole('button', { name: 'Filter portals' }).click();
         await adminPage.waitForURL(url => url.searchParams.get('q') === 'Brandon');
         check(await adminPage.locator('[data-admin-portal]').count() === 1, 'Community search did not isolate Brandon');
+        check(await adminFilters.evaluate(el => el.open), 'Applied portal filter hidden');
         await adminPage.locator('[data-admin-portal]').getByRole('link', { name: 'Manage portal' }).click();
         check(await adminPage.getByRole('heading', { name: 'Community appearance and utilities' }).isVisible(), 'Local experience settings missing');
         const experienceForm = adminPage.locator('form[action$="/experience"]');
@@ -846,6 +851,12 @@ const fs = require('node:fs');
         await adminPage.getByText('Review selected listings', { exact: true }).click();
         const selectedItems = adminPage.locator('input[form="listing-batch-review"][name="listings[]"]');
         check(await selectedItems.count() === 2, 'Expected two independently reviewable fixture listings');
+        await selectedItems.nth(0).check();
+        await selectedItems.nth(1).check();
+        check(await selectedReview.locator('[data-review-selection-count]').innerText() === '2 of 10 selected', 'Review selection count incorrect');
+        await selectedReview.getByRole('button', { name: 'Clear selection', exact: true }).click();
+        check(await selectedReview.locator('[data-review-selection-count]').innerText() === '0 of 10 selected', 'Review selection not cleared');
+        check(await selectedItems.nth(0).isChecked() === false && await selectedItems.nth(1).isChecked() === false, 'Cleared review selections still checked');
         await selectedItems.nth(0).check();
         await selectedItems.nth(1).check();
         await selectedReview.locator('select[name="status"]').selectOption('rejected');

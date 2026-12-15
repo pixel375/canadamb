@@ -1,5 +1,6 @@
 <x-layouts.admin title="Members">
     <div class="page-intro"><div><p class="section-label">Manitoba network</p><h1>Members</h1><p>Find an account by display name or exact member reference. Email addresses, credentials and private conversations are not displayed.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
+    <x-saved-search-disclosure :filters="$filters" default-sort="newest">
     <form method="get" action="/admin/members" class="panel form-stack">
         <div class="form-grid">
             <label>Display name<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
@@ -13,6 +14,7 @@
         </div>
         <div class="inline-actions"><button class="button button-primary">Filter members</button><a class="text-link" href="/admin/members">Reset</a></div>
     </form>
+    </x-saved-search-disclosure>
     <section class="panel form-stack mt-4" aria-label="Member search results">
         <h2>{{ number_format($members->total()) }} matching accounts</h2>
         @forelse($members as $member)

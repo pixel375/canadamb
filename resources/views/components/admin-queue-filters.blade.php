@@ -1,6 +1,9 @@
 @props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null])
-<details class="admin-queue-filters search-disclosure" @if($errors->any()) open @endif>
-    <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
+@php
+    $activeCount = collect(\Illuminate\Support\Arr::only($filters, ['status', 'q', 'location']))->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count();
+@endphp
+<details class="admin-queue-filters search-disclosure" @if($errors->any() || $activeCount) open @endif>
+    <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
     <nav class="admin-queue-tabs" aria-label="Review status">
         @foreach(array_merge(['all'], $statuses) as $status)
             <?php $params = array_filter(['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'location' => $filters['location'] ?? null], fn ($value) => $value !== null && $value !== ''); ?>

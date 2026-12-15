@@ -124,6 +124,18 @@ class MobileNavigationTest extends TestCase
         }
     }
 
+    public function test_admin_review_filters_are_visible_when_applied(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+        foreach (['moderation', 'community', 'jobs'] as $path) {
+            $base = 'https://canadamb.ca/admin/'.$path;
+            $initial = $this->get($base)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/<details class="admin-queue-filters search-disclosure"\\s*>/', $initial);
+            $filtered = $this->get($base.'?status=pending&q=0')->assertOk()->assertSee('2 active filters')->getContent();
+            $this->assertMatchesRegularExpression('/<details class="admin-queue-filters search-disclosure"\\s+open\\s*>/', $filtered);
+        }
+    }
+
     public function test_admin_navigation_is_a_compact_responsive_disclosure(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

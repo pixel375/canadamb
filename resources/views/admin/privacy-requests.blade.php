@@ -1,7 +1,10 @@
 <x-layouts.admin title="Privacy request review">
     <div class="page-intro"><div><h1>Privacy requests</h1><p>Restricted intake queue. Review identity, retention and shared records before arranging a lawful response. This page never deletes accounts or marks deletion complete.</p></div></div>
-    <details class="search-disclosure" @if($errors->any()) open @endif>
-        <summary><x-icon name="search" size="18"/> Search &amp; filters <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
+    @php
+        $activeCount = collect(\Illuminate\Support\Arr::only($filters, ['status', 'kind', 'reference']))->filter(fn ($value) => filled($value))->count();
+    @endphp
+    <details class="search-disclosure" @if($errors->any() || $activeCount) open @endif>
+        <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
     <nav class="seller-status-grid mb-4" aria-label="Privacy request status">
         @foreach(['' => 'Open requests', 'pending' => 'Pending', 'in-review' => 'In review', 'withdrawn' => 'Withdrawn', 'responded' => 'Responded'] as $state => $label)
             @php($params = array_filter(['status' => $state, 'kind' => $filters['kind'] ?? null, 'reference' => $filters['reference'] ?? null], fn ($value) => $value !== null && $value !== ''))
@@ -16,6 +19,7 @@
     </form>
     </details>
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ($items->currentPage() > 1 ? ['page' => $items->currentPage()] : []))
+    <p class="field-note seller-results-count">{{ $items->total() }} matching privacy requests</p>
     <section class="panel form-stack">@forelse($items as $item)
         <article class="admin-review-card form-stack"><h2>{{ $item->kind === 'deletion' ? 'Account deletion' : 'Data review' }}</h2><p>Reference #{{ $item->id }} · Account #{{ $item->user_id }} · {{ ucfirst(str_replace('-', ' ', $item->status)) }}</p><p class="field-note">Submitted {{ \Illuminate\Support\Carbon::parse($item->created_at, config('app.timezone'))->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }} · Updated {{ \Illuminate\Support\Carbon::parse($item->updated_at, config('app.timezone'))->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</p>
             @if(in_array($item->status, ['pending','in-review'], true))

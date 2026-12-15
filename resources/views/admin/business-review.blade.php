@@ -11,13 +11,15 @@
             @endif
         </div>
     </div>
+    <x-saved-search-disclosure :filters="$filters" :defaults="['history' => 'pending']">
     <form method="get" action="/admin/business-review" class="panel form-stack mb-4">
         <div class="form-grid"><label>Queue<select name="history"><option value="pending" @selected(!$history)>Pending reviews</option><option value="completed" @selected($history)>Completed records</option></select></label><label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label><label>Search<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Business or update"></label></div>
         <div class="inline-actions"><button class="button button-primary">Filter reviews</button><a class="button button-outline" href="/admin/business-review">Reset</a></div>
     </form>
+    </x-saved-search-disclosure>
     @php($returnFilters = array_filter($filters + $pages, fn ($value) => $value !== null && $value !== ''))
-    <nav class="inline-actions admin-jump-links" aria-label="Business review sections"><a class="button button-outline" href="#profiles">Profiles ({{ $businesses->total() }})</a><a class="button button-outline" href="#claims">Claims ({{ $claims->total() }})</a><a class="button button-outline" href="#updates">Updates ({{ $updates->total() }})</a><a class="button button-outline" href="#imports">Imports</a></nav>
-    <section class="panel" id="profiles">
+    <nav class="section-links admin-jump-links" aria-label="Business review sections"><a class="button button-outline" href="#profiles">Profiles ({{ $businesses->total() }})</a><a class="button button-outline" href="#claims">Claims ({{ $claims->total() }})</a><a class="button button-outline" href="#updates">Updates ({{ $updates->total() }})</a><a class="button button-outline" href="#imports">Imports</a></nav>
+    <section class="panel" id="profiles" tabindex="-1" data-section-link-target>
         <h2>Profile submissions</h2>
         @forelse($businesses as $item)
             <article class="admin-review-card form-stack"><h3>{{ $item->name }}</h3>
@@ -33,7 +35,7 @@
         @empty<p>No profiles match the current review filters.</p>@endforelse
         {{ $businesses->links() }}
     </section>
-    <section class="panel" id="claims">
+    <section class="panel" id="claims" tabindex="-1" data-section-link-target>
         <h2>Ownership claims</h2>
         @forelse($claims as $claim)
             <article class="admin-review-card form-stack"><div><h3>{{ $claim->name }}</h3>
@@ -50,7 +52,7 @@
         @empty<p>No claims match the current review filters.</p>@endforelse
         {{ $claims->links() }}
     </section>
-    <section class="panel" id="updates">
+    <section class="panel" id="updates" tabindex="-1" data-section-link-target>
         <h2>Business updates</h2>
         @forelse($updates as $update)
             <article class="admin-review-card form-stack"><div><h3>{{ $update->title }}</h3><p>{{ $update->branch->business->name }} · {{ $update->branch->location->name }} · {{ ucfirst($update->type) }}</p></div>
@@ -64,7 +66,7 @@
         @empty<p>No updates match the current review filters.</p>@endforelse
         {{ $updates->links() }}
     </section>
-    <section class="panel table-wrap" id="imports">
+    <section class="panel table-wrap" id="imports" tabindex="-1" data-section-link-target>
         <h2>Import history</h2>
         <table><thead><tr><th>Source</th><th>Status</th><th>Added</th><th>Skipped</th><th>Detail</th></tr></thead><tbody>
             @forelse($imports as $import)
