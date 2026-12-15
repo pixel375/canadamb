@@ -68,7 +68,9 @@ class TransportRetryTest(unittest.TestCase):
             step = step.split(end, 1)[0]
         script = textwrap.dedent(step.split("run: |\n", 1)[1])
         # Skip local diagnostic SSH setup; exercise only the actual retry loop.
-        script = "for attempt in 1 2 3; do" + script.split("for attempt in 1 2 3; do", 1)[1]
+        loop = "for attempt in 1 2 3 4 5 6; do"
+        self.assertIn(loop, script)
+        script = loop + script.split(loop, 1)[1]
         prefix = """set -Eeuo pipefail
 attempts=0
 ssh() {
@@ -77,25 +79,33 @@ ssh() {
     echo "mock attempt $attempts"
     return "${statuses[$((attempts-1))]}"
 }
-sleep() { :; }
+sleep() { echo "mock delay $1"; }
 """
         script = "statuses=(" + " ".join(map(str, statuses)) + ")\n" + prefix + script
         env = dict(os.environ, DEPLOY_SHA=SHA, RUNNER_TEMP="/tmp", SSH_PORT="22",
-                   SSH_USER="test", SSH_HOST="example.invalid", dir="/tmp")
-        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+                   SSH_USER="test", SSH_HOST="example.invalid", AUDIT_SHA=SHA,
+                   REQUIRE_OTHER_RURAL="false")
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "audit.sh").write_text("disposable audit input\n")
+            env["dir"] = directory
+            return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
 
-    def test_only_transport_failure_retried_in_intake_and_diagnostic(self):
+    def test_only_transport_failure_retried_in_intake_and_read_only_audits(self):
         steps = [
             (".github/workflows/hostinger-deploy.yml", "- name: Create private Hostinger intake directory", "- name: Upload only reviewed public assets"),
             (".github/workflows/hostinger-503-diagnostic.yml", "- name: Validate configuration and connect read-only", None),
+            (".github/workflows/hostinger-postdeploy-audit.yml", "- name: Verify deployed SHA, DB readiness, cron script and original public root", "          for host in canadamb.ca brandonmb.ca; do\n            result=$(curl"),
         ]
         for workflow, start, end in steps:
             for codes, expected, attempts in [([0], 0, 1), ([255, 0], 0, 2), ([255, 255, 0], 0, 3),
-                                               ([255, 255, 255], 255, 3), ([1], 1, 1), ([255, 2], 2, 2)]:
+                                               ([255] * 5 + [0], 0, 6), ([255] * 6, 255, 6),
+                                               ([1], 1, 1), ([255, 2], 2, 2)]:
                 with self.subTest(workflow=workflow, codes=codes):
                     result = self.run_step(workflow, start, end, codes)
                     self.assertEqual(result.returncode, expected, result.stderr)
                     self.assertEqual(result.stdout.count("mock attempt "), attempts)
+                    self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("mock delay ")],
+                                     [f"mock delay {attempt * 10}" for attempt in range(1, attempts)])
 
 
 class ApprovalReceiptTest(unittest.TestCase):
