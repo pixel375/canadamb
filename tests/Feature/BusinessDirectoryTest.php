@@ -156,7 +156,7 @@ class BusinessDirectoryTest extends TestCase
         $versions = $records->mapWithKeys(fn ($record) => [$record->id => $record->fresh()->reviewVersion()])->all();
         $data = ['updates' => [$records[0]->id, $records[1]->id], 'versions' => $versions, 'confirm_withdraw' => '1'];
         $this->actingAs($editor)->post($url, $data)->assertNotFound();
-        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates')->assertSee('2 active filters')->assertSee('data-review-selection-count', false);
+        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates')->assertSee('2 active filters')->assertSee('data-review-selection-count', false)->assertSee('name="return_filters[type]" value="announcement"', false);
         DB::enableQueryLog();
         try {
             foreach (['https://canadamb.ca' => 3, 'https://brandonmb.ca' => 2] as $host => $total) {
@@ -177,7 +177,8 @@ class BusinessDirectoryTest extends TestCase
         $this->post($url, array_replace($data, ['updates' => [$records[0]->id, $records[2]->id]]))->assertNotFound();
         $this->post($url, array_replace($data, ['versions' => array_replace($versions, [$records[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('updates');
         $this->assertSame('approved', $records[0]->fresh()->status);
-        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($url, $data + ['return_filters' => ['status' => 'invalid']])->assertUnprocessable();
+        $this->post($url, $data + ['return_filters' => ['status' => 'approved', 'q' => '0', 'type' => 'announcement', 'branch' => $branch->id, 'redirect' => 'https://example.test']])->assertRedirect('/account/businesses/'.$business->id.'/updates?status=approved&q=0&type=announcement&branch='.$branch->id.'#business-update-results')->assertSessionHasNoErrors();
         $this->assertSame('withdrawn', $records[0]->fresh()->status);
         $this->assertSame('withdrawn', $records[1]->fresh()->status);
         $this->assertSame('approved', $records[2]->fresh()->status);

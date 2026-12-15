@@ -1,4 +1,4 @@
-@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null])
+@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null, 'carry' => []])
 @php
     $activeCount = collect(\Illuminate\Support\Arr::only($filters, ['status', 'q', 'location']))->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count();
 @endphp
@@ -6,12 +6,13 @@
     <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
     <nav class="admin-queue-tabs" aria-label="Review status">
         @foreach(array_merge(['all'], $statuses) as $status)
-            <?php $params = array_filter(['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'location' => $filters['location'] ?? null], fn ($value) => $value !== null && $value !== ''); ?>
+            <?php $params = array_filter(['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'location' => $filters['location'] ?? null] + $carry, fn ($value) => $value !== null && $value !== ''); ?>
             <a class="seller-status-tile" href="{{ $path }}{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
         @endforeach
     </nav>
     <form class="panel seller-listing-search" method="get" action="{{ $path }}">
+        @foreach($carry as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
         @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
-        <label class="sr-only" for="queue-search">{{ $searchLabel }}</label><input id="queue-search" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="{{ $searchLabel }}">@if($places !== null)<x-community-id-filter :places="$places" :selected="$filters['location'] ?? null" field="location" label="Community" empty-label="All communities"/>@endif<button class="button button-primary">Search</button><a class="text-link" href="{{ $path }}">Reset</a>
+        <label class="sr-only" for="queue-search">{{ $searchLabel }}</label><input id="queue-search" type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="{{ $searchLabel }}">@if($places !== null)<x-community-id-filter :places="$places" :selected="$filters['location'] ?? null" field="location" label="Community" empty-label="All communities"/>@endif<button class="button button-primary">Search</button><a class="text-link" href="{{ $path }}{{ $carry ? '?'.http_build_query($carry) : '' }}">Reset</a>
     </form>
 </details>

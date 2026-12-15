@@ -2,6 +2,7 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Manage business updates</h1><p>{{ $item->name }} · Updates on this portal</p></div></div>
         
+        @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
         @php($ownerFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count())
         <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
         <nav class="seller-status-grid" aria-label="Filter business updates by status">
@@ -14,10 +15,11 @@
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
 <label>Reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label><label>Search updates<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending','approved','rejected','withdrawn'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label><label>Type<select name="type"><option value="">All types</option>@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected(($filters['type'] ?? '') === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label><label>Branch<select name="branch"><option value="">All branches</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int) ($filters['branch'] ?? 0) === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label><label>Sort<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest</option></select></label><button class="button button-primary">Filter updates</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates') }}">Reset</a></form>
         </details>
-        <p class="field-note">{{ $updates->total() }} matching updates · {{ $counts['pending'] ?? 0 }} pending · {{ $counts['approved'] ?? 0 }} approved</p>
+        <p id="business-update-results" tabindex="-1" data-section-link-target class="field-note">{{ $updates->total() }} matching updates · {{ $counts['pending'] ?? 0 }} pending · {{ $counts['approved'] ?? 0 }} approved</p>
         @if($updates->contains(fn ($update) => ($canManageAll || $update->author_id === auth()->id()) && in_array($update->status, ['pending','approved','rejected'], true)))
             <details class="panel form-stack mb-4"><summary>Withdraw selected updates</summary>
                 <form id="update-batch" data-review-selection data-selection-limit="10" class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/withdraw-selected') }}">@csrf
+                    <x-return-filter-fields :filters="$returnFilters"/>
                     <p class="field-note">Select up to ten updates below. This hides them from public view and preserves their history.</p>
                     <x-review-selection-status/>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Confirm withdrawal</label>
@@ -36,6 +38,7 @@
                         @if($item->status === 'active' && $update->branch->isOpen())
                             <details><summary>Edit and submit for review</summary>
                                 <form method="post" class="form-stack mt-2" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/'.$update->id) }}">@csrf @method('PUT')
+                                    <x-return-filter-fields :filters="$returnFilters"/>
                                     <input type="hidden" name="version" value="{{ $update->reviewVersion() }}">
                                     <label>Type<select name="type">@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected($update->type === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                                     <label>Title<input name="title" maxlength="140" required value="{{ $update->title }}"></label>
@@ -45,11 +48,11 @@
                                 </form>
                             </details>
                         @endif
-                        <details><summary>Withdraw update</summary><form method="post" class="form-stack mt-2" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/'.$update->id.'/withdraw') }}">@csrf<input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><p>Remove this update from public view while retaining its history.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
+                        <details><summary>Withdraw update</summary><form method="post" class="form-stack mt-2" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/'.$update->id.'/withdraw') }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><p>Remove this update from public view while retaining its history.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
                     @endif
                 </article>
             @empty<p>No matching updates.</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates') }}">View all updates</a>@endforelse
-            {{ $updates->links() }}
+            {{ $updates->fragment('business-update-results')->links() }}
         </section>
     </div>
 </x-layouts.site>

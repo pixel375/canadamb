@@ -154,3 +154,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.212 — SSH retry regression correction (CI pending)
 
 .211 desktop 49579333529, integrated 49579333553 and read-only diagnostic 49579333577 passed; backend 49579333564 failed because the existing disposable SSH fixture hardcoded the previous three-attempt loop. Update fixture for six attempts, test final-attempt success/exhaustion, nontransport failure and 10–50 second backoff; include independent read-only postdeploy audit loop with disposable input and no network calls. No changes to actual .211 retry policy or deployment safeguards. .210 remains verified live; .212 exact CI and rollout pending.
+
+### v0.9.213 — queue return context (CI pending)
+
+.212 exact de6e6a31c993645b62fe19cdf1335599f8a0da2a all CI and private deployment 49584544466 attempt 1 passed, independent DB/access 152695839610 and PWA/access 152695839558 successful. A54 complete. A53 preserves validated Marketplace moderation/report filters and unaffected pagination on action, resets affected paginator, links to the affected queue; preserves report filters in listing status/search/reset; preserves owner business update filters on revision/withdrawal, resets changed results to page one, keeps portal scope. Shared allowlisted return-filter support and hidden field component, regression coverage for literal zero, malformed filters, untrusted redirect keys and unrelated queue pagination. No authorization, review policy, data, schema, feature or gate changes. Exact CI and guarded rollout pending.

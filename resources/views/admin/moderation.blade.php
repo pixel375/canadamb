@@ -1,12 +1,14 @@
 <x-layouts.admin title="Marketplace moderation">
     <div class="page-intro"><div><h1>Marketplace moderation</h1><p>Review new listings and remove approved listings when needed. Your own listings and reports involving your account require an independent reviewer.</p></div></div>
-    <x-admin-queue-filters path="/admin/moderation" :filters="$filters" :counts="$counts" :statuses="['pending','active','rejected','expired','sold','removed']" :places="$places" search-label="Search listing title or description"/>
+    @php($returnFilters = array_filter($filters + request()->only(['page', 'reports_page']), fn ($value) => $value !== null && $value !== ''))
+    @php($reportFilters = array_intersect_key($returnFilters, array_flip(['report_status', 'reference', 'reports_page'])))
+    <x-admin-queue-filters :carry="$reportFilters" path="/admin/moderation" :filters="$filters" :counts="$counts" :statuses="['pending','active','rejected','expired','sold','removed']" :places="$places" search-label="Search listing title or description"/>
     <nav class="section-links" aria-label="Marketplace review sections"><a href="#reports">Listing reports ({{ $reports->total() }})</a><a href="#listing-review-results">Listings ({{ $items->total() }})</a></nav>
     <section class="panel mb-4" id="reports" tabindex="-1" data-section-link-target>
         <h2>Listing report queue</h2>
         <form method="get" action="/admin/moderation#reports" class="form-grid">
-            @foreach(['status', 'q', 'location'] as $field)
-                @if(filled($filters[$field] ?? null))<input type="hidden" name="{{ $field }}" value="{{ $filters[$field] }}">@endif
+            @foreach(['status', 'q', 'location', 'page'] as $field)
+                @if(filled($returnFilters[$field] ?? null))<input type="hidden" name="{{ $field }}" value="{{ $returnFilters[$field] }}">@endif
             @endforeach
             <label>Report status<select name="report_status"><option value="pending" @selected(($filters['report_status'] ?? 'pending') === 'pending')>Open listing reports</option><option value="resolved" @selected(($filters['report_status'] ?? '') === 'resolved')>Resolved listing reports</option></select></label>
             <label>Report reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
@@ -17,6 +19,7 @@
                     <div><h3>{{ $report->title }}</h3><p class="field-note">Report #{{ $report->id }}</p><p>{{ $report->reason }}</p></div>
                     @if(!$report->resolved_at)
                     <form method="post" action="/admin/moderation/reports/{{ $report->id }}" class="form-grid">@csrf
+                        <x-return-filter-fields :filters="$returnFilters"/>
                         <label>Resolution note<input name="note" required maxlength="240"></label>
                         <button class="button button-outline">Resolve report</button>
                     </form>
@@ -27,7 +30,7 @@
             @empty
                 <p>No listing reports match these filters.</p>
             @endforelse
-            {{ $reports->links() }}
+            {{ $reports->fragment('reports')->links() }}
     </section>
     <h2 id="listing-review-results" tabindex="-1" data-section-link-target>Listings for review ({{ $items->total() }})</h2>
     @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'active'], true)))
@@ -35,6 +38,7 @@
             <summary>Review selected listings</summary>
             <form method="post" action="/admin/moderation/selected" id="listing-batch-review" data-review-selection data-selection-limit="10" class="form-stack mt-3">
                 @csrf
+                <x-return-filter-fields :filters="$returnFilters"/>
                 <p class="field-note">Select up to ten listings on this page after individually reviewing their content and photos. All selected listings must be eligible for the same action. Nothing is changed if any selected listing is stale or ineligible.</p>
                 <x-review-selection-status/>
                 <label>Review action<select name="status"><option value="active">Approve pending listings</option><option value="rejected">Reject pending listings</option><option value="removed">Remove active listings</option></select></label>
@@ -57,6 +61,7 @@
             <input form="listing-batch-review" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
             <form action="/admin/moderation/{{ $item->id }}" method="post" class="form-stack">
                 @csrf
+                <x-return-filter-fields :filters="$returnFilters"/>
                 <input type="hidden" name="version" value="{{ $item->reviewVersion() }}">
                 <label>Reason for rejection or removal<input name="reason" maxlength="240"></label>
                 <div class="inline-actions">
@@ -70,6 +75,6 @@
                 <p class="field-note">Historical record · no moderation actions available.</p>
             @endif
         </article>
-    @empty<div class="panel"><p>There are no listings awaiting review.</p><a class="text-link" href="/admin/moderation">Reset listing filters</a></div>@endforelse
-    {{ $items->links() }}
+    @empty<div class="panel"><p>There are no listings awaiting review.</p><a class="text-link" href="{{ '/admin/moderation'.($reportFilters ? '?'.http_build_query($reportFilters) : '').'#listing-review-results' }}">Reset listing filters</a></div>@endforelse
+    {{ $items->fragment('listing-review-results')->links() }}
 </x-layouts.admin>

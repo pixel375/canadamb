@@ -17,6 +17,7 @@ use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PublicationCommunity;
+use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -366,8 +367,7 @@ class BusinessController extends Controller
         $item = $this->managed($request, $business);
         BoundedPages::validate($request);
         $site = $request->attributes->get('site');
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',
-            'type' => 'nullable|in:announcement,promotion,update', 'branch' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1', 'sort' => 'nullable|in:newest,oldest']);
+        $filters = $request->validate($this->updateFilters());
         $branches = $item->locations()->with('location')->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->orderBy('id')->get();
         $owned = BusinessUpdate::with('branch.location')->whereIn('business_location_id', $branches->pluck('id'))
             ->when($filters['branch'] ?? null, fn ($query, $id) => $query->where('business_location_id', $id))
@@ -387,6 +387,7 @@ class BusinessController extends Controller
 
     public function reviseUpdate(Request $request, int $business, int $update)
     {
+        $return = $this->updateReturn($request, $business);
         $changed = DB::transaction(function () use ($request, $business, $update) {
             $record = $this->lockedUpdate($request, $business, $update);
             abort_unless($record->branch->isOpen() && $record->branch->business->status === 'active'
@@ -407,11 +408,12 @@ class BusinessController extends Controller
             return false;
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', $changed ? 'Business update submitted for review.' : 'No changes. Your update status is unchanged.');
+        return redirect($return)->with('status', $changed ? 'Business update submitted for review.' : 'No changes. Your update status is unchanged.');
     }
 
     public function withdrawUpdate(Request $request, int $business, int $update)
     {
+        $return = $this->updateReturn($request, $business);
         DB::transaction(function () use ($request, $business, $update) {
             $record = $this->lockedUpdate($request, $business, $update);
             abort_unless(in_array($record->status, ['pending', 'approved', 'rejected'], true), 409);
@@ -421,11 +423,12 @@ class BusinessController extends Controller
             Audit::record('business.update-withdrawn', $request->user()->id, context: ['business' => $business, 'update' => $update]);
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', 'Business update withdrawn.');
+        return redirect($return)->with('status', 'Business update withdrawn.');
     }
 
     public function withdrawSelectedUpdates(Request $request, int $business)
     {
+        $return = $this->updateReturn($request, $business);
         $data = $request->validate([
             'updates' => 'required|array|list|min:1|max:10', 'updates.*' => 'required|integer|distinct|min:1',
             'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64', 'confirm_withdraw' => 'accepted',
@@ -452,7 +455,20 @@ class BusinessController extends Controller
             }
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/updates'))->with('status', count($data['updates']).' business updates withdrawn.');
+        return redirect($return)->with('status', count($data['updates']).' business updates withdrawn.');
+    }
+
+    private function updateFilters(): array
+    {
+        return ['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',
+            'type' => 'nullable|in:announcement,promotion,update', 'branch' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1', 'sort' => 'nullable|in:newest,oldest'];
+    }
+
+    private function updateReturn(Request $request, int $business): string
+    {
+        $filters = ReturnFilters::validated($request, $this->updateFilters());
+
+        return LocationScope::detailUrl('/account/businesses/'.$business.'/updates', $filters, $request->has('return_filters') ? '#business-update-results' : '');
     }
 
     private function lockedUpdate(Request $request, int $business, int $update): BusinessUpdate

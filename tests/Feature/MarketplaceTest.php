@@ -348,7 +348,9 @@ class MarketplaceTest extends TestCase
         $this->post($url, array_replace($data, ['status' => 'rejected']))->assertSessionHasErrors('reason');
         $this->assertSame('pending', $items[0]->fresh()->status);
         $this->assertDatabaseCount('listing_status_history', 0);
-        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get(self::MAIN.'/admin/moderation?status=pending&report_status=resolved&reports_page=2')->assertOk()->assertSee('name="return_filters[reports_page]" value="2"', false);
+        $this->postJson($url, $data + ['return_filters' => ['q' => ['invalid']]])->assertUnprocessable();
+        $this->post($url, $data + ['return_filters' => ['status' => 'pending', 'q' => '0', 'page' => '3', 'reports_page' => '2', 'redirect' => 'https://example.test']])->assertRedirect('/admin/moderation?status=pending&q=0&reports_page=2#listing-review-results')->assertSessionHasNoErrors();
         $this->assertSame('active', $items[0]->fresh()->status);
         $this->assertSame('active', $items[1]->fresh()->status);
         $this->assertSame('pending', $items[2]->fresh()->status);

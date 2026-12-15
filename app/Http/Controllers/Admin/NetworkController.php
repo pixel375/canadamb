@@ -37,6 +37,7 @@ use App\Support\ProfessionalProfileReadiness;
 use App\Support\PropertyMediaInventory;
 use App\Support\QueueInventory;
 use App\Support\RetentionInventory;
+use App\Support\ReturnFilters;
 use App\Support\SignupLocations;
 use App\Support\StagedFeatures;
 use Illuminate\Http\Request;
@@ -262,8 +263,7 @@ class NetworkController extends Controller
     public function moderation(Request $request)
     {
         BoundedPages::validate($request, 'page', 'reports_page');
-        $filters = $request->validate(['status' => 'nullable|in:pending,active,rejected,expired,sold,removed', 'q' => 'nullable|string|max:100',
-            'location' => 'nullable|integer|exists:locations,id', 'report_status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->moderationFilters());
         $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])->where('user_id', '!=', $request->user()->id)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
@@ -286,6 +286,7 @@ class NetworkController extends Controller
 
     public function resolveReport(Request $request, int $report)
     {
+        $return = $this->moderationReturn($request, 'reports');
         $data = $request->validate(['note' => 'required|string|max:240']);
         DB::transaction(function () use ($request, $report, $data) {
             $initial = DB::table('listing_reports')->where('id', $report)->firstOrFail();
@@ -299,11 +300,12 @@ class NetworkController extends Controller
             ]);
         });
 
-        return redirect('/admin/moderation')->with('status', 'Listing report resolved.');
+        return redirect($return)->with('status', 'Listing report resolved.');
     }
 
     public function moderateSelected(Request $request, Marketplace $marketplace)
     {
+        $return = $this->moderationReturn($request, 'listing-review-results');
         $data = $request->validate([
             'status' => 'required|in:active,rejected,removed',
             'reason' => 'required_unless:status,active|nullable|string|max:240',
@@ -330,11 +332,12 @@ class NetworkController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/admin/moderation')->with('status', count($data['listings']).' selected listings moderated.');
+        return redirect($return)->with('status', count($data['listings']).' selected listings moderated.');
     }
 
     public function moderate(Request $request, int $listing, Marketplace $marketplace)
     {
+        $return = $this->moderationReturn($request, 'listing-review-results');
         $data = $request->validate([
             'status' => ['required', Rule::in(['active', 'rejected', 'removed'])],
             'reason' => ['required_unless:status,active', 'nullable', 'string', 'max:240'],
@@ -351,6 +354,21 @@ class NetworkController extends Controller
             Audit::record('listing.'.$data['status'], $request->user()->id, context: ['listing' => $listing]);
         });
 
-        return redirect('/admin/moderation')->with('status', 'Moderation action saved.');
+        return redirect($return)->with('status', 'Moderation action saved.');
+    }
+
+    private function moderationFilters(): array
+    {
+        return ['status' => 'nullable|in:pending,active,rejected,expired,sold,removed', 'q' => 'nullable|string|max:100',
+            'location' => 'nullable|integer|exists:locations,id', 'report_status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1'];
+    }
+
+    private function moderationReturn(Request $request, string $section): string
+    {
+        $rules = $this->moderationFilters() + ['page' => 'nullable|integer|min:1|max:9999999', 'reports_page' => 'nullable|integer|min:1|max:9999999'];
+        $filters = ReturnFilters::validated($request, $rules);
+        unset($filters[$section === 'reports' ? 'reports_page' : 'page']);
+
+        return '/admin/moderation'.($filters ? '?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986) : '').($request->has('return_filters') ? '#'.$section : '');
     }
 }
