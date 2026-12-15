@@ -2295,3 +2295,13 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .review-selection-feedback .button { min-height:44px; }
 
 .review-selection-feedback [hidden] { display:none !important; }
+
+/* Open review filters must fit the admin content column, not the viewport. */
+.admin-queue-filters { grid-template-columns:minmax(0,1fr); min-width:0; }
+.admin-queue-filters > * { min-width:0; max-width:100%; }
+.admin-queue-filters .seller-listing-search { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); align-items:end; }
+.admin-queue-filters .seller-listing-search > *, .admin-queue-filters .seller-listing-search label { min-width:0; max-width:100%; }
+.admin-queue-filters .seller-listing-search :is(input:not([type=hidden]),select) { width:100%; min-width:0; max-width:100%; box-sizing:border-box; }
+.admin-queue-filters .seller-listing-search .button { white-space:normal; }
+.admin-queue-filters > summary span { min-width:0; overflow-wrap:anywhere; }
+.admin-queue-filters > summary svg { flex-shrink:0; }

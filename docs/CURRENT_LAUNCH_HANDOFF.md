@@ -126,3 +126,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.205 — administration review and discovery (CI pending)
 
 .204 exact main 84dd37b5c69e799424fcda740092c221d4fac9d0: backend 49448365695, desktop/staged 49448365712, integrated 49448365665 and actual deployment 49449607352 green, independent PWA/access 152225379169 and DB/access 152225379228 passed. A49 complete. A50 extends server-rendered active filters across review, member, portal, business, audit and privacy queues, counts and recovery links, accessible review and overview shortcuts, advisory selection count and explicit clear control for Marketplace/job batch review. Existing review permissions, self-review exclusions, version checks, confirmations and server batch limits unchanged. No news, schema, feature flag, gate or hosting changes. Exact CI and guarded deployment pending.
+
+### v0.9.206 — administration queue responsive correction (CI pending)
+
+.205 backend 49451997997 and integrated 49451997935 passed. Desktop/staged 49451997985 failed Chromium at 768px on expanded Marketplace moderation filters: the grid and flex form exceeded the available admin content column. Use a zero-minimum grid track and responsive form columns with bounded input/select widths, keeping active filters open and all server review semantics intact. No test relaxation, no schema, flags, news, access or hosting changes. A50 remains open; last verified live .204. Exact fresh CI and guarded deployment pending.
