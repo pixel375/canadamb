@@ -68,8 +68,23 @@ const fs = require('node:fs');
                 'Recent approved discussion reply missing: ' + width);
             check(!(await page.getByText('Private unpublished reply that browser QA must never show.').count()),
                 'Private pending content leaked to notification hub');
+            const notificationOverflow = () => page.evaluate(() => {
+                if (document.documentElement.scrollWidth <= innerWidth) return [];
+                return [...document.querySelectorAll('main *')].filter(el => {
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.right > innerWidth + 1;
+                }).slice(0, 10).map(el => ({ tag: el.tagName, class: typeof el.className === 'string' ? el.className : '', right: Math.round(el.getBoundingClientRect().right) }));
+            });
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-                'Authenticated notifications hub overflows at ' + width);
+                'Authenticated notifications hub overflows at ' + width + ' ' + JSON.stringify(await notificationOverflow()));
+            const preferences = page.locator('.notification-settings');
+            if (await preferences.count()) {
+                await preferences.locator(':scope > summary').click();
+                check(await preferences.evaluate(el => el.open), 'Notification preferences did not expand');
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+                    'Expanded notification preferences overflow at ' + width + ' ' + JSON.stringify(await notificationOverflow()));
+                await preferences.locator(':scope > summary').click();
+            }
             if (width === 390 || width === 1440) {
                 await page.screenshot({
                     path: 'test-results/auth-notifications-hub-' + width + '.png',

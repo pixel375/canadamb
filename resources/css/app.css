@@ -2311,3 +2311,9 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .business-account-navigation a[aria-current=page] { border-color:var(--link); color:var(--link); background:var(--soft); }
 .business-team-row > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .business-team-row details { flex:1 1 200px; }
+
+/* Notification preference links must fit even at the minimum mobile width. */
+.notification-feed .field-note .text-link { display:inline; white-space:normal; overflow-wrap:anywhere; }
+.notification-settings, .notification-settings > *, .notification-settings .section-links a { min-width:0; max-width:100%; }
+.notification-settings > summary { overflow-wrap:anywhere; }
+.notification-settings > summary svg { flex-shrink:0; }
