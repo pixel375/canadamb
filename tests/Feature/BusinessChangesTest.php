@@ -101,7 +101,9 @@ class BusinessChangesTest extends TestCase
         $decision = ['decision' => 'approved', 'note' => 'Independently confirmed the physical address.'];
         $this->post($queue.'/'.$change, $decision)->assertForbidden();
         $this->actingAs($reviewer)->get($queue)->assertSee('3 Corrected Road');
-        $this->post($queue.'/'.$change, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($queue.'?kind=branch-address&reference='.$change)->assertOk()->assertSee('name="return_filters[reference]" value="'.$change.'"', false);
+        $this->postJson($queue.'/'.$change, $decision + ['return_filters' => ['kind' => 'invalid']])->assertUnprocessable();
+        $this->post($queue.'/'.$change, $decision + ['return_filters' => ['kind' => 'branch-address', 'reference' => $change, 'page' => '2', 'redirect' => 'https://example.test']])->assertRedirect('/admin/business-changes?kind=branch-address&reference='.$change)->assertSessionHasNoErrors();
         $this->assertSame('3 Corrected Road', $branch->fresh()->address);
         $this->assertDatabaseCount('business_locations', 1);
         $this->actingAs($owner)->post($url, ['kind' => 'branch-add', 'address' => '4 New Road'])->assertRedirect()->assertSessionHasNoErrors();

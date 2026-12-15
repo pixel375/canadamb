@@ -12,6 +12,7 @@ use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\LocationScope;
 use App\Support\PublicationCommunity;
+use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,7 @@ class BusinessChangeController extends Controller
         $branches = $item->locations()->with('location')->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->get();
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
         $isOwner = $item->members()->whereKey($request->user()->id)->wherePivot('role', 'owner')->exists();
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn,stale',
-            'kind' => 'nullable|in:branch-add,branch-address,branch-close,branch-reopen,branch-relocate,contact', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->filterRules());
         $items = DB::table('business_change_requests')->where('business_id', $business)
             ->when($site->location_id, fn ($query, $id) => $query->where(fn ($scope) => $scope->where('location_id', $id)->orWhereNull('location_id')))
             ->when(! $isOwner, fn ($query) => $query->where('kind', '!=', 'contact'))
@@ -135,6 +135,7 @@ class BusinessChangeController extends Controller
 
     public function withdraw(Request $request, int $business, int $change)
     {
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         DB::transaction(function () use ($request, $business, $change) {
             Business::lockForUpdate()->findOrFail($business);
             $this->managed($request, $business);
@@ -146,7 +147,7 @@ class BusinessChangeController extends Controller
             $this->decision($change, 'withdrawn', $request->user()->id, $business);
         }, attempts: 3);
 
-        return $this->done($business);
+        return $this->done($business, $filters);
     }
 
     public function queue(Request $request)
@@ -154,7 +155,7 @@ class BusinessChangeController extends Controller
         abort_unless(BusinessChanges::enabled(), 404);
         BoundedPages::validate($request);
         $id = $request->user()->id;
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn,stale', 'reference' => 'nullable|integer|min:1', 'kind' => 'nullable|in:branch-add,branch-address,branch-close,branch-reopen,branch-relocate,contact']);
+        $filters = $request->validate($this->filterRules());
         $items = DB::table('business_change_requests')
             ->join('businesses', 'businesses.id', '=', 'business_change_requests.business_id')
             ->leftJoin('locations', 'locations.id', '=', 'business_change_requests.location_id')
@@ -175,6 +176,7 @@ class BusinessChangeController extends Controller
     public function review(Request $request, int $change)
     {
         abort_unless(BusinessChanges::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         $data = $request->validate(['decision' => 'required|in:approved,rejected', 'note' => 'required|string|min:10|max:1000']);
         try {
             DB::transaction(function () use ($request, $change, $data) {
@@ -197,7 +199,7 @@ class BusinessChangeController extends Controller
             throw ValidationException::withMessages(['decision' => 'The address now conflicts with an existing directory entry.']);
         }
 
-        return redirect('/admin/business-changes')->with('status', 'Business change review saved.');
+        return redirect(ReturnFilters::url('/admin/business-changes', $filters))->with('status', 'Business change review saved.');
     }
 
     private function apply(Business $business, object $row): void
@@ -292,8 +294,13 @@ class BusinessChangeController extends Controller
         Audit::record('business.change-'.$status, $actor, context: ['change' => $change, 'business' => $business]);
     }
 
-    private function done(int $business)
+    private function done(int $business, array $filters = [])
     {
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/changes'))->with('status', 'Business change request updated.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/changes', $filters, $filters ? '#change-history' : ''))->with('status', 'Business change request updated.');
+    }
+    private function filterRules(): array
+    {
+        return ['status' => 'nullable|in:pending,approved,rejected,withdrawn,stale',
+            'kind' => 'nullable|in:branch-add,branch-address,branch-close,branch-reopen,branch-relocate,contact', 'reference' => 'nullable|integer|min:1'];
     }
 }

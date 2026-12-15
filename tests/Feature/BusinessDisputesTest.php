@@ -56,7 +56,9 @@ class BusinessDisputesTest extends TestCase
         $this->post($queue.'/'.$id, $decision)->assertForbidden();
         $this->actingAs($reviewer)->get($queue)->assertSee($data['contact_email']);
         $this->post($queue.'/'.$id, ['decision' => 'escalated', 'note' => $decision['note']])->assertSessionHasErrors('expected_status');
-        $this->post($queue.'/'.$id, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($queue.'?status=pending&reference='.$id)->assertOk()->assertSee('name="return_filters[status]" value="pending"', false);
+        $this->postJson($queue.'/'.$id, $decision + ['return_filters' => ['reference' => ['invalid']]])->assertUnprocessable();
+        $this->post($queue.'/'.$id, $decision + ['return_filters' => ['status' => 'pending', 'reference' => $id, 'page' => '2']])->assertRedirect('/admin/business-disputes?status=pending&reference='.$id)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('business_disputes', ['id' => $id, 'status' => 'escalated']);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $this->assertDatabaseCount('business_memberships', 1);

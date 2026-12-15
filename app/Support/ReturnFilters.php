@@ -17,4 +17,9 @@ final class ReturnFilters
 
         return array_filter($allowed, fn ($value) => $value !== null && $value !== '');
     }
+
+    public static function url(string $path, array $filters): string
+    {
+        return $path.($filters ? '?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986) : '');
+    }
 }

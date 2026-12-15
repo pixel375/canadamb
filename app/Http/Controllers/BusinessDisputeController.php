@@ -9,6 +9,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
 use App\Support\LocationScope;
+use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,7 @@ class BusinessDisputeController extends Controller
     {
         abort_unless(BusinessDisputes::enabled(), 404);
         BoundedPages::validate($request);
-        $filters = $request->validate(['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->filterRules());
         $items = $this->records()->where('claimant_id', $request->user()->id)
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_disputes.id', $reference))
@@ -62,6 +63,7 @@ class BusinessDisputeController extends Controller
     public function withdraw(Request $request, int $dispute)
     {
         abort_unless(BusinessDisputes::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         DB::transaction(function () use ($request, $dispute) {
             $id = $request->user()->id;
             $row = DB::table('business_disputes')->where('claimant_id', $id)->where('id', $dispute)->lockForUpdate()->firstOrFail();
@@ -72,7 +74,7 @@ class BusinessDisputeController extends Controller
             Audit::record('business.dispute-withdrawn', $id, context: ['dispute' => $dispute]);
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/business-disputes'))->with('status', 'Dispute withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/business-disputes', $filters))->with('status', 'Dispute withdrawn.');
     }
 
     public function queue(Request $request)
@@ -80,7 +82,7 @@ class BusinessDisputeController extends Controller
         abort_unless(BusinessDisputes::enabled(), 404);
         BoundedPages::validate($request);
         $id = $request->user()->id;
-        $filters = $request->validate(['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->filterRules());
         $items = $this->records()
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status),
                 fn ($query) => $query->whereIn('business_disputes.status', ['pending', 'escalated']))
@@ -99,6 +101,7 @@ class BusinessDisputeController extends Controller
     public function review(Request $request, int $dispute)
     {
         abort_unless(BusinessDisputes::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         DB::transaction(function () use ($request, $dispute) {
             $initial = DB::table('business_disputes')->where('id', $dispute)->firstOrFail();
             $business = Business::lockForUpdate()->findOrFail($initial->business_id);
@@ -117,7 +120,7 @@ class BusinessDisputeController extends Controller
             Audit::record('business.dispute-'.$data['decision'], $id, context: ['dispute' => $dispute, 'business' => $business->id]);
         }, attempts: 3);
 
-        return redirect('/admin/business-disputes')->with('status', 'Review recorded. Business ownership is unchanged.');
+        return redirect(ReturnFilters::url('/admin/business-disputes', $filters))->with('status', 'Review recorded. Business ownership is unchanged.');
     }
 
     private function checkStatus(object $row, string $expected): void
@@ -141,5 +144,9 @@ class BusinessDisputeController extends Controller
     {
         return DB::table('business_disputes')->join('businesses', 'businesses.id', '=', 'business_disputes.business_id')
             ->select('business_disputes.*', 'businesses.name as business_name');
+    }
+    private function filterRules(): array
+    {
+        return ['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1'];
     }
 }

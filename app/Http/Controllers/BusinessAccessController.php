@@ -12,6 +12,7 @@ use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
 use App\Support\BusinessVerification;
 use App\Support\LocationScope;
+use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -25,8 +26,7 @@ class BusinessAccessController extends Controller
         abort_unless(BusinessAccess::enabled(), 404);
         BoundedPages::validate($request);
         $id = $request->user()->id;
-        $filters = $request->validate(['direction' => 'nullable|in:sent,received', 'status' => 'nullable|in:open,expired,completed,declined,rejected,cancelled',
-            'kind' => 'nullable|in:editor,manager,transfer', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->filterRules());
         $now = now()->toDateTimeString();
         $items = $this->records()->where(fn ($query) => $query->where('requester_id', $id)->orWhere('recipient_id', $id))
             ->when(($filters['direction'] ?? null) === 'sent', fn ($query) => $query->where('requester_id', $id))
@@ -84,6 +84,7 @@ class BusinessAccessController extends Controller
     public function respond(Request $request, int $access)
     {
         abort_unless(BusinessAccess::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         DB::transaction(function () use ($request, $access) {
             [$business, $row] = $this->lockRequest($access);
             $id = $request->user()->id;
@@ -107,12 +108,13 @@ class BusinessAccessController extends Controller
             $this->change($access, 'completed', $id, $business->id);
         }, attempts: 3);
 
-        return $this->done();
+        return $this->done($filters);
     }
 
     public function cancel(Request $request, int $access)
     {
         abort_unless(BusinessAccess::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->filterRules());
         DB::transaction(function () use ($request, $access) {
             [$business, $row] = $this->lockRequest($access);
             $id = $request->user()->id;
@@ -121,7 +123,7 @@ class BusinessAccessController extends Controller
             $this->change($access, 'cancelled', $id, $business->id);
         }, attempts: 3);
 
-        return $this->done();
+        return $this->done($filters);
     }
 
     public function reviewQueue(Request $request)
@@ -219,8 +221,13 @@ class BusinessAccessController extends Controller
         Audit::record('business.access-'.$status, $actor, context: ['request' => $access, 'business' => $business]);
     }
 
-    private function done()
+    private function done(array $filters = [])
     {
-        return redirect(LocationScope::detailUrl('/account/business-access'))->with('status', 'Access request updated.');
+        return redirect(LocationScope::detailUrl('/account/business-access', $filters))->with('status', 'Access request updated.');
+    }
+    private function filterRules(): array
+    {
+        return ['direction' => 'nullable|in:sent,received', 'status' => 'nullable|in:open,expired,completed,declined,rejected,cancelled',
+            'kind' => 'nullable|in:editor,manager,transfer', 'reference' => 'nullable|integer|min:1'];
     }
 }

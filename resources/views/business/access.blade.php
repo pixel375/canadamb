@@ -23,12 +23,13 @@
                 <p class="field-note">Expires {{ \Illuminate\Support\Carbon::parse($item->expires_at)->setTimezone('America/Winnipeg')->format('M j, Y g:i A') }} Manitoba time.</p>
                 @if(!$expired && $item->status === 'pending' && (int) $item->recipient_id === auth()->id())
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-access/'.$item->id.'/respond') }}" class="form-stack">@csrf
+                        <x-return-filter-fields :filters="$filters"/>
                         <p class="field-note">{{ $item->kind === 'transfer' ? 'Acceptance requests independent review. You will not become owner until approved.' : 'Acceptance grants the indicated team role.' }}</p>
                         <x-password-field name="current_password" label="Current password" autocomplete="current-password" :maximum="72" :field-id="'business-access-password-'.$item->id"/>
                         <div class="inline-actions"><button class="button button-primary" name="action" value="accept">Accept</button><button class="button button-outline" name="action" value="decline">Decline</button></div>
                     </form>
                 @endif
-                @if(!$expired && in_array($item->status, ['pending','accepted'], true))<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-access/'.$item->id.'/cancel') }}">@csrf<button class="button button-outline">Cancel request</button></form>@endif
+                @if(!$expired && in_array($item->status, ['pending','accepted'], true))<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-access/'.$item->id.'/cancel') }}">@csrf<x-return-filter-fields :filters="$filters"/><button class="button button-outline">Cancel request</button></form>@endif
             </article>
         @empty<p>{{ array_filter($filters) ? 'No access requests match these filters.' : 'No access requests yet.' }}</p>@endforelse{{ $items->links() }}</section>
     </div>

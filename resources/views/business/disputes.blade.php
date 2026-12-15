@@ -15,6 +15,7 @@
                 @if($item->status === 'escalated')<p>Further independent verification is required. Contact support with the reference number.</p>@endif
                 @if(in_array($item->status, ['pending','escalated'], true))<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-disputes/'.$item->id.'/withdraw') }}">
                     @csrf
+                    <x-return-filter-fields :filters="$filters"/>
                     <input type="hidden" name="expected_status" value="{{ $item->status }}">
                     <button class="button button-outline">Withdraw dispute</button></form>@endif
             </article>

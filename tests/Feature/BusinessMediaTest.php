@@ -91,7 +91,10 @@ class BusinessMediaTest extends TestCase
         $this->get($url.'?size=full')->assertNotFound();
         $branch->update(['location_status' => 'user_selected']);
         $row = DB::table('business_profile_media')->sole();
-        $this->actingAs($owner)->post($base.'/'.$row->id.'/withdraw', ['version' => BusinessMedia::version($row)])->assertRedirect();
+        $this->actingAs($owner)->get($base.'?kind=logo&reference='.$row->id)->assertOk()->assertSee('name="return_filters[kind]" value="logo"', false);
+        $this->get($base.'?kind=gallery')->assertOk()->assertSee('No images match these filters.');
+        $this->postJson($base.'/'.$row->id.'/withdraw', ['version' => BusinessMedia::version($row), 'return_filters' => ['kind' => 'invalid']])->assertUnprocessable();
+        $this->post($base.'/'.$row->id.'/withdraw', ['version' => BusinessMedia::version($row), 'return_filters' => ['kind' => 'logo', 'reference' => $row->id, 'page' => '2']])->assertRedirect('/account/businesses/'.$business->id.'/media?kind=logo&reference='.$row->id.'#media-history');
         $this->get($url.'?size=full')->assertNotFound();
         Storage::disk('local')->assertExists($row->image_path);
         $this->post($base, ['kind' => 'cover', 'rights' => '1', 'photo' => UploadedFile::fake()->image('cover.jpg', 400, 200)])->assertRedirect()->assertSessionHasNoErrors();
@@ -100,7 +103,7 @@ class BusinessMediaTest extends TestCase
         $this->actingAs($reviewer)->post($coverAdmin, array_replace($input, ['version' => BusinessMedia::version($cover)]))->assertRedirect();
         $cover = DB::table('business_profile_media')->where('id', $cover->id)->sole();
         $this->get('https://canadamb.ca/admin/business-media?status=approved')->assertOk()->assertSee('Remove from public view');
-        $this->post($coverAdmin, array_replace($input, ['decision' => 'withdrawn', 'version' => BusinessMedia::version($cover)]))->assertRedirect();
+        $this->post($coverAdmin, array_replace($input, ['decision' => 'withdrawn', 'version' => BusinessMedia::version($cover), 'return_filters' => ['status' => 'approved']]))->assertRedirect('/admin/business-media?status=approved');
         $this->get($public.'/media/'.$cover->id.'?size=full')->assertNotFound();
         $this->post($coverAdmin, array_replace($input, ['decision' => 'withdrawn', 'version' => BusinessMedia::version($cover)]))->assertConflict();
         $inventory = app(PropertyMediaInventory::class)->inspect(50)['business_media'];

@@ -10,6 +10,7 @@ use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
+use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,9 +23,14 @@ class BusinessMediaController extends Controller
     {
         $item = $this->managed($request, $business);
         BoundedPages::validate($request);
-        $items = DB::table('business_profile_media')->where('business_id', $business)->latest('id')->paginate(20)->appends(LocationScope::detailParams());
+        $filters = $request->validate($this->ownerFilters());
+        $items = DB::table('business_profile_media')->where('business_id', $business)
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
+            ->latest('id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
-        return response()->view('business.media', compact('item', 'items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('business.media', compact('item', 'items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, int $business, ListingPhotos $photos)
@@ -62,6 +68,7 @@ class BusinessMediaController extends Controller
 
     public function withdraw(Request $request, int $business, int $media)
     {
+        $filters = ReturnFilters::validated($request, $this->ownerFilters());
         DB::transaction(function () use ($request, $business, $media) {
             Business::lockForUpdate()->findOrFail($business);
             $this->managed($request, $business);
@@ -73,25 +80,26 @@ class BusinessMediaController extends Controller
             Audit::record('business.media-withdrawn', $request->user()->id, context: ['business' => $business, 'media' => $media]);
         });
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media'))->with('status', 'Photo withdrawn. Retained privately pending retention review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media', $filters, $filters ? '#media-history' : ''))->with('status', 'Photo withdrawn. Retained privately pending retention review.');
     }
 
     public function queue(Request $request)
     {
         abort_unless(BusinessMedia::enabled(), 404);
         BoundedPages::validate($request);
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved']);
+        $filters = $request->validate($this->reviewFilters());
         $status = $filters['status'] ?? 'pending';
         $items = BusinessMedia::reviewableBy($request->user()->id)->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
             ->where('business_profile_media.status', $status)
             ->select('business_profile_media.*', 'businesses.name')->orderBy('business_profile_media.id')->paginate(20)->appends($filters);
 
-        return response()->view('admin.business-media', compact('items', 'status'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('admin.business-media', compact('items', 'status', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $media)
     {
         abort_unless(BusinessMedia::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->reviewFilters());
         $data = $request->validate(['decision' => 'required|in:approved,rejected,withdrawn', 'version' => 'required|string|size:64', 'note' => 'required|string|min:10|max:1000', 'confirm' => 'accepted']);
         DB::transaction(function () use ($request, $media, $data) {
             $initial = DB::table('business_profile_media')->where('id', $media)->firstOrFail();
@@ -118,7 +126,7 @@ class BusinessMediaController extends Controller
             Audit::record('business.media-'.$data['decision'], $reviewer, context: ['business' => $business->id, 'media' => $media]);
         }, attempts: 3);
 
-        return redirect('/admin/business-media')->with('status', 'Media decision recorded.');
+        return redirect(ReturnFilters::url('/admin/business-media', $filters))->with('status', 'Media decision recorded.');
     }
 
     public function privateMedia(Request $request, int $business, int $media)
@@ -177,5 +185,13 @@ class BusinessMediaController extends Controller
     {
         return response($this->bytes($row, $full), 200, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
+    }
+    private function ownerFilters(): array
+    {
+        return ['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'kind' => 'nullable|in:logo,cover,gallery', 'reference' => 'nullable|integer|min:1'];
+    }
+    private function reviewFilters(): array
+    {
+        return ['status' => 'nullable|in:pending,approved'];
     }
 }

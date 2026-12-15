@@ -14,6 +14,7 @@
             @if($item->previous_value)<p>Previous: {{ $item->previous_value }}</p>@endif<p>Requested: {{ $item->value }}</p><p>Account #{{ $item->requester_id }}</p>
             @if($item->status === 'pending')
             <form class="form-stack" method="post" action="/admin/business-changes/{{ $item->id }}">@csrf
+                <x-return-filter-fields :filters="$filters"/>
                 <label>Private verification notes<textarea name="note" minlength="10" maxlength="1000" required></textarea></label>
                 <div class="inline-actions"><button name="decision" value="approved" class="button button-primary">Approve verified request</button><button name="decision" value="rejected" class="button button-outline">Reject</button></div>
             </form>

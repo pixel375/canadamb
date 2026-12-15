@@ -51,7 +51,7 @@
             <p class="field-note">{{ $items->total() }} matching requests</p>
             @forelse($items as $row)
             <article class="admin-review-card form-stack"><h3>{{ ucfirst(str_replace('-', ' ', $row->kind)) }}</h3><p>{{ $row->value }} · {{ ucfirst($row->status) }}</p><p class="field-note">Reference #{{ $row->id }} · Submitted {{ \Illuminate\Support\Carbon::parse($row->created_at)->timezone('America/Winnipeg')->format('M j, Y') }}</p>
-                @if($row->status === 'pending' && (int) $row->requester_id === auth()->id())<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes/'.$row->id.'/withdraw') }}">@csrf<button class="button button-outline">Withdraw request</button></form>@endif
+                @if($row->status === 'pending' && (int) $row->requester_id === auth()->id())<form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes/'.$row->id.'/withdraw') }}">@csrf<x-return-filter-fields :filters="$filters"/><button class="button button-outline">Withdraw request</button></form>@endif
             </article>
         @empty<p>{{ array_filter($filters) ? 'No requests match these filters.' : 'No requests submitted.' }}</p>@endforelse{{ $items->links() }}</section>
     </div>

@@ -64,7 +64,9 @@ class BusinessAccessTest extends TestCase
         $this->actingAs($recipient)->get($city.'/account/businesses')->assertOk()->assertSee('1 pending invitation')->assertSee('Review received requests');
         $this->get($main.$dashboard.'/team')->assertNotFound();
         $this->get($city.$dashboard.'/jobs')->assertNotFound();
-        $this->post($city.'/account/business-access/'.$id.'/respond', ['action' => 'accept', 'current_password' => 'password'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->get($city.'/account/business-access?direction=received&status=open&reference='.$id)->assertOk()->assertSee('name="return_filters[direction]" value="received"', false);
+        $this->postJson($city.'/account/business-access/'.$id.'/respond', ['action' => 'accept', 'current_password' => 'password', 'return_filters' => ['status' => 'invalid']])->assertUnprocessable();
+        $this->post($city.'/account/business-access/'.$id.'/respond', ['action' => 'accept', 'current_password' => 'password', 'return_filters' => ['direction' => 'received', 'status' => 'open', 'reference' => $id, 'page' => '2']])->assertSessionHasNoErrors()->assertRedirect('/account/business-access?direction=received&status=open&reference='.$id);
         $this->get($main.'/account/businesses')->assertOk()->assertDontSee('pending invitation')->assertSee('Invitation Lifecycle');
         $this->get($city.$dashboard.'/team')->assertOk();
         $this->get($city.$dashboard.'/jobs')->assertNotFound();
