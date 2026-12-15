@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
+use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,11 +20,12 @@ class AccountPrivacyController extends Controller
     {
         abort_unless(PrivacyRequests::enabled(), 404);
         BoundedPages::validate($request);
-        $filters = $request->validate(['status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review']);
+        $filters = $request->validate($this->memberFilters());
         $owned = DB::table('account_privacy_requests')->where('user_id', $request->user()->id);
         $openCount = (clone $owned)->whereIn('status', ['pending', 'in-review'])->count();
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
             ->latest('id')->paginate(20, ['id', 'kind', 'status', 'created_at', 'updated_at'])->appends($filters);
 
         return view('account.privacy-requests', compact('items', 'filters', 'openCount'));
@@ -51,6 +53,7 @@ class AccountPrivacyController extends Controller
     public function withdraw(Request $request, int $privacy)
     {
         abort_unless(PrivacyRequests::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->memberFilters());
         DB::transaction(function () use ($request, $privacy) {
             $user = User::lockForUpdate()->findOrFail($request->user()->id);
             $item = DB::table('account_privacy_requests')->where('user_id', $user->id)->where('id', $privacy)->lockForUpdate()->firstOrFail();
@@ -61,7 +64,12 @@ class AccountPrivacyController extends Controller
             Audit::record('user.privacy-withdrawn', $user->id, context: ['request' => $privacy]);
         }, attempts: 3);
 
-        return redirect('/account/privacy-requests')->with('status', 'Request withdrawn.');
+        return redirect(ReturnFilters::url('/account/privacy-requests', $filters).($filters ? '#privacy-history' : ''))->with('status', 'Request withdrawn.');
+    }
+
+    private function memberFilters(): array
+    {
+        return ['status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review', 'reference' => 'nullable|integer|min:1'];
     }
 
     public function queue(Request $request)

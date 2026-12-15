@@ -138,7 +138,11 @@ class BusinessAccessTest extends TestCase
             'status' => 'escalated', 'created_at' => now(), 'updated_at' => now()]);
         $this->post($path, $decision)->assertConflict();
         DB::table('business_disputes')->where('id', $dispute)->update(['status' => 'closed']);
-        $this->post($path, $decision)->assertRedirect();
+        $queue = 'https://canadamb.ca/admin/business-transfers';
+        $this->get($queue.'?reference='.$transfer.'&business='.$business->id)->assertOk()->assertSee('Disputed Transfer')->assertSee('name="return_filters[reference]" value="'.$transfer.'"', false);
+        $this->get($queue.'?reference='.($transfer + 1))->assertOk()->assertDontSee('Disputed Transfer');
+        $this->postJson($path, $decision + ['return_filters' => ['reference' => 'invalid']])->assertUnprocessable();
+        $this->post($path, $decision + ['return_filters' => ['reference' => $transfer, 'business' => $business->id, 'page' => 2]])->assertRedirect('/admin/business-transfers?reference='.$transfer.'&business='.$business->id);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $recipient->id, 'role' => 'owner']);
     }
 

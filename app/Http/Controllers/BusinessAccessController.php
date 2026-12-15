@@ -131,7 +131,10 @@ class BusinessAccessController extends Controller
         abort_unless(BusinessAccess::enabled(), 404);
         BoundedPages::validate($request);
         $id = $request->user()->id;
+        $filters = $request->validate($this->transferFilters());
         $items = $this->records()
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_access_requests.id', $reference))
+            ->when($filters['business'] ?? null, fn ($query, $business) => $query->where('business_access_requests.business_id', $business))
             ->where('kind', 'transfer')
             ->where('business_access_requests.status', 'accepted')
             ->where('requester_id', '!=', $id)
@@ -142,14 +145,15 @@ class BusinessAccessController extends Controller
                     ->whereColumn('business_memberships.business_id', 'business_access_requests.business_id')
                     ->where('user_id', $id);
             })
-            ->latest('business_access_requests.id')->paginate(20);
+            ->latest('business_access_requests.id')->paginate(20)->appends($filters);
 
-        return response()->view('admin.business-transfers', compact('items'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('admin.business-transfers', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function review(Request $request, int $access)
     {
         abort_unless(BusinessAccess::enabled(), 404);
+        $filters = ReturnFilters::validated($request, $this->transferFilters());
         DB::transaction(function () use ($request, $access) {
             [$business, $row] = $this->lockRequest($access);
             $id = $request->user()->id;
@@ -173,7 +177,12 @@ class BusinessAccessController extends Controller
             $this->change($access, $data['decision'] === 'approve' ? 'completed' : 'rejected', $id, $business->id);
         }, attempts: 3);
 
-        return redirect('/admin/business-transfers')->with('status', 'Transfer review recorded.');
+        return redirect(ReturnFilters::url('/admin/business-transfers', $filters))->with('status', 'Transfer review recorded.');
+    }
+
+    private function transferFilters(): array
+    {
+        return ['reference' => 'nullable|integer|min:1', 'business' => 'nullable|integer|min:1'];
     }
 
     private function records()

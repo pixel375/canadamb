@@ -87,7 +87,10 @@ class BusinessVerificationTest extends TestCase
             ->assertSee(BusinessVerification::version($pending));
         $decision = $this->confirmation($pending) + ['decision' => 'approved', 'note' => 'Confirmed business authority and email.'];
         $this->postJson($review, ['decision' => 'approved', 'note' => $decision['note'], 'verification_version' => $decision['verification_version']])->assertUnprocessable();
-        $this->post($review, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('https://canadamb.ca/admin/business-verifications?reference='.$pending->id)->assertOk()->assertSee('name="return_filters[reference]" value="'.$pending->id.'"', false);
+        $this->get('https://canadamb.ca/admin/business-verifications?business='.($business->id + 1))->assertOk()->assertDontSee('renewed@example.test');
+        $this->postJson($review, $decision + ['return_filters' => ['business' => 0]])->assertUnprocessable();
+        $this->post($review, $decision + ['return_filters' => ['reference' => $pending->id, 'business' => $business->id]])->assertRedirect('/admin/business-verifications?reference='.$pending->id.'&business='.$business->id)->assertSessionHasNoErrors();
         $this->get($profile)->assertOk()->assertSee('Ownership cycle workshop')->assertDontSee('renewed@example.test');
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertDontSee('renewed@example.test');
         $this->assertSame($owner->email, $owner->fresh()->email);

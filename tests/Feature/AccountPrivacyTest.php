@@ -182,7 +182,10 @@ class AccountPrivacyTest extends TestCase
         $this->get($url.'?status=in-review&kind=deletion')->assertOk()->assertSee('Reference #'.$id);
         $this->get($url.'?status=pending')->assertOk()->assertDontSee('Reference #'.$id)->assertSee('No requests match these filters.');
         $this->assertDatabaseHas('users', ['id' => $member->id]);
-        $this->post($url.'/'.$id.'/withdraw', ['current_password' => 'password'])->assertRedirect();
+        $this->get($url.'?kind=deletion&reference='.$id)->assertOk()->assertSee('name="return_filters[reference]" value="'.$id.'"', false);
+        $this->get($url.'?reference='.($id + 1))->assertOk()->assertSee('No requests match these filters.');
+        $this->postJson($url.'/'.$id.'/withdraw', ['current_password' => 'password', 'return_filters' => ['reference' => 0]])->assertUnprocessable();
+        $this->post($url.'/'.$id.'/withdraw', ['current_password' => 'password', 'return_filters' => ['kind' => 'deletion', 'reference' => $id, 'page' => 2]])->assertRedirect('/account/privacy-requests?kind=deletion&reference='.$id.'#privacy-history');
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'withdrawn']);
         $this->post($url.'/'.$id.'/withdraw')->assertConflict();
         $this->actingAs($admin)->post($queue.'/'.$id.'/inspect')->assertNotFound();
