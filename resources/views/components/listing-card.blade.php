@@ -14,7 +14,7 @@
         </a>
     @endif
     <div class="listing-content">
-        <p class="listing-price">{{ $item->priceLabel() }}</p>
+        <p class="listing-price">{{ $item->priceLabel() }} @if($item->negotiable)<small class="field-note">Negotiable</small>@endif</p>
         <h3>@if($preview){{ $item->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id) }}">{{ $item->title }}</a>@endif</h3>
         @php($details = \App\Support\Marketplace::cardDetails($item))
         @if($details)<p class="listing-meta listing-card-details">{{ implode(' · ', $details) }}</p>@endif

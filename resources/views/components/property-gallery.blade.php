@@ -1,4 +1,4 @@
-@props(['photos', 'title', 'base'])
+@props(['photos', 'title', 'base', 'viewerLabel' => 'Property photo viewer'])
 @if($photos->isNotEmpty())
     <div class="listing-gallery" data-listing-gallery aria-label="Photos of {{ $title }}">
         @foreach($photos as $photo)
@@ -6,7 +6,7 @@
                 <img src="{{ $base }}/{{ $photo->id }}{{ $loop->first ? '?size=full' : '' }}" alt="{{ $title }} — photo {{ $loop->iteration }}" @unless($loop->first) loading="lazy" decoding="async" @endunless>
             </a>
         @endforeach
-        <dialog class="listing-lightbox" data-gallery-dialog aria-label="Property photo viewer">
+        <dialog class="listing-lightbox" data-gallery-dialog aria-label="{{ $viewerLabel }}">
             <div class="listing-lightbox-inner">
                 <div class="listing-lightbox-header"><span data-gallery-counter aria-live="polite"></span><button type="button" class="button button-outline" data-gallery-close aria-label="Close photo viewer">Close</button></div>
                 <div class="listing-lightbox-stage">

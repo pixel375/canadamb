@@ -6,6 +6,7 @@
             <span aria-hidden="true">/</span>
             <a class="text-link" href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter(['category' => $item->category, 'location' => $currentSite->isNetwork() ? \App\Support\LocationScope::currentBrowsing($currentSite)?->slug : null]))) }}">{{ $item->categoryRecord->name }}</a>
         </nav>
+        <x-section-links label="Listing sections" :links="array_filter(['listing-photos' => 'View photos', 'listing-description' => 'Item description', 'listing-seller' => 'Seller and actions', 'listing-safety' => 'Safety tips', 'listing-similar' => ($related->isNotEmpty() ? 'Similar items' : null), 'listing-recent' => ($recent->isNotEmpty() ? 'Nearby items' : null)])"/>
         <div class="listing-detail-layout">
             <article class="panel listing-detail">
                 <h1>{{ $item->title }}</h1>
@@ -13,7 +14,7 @@
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
                 <div class="listing-key-facts">@if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif<span><x-icon name="photo" size="16"/> {{ $item->media->count() }} {{ \Illuminate\Support\Str::plural('photo', $item->media->count()) }}</span></div>
                 @if($item->media->isNotEmpty())
-                    <div class="listing-gallery" data-listing-gallery aria-label="Photos of {{ $item->title }}">
+                    <div class="listing-gallery" id="listing-photos" tabindex="-1" data-section-link-target data-listing-gallery aria-label="Photos of {{ $item->title }}">
                         @foreach($item->media as $photo)
                             <a class="listing-gallery-link" data-gallery-item
                                 href="/marketplace/{{ $item->id }}/photo/{{ $photo->id }}"
@@ -39,9 +40,9 @@
                         </dialog>
                     </div>
                 @else
-                    <div class="listing-detail-no-photo"><x-icon name="photo" size="32"/><span>No photos provided</span></div>
+                    <div class="listing-detail-no-photo" id="listing-photos" tabindex="-1" data-section-link-target><x-icon name="photo" size="32"/><span>No photos provided</span></div>
                 @endif
-                <h2 class="listing-detail-subhead">Description</h2>
+                <h2 class="listing-detail-subhead" id="listing-description" tabindex="-1" data-section-link-target>Description</h2>
                 <p class="prose-text">{{ $item->description }}</p>
                 @if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]) || collect(\App\Support\Marketplace::FIELDS[$item->category] ?? [])->keys()->contains(fn ($field) => is_scalar(($item->getAttribute('attributes') ?? [])[$field] ?? null) && trim((string) ($item->getAttribute('attributes') ?? [])[$field]) !== ''))
                 <dl class="attributes-list">
@@ -55,7 +56,7 @@
             </article>
             <aside class="listing-detail-aside" aria-label="Seller and other listings">
                 <section class="panel seller-panel">
-                    <h2>Seller</h2>
+                    <h2 id="listing-seller" tabindex="-1" data-section-link-target>Seller</h2>
                     <div class="listing-seller-identity"><span class="message-avatar"><x-icon name="person" size="24"/></span><div><p class="seller-name"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id) }}">{{ $item->seller->name }}</a></p>
                     <p class="seller-since">Member since {{ $item->seller->created_at->format('F Y') }}</p></div></div>
                     <a class="text-link seller-inventory-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id, [], '#member-listings') }}">View seller profile · {{ $sellerListingCount }} active {{ \Illuminate\Support\Str::plural('listing', $sellerListingCount) }} <x-icon name="arrow" size="16"/></a>
@@ -78,7 +79,7 @@
                             <form class="form-stack seller-contact" method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/message') }}">
                                 @csrf
                                 <input type="hidden" name="submission" value="{{ \App\Support\MessageSubmission::issue(auth()->id(), \App\Support\MessageSubmission::inquiryScope('/marketplace/'.$item->id.'/message', $item->user_id)) }}">
-                                <label>Message the seller<textarea name="body" maxlength="2000" rows="3" required placeholder="Hi, is this still available?">{{ old('body') }}</textarea></label>
+                                <label>Message the seller<textarea data-character-count name="body" maxlength="2000" rows="3" required placeholder="Hi, is this still available?">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
                                 <button class="button button-primary">Send message</button>
                             </form>
                             @endif
@@ -102,12 +103,12 @@
                         <a class="button button-primary seller-action" href="{{ $currentSite->isNetwork() ? '/login' : '/auth/start' }}">Sign in to message</a>
                     @endauth
                 </section>
-                <section class="panel listing-safety"><h2><x-icon name="shield" size="19"/> Shop safely</h2><p>Inspect the item before paying, meet in a public place when possible, and keep personal or financial details private.</p><a class="text-link" href="/safety">More safety guidance</a></section>
+                <section class="panel listing-safety"><h2 id="listing-safety" tabindex="-1" data-section-link-target><x-icon name="shield" size="19"/> Shop safely</h2><p>Inspect the item before paying, meet in a public place when possible, and keep personal or financial details private.</p><a class="text-link" href="/safety">More safety guidance</a></section>
             </aside>
             <div class="listing-detail-recommendations">
                 @if($related->isNotEmpty())
                     <section class="panel listing-suggestions">
-                        <h2>Similar listings</h2>
+                        <h2 id="listing-similar" tabindex="-1" data-section-link-target>Similar listings</h2>
                         <div class="listing-grid listing-grid-compact">
                             @foreach($related as $suggestion)
                                 <x-listing-card :item="$suggestion"/>
@@ -117,7 +118,7 @@
                 @endif
                 @if($recent->isNotEmpty())
                     <section class="panel listing-suggestions">
-                        <h2>Recently listed nearby</h2>
+                        <h2 id="listing-recent" tabindex="-1" data-section-link-target>Recently listed nearby</h2>
                         <div class="listing-grid listing-grid-compact">
                             @foreach($recent as $suggestion)
                                 <x-listing-card :item="$suggestion"/>

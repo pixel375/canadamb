@@ -380,6 +380,13 @@ class JobPostingTest extends TestCase
             $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches));
             $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame('JobPosting', $schema['@type']);
+            preg_match('/<nav class="section-links" aria-label="Job detail sections">(.*?)<\\/nav>/s', $html, $navigation);
+            $this->assertArrayHasKey(1, $navigation);
+            preg_match_all('/href="#([a-z-]+)"/', $navigation[1], $links);
+            $this->assertGreaterThanOrEqual(4, count($links[1]));
+            foreach ($links[1] as $id) {
+                $this->assertSame(1, substr_count($html, 'id="'.$id.'"'), $id);
+            }
             $this->assertSame("https://brandonmb.ca/jobs/$job->id", $schema['url']);
             $this->assertSame('MB', $schema['jobLocation']['address']['addressRegion']);
             $this->assertSame('CA', $schema['jobLocation']['address']['addressCountry']);

@@ -2281,3 +2281,9 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 /* Community workspace shortcuts use the same responsive sizing as saved content. */
 .community-workspace-navigation { margin-block:12px; }
 .community-workspace-navigation [aria-current=page] { border-color:var(--link); background:var(--soft); color:var(--link); }
+
+/* Keep public detail navigation targets visible and readable on narrow screens. */
+.listing-card .listing-price small { display:inline-block; font-size:.75rem; font-weight:500; }
+.public-profile-layout .panel, .listing-detail-layout .panel { min-width:0; }
+.public-profile-layout :is(p,h1,h2,h3,dd), .listing-detail-layout :is(p,h1,h2,h3,dd), .property-private-detail :is(p,h1,h2,h3) { overflow-wrap:anywhere; }
+.property-private-detail [data-section-link-target] { scroll-margin-top:100px; }

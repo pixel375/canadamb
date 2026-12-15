@@ -15,6 +15,8 @@
             {{ \App\Models\PropertyListing::TYPES[$item->property_type] }}
             {{ $item->bedrooms === null ? '' : ' · '.$item->bedrooms.' bed' }}
             {{ $item->bathrooms === null ? '' : ' · '.$item->bathrooms.' bath' }}
+            @if($item->floor_area !== null) · {{ number_format($item->floor_area) }} sq ft @endif
+            @if($item->acreage !== null) · {{ $item->acreage }} acres @endif
         </p>
         @if($item->brokerage_name)<p class="field-note">Brokerage: {{ $item->brokerage_name }}</p>@endif
     </div>

@@ -1,7 +1,8 @@
 <x-layouts.site title="Privacy requests">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>Privacy requests</h1></div></div>
-        <section class="panel form-stack"><h2>New privacy request</h2><p>Requests are reviewed privately. Submitting a request does not delete or disable your account.</p>
+        <x-section-links label="Privacy request sections" :links="array_filter(['privacy-new' => 'Make a request', 'privacy-history' => 'Track requests'])"/>
+        <section class="panel form-stack"><h2 id="privacy-new" tabindex="-1" data-section-link-target>New privacy request</h2><p>Requests are reviewed privately. Submitting a request does not delete or disable your account.</p>
             <a class="text-link" href="/account/data-export">Download your available data first</a>
             <form class="form-stack" method="post" action="/account/privacy-requests">@csrf
                 <label>Request type<select name="kind"><option value="deletion">Account deletion</option><option value="data-review">More complete access to my data</option></select></label>
@@ -10,8 +11,8 @@
                 <button class="button button-primary">Submit private request</button>
             </form>
         </section>
-        <section class="panel form-stack"><h2>Request history</h2><p>{{ $openCount }} open {{ \Illuminate\Support\Str::plural('request', $openCount) }} across your account.</p>
-            <details class="search-disclosure" @if($errors->any()) open @endif><summary>Filter history <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
+        <section class="panel form-stack"><h2 id="privacy-history" tabindex="-1" data-section-link-target>Request history</h2><p>{{ $openCount }} open {{ \Illuminate\Support\Str::plural('request', $openCount) }} across your account.</p>
+            <details class="search-disclosure" @if($errors->any() || filled($filters['status'] ?? null) || filled($filters['kind'] ?? null)) open @endif><summary>Filter history <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
             <form method="get" action="/account/privacy-requests" class="form-stack">
                 <div class="form-grid"><label>Status<select name="status"><option value="">All statuses</option>@foreach(['pending', 'in-review', 'withdrawn', 'responded'] as $state)<option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ ucfirst(str_replace('-', ' ', $state)) }}</option>@endforeach</select></label>
                 <label>Request type<select name="kind"><option value="">All types</option><option value="deletion" @selected(($filters['kind'] ?? '') === 'deletion')>Account deletion</option><option value="data-review" @selected(($filters['kind'] ?? '') === 'data-review')>Data review</option></select></label></div>

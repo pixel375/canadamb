@@ -28,27 +28,28 @@
                 <p>{{ $item->branch->location->name }} · Posted {{ $item->published_at->diffForHumans() }}</p>
             </div>
         </header>
+        <x-section-links label="Job detail sections" :links="array_filter(['job-overview' => 'Overview', 'job-description' => 'Read description', 'job-apply' => 'Application details', 'job-employer' => 'Employer profile', 'job-related' => ($related->isNotEmpty() ? 'Other opportunities' : null)])"/>
         <div class="public-profile-layout">
             <div class="public-profile-main">
                 <section class="panel">
-                    <h2>Job overview</h2>
+                    <h2 id="job-overview" tabindex="-1" data-section-link-target>Job overview</h2>
                     <dl class="job-detail-facts">
                         <div><dt>Employment type</dt><dd>{{ \App\Support\JobBoard::TYPES[$item->employment_type] }}</dd></div>
                         <div><dt>Workplace</dt><dd>{{ \App\Support\JobBoard::WORKPLACES[$item->workplace] }}</dd></div>
                         <div><dt>Pay</dt><dd>{{ $item->payLabel() ? $item->payLabel().' CAD' : 'Not specified' }}</dd></div>
                         <div><dt>Location</dt><dd>{{ $item->branch->location->name }}, Manitoba</dd></div>
                     </dl>
-                    <h2 class="listing-detail-subhead">Job description</h2><p class="prose-text">{{ $item->description }}</p>
+                    <h2 class="listing-detail-subhead" id="job-description" tabindex="-1" data-section-link-target>Job description</h2><p class="prose-text">{{ $item->description }}</p>
                 </section>
                 @if($related->isNotEmpty())
-                    <section class="panel"><h2>More jobs from this employer</h2>
+                    <section class="panel"><h2 id="job-related" tabindex="-1" data-section-link-target>More jobs from this employer</h2>
                         @foreach($related as $other)<x-job-result :item="$other" :show-description="false"/>@endforeach
                     </section>
                 @endif
             </div>
             <aside class="public-profile-aside">
                 <section class="panel form-stack">
-                    <h2>Apply for this job</h2><x-content-report-link type="job" :target="$item->id"/>
+                    <h2 id="job-apply" tabindex="-1" data-section-link-target>Apply for this job</h2><x-content-report-link type="job" :target="$item->id"/>
                     <p>Applications close <strong>{{ $item->closing_on->format('F j, Y') }}</strong> (Manitoba time).</p>
                     <a href="{{ $item->apply_url }}" rel="nofollow ugc" class="button button-primary">Apply on the employer’s site <x-icon name="arrow" size="16"/></a>
                     <p class="field-note">Applications are handled by the employer, not CanadaMB. Do not pay application fees or share sensitive information before verifying the employer.</p><a class="text-link" href="/contact?topic=business">Raise a concern about this job</a>
@@ -57,6 +58,7 @@
                             <input type="hidden" name="return_to" value="job">
                             <button class="button button-outline seller-action" aria-pressed="{{ $saved ? 'true' : 'false' }}"><x-icon :name="$saved ? 'check' : 'tag'" size="17"/> {{ $saved ? 'Remove saved job' : 'Save job' }}</button>
                         </form>
+                        @if($saved)<p class="field-note">Saved to your account. <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/saved-jobs') }}">View saved jobs</a></p>@endif
                     @endauth
                 </section>
                 @php($inquiryRecipient = auth()->check() && auth()->user()->hasVerifiedEmail() ? \App\Support\BusinessInquirySettings::recipient($item->branch->business, true) : null)
@@ -64,7 +66,7 @@
                     <x-inquiry-form :path="'/jobs/'.$item->id.'/message'" :recipient="$inquiryRecipient" label="Ask about this job"/>
                 @endif
                 <section class="panel form-stack">
-                    <h2>About the employer</h2>
+                    <h2 id="job-employer" tabindex="-1" data-section-link-target>About the employer</h2>
                     <p><strong>{{ $item->branch->business->name }}</strong></p><p>{{ $item->branch->location->name }}</p>
                     @if(app(\App\Support\BusinessDirectory::class)->enabled(request()->attributes->get('site')))
                         <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$item->branch->business->slug) }}">View business profile <x-icon name="arrow" size="16"/></a>
