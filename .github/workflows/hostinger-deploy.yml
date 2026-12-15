@@ -150,7 +150,7 @@ jobs:
     name: Approved private Hostinger production-prelaunch update
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: hostinger-prelaunch
     env:
       DEPLOY_SHA: ${{ inputs.commit_sha }}
@@ -209,7 +209,7 @@ jobs:
           # archive extraction or Composer install is needed before reclamation.
           if git cat-file -e "$DEPLOY_SHA:deploy/reclaim-inactive-code.sh" 2>/dev/null; then
             if ! git show "$DEPLOY_SHA:deploy/reclaim-inactive-code.sh" | \
-              ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+              ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o StrictHostKeyChecking=yes \
                 -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
                 -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
                 "$SSH_USER@$SSH_HOST" bash -s -- --pre-intake; then
@@ -220,10 +220,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          # Only this idempotent pre-activation intake step is retried.
+          # Retry only this idempotent pre-activation intake step (six bounded attempts).
+          # Upload and activation use longer connection establishment, not remote replay.
           # Exit 255 is SSH transport failure; remote validation errors stop.
-          for attempt in 1 2 3; do
-          if ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+          for attempt in 1 2 3 4 5 6; do
+          if ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=1 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
               "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" <<'REMOTE'
@@ -246,16 +247,16 @@ jobs:
             break
           else
             code=$?
-            if [[ "$code" != 255 || "$attempt" == 3 ]]; then exit "$code"; fi
+            if [[ "$code" != 255 || "$attempt" == 6 ]]; then exit "$code"; fi
             echo "::warning::Intake SSH transport failed (attempt $attempt); retrying."
-            sleep "$((attempt * 5))"
+            sleep "$((attempt * 10))"
           fi
           done
       - name: Upload only reviewed public assets into private intake
         shell: bash
         run: |
           set -Eeuo pipefail
-          scp -B -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+          scp -B -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=3 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -P "$SSH_PORT" \
               /tmp/canadamb-download/canadamb-build.tgz \
@@ -272,7 +273,8 @@ jobs:
             [[ "$ALLOW_DATABASE_CHANGES" == true && ( "$REVIEWED_FEATURE_MANIFEST" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' || "$REVIEWED_FEATURE_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ) ]] || exit 1
             manifest_arg="$REVIEWED_FEATURE_MANIFEST"
           fi
-          ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+          # OpenSSH may retry establishing the connection; never replay activation.
+          ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=3 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
               "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE'
