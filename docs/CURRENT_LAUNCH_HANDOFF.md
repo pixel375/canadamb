@@ -170,3 +170,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.216 — controller formatting correction (CI pending)
 
 .215 backend 49597937541 stopped at Pint: five missing method-separation blank lines across four controllers. Apply exact Pint-reported whitespace corrections only; no changes to filter or authorization behavior. Fresh exact CI and guarded deployment pending; .214 remains last verified live.
+
+### v0.9.217 — scope media browser QA to upload and filter forms (CI pending)
+
+.216 backend 49598484952 and integrated 49598484627 passed; desktop/staged 49598484955 failed because the new history filter adds a second kind selector. Scope upload interactions to the upload form; exercise the separate history filter, reference selection and retained withdrawal context. Preserve existing image approval/privacy checks. No production implementation or policy changes. Exact fresh CI and rollout pending; .214 last verified live.
