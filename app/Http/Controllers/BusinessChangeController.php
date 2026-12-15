@@ -298,6 +298,7 @@ class BusinessChangeController extends Controller
     {
         return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/changes', $filters, $filters ? '#change-history' : ''))->with('status', 'Business change request updated.');
     }
+
     private function filterRules(): array
     {
         return ['status' => 'nullable|in:pending,approved,rejected,withdrawn,stale',

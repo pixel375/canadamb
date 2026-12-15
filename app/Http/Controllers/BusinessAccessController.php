@@ -225,6 +225,7 @@ class BusinessAccessController extends Controller
     {
         return redirect(LocationScope::detailUrl('/account/business-access', $filters))->with('status', 'Access request updated.');
     }
+
     private function filterRules(): array
     {
         return ['direction' => 'nullable|in:sent,received', 'status' => 'nullable|in:open,expired,completed,declined,rejected,cancelled',

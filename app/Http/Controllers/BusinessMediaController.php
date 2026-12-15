@@ -186,10 +186,12 @@ class BusinessMediaController extends Controller
         return response($this->bytes($row, $full), 200, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
     }
+
     private function ownerFilters(): array
     {
         return ['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'kind' => 'nullable|in:logo,cover,gallery', 'reference' => 'nullable|integer|min:1'];
     }
+
     private function reviewFilters(): array
     {
         return ['status' => 'nullable|in:pending,approved'];

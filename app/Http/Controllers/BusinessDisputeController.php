@@ -145,6 +145,7 @@ class BusinessDisputeController extends Controller
         return DB::table('business_disputes')->join('businesses', 'businesses.id', '=', 'business_disputes.business_id')
             ->select('business_disputes.*', 'businesses.name as business_name');
     }
+
     private function filterRules(): array
     {
         return ['status' => 'nullable|in:pending,escalated,closed,withdrawn', 'reference' => 'nullable|integer|min:1'];

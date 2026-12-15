@@ -166,3 +166,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.215 — business management queue continuity (CI pending)
 
 .214 exact 0ac31f0dda606eac92d676d306c9ce10a463f52e all three CI and guarded rollout 49593444666 passed, independent DB/access 152727648182 and PWA/access 152727648162 green. A55 extends allowlisted return filters to branch/contact withdrawals and reviews, access response/cancel, dispute withdrawals/reviews and media moderation; adds owner media status/type/reference filtering, active filter disclosure, history anchors and counts. Reset changed page, keep portal browsing context on owner redirects, preserve decision authorization, credentials, exact versions and transactional behavior. Test tampering, valid fixed destinations, hidden inputs and matching media. No migrations, feature flags, gates, news or policy changes. Exact .215 CI and guarded deployment pending.
+
+### v0.9.216 — controller formatting correction (CI pending)
+
+.215 backend 49597937541 stopped at Pint: five missing method-separation blank lines across four controllers. Apply exact Pint-reported whitespace corrections only; no changes to filter or authorization behavior. Fresh exact CI and guarded deployment pending; .214 remains last verified live.
