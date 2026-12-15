@@ -90,7 +90,7 @@
         'business-updates' => ($networkSettings['modules']['businesses'] ?? false) ? 'Business updates' : null,
         'community' => ($networkSettings['modules']['community'] ?? false) ? 'Discussions' : null,
         'jobs' => ($networkSettings['modules']['jobs'] ?? false) ? 'Jobs' : null,
-        'real-estate' => $marketEnabled && config('network.real_estate_public_listings') ? 'Real Estate' : null,
+        'real-estate' => $marketEnabled && \App\Support\PublicProperties::enabled($site) ? 'Real Estate' : null,
         'news' => ($networkSettings['modules']['news'] ?? false) ? 'News' : null,
         'events' => ($networkSettings['modules']['events'] ?? false) ? 'Events' : null,
     ]);

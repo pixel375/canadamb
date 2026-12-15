@@ -174,3 +174,7 @@ Exact .198 backend 49214710099 and Other Rural browser 49214710036 passed; deskt
 ### v0.9.217 — scope media browser QA to upload and filter forms (CI pending)
 
 .216 backend 49598484952 and integrated 49598484627 passed; desktop/staged 49598484955 failed because the new history filter adds a second kind selector. Scope upload interactions to the upload form; exercise the separate history filter, reference selection and retained withdrawal context. Preserve existing image approval/privacy checks. No production implementation or policy changes. Exact fresh CI and rollout pending; .214 last verified live.
+
+### v0.9.218 — media disclosure QA and property discovery consistency (CI pending)
+
+.217 backend 49602764096 and integrated 49602764071 passed; desktop 49602764204 timed out locating hidden role inside collapsed media filter. Locate actual details via reference input, open summary, then exercise form and original assertion. Owner reported Real Estate coming soon. .214 independent audit 152727648182 confirms private property preview/bookmarks enabled both portals and public advertising off; home and Marketplace had hardcoded coming-soon labels and header search used public flag instead of guarded effective availability. Align display with PublicProperties::enabled; explain private preview and keep public advertising disabled, preserve gates/authorization and publication rules. Two-host disposable password-gated discovery test. No migrations, flags, listing creation, or public opening. Exact CI and rollout pending.

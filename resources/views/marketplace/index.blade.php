@@ -83,11 +83,12 @@
                                 </a>
                             </article>
                         @endforeach
-                        <a class="market-category-card market-category-upcoming" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" aria-label="Browse Real Estate categories, listings coming later">
+                        @php($propertyBrowseEnabled = \App\Support\PublicProperties::enabled(request()->attributes->get('site')))
+                        <a class="market-category-card{{ $propertyBrowseEnabled ? '' : ' market-category-upcoming' }}" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" aria-label="{{ $propertyBrowseEnabled ? 'Browse Real Estate listings' : 'Browse Real Estate categories, listings coming later' }}">
                             <span class="market-category-icon" aria-hidden="true"><x-icon name="house" size="25"/></span>
                             <span class="market-category-name">Real Estate</span>
                             <span class="market-category-description">Explore homes, rentals, acreages and land in a dedicated section.</span>
-                            <span class="market-category-coming">Coming later</span>
+                            @unless($propertyBrowseEnabled)<span class="market-category-coming">Coming later</span>@endunless
                         </a>
                     </div>
                 @endif

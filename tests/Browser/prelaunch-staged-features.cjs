@@ -172,8 +172,11 @@ const password = 'New-browser-qa-42';
         await mediaCard.getByText('Pending', { exact: true }).waitFor();
         const privateImage = await mediaCard.locator('img').getAttribute('src');
         const mediaId = privateImage.split('/').pop();
-        const filter = page.locator('form').filter({ has: page.getByRole('button', { name: 'Filter images', exact: true }) });
-        await filter.locator('..').locator('summary').click();
+        // The filter button is initially hidden inside a collapsed details.
+        // Find the disclosure by its DOM input, not a hidden accessible role.
+        const mediaFilters = page.locator('details.saved-search-disclosure').filter({ has: page.locator('input[name="reference"]') });
+        await mediaFilters.locator('summary').click();
+        const filter = mediaFilters.locator('form');
         await filter.locator('select[name="kind"]').selectOption('gallery');
         await filter.locator('input[name="reference"]').fill(mediaId);
         await filter.getByRole('button', { name: 'Filter images', exact: true }).click();
