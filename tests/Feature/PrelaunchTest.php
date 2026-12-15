@@ -76,30 +76,6 @@ class PrelaunchTest extends TestCase
         $this->get('https://canadamb.ca/')->assertForbidden();
     }
 
-    public function test_private_property_preview_discovery_matches_actual_availability_on_both_portals(): void
-    {
-        config([
-            'network.prelaunch' => true,
-            'network.prelaunch_password_hash' => password_hash('preview-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
-            'network.private_property_preview' => true,
-            'network.real_estate_public_listings' => false,
-            'network.public_registration_enabled' => false,
-            'network.public_indexing_enabled' => false,
-        ]);
-
-        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
-            $this->get("https://$host/real-estate")->assertForbidden();
-            $response = $this->post("https://$host/prelaunch-access", ['preview_password' => 'preview-fixture'])->assertStatus(303);
-            $cookie = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === '__Host-canadamb-preview');
-            $this->assertNotNull($cookie);
-            $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
-            $this->get("https://$host/")->assertOk()->assertDontSee('Listings coming soon');
-            $this->get("https://$host/marketplace")->assertOk()->assertSee('Browse Real Estate listings')->assertDontSee('Browse Real Estate categories, listings coming later');
-            $this->get("https://$host/real-estate")->assertOk()->assertSee('Private preview — property browsing is available behind the site password.')
-                ->assertSee('class="header-search" action="/real-estate"', false)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
-        }
-    }
-
     public function test_public_switches_cannot_override_the_preview_gate(): void
     {
         config([

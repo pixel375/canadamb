@@ -111,8 +111,16 @@ const fs = require('node:fs');
             for (const width of [320, 390, 768, 1024, 1280, 1440]) {
                 await page.setViewportSize({ width, height: 900 });
                 await page.goto(host);
-                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-                    'Horizontal overflow at ' + host + ' ' + width);
+                const overflow = await page.evaluate(() => ({
+                    width: document.documentElement.scrollWidth,
+                    viewport: innerWidth,
+                    elements: [...document.querySelectorAll('body *')].filter(el => {
+                        const r = el.getBoundingClientRect();
+                        return r.width && r.right > innerWidth + 1 && getComputedStyle(el).position !== 'fixed';
+                    }).slice(0, 12).map(el => ({ tag: el.tagName, class: String(el.className).slice(0, 120), right: Math.round(el.getBoundingClientRect().right) })),
+                }));
+                check(overflow.width <= overflow.viewport,
+                    'Horizontal overflow at ' + host + ' ' + width + ': ' + JSON.stringify(overflow));
                 // The homepage search switches between genuine server-side GET routes.
                 // Each mode has an independent form; switching requires no JavaScript.
                 const homeSearch = page.locator('.home-unified-search');
