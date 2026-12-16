@@ -25,7 +25,7 @@ jobs:
       - name: Resolve compatible security patches without scripts or installation
         run: |
           cp composer.lock /tmp/original.lock
-          composer update 'vlucas/phpdotenv:^5.8.1' --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
+          composer update 'symfony/error-handler:~7.4.27' 'symfony/http-foundation:~7.4.27' 'symfony/http-kernel:~7.4.27' 'symfony/mailer:~7.4.27' 'symfony/mime:~7.4.27' 'symfony/psr-http-message-bridge:~7.4.27' 'symfony/routing:~7.4.27' 'symfony/serializer:~7.4.27' --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
           composer validate --strict
           composer audit --locked
       - name: Emit only resolved package metadata and lock checksum
