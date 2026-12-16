@@ -10,7 +10,7 @@
     <p class="field-note seller-results-count">{{ $suggestions->total() }} matching custom communities</p>
     @forelse($suggestions as $suggestion)
         <article class="panel item-row">
-            <div><h2>{{ $suggestion->name }}</h2><small class="field-note">Suggestion #{{ $suggestion->id }} · {{ $suggestion->request_count }} {{ \Illuminate\Support\Str::plural('member', $suggestion->request_count) }}</small></div>
+            <div><h2>{{ $suggestion->name }}</h2><small class="field-note"><span>Suggestion #{{ $suggestion->id }}</span> · <span>{{ $suggestion->request_count }} {{ \Illuminate\Support\Str::plural('member', $suggestion->request_count) }}</span></small></div>
             <form method="post" action="/admin/community-suggestions/{{ $suggestion->id }}">@csrf
                 <input type="hidden" name="action" value="add">
                 @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach

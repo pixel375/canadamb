@@ -74,10 +74,19 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         }
         await login(admin, 'browser-admin@example.test', 'browser-qa-admin-password-only');
         await visit(admin, '/admin/community-suggestions');
+        const suggestionForm = admin.locator('form[method=get][action="/admin/community-suggestions"]');
+        await suggestionForm.locator('xpath=ancestor::details[1]/summary').click();
+        await suggestionForm.getByLabel('Community name').fill(name);
+        await suggestionForm.getByRole('button', { name: 'Filter suggestions', exact: true }).click();
+        await admin.waitForURL(url => url.pathname === '/admin/community-suggestions' && url.searchParams.get('q') === name);
+        await admin.getByText('1 matching custom communities', { exact: true }).waitFor();
         const card = admin.locator('article').filter({ has: admin.getByRole('heading', { name, exact: true }) });
         await card.getByText('1 member', { exact: true }).waitFor();
+        await card.getByText(/^Suggestion #[1-9][0-9]*$/).waitFor();
         await card.getByRole('button', { name: 'Add to list', exact: true }).click();
         await card.waitFor({ state: 'detached' });
+        await admin.getByText('0 matching custom communities', { exact: true }).waitFor();
+        check(new URL(admin.url()).searchParams.get('q') === name, 'Promotion lost community search context');
         await visit(member, '/communities');
         check(await member.locator('select[name=location] option:checked').textContent() === name, 'Promotion did not preserve the selected location');
         check(await member.locator('select[name=location]').inputValue() === slug, 'Promotion changed the location identity');
