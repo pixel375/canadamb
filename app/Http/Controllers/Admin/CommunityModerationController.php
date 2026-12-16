@@ -22,7 +22,8 @@ class CommunityModerationController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate(['status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn', 'q' => 'nullable|string|max:100',
-            'location' => 'nullable|integer|exists:locations,id']);
+            'location' => 'nullable|integer|exists:locations,id', 'kind' => 'required_with:reference|nullable|in:threads,replies,events',
+            'reference' => 'nullable|integer|min:1']);
         $location = $filters['location'] ?? null;
         $reviewer = $request->user();
         $scope = LocalModeration::scope($reviewer);
@@ -47,6 +48,12 @@ class CommunityModerationController extends Controller
         $totals = [];
         $status = $filters['status'] ?? null;
         foreach (['threads' => $threads, 'replies' => $replies, 'events' => $events] as $name => $query) {
+            if (filled($filters['kind'] ?? null) && $filters['kind'] !== $name) {
+                $query->whereRaw('1 = 0');
+            }
+            if (isset($filters['reference'])) {
+                $query->whereKey($filters['reference']);
+            }
             $breakdown = (clone $query)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
             $totals[$name] = $status === null ? (int) $breakdown->sum() : (int) ($breakdown[$status] ?? 0);
             foreach ($breakdown as $key => $count) {
@@ -172,10 +179,12 @@ class CommunityModerationController extends Controller
     private function returnFilters(Request $request, string $section): array
     {
         $data = $request->validate([
-            'return_filters' => 'sometimes|array:status,q,location,threads,replies,events',
+            'return_filters' => 'sometimes|array:status,q,location,kind,reference,threads,replies,events',
             'return_filters.status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn',
             'return_filters.q' => 'nullable|string|max:100',
             'return_filters.location' => 'nullable|integer|exists:locations,id',
+            'return_filters.kind' => 'required_with:return_filters.reference|nullable|in:threads,replies,events',
+            'return_filters.reference' => 'nullable|integer|min:1',
             'return_filters.threads' => 'nullable|integer|min:2',
             'return_filters.replies' => 'nullable|integer|min:2',
             'return_filters.events' => 'nullable|integer|min:2',

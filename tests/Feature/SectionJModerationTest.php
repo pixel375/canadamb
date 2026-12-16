@@ -51,7 +51,7 @@ class SectionJModerationTest extends TestCase
         $assign = $base.'/members/'.$local->id.'/local-moderator';
         $payload = ['location_id' => $brandon, 'version' => LocalModeration::version($local->id, null), 'current_password' => 'password', 'confirm_change' => '1'];
         $this->actingAs($admin)->post($assign, $payload)->assertNotFound();
-        config(['network.local_moderation' => true]);
+        config(['network.local_moderation' => true, 'network.content_reports' => true]);
         $this->actingAs($operator)->post($assign, $payload)->assertForbidden();
         $this->post($base.'/community/threads/'.$staff->id, ['action' => 'approve', 'version' => $staff->fresh()->contentVersion()])->assertForbidden();
         $this->actingAs($admin)->post($assign, $payload)->assertRedirect()->assertSessionHasNoErrors();
@@ -74,6 +74,16 @@ class SectionJModerationTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
+        $this->get($base.'/community?kind=threads&reference='.$allowed->id)->assertOk()
+            ->assertSee('Discussion #'.$allowed->id)->assertSee('name="return_filters[kind]" value="threads"', false)
+            ->assertSee('name="return_filters[reference]" value="'.$allowed->id.'"', false)
+            ->assertViewHas('threads', fn ($items) => $items->total() === 1)->assertViewHas('events', fn ($items) => $items->total() === 0)
+            ->assertDontSee('Related reports');
+        foreach ([$foreign, $own] as $thread) {
+            $this->get($base.'/community?kind=threads&reference='.$thread->id)->assertOk()->assertViewHas('threads', fn ($items) => $items->total() === 0);
+        }
+        $this->getJson($base.'/community?reference='.$allowed->id)->assertUnprocessable()->assertJsonValidationErrors('kind');
+        $this->getJson($base.'/community?kind=invalid&reference='.$allowed->id)->assertUnprocessable()->assertJsonValidationErrors('kind');
         $this->get($base.'/community?location='.$other)->assertForbidden();
         $this->get($base.'/members')->assertForbidden();
         $this->get($base.'/content-reports')->assertForbidden();
@@ -92,10 +102,16 @@ class SectionJModerationTest extends TestCase
         foreach ([$ownReply, $foreignReply] as $item) {
             $this->post($base.'/community/replies/'.$item->id, [])->assertForbidden();
         }
-        $this->post($base.'/community/replies/'.$reply->id, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base.'/community?kind=replies&reference='.$reply->id)->assertOk()->assertSee('Reply #'.$reply->id)
+            ->assertViewHas('threads', fn ($items) => $items->total() === 0)->assertViewHas('replies', fn ($items) => $items->total() === 1);
+        $this->postJson($base.'/community/replies/'.$reply->id, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion(), 'return_filters' => ['reference' => $reply->id]])->assertUnprocessable()->assertJsonValidationErrors('return_filters.kind');
+        $this->post($base.'/community/replies/'.$reply->id, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion(), 'return_filters' => ['kind' => 'replies', 'reference' => $reply->id, 'replies' => 2]])
+            ->assertRedirect('/admin/community?kind=replies&reference='.$reply->id.'&location='.$brandon.'#replies')->assertSessionHasNoErrors();
         $eventData = ['author_id' => $author->id, 'title' => 'Scoped event fixture', 'body' => 'Event details for local review.', 'category' => 'community', 'organizer' => 'Fixture organizer', 'venue' => 'Community hall', 'starts_at' => now()->addDays(3)];
         $localEvent = CommunityEvent::create($eventData + ['location_id' => $brandon]);
         $foreignEvent = CommunityEvent::create($eventData + ['location_id' => $other]);
+        $this->get($base.'/community?kind=events&reference='.$localEvent->id)->assertOk()->assertSee('Event #'.$localEvent->id)->assertViewHas('events', fn ($items) => $items->total() === 1);
+        $this->get($base.'/community?kind=events&reference='.$foreignEvent->id)->assertOk()->assertViewHas('events', fn ($items) => $items->total() === 0);
         $this->post($base.'/community/events/'.$foreignEvent->id, [])->assertForbidden();
         $this->post($base.'/community/events/'.$localEvent->id, ['action' => 'approve', 'version' => $localEvent->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('approved', $localEvent->fresh()->status);

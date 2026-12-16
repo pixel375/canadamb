@@ -118,6 +118,32 @@ final class ContentReports
         return $target instanceof Message ? 'Reported private message' : ($target->title ?? $target->name ?? 'Discussion reply');
     }
 
+    public static function relatedReviewPath(string $type, Model $target): ?string
+    {
+        $id = (int) $target->id;
+        $section = match ($type) {
+            'discussion' => 'threads',
+            'reply' => $target->thread?->status === 'approved' || in_array($target->status, ['rejected', 'withdrawn'], true) ? 'replies' : null,
+            'event' => 'events',
+            default => null,
+        };
+        if ($section !== null) {
+            return '/admin/community?kind='.$section.'&reference='.$id.'#'.$section;
+        }
+        if (in_array($type, ['business', 'business-update'], true)) {
+            $section = $type === 'business' ? 'profiles' : 'updates';
+            $history = $target->status === 'pending' ? 'pending' : 'completed';
+
+            return '/admin/business-review?history='.$history.'&kind='.$section.'&reference='.$id.'#'.$section;
+        }
+
+        return match ($type) {
+            'job' => '/admin/jobs?reference='.$id,
+            'profile' => '/admin/members?reference='.$id,
+            default => null,
+        };
+    }
+
     public static function summary(Model $target): string
     {
         return $target instanceof User ? 'Public display name only.' : (string) ($target->body ?? $target->description ?? '');

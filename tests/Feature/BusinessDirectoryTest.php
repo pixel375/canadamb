@@ -135,6 +135,13 @@ class BusinessDirectoryTest extends TestCase
             ->assertViewHas('queues', fn ($queues) => count($queues) >= 2 && collect($queues)->every(fn ($queue) => $queue['count'] > 0))
             ->assertSee('Needs attention')->assertSee('Business profiles')->assertSee('Business updates');
         $this->get('https://canadamb.ca/admin?queue=invalid')->assertSessionHasErrors('queue');
+        $own = Business::where('slug', 'review-count-'.$admin->id)->sole();
+        $foreign = Business::where('slug', 'review-count-'.$other->id)->sole();
+        $review = 'https://canadamb.ca/admin/business-review';
+        $this->get($review.'?kind=profiles&reference='.$own->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 0);
+        $this->get($review.'?kind=profiles&reference='.$foreign->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
+        $ownUpdate = BusinessUpdate::where('author_id', $admin->id)->sole();
+        $this->get($review.'?kind=updates&reference='.$ownUpdate->id)->assertOk()->assertViewHas('updates', fn ($items) => $items->total() === 0);
     }
 
     public function test_selected_business_update_withdrawal_is_atomic_and_role_scoped(): void
@@ -338,9 +345,17 @@ class BusinessDirectoryTest extends TestCase
         $this->post($url.'/'.$business->id, $input + ['return_filters' => ['location' => 'invalid']])->assertSessionHasErrors('return_filters.location');
         $this->assertSame('pending', $business->fresh()->status);
         $this->get($url.'?q=Repair&claims_page=2')->assertOk()->assertSee('name="return_filters[claims_page]" value="2"', false);
+        $this->get($url.'?kind=profiles&reference='.$business->id)->assertOk()->assertSee('Business #'.$business->id)
+            ->assertSee('name="return_filters[reference]" value="'.$business->id.'"', false)
+            ->assertViewHas('businesses', fn ($items) => $items->total() === 1)->assertViewHas('claims', fn ($items) => $items->total() === 0)
+            ->assertViewHas('updates', fn ($items) => $items->total() === 0)->assertViewHas('imports', fn ($items) => $items->total() === 0);
+        $this->getJson($url.'?reference='.$business->id)->assertUnprocessable()->assertJsonValidationErrors('kind');
+        $this->postJson($url.'/'.$business->id, $input + ['return_filters' => ['reference' => $business->id]])->assertUnprocessable()->assertJsonValidationErrors('return_filters.kind');
         $this->post($url.'/'.$business->id, $input + ['return_filters' => ['q' => '0', 'page' => '2', 'claims_page' => '2', 'redirect' => 'https://example.com']])
             ->assertRedirect('/admin/business-review?q=0&claims_page=2#profiles');
         $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Historical record')->assertDontSee('action="/admin/business-review/'.$business->id.'"', false);
+        $this->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
+        $this->actingAs($owner)->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertForbidden();
     }
 
     public function test_import_preview_and_explicit_branch_grouping_do_not_merge_unrelated_profiles(): void
@@ -531,10 +546,12 @@ class BusinessDirectoryTest extends TestCase
         ])->assertRedirect();
         $this->actingAs($claimant);
         $this->put("https://brandonmb.ca/account/businesses/$business->id", ['description' => 'Repairs bicycles.'])->assertNotFound();
-        $this->actingAs($admin)->post("https://canadamb.ca/admin/business-claims/$claimId", [
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review?kind=claims&reference='.$claimId)->assertOk()
+            ->assertSee('Claim #'.$claimId)->assertViewHas('claims', fn ($items) => $items->total() === 1)->assertViewHas('businesses', fn ($items) => $items->total() === 0);
+        $this->post("https://canadamb.ca/admin/business-claims/$claimId", [
             'decision' => 'approved', 'notes' => 'Matched the registration and confirmed control of contact email.',
-            'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'updates_page' => '3'],
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&updates_page=3#claims');
+            'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'updates_page' => '3', 'kind' => 'claims', 'reference' => $claimId],
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&updates_page=3&kind=claims&reference='.$claimId.'#claims');
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $claimant->id, 'role' => 'owner']);
         $this->assertDatabaseHas('business_claims', ['user_id' => $competitor->id, 'status' => 'superseded']);
         $this->actingAs($claimant)->put("https://brandonmb.ca/account/businesses/$business->id", [
@@ -586,7 +603,9 @@ class BusinessDirectoryTest extends TestCase
         $this->actingAs($claimant);
         $this->get("https://brandonmb.ca/account/businesses/$business->id")->assertOk()->assertSee('Recent business updates')->assertSee('Workshop opens Saturday')->assertSee('Pending');
         $update = DB::table('business_updates')->value('id');
-        $this->actingAs($admin)->post("https://canadamb.ca/admin/business-updates/$update", [
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update)->assertOk()
+            ->assertSee('Update #'.$update)->assertViewHas('updates', fn ($items) => $items->total() === 1)->assertViewHas('claims', fn ($items) => $items->total() === 0);
+        $this->post("https://canadamb.ca/admin/business-updates/$update", [
             'decision' => 'approved', 'notes' => 'Reviewed the update.', 'version' => BusinessUpdate::findOrFail($update)->reviewVersion(),
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Saturday');

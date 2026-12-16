@@ -276,9 +276,19 @@ async function pwaAcceptance(browser, storageState, check) {
             const card = reviewer.locator('#claims article').filter({ has: reviewer.getByRole('heading', { name: claimTitle, exact: true }) });
             await card.waitFor();
             check((await card.innerText()).includes(claimEvidence), 'Reviewer cannot see submitted evidence');
+            const claimReference = (await card.innerText()).match(/Claim #(\d+)/)?.[1];
+            check(!!claimReference, 'Claim review reference missing');
+            const filters = reviewer.locator('details.saved-search-disclosure').filter({ has: reviewer.locator('select[name=kind]') });
+            await filters.locator('summary').click();
+            await filters.locator('select[name=kind]').selectOption('claims');
+            await filters.locator('input[name=reference]').fill(claimReference);
+            await filters.getByRole('button', { name: 'Filter reviews', exact: true }).click();
+            await reviewer.waitForURL(url => url.searchParams.get('kind') === 'claims' && url.searchParams.get('reference') === claimReference);
+            await card.waitFor();
+            check(await reviewer.locator('#profiles').count() === 0 && await reviewer.locator('#claims article').count() === 1, 'Exact claim filter did not isolate review record');
             await card.locator('[name=notes]').fill('Synthetic independent review of disposable fixture.');
             await card.getByRole('button', { name: 'Approve', exact: true }).click();
-            await reviewer.waitForURL(url => url.pathname === '/admin/business-review' && url.hash === '#claims');
+            await reviewer.waitForURL(url => url.pathname === '/admin/business-review' && url.hash === '#claims' && url.searchParams.get('reference') === claimReference);
             independentReviewerState = await reviewerContext.storageState();
         } finally { await reviewerContext.close(); }
         for (const host of [main, city]) {
@@ -531,6 +541,19 @@ async function pwaAcceptance(browser, storageState, check) {
             await reviewer.goto(main + '/admin/content-reports?reference=' + reportReference);
             const reportCard = reviewer.locator('article.admin-review-card').filter({ hasText: reportExplanation });
             await reportCard.waitFor();
+            const discussionReference = discussionPath.split('/').pop();
+            await reviewer.setViewportSize({ width: 768, height: 900 });
+            await reportCard.getByRole('link', { name: 'Open related review record', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname === '/admin/community' && url.searchParams.get('kind') === 'threads' && url.searchParams.get('reference') === discussionReference);
+            const discussionCard = reviewer.locator('#threads article.admin-review-card');
+            check(await discussionCard.count() === 1 && (await discussionCard.innerText()).includes('Community garden neighbours'), 'Report did not open exact discussion');
+            check(await reviewer.locator('#replies').count() === 0 && await reviewer.locator('#events').count() === 0, 'Related review did not isolate content type');
+            check(await reviewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Exact moderation review overflows at tablet width');
+            await discussionCard.getByRole('link', { name: 'Related reports', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname === '/admin/content-reports' && url.searchParams.get('type') === 'discussion' && url.searchParams.get('target_reference') === discussionReference);
+            await reportCard.waitFor();
+            await reviewer.goto(main + '/admin/content-reports?reference=' + reportReference);
+            await reviewer.setViewportSize({ width: 1440, height: 900 });
             await reportCard.locator('[name=note]').fill(reportNote);
             await reportCard.getByRole('button', { name: 'Resolve report', exact: true }).click();
             await reviewer.getByText('Report review recorded. Content visibility has not been changed.', { exact: true }).waitFor();

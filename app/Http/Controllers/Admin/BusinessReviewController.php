@@ -38,6 +38,8 @@ class BusinessReviewController extends Controller
             'businesses' => Business::with('locations.location')->whereIn('status', $history ? ['active', 'rejected'] : ['pending'])
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('locations', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
+                ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'profiles' ? $query : $query->whereRaw('1 = 0'))
+                ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
                 ->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id))->latest()->latest('id')->paginate(15)->appends($filters + array_diff_key($pages, ['page' => true]))->fragment('profiles'),
             'claims' => DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
                 ->join('users', 'users.id', '=', 'business_claims.user_id')->whereIn('business_claims.status', $history ? ['approved', 'rejected', 'withdrawn', 'superseded'] : ['pending'])
@@ -47,6 +49,8 @@ class BusinessReviewController extends Controller
                         $query->whereRaw("LOWER(businesses.name) LIKE ? ESCAPE '!'", [$pattern]);
                     }
                 })
+                ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'claims' ? $query : $query->whereRaw('1 = 0'))
+                ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('business_claims.id', $id))
                 ->where('business_claims.user_id', '!=', $request->user()->id)
                 ->whereNotExists(function ($query) use ($request) {
                     $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_claims.business_id')
@@ -56,10 +60,14 @@ class BusinessReviewController extends Controller
             'updates' => BusinessUpdate::with('branch.business', 'branch.location')->whereIn('status', $history ? ['approved', 'rejected', 'withdrawn'] : ['pending'])
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('branch', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
+                ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'updates' ? $query : $query->whereRaw('1 = 0'))
+                ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
                 ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
                 ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
                 ->latest()->latest('id')->paginate(15, ['*'], 'updates_page')->appends($filters + array_diff_key($pages, ['updates_page' => true]))->fragment('updates'),
             'imports' => DB::table('business_import_runs')->join('business_sources', 'business_sources.id', '=', 'business_import_runs.source_id')
+                ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'imports' ? $query : $query->whereRaw('1 = 0'))
+                ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('business_import_runs.id', $id))
                 ->latest('business_import_runs.id')->paginate(15, ['business_import_runs.*', 'business_sources.name'], 'imports_page')->appends($filters + array_diff_key($pages, ['imports_page' => true]))->fragment('imports'),
         ]);
     }
@@ -200,7 +208,9 @@ class BusinessReviewController extends Controller
     private function filterRules(string $prefix = ''): array
     {
         return [$prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id',
-            $prefix.'history' => 'nullable|in:pending,completed'];
+            $prefix.'history' => 'nullable|in:pending,completed',
+            $prefix.'kind' => 'required_with:'.$prefix.'reference|nullable|in:profiles,claims,updates,imports',
+            $prefix.'reference' => 'nullable|integer|min:1'];
     }
 
     private function returnFilters(Request $request, string $resetPage): array
@@ -211,7 +221,7 @@ class BusinessReviewController extends Controller
         }
         $nested = ['return_filters' => 'nullable|array'];
         foreach ($rules as $key => $rule) {
-            $nested['return_filters.'.$key] = $rule;
+            $nested['return_filters.'.$key] = $key === 'kind' ? str_replace('required_with:reference', 'required_with:return_filters.reference', $rule) : $rule;
         }
         $data = $request->validate($nested);
         $allowed = array_intersect_key($data['return_filters'] ?? [], $rules);

@@ -1,6 +1,7 @@
 <x-layouts.admin title="Job moderation">
     <div class="page-intro"><div><h1>Job moderation</h1><p>Review employer submissions and published jobs.</p></div></div>
     <x-admin-queue-filters path="/admin/jobs" :filters="$filters" :counts="$counts" :statuses="['pending','approved','rejected','expired','withdrawn']" :places="$places" search-label="Search job title or description" reference-label="Job reference"/>
+    @php($reportLinks = \App\Support\ContentReports::enabled())
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ($items->currentPage() > 1 ? ['page' => $items->currentPage()] : []))
     <p class="field-note seller-results-count">{{ $items->total() }} matching job postings</p>
     @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
@@ -26,6 +27,7 @@
                     <a class="text-link" rel="noreferrer" href="{{ $item->apply_url }}">{{ $item->apply_url }}</a>
                 </div>
                 <p class="prose-text">{{ $item->description }}</p>
+                @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=job&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if(in_array($item->status, ['pending', 'approved'], true))
                 <label class="checkbox"><input form="job-batch-review" type="checkbox" name="jobs[]" value="{{ $item->id }}"> Select this posting for review</label>
                 <input form="job-batch-review" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">

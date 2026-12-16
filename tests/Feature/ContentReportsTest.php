@@ -141,7 +141,7 @@ class ContentReportsTest extends TestCase
         $this->post($admin.'/'.$report->id, ['note' => 'Conflicted moderator attempt.'])->assertForbidden();
         $this->actingAs($reviewer)->get($chat)->assertNotFound();
         $this->get($admin)->assertOk()->assertSee('View reported message')->assertDontSee($message->body)->assertDontSee($other->body)
-            ->assertViewHas('counts', fn ($counts) => (int) $counts->get('pending') === 1);
+            ->assertViewHas('counts', fn ($counts) => (int) $counts->get('pending') === 1)->assertDontSee('Open related review record');
         $this->post($admin.'/'.$report->id.'/evidence')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($message->body)->assertDontSee($other->body);
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-message-accessed']);
         $this->post($admin.'/'.$report->id, ['note' => 'Independent review completed.'])->assertRedirect();
@@ -156,7 +156,8 @@ class ContentReportsTest extends TestCase
         $this->post($profile, $data)->assertRedirect();
         $this->assertDatabaseCount('content_reports', 2);
         $this->actingAs($sender)->get($admin)->assertDontSee($data['explanation']);
-        $this->actingAs($reviewer)->get($admin)->assertSee($sender->name)->assertDontSee($sender->email);
+        $this->actingAs($reviewer)->get($admin)->assertSee($sender->name)->assertDontSee($sender->email)
+            ->assertSee('href="/admin/members?reference='.$sender->id.'"', false);
         $this->get('https://canadamb.ca/admin/members?reference='.$sender->id)->assertOk()
             ->assertSee('href="/admin/content-reports?type=profile&amp;target_reference='.$sender->id.'"', false);
         $this->get($admin.'?type=profile&target_reference='.$sender->id.'&reason=harassment&sort=oldest')
@@ -191,6 +192,13 @@ class ContentReportsTest extends TestCase
         $this->get($eventUrl)->assertOk()->assertDontSee('Join event discussion');
         $this->post('https://canadamb.ca/admin/community/threads/'.$thread->id, ['action' => 'approve', 'version' => $thread->fresh()->contentVersion()])->assertRedirect();
         $this->get($eventUrl)->assertSee('Join event discussion');
+        config(['network.content_reports' => true]);
+        $reporter = User::factory()->withLaunchTerms()->create();
+        $this->actingAs($reporter)->post('https://brandonmb.ca/account/report/event/'.$event->id, ['reason' => 'other', 'explanation' => 'Event report navigation fixture.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports?type=event')->assertOk()
+            ->assertSee('href="/admin/community?kind=events&amp;reference='.$event->id.'#events"', false);
+        $this->get('https://canadamb.ca/admin/community?kind=events&reference='.$event->id)->assertOk()
+            ->assertSee('href="/admin/content-reports?type=event&amp;target_reference='.$event->id.'"', false);
         $this->get($threadUrl)->assertOk()->assertSee('Go to event');
         $this->get('https://brandonmb.ca/events')->assertSee('href="/community/'.$thread->id.'"', false);
         $this->actingAs($owner)->get($threadUrl)->assertOk()->assertSee('Manage linked event')->assertDontSee('Edit my discussion');
@@ -254,7 +262,13 @@ class ContentReportsTest extends TestCase
         $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['type' => 'invalid']])->assertUnprocessable();
         $this->postJson($review, ['note' => 'Independent review completed.', 'return_filters' => ['target_reference' => $business->id]])->assertUnprocessable();
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'pending']);
-        $this->get('https://canadamb.ca/admin/content-reports?sort=oldest')->assertOk()->assertSeeInOrder(['Report #'.$report.' ·', 'Reported job']);
+        $this->get('https://canadamb.ca/admin/content-reports?sort=oldest')->assertOk()->assertSeeInOrder(['Report #'.$report.' ·', 'Reported job'])
+            ->assertSee('href="/admin/business-review?history=completed&amp;kind=profiles&amp;reference='.$business->id.'#profiles"', false)
+            ->assertSee('href="/admin/jobs?reference='.$job->id.'"', false);
+        $this->get('https://canadamb.ca/admin/business-review?history=completed&kind=profiles&reference='.$business->id)->assertOk()->assertSee('Report Business')
+            ->assertSee('href="/admin/content-reports?type=business&amp;target_reference='.$business->id.'"', false);
+        $this->get('https://canadamb.ca/admin/jobs?reference='.$job->id)->assertOk()->assertSee('Reported job')
+            ->assertSee('href="/admin/content-reports?type=job&amp;target_reference='.$job->id.'"', false);
         $this->post($review, ['note' => 'Independent review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report,
             'target_reference' => $business->id, 'reason' => 'misleading', 'sort' => 'oldest']])
             ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report.'&target_reference='.$business->id.'&reason=misleading&sort=oldest');
@@ -354,7 +368,11 @@ class ContentReportsTest extends TestCase
         $this->get($history.'?status=resolved&type=discussion')->assertOk()->assertSee('1 awaiting review')->assertSee('0 completed');
         $this->actingAs($author)->get($history)->assertOk()->assertDontSee($data['explanation']);
         $this->get('https://canadamb.ca/admin/content-reports')->assertForbidden();
-        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports')->assertOk()->assertSee($data['explanation'])->assertSee($thread->title);
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports')->assertOk()->assertSee($data['explanation'])->assertSee($thread->title)
+            ->assertSee('href="/admin/community?kind=threads&amp;reference='.$thread->id.'#threads"', false);
+        $this->get('https://canadamb.ca/admin/community?kind=threads&reference='.$thread->id)->assertOk()->assertSee($thread->title)->assertDontSee($other->title)
+            ->assertDontSee('id="replies"', false)
+            ->assertSee('href="/admin/content-reports?type=discussion&amp;target_reference='.$thread->id.'"', false);
         $id = DB::table('content_reports')->value('id');
         $this->post('https://canadamb.ca/admin/content-reports/'.$id, ['note' => 'Internal review completed.'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('approved', $thread->fresh()->status);
