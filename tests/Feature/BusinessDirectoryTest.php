@@ -551,7 +551,7 @@ class BusinessDirectoryTest extends TestCase
         $this->post("https://canadamb.ca/admin/business-claims/$claimId", [
             'decision' => 'approved', 'notes' => 'Matched the registration and confirmed control of contact email.',
             'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'updates_page' => '3', 'kind' => 'claims', 'reference' => $claimId],
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&updates_page=3&kind=claims&reference='.$claimId.'#claims');
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&kind=claims&reference='.$claimId.'&updates_page=3#claims');
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $claimant->id, 'role' => 'owner']);
         $this->assertDatabaseHas('business_claims', ['user_id' => $competitor->id, 'status' => 'superseded']);
         $this->actingAs($claimant)->put("https://brandonmb.ca/account/businesses/$business->id", [
