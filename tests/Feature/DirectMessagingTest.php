@@ -120,6 +120,12 @@ class DirectMessagingTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'message.official-started', 'actor_id' => $admin->id]);
         $this->get($base.$path)->assertNotFound();
         $this->actingAs($recipient)->get($base.'/account/messages?kind=official')->assertOk()->assertViewHas('direct', true)->assertSee('Official administrator')->assertDontSee('Direct member conversation');
+        $this->withCookie('canadamb_community', 'winnipeg')->get($base.'/account/messages?browse=brandon')->assertOk()
+            ->assertSee('href="/account/settings?browse=brandon#direct-messaging-preferences"', false);
+        $this->get($base.'/account/messages?browse=')->assertOk()
+            ->assertSee('href="/account/settings?browse=#direct-messaging-preferences"', false);
+        $this->get('https://brandonmb.ca/account/messages?browse=winnipeg')->assertOk()
+            ->assertSee('href="/account/settings#direct-messaging-preferences"', false);
         config(['network.direct_messaging' => false]);
         $this->get($base.'/account/messages?kind=official')->assertNotFound();
         $this->get($base.'/account/messages')->assertOk()->assertViewHas('extended', true)->assertViewHas('direct', false)->assertDontSee('Messaging preferences');

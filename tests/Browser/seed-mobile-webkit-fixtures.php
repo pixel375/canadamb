@@ -1,0 +1,38 @@
+<?php
+
+/**
+ * Disposable WebKit QA fixtures. Never seed these into a live site.
+ */
+
+use App\Models\Conversation;
+use App\Models\Listing;
+use App\Models\Location;
+use App\Models\User;
+use App\Support\Marketplace;
+use Illuminate\Contracts\Console\Kernel;
+
+require dirname(__DIR__, 2).'/vendor/autoload.php';
+
+$app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+if (! app()->isLocal() || ! config('network.development_hosts') || ! config('network.prelaunch') || config('database.default') !== 'sqlite') {
+    fwrite(STDERR, "Refusing to seed WebKit fixtures outside isolated local SQLite private QA.\n");
+    exit(1);
+}
+
+$member = User::factory()->withLaunchTerms()->create([
+    'name' => 'WebKit QA Member',
+    'email' => 'webkit-member@example.test',
+    'password' => 'webkit-qa-password-only',
+    'email_verified_at' => now(),
+]);
+$seller = User::factory()->withLaunchTerms()->create(['name' => 'WebKit QA Seller']);
+$listing = Listing::create([
+    'user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+    'title' => 'WebKit QA bookshelf', 'description' => 'Disposable private browser fixture.',
+    'category' => 'furniture', 'condition' => 'good', 'price_cents' => 4500, 'status' => 'pending',
+]);
+app(Marketplace::class)->changeStatus($listing, 'active', null);
+$thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $member->id, 'seller_id' => $seller->id]);
+$thread->messages()->create(['sender_id' => $seller->id, 'body' => 'WebKit private inbox fixture.']);

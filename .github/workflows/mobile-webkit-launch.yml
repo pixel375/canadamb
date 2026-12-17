@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/mobile-webkit-launch.yml'
       - 'tests/Browser/mobile-webkit-launch.cjs'
+      - 'tests/Browser/seed-mobile-webkit-fixtures.php'
 
 permissions:
   contents: read
@@ -13,7 +14,7 @@ permissions:
 jobs:
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     env:
       APP_ENV: local
       APP_DEBUG: 'false'
@@ -28,6 +29,10 @@ jobs:
       CANADAMB_PRELAUNCH_IPS: 127.0.0.1,::1
       CANADAMB_PUBLIC_REGISTRATION_ENABLED: 'false'
       CANADAMB_PUBLIC_INDEXING_ENABLED: 'false'
+      CANADAMB_SSO_ENABLED: 'true'
+      CANADAMB_PUSH_DELIVERY: 'false'
+      CANADAMB_ANNOUNCEMENT_DELIVERY: 'false'
+      CANADAMB_NEWS_POLLING: 'false'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,11 +52,21 @@ jobs:
           php artisan key:generate
           touch database/database.sqlite
           php artisan migrate:fresh --seed --force
+          php artisan passport:keys --force
+          php artisan network:sync-sso
+          php tests/Browser/seed-mobile-webkit-fixtures.php
           npm ci
           npm run build
           npm install --no-save --package-lock=false playwright@1.56.1
-          sudo apt-get update -o Acquire::Retries=3 -qq
-          npx playwright install --with-deps webkit
+          installed=0
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 -qq && npx playwright install --with-deps webkit; then
+              installed=1
+              break
+            fi
+            sleep 5
+          done
+          test "$installed" = 1
       - name: Verify iPhone-style WebKit behavior on both localhost portals
         run: |
           php artisan serve --host=127.0.0.1 --port=8000 --no-reload > "$RUNNER_TEMP/webkit-fixture.log" 2>&1 &

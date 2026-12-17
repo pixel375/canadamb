@@ -2,7 +2,7 @@
     <div class="container page-shell message-workspace">
         <div class="page-intro message-inbox-heading"><h1>Messages</h1>
             @if(auth()->user()->hasVerifiedEmail() && $direct)
-                <a class="compact-icon" href="/account/settings#direct-messaging-preferences" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
+                <a class="compact-icon" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#direct-messaging-preferences') }}" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
             @endif
         </div>
         <x-member-push-button/>
