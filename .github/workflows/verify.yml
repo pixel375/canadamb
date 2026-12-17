@@ -89,6 +89,8 @@ jobs:
         run: python3 tests/Tools/test_hostinger_connectivity.py
       - name: Test operational audit annotations without hosting access
         run: python3 tests/Deployment/test_assessment_annotations.py
+      - name: Verify bounded postdeploy retry decisions without network access
+        run: python3 tests/Deployment/test_postdeploy_retry.py
       - name: Rehearse two-release and two-backup retention
         if: github.event_name == 'workflow_dispatch' && inputs.exercise_recovery
         run: bash tests/Deployment/hostinger-retention.sh
