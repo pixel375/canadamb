@@ -92,6 +92,7 @@ final class SearchRecovery
                 $query += LocationScope::detailParams();
             }
         }
+        if ($request->is('marketplace')) {
             $query['view'] = 'all';
         }
         $destination = $path.($query === [] ? '' : '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986));
