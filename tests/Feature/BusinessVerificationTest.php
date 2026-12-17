@@ -75,7 +75,18 @@ class BusinessVerificationTest extends TestCase
         $input = $this->details() + ['profile_version' => $business->fresh()->profileVersion(),
             'business_email' => 'renewed@example.test', 'authority_evidence' => 'Updated authority evidence from the business office.'];
         $this->actingAs($recipient)->postJson($path, $input)->assertNotFound();
-        $this->actingAs($owner)->get($path)->assertOk()->assertSee('Request verification');
+        $workspace = '/account/businesses/'.$business->id.'/verification';
+        $networkPath = 'https://canadamb.ca'.$workspace;
+        $this->actingAs($owner)->withCookie('canadamb_community', 'winnipeg')->get($path.'?browse=winnipeg')->assertOk()->assertSee('Request verification')
+            ->assertSee('action="'.$workspace.'"', false);
+        $this->get($networkPath.'?browse=brandon')->assertOk()->assertSee('action="'.$workspace.'?browse=brandon"', false)
+            ->assertSee('href="/account/businesses/'.$business->id.'?browse=brandon"', false);
+        $this->post($networkPath.'?browse=brandon', $input)->assertRedirect($workspace.'?browse=brandon')->assertSessionHasNoErrors();
+        $pending = BusinessVerification::pendingRenewal($business->id, $owner->id);
+        $this->get($networkPath.'?browse=')->assertOk()->assertSee('action="'.$workspace.'/withdraw?browse="', false);
+        $this->post($networkPath.'/withdraw?browse=', ['verification_version' => BusinessVerification::version($pending)])
+            ->assertRedirect($workspace.'?browse=')->assertSessionHasNoErrors();
+        $this->assertNull(BusinessVerification::pendingRenewal($business->id, $owner->id));
         $this->post($path, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->postJson($path, $input)->assertStatus(409);
         $pending = BusinessVerification::pendingRenewal($business->id, $owner->id);

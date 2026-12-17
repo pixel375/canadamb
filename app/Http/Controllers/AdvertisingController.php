@@ -10,7 +10,9 @@ use App\Support\BoundedPages;
 use App\Support\CommercialCatalog;
 use App\Support\CommercialRecords;
 use App\Support\KeywordSearch;
+use App\Support\LocationScope;
 use App\Support\NetworkSettings;
+use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -24,8 +26,7 @@ class AdvertisingController extends Controller
         BoundedPages::validate($request);
         $locations = $item->openLocations()->pluck('location_id');
         $portals = Site::where('status', 'active')->where(fn ($query) => $query->whereNull('location_id')->orWhereIn('location_id', $locations))->orderBy('name')->get();
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',
-            'site_id' => 'nullable|integer|exists:sites,id', 'placement' => ['nullable', Rule::in(array_keys(CommercialCatalog::PLACEMENTS))]]);
+        $filters = $request->validate($this->historyRules());
         $owned = AdvertisingCampaign::where('business_id', $business);
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $historyPortals = Site::whereIn('id', (clone $owned)->select('site_id'))->orderBy('name')->get(['id', 'name']);
@@ -33,7 +34,7 @@ class AdvertisingController extends Controller
             ->when($filters['site_id'] ?? null, fn ($query, $id) => $query->where('site_id', $id))
             ->when($filters['placement'] ?? null, fn ($query, $placement) => $query->where('placement', $placement))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))->latest('id')->paginate(15)->appends($filters);
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))->latest('id')->paginate(15)->appends($filters + LocationScope::detailParams());
         $catalog = CommercialCatalog::fromSettings(app(NetworkSettings::class)->published());
         $trial = CommercialRecords::hasTrial($item);
         $canExport = $trial && config('network.commercial_trial_export');
@@ -65,6 +66,7 @@ class AdvertisingController extends Controller
     public function store(Request $request, int $business, NetworkSettings $settings)
     {
         $this->owned($request, $business);
+        $returnFilters = ReturnFilters::validated($request, $this->historyRules());
         $data = $request->validate([
             'site_id' => 'required|integer|min:1',
             'placement' => ['required', Rule::in(array_keys(CommercialCatalog::PLACEMENTS))],
@@ -103,23 +105,25 @@ class AdvertisingController extends Controller
             Audit::record('advertising.requested', $request->user()->id, context: ['campaign' => $campaign->id, 'business' => $business]);
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/advertising')->with('status', 'Private campaign request submitted. No advertising or payment has been activated.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/advertising', $returnFilters))->with('status', 'Private campaign request submitted. No advertising or payment has been activated.');
     }
 
     public function edit(Request $request, int $business, int $campaign)
     {
         $item = $this->owned($request, $business);
         $campaign = AdvertisingCampaign::where('business_id', $business)->where('status', 'pending')->findOrFail($campaign);
+        $returnFilters = ReturnFilters::validated($request, $this->historyRules());
         $locations = $item->openLocations()->pluck('location_id');
         $portals = Site::where('status', 'active')->where(fn ($query) => $query->whereNull('location_id')->orWhereIn('location_id', $locations))->orderBy('name')->get();
         $catalog = CommercialCatalog::fromSettings(app(NetworkSettings::class)->published());
 
-        return view('business.edit-campaign', compact('item', 'campaign', 'portals', 'catalog'));
+        return view('business.edit-campaign', compact('item', 'campaign', 'portals', 'catalog', 'returnFilters'));
     }
 
     public function revise(Request $request, int $business, int $campaign, NetworkSettings $settings)
     {
         $this->owned($request, $business);
+        $returnFilters = ReturnFilters::validated($request, $this->historyRules());
         $data = $request->validate([
             'version' => 'required|string|size:64', 'site_id' => 'required|integer|min:1',
             'placement' => ['required', Rule::in(array_keys(CommercialCatalog::PLACEMENTS))],
@@ -162,12 +166,13 @@ class AdvertisingController extends Controller
             Audit::record('advertising.revised', $request->user()->id, context: ['campaign' => $campaign, 'business' => $business]);
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/advertising')->with('status', 'Pending campaign saved. No advertising or payment has been activated.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/advertising', $returnFilters))->with('status', 'Pending campaign saved. No advertising or payment has been activated.');
     }
 
     public function withdraw(Request $request, int $business, int $campaign)
     {
         $this->owned($request, $business);
+        $returnFilters = ReturnFilters::validated($request, $this->historyRules());
         $data = $request->validate(['version' => 'required|string|size:64']);
         DB::transaction(function () use ($request, $business, $campaign, $data) {
             Business::lockForUpdate()->findOrFail($business);
@@ -179,7 +184,13 @@ class AdvertisingController extends Controller
             Audit::record('advertising.withdrawn', $request->user()->id, context: ['campaign' => $campaign]);
         }, attempts: 3);
 
-        return redirect('/account/businesses/'.$business.'/advertising')->with('status', 'Campaign request withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/advertising', $returnFilters))->with('status', 'Campaign request withdrawn.');
+    }
+
+    private function historyRules(): array
+    {
+        return ['status' => 'nullable|in:pending,approved,rejected,withdrawn', 'q' => 'nullable|string|max:100',
+            'site_id' => 'nullable|integer|exists:sites,id', 'placement' => ['nullable', Rule::in(array_keys(CommercialCatalog::PLACEMENTS))]];
     }
 
     private function owned(Request $request, int $business): Business

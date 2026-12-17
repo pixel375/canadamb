@@ -39,7 +39,7 @@ final class SearchRecovery
             && ! array_diff($fields, ['q', 'view', 'kind', 'role', 'sort', 'page', 'history']);
         // Drop only an invalid optional return context on known owned GET
         // editors/history pages; ordinary edit validation is not redirected.
-        $returnContext = (bool) preg_match('~^(?:marketplace/new|account/listings/[1-9][0-9]*/(?:edit|duplicate|history)|account/properties/(?:new|[1-9][0-9]*(?:/(?:edit|duplicate))?)|account/businesses/[1-9][0-9]*/jobs/[1-9][0-9]*/(?:edit|duplicate)|account/(?:discussions|replies|events)/[1-9][0-9]*/edit)$~D', $request->path())
+        $returnContext = (bool) preg_match('~^(?:marketplace/new|account/listings/[1-9][0-9]*/(?:edit|duplicate|history)|account/properties/(?:new|[1-9][0-9]*(?:/(?:edit|duplicate))?)|account/businesses/[1-9][0-9]*/jobs/[1-9][0-9]*/(?:edit|duplicate)|account/businesses/[1-9][0-9]*/advertising/[1-9][0-9]*/edit|account/(?:discussions|replies|events)/[1-9][0-9]*/edit)$~D', $request->path())
             && ! array_filter($fields, fn ($field) => $field !== 'return_filters' && ! str_starts_with($field, 'return_filters.'));
         // Other detail recovery is limited to the page parameter on known paginated views.
         $detailPage = isset($error->errors()['page'])

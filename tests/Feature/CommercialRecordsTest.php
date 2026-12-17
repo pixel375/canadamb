@@ -51,14 +51,28 @@ class CommercialRecordsTest extends TestCase
         $site = Site::where('code', 'brandon')->sole();
         $base = 'https://canadamb.ca/account/businesses/'.$business->id.'/advertising';
         $data = ['site_id' => $site->id, 'placement' => 'home-banner', 'title' => 'Pending original', 'body' => 'Private planning text', 'starts_on' => today('America/Winnipeg')->addWeek()->toDateString(), 'weeks' => 2];
-        $this->actingAs($owner)->post($base, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $workspace = '/account/businesses/'.$business->id.'/advertising';
+        $this->actingAs($owner)->withCookie('canadamb_community', 'winnipeg')->post($base.'?browse=brandon', $data + ['return_filters' => ['status' => 'pending']])
+            ->assertRedirect($workspace.'?status=pending&browse=brandon')->assertSessionHasNoErrors();
         $campaign = AdvertisingCampaign::sole();
         $path = $base.'/'.$campaign->id;
         $version = $campaign->reviewVersion();
         $updated = array_replace($data, ['title' => 'Pending revised', 'weeks' => 3, 'version' => $version]);
         $this->actingAs($other)->put($path, $updated)->assertNotFound();
-        $this->actingAs($owner)->get($path.'/edit')->assertOk()->assertSee('Save pending request');
-        $this->put($path, $updated)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get($base.'?status=pending&browse=brandon')->assertOk()
+            ->assertSee('name="browse" value="brandon"', false)->assertSee('name="return_filters[status]" value="pending"', false)
+            ->assertSee('href="'.$workspace.'/'.$campaign->id.'/edit?return_filters%5Bstatus%5D=pending&amp;browse=brandon"', false);
+        $this->get($path.'/edit?return_filters[status]=invalid&browse=brandon')->assertRedirect($workspace.'/'.$campaign->id.'/edit?browse=brandon')->assertSessionHasErrors('return_filters.status');
+        $this->get($path.'/edit?return_filters[status]=pending&browse=brandon')->assertOk()->assertSee('Save pending request')
+            ->assertSee('href="'.$workspace.'?status=pending&amp;browse=brandon"', false)
+            ->assertSee('action="'.$workspace.'/'.$campaign->id.'?browse=brandon"', false)
+            ->assertSee('name="return_filters[status]" value="pending"', false);
+        $this->get('https://brandonmb.ca'.$workspace.'/'.$campaign->id.'/edit?browse=winnipeg')->assertOk()
+            ->assertSee('action="'.$workspace.'/'.$campaign->id.'"', false);
+        $this->putJson($path.'?browse=brandon', $updated + ['return_filters' => ['status' => 'invalid']])->assertUnprocessable()->assertJsonValidationErrors('return_filters.status');
+        $this->assertSame('Pending original', $campaign->fresh()->title);
+        $this->put($path.'?browse=brandon', $updated + ['return_filters' => ['status' => 'pending', 'redirect' => 'https://example.test']])
+            ->assertRedirect($workspace.'?status=pending&browse=brandon')->assertSessionHasNoErrors();
         $this->assertDatabaseHas('advertising_campaigns', ['id' => $campaign->id, 'title' => 'Pending revised', 'weeks' => 3, 'status' => 'pending']);
         $this->put($path, $updated)->assertSessionHasErrors('version');
         $this->get('https://brandonmb.ca/')->assertDontSee('Pending revised');
@@ -231,7 +245,9 @@ class CommercialRecordsTest extends TestCase
         $this->actingAs($owner)->post($path.'/'.$campaign->id.'/withdraw')->assertSessionHasErrors('version');
         $this->post($path.'/'.$campaign->id.'/withdraw', ['version' => str_repeat('0', 64)])->assertConflict();
         $this->assertSame('approved', $campaign->fresh()->status);
-        $this->post($path.'/'.$campaign->id.'/withdraw', ['version' => $campaign->fresh()->reviewVersion()])->assertRedirect();
+        $this->withCookie('canadamb_community', 'winnipeg')->post($path.'/'.$campaign->id.'/withdraw?browse=', [
+            'version' => $campaign->fresh()->reviewVersion(), 'return_filters' => ['q' => '0'],
+        ])->assertRedirect('/account/businesses/'.$business->id.'/advertising?q=0&browse=')->assertSessionHasNoErrors();
         $this->assertSame('withdrawn', $campaign->fresh()->status);
         $this->actingAs($admin)->get($ledgerUrl.'?status=paid&campaign='.$campaign->id)->assertOk()->assertSee('Attempts requiring manual review: 1')->assertSee('Test settlement on a non-approved campaign');
         $this->assertDatabaseHas('audit_logs', ['action' => 'advertising.withdrawn', 'actor_id' => $owner->id]);
