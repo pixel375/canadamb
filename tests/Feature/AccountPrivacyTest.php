@@ -133,95 +133,107 @@ class AccountPrivacyTest extends TestCase
 
     public function test_temporary_browsing_scope_survives_account_settings_and_privacy_history(): void
     {
-        config(['network.privacy_requests' => true, 'network.member_profiles' => true,
-            'network.direct_messaging' => true, 'network.extended_messaging' => true]);
-        $member = User::factory()->create();
-        $base = 'https://canadamb.ca';
-        $settings = $base.'/account/settings';
-        $privacy = $base.'/account/privacy-requests';
-        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg')
-            ->get($base.'/account/profile?browse=brandon')->assertOk()
-            ->assertSee('href="/account/settings?browse=brandon"', false);
-        $this->get($settings.'?browse=brandon')->assertOk()
-            ->assertSee('href="/account/profile?browse=brandon"', false)
-            ->assertSee('href="/account/privacy-requests?browse=brandon"', false)
-            ->assertSee('href="/account/blocked-members?browse=brandon"', false)
-            ->assertSee('action="/account/settings?browse=brandon"', false)
-            ->assertSee('action="/account/settings/email-preferences?browse=brandon"', false)
-            ->assertSee('action="/account/settings/public-profile?browse=brandon"', false)
-            ->assertSee('action="/account/messages/preferences?browse=brandon"', false);
-        $this->post($settings.'?browse=brandon', ['name' => 'Scope test member', 'version' => $member->fresh()->profileVersion()])
-            ->assertRedirect('/account/settings?browse=brandon');
-        $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'Scope test member']);
-        $this->post($settings.'/email-preferences?browse=brandon', ['messages' => '0', 'notifications' => '1',
-            'email_version' => MemberEmailPreferences::version(MemberEmailPreferences::forMember($member->id))])
-            ->assertRedirect('/account/settings?browse=brandon');
-        $this->assertFalse(MemberEmailPreferences::forMember($member->id)['messages']);
-        $this->post($settings.'/public-profile?browse=brandon', ['profile_version' => MemberProfiles::version(MemberProfiles::preferences($member->id)), 'hide_all' => '1'])
-            ->assertRedirect('/account/settings?browse=brandon');
-        $this->assertTrue(MemberProfiles::preferences($member->id)['hide_all']);
-        $this->post($base.'/account/messages/preferences?browse=brandon', ['member_messages' => '1', 'official_messages' => '0',
-            'version' => DirectMessaging::version(DirectMessaging::preferences($member->id))])
-            ->assertRedirect('/account/settings?browse=brandon');
-        $this->assertTrue(DirectMessaging::preferences($member->id)['member_messages']);
-        $this->post($settings.'/weather-location?browse=', ['action' => 'reset'])->assertRedirect('/account/settings?browse=');
-        $this->get($base.'/account/blocked-members?browse=brandon')->assertOk()
-            ->assertSee('href="/account/settings?browse=brandon"', false);
-        $this->get($base.'/account/listing-reports?browse=brandon')->assertOk()
-            ->assertSee('href="/account/settings?browse=brandon"', false);
-        $this->get($privacy.'?browse=brandon')->assertOk()
-            ->assertSee('href="/account/settings?browse=brandon"', false)
-            ->assertSee('action="/account/privacy-requests?browse=brandon"', false)
-            ->assertSee('name="browse" value="brandon"', false)
-            ->assertSee('href="/account/privacy-requests?browse=brandon#privacy-history"', false);
-        $this->post($privacy.'?browse=brandon', ['kind' => 'data-review', 'current_password' => 'password', 'confirm_request' => '1'])
-            ->assertRedirect('/account/privacy-requests?browse=brandon');
-        $id = DB::table('account_privacy_requests')->where('user_id', $member->id)->value('id');
-        $this->get($privacy.'?kind=data-review&browse=brandon')->assertOk()
-            ->assertViewHas('items', fn ($items) => $items->total() === 1 && str_contains($items->url(2), 'browse=brandon'))
-            ->assertSee('action="/account/privacy-requests/'.$id.'/withdraw?browse=brandon"', false)
-            ->assertSee('name="return_filters[kind]" value="data-review"', false);
-        $this->post($privacy.'/'.$id.'/withdraw?browse=', ['current_password' => 'password', 'return_filters' => ['kind' => 'data-review']])
-            ->assertRedirect('/account/privacy-requests?kind=data-review&browse=#privacy-history');
-        $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'withdrawn']);
-        $this->assertDatabaseHas('users', ['id' => $member->id]);
-        $this->get($privacy.'?reference=0&browse=brandon')->assertRedirect('/account/privacy-requests?browse=brandon')
-            ->assertSessionHasErrors('reference');
-        $this->get($settings)->assertOk()->assertSee('href="/account/profile"', false);
-        $this->get('https://brandonmb.ca/account/settings?browse=winnipeg')->assertOk()
-            ->assertSee('href="/account/profile"', false)
-            ->assertDontSee('action="/account/settings?browse=', false);
+        $this->artisan('migrate', ['--path' => 'database/review-profile-migrations'])->assertSuccessful();
+        try {
+            config(['network.privacy_requests' => true, 'network.member_profiles' => true,
+                'network.direct_messaging' => true, 'network.extended_messaging' => true]);
+            $member = User::factory()->create();
+            $base = 'https://canadamb.ca';
+            $settings = $base.'/account/settings';
+            $privacy = $base.'/account/privacy-requests';
+            $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg')
+                ->get($base.'/account/profile?browse=brandon')->assertOk()
+                ->assertSee('href="/account/settings?browse=brandon"', false);
+            $this->get($settings.'?browse=brandon')->assertOk()
+                ->assertSee('href="/account/profile?browse=brandon"', false)
+                ->assertSee('href="/account/privacy-requests?browse=brandon"', false)
+                ->assertSee('href="/account/blocked-members?browse=brandon"', false)
+                ->assertSee('action="/account/settings?browse=brandon"', false)
+                ->assertSee('action="/account/settings/email-preferences?browse=brandon"', false)
+                ->assertSee('action="/account/settings/public-profile?browse=brandon"', false)
+                ->assertSee('action="/account/messages/preferences?browse=brandon"', false);
+            $this->post($settings.'?browse=brandon', ['name' => 'Scope test member', 'version' => $member->fresh()->profileVersion()])
+                ->assertRedirect('/account/settings?browse=brandon');
+            $this->assertDatabaseHas('users', ['id' => $member->id, 'name' => 'Scope test member']);
+            $this->post($settings.'/email-preferences?browse=brandon', ['messages' => '0', 'notifications' => '1',
+                'email_version' => MemberEmailPreferences::version(MemberEmailPreferences::forMember($member->id))])
+                ->assertRedirect('/account/settings?browse=brandon');
+            $this->assertFalse(MemberEmailPreferences::forMember($member->id)['messages']);
+            $this->post($settings.'/public-profile?browse=brandon', ['profile_version' => MemberProfiles::version(MemberProfiles::preferences($member->id)), 'hide_all' => '1'])
+                ->assertRedirect('/account/settings?browse=brandon');
+            $this->assertTrue(MemberProfiles::preferences($member->id)['hide_all']);
+            $this->post($base.'/account/messages/preferences?browse=brandon', ['member_messages' => '1', 'official_messages' => '0',
+                'version' => DirectMessaging::version(DirectMessaging::preferences($member->id))])
+                ->assertRedirect('/account/settings?browse=brandon');
+            $this->assertTrue(DirectMessaging::preferences($member->id)['member_messages']);
+            $this->post($settings.'/weather-location?browse=', ['action' => 'reset'])->assertRedirect('/account/settings?browse=');
+            $this->get($base.'/account/blocked-members?browse=brandon')->assertOk()
+                ->assertSee('href="/account/settings?browse=brandon"', false);
+            $this->get($base.'/account/listing-reports?browse=brandon')->assertOk()
+                ->assertSee('href="/account/settings?browse=brandon"', false);
+            $this->get($privacy.'?browse=brandon')->assertOk()
+                ->assertSee('href="/account/settings?browse=brandon"', false)
+                ->assertSee('action="/account/privacy-requests?browse=brandon"', false)
+                ->assertSee('name="browse" value="brandon"', false)
+                ->assertSee('href="/account/privacy-requests?browse=brandon#privacy-history"', false);
+            $this->post($privacy.'?browse=brandon', ['kind' => 'data-review', 'current_password' => 'password', 'confirm_request' => '1'])
+                ->assertRedirect('/account/privacy-requests?browse=brandon');
+            $id = DB::table('account_privacy_requests')->where('user_id', $member->id)->value('id');
+            $this->get($privacy.'?kind=data-review&browse=brandon')->assertOk()
+                ->assertViewHas('items', fn ($items) => $items->total() === 1 && str_contains($items->url(2), 'browse=brandon'))
+                ->assertSee('action="/account/privacy-requests/'.$id.'/withdraw?browse=brandon"', false)
+                ->assertSee('name="return_filters[kind]" value="data-review"', false);
+            $this->post($privacy.'/'.$id.'/withdraw?browse=', ['current_password' => 'password', 'return_filters' => ['kind' => 'data-review']])
+                ->assertRedirect('/account/privacy-requests?kind=data-review&browse=#privacy-history');
+            $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'withdrawn']);
+            $this->assertDatabaseHas('users', ['id' => $member->id]);
+            $this->get($privacy.'?reference=0&browse=brandon')->assertRedirect('/account/privacy-requests?browse=brandon')
+                ->assertSessionHasErrors('reference');
+            $this->get($settings)->assertOk()->assertSee('href="/account/profile"', false);
+            $this->get('https://brandonmb.ca/account/settings?browse=winnipeg')->assertOk()
+                ->assertSee('href="/account/profile"', false)
+                ->assertDontSee('action="/account/settings?browse=', false);
+        } finally {
+            DB::table('member_profile_preferences')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-profile-migrations'])->assertSuccessful();
+        }
     }
 
     public function test_agent_application_scope_is_preserved_without_approving_or_publishing(): void
     {
-        config(['network.agent_profiles' => true, 'network.property_drafts' => true]);
-        $member = User::factory()->create();
-        $base = 'https://canadamb.ca/account/agent-profile';
-        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg')
-            ->get('https://canadamb.ca/account/properties/new?browse=brandon')->assertOk()
-            ->assertSee('href="/account/agent-profile?browse=brandon"', false);
-        $this->get($base.'?browse=brandon')->assertOk()
-            ->assertSee('href="/account/properties?browse=brandon"', false)
-            ->assertSee('action="/account/agent-profile?browse=brandon"', false);
-        $this->post($base.'?browse=brandon', [
-            'registered_name' => 'Synthetic agent', 'brokerage_name' => 'Fixture brokerage', 'designation' => 'salesperson',
-            'registration_reference' => 'fixture-registration', 'registration_expires_on' => now()->addYear()->toDateString(),
-            'business_email' => 'fixture@example.test', 'business_phone' => '204-555-0100',
-        ])->assertRedirect('/account/agent-profile?browse=brandon');
-        $profile = AgentProfiles::record($member->id);
-        $this->assertSame('pending', $profile->status);
-        $this->assertNull(AgentProfiles::approvedCard($member->id));
-        $this->get($base.'?browse=')->assertOk()
-            ->assertSee('href="/account/properties?browse="', false)
-            ->assertSee('action="/account/agent-profile/withdraw?browse="', false);
-        $this->post($base.'/withdraw?browse=', ['version' => AgentProfiles::version($profile)])
-            ->assertRedirect('/account/agent-profile?browse=');
-        $this->assertSame('withdrawn', AgentProfiles::record($member->id)->status);
-        $this->assertNull(AgentProfiles::approvedCard($member->id));
-        $this->get('https://brandonmb.ca/account/agent-profile?browse=winnipeg')->assertOk()
-            ->assertSee('href="/account/properties"', false)
-            ->assertDontSee('action="/account/agent-profile?browse=', false);
+        $this->artisan('migrate', ['--path' => 'database/review-agent-migrations'])->assertSuccessful();
+        try {
+            config(['network.agent_profiles' => true, 'network.property_drafts' => true]);
+            $member = User::factory()->create();
+            $base = 'https://canadamb.ca/account/agent-profile';
+            $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg')
+                ->get('https://canadamb.ca/account/properties/new?browse=brandon')->assertOk()
+                ->assertSee('href="/account/agent-profile?browse=brandon"', false);
+            $this->get($base.'?browse=brandon')->assertOk()
+                ->assertSee('href="/account/properties?browse=brandon"', false)
+                ->assertSee('action="/account/agent-profile?browse=brandon"', false);
+            $this->post($base.'?browse=brandon', [
+                'registered_name' => 'Synthetic agent', 'brokerage_name' => 'Fixture brokerage', 'designation' => 'salesperson',
+                'registration_reference' => 'fixture-registration', 'registration_expires_on' => now()->addYear()->toDateString(),
+                'business_email' => 'fixture@example.test', 'business_phone' => '204-555-0100',
+            ])->assertRedirect('/account/agent-profile?browse=brandon');
+            $profile = AgentProfiles::record($member->id);
+            $this->assertSame('pending', $profile->status);
+            $this->assertNull(AgentProfiles::approvedCard($member->id));
+            $this->get($base.'?browse=')->assertOk()
+                ->assertSee('href="/account/properties?browse="', false)
+                ->assertSee('action="/account/agent-profile/withdraw?browse="', false);
+            $this->post($base.'/withdraw?browse=', ['version' => AgentProfiles::version($profile)])
+                ->assertRedirect('/account/agent-profile?browse=');
+            $this->assertSame('withdrawn', AgentProfiles::record($member->id)->status);
+            $this->assertNull(AgentProfiles::approvedCard($member->id));
+            $this->get('https://brandonmb.ca/account/agent-profile?browse=winnipeg')->assertOk()
+                ->assertSee('href="/account/properties"', false)
+                ->assertDontSee('action="/account/agent-profile?browse=', false);
+        } finally {
+            DB::table('real_estate_agent_profiles')->delete();
+            $this->artisan('migrate:rollback', ['--path' => 'database/review-agent-migrations'])->assertSuccessful();
+        }
     }
 
     public function test_privacy_intake_is_password_confirmed_private_and_never_deletes(): void
