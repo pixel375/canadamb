@@ -7,6 +7,19 @@ on:
       - '.github/workflows/mobile-webkit-launch.yml'
       - 'tests/Browser/mobile-webkit-launch.cjs'
       - 'tests/Browser/seed-mobile-webkit-fixtures.php'
+      - 'app/**'
+      - 'bootstrap/**'
+      - 'config/**'
+      - 'database/**'
+      - 'public/**'
+      - 'resources/**'
+      - 'routes/**'
+      - '.env.example'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.*'
 
 permissions:
   contents: read

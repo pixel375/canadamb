@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { devices, webkit } = require('playwright');
 const hosts = ['http://canadamb.localhost:8000', 'http://brandonmb.localhost:8000'];
+const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from BrandonMB.'];
 
 (async () => {
     const browser = await webkit.launch({ headless: true });
@@ -77,8 +78,13 @@ const hosts = ['http://canadamb.localhost:8000', 'http://brandonmb.localhost:800
                     assert(destination.pathname.startsWith(scope.pathname), 'Link falls outside install scope');
                     assert.equal(destination.pathname, path);
                     assert([null, '', '_self'].includes(await link.getAttribute('target')), 'Link opens a separate window');
-                    await link.click();
+                    const [navigation] = await Promise.all([
+                        app.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+                        link.click(),
+                    ]);
                     await app.waitForURL(url => url.origin === host && url.pathname === path);
+                    assert(navigation?.ok(), 'Protected navigation failed: ' + path);
+                    assert.match(navigation.headers()['cache-control'] || '', /no-store/i, 'Protected page can be cached: ' + path);
                     assert.equal(standalone.pages().length, 1, 'Navigation opened a new page');
                     assert(await app.evaluate(() => navigator.standalone === true && document.documentElement.scrollWidth <= innerWidth + 1),
                         'Simulated standalone document lost its state or overflows');
@@ -97,11 +103,58 @@ const hosts = ['http://canadamb.localhost:8000', 'http://brandonmb.localhost:800
                 assert.match(threadPath, /^\/account\/messages\/[1-9][0-9]*$/);
                 await follow(thread, threadPath);
                 await app.getByText('WebKit private inbox fixture.', { exact: true }).waitFor();
+                const reply = replies[hosts.indexOf(host)];
+                if (host === hosts[1])
+                    await app.locator('.chat-message.is-own').getByText(replies[0], { exact: true }).waitFor();
+                const composer = app.locator('form.chat-composer');
+                const action = await composer.getAttribute('action');
+                assert(action);
+                const postUrl = new URL(action, app.url());
+                assert.equal(postUrl.origin, host, 'Reply form switches portal');
+                assert.equal(postUrl.pathname, threadPath);
+                await composer.getByRole('textbox', { name: 'Message' }).fill(reply);
+                const [afterReply] = await Promise.all([
+                    app.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+                    composer.getByRole('button', { name: 'Reply', exact: true }).click(),
+                ]);
+                assert(afterReply?.ok() && new URL(app.url()).origin === host);
+                assert.equal(new URL(app.url()).pathname, threadPath);
+                assert.match(afterReply.headers()['cache-control'] || '', /no-store/i);
+                assert.equal(new URL(app.url()).searchParams.get('browse'), host === hosts[0] ? '' : null);
+                const sent = app.locator('.chat-message.is-own').getByText(reply, { exact: true });
+                await sent.waitFor();
+                assert.equal(await sent.count(), 1, 'Reply was duplicated');
+                assert.equal(await composer.getByRole('textbox', { name: 'Message' }).inputValue(), '', 'Successful reply did not clear composer');
+                const refreshed = await app.reload();
+                assert(refreshed?.ok() && new URL(app.url()).origin === host);
+                assert.match(refreshed.headers()['cache-control'] || '', /no-store/i);
+                await sent.waitFor();
+                assert.equal(await sent.count(), 1, 'Reply did not persist exactly once after refresh');
                 await follow(app.getByRole('link', { name: 'Back to messages', exact: true }), '/account/messages');
+                await thread.getByText('You: ' + reply, { exact: true }).waitFor();
                 await follow(tab('/account/notifications'), '/account/notifications');
                 await follow(tab('/account/messages'), '/account/messages');
                 assert(committed.length >= 5 && committed.every(origin => origin === host), 'Authenticated internal navigation crossed an origin');
-                console.log('PASS: authenticated WebKit simulated standalone inbox, conversation, return and notifications stay within portal scope: ' + host);
+                console.log('PASS: authenticated WebKit simulated standalone inbox, conversation, real reply, refresh, return and notifications stay within portal scope: ' + host);
+
+                if (host === hosts[1]) {
+                    // Both hosts have real authenticated sessions in this context.
+                    // Use the visible logout control, then probe only disposable
+                    // protected routes. Cross-origin auth redirects are expected here.
+                    assert((await app.goto(host + '/account/settings'))?.ok());
+                    await app.getByText('Sign out everywhere', { exact: true }).click();
+                    await app.getByRole('button', { name: 'Confirm sign out everywhere', exact: true }).click();
+                    await app.waitForURL(url => url.origin === host && url.pathname === '/');
+                    for (const protectedHost of hosts) {
+                        const guest = await app.goto(protectedHost + '/account/messages');
+                        assert(guest?.ok(), 'Signed-out login response unavailable');
+                        assert.equal(new URL(app.url()).origin, hosts[0]);
+                        assert.equal(new URL(app.url()).pathname, '/login');
+                        await app.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+                        assert.equal(await app.locator('a.message-thread').count(), 0, 'Signed-out inbox leaked a conversation');
+                    }
+                    console.log('PASS: WebKit network-wide sign-out invalidates both protected inbox sessions');
+                }
             } finally {
                 await normal.close();
                 await standalone.close();
