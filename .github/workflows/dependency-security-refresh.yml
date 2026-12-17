@@ -25,7 +25,7 @@ jobs:
       - name: Resolve compatible security patches without scripts or installation
         run: |
           cp composer.lock /tmp/original.lock
-          composer update 'guzzlehttp/guzzle:~8.8.1' --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
+          composer update 'guzzlehttp/guzzle:~8.8.1' 'guzzlehttp/psr7:~3.6.2' --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
           composer validate --strict
           composer audit --locked
       - name: Emit only resolved package metadata and lock checksum

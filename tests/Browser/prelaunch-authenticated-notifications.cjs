@@ -429,7 +429,7 @@ const fs = require('node:fs');
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile composer overflow');
             }
             response = await page.goto(host + '/account/discussions');
-            check(response.ok(), 'Private discussion dashboard failed');
+            check(response.ok(), 'Private discussion dashboard failed (HTTP ' + response.status() + ')');
             check(await page.locator('.seller-status-tile').count() === 5, 'Discussion statuses missing');
             check(await page.locator('.community-workspace-navigation [aria-current="page"]').count() === 1, 'Discussion workspace current page missing');
             check(await page.locator('.owner-search-disclosure').evaluate(el => !el.open), 'Default discussion filters should be closed');
