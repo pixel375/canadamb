@@ -34,6 +34,7 @@ class PropertyDraftController extends Controller
         $owned = $this->owned($request);
         $places = Location::whereIn('id', (clone $owned)->select('location_id'))->orderBy('name')->get(['id', 'name']);
         $matching = $owned->whereIn('status', $statuses)
+            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when(isset($filters['min_price']), fn ($query) => $query->where('price_cents', '>=', (int) round($filters['min_price'] * 100)))
             ->when(isset($filters['max_price']), fn ($query) => $query->where('price_cents', '<=', (int) round($filters['max_price'] * 100)))
@@ -393,6 +394,7 @@ class PropertyDraftController extends Controller
             'q' => 'nullable|string|max:100',
             'status' => ['nullable', Rule::in($this->workspaceStatuses())],
             'sort' => 'nullable|in:recent,price-low,price-high',
+            'reference' => 'nullable|integer|min:1',
             'min_price' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
             'max_price' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000000', Rule::when($request->filled($prefix.'min_price'), 'gte:'.$prefix.'min_price')],
         ];

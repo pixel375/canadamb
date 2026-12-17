@@ -296,6 +296,15 @@ class PropertyDraftTest extends TestCase
         $draft = PropertyListing::sole();
         $path = $base.'/'.$draft->id;
         $detail = '/account/properties/'.$draft->id.$query;
+        $this->get($base.'?reference='.$draft->id)->assertOk()->assertViewHas('items', fn ($items) => $items->total() === 1)
+            ->assertSee('Reference #'.$draft->id)->assertSee('name="reference" type="number" min="1" value="'.$draft->id.'"', false);
+        $this->get($base.'?reference='.($draft->id + 1))->assertOk()->assertViewHas('items', fn ($items) => $items->total() === 0)
+            ->assertDontSee($draft->title);
+        $referenceFilters = ['reference' => (string) $draft->id];
+        $referenceQuery = '?'.http_build_query(['return_filters' => $referenceFilters], '', '&', PHP_QUERY_RFC3986);
+        $this->get($path.'/edit'.$referenceQuery)->assertOk()->assertViewHas('returnFilters', $referenceFilters)
+            ->assertSee('name="return_filters[reference]" value="'.$draft->id.'"', false);
+        $this->get($path.$referenceQuery)->assertOk()->assertSee('href="/account/properties?reference='.$draft->id.'"', false);
         $this->get($path.$query)->assertOk()->assertViewHas('returnFilters', $filters)
             ->assertSee('href="'.e($back).'"', false);
         $this->get($path.'/edit'.$query)->assertOk()->assertViewHas('returnFilters', $filters);

@@ -45,6 +45,18 @@ class DiscussionEditingTest extends TestCase
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'from' => 'discussion', 'page' => 2])
             ->assertRedirect('/community/'.$thread->id.'?page=2#discussion-replies');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'from' => 'https://example.test'])->assertSessionHasErrors('from');
+        $context = ['q' => 'Original', 'thread' => (string) $thread->id, 'reference' => (string) $reply->id];
+        $contextQuery = http_build_query(['return_filters' => $context], '', '&', PHP_QUERY_RFC3986);
+        $workspace = '/account/replies?'.http_build_query($context, '', '&', PHP_QUERY_RFC3986);
+        $this->get('https://brandonmb.ca'.$workspace)->assertOk()->assertSee('Reference #'.$reply->id)
+            ->assertSee('href="'.e('/account/replies/'.$reply->id.'/edit?'.$contextQuery).'"', false);
+        $this->get($base.'/edit?'.$contextQuery)->assertOk()->assertViewHas('returnFilters', $context)
+            ->assertSee('href="'.e($workspace).'"', false)->assertSee('name="return_filters[reference]" value="'.$reply->id.'"', false);
+        $this->put($base, ['body' => 'Unauthorized filter change.', 'version' => $version, 'return_filters' => ['sort' => 'replies']])
+            ->assertSessionHasErrors('return_filters.sort');
+        $this->assertSame('Original reply text.', $reply->fresh()->body);
+        $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'return_filters' => $context + ['redirect' => 'https://example.test']])
+            ->assertRedirect($workspace)->assertSessionHasNoErrors();
         $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.')->assertSee('Delete comment');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your reply status is unchanged.');
         $this->assertSame('approved', $reply->fresh()->status);
@@ -87,6 +99,12 @@ class DiscussionEditingTest extends TestCase
         $this->get('https://brandonmb.ca/account/replies?status=withdrawn')->assertSee('Edited reply text.');
         $this->actingAs($admin)->post($review, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion()])->assertConflict();
         $this->assertDatabaseHas('audit_logs', ['action' => 'community.reply.withdrawn', 'actor_id' => $owner->id]);
+
+        $second = $thread->replies()->create(['author_id' => $owner->id, 'body' => 'Another member reply.']);
+        $this->actingAs($owner)->post('https://brandonmb.ca/account/replies/'.$second->id.'/withdraw', [
+            'version' => $second->contentVersion(), 'return_filters' => ['reference' => $second->id, 'redirect' => 'https://example.test'],
+        ])->assertRedirect('/account/replies?reference='.$second->id);
+        $this->assertSame('withdrawn', $second->fresh()->status);
     }
 
     public function test_owner_changes_return_to_moderation_and_withdrawal_hides_replies(): void
@@ -107,6 +125,15 @@ class DiscussionEditingTest extends TestCase
         $this->actingAs($stranger)->put($url, $data)->assertNotFound();
         $this->put($url)->assertNotFound();
         $this->actingAs($owner)->get($url.'/edit')->assertOk()->assertSee('Original discussion');
+        $context = ['q' => 'Original', 'category' => 'general', 'reference' => (string) $thread->id];
+        $contextQuery = http_build_query(['return_filters' => $context], '', '&', PHP_QUERY_RFC3986);
+        $workspace = '/account/discussions?'.http_build_query($context, '', '&', PHP_QUERY_RFC3986);
+        $this->get('https://brandonmb.ca'.$workspace)->assertOk()->assertSee('Reference #'.$thread->id)
+            ->assertSee('href="'.e('/account/discussions/'.$thread->id.'/edit?'.$contextQuery).'"', false);
+        $this->get($url.'/edit?'.$contextQuery)->assertOk()->assertViewHas('returnFilters', $context)
+            ->assertSee('href="'.e($workspace).'"', false)->assertSee('name="return_filters[reference]" value="'.$thread->id.'"', false);
+        $this->put($url, $data + ['return_filters' => ['reference' => 0]])->assertSessionHasErrors('return_filters.reference');
+        $this->assertSame('Original discussion', $thread->fresh()->title);
         $network = 'https://canadamb.ca/account/discussions';
         $this->withCookie('canadamb_community', 'winnipeg')->get($network.'?browse=elkhorn')->assertOk()
             ->assertSee('Original discussion')->assertSee('name="browse" value="elkhorn"', false)
@@ -114,7 +141,8 @@ class DiscussionEditingTest extends TestCase
         $this->put($network.'/'.$thread->id.'?browse=elkhorn', ['title' => $thread->title, 'body' => $thread->body, 'category' => $thread->category, 'version' => $thread->contentVersion()])
             ->assertRedirect('/account/discussions?browse=elkhorn')->assertSessionHas('status', 'No changes. Your discussion status is unchanged.');
         $this->assertSame('approved', $thread->fresh()->status);
-        $this->put($url, $data)->assertRedirect('/account/discussions')->assertSessionHasNoErrors();
+        $this->put($url, $data + ['return_filters' => $context + ['redirect' => 'https://example.test']])
+            ->assertRedirect($workspace)->assertSessionHasNoErrors();
         $this->assertSame('pending', $thread->fresh()->status);
         $this->assertFalse($thread->fresh()->pinned);
         $this->get('https://brandonmb.ca/account/discussions?category=help&sort=replies')->assertOk()->assertSee('Edited discussion');
@@ -133,7 +161,8 @@ class DiscussionEditingTest extends TestCase
         $thread->forceFill(['locked' => false])->save();
         $this->post($url.'/withdraw')->assertSessionHasErrors('version');
         $this->post($url.'/withdraw', ['version' => $data['version']])->assertSessionHasErrors('version');
-        $this->post($url.'/withdraw', ['version' => $thread->fresh()->contentVersion()])->assertRedirect();
+        $this->post($url.'/withdraw', ['version' => $thread->fresh()->contentVersion(), 'return_filters' => ['reference' => $thread->id]])
+            ->assertRedirect('/account/discussions?reference='.$thread->id);
         $this->get($public)->assertNotFound();
         $this->get('https://brandonmb.ca/account/discussions?status=withdrawn')->assertOk()->assertSee('Edited discussion');
         $this->assertDatabaseHas('audit_logs', ['action' => 'community.thread.withdrawn', 'actor_id' => $owner->id]);

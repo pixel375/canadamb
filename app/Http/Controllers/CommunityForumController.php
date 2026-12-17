@@ -136,9 +136,7 @@ class CommunityForumController extends Controller
         abort_unless($this->community->enabled($site, 'community'), 404);
         BoundedPages::validate($request);
         $statuses = ['pending', 'approved', 'rejected', 'withdrawn'];
-        $filters = $request->validate(['status' => ['nullable', Rule::in($statuses)], 'q' => 'nullable|string|max:100',
-            'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:newest,oldest,replies',
-            'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->workspaceFilterRules());
         $owned = CommunityThread::where('author_id', $request->user()->id)
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id));
         $owned->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
@@ -169,12 +167,15 @@ class CommunityForumController extends Controller
 
         abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
 
-        return view('community.edit-thread', compact('item'));
+        $returnFilters = $this->workspaceReturnFilters($request);
+        $returnPath = LocationScope::detailUrl('/account/discussions', $returnFilters ?: ['reference' => $item->id]);
+
+        return view('community.edit-thread', compact('item', 'returnFilters', 'returnPath'));
     }
 
     public function update(Request $request, int $thread)
     {
-        $changed = DB::transaction(function () use ($request, $thread) {
+        [$changed, $returnFilters] = DB::transaction(function () use ($request, $thread) {
             $item = $this->ownedThread($request)->lockForUpdate()->findOrFail($thread);
             abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
             abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
@@ -186,22 +187,23 @@ class CommunityForumController extends Controller
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This discussion changed. Reload the editor before saving.']);
             }
+            $returnFilters = $this->workspaceReturnFilters($request);
             $item->fill(collect($data)->except('version')->all());
             if (! $item->isDirty()) {
-                return false;
+                return [false, $returnFilters];
             }
             $item->forceFill(['status' => 'pending', 'pinned' => false])->save();
             Audit::record('community.thread.edited', $request->user()->id, context: ['thread' => $thread]);
 
-            return true;
+            return [true, $returnFilters];
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/discussions'))->with('status', $changed ? 'Discussion submitted for review.' : 'No changes. Your discussion status is unchanged.');
+        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', $changed ? 'Discussion submitted for review.' : 'No changes. Your discussion status is unchanged.');
     }
 
     public function withdraw(Request $request, int $thread)
     {
-        DB::transaction(function () use ($request, $thread) {
+        $returnFilters = DB::transaction(function () use ($request, $thread) {
             $initial = $this->ownedThread($request)->findOrFail($thread);
             $linked = EventDiscussions::eventIdsForThreads([$initial->id]);
             // Event management acquires the event lock before the thread lock.
@@ -214,11 +216,38 @@ class CommunityForumController extends Controller
             if (! hash_equals($item->contentVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This discussion changed. Reload before withdrawing.']);
             }
+            $returnFilters = $this->workspaceReturnFilters($request);
             $item->forceFill(['status' => 'withdrawn', 'pinned' => false])->save();
             Audit::record('community.thread.withdrawn', $request->user()->id, context: ['thread' => $thread]);
+
+            return $returnFilters;
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/discussions'))->with('status', 'Discussion withdrawn from public view.');
+        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', 'Discussion withdrawn from public view.');
+    }
+
+    private function workspaceFilterRules(bool $replies = false): array
+    {
+        $rules = [
+            'status' => 'nullable|in:pending,approved,rejected,withdrawn',
+            'q' => 'nullable|string|max:100',
+        ];
+
+        return $rules + ($replies
+            ? ['sort' => 'nullable|in:newest,oldest', 'thread' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']
+            : ['category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:newest,oldest,replies', 'reference' => 'nullable|integer|min:1']);
+    }
+
+    private function workspaceReturnFilters(Request $request, bool $replies = false): array
+    {
+        $allowed = $this->workspaceFilterRules($replies);
+        $rules = ['return_filters' => 'nullable|array'];
+        foreach ($allowed as $key => $rule) {
+            $rules['return_filters.'.$key] = $rule;
+        }
+        $data = $request->validate($rules);
+
+        return array_filter(array_intersect_key($data['return_filters'] ?? [], $allowed), fn ($value) => $value !== null && $value !== '');
     }
 
     private function ownedThread(Request $request)
@@ -233,8 +262,7 @@ class CommunityForumController extends Controller
     public function ownedReplies(Request $request)
     {
         $statuses = ['pending', 'approved', 'rejected', 'withdrawn'];
-        $filters = $request->validate(['status' => ['nullable', Rule::in($statuses)], 'q' => 'nullable|string|max:100',
-            'sort' => 'nullable|in:newest,oldest', 'thread' => 'nullable|integer|min:1', 'reference' => 'nullable|integer|min:1']);
+        $filters = $request->validate($this->workspaceFilterRules(replies: true));
         $owned = $this->ownedReplyQuery($request);
         BoundedPages::validate($request);
         $owned->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
@@ -255,9 +283,13 @@ class CommunityForumController extends Controller
         $this->ensureReplyEditable($item->thread, $item);
 
         $origin = $request->validate(['from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
+        $returnFilters = $this->workspaceReturnFilters($request, replies: true);
+        if ($returnFilters) {
+            $origin['return_filters'] = $returnFilters;
+        }
         $returnPath = $this->replyReturnPath($item, $origin);
 
-        return view('community.edit-reply', compact('item', 'origin', 'returnPath'));
+        return view('community.edit-reply', compact('item', 'origin', 'returnPath', 'returnFilters'));
     }
 
     public function updateReply(Request $request, int $reply)
@@ -269,6 +301,7 @@ class CommunityForumController extends Controller
             $this->ensureReplyEditable($thread, $item);
             $data = $request->validate(['body' => 'required|string|min:5|max:3000', 'version' => 'required|string|size:64', 'from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
             $this->checkReplyVersion($item, $data['version']);
+            $data['return_filters'] = $this->workspaceReturnFilters($request, replies: true);
             $changed = $item->body !== $data['body'];
             if ($changed) {
                 $item->forceFill(['body' => $data['body'], 'status' => 'pending'])->save();
@@ -284,7 +317,7 @@ class CommunityForumController extends Controller
     private function replyReturnPath(CommunityReply $item, array $origin): string
     {
         if (($origin['from'] ?? null) !== 'discussion') {
-            return LocationScope::detailUrl('/account/replies');
+            return LocationScope::detailUrl('/account/replies', $origin['return_filters'] ?? []);
         }
         $page = (int) ($origin['page'] ?? 1);
 
@@ -300,6 +333,7 @@ class CommunityForumController extends Controller
             $this->ensureReplyEditable($thread, $item);
             $data = $request->validate(['version' => 'required|string|size:64', 'from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
             $this->checkReplyVersion($item, $data['version']);
+            $data['return_filters'] = $this->workspaceReturnFilters($request, replies: true);
             $item->forceFill(['status' => 'withdrawn'])->save();
             Audit::record('community.reply.withdrawn', $request->user()->id, context: ['reply' => $reply]);
 

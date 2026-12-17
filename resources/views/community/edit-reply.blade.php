@@ -2,6 +2,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnPath }}">{{ ($origin['from'] ?? null) === 'discussion' ? 'Back to discussion' : 'My replies' }}</a><h1>Edit my reply</h1><p>{{ $item->thread->title }}</p></div></div>
         <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id) }}">@csrf @method('PUT')
+            @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             @if(($origin['from'] ?? null) === 'discussion')<input type="hidden" name="from" value="discussion"><input type="hidden" name="page" value="{{ $origin['page'] ?? 1 }}">@endif
             <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">
             <p class="notice">Changed replies are removed from public view until approved again.</p>
@@ -15,6 +16,7 @@
         <section class="panel form-stack mt-4" aria-label="Remove your reply"><h2>Remove reply</h2><p class="field-note">This hides the reply from public view.</p>
         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}" data-confirm-action="Delete this comment from public view?">@csrf
             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+            @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             @if(($origin['from'] ?? null) === 'discussion')<input type="hidden" name="from" value="discussion"><input type="hidden" name="page" value="{{ $origin['page'] ?? 1 }}">@endif
             <button class="button button-outline">Delete comment</button>
         </form>
