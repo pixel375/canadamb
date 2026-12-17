@@ -119,9 +119,10 @@ class PublicController extends Controller
             $choices = $site->isNetwork() ? Location::selectable()->orderBy('name')->orderBy('id')->get() : collect();
             $preferredCommunity = LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE));
 
+            $selectedCommunity = LocationScope::currentBrowsing($site);
             $otherRural = $site->isNetwork() && CommunitySuggestions::enabled();
 
-            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'otherRural'));
+            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'selectedCommunity', 'otherRural'));
         }
         abort_unless($site->isNetwork(), 404);
         BoundedPages::validate($request);

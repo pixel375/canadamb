@@ -125,6 +125,10 @@ class CommunitySuggestionsTest extends TestCase
         $response->assertRedirect('/?location='.$place->slug)->assertSessionHasNoErrors();
         $this->assertFalse((bool) $place->selectable);
         $this->assertDatabaseCount('community_suggestion_members', 1);
+        $this->withCookie('canadamb_community', 'winnipeg')->get($url.'?browse='.$place->slug)->assertOk()
+            ->assertSee('value="other-rural" selected', false)->assertSee('value="Rural Preference Fixture"', false)
+            ->assertSee('Saved location: Winnipeg')->assertCookieMissing('canadamb_community');
+        $this->assertDatabaseCount('community_suggestion_members', 1);
         foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news'] as $path) {
             $value = $path === 'jobs' ? 'place:'.$place->slug : $place->slug;
             $query = http_build_query(['location' => 'other-rural', 'custom_community' => 'RURAL preference fixture'], '', '&', PHP_QUERY_RFC3986);

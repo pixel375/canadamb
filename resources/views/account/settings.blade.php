@@ -155,7 +155,7 @@
             <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications') }}">Notifications</a>
             <a class="text-link" href="/privacy-overview">Account privacy overview</a>
             <a class="text-link" href="/account/terms">Terms of Service agreement</a>
-            <a class="text-link" href="/account/data-export">Download my data</a>
+            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/data-export') }}">Download my data</a>
             @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/privacy-requests') }}">Request account deletion or data review</a>@endif
         </div>
         @if($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())

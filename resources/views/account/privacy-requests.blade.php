@@ -2,8 +2,8 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Account settings</a><h1>Privacy requests</h1></div></div>
         <x-section-links label="Privacy request sections" :links="array_filter(['privacy-new' => 'Make a request', 'privacy-history' => 'Track requests'])"/>
-        <section class="panel form-stack"><h2 id="privacy-new" tabindex="-1" data-section-link-target>New privacy request</h2><p>Requests are reviewed privately. Submitting a request does not delete or disable your account.</p><p><a class="text-link" href="/account/data-export">Download selected records</a> · <a class="text-link" href="/privacy-overview">Account privacy overview</a></p>
-            <a class="text-link" href="/account/data-export">Download your available data first</a>
+        <section class="panel form-stack"><h2 id="privacy-new" tabindex="-1" data-section-link-target>New privacy request</h2><p>Requests are reviewed privately. Submitting a request does not delete or disable your account.</p><p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/data-export') }}">Download selected records</a> · <a class="text-link" href="/privacy-overview">Account privacy overview</a></p>
+            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/data-export') }}">Download your available data first</a>
             <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/privacy-requests') }}">@csrf
                 <label>Request type<select name="kind"><option value="deletion" @selected(old('kind', 'deletion') === 'deletion')>Account deletion</option><option value="data-review" @selected(old('kind') === 'data-review')>More complete access to my data</option></select></label>
                 <label class="checkbox"><input type="checkbox" name="confirm_request" value="1" required> I understand this submits a request, not immediate deletion.</label>

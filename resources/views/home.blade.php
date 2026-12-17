@@ -92,7 +92,7 @@
                 @unless($preview ?? false)
                     <div class="hero-actions">
                         @if($enabled)<a class="button button-primary" href="/marketplace{{ $scope }}">Browse Marketplace <x-icon name="arrow" size="18"/></a>@endif
-                        @if($site->isNetwork())<a class="button button-hero" href="/communities">Explore communities</a>
+                        @if($site->isNetwork())<a class="button button-hero" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">Explore communities</a>
                         @elseif($enabled)<a class="button button-hero" href="{{ $homeBrowseLink('/marketplace/new') }}">Post a listing</a>@endif
                     </div>
                 @endunless
@@ -149,7 +149,7 @@
                     </a>
                 @endif
                 @if($site->isNetwork())
-                    <a href="/communities" class="home-explore-link">
+                    <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="map" size="23"/></span>
                         <span><strong>Communities</strong><small>Explore cities and towns</small></span>
                         <x-icon name="arrow" size="17"/>
@@ -334,7 +334,7 @@
             <span class="location-icon"><x-icon name="building"/></span>
             @if($site->isNetwork())
                 <div><h2>Explore the Manitoba network</h2><p>Browse any community on CanadaMB or visit its dedicated website when available.</p></div>
-                <a class="text-link" href="/communities">All communities <x-icon name="arrow" size="16"/></a>
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">All communities <x-icon name="arrow" size="16"/></a>
             @else
                 <div><h2>Explore Manitoba</h2><p>Find other Manitoba communities on CanadaMB.</p></div>
                 <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">View communities <x-icon name="arrow" size="16"/></a>

@@ -86,7 +86,8 @@ class AccountExportController extends Controller
             $counts[$key] = DB::table($table)->where('user_id', $request->user()->id)->count();
         }
 
-        return view('account.export', compact('counts'));
+        return response()->view('account.export', compact('counts'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     private function participantSections(int $member): array

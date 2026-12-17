@@ -1198,6 +1198,14 @@ async function pwaAcceptance(browser, storageState, check) {
             // Explicit location= must restore the Brandon fixture and stay empty on return.
             await directoryJourney(guest, directoryGuestContext, main, '', false);
             check(await rememberedCommunity(directoryGuestContext) === cookie, 'All Manitoba return changed the actual remembered community cookie');
+            check((await guest.goto(main + '/businesses?location='))?.ok(), 'Explicit All Manitoba directory unavailable');
+            const picker = guest.getByRole('link', { name: 'Manitoba communities', exact: true });
+            check(await picker.getAttribute('href') === '/communities?browse=', 'Community picker link lost All Manitoba scope');
+            await picker.click();
+            await guest.waitForURL(url => url.origin === main && url.pathname === '/communities' && url.searchParams.get('browse') === '');
+            check(await preference.inputValue() === '', 'Community picker did not show temporary All Manitoba');
+            check(await guest.getByText('Saved location: Winnipeg', { exact: true }).isVisible(), 'Remembered location is not distinguished from temporary selection');
+            check(await rememberedCommunity(directoryGuestContext) === cookie, 'Opening the picker changed the remembered preference');
             const restoredPreference = await guest.goto(main + '/communities');
             check(restoredPreference?.ok() && await preference.inputValue() === 'winnipeg', 'All Manitoba return changed the remembered preference in the UI');
             console.log('PASS: explicit All Manitoba directory search and return with real remembered Winnipeg preference');

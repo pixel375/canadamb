@@ -219,10 +219,10 @@
                     </details>
                 @endif
                 @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="17"/> Events</a>@endif
-                <a href="/communities" @if(request()->is('communities')) aria-current="page" @endif><x-icon name="map" size="17"/> <span>Communities</span></a>
+                <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" @if(request()->is('communities')) aria-current="page" @endif><x-icon name="map" size="17"/> <span>Communities</span></a>
             </nav>
             @unless($isPreview)
-                <a class="scope-link" href="/communities"><x-icon name="pin" size="17"/> <span>{{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</span></a>
+                <a class="scope-link" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="pin" size="17"/> <span>{{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</span></a>
             @endunless
         </div>
     </div>
@@ -262,7 +262,7 @@
         </div>
     @endif
     <nav class="site-drawer-nav" aria-label="All site sections">
-        <a href="/communities"><x-icon name="pin" size="20"/> {{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</a>
+        <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="pin" size="20"/> {{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</a>
         <a href="{{ $browseLink('/') }}" aria-current="{{ request()->is('/') ? 'page' : 'false' }}"><x-icon name="home" size="20"/> Home</a>
         <a href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}" aria-current="{{ request()->is('account/messages*') ? 'page' : 'false' }}"><x-icon name="messages" size="20"/> Messages <x-nav-count :count="$navCounts['messages']" label="messages"/></a>
         <a href="{{ \App\Support\LocationScope::detailUrl('/account/notifications') }}" aria-current="{{ request()->is('account/notifications*', 'account/community-notifications*') ? 'page' : 'false' }}"><x-icon name="bell" size="20"/> Notifications <x-nav-count :count="$navCounts['notifications']" label="notifications"/></a>
@@ -291,7 +291,7 @@
         @endif
         @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="20"/> Events</a>@endif
         <hr>
-        <a href="/communities"><x-icon name="map" size="20"/> Communities</a>
+        <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="map" size="20"/> Communities</a>
         @if(config('network.prelaunch'))<a href="/move-to-manitoba" @if(request()->is('move-to-manitoba*')) aria-current="page" @endif><x-icon name="map" size="20"/> Move to Manitoba</a>@endif
         @auth
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}"><x-icon name="person" size="20"/> My Profile</a>
@@ -419,7 +419,7 @@
             </div>
         @endif
         <nav aria-label="Footer">
-            @if($site->isNetwork())<a href="/communities">Manitoba communities</a>
+            @if($site->isNetwork())<a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">Manitoba communities</a>
             @else<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main()) }}">Part of CanadaMB</a>@endif
             <a href="/about">About us</a>
         <a href="/faq">FAQ</a>

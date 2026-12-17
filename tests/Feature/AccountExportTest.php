@@ -18,6 +18,24 @@ class AccountExportTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_export_navigation_keeps_temporary_browse_scope_without_filtering_owned_counts(): void
+    {
+        $member = User::factory()->create();
+        $base = 'https://canadamb.ca';
+        $this->actingAs($member)->withCookie('canadamb_community', 'winnipeg')->get($base.'/account/settings?browse=brandon')->assertOk()
+            ->assertSee('href="/account/data-export?browse=brandon"', false);
+        $scoped = $this->get($base.'/account/data-export?browse=brandon')->assertOk()
+            ->assertSee('href="/account/settings?browse=brandon"', false)
+            ->assertSee('action="/account/data-export?browse=brandon"', false)
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
+        $all = $this->get($base.'/account/data-export?browse=')->assertOk()
+            ->assertSee('href="/account/settings?browse="', false)->assertSee('action="/account/data-export?browse="', false);
+        $this->assertSame($scoped->viewData('counts'), $all->viewData('counts'));
+        $local = $this->get('https://brandonmb.ca/account/data-export?browse=winnipeg')->assertOk()
+            ->assertSee('href="/account/settings"', false)->assertSee('action="/account/data-export"', false);
+        $this->assertSame($all->viewData('counts'), $local->viewData('counts'));
+    }
+
     public function test_profile_export_includes_only_own_effective_email_preferences(): void
     {
         $member = User::factory()->create();

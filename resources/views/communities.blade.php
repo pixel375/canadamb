@@ -4,17 +4,18 @@
         @if($site->isNetwork())
             <section class="panel form-stack community-selector">
                 <h2>Browse CanadaMB by location</h2>
+                @if($selectedCommunity?->id !== $preferredCommunity?->id)<p class="field-note">Saved location: {{ $preferredCommunity?->name ?? 'All Manitoba' }}</p>@endif
                 <form method="post" action="/communities/preference" class="form-stack" @if($otherRural) data-other-rural-form @endif>@csrf
                     <label for="community-location">Location</label>
                     <select id="community-location" name="location">
-                        <option value="">All Manitoba</option>
+                        <option value="" @selected(blank(old('location', $selectedCommunity?->slug)))>All Manitoba</option>
                         @foreach($choices as $choice)
-                            <option value="{{ $choice->slug }}" @selected(old('location', $preferredCommunity?->slug) === $choice->slug)>{{ $choice->name }}</option>
+                            <option value="{{ $choice->slug }}" @selected(old('location', $selectedCommunity?->slug) === $choice->slug)>{{ $choice->name }}</option>
                         @endforeach
-                        @if($otherRural)<option value="other-rural" @selected(old('location', $preferredCommunity && !$preferredCommunity->selectable ? 'other-rural' : null) === 'other-rural')>Other / Custom</option>@endif
+                        @if($otherRural)<option value="other-rural" @selected(old('location', $selectedCommunity && !$selectedCommunity->selectable ? 'other-rural' : null) === 'other-rural')>Other / Custom</option>@endif
                     </select>
                     @if($otherRural)
-                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : ($preferredCommunity && !$preferredCommunity->selectable ? $preferredCommunity->name : '') }}" autocomplete="off"></label></div>
+                        <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ is_string(old('custom_community')) ? old('custom_community') : ($selectedCommunity && !$selectedCommunity->selectable ? $selectedCommunity->name : '') }}" autocomplete="off"></label></div>
                         <noscript><small class="field-note">Enter a community name only when selecting Other / Custom.</small></noscript>
                     @endif
                     <button class="button button-primary">Set location</button>

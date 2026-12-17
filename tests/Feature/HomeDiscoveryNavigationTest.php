@@ -266,6 +266,14 @@ class HomeDiscoveryNavigationTest extends TestCase
         $this->get('https://canadamb.ca/?location=winnipeg')->assertOk()->assertSee('Explore Winnipeg');
         $this->get('https://canadamb.ca/communities?q=Brandon')->assertOk()
             ->assertSee('value="brandon" selected', false)->assertSee('Set location');
+        $this->get('https://canadamb.ca/?location=winnipeg')->assertOk()->assertSee('href="/communities?browse=winnipeg"', false);
+        $this->get('https://canadamb.ca/communities?browse=winnipeg')->assertOk()
+            ->assertSee('value="winnipeg" selected', false)->assertSee('Saved location: Brandon')
+            ->assertSee('href="/marketplace?location=winnipeg"', false)->assertCookieMissing('canadamb_community');
+        $this->get('https://canadamb.ca/communities?browse=')->assertOk()
+            ->assertSee('value="" selected', false)->assertSee('Saved location: Brandon')
+            ->assertSee('href="/marketplace?location="', false)->assertCookieMissing('canadamb_community');
+        $this->get('https://canadamb.ca/communities')->assertOk()->assertSee('value="brandon" selected', false)->assertDontSee('Saved location:');
         foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'events', 'news'] as $module) {
             $this->get('https://canadamb.ca/'.$module.'?q=local')->assertRedirect('/'.$module.'?q=local&location=brandon');
             $this->get('https://canadamb.ca/'.$module.'?location=')->assertOk();
@@ -275,6 +283,8 @@ class HomeDiscoveryNavigationTest extends TestCase
 
         $this->withCookie('canadamb_community', 'winnipeg')
             ->get('https://brandonmb.ca/')->assertOk()->assertSee('Explore Brandon');
+        $this->get('https://brandonmb.ca/communities?browse=winnipeg')->assertOk()->assertSee('You are browsing BrandonMB')->assertDontSee('Saved location:')
+            ->assertSee('href="/communities"', false);
         $this->post('https://brandonmb.ca/communities/preference', ['location' => 'winnipeg'])->assertNotFound();
 
         $this->postJson('https://canadamb.ca/communities/preference', ['location' => 'not-a-real-community'])
