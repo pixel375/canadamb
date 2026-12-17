@@ -1,6 +1,6 @@
 <x-layouts.site title="My listing reports">
     <div class="container page-shell message-workspace">
-        <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>My listing reports</h1><p>Review the reports you submitted for Marketplace listings on this portal.</p></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Account settings</a><h1>My listing reports</h1><p>Review the reports you submitted for Marketplace listings on this portal.</p></div></div>
         <x-saved-search-disclosure :filters="$filters">
         <form method="get" action="/account/listing-reports" class="panel form-stack mb-4">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach

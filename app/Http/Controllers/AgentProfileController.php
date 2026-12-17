@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\AccountRestrictions;
 use App\Support\AgentProfiles;
+use App\Support\LocationScope;
 use Illuminate\Http\Request;
 
 final class AgentProfileController extends Controller
@@ -24,7 +25,7 @@ final class AgentProfileController extends Controller
         $version = $request->validate(['version' => 'nullable|string|size:64'])['version'] ?? null;
         AgentProfiles::submit($request->user(), $request->all(), $version);
 
-        return redirect('/account/agent-profile')->with('status', 'Agent application submitted.');
+        return redirect(LocationScope::detailUrl('/account/agent-profile'))->with('status', 'Agent application submitted.');
     }
 
     public function withdraw(Request $request)
@@ -32,7 +33,7 @@ final class AgentProfileController extends Controller
         $this->guard($request);
         AgentProfiles::withdraw($request->user(), $request->validate(['version' => 'required|string|size:64'])['version']);
 
-        return redirect('/account/agent-profile')->with('status', 'Agent profile withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/agent-profile'))->with('status', 'Agent profile withdrawn.');
     }
 
     private function guard(Request $request): void

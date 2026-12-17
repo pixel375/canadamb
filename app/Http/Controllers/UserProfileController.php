@@ -161,7 +161,7 @@ class UserProfileController extends Controller
             ]);
         }, attempts: 3);
 
-        return redirect('/account/settings')->with('status', 'Email preferences saved across the network.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Email preferences saved across the network.');
     }
 
     public function avatar(User $user)
@@ -173,21 +173,21 @@ class UserProfileController extends Controller
     {
         MemberAvatars::replace($request->user(), $request);
 
-        return redirect('/account/settings')->with('status', 'Profile picture updated.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Profile picture updated.');
     }
 
     public function removeAvatar(Request $request): RedirectResponse
     {
         MemberAvatars::remove($request->user(), $request);
 
-        return redirect('/account/settings')->with('status', 'Profile picture removed.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Profile picture removed.');
     }
 
     public function updatePublicProfile(Request $request): RedirectResponse
     {
         MemberProfiles::update($request->user(), $request);
 
-        return redirect('/account/settings')->with('status', 'Public profile preferences saved.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Public profile preferences saved.');
     }
 
     public function confirmSignupCommunity(Request $request): RedirectResponse
@@ -198,7 +198,7 @@ class UserProfileController extends Controller
             'custom_community' => 'required_if:location_id,other-rural|nullable|string|max:150', 'location_public' => 'accepted']);
         SignupLocations::confirmPending($request->user(), $custom ? 0 : (int) $data['location_id'], $custom ? $data['custom_community'] : null);
 
-        return redirect('/account/settings')->with('status', 'Signup community confirmed.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Signup community confirmed.');
     }
 
     public function changePassword(Request $request): RedirectResponse
@@ -239,6 +239,6 @@ class UserProfileController extends Controller
             }
         }, attempts: 3);
 
-        return redirect('/account/settings')->with('status', 'Profile settings saved.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Profile settings saved.');
     }
 }

@@ -1,6 +1,6 @@
 <x-layouts.site title="Real estate agent profile">
     <div class="container page-shell narrow">
-        <div class="page-intro"><div><a class="text-link" href="/account/properties">My properties</a><h1>Real estate agent profile</h1></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">My properties</a><h1>Real estate agent profile</h1></div></div>
         <x-section-links label="Agent profile sections" :links="array_filter(['agent-status' => $profile ? 'Application status' : null, 'agent-application' => (!$profile || $profile->status !== 'revoked') ? 'Application form' : null])"/>
         @if($profile)
             <section class="panel form-stack">
@@ -8,12 +8,12 @@
                 @if($profile->status === 'pending')<p>Your agent profile is pending approval.</p>@elseif($card)<p>{{ $card['name'] }} · {{ $card['brokerage'] }} · {{ $card['designation'] }}</p>@elseif($profile->status === 'approved')<p>Registration confirmation needs renewal before your agent profile can be shown.</p>@endif
                 <p>Contact <a class="text-link" href="mailto:support@canadamb.ca">support@canadamb.ca</a> for status or questions.</p>
                 @if(in_array($profile->status, ['pending', 'approved'], true))
-                    <form method="post" action="/account/agent-profile/withdraw" data-confirm-action="Withdraw your agent profile?">@csrf<input type="hidden" name="version" value="{{ \App\Support\AgentProfiles::version($profile) }}"><button class="button button-outline">Withdraw profile</button></form>
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile/withdraw') }}" data-confirm-action="Withdraw your agent profile?">@csrf<input type="hidden" name="version" value="{{ \App\Support\AgentProfiles::version($profile) }}"><button class="button button-outline">Withdraw profile</button></form>
                 @endif
             </section>
         @endif
         @if(!$profile || $profile->status !== 'revoked')
-            <form class="panel form-stack" method="post" action="/account/agent-profile">@csrf
+            <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}">@csrf
                 @if($profile)<input type="hidden" name="version" value="{{ old('version', \App\Support\AgentProfiles::version($profile)) }}">@endif
                 <h2 id="agent-application" tabindex="-1" data-section-link-target>{{ $profile ? 'Update application' : 'Apply for an agent profile' }}</h2>
                 @if($profile)<p>Submitting changes requires a new approval.</p>@endif

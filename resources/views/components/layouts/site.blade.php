@@ -163,7 +163,7 @@
                                 <small>Your CanadaMB account</small>
                             </div>
                             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}" aria-label="My profile"><x-icon name="person" size="17"/> My profile</a>
-                            <a href="/account/settings"><x-icon name="settings" size="17"/> Settings</a>
+                            <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}"><x-icon name="settings" size="17"/> Settings</a>
                             @if($marketEnabled)
                                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/listings') }}"><x-icon name="marketplace" size="17"/> My listings</a>
                                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}"><x-icon name="tag" size="17"/> Saved listings</a>
@@ -295,7 +295,7 @@
         @if(config('network.prelaunch'))<a href="/move-to-manitoba" @if(request()->is('move-to-manitoba*')) aria-current="page" @endif><x-icon name="map" size="20"/> Move to Manitoba</a>@endif
         @auth
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}"><x-icon name="person" size="20"/> My Profile</a>
-            <a href="/account/settings"><x-icon name="settings" size="20"/> Settings</a>
+            <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}"><x-icon name="settings" size="20"/> Settings</a>
             @if($showNetworkAdmin)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@elseif($showLocalModeration)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="20"/> Local moderation</a>@endif
         @else
             <a href="{{ $site->isNetwork() ? '/login' : '/auth/start' }}"><x-icon name="person" size="20"/> Sign in</a>

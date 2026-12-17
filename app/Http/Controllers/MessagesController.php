@@ -167,7 +167,7 @@ class MessagesController extends Controller
             ]);
         }, attempts: 3);
 
-        return redirect('/account/settings')->with('status', 'Direct messaging preferences saved.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Direct messaging preferences saved.');
     }
 
     public function composeDirect(Request $request, int $member, string $kind)

@@ -25,8 +25,8 @@
             @if(\App\Support\AgentProfiles::enabled())
                 @php($agentCard = \App\Support\AgentProfiles::approvedCard(auth()->id()))
                 <div data-sale-agent-profile @if(old('transaction', $item->transaction ?? $suggestedTransaction) !== 'sale') hidden @endif>
-                    @if($agentCard)<p>{{ $agentCard['name'] }} · {{ $agentCard['brokerage'] }}</p><a class="text-link" href="/account/agent-profile" target="_blank" rel="noopener">Manage agent profile</a>
-                    @else<a class="text-link" href="/account/agent-profile" target="_blank" rel="noopener">I'm a real estate agent — apply or check status</a>@endif
+                    @if($agentCard)<p>{{ $agentCard['name'] }} · {{ $agentCard['brokerage'] }}</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}" target="_blank" rel="noopener">Manage agent profile</a>
+                    @else<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}" target="_blank" rel="noopener">I'm a real estate agent — apply or check status</a>@endif
                 </div>
             @endif
             @if(request()->attributes->get('site')->isNetwork())

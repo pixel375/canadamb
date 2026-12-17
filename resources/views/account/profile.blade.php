@@ -12,7 +12,7 @@
                 @if(\App\Support\DirectMessaging::allows(auth()->user(), $member, 'official'))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/member/'.$member->id.'/official') }}">Start official conversation</a>@endif
             </div>
         @endif
-        @if($isOwn)<a class="button button-outline" href="/account/settings">Edit my profile</a>@else<x-content-report-link type="profile" :target="$member->id"/>@endif
+        @if($isOwn)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Edit my profile</a>@else<x-content-report-link type="profile" :target="$member->id"/>@endif
         </div>
         @if($isOwn)
             @unless($member->hasVerifiedEmail())
@@ -22,7 +22,7 @@
             <details class="panel account-private-details">
                 <summary>Private account details</summary>
                 <p class="mt-2">{{ $member->email }} (private)</p>
-                <a class="text-link mt-2" href="/account/settings">Manage account settings</a>
+                <a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Manage account settings</a>
             </details>
         @endif
         @php($profileSections = array_filter([
@@ -39,7 +39,7 @@
                 <h2 id="member-agent-heading" tabindex="-1" data-section-link-target><x-icon name="check" size="18"/> Verified real estate agent</h2>
                 <strong>{{ $agentCard['name'] }}</strong>
                 <p>{{ $agentCard['designation'] }} · {{ $agentCard['brokerage'] }}</p>
-                @if($isOwn)<a class="text-link" href="/account/agent-profile">Manage agent profile</a>@endif
+                @if($isOwn)<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}">Manage agent profile</a>@endif
             </section>
         @endif
         @if($activeProperties && $activeProperties->isNotEmpty())

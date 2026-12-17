@@ -1,6 +1,6 @@
 <x-layouts.site title="My settings">
     <div class="container page-shell narrow compact-account-settings">
-        <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>My settings</h1></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My settings</h1></div></div>
         <x-section-links label="Settings sections" :links="array_filter([
             'display-name-heading' => 'Display name',
             'email-notifications-heading' => $emailPreferences !== null ? 'Email notifications' : null,
@@ -12,17 +12,17 @@
             'direct-messaging-preferences' => ($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled()) ? 'Messaging' : null,
             'account-security-heading' => 'Security',
         ])"/>
-        <form class="panel form-stack" method="post" action="/account/settings">
+        <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">
             @csrf
             <input type="hidden" name="version" value="{{ old('version', $member->profileVersion()) }}">
             <h2 id="display-name-heading" tabindex="-1" class="section-link-target">Public display name</h2>
             <label>Name<input name="name" value="{{ old('name', $member->name) }}" maxlength="80" autocomplete="name" required></label>
             
-            @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
+            @error('version')<p role="alert">{{ $message }} <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
         </form>
         @if($emailPreferences !== null)
-            <form class="panel form-stack" method="post" action="/account/settings/email-preferences">@csrf
+            <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/email-preferences') }}">@csrf
                 <h2 id="email-notifications-heading" tabindex="-1" class="section-link-target">Email notifications</h2>
                 <input type="hidden" name="email_version" value="{{ \App\Support\MemberEmailPreferences::version($emailPreferences) }}">
                 <label>Messages<select name="messages"><option value="1" @selected($emailPreferences['messages'])>On</option><option value="0" @selected(!$emailPreferences['messages'])>Off</option></select></label>
@@ -35,7 +35,7 @@
                 <h2>Profile picture</h2>
                 <span class="member-profile-avatar">@if(\App\Support\MemberAvatars::visible($member))<img src="/users/{{ $member->id }}/avatar" alt="Current profile picture" width="68" height="68">@else<x-icon name="person" size="30"/>@endif</span>
                 @if($avatarEnabled && $member->hasVerifiedEmail() && !\App\Support\AccountRestrictions::blocked($member->id))
-                    <form class="form-stack" method="post" action="/account/settings/avatar" enctype="multipart/form-data">@csrf
+                    <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/avatar') }}" enctype="multipart/form-data">@csrf
                         <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
                         <label>Choose picture<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
                         <p class="field-note">JPEG, PNG or WebP, up to 5 MB. Your picture is public.</p>
@@ -43,7 +43,7 @@
                     </form>
                 @endif
                 @if($avatar?->image_path)
-                    <form method="post" action="/account/settings/avatar/remove" data-confirm-action="Remove your profile picture?">@csrf
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/avatar/remove') }}" data-confirm-action="Remove your profile picture?">@csrf
                         <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
                         <button class="button button-outline">Remove picture</button>
                     </form>
@@ -51,7 +51,7 @@
             </section>
         @endif
         @if($profilePreferences !== null)
-            <form class="panel form-stack" method="post" action="/account/settings/public-profile">@csrf
+            <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/public-profile') }}">@csrf
                 <h2 id="public-profile-heading" tabindex="-1" class="section-link-target">Public profile</h2>
                 <input type="hidden" name="profile_version" value="{{ old('profile_version', \App\Support\MemberProfiles::version($profilePreferences)) }}">
                 <label>About me (optional)<textarea name="biography" maxlength="500" rows="3" data-character-count>{{ old('biography', $profilePreferences['biography']) }}</textarea><small class="field-note" data-character-feedback></small></label>
@@ -76,13 +76,13 @@
                 @php($weatherOffer = session(\App\Http\Controllers\WeatherPreferencesController::MATCHES))
                 <p>{{ $weatherPreference?->place_name ?? 'Uses your account community.' }}</p>
                 <p class="field-note">This changes weather only. CanadaMB doesn’t use your device location or IP address.</p>
-                <form class="form-stack" method="post" action="/account/settings/weather-location/search">@csrf
+                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location/search') }}">@csrf
                     <label>Manitoba community <input name="community" maxlength="80" value="{{ old('community') }}" required></label>
                     @error('community')<p role="alert">{{ $message }}</p>@enderror
                     <button class="button button-outline">Find community</button>
                 </form>
                 @if(is_array($weatherOffer) && ($weatherOffer['member'] ?? null) === $member->id && ($weatherOffer['expires'] ?? 0) >= now()->timestamp)
-                    <form class="form-stack" method="post" action="/account/settings/weather-location">@csrf
+                    <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location') }}">@csrf
                         <input type="hidden" name="action" value="save">
                         <label>Verified Manitoba results
                             <select name="provider_id" required>
@@ -97,7 +97,7 @@
                     </form>
                 @endif
                 @if($weatherPreference)
-                    <form method="post" action="/account/settings/weather-location">@csrf
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location') }}">@csrf
                         <input type="hidden" name="action" value="reset">
                         <button class="button button-outline">Use my account community</button>
                     </form>
@@ -132,7 +132,7 @@
             <div><strong>Email address</strong><p>{{ $member->email }} (visible only to you)</p></div>
             @if(\App\Support\SignupLocations::enabled())
                 @php($signupCommunity = \App\Support\SignupLocations::publicName($member->id))
-                <div><strong>Signup community</strong><p>{{ $signupCommunity ?? ($pendingCommunity ? 'Not yet set' : 'Not recorded') }}</p>@if($signupCommunity)<a class="text-link" href="{{ \App\Support\PrivacyRequests::enabled() ? '/account/privacy-requests' : '/contact?topic=privacy' }}">Request a privacy review</a>@endif</div>
+                <div><strong>Signup community</strong><p>{{ $signupCommunity ?? ($pendingCommunity ? 'Not yet set' : 'Not recorded') }}</p>@if($signupCommunity)<a class="text-link" href="{{ \App\Support\PrivacyRequests::enabled() ? \App\Support\LocationScope::detailUrl('/account/privacy-requests') : '/contact?topic=privacy' }}">Request a privacy review</a>@endif</div>
             @endif
             @if($pendingCommunity)
                 <div><strong>Signup community</strong>
@@ -140,7 +140,7 @@
                         @if(!$settingsSite->isNetwork())
                             <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/account/settings') }}">Set community on CanadaMB.ca</a>
                         @elseif($member->hasVerifiedEmail())
-                            <form method="post" action="/account/settings/signup-community" class="form-stack" data-other-rural-form>@csrf
+                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/signup-community') }}" class="form-stack" data-other-rural-form>@csrf
                                 <label>Location<select name="location_id" required><option value="">Choose community</option>@foreach(\App\Support\SignupLocations::choices() as $choice)<option value="{{ $choice->id }}" @selected((string) old('location_id', 'other-rural') === (string) $choice->id)>{{ $choice->name }}</option>@endforeach<option value="other-rural" @selected(old('location_id', 'other-rural') === 'other-rural')>Other / Custom</option></select></label>
                                 <div data-other-rural-field><label>City / Town / Community<input name="custom_community" maxlength="150" value="{{ old('custom_community', $pendingCommunity->name) }}" autocomplete="off"></label></div>
                                 <label class="checkbox-line"><input type="checkbox" name="location_public" value="1" required> Show this community on my public profile</label>
@@ -151,21 +151,21 @@
                 </div>
             @endif
 
-            <a class="text-link" href="/account/profile">View my public profile</a>
-            <a class="text-link" href="/account/notifications">Notifications</a>
+            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">View my public profile</a>
+            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications') }}">Notifications</a>
             <a class="text-link" href="/privacy-overview">Account privacy overview</a>
             <a class="text-link" href="/account/terms">Terms of Service agreement</a>
             <a class="text-link" href="/account/data-export">Download my data</a>
-            @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="/account/privacy-requests">Request account deletion or data review</a>@endif
+            @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/privacy-requests') }}">Request account deletion or data review</a>@endif
         </div>
         @if($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
             @php($directPreferences = \App\Support\DirectMessaging::preferences($member->id))
             <section id="direct-messaging-preferences" tabindex="-1" data-section-link-target class="panel form-stack" aria-labelledby="direct-messaging-heading">
                 <h2 id="direct-messaging-heading">Direct messaging preferences</h2>
                 <p>Choose who can message you directly. Existing conversations stay available.</p>
-                <form method="post" action="/account/messages/preferences" class="form-stack">@csrf
+                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/preferences') }}" class="form-stack">@csrf
                     <input type="hidden" name="version" value="{{ \App\Support\DirectMessaging::version($directPreferences) }}">
-                    @error('version')<p role="alert">{{ $message }} <a href="/account/settings">Reload settings</a></p>@enderror
+                    @error('version')<p role="alert">{{ $message }} <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Reload settings</a></p>@enderror
                     <label>Direct member messages<select name="member_messages"><option value="0" @selected(!$directPreferences['member_messages'])>Do not accept</option><option value="1" @selected($directPreferences['member_messages'])>Accept</option></select></label>
                     <label>Official administrator messages<select name="official_messages"><option value="0" @selected(!$directPreferences['official_messages'])>Do not accept</option><option value="1" @selected($directPreferences['official_messages'])>Accept</option></select></label>
                     <button class="button button-primary">Save messaging preferences</button>
@@ -175,10 +175,10 @@
         @endif
         <section class="panel form-stack" aria-labelledby="account-security-heading">
             <h2 id="account-security-heading" tabindex="-1" class="section-link-target">Account security</h2>
-            @if($member->hasVerifiedEmail())<a class="text-link" href="/account/blocked-members">Manage blocked members</a><a class="text-link" href="/account/listing-reports">My listing reports</a>@if(\App\Support\ContentReports::enabled())<a class="text-link" href="/account/content-reports">My content reports</a>@endif @endif
+            @if($member->hasVerifiedEmail())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Manage blocked members</a><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listing-reports') }}">My listing reports</a>@if(\App\Support\ContentReports::enabled())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/content-reports') }}">My content reports</a>@endif @endif
             <details @if($errors->has('current_password') || $errors->has('password')) open @endif>
                 <summary>Change password</summary>
-                <form method="post" action="/account/settings/password" class="form-stack mt-3">@csrf
+                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/password') }}" class="form-stack mt-3">@csrf
                     <p class="field-note">Changing your password signs you out on every device and community website, including this one.</p>
                     <x-password-field name="current_password" label="Current password" autocomplete="current-password"/>
                     <x-password-field name="password" label="New password" autocomplete="new-password" :minimum="8" described-by="account-password-rules"/>

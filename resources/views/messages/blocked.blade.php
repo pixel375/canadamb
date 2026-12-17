@@ -1,6 +1,6 @@
 <x-layouts.site title="Blocked members">
     <div class="container page-shell message-workspace">
-        <div class="page-intro"><div><a class="text-link" href="/account/settings">Account settings</a><h1>Blocked members</h1><p>Blocks apply to private messages across CanadaMB communities. They do not hide public posts.</p></div><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">Messages</a></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Account settings</a><h1>Blocked members</h1><p>Blocks apply to private messages across CanadaMB communities. They do not hide public posts.</p></div><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">Messages</a></div>
         <form method="get" action="/account/blocked-members" class="panel form-stack mb-4">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             <label>Search blocked members<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Member name"></label>

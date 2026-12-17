@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\LocationScope;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
 use App\Support\ReturnFilters;
@@ -26,7 +27,7 @@ class AccountPrivacyController extends Controller
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
-            ->latest('id')->paginate(20, ['id', 'kind', 'status', 'created_at', 'updated_at'])->appends($filters);
+            ->latest('id')->paginate(20, ['id', 'kind', 'status', 'created_at', 'updated_at'])->appends($filters + LocationScope::detailParams());
 
         return view('account.privacy-requests', compact('items', 'filters', 'openCount'));
     }
@@ -47,7 +48,7 @@ class AccountPrivacyController extends Controller
             Audit::record('user.privacy-requested', $user->id, context: ['request' => $id, 'kind' => $data['kind']]);
         }, attempts: 3);
 
-        return redirect('/account/privacy-requests')->with('status', 'Your request was received. No account data has been deleted.');
+        return redirect(LocationScope::detailUrl('/account/privacy-requests'))->with('status', 'Your request was received. No account data has been deleted.');
     }
 
     public function withdraw(Request $request, int $privacy)
@@ -64,7 +65,7 @@ class AccountPrivacyController extends Controller
             Audit::record('user.privacy-withdrawn', $user->id, context: ['request' => $privacy]);
         }, attempts: 3);
 
-        return redirect(ReturnFilters::url('/account/privacy-requests', $filters).($filters ? '#privacy-history' : ''))->with('status', 'Request withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/privacy-requests', $filters, $filters ? '#privacy-history' : ''))->with('status', 'Request withdrawn.');
     }
 
     private function memberFilters(): array
