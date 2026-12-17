@@ -86,7 +86,9 @@ class CommercialRecordsTest extends TestCase
         $this->actingAs($owner)->get($path)->assertNotFound();
         config(['network.commercial_planning_records' => true]);
         $this->actingAs($stranger)->post($path, $data)->assertNotFound();
-        $this->actingAs($owner)->get($path)->assertOk()->assertSee('No active trial record');
+        $this->actingAs($owner)->get($path.'?placement=invalid')->assertRedirect('/account/businesses/'.$business->id.'/advertising')
+            ->assertSessionHasErrors('placement');
+        $this->get($path)->assertOk()->assertSee('No active trial record');
         $this->post($path, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($path, $data)->assertSessionHasErrors('title');
         $campaign = AdvertisingCampaign::sole();

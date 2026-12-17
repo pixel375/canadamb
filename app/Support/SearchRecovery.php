@@ -25,12 +25,26 @@ final class SearchRecovery
             'admin/business-review', 'admin/business-ownership', 'admin/business-media', 'admin/business-changes',
             'admin/business-disputes', 'admin/business-transfers', 'admin/audit', 'admin/news', 'admin/notifications',
             'admin/advertising', 'admin/entitlements', 'admin/privacy-requests', 'admin/test-accounts',
-            'admin/news/feed-health', 'admin/communities', 'admin/community-suggestions');
-        // Detail recovery is limited to the page parameter on known paginated
-        // views. Do not reinterpret other validation failures or private IDs.
+            'admin/news/feed-health', 'admin/communities', 'admin/community-suggestions', 'admin', 'admin/agent-profiles',
+            'admin/business-verifications', 'admin/media-inventory')
+            || (bool) preg_match('~^account/businesses/[1-9][0-9]*/(?:media|advertising)$~D', $request->path());
+        // Detail recovery handles only known read-side filters after the
+        // controller's normal record/participant checks. Never recover an
+        // authorization, missing-record, or malformed evidence/cursor error.
+        $fields = array_keys($error->errors());
+        $profile = (bool) preg_match('~^users/[1-9][0-9]*$~D', $request->path())
+            && ! array_diff($fields, ['q', 'category', 'condition', 'min_price', 'max_price', 'sort', 'inventory_location',
+                'listing_page', 'discussion_page', 'business_page', 'active_property_page', 'sold_property_page']);
+        $inbox = (bool) preg_match('~^account/messages/[1-9][0-9]*$~D', $request->path())
+            && ! array_diff($fields, ['q', 'view', 'kind', 'role', 'sort', 'page', 'history']);
+        // Drop only an invalid optional return context on known owned GET
+        // editors/history pages; ordinary edit validation is not redirected.
+        $returnContext = (bool) preg_match('~^(?:marketplace/new|account/listings/[1-9][0-9]*/(?:edit|duplicate|history)|account/properties/(?:new|[1-9][0-9]*(?:/(?:edit|duplicate))?)|account/businesses/[1-9][0-9]*/jobs/[1-9][0-9]*/(?:edit|duplicate)|account/(?:discussions|replies|events)/[1-9][0-9]*/edit)$~D', $request->path())
+            && ! array_filter($fields, fn ($field) => $field !== 'return_filters' && ! str_starts_with($field, 'return_filters.'));
+        // Other detail recovery is limited to the page parameter on known paginated views.
         $detailPage = isset($error->errors()['page'])
             && (bool) preg_match('~^(?:community/[1-9][0-9]*|businesses/[^/]+|account/listings/[1-9][0-9]*/history|admin/news/[1-9][0-9]*/history|account/job-searches/[1-9][0-9]*|account/businesses/[1-9][0-9]*/(?:media|advertising))$~D', $request->path());
-        if (! $public && ! $management && ! $detailPage) {
+        if (! $public && ! $management && ! $detailPage && ! $profile && ! $inbox && ! $returnContext) {
             return null;
         }
         $path = $request->is('events/calendar') ? '/events' : '/'.ltrim($request->path(), '/');
@@ -59,8 +73,17 @@ final class SearchRecovery
                 $messages['custom_community'] = $previous;
             }
         }
-        if ($public && $request->attributes->get('site')?->isNetwork()) {
+        $site = $request->attributes->get('site');
+        if ($public && $site?->isNetwork()) {
             $query['location'] = '';
+        } elseif ($site?->isNetwork() && $request->query->has('browse')) {
+            // Carry a real temporary browsing choice (including explicitly
+            // all Manitoba), never a raw invalid location or an arbitrary URL.
+            unset($query['browse']);
+            $browse = $request->query('browse');
+            if ($browse === null || $browse === '' || (is_string($browse) && LocationScope::forBrowsing($site, $browse))) {
+                $query += LocationScope::detailParams();
+            }
         }
         if ($request->is('marketplace')) {
             $query['view'] = 'all';

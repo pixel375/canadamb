@@ -170,6 +170,10 @@ class ExtendedMessagingTest extends TestCase
         $this->get($base.'/account/messages?browse=&q=Scope')->assertOk()
             ->assertSee('href="'.$path.'?q=Scope&amp;browse="', false)->assertSee('name="browse" value=""', false)
             ->assertSee('href="/jobs?location="', false);
+        $this->get($base.$path.'?q=Scope&role=invalid&browse=')->assertRedirect($path.'?browse=')
+            ->assertSessionHasErrors('role');
+        $this->getJson($base.$path.'?role=invalid')->assertUnprocessable()->assertJsonValidationErrors('role');
+        $this->get($base.$path.'?history=invalid-cursor')->assertNotFound();
         $this->get($base.$path.'?q=Scope&sort=oldest&browse=')->assertOk()
             ->assertSee('href="/account/messages?q=Scope&amp;sort=oldest&amp;browse="', false)
             ->assertSee('action="'.$path.'?q=Scope&amp;sort=oldest&amp;browse="', false);
@@ -187,6 +191,7 @@ class ExtendedMessagingTest extends TestCase
             ->assertSee('href="/businesses/'.$business->slug.'"', false)
             ->assertDontSee('href="/marketplace?location=winnipeg"', false);
         $this->actingAs(User::factory()->create())->get($base.$path.'?browse=')->assertNotFound();
+        $this->get($base.$path.'?role=invalid')->assertNotFound();
     }
 
     public function test_inbox_search_disclosure_and_reset_distinguish_default_sort_from_active_filters(): void

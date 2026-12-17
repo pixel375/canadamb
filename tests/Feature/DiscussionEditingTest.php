@@ -50,6 +50,8 @@ class DiscussionEditingTest extends TestCase
         $workspace = '/account/replies?'.http_build_query($context, '', '&', PHP_QUERY_RFC3986);
         $this->get('https://brandonmb.ca'.$workspace)->assertOk()->assertSee('Reference #'.$reply->id)
             ->assertSee('href="'.e('/account/replies/'.$reply->id.'/edit?'.$contextQuery).'"', false);
+        $this->get($base.'/edit?return_filters[sort]=replies')->assertRedirect('/account/replies/'.$reply->id.'/edit')
+            ->assertSessionHasErrors('return_filters.sort');
         $this->get($base.'/edit?'.$contextQuery)->assertOk()->assertViewHas('returnFilters', $context)
             ->assertSee('href="'.e($workspace).'"', false)->assertSee('name="return_filters[reference]" value="'.$reply->id.'"', false);
         $this->put($base, ['body' => 'Unauthorized filter change.', 'version' => $version, 'return_filters' => ['sort' => 'replies']])
@@ -135,7 +137,9 @@ class DiscussionEditingTest extends TestCase
         $this->put($url, $data + ['return_filters' => ['reference' => 0]])->assertSessionHasErrors('return_filters.reference');
         $this->assertSame('Original discussion', $thread->fresh()->title);
         $network = 'https://canadamb.ca/account/discussions';
-        $this->withCookie('canadamb_community', 'winnipeg')->get($network.'?browse=elkhorn')->assertOk()
+        $this->withCookie('canadamb_community', 'winnipeg')->get($network.'/'.$thread->id.'/edit?return_filters[reference]=0&browse=elkhorn')
+            ->assertRedirect('/account/discussions/'.$thread->id.'/edit?browse=elkhorn')->assertSessionHasErrors('return_filters.reference');
+        $this->get($network.'?browse=elkhorn')->assertOk()
             ->assertSee('Original discussion')->assertSee('name="browse" value="elkhorn"', false)
             ->assertSee('href="/account/discussions/'.$thread->id.'/edit?browse=elkhorn"', false);
         $this->put($network.'/'.$thread->id.'?browse=elkhorn', ['title' => $thread->title, 'body' => $thread->body, 'category' => $thread->category, 'version' => $thread->contentVersion()])

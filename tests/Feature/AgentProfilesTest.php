@@ -84,7 +84,11 @@ class AgentProfilesTest extends TestCase
         $version = AgentProfiles::version($profile);
         $this->actingAs($other)->get($url)->assertOk()->assertDontSee('agent@example.test');
         $this->get($review)->assertForbidden();
-        $this->actingAs($admin)->get($review)->assertOk()->assertSee('agent@example.test');
+        $this->get($review.'?reference=bad')->assertForbidden();
+        $this->actingAs($admin)->get($review.'?reference=bad')->assertRedirect('/admin/agent-profiles')
+            ->assertSessionHasErrors('reference');
+        $this->get($review)->assertOk()->assertSee('agent@example.test');
+        $this->getJson($review.'?page=99999999')->assertUnprocessable()->assertJsonValidationErrors('page');
         $this->get($review.'?q=fixture%20brokerage&reference='.$member->id)->assertOk()->assertSee('1 matching agent profiles')->assertSee('name="return_filters[q]" value="fixture brokerage"', false);
         $this->get($review.'?q=nonexistent')->assertOk()->assertSee('0 matching agent profiles')->assertDontSee('agent@example.test');
         $this->get($review.'?reference='.$other->id)->assertOk()->assertSee('0 matching agent profiles');

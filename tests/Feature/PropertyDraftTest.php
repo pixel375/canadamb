@@ -302,6 +302,8 @@ class PropertyDraftTest extends TestCase
             ->assertDontSee($draft->title);
         $referenceFilters = ['reference' => (string) $draft->id];
         $referenceQuery = '?'.http_build_query(['return_filters' => $referenceFilters], '', '&', PHP_QUERY_RFC3986);
+        $this->get($path.'/edit?return_filters[reference]=0')->assertRedirect('/account/properties/'.$draft->id.'/edit')
+            ->assertSessionHasErrors('return_filters.reference');
         $this->get($path.'/edit'.$referenceQuery)->assertOk()->assertViewHas('returnFilters', $referenceFilters)
             ->assertSee('name="return_filters[reference]" value="'.$draft->id.'"', false);
         $this->get($path.$referenceQuery)->assertOk()->assertSee('href="/account/properties?reference='.$draft->id.'"', false);

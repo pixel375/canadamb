@@ -46,11 +46,18 @@ class BusinessMediaTest extends TestCase
         $this->get('https://canadamb.ca/admin')->assertOk()->assertDontSee('href="/admin/business-media"', false);
         config(['network.business_profile_media' => true]);
         $this->actingAs($stranger)->get($base)->assertNotFound();
-        $this->actingAs($owner)->post($base, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo.jpg', 300, 200)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base.'?kind=bad')->assertNotFound();
+        $mediaPath = '/account/businesses/'.$business->id.'/media';
+        $this->actingAs($owner)->withCookie('canadamb_community', 'winnipeg')->get($base.'?kind=bad&browse=elkhorn')
+            ->assertRedirect($mediaPath.'?browse=elkhorn')->assertSessionHasErrors('kind');
+        $this->get($base.'?browse=elkhorn')->assertOk()->assertSee('Logo, cover and photos');
+        $this->getJson($base.'?reference=0')->assertUnprocessable()->assertJsonValidationErrors('reference');
+        $this->post($base, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo.jpg', 300, 200)])->assertRedirect()->assertSessionHasNoErrors();
         $row = DB::table('business_profile_media')->sole();
         $overview = 'https://canadamb.ca/admin';
         $this->get($overview)->assertOk()->assertSee('href="/admin/business-media"', false)
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
+        $this->get($overview.'?queue=bad')->assertRedirect('/admin')->assertSessionHasErrors('queue');
         $this->get($overview.'?queue=attention')->assertOk()
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
         $this->actingAs($reviewer)->get($overview.'?queue=attention')->assertOk()

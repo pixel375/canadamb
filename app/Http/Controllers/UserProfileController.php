@@ -37,8 +37,11 @@ class UserProfileController extends Controller
         $enhanced = MemberProfiles::enabled();
         $profile = MemberProfiles::preferences($user->id);
         $marketEnabled = $marketplace->enabled($site) && MemberProfiles::shows($profile, 'marketplace');
+        if ($enhanced || $marketEnabled) {
+            BoundedPages::validate($request, 'listing_page');
+        }
         if ($enhanced) {
-            BoundedPages::validate($request, 'listing_page', 'discussion_page', 'business_page', 'active_property_page', 'sold_property_page');
+            BoundedPages::validate($request, 'discussion_page', 'business_page', 'active_property_page', 'sold_property_page');
         }
         $discussions = null;
         $businesses = null;

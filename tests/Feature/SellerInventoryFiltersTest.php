@@ -71,5 +71,19 @@ class SellerInventoryFiltersTest extends TestCase
         $this->getJson($url.'?min_price=20&max_price=10')->assertUnprocessable()->assertJsonValidationErrors('max_price');
         $this->getJson($url.'?inventory_location=not-a-community')->assertUnprocessable()->assertJsonValidationErrors('inventory_location');
         $this->getJson($url.'?condition=unknown')->assertUnprocessable()->assertJsonValidationErrors('condition');
+
+        $this->withCookie('canadamb_community', 'winnipeg')->get($url.'?browse=brandon&condition=unknown')
+            ->assertRedirect('/users/'.$seller->id.'?browse=brandon')->assertSessionHasErrors('condition');
+        $this->get($url.'?browse=brandon')->assertOk()->assertSee('Brandon free table')->assertSee('Elkhorn free table')
+            ->assertDontSee('Hidden pending table');
+        $this->get($url.'?browse=&listing_page=99999999')->assertRedirect('/users/'.$seller->id.'?browse=')
+            ->assertSessionHasErrors('listing_page');
+        $this->get('https://brandonmb.ca/users/'.$seller->id.'?browse=winnipeg&condition=unknown')
+            ->assertRedirect('/users/'.$seller->id)->assertSessionHasErrors('condition');
+        $this->get($url.'?browse=not-a-location&condition=unknown')->assertRedirect('/users/'.$seller->id)
+            ->assertSessionHasErrors('condition');
+        config(['network.member_profiles' => false]);
+        $this->get($url.'?listing_page=99999999')->assertRedirect('/users/'.$seller->id)->assertSessionHasErrors('listing_page');
+        $this->getJson($url.'?listing_page[]=1')->assertUnprocessable()->assertJsonValidationErrors('listing_page');
     }
 }

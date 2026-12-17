@@ -83,8 +83,11 @@ class BusinessVerificationTest extends TestCase
         $this->get($path)->assertOk()->assertSee('Waiting for independent review');
         $review = 'https://canadamb.ca/admin/business-verifications/'.$pending->id;
         $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review')->assertOk()->assertSee('Existing business verification');
-        $this->get('https://canadamb.ca/admin/business-verifications')->assertOk()->assertSee('renewed@example.test')
+        $queue = 'https://canadamb.ca/admin/business-verifications';
+        $this->get($queue.'?business[]=1')->assertRedirect('/admin/business-verifications')->assertSessionHasErrors('business');
+        $this->get($queue)->assertOk()->assertSee('renewed@example.test')
             ->assertSee(BusinessVerification::version($pending));
+        $this->getJson($queue.'?reference=0')->assertUnprocessable()->assertJsonValidationErrors('reference');
         $decision = $this->confirmation($pending) + ['decision' => 'approved', 'note' => 'Confirmed business authority and email.'];
         $this->postJson($review, ['decision' => 'approved', 'note' => $decision['note'], 'verification_version' => $decision['verification_version']])->assertUnprocessable();
         $this->get('https://canadamb.ca/admin/business-verifications?reference='.$pending->id)->assertOk()->assertSee('name="return_filters[reference]" value="'.$pending->id.'"', false);
