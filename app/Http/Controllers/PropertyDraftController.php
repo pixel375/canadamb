@@ -49,7 +49,7 @@ class PropertyDraftController extends Controller
             'price-high' => $items->orderByDesc('price_cents'),
             default => $items->latest('updated_at'),
         };
-        $items = $items->latest('id')->paginate(20)->appends($filters);
+        $items = $items->latest('id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
         $publicationDates = PropertyPublishing::hasSnapshots()
             ? DB::table('property_publications')->whereIn('property_listing_id', $items->getCollection()->modelKeys())->pluck('expires_at', 'property_listing_id')
@@ -71,7 +71,7 @@ class PropertyDraftController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title']))
             ->with('location:id,name')->latest('updated_at')->latest('id')
-            ->paginate(20, ['id', 'title', 'location_id', 'transaction', 'property_type', 'updated_at'])->appends($filters + ($returnFilters ? ['return_filters' => $returnFilters] : []));
+            ->paginate(20, ['id', 'title', 'location_id', 'transaction', 'property_type', 'updated_at'])->appends($filters + ($returnFilters ? ['return_filters' => $returnFilters] : []) + LocationScope::detailParams());
 
         return response()->view('properties.history', compact('items', 'filters', 'returnFilters'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
@@ -419,16 +419,12 @@ class PropertyDraftController extends Controller
 
     private function ownerReturnPath(array $filters): string
     {
-        $query = http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
-
-        return '/account/properties'.($query === '' ? '' : '?'.$query);
+        return LocationScope::detailUrl('/account/properties', $filters);
     }
 
     private function ownerDetailPath(int $property, array $filters): string
     {
-        $query = $filters ? '?'.http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986) : '';
-
-        return '/account/properties/'.$property.$query;
+        return LocationScope::detailUrl('/account/properties/'.$property, $filters ? ['return_filters' => $filters] : []);
     }
 
     private function owned(Request $request): Builder

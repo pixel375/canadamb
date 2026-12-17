@@ -29,7 +29,7 @@
                 </section>
             @elseif($item->brokerage_name)<p><strong>Brokerage:</strong> {{ $item->brokerage_name }}</p>@endif
             @if($soldVersion)
-                <form class="form-stack" method="post" action="/account/properties/{{ $item->id }}/sold">@csrf
+                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/sold') }}">@csrf
                     <input type="hidden" name="version" value="{{ $soldVersion }}">
                     <label class="checkbox-line"><input type="checkbox" name="confirm_sold" value="1" required> I confirm this property has sold.</label>
                     <label class="checkbox-line"><input type="checkbox" name="show_sold" value="1"> I have authority to show the property type, community and reported sold date on my profile.</label>

@@ -71,7 +71,7 @@ class RealEstateController extends Controller
             'show_sold' => 'sometimes|boolean']);
         AgentPortfolios::markSold($request->attributes->get('site'), $request->user(), $property, $data['version'], (bool) ($data['show_sold'] ?? false));
 
-        return redirect('/account/profile')->with('status', 'Property marked sold and removed from active listings.');
+        return redirect(LocationScope::detailUrl('/account/profile'))->with('status', 'Property marked sold and removed from active listings.');
     }
 
     public function photo(Request $request, int $property, int $photo)

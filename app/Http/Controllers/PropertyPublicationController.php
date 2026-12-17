@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\AgentPortfolios;
+use App\Support\LocationScope;
 use App\Support\PropertyPublishing;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ final class PropertyPublicationController extends Controller
             'advertising_consent' => 'accepted', 'public_copy_confirmed' => 'accepted', 'advertiser_eligibility' => 'accepted']);
         $published = PropertyPublishing::submit($request->attributes->get('site'), $request->user(), $property, $data);
 
-        return redirect('/account/properties/'.$property)->with('status', $published ? 'Advertisement published.' : 'Advertisement submitted for manual approval.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', $published ? 'Advertisement published.' : 'Advertisement submitted for manual approval.');
     }
 
     public function renew(Request $request, int $property)
@@ -25,7 +26,7 @@ final class PropertyPublicationController extends Controller
             'advertising_consent' => 'accepted', 'public_copy_confirmed' => 'accepted', 'advertiser_eligibility' => 'accepted']);
         $published = PropertyPublishing::renew($request->attributes->get('site'), $request->user(), $property, $data);
 
-        return redirect('/account/properties/'.$property)->with('status', $published ? 'Advertisement renewed.' : 'Renewal submitted for manual approval.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', $published ? 'Advertisement renewed.' : 'Renewal submitted for manual approval.');
     }
 
     public function reopen(Request $request, int $property)
@@ -33,7 +34,7 @@ final class PropertyPublicationController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'confirm_reopen' => 'accepted']);
         PropertyPublishing::reopen($request->attributes->get('site'), $request->user(), $property, $data['version']);
 
-        return redirect('/account/properties/'.$property.'/edit')->with('status', 'Advertisement removed from public view for editing.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property.'/edit'))->with('status', 'Advertisement removed from public view for editing.');
     }
 
     public function approve(Request $request, int $property)
@@ -50,7 +51,7 @@ final class PropertyPublicationController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'confirm_withdraw' => 'accepted']);
         PropertyPublishing::withdraw($request->attributes->get('site'), $request->user(), $property, $data['version'], false);
 
-        return redirect('/account/properties/'.$property)->with('status', 'Advertisement withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Advertisement withdrawn.');
     }
 
     public function soldVisibility(Request $request, int $property)
@@ -61,7 +62,7 @@ final class PropertyPublicationController extends Controller
         }
         AgentPortfolios::updateSoldVisibility($request->attributes->get('site'), $request->user(), $property, $data['version'], (bool) $data['show_sold']);
 
-        return redirect('/account/properties/'.$property)->with('status', 'Sold property visibility updated.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Sold property visibility updated.');
     }
 
     public function revoke(Request $request, int $property)

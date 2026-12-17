@@ -85,7 +85,13 @@ final class SearchRecovery
                 $query += LocationScope::detailParams();
             }
         }
-        if ($request->is('marketplace')) {
+        if ($returnContext && $site?->isNetwork() && $request->is('account/properties/new') && $request->query->has('location')) {
+            $location = $request->query('location');
+            if ($location === null || $location === '' || (is_string($location) && LocationScope::forBrowsing($site, $location))) {
+                unset($query['browse']);
+                $query += LocationScope::detailParams();
+            }
+        }
             $query['view'] = 'all';
         }
         $destination = $path.($query === [] ? '' : '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986));

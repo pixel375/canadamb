@@ -36,7 +36,7 @@
                 <h1 id="property-heading">Real Estate</h1>
                 <p>@if(isset($filters['radius'])) Browse properties within {{ $filters['radius'] }} km of {{ $selectedLocation?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find a place to call home. Explore houses, apartments, acreages, land and commercial properties across {{ $selectedLocation?->name ?? $site->location?->name ?? 'Manitoba' }}. @endif</p>
                 @if(!$publicEnabled)<p class="field-note mt-3">Public property advertisements are not open yet.</p>@elseif(\App\Support\PublicProperties::privatePreviewEnabled() && !config('network.real_estate_public_listings'))<p class="field-note mt-3">Private preview — property browsing is available behind the site password. Public advertising is not open yet.</p>@endif
-                @if(config('network.property_drafts'))<div class="inline-actions mt-3"><a class="button button-primary" href="/account/properties/new{{ $draftParams ? '?'.http_build_query($draftParams) : '' }}">Prepare a private property draft</a>@auth<a class="text-link" href="/account/properties">My property drafts</a>@endauth</div>@endif
+                @if(config('network.property_drafts'))<div class="inline-actions mt-3"><a class="button button-primary" href="/account/properties/new{{ $draftParams ? '?'.http_build_query($draftParams) : '' }}">Prepare a private property draft</a>@auth<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">My property drafts</a>@endauth</div>@endif
             </div>
             <div class="property-hero-art" aria-hidden="true"><x-icon name="house" size="110"/></div>
         </section>

@@ -1,8 +1,8 @@
 <x-layouts.site title="Private property drafts">
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
-    @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
+    @php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
     <div class="container page-shell">
-        <div class="page-intro"><div><a class="text-link" href="/account/profile">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="/account/properties/history{{ $returnQuery }}">Archived history</a><a class="button button-primary" href="/account/properties/new{{ $returnQuery }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/history', $returnParams) }}">Archived history</a><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/new', $returnParams) }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
         <div class="property-private-notice"><strong>Private workspace</strong><p>Drafts, submitted properties and reviewed properties are not public advertisements. Review does not authorize publication.</p></div>
         
         <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'sort' || $value !== 'recent')->count(); ?>
@@ -11,10 +11,11 @@
             <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_diff_key($filters, ['status' => true]) + ['status' => $status === 'all' ? null : $status], fn ($value) => $value !== null && $value !== ''); ?>
-                <a class="seller-status-tile" href="/account/properties{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst(str_replace('_', ' ', $status)) }}</span></a>
+                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/properties', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst(str_replace('_', ' ', $status)) }}</span></a>
             @endforeach
         </nav>
             <form method="get" action="/account/properties" class="panel filter-bar">
+            @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <label>Search drafts<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Title or description"></label>
             <label>Transaction<select name="transaction"><option value="">All transactions</option><option value="sale" @selected(($filters['transaction'] ?? '') === 'sale')>For sale</option><option value="rent" @selected(($filters['transaction'] ?? '') === 'rent')>For rent</option></select></label>
@@ -26,13 +27,13 @@
             <label>Maximum price (CAD)<input name="max_price" type="number" min="0" max="1000000000" step="0.01" value="{{ $filters['max_price'] ?? '' }}"></label>
             <label>Sort<select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Recently updated</option><option value="price-low" @selected(($filters['sort'] ?? '') === 'price-low')>Price low to high</option><option value="price-high" @selected(($filters['sort'] ?? '') === 'price-high')>Price high to low</option></select></label>
             <label>Property reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
-            <div class="inline-actions"><button class="button button-primary">Filter drafts</button><a class="text-link" href="/account/properties">Reset</a></div>
+            <div class="inline-actions"><button class="button button-primary">Filter drafts</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">Reset</a></div>
         </form>
         </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('draft', $items->total()) }} found</p>
         @if($items->contains(fn ($item) => in_array($item->status, ['submitted', 'reviewed'], true)))
             <details class="panel form-stack mb-4"><summary>Return selected properties to draft</summary>
-                <form id="property-batch-withdraw" method="post" action="/account/properties/withdraw-selected" class="form-stack mt-3">@csrf
+                <form id="property-batch-withdraw" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/properties/withdraw-selected') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Select up to ten submitted or reviewed properties. Their private review status is reset; photos and property details are preserved.</p>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Confirm returning selected properties to draft</label>
@@ -42,7 +43,7 @@
         @endif
         @if($items->contains(fn ($item) => in_array($item->status, ['draft', 'changes_requested'], true)))
             <details class="panel form-stack mb-4"><summary>Submit selected properties for review</summary>
-                <form id="property-batch-submit" method="post" action="/account/properties/submit-selected" class="form-stack mt-3">@csrf
+                <form id="property-batch-submit" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/properties/submit-selected') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Choose up to ten prepared drafts below. Only select properties for which you have the same advertising authority. Review remains private and does not authorize publication.</p>
                     <label>Your capacity for every selected property<select name="authorization_capacity" required><option value="">Select your authority</option><option value="owner">I own every selected property</option><option value="authorized-agent">I have each owner's authorization</option></select></label>
@@ -67,9 +68,9 @@
                         <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}" aria-describedby="property-title-{{ $item->id }}"> Select for private review</label>
                         <input form="property-batch-submit" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
-                    <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="/account/properties/{{ $item->id }}{{ $returnQuery }}">Open draft</a><a class="text-link" href="/account/properties/{{ $item->id }}/duplicate{{ $returnQuery }}">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="/account/properties/{{ $item->id }}/edit{{ $returnQuery }}">Edit draft</a>@endif</div>
+                    <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id, $returnParams) }}">Open draft</a><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/duplicate', $returnParams) }}">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/edit', $returnParams) }}">Edit draft</a>@endif</div>
                 </article>
-            @empty<div class="panel market-results-empty"><x-icon name="house" size="30"/><h2>No draft property listings match these filters.</h2><a class="button button-outline" href="/account/properties">View all drafts</a></div>@endforelse
+            @empty<div class="panel market-results-empty"><x-icon name="house" size="30"/><h2>No draft property listings match these filters.</h2><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">View all drafts</a></div>@endforelse
         </section>
         {{ $items->links() }}
     </div>

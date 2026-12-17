@@ -230,7 +230,8 @@ class PropertyDraftTest extends TestCase
             ->assertSee('href="/account/properties/new?location="', false);
         $this->get('https://canadamb.ca/account/properties/new?location=')->assertOk()
             ->assertViewHas('suggestedLocation', fn ($location) => $location === null)
-            ->assertDontSee('value="'.$place->id.'" selected', false);
+            ->assertDontSee('value="'.$place->id.'" selected', false)
+            ->assertSee('action="/account/properties?browse="', false);
         $this->get('https://canadamb.ca/account/properties/new')->assertOk()
             ->assertViewHas('suggestedLocation', fn ($location) => $location?->id === $place->id);
     }
@@ -322,6 +323,69 @@ class PropertyDraftTest extends TestCase
         $this->get($base.'/history'.$query)->assertOk()->assertViewHas('returnFilters', $filters)
             ->assertSee('href="'.e($back).'"', false);
         $this->actingAs(User::factory()->create())->get($path.$query)->assertNotFound();
+    }
+
+    public function test_private_property_workspace_keeps_browsing_scope_separate_from_owned_inventory(): void
+    {
+        config(['network.property_drafts' => true]);
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $place = Location::where('slug', 'winnipeg')->sole();
+        $base = 'https://canadamb.ca/account/properties';
+        $input = [
+            'title' => 'Winnipeg private draft', 'description' => 'A property in a different community from the current browsing scope.',
+            'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price' => '250000',
+            'location_id' => $place->id,
+        ];
+        $this->actingAs($owner)->withCookie('canadamb_community', 'winnipeg')
+            ->get($base.'/new?browse=brandon')->assertOk()
+            ->assertViewHas('suggestedLocation', fn ($location) => $location?->slug === 'brandon')
+            ->assertSee('action="/account/properties?browse=brandon"', false);
+        $this->post($base.'?browse=brandon', $input)->assertSessionHasNoErrors();
+        $draft = PropertyListing::sole();
+        $this->assertEquals($place->id, $draft->location_id);
+        $path = '/account/properties/'.$draft->id;
+        $filters = ['location' => (string) $place->id];
+        $query = http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986).'&browse=brandon';
+        $back = '/account/properties?location='.$place->id.'&browse=brandon';
+        $this->get($base.'?location='.$place->id.'&browse=brandon')->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->total() === 1 && str_contains($items->url(2), 'browse=brandon'))
+            ->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('action="/account/properties/submit-selected?browse=brandon"', false)
+            ->assertSee('href="'.e($path.'?'.$query).'"', false);
+        $this->get('https://canadamb.ca'.$path.'?'.$query)->assertOk()
+            ->assertSee('href="'.e($back).'"', false)
+            ->assertSee('action="'.$path.'/submit?browse=brandon"', false)
+            ->assertSee('href="'.e($path.'/edit?'.$query).'"', false);
+        $this->get('https://canadamb.ca'.$path.'/edit?'.$query)->assertOk()
+            ->assertViewHas('suggestedLocation', fn ($location) => $location === null)
+            ->assertSee('action="'.$path.'?browse=brandon"', false);
+        $this->get('https://canadamb.ca'.$path.'/duplicate?'.$query)->assertOk()
+            ->assertViewHas('item', fn ($item) => (int) $item->location_id === (int) $place->id)
+            ->assertSee('action="/account/properties?browse=brandon"', false);
+        $this->put('https://canadamb.ca'.$path.'?browse=brandon', $input + ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])
+            ->assertRedirect($path.'?'.$query);
+        $this->post('https://canadamb.ca'.$path.'/submit?browse=brandon', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1', 'return_filters' => $filters])
+            ->assertRedirect($path.'?'.$query);
+        $this->post($base.'/withdraw-selected?browse=brandon', ['properties' => [$draft->id], 'versions' => [$draft->id => $draft->fresh()->contentVersion()], 'confirm_withdraw' => '1', 'return_filters' => $filters])
+            ->assertRedirect($back);
+        $this->post($base.'/submit-selected?browse=brandon', ['properties' => [$draft->id], 'versions' => [$draft->id => $draft->fresh()->contentVersion()], 'authorization_capacity' => 'owner', 'advertising_consent' => '1', 'return_filters' => $filters])
+            ->assertRedirect($back);
+        $this->post('https://canadamb.ca'.$path.'/withdraw-review?browse=brandon', ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])
+            ->assertRedirect($path.'?'.$query);
+        $this->get('https://brandonmb.ca'.$path.'/edit?browse=winnipeg')->assertNotFound();
+        $this->delete('https://canadamb.ca'.$path.'?browse=', ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])
+            ->assertRedirect('/account/properties?location='.$place->id.'&browse=');
+        $this->get('https://canadamb.ca/account/profile?browse=brandon')->assertOk()
+            ->assertSee('href="/account/properties?browse=brandon"', false);
+        $this->get($base.'/history?browse=')->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->total() === 1 && str_contains($items->url(2), 'browse='))
+            ->assertSee('name="browse" value=""', false)
+            ->assertSee('href="/account/properties?browse="', false);
+        $this->get($base.'/new?location=&return_filters[reference]=0')
+            ->assertRedirect('/account/properties/new?browse=')->assertSessionHasErrors('return_filters.reference');
+        $this->get('https://brandonmb.ca/account/properties?browse=winnipeg')->assertOk()
+            ->assertDontSee('name="browse"', false);
     }
 
     public function test_private_reviewer_retains_queue_filters_and_rejects_stale_incomplete_decisions(): void

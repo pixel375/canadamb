@@ -2,8 +2,8 @@
 @php($returnFilters = $returnFilters ?? [])
 @php($reviewReturnFilters = $reviewReturnFilters ?? [])
 @php($reviewPath = '/admin/properties'.($reviewReturnFilters ? '?'.http_build_query($reviewReturnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
-@php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')
-@php($workspacePath = '/account/properties'.($returnFilters ? '?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986) : ''))
+@php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
+@php($workspacePath = \App\Support\LocationScope::detailUrl('/account/properties', $returnFilters))
 <x-layouts.site :title="$item->title.' | Private property draft'">
     <div class="container page-shell property-private-detail">
         <a class="text-link mb-4" href="{{ $review ? $reviewPath : $workspacePath }}">Back to {{ $review ? 'private reviews' : 'property drafts' }}</a>
@@ -80,11 +80,11 @@
             </form>
         @elseif(!$review)
             <div class="panel property-private-actions">
-                <a class="button button-outline" href="{{ $path }}/duplicate{{ $returnQuery }}">Create similar draft</a>
+                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl($path.'/duplicate', $returnParams) }}">Create similar draft</a>
                 @if(in_array($item->status, ['draft', 'changes_requested'], true))
-                    <a class="button button-outline" href="{{ $path }}/edit{{ $returnQuery }}">Edit draft</a>
+                    <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl($path.'/edit', $returnParams) }}">Edit draft</a>
                     @if(\App\Support\PropertyPublishing::enabled(request()->attributes->get('site')))
-                        <form method="post" action="{{ $path }}/publish" class="form-stack property-attestation">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/publish') }}" class="form-stack property-attestation">@csrf
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <h2>Request publication</h2>
                             <p>Review the title, description, property details and photos above. These fields may be shown on the listing. Exact private address and legal description fields remain private.</p>
@@ -106,7 +106,7 @@
                             <button class="button button-primary">Submit advertisement</button>
                         </form>
                     @else
-                    <form method="post" action="{{ $path }}/submit" class="form-stack property-attestation">
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/submit') }}" class="form-stack property-attestation">
                         @csrf
                         @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                         <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
@@ -126,7 +126,7 @@
                 @endif
                 @if(in_array($item->status, ['submitted', 'reviewed'], true))
                     <details class="seller-remove-listing"><summary>Return to draft for editing</summary>
-                        <form method="post" action="{{ $path }}/withdraw-review" class="form-stack mt-2">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/withdraw-review') }}" class="form-stack mt-2">@csrf
                             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <p class="field-note">Withdraw the current review and keep your photos. You must submit a new authority declaration before review resumes.</p>
@@ -136,7 +136,7 @@
                 @endif
                 @if($item->status === 'published' && ($publication ?? null) && !$publication->revoked_at && \App\Support\PropertyPublishing::revisionEnabled(request()->attributes->get('site')))
                     <details class="panel form-stack"><summary>Renew advertisement</summary>
-                        <form method="post" action="{{ $path }}/renew" class="form-stack">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/renew') }}" class="form-stack">@csrf
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner">I own this property</option><option value="authorized-agent">I have the owner's authorization</option></select></label>
                             @foreach(['advertising_consent' => 'I have current authority to advertise and consent to renewal.', 'public_copy_confirmed' => 'The description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I remain eligible to advertise and the information is accurate and lawful.'] as $key => $label)
@@ -148,7 +148,7 @@
                         </form>
                     </details>
                     <details class="panel form-stack"><summary>Edit advertisement</summary>
-                        <form method="post" action="{{ $path }}/reopen" class="form-stack">@csrf
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/reopen') }}" class="form-stack">@csrf
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                             <label class="checkbox-line"><input type="checkbox" name="confirm_reopen" value="1" required> Take this advertisement offline for editing. I will submit it again when ready.</label>
                             <button class="button button-outline">Return to draft and edit</button>
@@ -160,7 +160,7 @@
                         <h2>Sold property visibility</h2>
                         <p class="field-note">{{ $soldPreference->show_sold ? 'Allowed in your sold portfolio, subject to your profile privacy settings and current verification.' : 'Hidden from your sold portfolio.' }}</p>
                         @if($soldPreference->show_sold || $canShowSold)
-                            <form method="post" action="{{ $path }}/sold-visibility" class="form-stack">@csrf
+                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/sold-visibility') }}" class="form-stack">@csrf
                                 <input type="hidden" name="version" value="{{ hash('sha256', $soldPreference->generation) }}">
                                 <input type="hidden" name="show_sold" value="{{ $soldPreference->show_sold ? 0 : 1 }}">
                                 @unless($soldPreference->show_sold)
@@ -172,7 +172,7 @@
                     </section>
                 @endif
                 @if(in_array($item->status, ['published', 'sold'], true))
-                    <form method="post" action="{{ $path }}/withdraw-publication" class="form-stack">@csrf
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/withdraw-publication') }}" class="form-stack">@csrf
                         <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
                         <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Remove this advertisement from public view</label>
                         <button class="button button-outline">Withdraw advertisement</button>
@@ -180,7 +180,7 @@
                 @endif
                 @if(in_array($item->status, ['draft', 'changes_requested', 'submitted', 'reviewed'], true))
                 <details class="seller-remove-listing"><summary>Archive / withdraw draft</summary><p class="field-note">This removes the draft from your workspace and deletes its stored photos. It cannot be restored here.</p>
-                    <form method="post" action="{{ $path }}">@csrf @method('DELETE')@foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path) }}">@csrf @method('DELETE') @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
                 </details>
                 @endif
             </div>
