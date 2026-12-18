@@ -499,9 +499,9 @@ class PropertyDraftTest extends TestCase
         $this->from($path.'/edit')->put($path, array_replace($data, [
             'title' => '', 'version' => $version, 'manage_photos' => 1, 'keep_photos' => [$initial[1]->id],
             'new_photos_selected' => '1', 'photos' => [UploadedFile::fake()->image('new.jpg')],
-        ]))->assertRedirect($path.'/edit')->assertSessionHasErrors('title');
+        ]))->assertRedirect($path.'/edit')->assertSessionHasErrors('title')->assertSessionHasInput('new_photos_selected', '1');
         $this->get($path.'/edit')->assertOk()->assertSee('Choose your new photos again.')
-            ->assertSee('Previous choices restored.')->assertSee('data-saved-photo-position="0"', false)
+            ->assertSee('Previous photo choices restored.')->assertSee('data-saved-photo-position="0"', false)
             ->assertSee('data-reset-photo-changes', false);
         $this->assertCount(2, $draft->photos()->get());
         $this->assertSame($version, $draft->fresh()->contentVersion());

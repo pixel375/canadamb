@@ -337,3 +337,7 @@ All four exact .250 verification suites passed, followed by the [guarded rollout
 ### v0.9.251 — posting and editing usability (CI pending)
 
 Marketplace and private property editors add earlier/later photo ordering, a photo-only reset that restores the saved cover and selections without touching text, file re-selection feedback after rejected submissions, and decoded preview checks for the existing 16-megapixel limit. Native date/time and job salary range constraints now reflect server rules; HTTPS-only application and event links are checked before submission. Stale event or business-profile edits direct the owner back to a fresh editor without discarding input or bypassing version checks. Added server and browser regressions. No production data, schema, moderation policy, feature activation, public access or deployment workflow changes. Exact CI and guarded deployment pending.
+
+### v0.9.252 — photo recovery feedback correction (CI pending)
+
+The .251 SQLite suite reached 505 tests with three photo recovery assertions failing. Display the re-selection message from flashed input rather than depending on the view's shared error bag, retain the established previous-photo-choice wording, and explicitly verify that the failed submit flashes the selected-file indicator. Existing photo ownership, retained IDs, saved positions and version checks remain intact. No workflow or gate changes; .251 was not deployed.

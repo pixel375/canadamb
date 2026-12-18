@@ -54,8 +54,8 @@
             <label>Description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="6">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             </section>
             <section class="panel form-stack listing-editor-section"><h2 id="property-photos-heading" tabindex="-1" class="section-link-target">Private photos</h2>
-                @if($errors->any() && old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
-                @if($errors->any())<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
+                @if(old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
+                @if(old('new_photos_selected') === '0')<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
                 <input type="hidden" name="new_photos_selected" value="0" data-new-photos-selected>
                 <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to 6 JPEG, PNG or WebP photos, 5 MB and 16 megapixels each. Photos stay private.</small></label>
                 @if($item->exists && $item->photos->isNotEmpty())
@@ -64,7 +64,7 @@
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->photos, old('manage_photos') && old('version') === $item->contentVersion(), old('keep_photos'));
                     ?>
-                    @if($selection['restored'])<p class="field-note">Previous choices restored.</p>@endif
+                    @if($selection['restored'])<p class="field-note">Previous photo choices restored.</p>@endif
                     <div class="listing-photo-preview" data-existing-photo-grid>
                         @foreach($selection['photos'] as $photo)
                             <figure data-existing-photo="{{ $photo->id }}" data-saved-photo-position="{{ $photo->position }}">

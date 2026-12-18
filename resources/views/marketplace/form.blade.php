@@ -59,7 +59,7 @@
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->media, old('manage_photos') && old('photo_version') === $photoVersion, old('keep_photos'));
                     ?>
-                    @if($selection['restored'])<p class="field-note">Previous choices restored.</p>@endif
+                    @if($selection['restored'])<p class="field-note">Previous photo choices restored.</p>@endif
                     <div class="listing-photo-preview" data-existing-photo-grid>
                         @foreach($selection['photos'] as $photo)
                             <figure data-existing-photo="{{ $photo->id }}" data-saved-photo-position="{{ $photo->position }}">
@@ -77,8 +77,8 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            @if($errors->any() && old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
-                @if($errors->any())<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
+            @if(old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
+                @if(old('new_photos_selected') === '0')<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
                 <input type="hidden" name="new_photos_selected" value="0" data-new-photos-selected>
                 <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
             <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p>

@@ -31,7 +31,7 @@ class MarketplaceTest extends TestCase
         $this->actingAs($seller)->from($editor)->post(self::CITY.'/marketplace', array_replace($this->listing(''), [
             'new_photos_selected' => '1',
             'photos' => [UploadedFile::fake()->image('new.jpg')],
-        ]))->assertRedirect($editor)->assertSessionHasErrors('title');
+        ]))->assertRedirect($editor)->assertSessionHasErrors('title')->assertSessionHasInput('new_photos_selected', '1');
 
         $this->get($editor)->assertOk()
             ->assertSee('Choose your new photos again.')
