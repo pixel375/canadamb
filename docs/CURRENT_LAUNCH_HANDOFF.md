@@ -363,3 +363,7 @@ Population review: the existing [2026-12-12 tranche receipt](MANITOBA_POPULATION
 ### v0.9.256 — correct homepage empty-state Blade conditionals (CI pending)
 
 Exact .255 backend 50312435059 reached 507 tests with 52 failures caused by the homepage template parse error; WebKit and Other Rural browser runs failed at the fixture homepage readiness check. Three new adjacent Blade conditional terminators were not compiled as intended. Use a single combined condition for each province-wide discovery link, leaving the requested feature and regression assertions unchanged. No workflow or deployment guard modifications; .255 was not deployed.
+
+### v0.9.257 — direct detail-navigation acceptance (CI pending)
+
+.256 restored all homepage render paths; backend 50312918145 completed 507 tests, with one failure counting the old job section anchors. WebKit passed; authenticated desktop browser and private gallery regressions passed before staged browser 50312917965 failed an obsolete minimum business-section shortcut count. Public job and business headers deliberately place prominent application/contact links outside the secondary section list. Preserve the existing unique/focusable target coverage across the header action and secondary links, and assert the primary links are not duplicated. All actual website changes and existing unrelated assertions retained. No runtime or workflow changes in .257; .256 was not eligible for deployment.

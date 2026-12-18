@@ -385,8 +385,11 @@ class JobPostingTest extends TestCase
             preg_match('/<nav class="section-links" aria-label="Job detail sections">(.*?)<\\/nav>/s', $html, $navigation);
             $this->assertArrayHasKey(1, $navigation);
             preg_match_all('/href="#([a-z-]+)"/', $navigation[1], $links);
-            $this->assertGreaterThanOrEqual(4, count($links[1]));
-            foreach ($links[1] as $id) {
+            $this->assertStringContainsString('<a class="button button-primary" href="#job-apply">Apply now</a>', $html);
+            $this->assertNotContains('job-apply', $links[1], 'Do not duplicate the dedicated application action in the section navigation.');
+            $targets = array_merge($links[1], ['job-apply']);
+            $this->assertGreaterThanOrEqual(4, count(array_unique($targets)));
+            foreach ($targets as $id) {
                 $this->assertSame(1, substr_count($html, 'id="'.$id.'"'), $id);
             }
             $this->assertSame("https://brandonmb.ca/jobs/$job->id", $schema['url']);
