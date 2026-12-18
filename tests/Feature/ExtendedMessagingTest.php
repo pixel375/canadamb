@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\User;
 use App\Support\BusinessInquirySettings;
 use App\Support\MessageSubmission;
+use App\Support\PropertyInquiry;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -227,7 +228,7 @@ class ExtendedMessagingTest extends TestCase
         $seller = User::factory()->create();
         $stranger = User::factory()->create();
         $thread = Conversation::create(['buyer_id' => $buyer->id, 'seller_id' => $seller->id,
-            'inquiry_key' => \App\Support\PropertyInquiry::key(1, $buyer->id, $seller->id), 'inquiry_title' => 'Private property inquiry fixture', 'direct_kind' => 'property']);
+            'inquiry_key' => PropertyInquiry::key(1, $buyer->id, $seller->id), 'inquiry_title' => 'Private property inquiry fixture', 'direct_kind' => 'property']);
         $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'Availability question.']);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $url = $host.'/account/messages?kind=property';

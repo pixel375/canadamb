@@ -370,6 +370,10 @@ Exact .255 backend 50312435059 reached 507 tests with 52 failures caused by the 
 
 Exact .257 guarded private release [50314718190](https://github.com/pixel375/canadamb/actions/runs/50314718190) passed, including the independent database/PWA verification. Both portal gates remained in place.
 
-### v0.9.258 — member activity and inbox (CI pending)
+### v0.9.258 — member activity and inbox (not deployed)
 
 Unified Notifications can filter reply, submission and announcement activity independently of unread status. Members can mark one notification or the exact unread records displayed on a page as read without opening their targets; recipient/portal scope, atomic mixed-type writes, later arrivals, idempotence and filtered pagination are covered. Followed discussions link directly to unread replies while retaining reply history. Messages display attachment-only previews without exposing attachments, provide removable search/type/role/sort chips, and include property inquiries as a separate type. Email preference navigation preserves browsing context. No schema, workflow, delivery, activation, news, or password gate changes.
+
+### v0.9.259 — member activity test formatting (CI pending)
+
+Backend run 50320775433 reported only one Pint style issue in the new property-inquiry regression fixture: import PropertyInquiry instead of using its fully qualified name. Apply the exact formatter correction, preserving all member-facing changes and regression assertions. No workflow or deployment change.
