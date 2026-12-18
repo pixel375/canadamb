@@ -323,3 +323,7 @@ All four exact .247 CI suites passed. The [guarded rollout and independent priva
 ### v0.9.248 — individually removable browse filters and valid search combinations (CI pending)
 
 Jobs, Real Estate, Business Directory, Events, Discussions and Business Updates show individually removable applied filters. Removing a criterion retains unrelated filters and resets pagination. Removing the community explicitly searches all Manitoba; radius and nearest ordering are cleared together when necessary. Network browse forms allow nearest sorting as soon as a valid radius is chosen; all-Manitoba, custom and unlocated communities cannot submit a radius through these controls. Jobs prevent mixed-unit pay sorting and require a pay period for minimum compensation. Existing server validation, fixed local scope, private gates, publication policies, schema and workflows remain unchanged. Exact CI and deployment pending.
+
+### v0.9.249 — regression-test naming correction (CI pending)
+
+The .248 backend check caught a test helper named query, which conflicts with Laravel's inherited TestCase method. Rename the helper to chipQuery while retaining all assertions. No website behavior or workflow changes in this correction; .248 was not deployed.

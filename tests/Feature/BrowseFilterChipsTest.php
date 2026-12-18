@@ -19,11 +19,11 @@ class BrowseFilterChipsTest extends TestCase
     {
         $page = $this->get('https://canadamb.ca/jobs?location=Brandon&radius=50&sort=nearest&type=full-time&q=0&page=2')->assertOk();
         $radius = $this->chip($page, 'Distance: 50 km');
-        $this->assertEquals(['q' => '0', 'location' => 'Brandon', 'type' => 'full-time'], $this->query($radius));
+        $this->assertEquals(['q' => '0', 'location' => 'Brandon', 'type' => 'full-time'], $this->chipQuery($radius));
         $this->get('https://canadamb.ca'.$radius)->assertOk();
 
         $community = $this->chip($page, 'Community: Brandon');
-        $this->assertEquals(['q' => '0', 'type' => 'full-time', 'location' => ''], $this->query($community));
+        $this->assertEquals(['q' => '0', 'type' => 'full-time', 'location' => ''], $this->chipQuery($community));
         $this->get('https://canadamb.ca'.$community)->assertOk();
     }
 
@@ -32,7 +32,7 @@ class BrowseFilterChipsTest extends TestCase
         $page = $this->get('https://canadamb.ca/jobs?location=&pay_unit=hour&minimum_pay=0&sort=pay-high&q=0')->assertOk();
         $page->assertSee('Remove Minimum pay: $0');
         $url = $this->chip($page, 'Pay period: Hourly');
-        $this->assertEquals(['q' => '0', 'location' => ''], $this->query($url));
+        $this->assertEquals(['q' => '0', 'location' => ''], $this->chipQuery($url));
         $this->get('https://canadamb.ca'.$url)->assertOk();
     }
 
@@ -46,7 +46,7 @@ class BrowseFilterChipsTest extends TestCase
         ] as $route => $label) {
             $page = $this->get('https://canadamb.ca'.$route)->assertOk();
             $url = $this->chip($page, $label);
-            $this->assertEquals(['q' => '0', 'location' => 'brandon'], $this->query($url));
+            $this->assertEquals(['q' => '0', 'location' => 'brandon'], $this->chipQuery($url));
             $this->assertSame(parse_url($route, PHP_URL_PATH), parse_url($url, PHP_URL_PATH));
             $this->get('https://canadamb.ca'.$url)->assertOk();
         }
@@ -64,7 +64,7 @@ class BrowseFilterChipsTest extends TestCase
         return html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
-    private function query(string $url): array
+    private function chipQuery(string $url): array
     {
         parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $query);
 
