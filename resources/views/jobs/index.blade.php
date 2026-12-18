@@ -88,7 +88,7 @@
             @else
                 <div class="browse-feed">
                     @foreach($items as $item)
-                        <div class="panel"><x-job-result :item="$item" :show-description="true" :distance-origin="$distanceOrigin"/></div>
+                        <div class="panel"><x-job-result :item="$item" :show-description="true" :distance-origin="$distanceOrigin" :browse-context="$browseContext"/></div>
                     @endforeach
                 </div>
                 {{ $items->links() }}

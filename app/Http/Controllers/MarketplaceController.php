@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BrowseReturn;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
@@ -53,7 +54,10 @@ class MarketplaceController extends Controller
             ]);
         }
 
+        $browseContext = $items ? BrowseReturn::capture($request, 'from_marketplace', $filters + ['view' => 'all'], $items->currentPage()) : [];
+
         return view('marketplace.index', [
+            'browseContext' => $browseContext,
             'items' => $items, 'filters' => $filters, 'categories' => $categories,
             'categoryGroups' => $categoryGroups, 'selectedGroup' => $selectedGroup, 'isDiscovery' => $isDiscovery,
             'removableFilters' => MarketplaceSearch::removableFilters($filters, $categories->all(), $categoryGroups),
@@ -93,7 +97,10 @@ class MarketplaceController extends Controller
             || DB::table('user_blocks')->where(fn ($query) => $query->where(['user_id' => $member->id, 'blocked_id' => $item->user_id])->orWhere(['user_id' => $item->user_id, 'blocked_id' => $member->id]))->exists());
         $sellerListingCount = $this->marketplace->visible($site)->where('user_id', $item->user_id)->count();
 
-        return view('marketplace.show', compact('item', 'canonical', 'related', 'recent', 'saved', 'conversation', 'sellerListingCount', 'reported', 'messagingBlocked'));
+        $browseContext = BrowseReturn::read($request, 'from_marketplace');
+        $browseReturn = BrowseReturn::url($browseContext);
+
+        return view('marketplace.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'related', 'recent', 'saved', 'conversation', 'sellerListingCount', 'reported', 'messagingBlocked'));
     }
 
     public function create(Request $request)

@@ -42,6 +42,17 @@ class BusinessDirectoryTest extends TestCase
         $this->get($base.'/radius-workshop?'.http_build_query(['from_businesses' => $filters + ['sort' => 'nearest']]))->assertOk()
             ->assertViewHas('searchReturn', fn ($url) => str_contains($url, 'sort=nearest'));
         $this->get($base.'?location=&sort=nearest')->assertOk()->assertDontSee('Nearest first');
+        $categoryContext = ['from_businesses' => ['category' => 'services', 'sort' => 'name-desc', 'location' => '']];
+        $this->get($base.'?'.http_build_query($categoryContext['from_businesses']))->assertOk()
+            ->assertViewHas('searchContext', fn ($value) => $value == $categoryContext['from_businesses']);
+        $returned = $this->get($base.'/radius-workshop?'.http_build_query($categoryContext))->assertOk()->viewData('searchReturn');
+        parse_str(parse_url($returned, PHP_URL_QUERY), $actual);
+        $this->assertEquals($categoryContext['from_businesses'], $actual);
+        $updateContext = ['from_business_updates' => ['type' => 'promotion', 'q' => 'sale', 'location' => 'virden', 'page' => 2]];
+        $profile = $this->get($base.'/radius-workshop?'.http_build_query($updateContext))->assertOk();
+        $this->assertStringStartsWith('/business-updates?', $profile->viewData('searchReturn'));
+        $this->get('https://canadamb.ca/business-updates?location=virden&type=promotion&q=sale')->assertOk()
+            ->assertSee('3 active filters')->assertSee('No matching business updates.')->assertSee('Search all Manitoba');
         $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson($base.'?location=elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->get('https://brandonmb.ca/businesses?location=elkhorn&radius=50')->assertOk()->assertSee('Radius Closed')->assertDontSee('name="radius"', false);

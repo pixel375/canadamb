@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BrowseReturn;
 use App\Support\Community;
 use App\Support\EventDiscussions;
 use App\Support\KeywordSearch;
@@ -34,12 +35,7 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
-        $rules = ['q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::FORUMS))], 'sort' => 'nullable|in:recent,newest,replies,trending',
-            'topics' => 'nullable|in:open,unanswered,following', 'activity' => 'nullable|in:7,30'];
-        if ($site->isNetwork()) {
-            $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
-        }
-        $filters = $request->validate($rules);
+        $filters = $request->validate(BrowseReturn::discussionRules($site));
         $matching = $this->community->threads($site->location_id)
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->when($filters['location'] ?? null, fn ($query, $slug) => $query->whereHas('location', fn ($place) => $place->where('slug', $slug)));
@@ -94,7 +90,9 @@ class CommunityForumController extends Controller
 
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
 
-        return response()->view('community.forum', compact('threads', 'filters', 'eventDays', 'eventsEnabled', 'places', 'categoryCounts', 'eventDiscussionIds'))
+        $browseContext = BrowseReturn::capture($request, 'from_discussions', $filters, $threads->currentPage());
+
+        return response()->view('community.forum', compact('browseContext', 'threads', 'filters', 'eventDays', 'eventsEnabled', 'places', 'categoryCounts', 'eventDiscussionIds'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -105,7 +103,9 @@ class CommunityForumController extends Controller
         $site = $request->attributes->get('site');
         $canonical = NetworkUrl::to($this->community->canonicalSite($item, 'community'), '/community/'.$item->id);
 
-        $replies = $item->replies()->where('status', 'approved')->with('author')->oldest('id')->paginate(25)->appends(LocationScope::detailParams());
+        $browseContext = BrowseReturn::read($request, 'from_discussions');
+        $browseReturn = BrowseReturn::url($browseContext);
+        $replies = $item->replies()->where('status', 'approved')->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
         $replyLinksEnabled = ReplyLinks::enabled();
         $parents = ReplyLinks::publicParents($item, $replies->pluck('id')->all());
         $replyTo = null;
@@ -127,7 +127,7 @@ class CommunityForumController extends Controller
         $hasManagedEventLink = $ownsDiscussion && EventDiscussions::eventIdsForThreads([$item->id]) !== [];
         $canManageEvents = $hasManagedEventLink && $this->community->enabled($site, 'events');
 
-        return view('community.thread', compact('item', 'canonical', 'replies', 'following', 'related', 'event', 'eventReviewPending', 'replyLinksEnabled', 'parents', 'replyTo', 'ownsDiscussion', 'hasManagedEventLink', 'canManageEvents'));
+        return view('community.thread', compact('browseContext', 'browseReturn', 'item', 'canonical', 'replies', 'following', 'related', 'event', 'eventReviewPending', 'replyLinksEnabled', 'parents', 'replyTo', 'ownsDiscussion', 'hasManagedEventLink', 'canManageEvents'));
     }
 
     public function owned(Request $request)
@@ -389,7 +389,7 @@ class CommunityForumController extends Controller
         $approved = $item->replies()->where('status', 'approved')->findOrFail($reply);
         $position = $item->replies()->where('status', 'approved')->where('id', '<=', $approved->id)->count();
         $page = (int) ceil($position / 25);
-        $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, $page > 1 ? ['page' => $page] : [], '#reply-'.$approved->id));
+        $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, ($page > 1 ? ['page' => $page] : []) + BrowseReturn::read($request, 'from_discussions'), '#reply-'.$approved->id));
 
         return redirect()->away($destination,
             302, ['Cache-Control' => 'no-store']);
@@ -480,7 +480,7 @@ class CommunityForumController extends Controller
                 }
             } catch (ValidationException $exception) {
                 $params = ($page > 1 ? ['page' => $page] : []) + ($parent ? ['reply_to' => $parent->id] : []);
-                throw $exception->redirectTo(LocationScope::detailUrl('/community/'.$thread, $params, '#reply-composer'));
+                throw $exception->redirectTo(LocationScope::detailUrl('/community/'.$thread, $params + BrowseReturn::read($request, 'from_discussions'), '#reply-composer'));
             }
             $reply = $item->replies()->create(['body' => $data['body'], 'author_id' => $request->user()->id]);
             if ($parent) {
@@ -498,7 +498,7 @@ class CommunityForumController extends Controller
         $destination = $linkedApproved ? '/community/'.$thread.'/replies/'.$reply->id : '/community/'.$thread;
         $params = ! $linkedApproved && $page > 1 ? ['page' => $page] : [];
 
-        return redirect(LocationScope::detailUrl($destination, $params, $params ? '#discussion-replies' : ''))->with('status', $reply->status === 'approved' ? 'Reply published.' : 'Reply submitted for review.');
+        return redirect(LocationScope::detailUrl($destination, $params + BrowseReturn::read($request, 'from_discussions'), $params ? '#discussion-replies' : ''))->with('status', $reply->status === 'approved' ? 'Reply published.' : 'Reply submitted for review.');
     }
 
     public function follow(Request $request, int $thread)
@@ -508,7 +508,7 @@ class CommunityForumController extends Controller
             DB::table('community_thread_follows')->insertOrIgnore(['thread_id' => $item->id, 'user_id' => $request->user()->id]);
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/community/'.$thread))->with('status', 'You are following this discussion.');
+        return redirect(LocationScope::detailUrl('/community/'.$thread, BrowseReturn::read($request, 'from_discussions')))->with('status', 'You are following this discussion.');
     }
 
     public function unfollow(Request $request, int $thread)
@@ -522,7 +522,7 @@ class CommunityForumController extends Controller
         $filters = $returnToFollowing ? $this->followFilters($request) : [];
         DB::table('community_thread_follows')->where(['thread_id' => $thread, 'user_id' => $request->user()->id])->delete();
 
-        return redirect($returnToFollowing ? $this->followReturnPath($filters) : LocationScope::detailUrl('/community/'.$thread))
+        return redirect($returnToFollowing ? $this->followReturnPath($filters) : LocationScope::detailUrl('/community/'.$thread, BrowseReturn::read($request, 'from_discussions')))
             ->with('status', 'You stopped following this discussion.');
     }
 

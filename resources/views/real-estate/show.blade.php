@@ -1,5 +1,6 @@
 <x-layouts.site :title="$item->title.' | Real Estate in '.$item->location->name" :description="\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->description), 155)" :canonical="$canonical">
     <div class="container page-shell property-private-detail">
+        <x-browse-return :url="$browseReturn"/>
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Real Estate listings</a>
         <x-section-links label="Property listing sections" :links="array_filter(['property-overview' => 'Overview', 'property-photos' => ($item->photos->isNotEmpty() ? 'View photos' : null), 'property-description' => 'Property details', 'property-advertiser' => ($agentCard || $item->brokerage_name || $soldVersion || (auth()->check() && ($canInquire || $canSave)) ? 'Advertiser and actions' : null), 'property-safety' => 'Safety tips', 'property-related' => ($related->isNotEmpty() ? 'Nearby properties' : null)])"/>
         <article class="panel">
@@ -41,7 +42,7 @@
                     <a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id.'/message') }}">Message advertiser</a>
                 @endif
                 @if($canSave)
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/properties/'.$item->id) }}">@csrf @if($saved) @method('DELETE') @endif
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/saved-properties/properties/'.$item->id, $browseContext) }}">@csrf @if($saved) @method('DELETE') @endif
                         <input type="hidden" name="return_to" value="property">
                         <button class="button button-outline" type="submit" aria-pressed="{{ $saved ? 'true' : 'false' }}">{{ $saved ? 'Remove saved property' : 'Save property' }}</button>
                     </form>

@@ -218,7 +218,7 @@
                 @else
                     <div class="listing-grid">
                         @foreach($items as $item)
-                            <x-listing-card :item="$item" :distance-origin="$distanceOrigin"/>
+                            <x-listing-card :item="$item" :distance-origin="$distanceOrigin" :browse-context="$browseContext"/>
                         @endforeach
                     </div>
                     {{ $items->links() }}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\User;
+use App\Support\BrowseReturn;
 use App\Support\LocationScope;
 use App\Support\PropertySaves;
 use App\Support\PublicProperties;
@@ -104,7 +105,7 @@ class PropertySavedController extends Controller
     {
         if ($request->input('return_to') === 'property'
             && PublicProperties::visible($request->attributes->get('site'))->whereKey($property)->exists()) {
-            return redirect(LocationScope::detailUrl('/real-estate/'.$property))->with('status', 'Saved properties and searches updated.');
+            return redirect(LocationScope::detailUrl('/real-estate/'.$property, BrowseReturn::read($request, 'from_properties')))->with('status', 'Saved properties and searches updated.');
         }
 
         return $this->done();

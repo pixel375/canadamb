@@ -145,7 +145,7 @@
             @else
                 <div class="property-result-grid">
                     @foreach($items as $item)
-                        <x-property-card :item="$item" :distance-origin="isset($filters['radius']) ? $selectedLocation : null"/>
+                        <x-property-card :item="$item" :distance-origin="isset($filters['radius']) ? $selectedLocation : null" :browse-context="$browseContext"/>
                     @endforeach
                 </div>
                 {{ $items->links() }}

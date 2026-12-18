@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\ListingCategory;
 use App\Models\Location;
 use App\Support\BoundedPages;
+use App\Support\BrowseReturn;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
@@ -46,7 +47,7 @@ class ListingEngagementController extends Controller
         $item = $this->visibleListing($request, $listing);
         DB::table('listing_favourites')->insertOrIgnore(['user_id' => $request->user()->id, 'listing_id' => $item->id]);
 
-        return redirect($request->input('return_to') === 'listing' ? LocationScope::detailUrl('/marketplace/'.$item->id) : LocationScope::detailUrl('/account/saved'))->with('status', 'Listing saved.');
+        return redirect($request->input('return_to') === 'listing' ? LocationScope::detailUrl('/marketplace/'.$item->id, BrowseReturn::read($request, 'from_marketplace')) : LocationScope::detailUrl('/account/saved'))->with('status', 'Listing saved.');
     }
 
     public function remove(Request $request, int $listing)
@@ -62,7 +63,7 @@ class ListingEngagementController extends Controller
             ->when($site->location_id, fn ($query, $id) => $query->whereIn('listing_id', Listing::where('location_id', $id)->select('id')))
             ->delete();
 
-        return redirect($returnToListing ? LocationScope::detailUrl('/marketplace/'.$listing) : $this->savedReturnPath($filters))->with('status', 'Listing removed from saved items.');
+        return redirect($returnToListing ? LocationScope::detailUrl('/marketplace/'.$listing, BrowseReturn::read($request, 'from_marketplace')) : $this->savedReturnPath($filters))->with('status', 'Listing removed from saved items.');
     }
 
     public function saved(Request $request)

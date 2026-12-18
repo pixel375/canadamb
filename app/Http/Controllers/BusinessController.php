@@ -8,6 +8,7 @@ use App\Models\BusinessUpdate;
 use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BrowseReturn;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
@@ -22,7 +23,6 @@ use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -34,12 +34,7 @@ class BusinessController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
-        $filters = $request->validate([
-            'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
-            'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
-            'contact' => 'nullable|in:website,phone,email',
-            'sort' => 'nullable|in:name,name-desc,newest,nearest',
-        ] + ($site->isNetwork() ? ['radius' => ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)]] : []));
+        $filters = $request->validate(BrowseReturn::businessRules($site));
         $radiusIds = null;
         $radiusDistances = [];
         if (isset($filters['radius'])) {
@@ -83,19 +78,7 @@ class BusinessController extends Controller
         $total = isset($filters['category']) ? (int) ($categoryCounts[$filters['category']] ?? 0) : (int) $categoryCounts->sum();
         $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
-        $searchContext = [];
-        if (filled($filters['q'] ?? null) || isset($filters['radius'])) {
-            $searchContext = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-            // Preserve the filter used by this request, not the remembered community.
-            if ($site->isNetwork() && array_key_exists('location', $filters)) {
-                $searchContext['location'] = $filters['location'] ?? '';
-            } else {
-                unset($searchContext['location']);
-            }
-            if ($businesses->currentPage() > 1) {
-                $searchContext['page'] = $businesses->currentPage();
-            }
-        }
+        $searchContext = BrowseReturn::capture($request, 'from_businesses', $filters, $businesses->currentPage())['from_businesses'] ?? [];
 
         return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances') + [
             'categories' => BusinessDirectory::CATEGORIES,
@@ -113,7 +96,9 @@ class BusinessController extends Controller
         $canonical = NetworkUrl::to($owner, '/businesses/'.$business->slug);
         $multiCommunity = $business->openLocations->pluck('location_id')->unique()->count() > 1;
         $branches = $business->openLocations->when($site->location_id, fn ($locations, $id) => $locations->where('location_id', $id));
-        $updates = $this->directory->updates($site->location_id)->whereIn('business_location_id', $branches->pluck('id'))->paginate(12)->appends(LocationScope::detailParams());
+        $browseContext = BrowseReturn::read($request, 'from_businesses') ?: BrowseReturn::read($request, 'from_business_updates');
+        $searchReturn = BrowseReturn::url($browseContext);
+        $updates = $this->directory->updates($site->location_id)->whereIn('business_location_id', $branches->pluck('id'))->paginate(12)->appends($browseContext + LocationScope::detailParams());
         $claimed = $business->members()->wherePivot('role', 'owner')->exists();
 
         $jobs = app(JobBoard::class);
@@ -125,35 +110,6 @@ class BusinessController extends Controller
 
         $sources = DB::table('business_sources')->whereIn('id', $branches->pluck('source_id')->filter()->unique())->get(['id', 'name', 'license', 'url'])->keyBy('id');
 
-        $searchReturn = null;
-        $context = $request->query->all()['from_businesses'] ?? null;
-        if (is_array($context)) {
-            $rules = [
-                'q' => 'required_without:radius|nullable|string|max:100',
-                'category' => ['nullable', Rule::in(array_keys(BusinessDirectory::CATEGORIES))],
-                'contact' => 'nullable|in:website,phone,email',
-                'sort' => 'nullable|in:name,name-desc,newest,nearest',
-                'page' => 'nullable|integer|min:1|max:9999999',
-            ];
-            if ($site->isNetwork()) {
-                $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
-                $rules['radius'] = ['nullable', 'integer', Rule::in(CommunityRadius::OPTIONS)];
-            }
-            $validator = Validator::make($context, $rules);
-            if (! $validator->fails()) {
-                $returnFilters = $validator->validated();
-                if ($site->isNetwork() && array_key_exists('location', $returnFilters)) {
-                    $returnFilters['location'] ??= '';
-                }
-                if (($returnFilters['sort'] ?? null) === 'nearest' && ! isset($returnFilters['radius'])) {
-                    unset($returnFilters['sort']);
-                }
-                if (! isset($returnFilters['radius']) || CommunityRadius::point(LocationScope::forBrowsing($site, $returnFilters['location'] ?? null)) !== null) {
-                    $searchReturn = '/businesses?'.http_build_query($returnFilters, '', '&', PHP_QUERY_RFC3986);
-                }
-            }
-        }
-
         return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
     }
 
@@ -162,18 +118,17 @@ class BusinessController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
 
-        $filters = $request->validate([
-            'location' => ['nullable', 'string', 'max:100', LocationScope::filterRule()],
-            'q' => 'nullable|string|max:100',
-            'type' => 'nullable|in:announcement,promotion,update',
-        ]);
+        $filters = $request->validate(BrowseReturn::updateRules($site));
         $place = LocationScope::forBrowsing($site, $filters['location'] ?? null);
         $updates = $this->directory->updates($place?->id)
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->paginate(18)->appends(LocationScope::preserveAll($filters));
 
+        $browseContext = BrowseReturn::capture($request, 'from_business_updates', $filters, $updates->currentPage());
+
         return view('business.updates', [
+            'browseContext' => $browseContext,
             'updates' => $updates,
             'place' => $place,
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),

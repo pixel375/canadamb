@@ -3,6 +3,7 @@
 @php($reportsEnabled = $canParticipate && \App\Support\ContentReports::enabled())
 <x-layouts.site :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical">
     <div class="container page-shell discussion-thread-shell">
+        <x-browse-return :url="$browseReturn"/>
         <nav class="discussion-breadcrumb" aria-label="Discussion navigation">
             <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($currentSite, '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Discussions</a>
             <x-icon name="chevron" size="14"/>
@@ -63,10 +64,10 @@
                         @else<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit') }}" aria-label="Edit my discussion" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                     @endif
                     @if(! $item->locked && $canParticipate)
-                        <a class="button button-primary" @if($replyLinksEnabled) data-reply-root href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()], '#reply-composer') }}" @else href="#reply-composer" @endif><x-icon name="messages" size="18"/> Reply</a>
+                        <a class="button button-primary" @if($replyLinksEnabled) data-reply-root href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()] + $browseContext, '#reply-composer') }}" @else href="#reply-composer" @endif><x-icon name="messages" size="18"/> Reply</a>
                     @endif
                     @if($canParticipate)
-                        <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow') }}">@csrf
+                        <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow', $browseContext) }}">@csrf
                             @if($following)@method('DELETE')@endif
                             <button type="submit" class="compact-icon discussion-follow-toggle" title="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-label="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="21"/></button>
                         </form>
@@ -105,7 +106,7 @@
                                 <time datetime="{{ $reply->created_at->toIso8601String() }}">{{ $reply->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</time>
                             </div>
                             @if($parent = $parents[$reply->id] ?? null)
-                                <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id) }}">
+                                <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id, $browseContext) }}">
                                     <small>Replying to {{ $parent->author_name ?? 'Former member' }}</small>
                                     <span>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($parent->body), 140) }}</span>
                                 </a>
@@ -113,7 +114,7 @@
                             <p class="prose-text" data-reply-text>{{ $reply->body }}</p>
                             <div class="discussion-comment-actions">
                             @if($replyLinksEnabled && $canParticipate && !$item->locked)
-                                <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id], '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
+                                <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id] + $browseContext, '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
                             @endif
                             @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                             </div>
@@ -135,7 +136,7 @@
                     <div><h2>Discussion closed</h2><p>This discussion is locked and is no longer accepting replies.</p></div>
                 </div>
             @elseif($canParticipate)
-                <form id="reply-composer" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies') }}" class="panel form-stack discussion-reply-composer">
+                <form id="reply-composer" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies', $browseContext) }}" class="panel form-stack discussion-reply-composer">
                     @csrf
                     <input type="hidden" name="reply_page" value="{{ $replies->currentPage() }}">
                     <div>
@@ -145,7 +146,7 @@
                             <div class="discussion-parent-reference" data-reply-selection aria-live="polite" @if(!$replyTo) hidden @endif>
                                 <small data-reply-name>Replying to {{ $replyTo?->author?->name ?? 'Former member' }}</small>
                                 <span data-reply-preview>{{ $replyTo ? \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($replyTo->body), 140) : '' }}</span>
-                                <a class="text-link" data-reply-cancel href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()], '#reply-composer') }}">Cancel comment reply</a>
+                                <a class="text-link" data-reply-cancel href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()] + $browseContext, '#reply-composer') }}">Cancel comment reply</a>
                             </div>
                         @endif
                     </div>

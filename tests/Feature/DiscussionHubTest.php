@@ -207,6 +207,20 @@ class DiscussionHubTest extends TestCase
             ->assertDontSee('Remote fixture topic')->assertSee('sort=trending&amp;location=brandon', false)
             ->assertSee('href="/community?location=brandon"', false);
         $this->get('https://canadamb.ca/community?sort=trending')->assertOk()->assertSee('Remote fixture topic');
+        $context = ['from_discussions' => ['location' => 'brandon', 'sort' => 'trending', 'category' => 'general']];
+        $page = $this->get('https://canadamb.ca/community?'.http_build_query($context['from_discussions']))->assertOk();
+        $this->assertEquals($context, $page->viewData('browseContext'));
+        $page->assertSee('from_discussions%5B', false);
+        $thread = '/community/'.$threads[1]->id;
+        $query = '?'.http_build_query($context);
+        $detail = $this->get('https://canadamb.ca'.$thread.$query)->assertOk()->assertSee('Back to results');
+        parse_str(parse_url($detail->viewData('browseReturn'), PHP_URL_QUERY), $returned);
+        $this->assertEquals($context['from_discussions'], $returned);
+        $this->get('https://canadamb.ca'.$thread.'?from_discussions%5Btopics%5D=following')->assertOk()->assertViewHas('browseReturn', null);
+        $member = User::factory()->withLaunchTerms()->create();
+        $follow = $this->actingAs($member)->post('https://canadamb.ca'.$thread.'/follow'.$query)->assertRedirect();
+        $this->assertStringContainsString('from_discussions', $follow->headers->get('Location'));
+        $this->delete('https://canadamb.ca'.$thread.'/follow'.$query)->assertRedirect();
         foreach (['q=nonexistent&location=brandon', 'q=fixture&location=brandon'] as $query) {
             $response = $this->get('https://canadamb.ca/community?'.$query)->assertOk()
                 ->assertSee('href="/community?location=brandon"', false);

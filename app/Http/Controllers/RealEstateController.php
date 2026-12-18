@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Support\AgentPortfolios;
+use App\Support\BrowseReturn;
 use App\Support\ContentReports;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
@@ -34,7 +35,9 @@ class RealEstateController extends Controller
         $items = $query->paginate(18)->appends(LocationScope::preserveAll($filters));
         $publicEnabled = PublicProperties::enabled($site);
 
-        return response()->view('real-estate.index', compact('items', 'filters', 'locations', 'selectedLocation', 'publicEnabled'))
+        $browseContext = BrowseReturn::capture($request, 'from_properties', $filters, $items->currentPage());
+
+        return response()->view('real-estate.index', compact('browseContext', 'items', 'filters', 'locations', 'selectedLocation', 'publicEnabled'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -61,7 +64,10 @@ class RealEstateController extends Controller
 
         $canInquire = $request->user() && PropertyInquiry::advertiser($item->id, $request->user()) !== null;
 
-        return response()->view('real-estate.show', compact('item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion', 'canReport', 'canInquire'))
+        $browseContext = BrowseReturn::read($request, 'from_properties');
+        $browseReturn = BrowseReturn::url($browseContext);
+
+        return response()->view('real-estate.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion', 'canReport', 'canInquire'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

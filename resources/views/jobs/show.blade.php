@@ -19,6 +19,7 @@
 @endphp
 <x-layouts.site :title="$item->title.' | Jobs in '.$item->branch->location->name" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$jobData">
     <div class="container page-shell">
+        <x-browse-return :url="$browseReturn"/>
         <a href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/jobs', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" class="text-link mb-4">Job board</a>
         <header class="panel public-business-hero">
             <span class="public-business-avatar"><x-icon name="briefcase" size="38"/></span>
@@ -54,7 +55,7 @@
                     <a href="{{ $item->apply_url }}" rel="nofollow ugc" class="button button-primary">Apply on the employer’s site <x-icon name="arrow" size="16"/></a>
                     <p class="field-note">Applications are handled by the employer, not CanadaMB. Do not pay application fees or share sensitive information before verifying the employer.</p><a class="text-link" href="/contact?topic=business">Raise a concern about this job</a>
                     @auth
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id.'/save') }}">@csrf @if($saved) @method('DELETE') @endif
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id.'/save', $browseContext) }}">@csrf @if($saved) @method('DELETE') @endif
                             <input type="hidden" name="return_to" value="job">
                             <button class="button button-outline seller-action" aria-pressed="{{ $saved ? 'true' : 'false' }}"><x-icon :name="$saved ? 'check' : 'tag'" size="17"/> {{ $saved ? 'Remove saved job' : 'Save job' }}</button>
                         </form>

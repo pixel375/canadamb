@@ -606,6 +606,26 @@ class MarketplaceTest extends TestCase
         $nearest = $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good&sort=nearest')->assertOk()
             ->assertSee('Newest first')->viewData('items');
         $this->assertSame(['Radius fixture virden', 'Radius fixture elkhorn', 'Radius fixture brandon'], $nearest->pluck('title')->all());
+        $filters = ['location' => 'virden', 'radius' => 100, 'condition' => 'good', 'sort' => 'nearest', 'view' => 'all'];
+        $context = ['from_marketplace' => $filters];
+        $listing = $nearest->first();
+        $detail = '/marketplace/'.$listing->id;
+        $this->get(self::MAIN.'/marketplace?'.http_build_query($filters))->assertOk()
+            ->assertViewHas('browseContext', fn ($value) => $value == $context)
+            ->assertSee('from_marketplace%5B', false);
+        $detailQuery = '?'.http_build_query($context);
+        $page = $this->get(self::MAIN.$detail.$detailQuery)->assertOk()->assertSee('Back to results');
+        parse_str(parse_url($page->viewData('browseReturn'), PHP_URL_QUERY), $returned);
+        $this->assertEquals($filters, $returned);
+        $this->get(self::MAIN.$detail.'?from_marketplace%5Bq%5D%5B0%5D=invalid')->assertOk()->assertViewHas('browseReturn', null);
+        $this->get(self::MAIN.$detail.'?'.http_build_query(['from_marketplace' => ['location' => 'virden', 'radius' => 12]]))->assertOk()->assertViewHas('browseReturn', null);
+        $member = User::factory()->withLaunchTerms()->create();
+        $savedResponse = $this->actingAs($member)->post(self::MAIN.$detail.'/save'.$detailQuery, ['return_to' => 'listing'])->assertRedirect();
+        $this->assertStringContainsString('from_marketplace', $savedResponse->headers->get('Location'));
+        $this->assertDatabaseHas('listing_favourites', ['user_id' => $member->id, 'listing_id' => $listing->id]);
+        $this->get(self::MAIN.$detail.$detailQuery)->assertOk()->assertSee('Back to results');
+        $this->delete(self::MAIN.$detail.'/save'.$detailQuery, ['return_to' => 'listing'])->assertRedirect();
+        $this->assertDatabaseMissing('listing_favourites', ['user_id' => $member->id, 'listing_id' => $listing->id]);
         $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=100&condition=good&sort=nearest')->assertOk()
             ->assertJsonPath('data.0.title', 'Radius fixture virden')->assertJsonPath('data.1.title', 'Radius fixture elkhorn')
             ->assertJsonPath('data.2.title', 'Radius fixture brandon');

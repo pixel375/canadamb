@@ -289,7 +289,15 @@ class RealEstateBrowsingTest extends TestCase
         $this->assertStringContainsString('location=', $items->nextPageUrl());
         $this->assertStringContainsString('q=Scope', $items->nextPageUrl());
         $this->assertStringNotContainsString('unused', $items->nextPageUrl());
-        $this->get($items->nextPageUrl())->assertOk()->assertSee('Scope property 0');
+        $second = $this->get($items->nextPageUrl())->assertOk()->assertSee('Scope property 0');
+        $second->assertSee('from_properties%5B', false);
+        $context = $second->viewData('browseContext');
+        $this->assertEquals(['from_properties' => ['q' => 'Scope', 'location' => '', 'page' => 2]], $context);
+        $detail = '/real-estate/'.$second->viewData('items')->first()->id;
+        $detailQuery = '?'.http_build_query($context).'&browse=';
+        $detailPage = $this->get('https://canadamb.ca'.$detail.$detailQuery)->assertOk()->assertSee('Back to results');
+        $this->assertSame('/real-estate?q=Scope&location=&page=2', $detailPage->viewData('browseReturn'));
+        $this->get('https://canadamb.ca'.$detail.'?from_properties%5Bpage%5D=10000000')->assertOk()->assertViewHas('browseReturn', null);
         $this->get('https://brandonmb.ca/real-estate?location=elkhorn')->assertOk()
             ->assertViewHas('items', fn ($items) => $items->total() === 18);
     }

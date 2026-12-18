@@ -7,6 +7,7 @@ use App\Models\JobPosting;
 use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
+use App\Support\BrowseReturn;
 use App\Support\BusinessActors;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
@@ -46,7 +47,9 @@ class JobController extends Controller
             ]));
         }
 
-        return view('jobs.index', compact('items', 'filters', 'places'));
+        $browseContext = BrowseReturn::capture($request, 'from_jobs', $filters, $items->currentPage());
+
+        return view('jobs.index', compact('items', 'filters', 'places', 'browseContext'));
     }
 
     public function show(Request $request, int $job)
@@ -60,7 +63,10 @@ class JobController extends Controller
             ->whereKeyNot($item->id)->whereHas('branch', fn ($query) => $query->where('business_id', $item->branch->business_id))
             ->latest('published_at')->latest('id')->limit(4)->get();
 
-        return view('jobs.show', compact('item', 'saved', 'canonical', 'related'));
+        $browseContext = BrowseReturn::read($request, 'from_jobs');
+        $browseReturn = BrowseReturn::url($browseContext);
+
+        return view('jobs.show', compact('item', 'saved', 'canonical', 'related', 'browseContext', 'browseReturn'));
     }
 
     public function business(Request $request, int $business)
@@ -299,7 +305,7 @@ class JobController extends Controller
         $item = $this->visible($request)->findOrFail($job);
         DB::table('job_posting_bookmarks')->insertOrIgnore(['job_posting_id' => $item->id, 'user_id' => $request->user()->id]);
 
-        return redirect($request->input('return_to') === 'job' ? LocationScope::detailUrl('/jobs/'.$item->id) : LocationScope::detailUrl('/account/saved-jobs'))->with('status', 'Job saved.');
+        return redirect($request->input('return_to') === 'job' ? LocationScope::detailUrl('/jobs/'.$item->id, BrowseReturn::read($request, 'from_jobs')) : LocationScope::detailUrl('/account/saved-jobs'))->with('status', 'Job saved.');
     }
 
     public function remove(Request $request, int $job)
@@ -315,7 +321,7 @@ class JobController extends Controller
             ->when($site->location_id, fn ($query, $id) => $query->whereIn('job_posting_id', JobPosting::whereHas('branch', fn ($branch) => $branch->where('location_id', $id))->select('id')))
             ->delete();
 
-        return redirect($returnToJob ? LocationScope::detailUrl('/jobs/'.$job) : $this->savedReturnPath($filters))->with('status', 'Job removed from your saved list.');
+        return redirect($returnToJob ? LocationScope::detailUrl('/jobs/'.$job, BrowseReturn::read($request, 'from_jobs')) : $this->savedReturnPath($filters))->with('status', 'Job removed from your saved list.');
     }
 
     public function saved(Request $request)

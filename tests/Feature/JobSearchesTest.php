@@ -56,6 +56,17 @@ class JobSearchesTest extends TestCase
         $nearest = $this->get($base.'?location=place:elkhorn&radius=100&sort=nearest')->assertOk()
             ->assertSee('Newest first')->viewData('items');
         $this->assertSame(['Origin clerk', 'Nearby clerk', 'Far clerk'], $nearest->pluck('title')->all());
+        $context = ['from_jobs' => ['location' => 'place:elkhorn', 'radius' => 100, 'sort' => 'nearest']];
+        $detail = '/jobs/'.$nearest->first()->id;
+        $this->get($base.'?location=place:elkhorn&radius=100&sort=nearest')->assertOk()
+            ->assertViewHas('browseContext', fn ($value) => $value == $context)
+            ->assertSee('from_jobs%5B', false);
+        $page = $this->get('https://canadamb.ca'.$detail.'?'.http_build_query($context))->assertOk()->assertSee('Back to results');
+        parse_str(parse_url($page->viewData('browseReturn'), PHP_URL_QUERY), $returned);
+        $this->assertEquals($context['from_jobs'], $returned);
+        $this->get('https://canadamb.ca'.$detail.'?from_jobs%5Bsort%5D=pay-high')->assertOk()->assertViewHas('browseReturn', null);
+        $fixed = $this->get('https://brandonmb.ca/jobs/'.$nearest->last()->id.'?'.http_build_query($context + ['browse' => 'elkhorn']))->assertOk();
+        $this->assertNull($fixed->viewData('browseReturn'));
         $this->get($base.'?location=Elkhorn&sort=nearest')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk')
             ->assertDontSee('Same community')->assertDontSee('Nearest first');
         $this->get($base.'?location=place:elkhorn&radius=100')->assertOk()->assertSee('Far clerk');

@@ -1,6 +1,7 @@
 @php($currentSite = request()->attributes->get('site'))
 <x-layouts.site :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical">
     <div class="container page-shell">
+        <x-browse-return :url="$browseReturn"/>
         <nav class="listing-breadcrumb" aria-label="Breadcrumb">
             <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($currentSite, '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Marketplace</a>
             <span aria-hidden="true">/</span>
@@ -83,7 +84,7 @@
                                 <button class="button button-primary">Send message</button>
                             </form>
                             @endif
-                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/save') }}">
+                            <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/save', $browseContext) }}">
                                 @csrf @if($saved) @method('DELETE') @endif
                                 <input type="hidden" name="return_to" value="listing">
                                 <button class="button button-outline seller-action" aria-pressed="{{ $saved ? 'true' : 'false' }}"><x-icon :name="$saved ? 'check' : 'tag'" size="18"/> {{ $saved ? 'Remove from saved listings' : 'Save listing' }}</button>

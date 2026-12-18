@@ -93,7 +93,7 @@
                                         <span class="discussion-topic-pill">Pinned</span>
                                     @endif
                                 </div>
-                                <h3><a href="{{ \App\Support\LocationScope::detailUrl('/community/'.$thread->id) }}">{{ $thread->title }}</a></h3>
+                                <h3><a href="{{ \App\Support\LocationScope::detailUrl('/community/'.$thread->id, $browseContext) }}">{{ $thread->title }}</a></h3>
                                 <p class="discussion-topic-excerpt">{{ \Illuminate\Support\Str::limit($thread->body, 150) }}</p>
                                 <div class="discussion-topic-footer">
                                     <span class="discussion-topic-author">
