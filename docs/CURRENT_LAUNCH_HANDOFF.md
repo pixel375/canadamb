@@ -341,3 +341,7 @@ Marketplace and private property editors add earlier/later photo ordering, a pho
 ### v0.9.252 — photo recovery feedback correction (CI pending)
 
 The .251 SQLite suite reached 505 tests with three photo recovery assertions failing. Display the re-selection message from flashed input rather than depending on the view's shared error bag, retain the established previous-photo-choice wording, and explicitly verify that the failed submit flashes the selected-file indicator. Existing photo ownership, retained IDs, saved positions and version checks remain intact. No workflow or gate changes; .251 was not deployed.
+
+### v0.9.253 — independently exercise photo-recovery submission (CI pending)
+
+All photo recovery assertions passed in .252. The additional property edit request exhausted an existing lifecycle fixture's shared throttle before its final submission (HTTP 429). Move the new scenario into a separate test using its own owner and draft, preserving the original lifecycle test, both assertion sets and all production rate limits. No website runtime, policy or workflow changes; .252 was not deployed.

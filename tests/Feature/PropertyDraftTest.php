@@ -478,12 +478,11 @@ class PropertyDraftTest extends TestCase
         $this->get('https://brandonmb.ca/real-estate/'.$draft->id)->assertNotFound();
     }
 
-    public function test_retained_property_photos_are_private_scoped_and_version_bound(): void
+    public function test_failed_property_edit_preserves_photo_choices_and_prompts_to_reselect_uploads(): void
     {
         Storage::fake('local');
         config(['network.property_drafts' => true]);
         $owner = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
         $base = 'https://brandonmb.ca/account/properties';
         $data = [
             'title' => 'Property photo management', 'description' => 'A sufficiently detailed private property description.',
@@ -505,6 +504,26 @@ class PropertyDraftTest extends TestCase
             ->assertSee('data-reset-photo-changes', false);
         $this->assertCount(2, $draft->photos()->get());
         $this->assertSame($version, $draft->fresh()->contentVersion());
+    }
+
+    public function test_retained_property_photos_are_private_scoped_and_version_bound(): void
+    {
+        Storage::fake('local');
+        config(['network.property_drafts' => true]);
+        $owner = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $base = 'https://brandonmb.ca/account/properties';
+        $data = [
+            'title' => 'Property photo management', 'description' => 'A sufficiently detailed private property description.',
+            'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price' => '250000',
+        ];
+        $this->actingAs($owner)->post($base, $data + ['photos' => [
+            UploadedFile::fake()->image('first.jpg'), UploadedFile::fake()->image('second.jpg'),
+        ]])->assertRedirect()->assertSessionHasNoErrors();
+        $draft = PropertyListing::sole();
+        $path = $base.'/'.$draft->id;
+        $initial = $draft->photos()->get();
+        $version = $draft->contentVersion();
         $this->put($path, $data + ['version' => $version, 'manage_photos' => 1, 'keep_photos' => [$initial[1]->id, 999999]])
             ->assertSessionHasErrors('photos');
         $this->assertCount(2, $draft->photos()->get());
