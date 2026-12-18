@@ -18,6 +18,18 @@ class CommunityPublishingTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_discussion_active_filters_stay_visible_and_clear_to_selected_community(): void
+    {
+        $this->get('https://canadamb.ca/community?location=brandon&q=unmatched&topics=unanswered&sort=newest')
+            ->assertOk()
+            ->assertSee('4 active filters')
+            ->assertSee('No discussions match these filters')
+            ->assertSee('class="search-disclosure" open', false)
+            ->assertSee('class="more-filters" data-expanded="true" open', false)
+            ->assertSee('href="/community?location=brandon"', false)
+            ->assertSee('Search all Manitoba');
+    }
+
     public function test_duplicate_discussion_submissions_are_blocked_across_portals_without_blocking_other_members(): void
     {
         $author = User::factory()->withLaunchTerms()->create();

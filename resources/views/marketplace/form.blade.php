@@ -16,7 +16,7 @@
             @unless($item->exists)<x-shared-publication-note/><p class="field-note">Listings last 30 days. Renewals last 7 days.</p>@endunless
             @if($item->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $item->reviewVersion()) }}">@endif
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-details-heading">
-                <h2 id="listing-details-heading" tabindex="-1" class="section-link-target">1. Item details</h2>
+                <h2 id="listing-details-heading" tabindex="-1" class="section-link-target">Item details</h2>
             <label>Title<input name="title" value="{{ old('title', $item->title) }}" required maxlength="120" placeholder="e.g. Solid oak dining table"></label>
             <label>Description<textarea data-character-count name="description" rows="5" required maxlength="5000" placeholder="Describe your item and anything a buyer should know.">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <div class="form-grid">
@@ -41,12 +41,12 @@
             @endforeach
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-price-heading">
-                <h2 id="listing-price-heading" tabindex="-1" class="section-link-target">2. Price</h2>
+                <h2 id="listing-price-heading" tabindex="-1" class="section-link-target">Price</h2>
             <label>Price (CAD)<input name="price" type="number" value="{{ old('price', $item->price_cents !== null ? number_format($item->price_cents / 100, 2, '.', '') : '') }}" min="0" max="9999999.99" step=".01" required><small class="field-note">Enter 0 for a free item.</small></label>
             <input type="hidden" name="negotiable" value="0"><label class="checkbox"><input type="checkbox" name="negotiable" value="1" @checked(old('negotiable', $item->negotiable))> Negotiable</label>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-photos-heading">
-                <h2 id="listing-photos-heading" tabindex="-1" class="section-link-target">3. Photos</h2>
+                <h2 id="listing-photos-heading" tabindex="-1" class="section-link-target">Photos</h2>
             @if($item->exists)
                 <input type="hidden" name="manage_photos" value="1">
                 <input type="hidden" name="photo_version" value="{{ old('photo_version', $photoVersion) }}">
@@ -55,7 +55,7 @@
                 @endif
                 <div data-existing-photos>
                     <h3>Existing photos</h3>
-                    <p class="field-note">The first kept photo is the cover. Save to apply changes.</p>
+                    <p class="field-note">First kept photo is the cover.</p>
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->media, old('manage_photos') && old('photo_version') === $photoVersion, old('keep_photos'));
                     ?>
@@ -76,12 +76,12 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            <label>{{ $item->exists ? 'Add photos' : 'Photos' }}<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
+            <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
             <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p>
             <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-location-heading">
-                <h2 id="listing-location-heading" tabindex="-1" class="section-link-target">4. Location</h2>
+                <h2 id="listing-location-heading" tabindex="-1" class="section-link-target">Location</h2>
             @if($site->isNetwork())
                 <x-community-location :places="$locations" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else

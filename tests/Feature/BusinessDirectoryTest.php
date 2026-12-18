@@ -37,6 +37,11 @@ class BusinessDirectoryTest extends TestCase
             ->assertViewHas('searchReturn', fn ($url) => str_contains($url, 'location=elkhorn') && str_contains($url, 'radius=50'));
         $this->get($base.'?location=elkhorn')->assertOk()->assertDontSee('Radius Workshop');
         $this->get($base.'?location=elkhorn&radius=100')->assertOk()->assertSee('Radius Closed');
+        $nearest = $this->get($base.'?location=elkhorn&radius=100&sort=nearest')->assertOk()->assertSee('Nearest first');
+        $this->assertSame(['Radius Workshop', 'Radius Closed'], $nearest->viewData('businesses')->pluck('name')->all());
+        $this->get($base.'/radius-workshop?'.http_build_query(['from_businesses' => $filters + ['sort' => 'nearest']]))->assertOk()
+            ->assertViewHas('searchReturn', fn ($url) => str_contains($url, 'sort=nearest'));
+        $this->get($base.'?location=&sort=nearest')->assertOk()->assertDontSee('Nearest first');
         $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson($base.'?location=elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->get('https://brandonmb.ca/businesses?location=elkhorn&radius=50')->assertOk()->assertSee('Radius Closed')->assertDontSee('name="radius"', false);

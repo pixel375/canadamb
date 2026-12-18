@@ -524,7 +524,22 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             cover.setAttribute('aria-label', index > 0 ? 'Make existing photo ' + (index + 1) + ' the cover' : 'Make cover');
             move.setAttribute('aria-label', index > 0 ? 'Move existing photo ' + (index + 1) + ' earlier' : 'Move earlier');
         }
-        existingFeedback.textContent = retained.length + ' existing photo(s) retained. ' + (limit - retained.length) + ' upload slot(s) available.';
+        existingFeedback.textContent = retained.length + ' existing photo(s) kept.';
+    };
+    let selectedFiles = [...input.files];
+    const editable = typeof DataTransfer === 'function';
+    const validFile = file => file.size <= megabytes * 1024 * 1024 &&
+        ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+    const setFiles = updated => {
+        if (!editable) return false;
+        try {
+            const transfer = new DataTransfer();
+            for (const file of updated) transfer.items.add(file);
+            input.files = transfer.files;
+            return true;
+        } catch {
+            return false;
+        }
     };
     let urls = [];
     const clear = () => {
@@ -534,27 +549,23 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         preview.hidden = true;
     };
 
-    const render = () => {
+    const render = (notice = '') => {
         clear();
         input.setCustomValidity('');
         const files = [...input.files];
-        const invalid = files.some(file => file.size > megabytes * 1024 * 1024 ||
-            !['image/jpeg', 'image/png', 'image/webp'].includes(file.type));
-        const available = limit - kept().length;
+        selectedFiles = files;
+        const invalid = files.some(file => !validFile(file));
+        const available = Math.max(0, limit - kept().length);
         const error = files.length > available ? 'Choose no more than ' + available + ' new photos, or remove existing photos first.' :
             invalid ? 'Use JPEG, PNG or WebP photos no larger than ' + megabytes + ' MB each.' : '';
         input.setCustomValidity(error);
-        feedback.textContent = error || (files.length ? (files.length + kept().length) + ' of ' + limit + ' photos selected.' : '');
-        if (error) return;
-        const editable = typeof DataTransfer === 'function';
+        const count = files.length + kept().length;
+        const slots = Math.max(0, limit - count);
+        feedback.textContent = [error, count + ' of ' + limit + ' photos · ' + slots + ' slot(s) left.', notice].filter(Boolean).join(' ');
         // Rebuilding the preview removes the original focused button.
         // Keep keyboard users at the affected photo, or return to the picker.
         const apply = (updated, focusIndex) => {
-            try {
-                const transfer = new DataTransfer();
-                for (const file of updated) transfer.items.add(file);
-                input.files = transfer.files;
-            } catch {
+            if (!setFiles(updated)) {
                 feedback.textContent = 'This browser cannot reorder selected files. Choose them again using the file picker.';
                 return;
             }
@@ -563,15 +574,17 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             (target || input).focus();
         };
         for (const [index, file] of files.entries()) {
-            const url = URL.createObjectURL(file);
-            urls.push(url);
+            const url = validFile(file) ? URL.createObjectURL(file) : null;
+            if (url) urls.push(url);
             const figure = document.createElement('figure');
             const image = document.createElement('img');
-            image.src = url;
+            if (url) image.src = url;
             image.alt = 'Selected photo ' + (index + 1);
             const caption = document.createElement('figcaption');
             caption.textContent = index === 0 && kept().length === 0 ? 'Cover photo' : 'Photo ' + (kept().length + index + 1);
-            figure.append(image, caption);
+            if (url) figure.append(image);
+            else caption.textContent = file.name + ' (unsupported photo)';
+            figure.append(caption);
             if (editable) {
                 const actions = document.createElement('div');
                 actions.className = 'listing-photo-actions';
@@ -633,7 +646,32 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         updateExisting();
     }
     input.addEventListener('change', () => {
-        render();
+        const picked = [...input.files];
+        if (!picked.length) {
+            render();
+            return;
+        }
+        const updated = selectedFiles.filter(validFile);
+        const available = Math.max(0, limit - kept().length);
+        let invalid = selectedFiles.length - updated.length;
+        let extra = 0;
+        let duplicates = 0;
+        for (const file of picked) {
+            if (!validFile(file)) { invalid++; continue; }
+            if (updated.some(previous => previous.name === file.name && previous.size === file.size &&
+                previous.type === file.type && previous.lastModified === file.lastModified)) { duplicates++; continue; }
+            if (updated.length >= available) { extra++; continue; }
+            updated.push(file);
+        }
+        if (setFiles(updated)) {
+            const notices = [];
+            if (invalid) notices.push(invalid + ' photo(s) skipped: unsupported format or size.');
+            if (extra) notices.push(extra + ' photo(s) skipped: limit reached.');
+            if (duplicates) notices.push(duplicates + ' duplicate photo(s) skipped.');
+            render(notices.join(' '));
+        } else {
+            render('This browser replaces the selection; choose photos together.');
+        }
         if (!input.validity.valid) input.reportValidity();
     });
     // Browser history restoration and native form reset can change form

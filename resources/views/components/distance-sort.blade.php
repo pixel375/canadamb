@@ -1,4 +1,4 @@
-@props(['path', 'filters'])
+@props(['path', 'filters', 'defaultLabel' => 'Newest first'])
 @if(isset($filters['radius']))
     @php
         $nearest = ($filters['sort'] ?? null) === 'nearest';
@@ -7,5 +7,5 @@
             $params['sort'] = 'nearest';
         }
     @endphp
-    <p class="field-note">@if($nearest)Nearest first · @endif<a class="text-link" href="{{ $path.'?'.http_build_query(\App\Support\LocationScope::preserveAll($params)) }}">{{ $nearest ? 'Newest first' : 'Nearest first' }}</a></p>
+    <p class="field-note">@if($nearest)Nearest first · @endif<a class="text-link" href="{{ $path.'?'.http_build_query(\App\Support\LocationScope::preserveAll($params)) }}">{{ $nearest ? $defaultLabel : 'Nearest first' }}</a></p>
 @endif

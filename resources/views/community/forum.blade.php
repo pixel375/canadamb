@@ -4,6 +4,9 @@
     $postParams = \App\Support\LocationScope::preserveAll(array_filter(['location' => $forumSite->isNetwork() ? $forumPlace?->slug : null, 'category' => $filters['category'] ?? null]));
     $postUrl = '/community/new'.($postParams ? '?'.http_build_query($postParams) : '');
     $categoryParams = \App\Support\LocationScope::preserveAll(array_filter(array_diff_key($filters, ['category' => true]), fn ($value) => $value !== null && $value !== ''));
+    $activeCount = collect($filters)->filter(fn ($value, $key) => filled($value) && !in_array($key, ['location', 'page'], true) && ($key !== 'sort' || $value !== 'recent'))->count();
+    $visibleCount = $activeCount + (request()->filled('location') && $forumSite->isNetwork() ? 1 : 0);
+    $clearUrl = \App\Support\LocationScope::browseUrl($forumSite, '/community', $forumPlace);
     $eventUrl = '/community/new?'.http_build_query(['type' => 'event'] + array_intersect_key($postParams, ['location' => true]));
 ?>
 <x-layouts.site title="Discussions" :location="$forumPlace">
@@ -40,22 +43,22 @@
                         <a class="discussion-filter-chip" href="/community?{{ http_build_query(['category' => $key] + $categoryParams) }}" aria-current="{{ ($filters['category'] ?? null) === $key ? 'page' : 'false' }}">{{ $label }} <small>{{ $categoryCounts[$key] ?? 0 }}</small></a>
                     @endforeach
                 </nav>
-                <details class="search-disclosure" @if($errors->any()) open @endif>
-                    <summary><x-icon name="search" size="18"/> Search discussions <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+                <details class="search-disclosure" @if($errors->any() || $visibleCount) open @endif>
+                    <summary><x-icon name="search" size="18"/> <span>Search discussions @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
                     <form method="get" action="/community" class="panel filter-bar">
                         <label>Search discussions<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search conversations"></label>
                         <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(($filters['category'] ?? null) === $key)>{{ $label }}</option>@endforeach</select></label>
                         @if(request()->attributes->get('site')->isNetwork())
                             <x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>
                         @endif
-                        <x-more-filters :filters="$filters" :fields="['topics', 'activity']">
+                        <x-more-filters :filters="$filters" :fields="['topics', 'activity']" :expand-active="true">
                         <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
                         </x-more-filters>
                         <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <button class="button button-primary" type="submit">Search</button>
-                        @if($threads->isNotEmpty() && array_filter(array_diff_key($filters, ['location' => true]), fn ($value) => $value !== null && $value !== ''))
-                            <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($forumSite, '/community', $forumPlace) }}">Clear search filters</a>
+                        @if($activeCount)
+                            <a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>
                         @endif
                     </form>
                 </details>
@@ -63,7 +66,6 @@
                     @if($threads->isEmpty())
                         @php
                             $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-                            $scope = \App\Support\LocationScope::preserveAll(array_intersect_key($activeFilters, ['location' => true]));
                             $wideFilters = array_diff_key($activeFilters, ['location' => true]);
                         @endphp
                         <div class="discussion-empty">
@@ -71,10 +73,10 @@
                             <h3>{{ empty($activeFilters) ? 'Start the conversation' : 'No discussions match these filters' }}</h3>
                             <p>{{ empty($activeFilters) ? 'Have a question, a local tip, or something to share? Start the first discussion in your community.' : 'Try another category, or clear your filters to see more conversations.' }}</p>
                             <div class="discussion-empty-actions">
-                                @if($wideFilters)
-                                    <a class="button button-outline" href="{{ '/community'.($scope ? '?'.http_build_query($scope) : '') }}">Clear search filters</a>
+                                @if($activeCount)
+                                    <a class="button button-outline" href="{{ $clearUrl }}">Clear search filters</a>
                                 @endif
-                                @if($scope)
+                                @if($forumSite->isNetwork() && $forumPlace)
                                     <a class="button button-outline" href="{{ '/community?'.http_build_query($wideFilters + ['location' => '']) }}">Search all Manitoba</a>
                                 @endif
                                 <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="16"/> Start a discussion</a>

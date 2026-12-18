@@ -2,6 +2,8 @@
     $site = request()->attributes->get('site');
     $homeModules = app(\App\Support\NetworkSettings::class)->forSite($site)['modules'];
     $enabled = app(\App\Support\Marketplace::class)->enabled($site);
+    $propertiesEnabled = \App\Support\PublicProperties::enabled($site);
+    $distanceSearch = $site->isNetwork() && \App\Support\CommunityRadius::point($location) !== null;
     $place = $location->name ?? 'Manitoba';
     $scope = $site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)) ? '?location='.rawurlencode($location?->slug ?? '') : '';
     $homeBrowseLink = fn (string $path) => \App\Support\LocationScope::browseUrl($site, $path, $location);
@@ -16,7 +18,7 @@
 <x-layouts.site :preview="$preview ?? false" :location="$location" main-class="home-main">
     <div class="container">
         @php($businessesEnabled = app(\App\Support\BusinessDirectory::class)->enabled($site))
-        @if($enabled || $businessesEnabled || ($homeModules['community'] ?? false) || ($homeModules['jobs'] ?? false) || $newsEnabled || $eventsEnabled)
+        @if($enabled || $propertiesEnabled || $businessesEnabled || ($homeModules['community'] ?? false) || ($homeModules['jobs'] ?? false) || $newsEnabled || $eventsEnabled)
             <details class="search-disclosure home-search-disclosure">
                 <summary><x-icon name="search" size="18"/> Search {{ $place }} <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <section class="home-unified-search" aria-label="Search your community">
@@ -29,6 +31,7 @@
                         @if($homeModules['jobs'] ?? false)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="jobs" @checked(! $enabled && ! $businessesEnabled && ! ($homeModules['community'] ?? false))><span>Jobs</span></label>@endif
                         @if($newsEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="news" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false))><span>News</span></label>@endif
                         @if($eventsEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="events" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false) && !$newsEnabled)><span>Events</span></label>@endif
+                        @if($propertiesEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="real-estate" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false) && !$newsEnabled && !$eventsEnabled)><span>Real Estate</span></label>@endif
                     </fieldset>
                     <div class="home-search-forms">
                         @if($enabled)
@@ -38,6 +41,7 @@
                                 <input id="home-search-marketplace" type="search" name="q" maxlength="100" placeholder="Search listings, vehicles, furniture...">
                                 @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ $location?->slug ?? '' }}">@endif
                                 <button class="button button-primary" type="submit">Search listings</button>
+                                @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
                         @if($businessesEnabled)
@@ -47,6 +51,7 @@
                                 <input id="home-search-businesses" type="search" name="q" maxlength="100" placeholder="Search shops, services, and businesses...">
                                 @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ $location?->slug ?? '' }}">@endif
                                 <button class="button button-primary" type="submit">Find businesses</button>
+                                @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
                         @if($homeModules['community'] ?? false)
@@ -65,15 +70,17 @@
                                 <input id="home-search-jobs" type="search" name="q" maxlength="100" placeholder="Search local jobs and opportunities...">
                                 @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ \App\Support\LocationScope::jobValue($location) }}">@endif
                                 <button class="button button-primary" type="submit">Find jobs</button>
+                                @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
-                        @foreach(['news' => [$newsEnabled, 'Search headlines and notices...', 'Find news'], 'events' => [$eventsEnabled, 'Search events and venues...', 'Find events']] as $mode => [$available, $placeholder, $button])
+                        @foreach(['news' => [$newsEnabled, 'Search headlines and notices...', 'Find news'], 'events' => [$eventsEnabled, 'Search events and venues...', 'Find events'], 'real-estate' => [$propertiesEnabled, 'Search homes, rentals and land...', 'Find properties']] as $mode => [$available, $placeholder, $button])
                             @if($available)
                                 <form class="home-search-form" data-home-search-section="{{ $mode }}" action="/{{ $mode }}" method="get" role="search">
                                     <x-icon name="search" size="19"/><label class="sr-only" for="home-search-{{ $mode }}">{{ $button }}</label>
                                     <input id="home-search-{{ $mode }}" type="search" name="q" maxlength="100" placeholder="{{ $placeholder }}">
                                     @if($site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)))<input type="hidden" name="location" value="{{ $location?->slug ?? '' }}">@endif
                                     <button class="button button-primary" type="submit">{{ $button }}</button>
+                                    @if($distanceSearch && $mode !== 'news')<x-home-search-radius :location="$location"/>@endif
                                 </form>
                             @endif
                         @endforeach

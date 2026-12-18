@@ -15,7 +15,7 @@
                 <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">
                 @if(old('version') && old('version') !== $item->contentVersion())<p class="notice notice-error">This draft changed. <a href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/edit', $returnParams) }}">Reload the editor</a> before saving.</p>@endif
             @endif
-            <section class="panel form-stack listing-editor-section"><h2 id="property-overview-heading" tabindex="-1" class="section-link-target">1. Property overview</h2>
+            <section class="panel form-stack listing-editor-section"><h2 id="property-overview-heading" tabindex="-1" class="section-link-target">Property overview</h2>
             <label>Title<input name="title" required maxlength="140" value="{{ old('title', $item->title) }}"></label>
             <div class="form-grid">
                 <label>Transaction<select name="transaction" required><option value="">Choose a transaction</option><option value="sale" @selected(old('transaction', $item->transaction ?? $suggestedTransaction) === 'sale')>For sale</option><option value="rent" @selected(old('transaction', $item->transaction ?? $suggestedTransaction) === 'rent')>For rent</option></select></label>
@@ -34,7 +34,7 @@
             @else <p>Location · {{ request()->attributes->get('site')->location->name }}</p> @endif
             <label>Price or monthly rent (CAD)<input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
             </section>
-            <section class="panel form-stack listing-editor-section"><h2 id="property-features-heading" tabindex="-1" class="section-link-target">2. Property features</h2>
+            <section class="panel form-stack listing-editor-section"><h2 id="property-features-heading" tabindex="-1" class="section-link-target">Property features</h2>
             <div class="form-grid">
                 <label>Bedrooms<input name="bedrooms" type="number" min="0" max="100" value="{{ old('bedrooms', $item->bedrooms) }}"></label>
                 <label>Bathrooms<input name="bathrooms" type="number" min="0" max="100" step="0.5" value="{{ old('bathrooms', $item->bathrooms) }}"></label>
@@ -47,17 +47,17 @@
                 <label>Pets<select name="pets_allowed"><option value="">Unspecified</option><option value="1" @selected(in_array(old('pets_allowed', $item->pets_allowed), [true, '1'], true))>Pets allowed</option><option value="0" @selected(in_array(old('pets_allowed', $item->pets_allowed), [false, '0'], true))>Pets restricted</option></select></label>
             </div>
             </section>
-            <section class="panel form-stack listing-editor-section"><h2 id="property-private-heading" tabindex="-1" class="section-link-target">3. Private information and description</h2>
+            <section class="panel form-stack listing-editor-section"><h2 id="property-private-heading" tabindex="-1" class="section-link-target">Private information and description</h2>
             <p class="property-private-notice">Submitting this property for private review requires an authority declaration. Agent and brokerage advertising details will need independent verification before a public property listing can be considered.</p>
             <label>Private street address<input name="private_address" maxlength="240" value="{{ old('private_address', $item->private_address) }}"></label>
             <label>Private legal land description<input name="legal_land_description" maxlength="240" value="{{ old('legal_land_description', $item->legal_land_description) }}"></label>
             <label>Description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="6">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             </section>
-            <section class="panel form-stack listing-editor-section"><h2 id="property-photos-heading" tabindex="-1" class="section-link-target">4. Private photos</h2>
-                <label>{{ $item->exists ? 'Add photos' : 'Property photos' }}<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to six JPEG, PNG or WebP images, 5 MB each. Photos stay private. Choose a cover or remove selected files before saving.</small></label>
+            <section class="panel form-stack listing-editor-section"><h2 id="property-photos-heading" tabindex="-1" class="section-link-target">Private photos</h2>
+                <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to 6 JPEG, PNG or WebP photos, 5 MB each. Photos stay private.</small></label>
                 @if($item->exists && $item->photos->isNotEmpty())
                     <input type="hidden" name="manage_photos" value="1">
-                    <h3>Current photos</h3><p class="field-note">Keep, remove or reorder existing photos. New photos are appended after retained photos.</p>
+                    <h3>Current photos</h3><p class="field-note">First kept photo is the cover; new photos follow.</p>
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->photos, old('manage_photos') && old('version') === $item->contentVersion(), old('keep_photos'));
                     ?>

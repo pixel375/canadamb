@@ -1309,6 +1309,7 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .home-unified-search:has(input[value=community]:checked) .home-search-form[data-home-search-section=community],
 .home-unified-search:has(input[value=jobs]:checked) .home-search-form[data-home-search-section=jobs],
 .home-unified-search:has(input[value=news]:checked) .home-search-form[data-home-search-section=news],
+.home-unified-search:has(input[value=real-estate]:checked) .home-search-form[data-home-search-section=real-estate],
 .home-unified-search:has(input[value=events]:checked) .home-search-form[data-home-search-section=events] { display: grid; }
 @media (max-width: 1023px) { .home-unified-search { grid-template-columns: 1fr; gap: 10px; } }
 @media (max-width: 760px) {
@@ -2317,3 +2318,6 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .notification-settings, .notification-settings > *, .notification-settings .section-links a { min-width:0; max-width:100%; }
 .notification-settings > summary { overflow-wrap:anywhere; }
 .notification-settings > summary svg { flex-shrink:0; }
+
+.home-search-radius { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.home-search-radius select { width: min(100%, 220px); min-width: 0; font-size: 1rem; }

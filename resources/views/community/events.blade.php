@@ -1,6 +1,16 @@
 <?php
     $eventSite = request()->attributes->get('site');
     $eventDetailUrl = fn ($id) => \App\Support\LocationScope::detailUrl('/events/'.$id, $returnFilters ? ['from_events' => $returnFilters] : []);
+    $activeCount = collect($filters)->filter(fn ($value, $key) => filled($value) && !in_array($key, ['location', 'page'], true) && ($key !== 'sort' || $value !== 'upcoming'))->count();
+    $visibleCount = $activeCount + (request()->filled('location') && $eventSite->isNetwork() ? 1 : 0);
+    $clearUrl = \App\Support\LocationScope::browseUrl($eventSite, '/events', $place);
+    $wideFilters = array_diff_key($returnFilters, ['radius' => true, 'location' => true, 'page' => true]);
+    if (($wideFilters['sort'] ?? null) === 'nearest') {
+        unset($wideFilters['sort']);
+    }
+    $wideUrl = '/events?'.http_build_query($wideFilters + ['location' => '']);
+    $categories = array_diff_key($returnFilters, ['category' => true, 'page' => true]);
+    $categoryUrl = fn (?string $category) => '/events'.(($query = http_build_query($categories + ($category ? ['category' => $category] : []))) ? '?'.$query : '');
     $createEventUrl = app(\App\Support\Community::class)->enabled($eventSite, 'community') ? '/community/new?type=event' : '/events/new';
     if ($eventSite->isNetwork() && ($place || \App\Support\LocationScope::explicitAll($eventSite))) {
         $createEventUrl .= (str_contains($createEventUrl, '?') ? '&' : '?').'location='.rawurlencode($place?->slug ?? '');
@@ -22,9 +32,15 @@
                 <a class="discussion-filter-chip" href="{{ $periodUrl($key ?: null) }}" @if(($filters['period'] ?? '') === $key && !isset($filters['month']) && !isset($filters['day'])) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
         </nav>
+        <nav class="discussion-category-nav mb-4" aria-label="Event categories">
+            <a class="discussion-filter-chip" href="{{ $categoryUrl(null) }}" @if(!isset($filters['category'])) aria-current="page" @endif>All categories</a>
+            @foreach(\App\Support\Community::EVENTS as $key => $label)
+                <a class="discussion-filter-chip" href="{{ $categoryUrl($key) }}" @if(($filters['category'] ?? null) === $key) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+        </nav>
         <div class="browse-workspace">
-        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
-            <summary><x-icon name="search" size="18"/> Event filters <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
+        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Event filters @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/events" class="panel filter-bar">
             <label>Search events<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\Community::EVENTS as $id => $label)<option value="{{ $id }}" @selected(($filters['category'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
@@ -37,14 +53,18 @@
             @elseif(\App\Support\CommunityRadius::point($eventSite->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/events?'.http_build_query(['location' => $eventSite->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
+            @if(isset($filters['radius']))
+                <label>Sort by<select name="sort"><option value="upcoming">Upcoming first</option><option value="nearest" @selected(($filters['sort'] ?? null) === 'nearest')>Nearest community</option></select></label>
+            @endif
             <button class="button button-primary">Filter events</button>
+            @if($activeCount)<a class="text-link" href="{{ $clearUrl }}">Clear filters</a>@endif
         </form>
         </details>
         <div class="browse-results-column">
-        @if(isset($filters['radius']))<p class="field-note mb-4"><a class="text-link" href="/events?{{ http_build_query(array_diff_key($returnFilters, ['radius' => true, 'location' => true, 'page' => true]) + ['location' => '']) }}">Search all Manitoba</a></p>@endif
+        @if(isset($filters['radius']))<p class="field-note mb-4"><a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a></p>@endif
         @if($month)
             @php
-                $calendarFilters = array_intersect_key($returnFilters, array_flip(['q', 'category', 'location', 'period', 'radius']));
+                $calendarFilters = array_intersect_key($returnFilters, array_flip(['q', 'category', 'location', 'period', 'radius', 'sort']));
                 $currentMonth = $month->format('Y-m');
                 $calendarUrl = fn (array $values) => '/events?'.http_build_query(\App\Support\LocationScope::preserveAll($calendarFilters + $values));
             @endphp
@@ -80,11 +100,11 @@
         @if($items->total())
             <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">Calendar snapshot · {{ min($items->total(), 50) }} of {{ $items->total() }} events, earliest first. Future updates are not synchronized.</span></div>
         @endif
-        <div class="section-heading"><h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2><a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($eventSite, '/events', $place) }}">Clear filters</a></div>
+        <div class="section-heading"><h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2><x-distance-sort path="/events" :filters="$returnFilters" default-label="Upcoming first"/></div>
         <div class="browse-feed">
             @forelse($items as $item)
                 <article class="panel event-discovery-card"><div class="event-date-tile"><strong>{{ $item->localStart()->format('j') }}</strong><span>{{ $item->localStart()->format('M') }}</span></div><div>
-                    <p class="section-label event-town"><x-icon name="pin" size="15"/> {{ $item->location->name }}</p>
+                    <p class="section-label event-town"><x-icon name="pin" size="15"/> {{ $item->location->name }}@if($distance = \App\Support\CommunityRadius::label(isset($filters['radius']) ? $place : null, $item->location)) · {{ $distance }}@endif</p>
                     <p class="event-when"><time datetime="{{ $item->startDateValue() }}">{{ $item->localStart()->format($item->isDateOnly() ? 'D, M j, Y' : 'D, M j, Y · g:i a T') }}</time>
                         @if($item->isDateOnly())
                             <span class="event-date-only">Date only · Time not specified</span>
@@ -95,7 +115,7 @@
                     @if($item->endLabel())<p class="field-note">{{ $item->isDateOnly() ? 'Through' : 'Ends' }} {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ $eventDetailUrl($item->id) }}">Event details <x-icon name="arrow" size="16"/></a>
                     @if(isset($discussionIds[$item->id]))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussionIds[$item->id]) }}">Discussion <x-icon name="messages" size="16"/></a>@endif
                 </div></article>
-            @empty<div class="panel market-results-empty"><h3>No upcoming events match these filters.</h3><a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', $place) }}">Clear filters</a></div>@endforelse
+            @empty<div class="panel market-results-empty"><h3>No upcoming events match these filters.</h3><div class="inline-actions">@if($activeCount)<a class="button button-outline" href="{{ $clearUrl }}">Clear filters</a>@endif @if($eventSite->isNetwork() && $place)<a class="button button-outline" href="{{ $wideUrl }}">Search all Manitoba</a>@endif <a class="text-link" href="{{ $createEventUrl }}">Submit an event</a></div></div>@endforelse
         </div>
         {{ $items->links() }}
         </div>

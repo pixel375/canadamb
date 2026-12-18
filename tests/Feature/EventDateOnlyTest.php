@@ -36,7 +36,7 @@ class EventDateOnlyTest extends TestCase
             $event = CommunityEvent::create([
                 'author_id' => $author->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
                 'title' => $title, 'body' => 'Synthetic event radius fixture.', 'category' => 'community',
-                'venue' => 'Community hall', 'organizer' => 'Local club', 'starts_at' => '2026-03-08 18:00:00',
+                'venue' => 'Community hall', 'organizer' => 'Local club', 'starts_at' => $title === 'Radius nearby' ? '2026-03-08 16:00:00' : '2026-03-08 18:00:00',
             ]);
             $event->forceFill(['status' => $status])->save();
             if ($title === 'Radius nearby') {
@@ -48,6 +48,13 @@ class EventDateOnlyTest extends TestCase
         $query = http_build_query($filters);
         $page = $this->get($base.'?'.$query)->assertOk()->assertSee('Radius nearby')->assertSee('Radius origin')->assertDontSee('Radius distant')->assertDontSee('Radius pending');
         $this->assertSame(2, $page->viewData('items')->total());
+        $this->assertSame(['Radius nearby', 'Radius origin'], $page->viewData('items')->pluck('title')->all());
+        $nearest = $this->get($base.'?'.$query.'&sort=nearest')->assertOk()->assertSee('Nearest first')->assertSee('active');
+        $this->assertSame(['Radius origin', 'Radius nearby'], $nearest->viewData('items')->pluck('title')->all());
+        $this->assertSame(['Radius nearby', 'Radius origin'], collect($nearest->viewData('agenda')['2026-03-08'])->pluck('title')->all());
+        $this->get($base.'/calendar?'.$query.'&sort=nearest')->assertOk()->assertSeeInOrder(['Radius nearby', 'Radius origin']);
+        $nearestReturn = $this->get($base.'/'.$near->id.'?'.http_build_query(['from_events' => $filters + ['sort' => 'nearest']]))->assertOk()->viewData('browseReturn');
+        $this->assertStringContainsString('sort=nearest', $nearestReturn);
         $this->assertSame(2, $page->viewData('calendar')['2026-03-08']);
         $this->get($base.'/calendar?'.$query)->assertOk()->assertSee('Radius nearby')->assertDontSee('Radius distant')->assertDontSee('Radius pending');
         $returned = $this->get($base.'/'.$near->id.'?'.http_build_query(['from_events' => $filters]))->assertOk()->viewData('browseReturn');

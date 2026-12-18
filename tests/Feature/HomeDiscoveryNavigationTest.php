@@ -233,7 +233,8 @@ class HomeDiscoveryNavigationTest extends TestCase
 
     public function test_home_search_uses_real_site_scoped_get_routes_without_javascript(): void
     {
-        $this->get('https://canadamb.ca/?location=brandon')
+        config(['network.real_estate_public_listings' => true]);
+        $page = $this->get('https://canadamb.ca/?location=brandon')
             ->assertOk()
             ->assertSee('Search Brandon')
             ->assertSee('Visit BrandonMB — your CanadaMB account works there too.')
@@ -246,14 +247,18 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->assertSee('data-home-search-section="news" action="/news" method="get"', false)
             ->assertSee('data-home-search-section="events" action="/events" method="get"', false)
             ->assertSee('name="location" value="brandon"', false)
-            ->assertSee('name="location" value="Brandon"', false);
+            ->assertSee('name="location" value="Brandon"', false)
+            ->assertSee('data-home-search-section="real-estate" action="/real-estate" method="get"', false);
+        $this->assertSame(5, substr_count($page->getContent(), 'name="radius"'));
+        $this->get('https://canadamb.ca/?location=')->assertOk()->assertDontSee('name="radius"', false);
 
         $this->get('https://brandonmb.ca/')
             ->assertOk()
             ->assertSee('Search Brandon')
             ->assertSee('action="/marketplace" method="get"', false)
             ->assertSee('action="/community" method="get"', false)
-            ->assertDontSee('name="location" value="brandon"', false);
+            ->assertDontSee('name="location" value="brandon"', false)
+            ->assertDontSee('name="radius"', false);
     }
 
     public function test_remembered_community_is_explicit_and_never_overrides_city_portal(): void

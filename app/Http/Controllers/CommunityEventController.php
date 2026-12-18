@@ -35,7 +35,7 @@ class CommunityEventController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'events'), 404);
-        [$filters, $place, $query] = $this->publicSelection($request);
+        [$filters, $place, $query, $radiusDistances] = $this->publicSelection($request);
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
         $month = isset($filters['month']) ? CarbonImmutable::createFromFormat('!Y-m', $filters['month'], 'America/Winnipeg') : null;
         $calendar = [];
@@ -64,6 +64,10 @@ class CommunityEventController extends Controller
             }
             $this->community->overlapping($query, $day, $day->addDay());
         }
+        // Calendar and export remain chronological. Only the list can be sorted by distance.
+        if (($filters['sort'] ?? null) === 'nearest' && ($order = CommunityRadius::nearestOrder($radiusDistances)) !== null) {
+            $query->orderByRaw($order);
+        }
         $items = $query->orderBy('starts_at')->orderBy('id')->paginate(24)->appends(LocationScope::preserveAll($filters));
 
         $discussionIds = EventDiscussions::publicThreadsForEvents($site, $items->pluck('id')->all());
@@ -88,13 +92,17 @@ class CommunityEventController extends Controller
             ? LocationScope::forBrowsing($site, $filters['location'] ?? null)
             : LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE)));
         $radiusIds = null;
+        $radiusDistances = [];
         if (isset($filters['radius'])) {
             if (CommunityRadius::point($place) === null) {
                 throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance.']);
             }
             $filters['radius'] = (int) $filters['radius'];
             $filters['location'] = $place->slug;
-            $radiusIds = CommunityRadius::within($place, $filters['radius']);
+            $radiusDistances = CommunityRadius::distances($place, $filters['radius']);
+            $radiusIds = array_keys($radiusDistances);
+        } elseif (($filters['sort'] ?? null) === 'nearest') {
+            unset($filters['sort']);
         }
         $query = $this->community->upcoming($this->community->events($radiusIds === null ? $place?->id : null))
             ->when($radiusIds !== null, fn ($query) => $query->whereIntegerInRaw('location_id', $radiusIds))
@@ -112,7 +120,7 @@ class CommunityEventController extends Controller
             $this->community->overlapping($query, $from, $until);
         }
 
-        return [$filters, $place, $query];
+        return [$filters, $place, $query, $radiusDistances];
     }
 
     private function publicBrowseRules(bool $network): array
@@ -121,6 +129,7 @@ class CommunityEventController extends Controller
             'month' => 'nullable|date_format:Y-m',
             'day' => 'nullable|date_format:Y-m-d',
             'period' => 'nullable|in:today,week,weekend,month',
+            'sort' => 'nullable|in:upcoming,nearest',
             'q' => 'nullable|string|max:100', 'category' => ['nullable', Rule::in(array_keys(Community::EVENTS))],
         ];
         if ($network) {
@@ -147,6 +156,9 @@ class CommunityEventController extends Controller
         $filters = $validator->validated();
         if (isset($filters['radius']) && CommunityRadius::point(LocationScope::forBrowsing($site, $filters['location'] ?? null)) === null) {
             return null;
+        }
+        if (($filters['sort'] ?? null) === 'nearest' && ! isset($filters['radius'])) {
+            unset($filters['sort']);
         }
         if (isset($filters['day'], $filters['month']) && substr($filters['day'], 0, 7) !== $filters['month']) {
             return null;

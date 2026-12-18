@@ -8,6 +8,9 @@
             $scope = \App\Support\LocationScope::preserveAll($selectedPlace ? ['location' => $selectedPlace->slug] : []);
             $clearUrl = '/businesses'.($scope ? '?'.http_build_query($scope) : '');
             $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
+            if (($wideFilters['sort'] ?? null) === 'nearest') {
+                unset($wideFilters['sort']);
+            }
             $wideUrl = '/businesses'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
         @endphp
         @php
@@ -27,7 +30,7 @@
             @endif
             <x-more-filters :expand-active="true" :filters="$filters" :fields="['contact']" :force-open="($filters['sort'] ?? 'name') !== 'name' || $errors->has('sort')">
 <label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-                        <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
+                        <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] + (isset($filters['radius']) ? ['nearest' => 'Nearest community'] : []) as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
                         </x-more-filters>
             <div class="inline-actions">
                 <button class="button button-primary"><x-icon name="search" size="16"/> Find businesses</button>
@@ -56,6 +59,7 @@
                 <div>
                     <h2 id="business-results-title">{{ $categories[$activeFilters['category'] ?? ''] ?? 'Businesses' }} @if(isset($filters['radius'])) within {{ $filters['radius'] }} km of {{ $selectedPlace?->name }} @else in {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }} @endif</h2>
                     @if(isset($filters['radius']))<a class="text-link radius-network-link" href="{{ $wideUrl }}">Search all Manitoba</a>@endif
+                    @if($businesses->total() > 1)<x-distance-sort path="/businesses" :filters="$activeFilters" default-label="Name A–Z"/>@endif
                 </div>
                 <span class="discussion-count">{{ $businesses->total() }} {{ \Illuminate\Support\Str::plural('result', $businesses->total()) }}</span>
             </div>
@@ -80,7 +84,17 @@
                         <article class="panel business-result-card">
                             <span class="location-icon mb-2"><x-icon :name="$categoryIcons[$business->category] ?? 'building'"/></span>
                             <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}">{{ $business->name }}</a></h3>
-                            <p>{{ $categories[$business->category] }} · {{ isset($filters['radius']) ? $business->openLocations->pluck('location.name')->unique()->join(', ') : ($selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? $business->openLocations->pluck('location.name')->unique()->join(', ')) }}</p>
+                            @if(isset($filters['radius']))
+                                @php
+                                    $closest = $business->openLocations->sortBy(fn ($branch) => $radiusDistances[$branch->location_id] ?? INF)->first();
+                                    $distance = \App\Support\CommunityRadius::label($selectedPlace, $closest?->location);
+                                    $otherBranches = max(0, $business->openLocations->count() - 1);
+                                @endphp
+                                <p>{{ $categories[$business->category] }} · {{ $closest?->location?->name }}@if($distance) · {{ $distance }}@endif</p>
+                                @if($otherBranches)<p class="field-note">+{{ $otherBranches }} other {{ \Illuminate\Support\Str::plural('branch', $otherBranches) }} nearby</p>@endif
+                            @else
+                                <p>{{ $categories[$business->category] }} · {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? $business->openLocations->pluck('location.name')->unique()->join(', ') }}</p>
+                            @endif
                             @if(filled($business->description))
                                 <div class="business-result-excerpt">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($business->description)), 140) }}</div>
                             @endif
