@@ -11,6 +11,8 @@
             @endif
         </div>
     </div>
+    <x-admin-moderation-navigation/>
+    <x-query-filter-chips path="/admin/business-review" :scoped="false" :filters="$filters" :remove-together="['kind' => ['reference']]" :labels="['history' => ($filters['history'] ?? 'pending') === 'completed' ? 'Completed records' : null, 'location' => $places->firstWhere('id', $filters['location'] ?? null)?->name, 'q' => 'Search: '.($filters['q'] ?? ''), 'kind' => ucfirst($filters['kind'] ?? ''), 'reference' => 'Record #'.($filters['reference'] ?? '')]"/>
     <x-saved-search-disclosure :filters="$filters" :defaults="['history' => 'pending']">
     <form method="get" action="/admin/business-review" class="panel form-stack mb-4">
         <div class="form-grid"><label>Queue<select name="history"><option value="pending" @selected(!$history)>Pending reviews</option><option value="completed" @selected($history)>Completed records</option></select></label><label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label><label>Search<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Business or update"></label><label>Record type<select name="kind"><option value="">All types</option>@foreach(['profiles' => 'Profiles', 'claims' => 'Claims', 'updates' => 'Updates', 'imports' => 'Imports'] as $key => $label)<option value="{{ $key }}" @selected(($filters['kind'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label><label>Record reference<input type="number" min="1" name="reference" value="{{ $filters['reference'] ?? '' }}"><small class="field-note">Choose a record type for an exact reference.</small></label></div>
@@ -24,7 +26,7 @@
     <section class="panel" id="profiles" tabindex="-1" data-section-link-target>
         <h2>Profile submissions</h2>
         @forelse($businesses as $item)
-            <article class="admin-review-card form-stack"><h3>{{ $item->name }}</h3><p class="field-note">Business #{{ $item->id }}</p>
+            <article class="admin-review-card form-stack"><h3>{{ $item->name }}</h3><p class="field-note">Business #{{ $item->id }} · Submitted {{ $item->created_at->diffForHumans() }}</p>
                 @foreach($item->locations as $branch)<p>{{ $branch->location->name }} · {{ $branch->address }}</p>@endforeach
                 <p>{{ $item->description }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business&amp;target_reference={{ $item->id }}">Related reports</a>@endif

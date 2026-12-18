@@ -1,15 +1,16 @@
-@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null, 'carry' => [], 'referenceLabel' => null, 'referenceTypes' => []])
+@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null, 'carry' => [], 'referenceLabel' => null, 'referenceTypes' => [], 'lockedFilters' => []])
 @php
     $activeCount = collect(\Illuminate\Support\Arr::only($filters, ['status', 'q', 'location', 'reference', 'kind']))->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count();
 @endphp
-<details class="admin-queue-filters search-disclosure" @if($errors->any() || $activeCount) open @endif>
-    <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
-    <nav class="admin-queue-tabs" aria-label="Review status">
+<nav class="admin-queue-tabs" aria-label="Review status">
         @foreach(array_merge(['all'], $statuses) as $status)
-            <?php $params = array_filter(['status' => $status === 'all' ? null : $status, 'q' => $filters['q'] ?? null, 'location' => $filters['location'] ?? null, 'kind' => $referenceTypes ? ($filters['kind'] ?? null) : null, 'reference' => $referenceLabel !== null ? ($filters['reference'] ?? null) : null] + $carry, fn ($value) => $value !== null && $value !== ''); ?>
+            @php($params = array_filter(array_replace($carry, $filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => filled($value)))
             <a class="seller-status-tile" href="{{ $path }}{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
         @endforeach
-    </nav>
+</nav>
+<x-query-filter-chips :path="$path" :filters="array_intersect_key($filters, array_flip(['status','q','location','kind','reference']))" :carry="$carry" :scoped="false" :remove-together="['kind' => ['reference']]" :labels="array_filter(['status' => filled($filters['status'] ?? null) ? ucfirst($filters['status']) : null, 'q' => 'Search: '.($filters['q'] ?? ''), 'location' => in_array('location', $lockedFilters, true) ? null : $places?->firstWhere('id', $filters['location'] ?? null)?->name, 'kind' => $referenceTypes[$filters['kind'] ?? ''] ?? null, 'reference' => $referenceLabel !== null ? 'Reference #'.($filters['reference'] ?? '') : null])"/>
+<details class="admin-queue-filters search-disclosure" @if($errors->any() || $activeCount) open @endif>
+    <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
     <form class="panel seller-listing-search" method="get" action="{{ $path }}">
         @foreach($carry as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
         @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif

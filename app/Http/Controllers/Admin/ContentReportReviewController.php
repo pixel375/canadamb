@@ -10,6 +10,7 @@ use App\Support\BoundedPages;
 use App\Support\ContentReports;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -30,11 +31,7 @@ class ContentReportReviewController extends Controller
             'sort' => 'nullable|in:priority,newest,oldest',
         ]), fn ($value) => $value !== null && $value !== '');
         $reviewer = $request->user()->id;
-        $matching = ContentReports::reviewQueue($reviewer)
-            ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('target_type', $type))
-            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
-            ->when($filters['target_reference'] ?? null, fn ($query, $reference) => $query->where('target_id', $reference))
-            ->when($filters['reason'] ?? null, fn ($query, $reason) => $query->where('reason', $reason));
+        $matching = $this->matchingQueue($reviewer, $filters);
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
@@ -47,8 +44,32 @@ class ContentReportReviewController extends Controller
         $targets = $items->getCollection()->mapWithKeys(fn ($item) => [$item->id => ContentReports::privateType($item->target_type)
             ? null : ContentReports::forReview($item->target_type, $item->target_id, $item)]);
 
-        return response()->view('admin.content-reports', compact('items', 'filters', 'targets', 'counts'))
+        // Related report counts obey the same conflict exclusions as the
+        // queue. Do not group private evidence or different property revisions.
+        $keys = $items->getCollection()->reject(fn ($item) => ContentReports::privateType($item->target_type) || $item->target_type === 'property')
+            ->unique(fn ($item) => $item->target_type.':'.$item->target_id);
+        $relatedCounts = collect();
+        if ($keys->isNotEmpty()) {
+            $relatedCounts = ContentReports::reviewQueue($reviewer)->where('status', 'pending')
+                ->where(function (Builder $query) use ($keys) {
+                    foreach ($keys as $item) {
+                        $query->orWhere(fn ($target) => $target->where('target_type', $item->target_type)->where('target_id', $item->target_id));
+                    }
+                })->selectRaw('target_type, target_id, COUNT(*) as total')->groupBy('target_type', 'target_id')->get()
+                ->mapWithKeys(fn ($item) => [$item->target_type.':'.$item->target_id => (int) $item->total]);
+        }
+
+        return response()->view('admin.content-reports', compact('items', 'filters', 'targets', 'counts', 'relatedCounts'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function matchingQueue(int $reviewer, array $filters): Builder
+    {
+        return ContentReports::reviewQueue($reviewer)
+            ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('target_type', $type))
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
+            ->when($filters['target_reference'] ?? null, fn ($query, $reference) => $query->where('target_id', $reference))
+            ->when($filters['reason'] ?? null, fn ($query, $reason) => $query->where('reason', $reason));
     }
 
     private function authorizeReviewer(int $reviewer): void
@@ -125,13 +146,14 @@ class ContentReportReviewController extends Controller
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
             $data = $request->validate([
                 'note' => 'required|string|min:8|max:1000',
-                'return_filters' => 'sometimes|array:status,type,reference,target_reference,reason,sort',
+                'return_filters' => 'sometimes|array:status,type,reference,target_reference,reason,sort,page',
                 'return_filters.status' => 'nullable|in:pending,resolved',
                 'return_filters.type' => ['required_with:return_filters.target_reference', 'nullable', Rule::in(array_keys(ContentReports::TYPES))],
                 'return_filters.reference' => 'nullable|integer|min:1',
                 'return_filters.target_reference' => 'nullable|integer|min:1',
                 'return_filters.reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
                 'return_filters.sort' => 'nullable|in:priority,newest,oldest',
+                'return_filters.page' => 'nullable|integer|min:1|max:9999999',
             ]);
             DB::table('content_reports')->where('id', $report)->update([
                 'status' => 'resolved', 'review_note' => $data['note'], 'reviewer_id' => $request->user()->id,
@@ -141,6 +163,15 @@ class ContentReportReviewController extends Controller
 
             return array_filter($data['return_filters'] ?? [], fn ($value) => $value !== null && $value !== '');
         }, attempts: 3);
+
+        if (($return['page'] ?? 1) > 1) {
+            $remaining = $this->matchingQueue($request->user()->id, $return)
+                ->when($return['status'] ?? null, fn ($query, $status) => $query->where('status', $status))->count();
+            $return['page'] = min((int) $return['page'], max(1, (int) ceil($remaining / 20)));
+            if ($return['page'] === 1) {
+                unset($return['page']);
+            }
+        }
 
         return redirect('/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', 'Report review recorded. Content visibility has not been changed.');
     }

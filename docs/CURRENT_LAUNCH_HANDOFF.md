@@ -374,6 +374,12 @@ Exact .257 guarded private release [50314718190](https://github.com/pixel375/can
 
 Unified Notifications can filter reply, submission and announcement activity independently of unread status. Members can mark one notification or the exact unread records displayed on a page as read without opening their targets; recipient/portal scope, atomic mixed-type writes, later arrivals, idempotence and filtered pagination are covered. Followed discussions link directly to unread replies while retaining reply history. Messages display attachment-only previews without exposing attachments, provide removable search/type/role/sort chips, and include property inquiries as a separate type. Email preference navigation preserves browsing context. No schema, workflow, delivery, activation, news, or password gate changes.
 
-### v0.9.259 — member activity test formatting (CI pending)
+### v0.9.259 — member activity test formatting (verified private live)
 
 Backend run 50320775433 reported only one Pint style issue in the new property-inquiry regression fixture: import PropertyInquiry instead of using its fully qualified name. Apply the exact formatter correction, preserving all member-facing changes and regression assertions. No workflow or deployment change.
+
+Exact .259 backend and all browser suites passed, and [guarded private deployment 50323351002](https://github.com/pixel375/canadamb/actions/runs/50323351002) verified exact main and both external password gates; the independent PWA audit passed on its job-only transport retry. No workflow changes were needed.
+
+### v0.9.260 — member reports, moderation queues and team requests (CI pending)
+
+The account settings report entry links into matching Marketplace/general report histories, with visible status counts and removable filters. Public target links recheck actual visibility before appearing; no private message, attachment, profile or property-revision data is fetched for history navigation. Content moderation retains conflict-scoped review and provides related pending report counts for matching nonprivate, nonproperty targets, submission age, removable criteria and clamped filtered pagination after resolution. Major moderation queues have compact navigation and visible status choices. Business team access requests have per-business filtering, participant-scoped open counts and quick links; existing role, acceptance, independent transfer and revocation rules are unchanged. No schema, workflow, delivery, policy, activation, news or public gate changes. Exact CI and guarded rollout pending.

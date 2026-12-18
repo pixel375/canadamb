@@ -7,9 +7,11 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\ContentReports;
 use App\Support\LocationScope;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ContentReportController extends Controller
 {
@@ -28,7 +30,22 @@ class ContentReportController extends Controller
         $items = $owned->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->latest('id')->paginate(20, ['id', 'target_type', 'target_id', 'reason', 'explanation', 'status', 'created_at', 'resolved_at'])->appends($filters + LocationScope::detailParams());
 
-        return response()->view('account.content-reports', compact('items', 'filters', 'counts'))
+        // Only public targets are rechecked. Never load private message or
+        // attachment evidence when rendering a member's report history.
+        $publicPaths = [];
+        foreach ($items as $item) {
+            if (! in_array($item->target_type, ['discussion', 'reply', 'event', 'job', 'business'], true)) {
+                continue;
+            }
+            try {
+                $target = ContentReports::visible($site, $item->target_type, $item->target_id, $request->user()->id);
+                $publicPaths[$item->id] = ContentReports::publicPath($item->target_type, $target);
+            } catch (ModelNotFoundException|NotFoundHttpException) {
+                // The report remains visible to its reporter after removal.
+            }
+        }
+
+        return response()->view('account.content-reports', compact('items', 'filters', 'counts', 'publicPaths'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -47,7 +64,9 @@ class ContentReportController extends Controller
             return [$item, $reported, $generation];
         });
 
-        return response()->view('account.report-content', compact('item', 'type', 'target', 'reported', 'generation'))
+        $publicPath = ContentReports::publicPath($type, $item);
+
+        return response()->view('account.report-content', compact('item', 'type', 'target', 'reported', 'generation', 'publicPath'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

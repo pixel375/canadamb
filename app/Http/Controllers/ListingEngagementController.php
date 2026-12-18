@@ -151,7 +151,8 @@ class ListingEngagementController extends Controller
             ->latest('listing_reports.id')->paginate(20)->appends($filters + LocationScope::detailParams());
         $marketEnabled = $this->marketplace->enabled($site);
 
-        return view('marketplace.reports', compact('items', 'marketEnabled', 'filters', 'pending', 'resolved'));
+        return response()->view('marketplace.reports', compact('items', 'marketEnabled', 'filters', 'pending', 'resolved'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function report(Request $request, int $listing)

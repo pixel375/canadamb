@@ -148,7 +148,8 @@ class ContentReportsTest extends TestCase
         $this->post($admin.'/'.$report->id.'/evidence')->assertNotFound();
         $this->get($admin.'?status=resolved')->assertOk()->assertDontSee($message->body)
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('resolved') === 1 && (int) $counts->get('pending', 0) === 0);
-        $this->actingAs($recipient)->get('https://brandonmb.ca/account/content-reports')->assertSee('Review completed');
+        $this->actingAs($recipient)->get('https://brandonmb.ca/account/content-reports')->assertSee('Review completed')
+            ->assertViewHas('publicPaths', [])->assertDontSee($message->body)->assertDontSee($other->body);
         $profile = 'https://brandonmb.ca/account/report/profile/'.$sender->id;
         $this->get('https://brandonmb.ca/users/'.$sender->id)->assertSee('Report member');
         $this->get($profile)->assertOk()->assertDontSee($sender->email);
@@ -361,8 +362,10 @@ class ContentReportsTest extends TestCase
         $this->assertDatabaseCount('content_reports', 1);
         $this->get($url)->assertOk()->assertSee('already reported');
         $history = 'https://brandonmb.ca/account/content-reports';
-        $this->get($history)->assertOk()->assertSee($data['explanation']);
-        $this->get($history.'?status=pending&type=discussion')->assertOk()->assertSee($data['explanation']);
+        $this->get($history)->assertOk()->assertSee($data['explanation'])
+            ->assertSee('href="/community/'.$thread->id.'"', false)->assertSee('Marketplace reports')->assertSee('1 awaiting review');
+        $this->get($history.'?status=pending&type=discussion')->assertOk()->assertSee($data['explanation'])
+            ->assertSee('aria-label="Remove Discussion filter"', false)->assertSee('href="/account/content-reports?status=pending"', false);
         $this->get($history.'?type=job')->assertOk()->assertDontSee($data['explanation'])->assertSee('No reports match these filters.')
             ->assertSee('0 awaiting review')->assertSee('0 completed');
         $this->get($history.'?status=resolved&type=discussion')->assertOk()->assertSee('1 awaiting review')->assertSee('0 completed');
@@ -379,5 +382,37 @@ class ContentReportsTest extends TestCase
         $this->actingAs($reporter)->get($history)->assertOk()->assertSee('Review completed')->assertDontSee('Internal review completed.');
         $this->get($history.'?status=resolved&reference='.$id)->assertOk()->assertSee($data['explanation'])->assertDontSee('Internal review completed.');
         $this->get($history.'?status=pending')->assertOk()->assertDontSee($data['explanation']);
+        $thread->forceFill(['status' => 'rejected'])->save();
+        $this->get($history)->assertOk()->assertSee($data['explanation'])->assertDontSee('href="/community/'.$thread->id.'"', false);
+    }
+
+    public function test_related_report_counts_exclude_conflicts_and_review_returns_to_remaining_page(): void
+    {
+        config(['network.content_reports' => true]);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $target = User::factory()->create();
+        $url = 'https://canadamb.ca/admin/content-reports';
+        for ($i = 1; $i <= 21; $i++) {
+            $reporter = User::factory()->create();
+            DB::table('content_reports')->insert([
+                'site_id' => DB::table('sites')->where('code', 'network')->value('id'),
+                'reporter_id' => $reporter->id, 'target_type' => 'profile', 'target_id' => $target->id,
+                'reason' => 'other', 'explanation' => 'Related concern '.$i, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $last = DB::table('content_reports')->latest('id')->value('id');
+        DB::table('content_reports')->insert([
+            'site_id' => DB::table('sites')->where('code', 'network')->value('id'),
+            'reporter_id' => $admin->id, 'target_type' => 'profile', 'target_id' => $target->id,
+            'reason' => 'other', 'explanation' => 'Conflicted reviewer report.', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($admin)->get($url.'?status=pending&type=profile&target_reference='.$target->id.'&page=2')->assertOk()
+            ->assertSee('21 pending reports for this content')->assertDontSee('Conflicted reviewer report.')->assertSee('name="return_filters[page]" value="2"', false)
+            ->assertSee('aria-label="Remove Member profile filter"', false)->assertSee('href="/admin/content-reports?status=pending"', false);
+        $this->post($url.'/'.$last, ['note' => 'Independent review completed.', 'return_filters' => [
+            'status' => 'pending', 'type' => 'profile', 'target_reference' => $target->id, 'page' => 2,
+        ]])->assertRedirect('/admin/content-reports?status=pending&type=profile&target_reference='.$target->id);
+        $this->get($url.'?status=pending&type=profile&target_reference='.$target->id)->assertOk()
+            ->assertSee('20 pending reports for this content');
     }
 }

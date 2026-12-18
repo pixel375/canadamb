@@ -20,7 +20,13 @@ class BusinessTeamController extends Controller
         $members = $item->members()->orderBy('users.name')->get(['users.id', 'users.name']);
         $isOwner = $members->contains(fn ($member) => $member->id === $request->user()->id && $member->pivot->role === 'owner');
 
-        return view('business.team', compact('item', 'members', 'isOwner'));
+        $accessEnabled = BusinessAccess::enabled();
+        $openRequests = $accessEnabled ? DB::table('business_access_requests')->where('business_id', $business)
+            ->where(fn ($query) => $query->where('requester_id', $request->user()->id)->orWhere('recipient_id', $request->user()->id))
+            ->whereIn('status', ['pending', 'accepted'])->where('expires_at', '>', now())->count() : 0;
+
+        return response()->view('business.team', compact('item', 'members', 'isOwner', 'accessEnabled', 'openRequests'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, int $business)

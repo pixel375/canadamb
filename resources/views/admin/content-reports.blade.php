@@ -1,11 +1,13 @@
 <x-layouts.admin title="Content reports">
     <div class="page-intro"><div><h1>Content reports</h1><p>Review concerns about discussions, events, jobs, businesses, property advertisements, member profiles and individually reported private messages. Resolve reports separately from content moderation.</p></div><a class="button button-outline" href="/admin/community">Community moderation</a></div>
+    <x-admin-moderation-navigation/>
     <nav class="admin-queue-tabs" aria-label="Report review status">
         @foreach(['all', 'pending', 'resolved'] as $status)
             @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status])))
             <a class="seller-status-tile" href="/admin/content-reports{{ $params ? '?'.http_build_query($params) : '' }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
         @endforeach
     </nav>
+    <x-query-filter-chips path="/admin/content-reports" :scoped="false" :filters="$filters" :remove-together="['type' => ['target_reference']]" :labels="['status' => ucfirst($filters['status'] ?? ''), 'type' => \App\Support\ContentReports::TYPES[$filters['type'] ?? ''] ?? null, 'reference' => 'Report #'.($filters['reference'] ?? ''), 'target_reference' => 'Content #'.($filters['target_reference'] ?? ''), 'reason' => \App\Support\ContentReports::REASONS[$filters['reason'] ?? ''] ?? null, 'sort' => match($filters['sort'] ?? 'priority') { 'newest' => 'Newest first', 'oldest' => 'Oldest first', default => null }]"/>
     <x-saved-search-disclosure :filters="$filters" default-sort="priority">
     <form class="panel saved-search" method="get"><label>Status<select name="status"><option value="">All</option>@foreach(['pending','resolved'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label><label>Content type<select name="type"><option value="">All</option>@foreach(\App\Support\ContentReports::TYPES as $key => $label)<option value="{{ $key }}" @selected(($filters['type'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label><label>Report reference<input type="number" min="1" name="reference" value="{{ $filters['reference'] ?? '' }}"></label><label>Content reference<input type="number" min="1" name="target_reference" value="{{ $filters['target_reference'] ?? '' }}"><small class="field-note">Choose a content type to search by its reference.</small></label>
         <label>Reason<select name="reason"><option value="">All reasons</option>@foreach(\App\Support\ContentReports::REASONS as $key => $label)<option value="{{ $key }}" @selected(($filters['reason'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
@@ -15,7 +17,11 @@
     <p class="field-note seller-results-count">{{ $items->total() }} matching reports</p>
     <section class="panel">@forelse($items as $item)
         <?php $target = $targets[$item->id]; ?>
-        <article class="admin-review-card form-stack"><h2>Report #{{ $item->id }} · {{ \App\Support\ContentReports::TYPES[$item->target_type] }} #{{ $item->target_id }}</h2><p>{{ \App\Support\ContentReports::REASONS[$item->reason] }} · {{ ucfirst($item->status) }}</p><p class="prose-text">{{ $item->explanation }}</p>
+        <article class="admin-review-card form-stack"><h2>Report #{{ $item->id }} · {{ \App\Support\ContentReports::TYPES[$item->target_type] }} #{{ $item->target_id }}</h2><div class="inline-actions"><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><span>{{ \App\Support\ContentReports::REASONS[$item->reason] }}</span><time class="field-note" datetime="{{ \Illuminate\Support\Carbon::parse($item->created_at)->toIso8601String() }}">Submitted {{ \Illuminate\Support\Carbon::parse($item->created_at)->diffForHumans() }}</time></div><p class="prose-text">{{ $item->explanation }}</p>
+            @php($related = $relatedCounts[$item->target_type.':'.$item->target_id] ?? 0)
+            @if($related > ($item->status === 'pending' ? 1 : 0))
+                <a class="text-link" href="/admin/content-reports?status=pending&amp;type={{ $item->target_type }}&amp;target_reference={{ $item->target_id }}">{{ $related }} pending {{ \Illuminate\Support\Str::plural('report', $related) }} for this content</a>
+            @endif
             @if(\App\Support\ContentReports::privateType($item->target_type))
                 <div class="panel form-stack">
                     <h3>Restricted reported evidence</h3>
@@ -34,7 +40,11 @@
             @if($item->status === 'pending' && $item->target_type === 'property' && $target && in_array($target->status, ['published', 'sold'], true) && config('network.property_drafts'))
                 <a class="button button-outline" href="/admin/properties/{{ $item->target_id }}">Review property / withdraw advertisement</a>
             @endif
-            @if($item->status === 'pending')<form method="post" action="/admin/content-reports/{{ $item->id }}" class="form-stack">@csrf @foreach(['status', 'type', 'reference', 'target_reference', 'reason', 'sort'] as $key) @if(isset($filters[$key]))<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $filters[$key] }}">@endif @endforeach<label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
+            @if($item->status === 'pending')<form method="post" action="/admin/content-reports/{{ $item->id }}" class="form-stack">@csrf @foreach(['status', 'type', 'reference', 'target_reference', 'reason', 'sort'] as $key) @if(isset($filters[$key]))<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $filters[$key] }}">@endif @endforeach
+                @if($items->currentPage() > 1)
+                    <input type="hidden" name="return_filters[page]" value="{{ $items->currentPage() }}">
+                @endif
+                <label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
         </article>
     @empty<p>No reports match these filters.</p><a class="text-link" href="/admin/content-reports">Reset report filters</a>@endforelse{{ $items->links() }}</section>
 </x-layouts.admin>

@@ -144,6 +144,18 @@ final class ContentReports
         };
     }
 
+    public static function publicPath(string $type, Model $target): ?string
+    {
+        return match ($type) {
+            'discussion' => '/community/'.$target->id,
+            'reply' => '/community/'.$target->thread_id.'/replies/'.$target->id,
+            'event' => '/events/'.$target->id,
+            'job' => '/jobs/'.$target->id,
+            'business' => '/businesses/'.$target->slug,
+            default => null,
+        };
+    }
+
     public static function summary(Model $target): string
     {
         return $target instanceof User ? 'Public display name only.' : (string) ($target->body ?? $target->description ?? '');

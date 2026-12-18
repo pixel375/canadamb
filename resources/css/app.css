@@ -2398,3 +2398,11 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .notification-feed-item > .notification-mark-read { flex:0 0 auto; margin-right:4px; }
 .notification-mark-read .compact-icon { color:var(--muted); }
 .message-thread-preview svg { vertical-align:middle; margin-left:3px; }
+
+/* Compact reporting and review navigation. */
+.review-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 12px; }
+.review-filter-chips .discussion-filter-chip { display:inline-flex; align-items:center; gap:6px; min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.review-filter-chips .discussion-filter-chip span { flex:0 0 auto; font-size:1rem; }
+.report-history-navigation, .report-status-tabs { flex-wrap:wrap; }
+.report-status-tabs a { min-height:44px; display:inline-flex; align-items:center; }
+.admin-review-navigation { margin-top:0; }

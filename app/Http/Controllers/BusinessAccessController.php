@@ -28,11 +28,15 @@ class BusinessAccessController extends Controller
         $id = $request->user()->id;
         $filters = $request->validate($this->filterRules());
         $now = now()->toDateTimeString();
-        $items = $this->records()->where(fn ($query) => $query->where('requester_id', $id)->orWhere('recipient_id', $id))
-            ->when(($filters['direction'] ?? null) === 'sent', fn ($query) => $query->where('requester_id', $id))
-            ->when(($filters['direction'] ?? null) === 'received', fn ($query) => $query->where('recipient_id', $id))
+        $matching = $this->records()->where(fn ($query) => $query->where('requester_id', $id)->orWhere('recipient_id', $id))
+            ->when($filters['business'] ?? null, fn ($query, $business) => $query->where('business_access_requests.business_id', $business))
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_access_requests.id', $reference));
+        $open = (clone $matching)->whereIn('business_access_requests.status', ['pending', 'accepted'])->where('expires_at', '>', $now);
+        $openSent = (clone $open)->where('requester_id', $id)->count();
+        $openReceived = (clone $open)->where('recipient_id', $id)->count();
+        $items = $matching->when(($filters['direction'] ?? null) === 'sent', fn ($query) => $query->where('requester_id', $id))
+            ->when(($filters['direction'] ?? null) === 'received', fn ($query) => $query->where('recipient_id', $id));
         match ($filters['status'] ?? null) {
             'open' => $items->whereIn('business_access_requests.status', ['pending', 'accepted'])->where('expires_at', '>', $now),
             'expired' => $items->whereIn('business_access_requests.status', ['pending', 'accepted'])->where('expires_at', '<=', $now),
@@ -41,7 +45,7 @@ class BusinessAccessController extends Controller
         };
         $items = $items->latest('business_access_requests.id')->paginate(20)->appends($filters + LocationScope::detailParams());
 
-        return response()->view('business.access', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return response()->view('business.access', compact('items', 'filters', 'openSent', 'openReceived'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request, int $business)
@@ -238,6 +242,6 @@ class BusinessAccessController extends Controller
     private function filterRules(): array
     {
         return ['direction' => 'nullable|in:sent,received', 'status' => 'nullable|in:open,expired,completed,declined,rejected,cancelled',
-            'kind' => 'nullable|in:editor,manager,transfer', 'reference' => 'nullable|integer|min:1'];
+            'kind' => 'nullable|in:editor,manager,transfer', 'reference' => 'nullable|integer|min:1', 'business' => 'nullable|integer|min:1'];
     }
 }
