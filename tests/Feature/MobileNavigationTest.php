@@ -60,7 +60,7 @@ class MobileNavigationTest extends TestCase
                 $response = $this->get($base.'?q=test')->assertOk()->getContent();
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $page);
-                if (in_array($page, ['marketplace', 'businesses', 'jobs', 'real-estate'], true)) {
+                if (in_array($page, ['marketplace', 'businesses', 'jobs', 'real-estate', 'community', 'events'], true)) {
                     $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $page);
                     $this->assertStringContainsString('1 active filter', $response, $page);
                 } else {

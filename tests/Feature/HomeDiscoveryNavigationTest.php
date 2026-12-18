@@ -233,7 +233,6 @@ class HomeDiscoveryNavigationTest extends TestCase
 
     public function test_home_search_uses_real_site_scoped_get_routes_without_javascript(): void
     {
-        config(['network.real_estate_public_listings' => true]);
         $page = $this->get('https://canadamb.ca/?location=brandon')
             ->assertOk()
             ->assertSee('Search Brandon')
@@ -248,8 +247,8 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->assertSee('data-home-search-section="events" action="/events" method="get"', false)
             ->assertSee('name="location" value="brandon"', false)
             ->assertSee('name="location" value="Brandon"', false)
-            ->assertSee('data-home-search-section="real-estate" action="/real-estate" method="get"', false);
-        $this->assertSame(5, substr_count($page->getContent(), 'name="radius"'));
+            ->assertDontSee('data-home-search-section="real-estate"', false);
+        $this->assertSame(4, substr_count($page->getContent(), 'name="radius"'));
         $this->get('https://canadamb.ca/?location=')->assertOk()->assertDontSee('name="radius"', false);
 
         $this->get('https://brandonmb.ca/')

@@ -303,3 +303,7 @@ A69 corrects two observed reliability gaps without weakening the authority bound
 ### v0.9.244 — adjacent-community discovery and photo selection (CI pending)
 
 Adds nearest open branch ordering for Business Directory and nearest-community list sorting for Events, with chronological calendars and exports. Adds distance labels, active discussion/event filter disclosure, category shortcuts and scoped filter clearing. Homepage search includes Real Estate when its existing visibility gate is enabled; supported modules offer radius only from a known selected network community. Marketplace and private property photo pickers append selections, retain valid files and show skipped files and remaining slots; server validation and existing review/approval rules remain authoritative. Simplifies posting-form headings and photo instructions. No production data, activation, workflow, schema or public gate changes. Exact CI and private deployment remain to be verified.
+
+### v0.9.245 — discovery acceptance corrections (CI pending)
+
+The .244 backend and Chromium checks exposed duplicate empty-discussion clearing, whitespace-sensitive disclosure assertions, a stale expected collapsed state for active discussion/event searches, and a homepage property test without the explicit snapshot migration. Remove the duplicate clearing link; assert actual open disclosure attributes, expect expansion with active criteria, and exercise gated property search in the existing separately migrated suite. No deployment logic changed; .244 was not eligible for deployment.

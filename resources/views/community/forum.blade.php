@@ -57,7 +57,7 @@
                         </x-more-filters>
                         <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <button class="button button-primary" type="submit">Search</button>
-                        @if($activeCount)
+                        @if($activeCount && $threads->isNotEmpty())
                             <a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>
                         @endif
                     </form>

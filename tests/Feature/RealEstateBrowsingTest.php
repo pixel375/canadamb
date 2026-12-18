@@ -35,6 +35,20 @@ class RealEstateBrowsingTest extends TestCase
         });
     }
 
+    public function test_home_property_search_respects_publication_gate_and_community_radius(): void
+    {
+        $this->get('https://canadamb.ca/?location=brandon')->assertOk()
+            ->assertDontSee('data-home-search-section="real-estate"', false);
+        config(['network.real_estate_public_listings' => true]);
+        $page = $this->get('https://canadamb.ca/?location=brandon')->assertOk()
+            ->assertSee('data-home-search-section="real-estate" action="/real-estate" method="get"', false);
+        $this->assertSame(5, substr_count($page->getContent(), 'name="radius"'));
+        $this->get('https://canadamb.ca/?location=')->assertOk()->assertDontSee('name="radius"', false);
+        $this->get('https://brandonmb.ca/')->assertOk()
+            ->assertSee('data-home-search-section="real-estate" action="/real-estate" method="get"', false)
+            ->assertDontSee('name="radius"', false);
+    }
+
     public function test_both_hosts_have_a_real_property_browser_without_exposing_private_reviewed_drafts(): void
     {
         $private = $this->property('brandon', 'Private Brandon family home', 'reviewed');
