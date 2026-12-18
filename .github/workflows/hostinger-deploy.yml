@@ -409,3 +409,44 @@ jobs:
     needs: deploy
     uses: ./.github/workflows/pwa-external-installability-smoke.yml
 
+  request_readonly_recovery:
+    name: Request bounded read-only audit recovery
+    needs: [build, deploy, verify_private, verify_public]
+    if: >-
+      always() &&
+      github.repository == 'pixel375/canadamb' &&
+      github.ref == 'refs/heads/main' &&
+      github.sha == inputs.commit_sha &&
+      github.run_attempt == 1 &&
+      needs.build.result == 'success' &&
+      needs.deploy.result == 'success' &&
+      needs.verify_public.result == 'success' &&
+      needs.verify_private.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch exact read-only recovery review
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REPOSITORY" == 'pixel375/canadamb' && "$GITHUB_REF" == 'refs/heads/main' &&
+             "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_SHA" == "$TARGET_SHA" &&
+             "$TARGET_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          current=$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" | jq -er '.object.sha')
+          if [[ "$current" != "$TARGET_SHA" ]]; then
+            echo 'A newer main commit superseded this audit; no recovery request.'
+            exit 0
+          fi
+          # Explicit dispatch avoids depending on a second workflow_run event
+          # after the existing token-dispatched guarded deployment. The
+          # receiver waits for this run to finish and checks the fixed receipt.
+          gh workflow run hostinger-readonly-audit-retry.yml \
+            --repo "$GITHUB_REPOSITORY" --ref main \
+            -f run_id="$GITHUB_RUN_ID" -f commit_sha="$TARGET_SHA"
+          echo 'Requested bounded read-only recovery review; no retry or audit success claimed.'

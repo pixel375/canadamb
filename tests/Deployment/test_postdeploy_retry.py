@@ -11,6 +11,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 AUDIT = (ROOT / ".github/workflows/hostinger-postdeploy-audit.yml").read_text()
 RETRY = (ROOT / ".github/workflows/hostinger-readonly-audit-retry.yml").read_text()
+DEPLOY = (ROOT / ".github/workflows/hostinger-deploy.yml").read_text()
+DISPATCH_SCRIPT = textwrap.dedent(DEPLOY.split("  request_readonly_recovery:\n", 1)[1]
+                                  .split("        run: |\n", 1)[1])
 LOOP = textwrap.dedent("          all_connect_timeouts=1\n" +
                        AUDIT.split("          all_connect_timeouts=1\n", 1)[1]
                        .split("          for host in canadamb.ca brandonmb.ca;", 1)[0])
@@ -38,8 +41,12 @@ JOBS = {"jobs": [
          status="completed", conclusion="success"),
     dict(id=84, name="Independent exact-SHA database and prelaunch audit / verify",
          status="completed", conclusion="failure"),
+    dict(id=85, name="Request bounded read-only audit recovery",
+         status="completed", conclusion="success"),
 ]}
 RERUN = ["api", "--method", "POST", AUDIT_JOB + "/rerun", "--silent"]
+DISPATCH = ["workflow", "run", "hostinger-readonly-audit-retry.yml", "--repo", REPO,
+            "--ref", "main", "-f", "run_id=73", "-f", "commit_sha=" + SHA]
 
 # The fake CLI implements only the expected read endpoints and one recorded
 # write. Unexpected commands fail; no credentials, real API, SSH or hosting.
@@ -68,13 +75,16 @@ elif args == ["api", run + "/jobs?filter=latest&per_page=100"]:
     print(json.dumps(data["jobs"]))
 elif args == ["api", job + "/logs"]:
     print(data["log"], end="")
-elif args != ["api", "--method", "POST", job + "/rerun", "--silent"]:
+elif args not in (["api", "--method", "POST", job + "/rerun", "--silent"],
+                   ["workflow", "run", "hostinger-readonly-audit-retry.yml",
+                    "--repo", "pixel375/canadamb", "--ref", "main", "-f",
+                    "run_id=73", "-f", "commit_sha=" + "a" * 40]):
     sys.exit(97)
 """
 
 
 class TimeoutMarkerTest(unittest.TestCase):
-    def exercise(self, code, stderr, mixed=False):
+    def exercise(self, code, stderr, mixed=False, ending="\n"):
         prefix = """set -Eeuo pipefail
 attempts=0
 ssh() {
@@ -84,7 +94,7 @@ ssh() {
     if [[ "$MIXED" == 1 && "$attempts" == 2 ]]; then
         printf 'Permission denied (publickey).\\n' >&2
     elif [[ -n "$FAKE_STDERR" ]]; then
-        printf '%s\\n' "$FAKE_STDERR" >&2
+        printf '%s%s' "$FAKE_STDERR" "$FAKE_ENDING" >&2
     fi
     return "$FAKE_EXIT"
 }
@@ -95,21 +105,26 @@ sleep() { :; }
             (directory / "audit.sh").write_text("disposable audit\n")
             env = dict(os.environ, dir=tmp, SSH_PORT="65002", SSH_USER="test",
                        SSH_HOST="example.invalid", AUDIT_SHA=SHA, REQUIRE_OTHER_RURAL="false",
-                       FAKE_EXIT=str(code), FAKE_STDERR=stderr, MIXED=str(int(mixed)))
+                       FAKE_EXIT=str(code), FAKE_STDERR=stderr, FAKE_ENDING=ending,
+                       MIXED=str(int(mixed)))
             return subprocess.run(["bash", "-c", prefix + LOOP], env=env,
                                   capture_output=True, text=True, timeout=10)
 
     def test_only_six_unambiguous_connection_timeouts_arm_retry(self):
-        result = self.exercise(255, TIMEOUT)
-        self.assertEqual(result.returncode, 255, result.stderr)
-        self.assertEqual(result.stdout.count("attempt "), 11)  # six mock + five warnings
-        self.assertEqual(result.stdout.count("::error::" + MARKER), 1)
+        for ending in ("\n", "\r\n", "", "\r"):
+            with self.subTest(ending=ending):
+                result = self.exercise(255, TIMEOUT, ending=ending)
+                self.assertEqual(result.returncode, 255, result.stderr)
+                self.assertEqual(result.stdout.count("attempt "), 11)  # six mock + five warnings
+                self.assertEqual(result.stdout.count("::error::" + MARKER), 1)
 
     def test_authentication_mixed_remote_and_success_do_not_arm(self):
         for code, stderr, mixed in [
             (255, "Permission denied (publickey).", False),
             (255, TIMEOUT, True), (255, TIMEOUT + "\nremote error", False),
-            (1, TIMEOUT, False), (0, "", False),
+            (1, TIMEOUT, False), (0, "", False), (255, "", False),
+            (255, TIMEOUT + "\n", False), (255, "\n" + TIMEOUT, False),
+            (255, TIMEOUT + "\r\r", False), (255, TIMEOUT + " extra", False),
         ]:
             with self.subTest(code=code, stderr=stderr, mixed=mixed):
                 result = self.exercise(code, stderr, mixed)
@@ -122,7 +137,7 @@ class DispatchPolicyTest(unittest.TestCase):
         return dict(run=copy.deepcopy(BASE_RUN), main=SHA,
                     jobs=copy.deepcopy(JOBS), log=RECEIPT)
 
-    def exercise(self, params, expected, **env_overrides):
+    def exercise(self, params, expected, expected_run_reads=2, **env_overrides):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture, calls, mock = root / "fixture.json", root / "calls", root / "gh"
@@ -131,10 +146,11 @@ class DispatchPolicyTest(unittest.TestCase):
             mock.write_text(FAKE_GH)
             mock.chmod(0o700)
             env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"],
-                       GITHUB_REPOSITORY=REPO, TARGET_SHA=SHA, RUN_ID="73",
+                       GITHUB_REPOSITORY=REPO, GITHUB_REF="refs/heads/main",
+                       GITHUB_SHA=SHA, TARGET_SHA=SHA, RUN_ID="73",
                        GH_TOKEN="synthetic-test-only", FIXTURE=str(fixture), CALLS=str(calls))
             env.update(env_overrides)
-            result = subprocess.run(["bash", "-c", SCRIPT], env=env,
+            result = subprocess.run(["bash", "-c", "sleep() { :; }\n" + SCRIPT], env=env,
                                     capture_output=True, text=True, timeout=10)
             actions = [json.loads(line) for line in calls.read_text().splitlines()]
             writes = [args for args in actions if "--method" in args]
@@ -142,7 +158,7 @@ class DispatchPolicyTest(unittest.TestCase):
             if expected:
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(actions[-1], RERUN)
-                self.assertEqual(actions.count(["api", RUN]), 2)
+                self.assertEqual(actions.count(["api", RUN]), expected_run_reads)
                 self.assertEqual(actions.count(["api", REF]), 2)
                 self.assertIn("success remains unverified", result.stdout)
             self.assertNotIn(MARKER, result.stdout)
@@ -156,7 +172,7 @@ class DispatchPolicyTest(unittest.TestCase):
             ("run_attempt", 2), ("event", "push"), ("path", ".github/workflows/other.yml"),
             ("head_branch", "feature"), ("head_sha", "b" * 40),
             ("head_repository", {"full_name": "other/fork"}),
-            ("repository", {"full_name": "other/repo"}), ("status", "in_progress"),
+            ("repository", {"full_name": "other/repo"}), ("status", "queued"),
             ("conclusion", "success"), ("id", 74),
         ]:
             with self.subTest(key=key, value=value):
@@ -167,7 +183,7 @@ class DispatchPolicyTest(unittest.TestCase):
                 self.assertEqual(actions, [["api", RUN]])
 
     def test_activation_pwa_or_multiple_failures_never_retried(self):
-        for index in (0, 1, 2):
+        for index in (0, 1, 2, 4):
             fixture = self.fixture()
             fixture["jobs"]["jobs"][index]["conclusion"] = "failure"
             self.exercise(fixture, False)
@@ -197,10 +213,74 @@ class DispatchPolicyTest(unittest.TestCase):
         fixture["run_after"] = dict(BASE_RUN, run_attempt=2, status="in_progress")
         self.exercise(fixture, False)
 
+    def test_finalizing_dispatch_waits_for_completed_source(self):
+        fixture = self.fixture()
+        fixture["run"] = dict(BASE_RUN, status="in_progress", conclusion=None)
+        fixture["run_after"] = BASE_RUN
+        self.exercise(fixture, True, expected_run_reads=3)
+
+    def test_finalizing_source_never_finishes_or_changes_attempt(self):
+        fixture = self.fixture()
+        fixture["run"] = dict(BASE_RUN, status="in_progress", conclusion=None)
+        result, actions = self.exercise(fixture, False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(actions, [["api", RUN]] * 13)
+        fixture["run_after"] = dict(BASE_RUN, run_attempt=2)
+        result, actions = self.exercise(fixture, False)
+        self.assertEqual(actions, [["api", RUN]] * 2)
+
+    def test_missing_or_extra_source_jobs_never_retried(self):
+        for jobs in (JOBS["jobs"][:-1], JOBS["jobs"] + [dict(id=86, name="unexpected",
+                                                            status="completed", conclusion="success")]):
+            fixture = self.fixture()
+            fixture["jobs"] = {"jobs": jobs}
+            self.exercise(fixture, False)
+
     def test_malformed_environment_never_calls_gh(self):
         result, calls = self.exercise(self.fixture(), False, TARGET_SHA="invalid")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [])
+        for env in ({"GITHUB_REF": "refs/heads/other"}, {"GITHUB_SHA": "b" * 40}):
+            result, calls = self.exercise(self.fixture(), False, **env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(calls, [])
+
+
+class DispatchRequestTest(unittest.TestCase):
+    def exercise(self, main=SHA, **overrides):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture, calls, mock = root / "fixture.json", root / "calls", root / "gh"
+            fixture.write_text(json.dumps({"main": main}))
+            calls.write_text("")
+            mock.write_text(FAKE_GH)
+            mock.chmod(0o700)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"],
+                       GITHUB_REPOSITORY=REPO, GITHUB_REF="refs/heads/main",
+                       GITHUB_SHA=SHA, TARGET_SHA=SHA, GITHUB_RUN_ID="73", GITHUB_RUN_ATTEMPT="1",
+                       GH_TOKEN="synthetic-test-only", FIXTURE=str(fixture), CALLS=str(calls))
+            env.update(overrides)
+            result = subprocess.run(["bash", "-c", DISPATCH_SCRIPT], env=env,
+                                    capture_output=True, text=True, timeout=10)
+            return result, [json.loads(line) for line in calls.read_text().splitlines()]
+
+    def test_request_dispatches_exact_current_source_run_only(self):
+        result, actions = self.exercise()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(actions, [["api", REF], DISPATCH])
+        self.assertIn("no retry or audit success claimed", result.stdout)
+
+    def test_stale_or_wrong_source_never_dispatches(self):
+        result, actions = self.exercise(main="b" * 40)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(actions, [["api", REF]])
+        for env in ({"GITHUB_REF": "refs/heads/other"}, {"GITHUB_SHA": "b" * 40},
+                    {"GITHUB_RUN_ATTEMPT": "2"}, {"GITHUB_RUN_ID": "not-a-run"},
+                    {"TARGET_SHA": "bad"}, {"GITHUB_REPOSITORY": "other/repo"}):
+            with self.subTest(env=env):
+                result, actions = self.exercise(**env)
+                self.assertNotEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(actions, [])
 
 
 if __name__ == "__main__":

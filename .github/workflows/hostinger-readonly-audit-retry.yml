@@ -3,27 +3,31 @@ name: CanadaMB bounded read-only postdeploy audit retry
 # Never deploy or touch Hostinger here. Only retry the failed independent
 # read-only audit job once, following six unequivocal connection timeouts.
 on:
-  workflow_run:
-    workflows: ['Deploy CanadaMB Prelaunch']
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Completed or finalizing guarded deployment run ID'
+        required: true
+        type: string
+      commit_sha:
+        description: 'Exact current main SHA from that run'
+        required: true
+        type: string
 
 permissions:
   contents: read
   actions: write
 
 concurrency:
-  group: canadamb-readonly-audit-retry-${{ github.event.workflow_run.id }}
+  group: canadamb-readonly-audit-retry-${{ inputs.run_id }}
   cancel-in-progress: false
 
 jobs:
   retry:
     if: >-
       github.repository == 'pixel375/canadamb' &&
-      github.event.workflow_run.event == 'workflow_dispatch' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == 'pixel375/canadamb' &&
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.run_attempt == 1
+      github.ref == 'refs/heads/main' &&
+      github.sha == inputs.commit_sha
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
@@ -31,22 +35,43 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
           set -Eeuo pipefail
-          [[ "$GITHUB_REPOSITORY" == 'pixel375/canadamb' && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          [[ "$GITHUB_REPOSITORY" == 'pixel375/canadamb' && "$GITHUB_REF" == 'refs/heads/main' &&
+             "$GITHUB_SHA" == "$TARGET_SHA" && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ &&
+             "$RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
           prefix="/repos/$GITHUB_REPOSITORY"
-          eligible_run() {
+          trusted_run() {
             jq -e --arg sha "$TARGET_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson id "$RUN_ID" '
               .id == $id and .path == ".github/workflows/hostinger-deploy.yml" and
               .event == "workflow_dispatch" and .head_sha == $sha and .head_branch == "main" and
-              .head_repository.full_name == $repo and .repository.full_name == $repo and
-              .status == "completed" and .conclusion == "failure" and .run_attempt == 1
+              .head_repository.full_name == $repo and .repository.full_name == $repo and .run_attempt == 1
             ' >/dev/null
           }
-          run=$(gh api "$prefix/actions/runs/$RUN_ID")
-          if ! eligible_run <<<"$run"; then
+          eligible_run() {
+            trusted_run <<<"$1" &&
+              jq -e '.status == "completed" and .conclusion == "failure"' >/dev/null <<<"$1"
+          }
+          # A dispatch from the final source job can precede its completion
+          # by a few seconds. Wait at most one minute, for this run only.
+          for check in {1..13}; do
+            run=$(gh api "$prefix/actions/runs/$RUN_ID")
+            if ! trusted_run <<<"$run"; then
+              echo 'Not a trusted first-attempt deployment.'
+              exit 0
+            fi
+            if jq -e '.status == "completed"' >/dev/null <<<"$run"; then
+              break
+            fi
+            if [[ "$check" == 13 ]] || ! jq -e '.status == "in_progress"' >/dev/null <<<"$run"; then
+              echo 'Source run is not a completed failure; no retry.'
+              exit 0
+            fi
+            sleep 5
+          done
+          if ! eligible_run "$run"; then
             echo 'Not an eligible first-attempt trusted deployment failure.'
             exit 0
           fi
@@ -57,12 +82,13 @@ jobs:
           fi
           jobs=$(gh api "$prefix/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100")
           audit_job=$(jq -er '
-            if (.jobs | type) == "array" and (.jobs | length) == 4
+            if (.jobs | type) == "array" and (.jobs | length) == 5
               and all(.jobs[]; .status == "completed")
               and ([.jobs[] | select(.conclusion == "success") | .name] | sort) ==
                   (["Verify SHA, CI and build exact assets without production secrets",
                     "Approved private Hostinger production-prelaunch update",
-                    "Independent PWA metadata and private-access audit / inspect"] | sort)
+                    "Independent PWA metadata and private-access audit / inspect",
+                    "Request bounded read-only audit recovery"] | sort)
               and ([.jobs[] | select(.name == "Independent exact-SHA database and prelaunch audit / verify"
                                      and .conclusion == "failure")] | length) == 1
             then .jobs[] | select(.name == "Independent exact-SHA database and prelaunch audit / verify"
@@ -88,7 +114,7 @@ jobs:
           # Reconfirm both conditions immediately before the only write.
           run=$(gh api "$prefix/actions/runs/$RUN_ID")
           current=$(gh api "$prefix/git/ref/heads/main" | jq -er '.object.sha')
-          if ! eligible_run <<<"$run" || [[ "$current" != "$TARGET_SHA" ]]; then
+          if ! eligible_run "$run" || [[ "$current" != "$TARGET_SHA" ]]; then
             echo 'Run or main changed during review; no retry.'
             exit 0
           fi

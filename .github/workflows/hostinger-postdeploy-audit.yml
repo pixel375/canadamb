@@ -197,8 +197,11 @@ jobs:
               code=$?
               # Arm a fresh-runner retry only on six unambiguous pre-connect
               # timeouts. Key, authentication, mixed and remote errors do not qualify.
-              if [[ "$code" != 255 || $(wc -l < "$dir/audit-stderr") -ne 1 ]] ||
-                ! grep -Eq '^ssh: connect to host [A-Za-z0-9.:-]+ port [0-9]+: Connection timed out$' "$dir/audit-stderr"; then
+              # OpenSSH diagnostics may be CRLF-terminated or have no final
+              # newline. Count logical lines, not LF bytes; normalize only one
+              # terminal CR. Extra (even empty) lines and all other errors fail closed.
+              if [[ "$code" != 255 || $(awk 'END {print NR+0}' "$dir/audit-stderr") != 1 ]] ||
+                ! LC_ALL=C grep -aEq $'^ssh: connect to host [A-Za-z0-9.:-]+ port [0-9]+: Connection timed out\r?$' "$dir/audit-stderr"; then
                 all_connect_timeouts=0
               fi
               cat "$dir/audit-stderr" >&2
