@@ -545,14 +545,16 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
         await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
         await reportReview.getByText('Synthetic house with a garden and bright rooms.', { exact: true }).waitFor();
-        await reportReview.getByText('Misleading content · Pending', { exact: true }).waitFor();
+        await reportReview.locator('.member-listing-status[data-status="pending"]').filter({ hasText: /^Pending$/ }).waitFor();
+        await reportReview.getByText('Misleading content', { exact: true }).waitFor();
         await checkPrivate(admin);
         await reportReview.locator('[name=note]').fill('Synthetic independent report review.');
         const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=note]') });
         await submit(admin, reportForm, 'Resolve report', await reportForm.getAttribute('action'));
         await visit(admin, main, '/admin/content-reports?status=resolved&type=property');
         await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
-        await reportReview.getByText('Misleading content · Resolved', { exact: true }).waitFor();
+        await reportReview.locator('.member-listing-status[data-status="resolved"]').filter({ hasText: /^Resolved$/ }).waitFor();
+        await reportReview.getByText('Misleading content', { exact: true }).waitFor();
 
         // The previously automatically approved advertisement must now follow
         // manual moderation when the owner renews with fresh declarations.

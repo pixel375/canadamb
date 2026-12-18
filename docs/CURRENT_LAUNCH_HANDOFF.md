@@ -380,6 +380,10 @@ Backend run 50320775433 reported only one Pint style issue in the new property-i
 
 Exact .259 backend and all browser suites passed, and [guarded private deployment 50323351002](https://github.com/pixel375/canadamb/actions/runs/50323351002) verified exact main and both external password gates; the independent PWA audit passed on its job-only transport retry. No workflow changes were needed.
 
-### v0.9.260 — member reports, moderation queues and team requests (CI pending)
+### v0.9.260 — member reports, moderation queues and team requests (not deployed)
 
 The account settings report entry links into matching Marketplace/general report histories, with visible status counts and removable filters. Public target links recheck actual visibility before appearing; no private message, attachment, profile or property-revision data is fetched for history navigation. Content moderation retains conflict-scoped review and provides related pending report counts for matching nonprivate, nonproperty targets, submission age, removable criteria and clamped filtered pagination after resolution. Major moderation queues have compact navigation and visible status choices. Business team access requests have per-business filtering, participant-scoped open counts and quick links; existing role, acceptance, independent transfer and revocation rules are unchanged. No schema, workflow, delivery, policy, activation, news or public gate changes. Exact CI and guarded rollout pending.
+
+### v0.9.261 — property report browser acceptance (CI pending)
+
+Exact .260 backend 50329049121, desktop Chromium 50329049049 and WebKit 50329049050 passed. Integrated run 50329049109 passed its main private feature journeys and stopped in the professional/property suite at an obsolete combined `Misleading content · Pending` text assertion. The new admin report row intentionally presents the same status and report reason separately. Update both pending and resolved assertions to require the explicit status badge and exact reason on the same report, retaining all original property lifecycle/evidence/private-access checks. No production code, workflow, schema, policy or gate changes; .260 had not been deployed.
