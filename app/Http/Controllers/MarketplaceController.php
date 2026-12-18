@@ -61,7 +61,7 @@ class MarketplaceController extends Controller
             'items' => $items, 'filters' => $filters, 'categories' => $categories,
             'categoryGroups' => $categoryGroups, 'selectedGroup' => $selectedGroup, 'isDiscovery' => $isDiscovery,
             'removableFilters' => MarketplaceSearch::removableFilters($filters, $categories->all(), $categoryGroups),
-            'sortOptions' => MarketplaceSearch::SORT_OPTIONS, 'activeFilterCount' => count(array_diff_key($filters, ['sort' => true, 'view' => true])),
+            'sortOptions' => MarketplaceSearch::SORT_OPTIONS, 'activeFilterCount' => count(array_diff_key($filters, ['location' => true, 'view' => true])),
             'locations' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);
     }

@@ -27,6 +27,12 @@
         $typeParams = array_diff_key($activeFilters, ['property_type' => true]);
         $transactionParams = array_diff_key($activeFilters, ['transaction' => true]);
         $draftParams = \App\Support\LocationScope::preserveAll(array_intersect_key($activeFilters, ['transaction' => true, 'location' => true, 'property_type' => true]));
+        $resettableFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && $field !== 'location' && ($field !== 'sort' || $value !== 'newest'))->count();
+        $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]);
+        if (($wideFilters['sort'] ?? null) === 'nearest') {
+            unset($wideFilters['sort']);
+        }
+        $wideUrl = '/real-estate?'.http_build_query($wideFilters + ['location' => ''], '', '&', PHP_QUERY_RFC3986);
     @endphp
     <div class="container page-shell browse-page">
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl($site, '/marketplace', $selectedLocation) }}">Marketplace categories</a>
@@ -62,7 +68,7 @@
 
         <div class="browse-workspace">
         @php
-            $visibleFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count() + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+            $visibleFilterCount = $resettableFilterCount + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         @endphp
         <details class="property-search-panel browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search and filter Real Estate @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" size="17"/></summary>
@@ -99,7 +105,7 @@
                 <div class="inline-actions">
                     <button type="submit" class="button button-primary"><x-icon name="search" size="17"/> Apply filters</button>
                     <a class="text-link" href="{{ $browseLink() }}">Clear filters</a>
-                    @if(isset($filters['radius']))<a class="text-link" href="/real-estate?location=">Search all Manitoba</a>@endif
+                    @if(isset($filters['radius']))<a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a>@endif
                 </div>
             </form>
         </details>
@@ -126,7 +132,7 @@
             <div class="property-section-heading">
                 <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2>@if($publicEnabled && $items->total() > 1)<x-distance-sort path="/real-estate" :filters="$filters"/>@endif</div>
                 @if($publicEnabled)
-                    <span class="discussion-count">{{ $items->total() }} results</span>
+                    <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
                 @endif
             </div>
             @if(! $publicEnabled)
@@ -141,7 +147,21 @@
             @elseif($items->isEmpty())
                 <div class="property-empty">
                     <span aria-hidden="true"><x-icon name="search" size="24"/></span>
-                    <div><h3>No properties match these filters</h3><p>Try a different property type, location, or price range.</p><a class="text-link" href="{{ $browseLink() }}">Clear all filters</a></div>
+                    <div>
+                        <h3>{{ $items->total() ? 'No properties on this page' : ($resettableFilterCount ? 'No properties match these filters' : 'No properties listed yet') }}</h3>
+                        <p>{{ $items->total() ? 'Return to the first page of matching properties.' : ($resettableFilterCount ? 'Try a different property type, location, or price range.' : 'Check back for new property listings.') }}</p>
+                        <div class="inline-actions">
+                            @if($items->total())
+                                <a class="button button-outline" href="{{ $items->url(1) }}">First page of properties</a>
+                            @endif
+                            @if($resettableFilterCount)
+                                <a class="text-link" href="{{ $browseLink() }}">Clear all filters</a>
+                            @endif
+                            @if($selectedLocation)
+                                <a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             @else
                 <div class="property-result-grid">

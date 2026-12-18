@@ -207,6 +207,10 @@ class CommunitySuggestionsTest extends TestCase
             ->assertSee('href="/marketplace?q=fixture&amp;location='.$slug.'"', false)
             ->assertSee('href="/news?q=fixture&amp;location='.$slug.'"', false)
             ->assertDontSee('Your location filter could not be matched');
+        $this->get($main.'/businesses?q=fixture&location='.$slug)->assertOk()
+            ->assertSee('Find businesses and services in Cross Section Fixture')
+            ->assertSee('href="/businesses?location='.$slug.'"', false)
+            ->assertSee('Search all Manitoba');
         $this->assertFalse((bool) $place->fresh()->selectable);
     }
 

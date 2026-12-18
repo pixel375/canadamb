@@ -1,10 +1,9 @@
 <x-layouts.site title="Business directory">
     <div class="container page-shell browse-page">
-        <div class="page-intro"><div><h1>Business directory</h1><p>@if(isset($filters['radius'])) Find businesses within {{ $filters['radius'] }} km of {{ $places->firstWhere('slug', $filters['location'] ?? null)?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find businesses and services in {{ request()->attributes->get('site')->location?->name ?? $places->firstWhere('slug', $filters['location'] ?? null)?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/account/businesses/new', $places->firstWhere('slug', $filters['location'] ?? null)) }}"><x-icon name="plus" size="16"/> Add your business</a></div>
+        <div class="page-intro"><div><h1>Business directory</h1><p>@if(isset($filters['radius'])) Find businesses within {{ $filters['radius'] }} km of {{ $selectedPlace?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find businesses and services in {{ request()->attributes->get('site')->location?->name ?? $selectedPlace?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/account/businesses/new', $places->firstWhere('slug', $filters['location'] ?? null)) }}"><x-icon name="plus" size="16"/> Add your business</a></div>
         <div class="browse-workspace">
         @php
             $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-            $selectedPlace = $places->firstWhere('slug', $activeFilters['location'] ?? null);
             $scope = \App\Support\LocationScope::preserveAll($selectedPlace ? ['location' => $selectedPlace->slug] : []);
             $clearUrl = '/businesses'.($scope ? '?'.http_build_query($scope) : '');
             $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
@@ -67,9 +66,12 @@
             @if($businesses->isEmpty())
                 <div class="market-results-empty">
                     <span class="empty-icon" aria-hidden="true"><x-icon name="building" size="23"/></span>
-                    <h3>{{ $activeFilters ? 'No matching businesses.' : 'Discover local businesses' }}</h3>
-                    <p>{{ $activeFilters ? 'Try a different business name, category, or a wider location.' : 'There are no published businesses here yet. Help neighbours discover your business.' }}</p>
+                    <h3>{{ $businesses->total() ? 'No businesses on this page' : ($resettableFilterCount ? 'No matching businesses.' : 'Discover local businesses') }}</h3>
+                    <p>{{ $businesses->total() ? 'Return to the first page of matching businesses.' : ($resettableFilterCount ? 'Try a different business name, category, or a wider location.' : 'There are no published businesses here yet. Help neighbours discover your business.') }}</p>
                     <div class="market-empty-actions">
+                        @if($businesses->total())
+                            <a class="button button-outline" href="{{ $businesses->url(1) }}">First page of businesses</a>
+                        @endif
                         @if($resettableFilterCount)
                             <a class="button button-outline" href="{{ $clearUrl }}">Clear search filters</a>
                         @endif

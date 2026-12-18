@@ -202,9 +202,12 @@
                 @if($items->isEmpty())
                     <div class="market-results-empty">
                         <span class="empty-icon" aria-hidden="true"><x-icon name="search" size="23"/></span>
-                        <h3>{{ $activeFilterCount ? 'No listings match your search' : 'No listings posted yet' }}</h3>
-                        <p>{{ $activeFilterCount ? 'Try fewer filters or a broader search.' : 'Nothing listed here yet. Be the first to post something.' }}</p>
+                        <h3>{{ $items->total() ? 'No listings on this page' : ($activeFilterCount ? 'No listings match your search' : 'No listings posted yet') }}</h3>
+                        <p>{{ $items->total() ? 'Return to the first page of matching listings.' : ($activeFilterCount ? 'Try fewer filters or a broader search.' : 'Nothing listed here yet. Be the first to post something.') }}</p>
                         <div class="market-empty-actions">
+                            @if($items->total())
+                                <a class="button button-outline" href="{{ $items->url(1) }}">First page of listings</a>
+                            @endif
                             @if(array_diff_key($filters, ['location' => true, 'view' => true]))
                                 <a class="button button-outline" href="{{ $marketLink(['view' => 'all']) }}">Clear search filters</a>
                             @endif

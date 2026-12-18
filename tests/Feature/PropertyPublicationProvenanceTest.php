@@ -267,6 +267,19 @@ class PropertyPublicationProvenanceTest extends TestCase
                 ->assertViewHas('items', fn ($items) => $items->getCollection()->contains('id', $item->id))
                 ->assertSee('class="property-result-card"', false);
         }
+        $emptyPage = $this->withCookie('canadamb_community', 'brandon')->get('https://canadamb.ca'.$browse.'&location=&page=2&unused=1')
+            ->assertOk()->assertSee('No properties on this page')->assertSee('First page of properties');
+        $first = $emptyPage->viewData('items')->url(1);
+        $emptyPage->assertSee($first);
+        $this->assertStringContainsString('location=', $first);
+        $this->assertStringNotContainsString('unused=', $first);
+        $this->get($first)->assertOk()->assertSee('1 result')->assertSee('class="property-result-card"', false);
+        $this->get('https://brandonmb.ca'.$browse.'&location=elkhorn&page=2')->assertOk()
+            ->assertSee('First page of properties')->assertSee('No properties on this page');
+        $this->get('https://canadamb.ca/real-estate?location=winnipeg')->assertOk()
+            ->assertSee('No properties listed yet')->assertSee('Search all Manitoba');
+        $this->withCookie('canadamb_community', '');
+
         $settings = app(NetworkSettings::class);
         $settings->saveDraft($admin->id, function (array $current) {
             $current['publication_policy']['properties'] = 'manual';

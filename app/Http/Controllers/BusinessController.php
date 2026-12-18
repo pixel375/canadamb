@@ -35,10 +35,11 @@ class BusinessController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
         $filters = $request->validate(BrowseReturn::businessRules($site));
+        $selectedPlace = $site->isNetwork() ? LocationScope::forBrowsing($site, $filters['location'] ?? null) : null;
         $radiusIds = null;
         $radiusDistances = [];
         if (isset($filters['radius'])) {
-            $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
+            $origin = $selectedPlace;
             if (CommunityRadius::point($origin) === null) {
                 throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance.']);
             }
@@ -80,7 +81,7 @@ class BusinessController extends Controller
 
         $searchContext = BrowseReturn::capture($request, 'from_businesses', $filters, $businesses->currentPage())['from_businesses'] ?? [];
 
-        return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances') + [
+        return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances', 'selectedPlace') + [
             'categories' => BusinessDirectory::CATEGORIES,
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);

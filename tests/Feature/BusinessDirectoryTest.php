@@ -129,7 +129,21 @@ class BusinessDirectoryTest extends TestCase
             $this->assertSame(19, $second->total());
             $this->assertSame(1, $second->count());
             $this->assertSame(18, $this->get('https://brandonmb.ca/'.$path.'?q=Scope&location=')->assertOk()->viewData($variable)->total());
+            if ($path !== 'jobs') {
+                $label = $path === 'businesses' ? 'businesses' : 'updates';
+                $emptyPage = $this->get('https://canadamb.ca/'.$path.'?q=Scope&location=&page=3&unused=1')
+                    ->assertOk()->assertSee('No '.$label.' on this page')->assertSee('First page of '.$label);
+                $first = $emptyPage->viewData($variable)->url(1);
+                $emptyPage->assertSee($first);
+                $this->assertStringContainsString('location=', $first);
+                $this->assertStringNotContainsString('unused=', $first);
+                $this->assertSame(19, $this->get($first)->assertOk()->viewData($variable)->total());
+                $this->get('https://brandonmb.ca/'.$path.'?q=Scope&location=elkhorn&page=3')->assertOk()
+                    ->assertSee('First page of '.$label);
+            }
         }
+        $this->get('https://canadamb.ca/businesses?location=winnipeg')->assertOk()
+            ->assertSee('Discover local businesses')->assertDontSee('No matching businesses.');
     }
 
     public function test_dashboard_excludes_business_records_the_reviewer_cannot_moderate(): void

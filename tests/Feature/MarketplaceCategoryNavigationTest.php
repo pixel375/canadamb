@@ -183,6 +183,14 @@ class MarketplaceCategoryNavigationTest extends TestCase
             ->assertDontSee('Excluded sofa fixture');
         $this->get(self::MAIN.'/marketplace?group=vehicles&view=all&location=&page=2')
             ->assertOk()->assertSee('19 results')->assertSee('Car page fixture 1');
+        $emptyPage = $this->get(self::MAIN.'/marketplace?group=vehicles&view=all&location=&page=3&unused=1')
+            ->assertOk()->assertSee('No listings on this page')->assertSee('First page of listings')->assertDontSee('No listings match your search');
+        $first = $emptyPage->viewData('items')->url(1);
+        $emptyPage->assertSee($first);
+        $this->assertStringContainsString('location=', $first);
+        $this->assertStringNotContainsString('unused=', $first);
+        $this->get($first)->assertOk()->assertSee('19 results');
+        $this->get(self::MAIN.'/marketplace?view=all&location=winnipeg')->assertOk()->assertSee('No listings posted yet');
     }
 
     public function test_posting_select_uses_subcategories_but_real_estate_is_not_publicly_selectable(): void
