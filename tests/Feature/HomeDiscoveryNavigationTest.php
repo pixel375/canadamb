@@ -344,11 +344,14 @@ class HomeDiscoveryNavigationTest extends TestCase
         $base = 'https://canadamb.ca';
         $url = '/community/'.$thread->id;
         $this->withCookie('canadamb_community', 'winnipeg')->get($base.'/community?location=')->assertOk()
-            ->assertSee('href="'.$url.'?browse="', false)->assertSee('href="/marketplace?location="', false)
+            ->assertSee('href="'.$url.'?from_discussions%5Blocation%5D=&amp;browse="', false)->assertSee('href="/marketplace?location="', false)
             ->assertSee('name="location" value=""', false);
         $this->get($base.$url.'?browse=')->assertOk()->assertSee('href="/community?location="', false)
             ->assertSee('href="/community?category=general&amp;location="', false)->assertSee('href="/jobs?location="', false);
-        $this->get($base.'/community?location=brandon')->assertOk()->assertSee('href="'.$url.'?browse=brandon"', false);
+        $this->get($base.'/community?location=brandon')->assertOk()->assertSee('href="'.$url.'?from_discussions%5Blocation%5D=brandon&amp;browse=brandon"', false);
+        $this->get($base.$url.'?from_discussions%5Blocation%5D=&browse=')->assertOk()->assertViewHas('browseReturn', '/community?location=')
+            ->assertSee('href="/community?location="', false);
+        $this->get($base.$url.'?from_discussions%5Blocation%5D=brandon&browse=brandon')->assertOk()->assertViewHas('browseReturn', '/community?location=brandon');
         $this->get($base.$url.'?browse=brandon')->assertOk()->assertSee('href="/jobs?location=Brandon"', false);
         $this->actingAs($author)->post($base.$url.'/follow?browse=')->assertRedirect($url.'?browse=');
         $this->delete($base.$url.'/follow?browse=brandon')->assertRedirect($url.'?browse=brandon');

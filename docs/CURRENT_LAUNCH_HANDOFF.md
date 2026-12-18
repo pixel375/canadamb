@@ -313,3 +313,7 @@ All four exact .245 Actions suites and the [guarded private rollout with indepen
 ### v0.9.246 — continuous browsing and detail navigation (CI pending)
 
 Marketplace, Jobs, Real Estate, Discussions, Business Directory and Business Updates now carry validated, same-portal browse context (keyword, category, scope, radius, ordering, page as applicable) into detail links. Back to results restores the originating selection; listing/job/property bookmarks and discussion follow/reply/permalink navigation retain it. Business Updates adds compact type shortcuts, visible active filter counts and scoped clear/broaden actions. Return URLs are limited to known browse paths; malformed or stale context falls back to normal navigation; fixed local portals ignore network-only parameters. Existing authorization, publication, canonical URLs and gates are unchanged. No external sends, production records, schema, paid/news activation or workflow changes. Exact CI and guarded deployment pending.
+
+### v0.9.247 — verify scoped detail links (CI pending)
+
+The .246 SQLite suite reached 501 tests with two legacy exact-URL failures (temporary discussion scope and rural listing photo detail). Update those assertions to require the new nested context as well as the original browsing scope, and check the restored browse URL and authorized photo rendering. The existing scope and media-denial checks remain. No runtime or workflow changes; .246 had not been deployed.

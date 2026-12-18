@@ -219,7 +219,10 @@ class MarketplaceEngagementTest extends TestCase
         $this->get('https://canadamb.ca/marketplace?view=all')
             ->assertOk()
             ->assertSee('aria-label="View Rural patio set"', false)
-            ->assertSee('href="/marketplace/'.$item->id.'"', false);
+            ->assertSee('href="/marketplace/'.$item->id.'?from_marketplace%5Bview%5D=all"', false);
+        $this->get("https://canadamb.ca/marketplace/$item->id?from_marketplace%5Bview%5D=all")->assertOk()
+            ->assertViewHas('browseReturn', '/marketplace?view=all')
+            ->assertSee('src="'.$path.'"', false);
         $this->get('https://brandonmb.ca'.$path)->assertNotFound();
     }
 
