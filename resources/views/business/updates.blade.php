@@ -36,7 +36,23 @@
                             <h3>{{ $update->title }}</h3><p class="prose-text">{{ $update->body }}</p>
                         </article>
                     @empty
-                        <div class="panel market-results-empty"><x-icon name="news" size="28"/><h3>{{ $updates->total() ? 'No updates on this page' : ($activeCount ? 'No matching business updates.' : 'No published business updates yet.') }}</h3><p>{{ $updates->total() ? 'Return to the first page of matching updates.' : 'Try another search or discover businesses in the directory.' }}</p><div class="inline-actions">@if($updates->total())<a class="button button-outline" href="{{ $updates->url(1) }}">First page of updates</a>@endif@if($activeCount)<a class="button button-outline" href="{{ $clearUrl }}">Clear filters</a>@endif @if($site->isNetwork() && $place)<a class="button button-outline" href="/business-updates?{{ http_build_query(array_diff_key($filters, ['location' => true]) + ['location' => '']) }}">Search all Manitoba</a>@endif<a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', $place) }}">Browse businesses</a></div></div>
+                        <div class="panel market-results-empty">
+                            <x-icon name="news" size="28"/>
+                            <h3>{{ $updates->total() ? 'No updates on this page' : ($activeCount ? 'No matching business updates.' : 'No published business updates yet.') }}</h3>
+                            <p>{{ $updates->total() ? 'Return to the first page of matching updates.' : 'Try another search or discover businesses in the directory.' }}</p>
+                            <div class="inline-actions">
+                                @if($updates->total())
+                                    <a class="button button-outline" href="{{ $updates->url(1) }}">First page of updates</a>
+                                @endif
+                                @if($activeCount)
+                                    <a class="button button-outline" href="{{ $clearUrl }}">Clear filters</a>
+                                @endif
+                                @if($site->isNetwork() && $place)
+                                    <a class="button button-outline" href="/business-updates?{{ http_build_query(array_diff_key($filters, ['location' => true]) + ['location' => '']) }}">Search all Manitoba</a>
+                                @endif
+                                <a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', $place) }}">Browse businesses</a>
+                            </div>
+                        </div>
                     @endforelse
                 </div>
                 {{ $updates->links() }}
