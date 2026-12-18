@@ -56,6 +56,8 @@ final class BrowseFilterChips
 
         if (! $site->isNetwork()) {
             unset($active['location'], $active['radius']);
+        } elseif (request()->query->has('location') && ! filled($filters['location'] ?? null)) {
+            $active['location'] = '';
         }
 
         $chips = [];

@@ -327,3 +327,7 @@ Jobs, Real Estate, Business Directory, Events, Discussions and Business Updates 
 ### v0.9.249 — regression-test naming correction (CI pending)
 
 The .248 backend check caught a test helper named query, which conflicts with Laravel's inherited TestCase method. Rename the helper to chipQuery while retaining all assertions. No website behavior or workflow changes in this correction; .248 was not deployed.
+
+### v0.9.250 — preserve explicit province-wide filter scope (CI pending)
+
+The .249 SQLite suite completed 504 tests with one new assertion failing: removing the pay period discarded an explicit blank location when no preferred community existed. Preserve an explicit all-Manitoba query independently of preference, without altering local portal scope. The regression assertion is unchanged. No workflow, schema or gate changes; .249 was not deployed.
