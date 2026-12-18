@@ -156,6 +156,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/communities/request', [PublicController::class, 'requestCommunity'])->middleware('throttle:8,1,community-request');
     Route::post('/account/notifications/preferences', [AccountNotificationsController::class, 'preferences'])->middleware('throttle:8,1,notification-preferences');
     Route::get('/account/notifications', [AccountNotificationsController::class, 'index']);
+    Route::post('/account/notifications/read-selected', [AccountNotificationsController::class, 'readSelected'])->middleware('throttle:30,1,member-notification-read-selected');
     Route::post('/account/notifications/push/start', [OneSignalSubscriptionController::class, 'start'])->middleware('throttle:6,1,managed-push-start');
     Route::post('/account/notifications/push/enroll', [OneSignalSubscriptionController::class, 'enroll'])->middleware('throttle:6,1,managed-push-enroll');
     Route::post('/account/notifications/push/status', [OneSignalSubscriptionController::class, 'status'])->middleware('throttle:12,1,managed-push-status');

@@ -55,12 +55,33 @@
 
             </details>
         @endif
-        @if(\App\Support\MemberEmailPreferences::available())<p class="field-note"><a class="text-link" href="/account/settings#email-notifications-heading">Manage email preferences in account settings</a></p>@endif
+        @if(\App\Support\MemberEmailPreferences::available())<p class="field-note"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#email-notifications-heading') }}">Manage email preferences in account settings</a></p>@endif
         <nav class="notification-feed-filter" aria-label="Notifications filter">
             @foreach(['all' => 'All', 'unread' => 'Unread'] as $mode => $label)
-                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', $mode === 'unread' ? ['view' => 'unread'] : []) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_filter(array_replace($feedFilters, ['view' => $mode === 'unread' ? 'unread' : null]))) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
             @endforeach
         </nav>
+        @if(count($sourceOptions) > 1 || $source)
+            <nav class="notification-source-filter" aria-label="Notification type">
+                @foreach(['' => 'All types'] + $sourceOptions as $type => $label)
+                    <a class="discussion-filter-chip" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_filter(array_replace($feedFilters, ['source' => $type]))) }}" @if(($source ?? '') === $type) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+        @endif
+        @php($unreadItems = $items->whereNull('read_at'))
+        @php($readParams = $feedFilters + (($feed?->currentPage() ?? 1) > 1 ? ['page' => $feed->currentPage()] : []))
+        @if($unreadItems->isNotEmpty())
+            <form method="post" class="notification-page-read" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/read-selected') }}">
+                @csrf
+                @foreach($readParams as $key => $value)
+                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                @endforeach
+                @foreach($unreadItems as $notice)
+                    <input type="hidden" name="notices[]" value="{{ $notice->source }}:{{ $notice->id }}">
+                @endforeach
+                <button class="button button-outline" type="submit"><x-icon name="check" size="17"/> Mark page read ({{ $unreadItems->count() }})</button>
+            </form>
+        @endif
         <div class="panel activity-panel notification-list">
             @forelse($items as $notice)
                 @php($isOwner = $notice->source === 'owner')
@@ -71,7 +92,7 @@
                     @if($notice->read_at)
                         <a class="notification-feed-row" href="{{ \App\Support\OwnerNotifications::scopedDestination($target) }}">
                     @else
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($action) }}">@csrf
+                        <form class="notification-feed-open" method="post" action="{{ \App\Support\LocationScope::detailUrl($action) }}">@csrf
                             @if($isAnnouncement)<input type="hidden" name="open" value="1">@endif
                             <button class="notification-feed-row" type="submit">
                     @endif
@@ -84,10 +105,24 @@
                         </span>
                         @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
                     @if($notice->read_at)</a>@else</button></form>@endif
+                    @if(!$notice->read_at)
+                        <form class="notification-mark-read" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/read-selected') }}">
+                            @csrf
+                            @foreach($readParams as $key => $value)
+                                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                            @endforeach
+                            <input type="hidden" name="notices[]" value="{{ $notice->source }}:{{ $notice->id }}">
+                            <button class="compact-icon" type="submit" aria-label="Mark notification as read" title="Mark as read"><x-icon name="check" size="20"/></button>
+                        </form>
+                    @endif
                 </article>
             @empty
-                <p class="notification-empty">{{ $view === 'unread' ? 'No unread notifications.' : 'No notifications yet.' }}</p>
-                @if($view === 'unread')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications') }}">View all notifications</a>@endif
+                <p class="notification-empty">{{ $source ? ($view === 'unread' ? 'No unread notifications of this type.' : 'No notifications of this type.') : ($view === 'unread' ? 'No unread notifications.' : 'No notifications yet.') }}</p>
+                @if($view === 'unread')
+                    <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_diff_key($feedFilters, ['view' => true, 'submission_view' => true, 'announcement_view' => true])) }}">View all notifications</a>
+                @elseif($source)
+                    <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications') }}">View all notifications</a>
+                @endif
             @endforelse
         </div>
         @if($feed){{ $feed->links() }}@endif

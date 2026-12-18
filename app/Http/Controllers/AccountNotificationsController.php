@@ -16,6 +16,7 @@ use App\Support\OwnerNotifications;
 use App\Support\PushDelivery;
 use App\Support\PushDevices;
 use App\Support\ReplyLinks;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -171,12 +172,117 @@ final class AccountNotificationsController extends Controller
         return redirect(LocationScope::detailUrl('/account/notifications'))->with('status', 'Announcement preference saved.');
     }
 
+    private function navigationFilters(Request $request): array
+    {
+        return $request->validate(['view' => 'nullable|in:all,unread', 'source' => 'nullable|in:reply,owner,announcement',
+            'page' => 'nullable|integer|min:1|max:9999999']);
+    }
+
+    private function sources(Request $request): array
+    {
+        return array_filter([
+            'reply' => app(Community::class)->enabled($request->attributes->get('site'), 'community') ? 'Discussion replies' : null,
+            'owner' => OwnerNotifications::enabled() ? 'Submission updates' : null,
+            'announcement' => Announcements::enabled() ? 'Announcements' : null,
+        ]);
+    }
+
+    private function feedFilters(array $navigation, array $filters): array
+    {
+        return array_filter([
+            'view' => ($navigation['view'] ?? null) === 'unread' ? 'unread' : null,
+            'source' => $navigation['source'] ?? null,
+        ] + array_intersect_key($filters, ['submission_view' => true, 'announcement_view' => true]));
+    }
+
+    public function readSelected(Request $request, AccountActivity $activity)
+    {
+        $navigation = $this->navigationFilters($request);
+        $filters = $this->viewFilters($request);
+        $data = $request->validate([
+            'notices' => 'required|array|min:1|max:'.self::PAGE_SIZE,
+            'notices.*' => ['required', 'string', 'distinct', 'regex:/^(reply|owner|announcement):[1-9][0-9]{0,17}$/D'],
+        ]);
+        $user = $request->user();
+        $site = $request->attributes->get('site');
+        $sources = $this->sources($request);
+        $groups = [];
+        foreach ($data['notices'] as $notice) {
+            [$source, $id] = explode(':', $notice);
+            abort_unless(isset($sources[$source]), 404);
+            $groups[$source][] = $id;
+        }
+
+        DB::transaction(function () use ($activity, $user, $site, $groups) {
+            // Use the same portal and recipient visibility as the feed, and
+            // lock in stable source/id order. A rejected ID rolls back the batch.
+            foreach (['reply', 'owner', 'announcement'] as $source) {
+                if (! isset($groups[$source])) {
+                    continue;
+                }
+                [$query, $column, $table] = match ($source) {
+                    'reply' => [$activity->discussionNotifications($user, $site), 'notification.id', 'community_notifications'],
+                    'owner' => [OwnerNotifications::visible($user, $site), 'alert.id', 'owner_notifications'],
+                    'announcement' => [Announcements::visible($user->id), 'receipt.id', 'announcement_receipts'],
+                };
+                $ids = $groups[$source];
+                $found = $query->whereIn($column, $ids)->orderBy($column)->lockForUpdate()->pluck($column);
+                abort_unless($found->count() === count($ids), 404);
+                DB::table($table)->where('user_id', $user->id)->whereIn('id', $ids)
+                    ->whereNull('read_at')->update(['read_at' => now()]);
+            }
+        }, attempts: 3);
+
+        $params = $this->feedFilters($navigation, $filters);
+        if (($navigation['page'] ?? 1) > 1) {
+            $remaining = $this->feedQuery($request, $activity, $sources, $navigation, $filters)?->count() ?? 0;
+            $params = $this->clampPage($params + ['page' => $navigation['page']], 'page', $remaining);
+        }
+
+        return redirect(LocationScope::detailUrl('/account/notifications', $params))->with('status', 'Notifications marked as read.');
+    }
+
+    private function feedQuery(Request $request, AccountActivity $activity, array $sources, array $navigation, array $filters): ?Builder
+    {
+        $site = $request->attributes->get('site');
+        $user = $request->user();
+        $queries = [];
+        if (isset($sources['reply'])) {
+            $queries[] = $activity->discussionNotifications($user, $site)
+                ->selectRaw("'reply' as source, notification.id, notification.created_at, notification.read_at, notification.reply_id as target_id, thread.id as thread_id, thread.title, actor.name as actor_name, NULL as kind, NULL as decision, NULL as body");
+        }
+        if (isset($sources['owner'])) {
+            $queries[] = OwnerNotifications::visible($user, $site)
+                ->selectRaw("'owner' as source, alert.id, alert.created_at, alert.read_at, alert.target_id, NULL as thread_id, NULL as title, NULL as actor_name, alert.kind, alert.decision, NULL as body");
+        }
+        if (isset($sources['announcement'])) {
+            $queries[] = Announcements::visible($user->id)
+                ->selectRaw("'announcement' as source, receipt.id, receipt.created_at, receipt.read_at, NULL as target_id, NULL as thread_id, announcement.title, NULL as actor_name, NULL as kind, NULL as decision, announcement.body");
+        }
+        if ($queries === []) {
+            return null;
+        }
+        $union = array_shift($queries);
+        foreach ($queries as $query) {
+            $union->unionAll($query);
+        }
+
+        return DB::query()->fromSub($union, 'activity')
+            ->when(($navigation['view'] ?? null) === 'unread', fn ($query) => $query->whereNull('read_at'))
+            ->when($navigation['source'] ?? null, fn ($query, $source) => $query->where('source', $source))
+            ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
+            ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')));
+    }
+
     public function index(Request $request, AccountActivity $activity)
     {
         $site = $request->attributes->get('site');
         $user = $request->user();
         $filters = $this->viewFilters($request);
-        $navigation = $request->validate(['view' => 'nullable|in:all,unread', 'page' => 'nullable|integer|min:1|max:9999999']);
+        $navigation = $this->navigationFilters($request);
+        $source = $navigation['source'] ?? null;
+        $sourceOptions = $this->sources($request);
+        $feedFilters = $this->feedFilters($navigation, $filters);
         $view = $navigation['view'] ?? 'all';
         $counts = $activity->counts($user, $site);
         // The layout displays these same counts. Share only this request's
@@ -184,36 +290,13 @@ final class AccountNotificationsController extends Controller
         $request->attributes->set('notification_index_activity', [
             'member' => $user->id, 'site' => $site->id, 'counts' => $counts,
         ]);
-        $discussionsEnabled = app(Community::class)->enabled($site, 'community');
         // Old notification links may still contain a section-specific page number.
         $legacyPage = isset($filters['announcement_view']) && ! isset($filters['submission_view'])
             ? ($filters['announcements'] ?? 1) : ($filters['updates'] ?? 1);
-        $queries = [];
-        if ($discussionsEnabled) {
-            $queries[] = $activity->discussionNotifications($user, $site)
-                ->selectRaw("'reply' as source, notification.id, notification.created_at, notification.read_at, notification.reply_id as target_id, thread.id as thread_id, thread.title, actor.name as actor_name, NULL as kind, NULL as decision, NULL as body");
-        }
-        if (OwnerNotifications::enabled()) {
-            $queries[] = OwnerNotifications::visible($user, $site)
-                ->selectRaw("'owner' as source, alert.id, alert.created_at, alert.read_at, alert.target_id, NULL as thread_id, NULL as title, NULL as actor_name, alert.kind, alert.decision, NULL as body");
-        }
-        if (Announcements::enabled()) {
-            $queries[] = Announcements::visible($user->id)
-                ->selectRaw("'announcement' as source, receipt.id, receipt.created_at, receipt.read_at, NULL as target_id, NULL as thread_id, announcement.title, NULL as actor_name, NULL as kind, NULL as decision, announcement.body");
-        }
-        $feed = null;
-        if ($queries !== []) {
-            $union = array_shift($queries);
-            foreach ($queries as $query) {
-                $union->unionAll($query);
-            }
-            $feed = DB::query()->fromSub($union, 'activity')
-                ->when($view === 'unread', fn ($query) => $query->whereNull('read_at'))
-                ->when(($filters['submission_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'owner')->orWhereNull('read_at')))
-                ->when(($filters['announcement_view'] ?? null) === 'unread', fn ($query) => $query->where(fn ($type) => $type->where('source', '!=', 'announcement')->orWhereNull('read_at')))
-                ->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
-                ->paginate(self::PAGE_SIZE, ['*'], 'page', (int) ($navigation['page'] ?? $legacyPage))->appends(['view' => $view] + array_filter($filters, fn ($key) => in_array($key, ['submission_view', 'announcement_view'], true), ARRAY_FILTER_USE_KEY) + LocationScope::detailParams());
-        }
+        $feed = $this->feedQuery($request, $activity, $sourceOptions, $navigation, $filters)
+            ?->orderByDesc('created_at')->orderByDesc('id')->orderBy('source')
+            ->paginate(self::PAGE_SIZE, ['*'], 'page', (int) ($navigation['page'] ?? $legacyPage))
+            ->appends(['view' => $view] + $feedFilters + LocationScope::detailParams());
         $items = collect($feed?->items() ?? []);
         $replyItems = $items->where('source', 'reply');
         $ownerDestinations = OwnerNotifications::recordDestinations($items->where('source', 'owner'));
@@ -237,7 +320,7 @@ final class AccountNotificationsController extends Controller
         $jobAlertsEnabled = $jobSearchesEnabled && $preferences['job_summary'];
         $matchingSearches = $jobAlertsEnabled ? JobSearches::alertingSearchCount($user->id, $site) : 0;
 
-        return response()->view('account.notifications', compact('counts', 'view', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobSearchesEnabled', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'privatePushTest', 'broadcastEnabled', 'broadcastOptedIn'))
+        return response()->view('account.notifications', compact('counts', 'view', 'source', 'sourceOptions', 'feedFilters', 'feed', 'items', 'preferencesEnabled', 'preferences', 'jobSearchesEnabled', 'jobAlertsEnabled', 'matchingSearches', 'directReplies', 'eventThreads', 'ownerDestinations', 'pushEnabled', 'pushDelivery', 'pushKey', 'pushDevices', 'privatePushTest', 'broadcastEnabled', 'broadcastOptedIn'))
             ->header('Cache-Control', 'private, no-store');
     }
 }

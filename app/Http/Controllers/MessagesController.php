@@ -48,18 +48,22 @@ class MessagesController extends Controller
         $filters = $this->inboxFilters($request, $extended, $direct);
         $unread = fn ($messages) => $messages->where('sender_id', '!=', $id)
             ->whereRaw('messages.id > CASE WHEN conversations.buyer_id = ? THEN conversations.buyer_last_read_id ELSE conversations.seller_last_read_id END', [$id]);
+        $attachmentsEnabled = MessageAttachments::enabled();
+        $documentsEnabled = MessageDocuments::enabled();
         $threads = Conversation::forMember($id)
             ->when(($filters['role'] ?? null) === 'sent', fn ($query) => $query->where('buyer_id', $id))
             ->when(($filters['role'] ?? null) === 'received', fn ($query) => $query->where('seller_id', $id))
             ->when(($filters['kind'] ?? null) === 'marketplace', fn ($query) => $query->whereNotNull('listing_id'))
             ->when(($filters['kind'] ?? null) === 'business', fn ($query) => $query->whereNull('listing_id')->whereNotNull('inquiry_business_id')->whereNull('inquiry_job_id'))
             ->when(($filters['kind'] ?? null) === 'job', fn ($query) => $query->whereNull('listing_id')->whereNotNull('inquiry_job_id'))
-            ->when(in_array($filters['kind'] ?? null, ['member', 'official'], true), fn ($query) => $query->where('direct_kind', $filters['kind']))
+            ->when(in_array($filters['kind'] ?? null, ['member', 'official', 'property'], true), fn ($query) => $query->where('direct_kind', $filters['kind']))
             ->when($extended, function ($query) use ($filters, $id) {
                 $column = 'CASE WHEN buyer_id = ? THEN buyer_archived_at ELSE seller_archived_at END';
                 $query->whereRaw($column.(($filters['view'] ?? null) === 'archived' ? ' IS NOT NULL' : ' IS NULL'), [$id]);
             })
-            ->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name', 'latestMessage'])
+            ->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name',
+                'latestMessage' => fn ($query) => $query->when($attachmentsEnabled, fn ($message) => $message->withExists('attachment'))
+                    ->when($documentsEnabled, fn ($message) => $message->withExists('document'))])
             ->withCount(['messages as unread' => $unread])
             ->addSelect(['blocked_by_me' => DB::table('user_blocks')->selectRaw('1')->where('user_id', $id)
                 ->whereRaw('blocked_id = CASE WHEN conversations.buyer_id = ? THEN conversations.seller_id ELSE conversations.buyer_id END', [$id])->limit(1)])
@@ -91,11 +95,11 @@ class MessagesController extends Controller
 
     private function inboxFilters(Request $request, ?bool $extended = null, ?bool $direct = null): array
     {
-        $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official',
+        $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official,property',
             'role' => 'nullable|in:sent,received', 'sort' => 'nullable|in:recent,oldest']);
         abort_if((($filters['view'] ?? null) === 'archived' || in_array($filters['kind'] ?? null, ['business', 'job'], true))
             && ! ($extended ?? MessagingExtensions::enabled()), 404);
-        abort_if(in_array($filters['kind'] ?? null, ['member', 'official'], true) && ! ($direct ?? DirectMessaging::enabled()), 404);
+        abort_if(in_array($filters['kind'] ?? null, ['member', 'official', 'property'], true) && ! ($direct ?? DirectMessaging::enabled()), 404);
 
         return $filters;
     }
@@ -103,7 +107,7 @@ class MessagesController extends Controller
     private function conversationReturnFilters(Request $request): array
     {
         BoundedPages::validate($request);
-        $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official',
+        $filters = $request->validate(['view' => 'nullable|in:unread,archived', 'q' => 'nullable|string|max:100', 'kind' => 'nullable|in:marketplace,business,job,member,official,property',
             'role' => 'nullable|in:sent,received', 'sort' => 'nullable|in:recent,oldest']);
         if ($request->query('page') > 1) {
             $filters['page'] = $request->query('page');
@@ -118,7 +122,7 @@ class MessagesController extends Controller
                 unset($filters['kind']);
             }
         }
-        if (! DirectMessaging::enabled() && in_array($filters['kind'] ?? null, ['member', 'official'], true)) {
+        if (! DirectMessaging::enabled() && in_array($filters['kind'] ?? null, ['member', 'official', 'property'], true)) {
             unset($filters['kind']);
         }
 

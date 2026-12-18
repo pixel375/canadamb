@@ -18,6 +18,17 @@
             $currentView = $filters['view'] ?? '';
             $inboxFilterCount = count(array_filter($params, fn ($value, $field) => $field !== 'sort' || $value !== 'recent', ARRAY_FILTER_USE_BOTH));
             $clearSearchUrl = \App\Support\LocationScope::detailUrl('/account/messages', $currentView ? ['view' => $currentView] : []);
+            $kindLabels = ['marketplace' => 'Marketplace', 'business' => 'Business inquiries', 'job' => 'Job inquiries'] + ($direct ? ['property' => 'Property inquiries', 'member' => 'Direct member', 'official' => 'Official administrator'] : []);
+            $filterLabels = array_filter([
+                'q' => $keyword !== '' ? 'Search: '.$keyword : null,
+                'kind' => $kindLabels[$kind] ?? null,
+                'role' => match ($filters['role'] ?? null) {
+                    'sent' => 'I contacted someone',
+                    'received' => 'Received inquiries',
+                    default => null,
+                },
+                'sort' => ($filters['sort'] ?? null) === 'oldest' ? 'Oldest first' : null,
+            ]);
             $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
@@ -26,7 +37,7 @@
                 @foreach(\App\Support\LocationScope::detailParams() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                 @if($unreadOnly || $archived)<input type="hidden" name="view" value="{{ $archived ? 'archived' : 'unread' }}">@endif
                 <input type="search" name="q" maxlength="100" value="{{ $keyword }}" placeholder="Search messages" aria-label="Search conversations">
-                @if($extended)<label class="message-kind-filter"><span>Conversation type</span><select name="kind"><option value="">All types</option>@foreach(['marketplace' => 'Marketplace', 'business' => 'Business inquiries', 'job' => 'Job inquiries'] + ($direct ? ['member' => 'Direct member', 'official' => 'Official administrator'] : []) as $key => $label)<option value="{{ $key }}" @selected($kind === $key)>{{ $label }}</option>@endforeach</select></label>@endif
+                @if($extended)<label class="message-kind-filter"><span>Conversation type</span><select name="kind"><option value="">All types</option>@foreach($kindLabels as $key => $label)<option value="{{ $key }}" @selected($kind === $key)>{{ $label }}</option>@endforeach</select></label>@endif
                 <label class="message-kind-filter"><span>My role</span><select name="role"><option value="">Any conversation</option><option value="sent" @selected(($filters['role'] ?? '') === 'sent')>I contacted someone</option><option value="received" @selected(($filters['role'] ?? '') === 'received')>Received inquiries</option></select></label>
                 <label class="message-kind-filter"><span>Sort</span><select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Recent activity</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest activity</option></select></label>
                 <button class="button button-primary" type="submit"><x-icon name="search" size="18"/> Search</button>
@@ -37,6 +48,13 @@
                 @if($extended)<a href="{{ $urlFor(['view' => 'archived']) }}" @if($archived) aria-current="page" @endif>Archived</a>@endif
                 @if($inboxFilterCount)<a href="{{ $clearSearchUrl }}">Clear search</a>@endif
             </nav>
+            @if($filterLabels)
+                <nav class="inbox-filter-chips" aria-label="Applied message filters">
+                    @foreach($filterLabels as $field => $label)
+                        <a class="discussion-filter-chip" href="{{ $urlFor(['view' => $currentView, $field => null]) }}" aria-label="Remove {{ $label }} filter">{{ $label }} <span aria-hidden="true">×</span></a>
+                    @endforeach
+                </nav>
+            @endif
             @if($readCutoff && !$archived)
                 <details class="form-stack mb-4">
                     <summary>Mark all messages as read</summary>
@@ -60,7 +78,13 @@
                             <strong>{{ $thread->title() }}</strong>
                             @if($extended)<span class="message-thread-kind @if($thread->currentOfficialInitiator()) official-message-label @endif">{{ $thread->kindLabel() }}</span>@endif
                             @if($thread->latestMessage)
-                                <span class="message-thread-preview">{{ $thread->latestMessage->sender_id === $member ? 'You: ' : '' }}{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($thread->latestMessage->body), 100) }}</span>
+                                @php($preview = \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($thread->latestMessage->body ?? ''), 100))
+                                @php($attachmentLabel = $thread->latestMessage->attachment_exists ? 'Photo attachment' : ($thread->latestMessage->document_exists ? 'Text attachment' : ''))
+                                <span class="message-thread-preview">{{ $thread->latestMessage->sender_id === $member ? 'You: ' : '' }}{{ $preview !== '' ? $preview : ($attachmentLabel ?: 'No message text') }}
+                                    @if($preview !== '' && $attachmentLabel)
+                                        <span role="img" aria-label="{{ $attachmentLabel }}" title="{{ $attachmentLabel }}"><x-icon :name="$thread->latestMessage->attachment_exists ? 'photo' : 'paperclip'" size="15"/></span>
+                                    @endif
+                                </span>
                             @endif
                         </span>
                         <span class="message-thread-meta">

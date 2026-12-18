@@ -220,6 +220,23 @@ class ExtendedMessagingTest extends TestCase
         }
     }
 
+    public function test_property_inquiry_filter_is_available_to_participants_on_both_portals(): void
+    {
+        config(['network.extended_messaging' => true, 'network.direct_messaging' => true]);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $stranger = User::factory()->create();
+        $thread = Conversation::create(['buyer_id' => $buyer->id, 'seller_id' => $seller->id,
+            'inquiry_key' => \App\Support\PropertyInquiry::key(1, $buyer->id, $seller->id), 'inquiry_title' => 'Private property inquiry fixture', 'direct_kind' => 'property']);
+        $thread->messages()->create(['sender_id' => $buyer->id, 'body' => 'Availability question.']);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $url = $host.'/account/messages?kind=property';
+            $this->actingAs($buyer)->get($url)->assertOk()->assertSee('Private property inquiry fixture')->assertSee('Property inquiries');
+            $this->actingAs($seller)->get($url)->assertOk()->assertSee('Private property inquiry fixture');
+            $this->actingAs($stranger)->get($url)->assertOk()->assertDontSee('Private property inquiry fixture');
+        }
+    }
+
     public function test_filtered_inbox_returns_to_the_original_page(): void
     {
         config(['network.extended_messaging' => true]);

@@ -364,6 +364,12 @@ Population review: the existing [2026-12-12 tranche receipt](MANITOBA_POPULATION
 
 Exact .255 backend 50312435059 reached 507 tests with 52 failures caused by the homepage template parse error; WebKit and Other Rural browser runs failed at the fixture homepage readiness check. Three new adjacent Blade conditional terminators were not compiled as intended. Use a single combined condition for each province-wide discovery link, leaving the requested feature and regression assertions unchanged. No workflow or deployment guard modifications; .255 was not deployed.
 
-### v0.9.257 — direct detail-navigation acceptance (CI pending)
+### v0.9.257 — direct detail-navigation acceptance (verified private live)
 
 .256 restored all homepage render paths; backend 50312918145 completed 507 tests, with one failure counting the old job section anchors. WebKit passed; authenticated desktop browser and private gallery regressions passed before staged browser 50312917965 failed an obsolete minimum business-section shortcut count. Public job and business headers deliberately place prominent application/contact links outside the secondary section list. Preserve the existing unique/focusable target coverage across the header action and secondary links, and assert the primary links are not duplicated. All actual website changes and existing unrelated assertions retained. No runtime or workflow changes in .257; .256 was not eligible for deployment.
+
+Exact .257 guarded private release [50314718190](https://github.com/pixel375/canadamb/actions/runs/50314718190) passed, including the independent database/PWA verification. Both portal gates remained in place.
+
+### v0.9.258 — member activity and inbox (CI pending)
+
+Unified Notifications can filter reply, submission and announcement activity independently of unread status. Members can mark one notification or the exact unread records displayed on a page as read without opening their targets; recipient/portal scope, atomic mixed-type writes, later arrivals, idempotence and filtered pagination are covered. Followed discussions link directly to unread replies while retaining reply history. Messages display attachment-only previews without exposing attachments, provide removable search/type/role/sort chips, and include property inquiries as a separate type. Email preference navigation preserves browsing context. No schema, workflow, delivery, activation, news, or password gate changes.

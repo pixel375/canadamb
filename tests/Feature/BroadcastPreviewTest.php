@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Business;
+use App\Models\CommunityThread;
+use App\Models\Location;
 use App\Models\User;
 use App\Support\BroadcastConsent;
+use App\Support\OwnerNotifications;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -145,5 +148,77 @@ class BroadcastPreviewTest extends TestCase
         $this->assertDatabaseCount('owner_notifications', 0);
         $this->assertDatabaseCount('broadcast_consents', 1);
         $this->assertSame(0, (int) DB::table('broadcast_consents')->value('opted_in'));
+    }
+
+    public function test_unified_notification_type_filters_and_selected_read_are_private_and_atomic(): void
+    {
+        config(['network.owner_notifications' => true, 'network.broadcast_previews' => true, 'network.announcement_delivery' => true]);
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole()->id;
+        $winnipeg = Location::where('slug', 'winnipeg')->sole()->id;
+        $reply = $this->notification($member, $other, $brandon, 'Selected local reply');
+        $remote = $this->notification($member, $other, $winnipeg, 'Remote reply');
+        $foreign = $this->notification($other, $member, $brandon, 'Foreign reply');
+        $hidden = $this->notification($member, $other, $brandon, 'Hidden reply', false);
+        $thread = CommunityThread::create(['author_id' => $member->id, 'location_id' => $brandon,
+            'title' => 'Owner submission fixture', 'body' => 'A submitted discussion.', 'category' => 'general']);
+        OwnerNotifications::record($member->id, 'discussion', $thread->id, 'approved');
+        $alert = DB::table('owner_notifications')->sole()->id;
+        $announcement = DB::table('announcements')->insertGetId([
+            'author_id' => $other->id, 'confirmation_hash' => hash('sha256', 'unified-feed-fixture'),
+            'title' => 'Selected announcement', 'body' => 'Private member announcement.',
+            'audience' => 'all', 'recipient_count' => 2, 'created_at' => now(),
+        ]);
+        $receipt = DB::table('announcement_receipts')->insertGetId(['announcement_id' => $announcement, 'user_id' => $member->id, 'created_at' => now()]);
+        $foreignReceipt = DB::table('announcement_receipts')->insertGetId(['announcement_id' => $announcement, 'user_id' => $other->id, 'created_at' => now()]);
+        $url = 'https://brandonmb.ca/account/notifications';
+        $this->actingAs($member)->get($url.'?view=unread&source=reply')->assertOk()
+            ->assertSee('Selected local reply')->assertDontSee('Remote reply')->assertDontSee('Selected announcement')
+            ->assertSee('Mark page read (1)')->assertSee('name="notices[]" value="reply:'.$reply.'"', false);
+        $this->get($url.'?source=owner')->assertOk()->assertViewHas('feed', fn ($feed) => $feed->total() === 1 && $feed->items()[0]->source === 'owner');
+        $this->get($url.'?source=announcement')->assertOk()->assertSee('Selected announcement')->assertDontSee('Selected local reply');
+        $later = $this->notification($member, $other, $brandon, 'Later reply');
+        foreach (['reply:'.$remote, 'reply:'.$foreign, 'reply:'.$hidden, 'announcement:'.$foreignReceipt] as $rejected) {
+            $this->post($url.'/read-selected', ['notices' => ['reply:'.$reply, 'owner:'.$alert, $rejected]])->assertNotFound();
+            $this->assertNull(DB::table('community_notifications')->where('id', $reply)->value('read_at'));
+            $this->assertNull(DB::table('owner_notifications')->where('id', $alert)->value('read_at'));
+        }
+        $this->postJson($url.'/read-selected', ['notices' => ['reply:'.$reply, 'reply:'.$reply]])->assertUnprocessable();
+        $this->post($url.'/read-selected', ['view' => 'unread', 'source' => 'reply', 'notices' => ['reply:'.$reply]])
+            ->assertRedirect('/account/notifications?view=unread&source=reply');
+        $this->post($url.'/read-selected', ['notices' => ['owner:'.$alert, 'announcement:'.$receipt]])->assertRedirect('/account/notifications');
+        $firstRead = DB::table('community_notifications')->where('id', $reply)->value('read_at');
+        $this->assertNotNull($firstRead);
+        $this->travel(2)->seconds();
+        $this->post($url.'/read-selected', ['notices' => ['reply:'.$reply]])->assertRedirect();
+        $this->assertSame($firstRead, DB::table('community_notifications')->where('id', $reply)->value('read_at'));
+        $this->assertNotNull(DB::table('owner_notifications')->where('id', $alert)->value('read_at'));
+        $this->assertNotNull(DB::table('announcement_receipts')->where('id', $receipt)->value('read_at'));
+        $this->assertNull(DB::table('announcement_receipts')->where('id', $foreignReceipt)->value('read_at'));
+        foreach ([$later, $remote, $foreign, $hidden] as $unread) {
+            $this->assertNull(DB::table('community_notifications')->where('id', $unread)->value('read_at'));
+        }
+        $this->getJson($url.'?source=invalid')->assertUnprocessable()->assertJsonValidationErrors('source');
+        $this->get($url.'?view=unread&source=reply')->assertOk()->assertSee('Later reply')->assertDontSee('Selected local reply');
+    }
+
+    private function notification(User $member, User $author, int $location, string $title, bool $approved = true): int
+    {
+        $thread = CommunityThread::create([
+            'author_id' => $author->id, 'location_id' => $location, 'title' => $title,
+            'body' => 'Local community discussion details', 'category' => 'general',
+        ]);
+        $thread->status = 'approved';
+        $thread->save();
+        $reply = $thread->replies()->create(['author_id' => $author->id, 'body' => 'A new neighbourhood update is available.']);
+        if ($approved) {
+            $reply->status = 'approved';
+            $reply->save();
+        }
+
+        return DB::table('community_notifications')->insertGetId([
+            'user_id' => $member->id, 'reply_id' => $reply->id, 'created_at' => now(),
+        ]);
     }
 }

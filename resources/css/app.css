@@ -2386,3 +2386,15 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .saved-listing-card .property-result-card { flex:1; }
 .saved-unavailable-shortcut a { display:inline-flex; min-height:44px; align-items:center; }
 .compact-account-settings .section-links { gap:6px; padding:9px; }
+
+/* Compact activity and inbox filter controls. */
+.notification-source-filter, .inbox-filter-chips { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.notification-source-filter .discussion-filter-chip, .inbox-filter-chips .discussion-filter-chip { display:inline-flex; align-items:center; gap:6px; min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.inbox-filter-chips .discussion-filter-chip span { flex:0 0 auto; font-size:1rem; }
+.notification-page-read { display:flex; justify-content:flex-end; margin-bottom:10px; }
+.notification-page-read .button { min-height:44px; }
+.notification-list .notification-feed-item { display:flex; align-items:center; gap:0; }
+.notification-feed-item > .notification-feed-open, .notification-feed-item > a { flex:1; min-width:0; }
+.notification-feed-item > .notification-mark-read { flex:0 0 auto; margin-right:4px; }
+.notification-mark-read .compact-icon { color:var(--muted); }
+.message-thread-preview svg { vertical-align:middle; margin-left:3px; }

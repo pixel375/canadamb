@@ -75,6 +75,7 @@ class MessageAttachmentsTest extends TestCase
         config(['network.message_attachments' => true]);
         $this->post($url, ['body' => 'Invalid', 'photo' => UploadedFile::fake()->create('document.pdf', 10, 'application/pdf')])->assertSessionHasErrors('photo');
         $this->post($url, ['photo' => UploadedFile::fake()->image('photo.png', 640, 480)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($base.'/account/messages')->assertOk()->assertSee('You: Photo attachment');
         $attachment = DB::table('message_attachments')->firstOrFail();
         Storage::disk(MessageAttachments::DISK)->assertExists($attachment->image_path);
         $download = $url.'/attachments/'.$attachment->message_id;

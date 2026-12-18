@@ -151,6 +151,10 @@ class AccountActivityNavigationTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
         $this->post($url.'/search', ['q' => 'Saturday'])->assertNotFound();
         $this->get($base.'?role=sent')->assertOk()->assertSee('Private search fixture');
+        $this->get($base.'?role=sent&q=Private&sort=oldest')->assertOk()
+            ->assertSee('aria-label="Remove Search: Private filter"', false)
+            ->assertSee('href="/account/messages?role=sent&amp;sort=oldest"', false)
+            ->assertSee('href="/account/messages?q=Private&amp;sort=oldest"', false);
         $this->get($base.'?role=received')->assertOk()->assertDontSee('Private search fixture');
         $this->actingAs($other)->get($base.'?role=received')->assertOk()->assertSee('Private search fixture');
         $listing->forceFill(['status' => 'active', 'published_at' => now(), 'expires_at' => now()->addDays(10)])->save();
@@ -279,6 +283,22 @@ class AccountActivityNavigationTest extends TestCase
             ->assertRedirect('/account/community-notifications?view=unread&q=fixture');
         $page = $this->get($url.'?view=unread&q=fixture')->assertOk();
         $this->assertCount(20, $page->viewData('notifications')->items());
+    }
+
+    public function test_unified_mark_page_read_clamps_the_filtered_unread_page(): void
+    {
+        $member = User::factory()->create();
+        $author = User::factory()->create();
+        $brandon = Location::where('slug', 'brandon')->sole()->id;
+        $first = $this->notification($member, $author, $brandon, 'Oldest reply');
+        for ($i = 1; $i <= 15; $i++) {
+            $this->notification($member, $author, $brandon, 'Newer reply '.$i);
+        }
+        $url = 'https://brandonmb.ca/account/notifications';
+        $this->actingAs($member)->get($url.'?view=unread&source=reply&page=2')->assertOk()->assertSee('Oldest reply')->assertSee('Mark page read (1)');
+        $this->post($url.'/read-selected', ['view' => 'unread', 'source' => 'reply', 'page' => 2, 'notices' => ['reply:'.$first]])
+            ->assertRedirect('/account/notifications?view=unread&source=reply');
+        $this->get($url.'?view=unread&source=reply')->assertViewHas('feed', fn ($feed) => $feed->total() === 15);
     }
 
     private function notification(User $member, User $author, int $location, string $title, bool $approved = true): int

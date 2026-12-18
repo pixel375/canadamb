@@ -11,7 +11,10 @@
                 <h1>Following discussions</h1>
                 <p>Keep track of conversations you've chosen to follow in this community.</p>
             </div>
-            <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications') }}"><x-icon name="bell" size="17"/> Reply notifications</a>
+            <div class="inline-actions">
+                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', ['view' => 'unread', 'source' => 'reply']) }}"><x-icon name="bell" size="17"/> Unread replies</a>
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications') }}">Reply notifications</a>
+            </div>
         </div>
         <x-saved-navigation current="following"/>
         <x-saved-search-disclosure :filters="$filters">
