@@ -83,8 +83,7 @@ class MemberAccessJourneyTest extends TestCase
         });
         $this->get($host.'/account/verify-email')->assertOk();
         $user->markEmailAsVerified();
-        $this->get($host.'/account/verify-email')->assertRedirect($host.$target);
-        $this->assertSessionMissing('url.intended');
+        $this->get($host.'/account/verify-email')->assertRedirect($host.$target)->assertSessionMissing('url.intended');
 
         $this->withSession(['url.intended' => 'https://outside.example/'])->get($host.'/account/verify-email')
             ->assertRedirect($host.'/account/listings');

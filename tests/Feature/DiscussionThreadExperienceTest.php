@@ -44,7 +44,7 @@ class DiscussionThreadExperienceTest extends TestCase
             ->assertSee('We can bring a trailer of seedlings this weekend.')
             ->assertSee('1 reply')
             ->assertSee('Sign in to participate')
-            ->assertSee('href="/auth/start"', false)
+            ->assertSee('href="/auth/start?return='.rawurlencode('/community/'.$thread->id).'"', false)
             ->assertDontSee('Hidden reply still awaiting moderation.')
             ->assertDontSee('private-garden@example.test')
             ->assertDontSee('id="reply-composer"', false)
