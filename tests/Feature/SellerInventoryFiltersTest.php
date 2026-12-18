@@ -90,6 +90,11 @@ class SellerInventoryFiltersTest extends TestCase
             ->assertRedirect('/users/'.$seller->id)->assertSessionHasErrors('condition');
         $this->get($url.'?browse=not-a-location&condition=unknown')->assertRedirect('/users/'.$seller->id)
             ->assertSessionHasErrors('condition');
+        $this->actingAs($seller)->get('https://canadamb.ca/account/profile?browse=brandon&condition=unknown')
+            ->assertRedirect('/account/profile?browse=brandon')->assertSessionHasErrors('condition');
+        $this->get('https://canadamb.ca/account/profile?browse=brandon')->assertOk()->assertSee('Elkhorn free table');
+        $this->get('https://brandonmb.ca/account/profile?browse=winnipeg&condition=unknown')
+            ->assertRedirect('/account/profile')->assertSessionHasErrors('condition');
         config(['network.member_profiles' => false]);
         $this->get($url.'?listing_page=99999999')->assertRedirect('/users/'.$seller->id)->assertSessionHasErrors('listing_page');
         $this->getJson($url.'?listing_page[]=1')->assertUnprocessable()->assertJsonValidationErrors('listing_page');

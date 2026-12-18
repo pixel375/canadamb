@@ -25,12 +25,12 @@ final class WeatherPreferencesController extends Controller
 
         $name = $request->input('community');
         if (! is_string($name) || LocalWeather::communityKey($name) === null) {
-            throw ValidationException::withMessages(['community' => 'Enter a Manitoba community name, not an address.']);
+            return $this->invalid($request, ['community' => 'Enter a Manitoba community name, not an address.']);
         }
 
         $matches = $weather->searchManitoba($name, $published);
         if ($matches === []) {
-            throw ValidationException::withMessages(['community' => 'No verified Manitoba matches. Try a different spelling or a nearby town.']);
+            return $this->invalid($request, ['community' => 'No verified Manitoba matches. Try a different spelling or a nearby town.'], ['community' => $name]);
         }
 
         $request->session()->put(self::MATCHES, [
@@ -45,10 +45,14 @@ final class WeatherPreferencesController extends Controller
     public function save(Request $request): RedirectResponse
     {
         abort_unless($request->attributes->get('site')->isNetwork() && MemberWeather::available(), 404);
-        $data = $request->validate([
-            'action' => 'required|in:save,reset',
-            'provider_id' => 'exclude_unless:action,save|required|integer|min:1',
-        ]);
+        try {
+            $data = $request->validate([
+                'action' => 'required|in:save,reset',
+                'provider_id' => 'exclude_unless:action,save|required|integer|min:1',
+            ]);
+        } catch (ValidationException $error) {
+            return $this->invalid($request, $error->errors());
+        }
         $member = $request->user()->id;
 
         if ($data['action'] === 'reset') {
@@ -63,7 +67,7 @@ final class WeatherPreferencesController extends Controller
             && ($offer['expires'] ?? 0) >= now()->timestamp ? $offer['places'] : [];
         $match = $matches[(int) $data['provider_id']] ?? null;
         if (! $match || ! LocalWeather::supported(MemberWeather::providerPlace($match))) {
-            throw ValidationException::withMessages(['provider_id' => 'Choose a Manitoba result from a fresh search.']);
+            return $this->invalid($request, ['provider_id' => 'Choose a Manitoba result from a fresh search.']);
         }
 
         DB::table('member_weather_preferences')->upsert([[
@@ -72,5 +76,15 @@ final class WeatherPreferencesController extends Controller
         $request->session()->forget(self::MATCHES);
 
         return redirect(LocationScope::detailUrl('/account/settings', [], '#weather-location-heading'))->with('status', 'Weather location saved.');
+    }
+
+    private function invalid(Request $request, array $errors, array $input = []): RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return redirect(LocationScope::detailUrl('/account/settings', [], '#weather-location-heading'))
+            ->withErrors($errors)->withInput($input);
     }
 }

@@ -122,7 +122,18 @@ class PublicController extends Controller
             $selectedCommunity = LocationScope::currentBrowsing($site);
             $otherRural = $site->isNetwork() && CommunitySuggestions::enabled();
 
-            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'selectedCommunity', 'otherRural'));
+            $community = app(Community::class);
+            $marketplaceEnabled = app(Marketplace::class)->enabled($site);
+            $communityLinks = array_filter([
+                '/marketplace' => $marketplaceEnabled ? 'Marketplace' : null,
+                '/real-estate' => $marketplaceEnabled && PublicProperties::enabled($site) ? 'Real estate' : null,
+                '/businesses' => app(BusinessDirectory::class)->enabled($site) ? 'Businesses' : null,
+                '/community' => $community->enabled($site, 'community') ? 'Discussions' : null,
+                '/events' => $community->enabled($site, 'events') ? 'Events' : null,
+                '/jobs' => app(JobBoard::class)->enabled($site) ? 'Jobs' : null,
+            ]);
+
+            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'selectedCommunity', 'otherRural', 'communityLinks'));
         }
         abort_unless($site->isNetwork(), 404);
         BoundedPages::validate($request);

@@ -21,7 +21,7 @@
         <div class="page-intro"><div><h1>Community events</h1><p>@if(isset($filters['radius'])) Find upcoming events within {{ $filters['radius'] }} km of {{ $place?->name }} (straight-line distance). Communities without known coordinates are excluded. @else Find upcoming events in {{ $place?->name ?? 'Manitoba' }}. @endif</p></div><a class="button button-primary" href="{{ $createEventUrl }}">Submit an event</a></div>
         <div class="inline-actions mb-4">
             @if(app(\App\Support\Community::class)->enabled($eventSite, 'community'))<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', $place) }}"><x-icon name="discussions" size="17"/> Discussions</a>@endif
-            @auth<a class="button button-outline" href="/account/events">My events</a>@endauth
+            @auth<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">My events</a>@endauth
         </div>
         @php
             $periodParams = array_diff_key($returnFilters, ['period' => true, 'month' => true, 'day' => true, 'page' => true]);
@@ -116,7 +116,23 @@
                     @if($item->endLabel())<p class="field-note">{{ $item->isDateOnly() ? 'Through' : 'Ends' }} {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ $eventDetailUrl($item->id) }}">Event details <x-icon name="arrow" size="16"/></a>
                     @if(isset($discussionIds[$item->id]))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussionIds[$item->id]) }}">Discussion <x-icon name="messages" size="16"/></a>@endif
                 </div></article>
-            @empty<div class="panel market-results-empty"><h3>No upcoming events match these filters.</h3><div class="inline-actions">@if($activeCount)<a class="button button-outline" href="{{ $clearUrl }}">Clear filters</a>@endif @if($eventSite->isNetwork() && $place)<a class="button button-outline" href="{{ $wideUrl }}">Search all Manitoba</a>@endif <a class="text-link" href="{{ $createEventUrl }}">Submit an event</a></div></div>@endforelse
+            @empty
+                <div class="panel market-results-empty">
+                    <h3>{{ $items->total() ? 'No events on this page' : ($activeCount ? 'No upcoming events match these filters.' : 'No upcoming events yet') }}</h3>
+                    <div class="inline-actions">
+                        @if($items->total())
+                            <a class="button button-primary" href="{{ $items->url(1) }}">First page of events</a>
+                        @endif
+                        @if($activeCount)
+                            <a class="button button-outline" href="{{ $clearUrl }}">Clear filters</a>
+                        @endif
+                        @if($eventSite->isNetwork() && $place)
+                            <a class="button button-outline" href="{{ $wideUrl }}">Search all Manitoba</a>
+                        @endif
+                        <a class="text-link" href="{{ $createEventUrl }}">Submit an event</a>
+                    </div>
+                </div>
+            @endforelse
         </div>
         {{ $items->links() }}
         </div>

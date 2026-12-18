@@ -32,7 +32,7 @@ final class SearchRecovery
         // controller's normal record/participant checks. Never recover an
         // authorization, missing-record, or malformed evidence/cursor error.
         $fields = array_keys($error->errors());
-        $profile = (bool) preg_match('~^users/[1-9][0-9]*$~D', $request->path())
+        $profile = ($request->is('account/profile') || (bool) preg_match('~^users/[1-9][0-9]*$~D', $request->path()))
             && ! array_diff($fields, ['q', 'category', 'condition', 'min_price', 'max_price', 'sort', 'inventory_location',
                 'listing_page', 'discussion_page', 'business_page', 'active_property_page', 'sold_property_page']);
         $inbox = (bool) preg_match('~^account/messages/[1-9][0-9]*$~D', $request->path())

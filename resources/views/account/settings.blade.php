@@ -86,7 +86,7 @@
                 <p class="field-note">Separate from your browsing community. CanadaMB doesn’t use your device location or IP address.</p>
                 <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location/search') }}">@csrf
                     <label>Manitoba community <input name="community" maxlength="80" value="{{ is_string(old('community')) ? old('community') : '' }}" required></label>
-                    @error('community')<p role="alert">{{ $message }}</p>@enderror
+                    @if(session('errors')?->has('community'))<p role="alert">{{ session('errors')->first('community') }}</p>@endif
                     <button class="button button-outline">Find community</button>
                 </form>
                 @if(is_array($weatherOffer) && ($weatherOffer['member'] ?? null) === $member->id && ($weatherOffer['expires'] ?? 0) >= now()->timestamp)
@@ -103,7 +103,7 @@
                         <button class="button button-primary">Save weather location</button>
                     </form>
                 @endif
-                @error('provider_id')<p role="alert">{{ $message }}</p>@enderror
+                @if(session('errors')?->has('provider_id'))<p role="alert">{{ session('errors')->first('provider_id') }}</p>@endif
                 @if($weatherPreference)
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location') }}">@csrf
                         <input type="hidden" name="action" value="reset">

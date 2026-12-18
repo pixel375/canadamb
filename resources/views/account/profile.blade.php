@@ -94,17 +94,6 @@
                     <div class="inline-actions"><button class="button button-primary">Filter listings</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl($isOwn ? '/account/profile' : '/users/'.$member->id, [], '#member-listings') }}">Reset</a></div>
                 </form>
                 </x-saved-search-disclosure>
-                @php
-                    $filterLabels = [
-                        'q' => isset($filters['q']) ? 'Search: '.$filters['q'] : null,
-                        'category' => isset($filters['category']) ? 'Category: '.($categories->get($filters['category']) ?? 'Selected category') : null,
-                        'inventory_location' => $networkInventory && isset($filters['inventory_location']) ? 'Community: '.($inventoryLocations->get($filters['inventory_location']) ?? 'Selected community') : null,
-                        'condition' => isset($filters['condition']) ? 'Condition: '.\App\Support\Marketplace::CONDITIONS[$filters['condition']] : null,
-                        'min_price' => isset($filters['min_price']) ? 'Minimum price: $'.$filters['min_price'] : null,
-                        'max_price' => isset($filters['max_price']) ? 'Maximum price: $'.$filters['max_price'] : null,
-                        'sort' => match($filters['sort'] ?? 'recent') { 'price-low' => 'Sort: Price low to high', 'price-high' => 'Sort: Price high to low', default => null },
-                    ];
-                @endphp
                 <x-query-filter-chips :path="$isOwn ? '/account/profile' : '/users/'.$member->id" :filters="$filters" :labels="$filterLabels" fragment="#member-listings"/>
                 <p class="field-note">{{ $listings->total() }} matching {{ \Illuminate\Support\Str::plural('listing', $listings->total()) }}</p>
             @endif

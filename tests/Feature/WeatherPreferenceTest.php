@@ -145,7 +145,8 @@ class WeatherPreferenceTest extends TestCase
             ->assertRedirect('/account/settings#weather-location-heading');
         $this->get($base.'/account/settings')->assertOk()->assertSee('Weather location')->assertSee('Oak Lake')
             ->assertSee('value="Oak Lake"', false)->assertDontSee('value="8002"', false);
-        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => ['8001']])->assertSessionHasErrors('provider_id');
+        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => ['8001']])
+            ->assertRedirect('/account/settings#weather-location-heading')->assertSessionHasErrors('provider_id');
         $this->get($base.'/account/settings')->assertOk()->assertSee('Verified Manitoba results');
         $this->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => 8002])->assertSessionHasErrors('provider_id');
         $this->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => 8001])->assertSessionHasNoErrors()
@@ -157,7 +158,12 @@ class WeatherPreferenceTest extends TestCase
             ->assertDontSee('fixture-weather-preference-key');
         $this->post($base.'/account/settings/weather-location', ['action' => 'reset'])->assertRedirect('/account/settings#weather-location-heading');
         $this->assertDatabaseMissing('member_weather_preferences', ['user_id' => $member->id]);
-        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])->assertSessionHasErrors('community');
-        $this->get($base.'/account/settings')->assertOk()->assertSee('Enter a Manitoba community name, not an address.');
+        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])
+            ->assertRedirect('/account/settings#weather-location-heading')
+            ->assertSessionHasErrors(['community' => 'Enter a Manitoba community name, not an address.']);
+        $this->get($base.'/account/settings')->assertOk()->assertSee('Enter a Manitoba community name, not an address.')
+            ->assertSee('name="community" maxlength="80" value=""', false);
+        $this->postJson($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])
+            ->assertUnprocessable()->assertJsonValidationErrors('community');
     }
 }

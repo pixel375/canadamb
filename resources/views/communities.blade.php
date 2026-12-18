@@ -28,6 +28,16 @@
                 <a class="button button-primary" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Explore Manitoba</a>
             </section>
         @endif
+        @if($communityLinks)
+            <section class="panel form-stack mb-4">
+                <h2>Explore {{ $selectedCommunity?->name ?? 'Manitoba' }}</h2>
+                <nav class="inline-actions" aria-label="Browse selected community">
+                    @foreach($communityLinks as $path => $label)
+                        <a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl($site, $path, $selectedCommunity) }}">{{ $label }}</a>
+                    @endforeach
+                </nav>
+            </section>
+        @endif
         <section class="form-stack">
             <h2>{{ $site->isNetwork() ? 'Dedicated community websites' : 'Other community websites' }}</h2>
             <div class="place-grid">

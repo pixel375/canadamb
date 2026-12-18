@@ -19,7 +19,7 @@
             <div class="discussion-intro-actions">
                 @auth
                     @if(auth()->user()->hasVerifiedEmail())
-                        <a class="button button-outline" href="/account/discussions">My discussions</a>
+                        <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a>
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/followed-discussions') }}"><x-icon name="bell" size="17"/> Following</a>
                     @endif
                 @endauth
@@ -67,13 +67,16 @@
                     @if($threads->isEmpty())
                         @php
                             $activeFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '');
-                            $wideFilters = array_diff_key($activeFilters, ['location' => true]);
+                            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'page' => true]);
                         @endphp
                         <div class="discussion-empty">
                             <span class="discussion-empty-icon"><x-icon name="discussions" size="28"/></span>
-                            <h3>{{ empty($activeFilters) ? 'Start the conversation' : 'No discussions match these filters' }}</h3>
-                            <p>{{ empty($activeFilters) ? 'Have a question, a local tip, or something to share? Start the first discussion in your community.' : 'Try another category, or clear your filters to see more conversations.' }}</p>
+                            <h3>{{ $threads->total() ? 'No discussions on this page' : ($activeCount ? 'No discussions match these filters' : 'Start the conversation') }}</h3>
+                            <p>{{ $threads->total() ? 'Return to the first page of matching discussions.' : ($activeCount ? 'Try another category, or clear your filters to see more conversations.' : 'Have a question, a local tip, or something to share? Start the first discussion in your community.') }}</p>
                             <div class="discussion-empty-actions">
+                                @if($threads->total())
+                                    <a class="button button-primary" href="{{ $threads->url(1) }}">First page of discussions</a>
+                                @endif
                                 @if($activeCount)
                                     <a class="button button-outline" href="{{ $clearUrl }}">Clear search filters</a>
                                 @endif

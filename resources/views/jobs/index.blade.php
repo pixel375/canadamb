@@ -9,7 +9,7 @@
             $localSite = request()->attributes->get('site')->location;
             $scope = \App\Support\LocationScope::preserveAll(!$localSite && filled($activeFilters['location'] ?? null) ? ['location' => $activeFilters['location']] : []);
             $clearUrl = '/jobs'.($scope ? '?'.http_build_query($scope) : '');
-            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
+            $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true, 'page' => true]) + ['location' => ''];
             if (($wideFilters['sort'] ?? null) === 'nearest') {
                 unset($wideFilters['sort']);
             }
@@ -72,9 +72,12 @@
             @if($items->isEmpty())
                 <div class="market-results-empty">
                     <span class="empty-icon" aria-hidden="true"><x-icon name="search" size="23"/></span>
-                    <h3>{{ $activeFilters ? 'No active jobs match these filters.' : 'No active jobs posted yet' }}</h3>
-                    <p>{{ $activeFilters ? 'Try another keyword or fewer filters to find more opportunities.' : 'Check back for new opportunities from Manitoba employers.' }}</p>
+                    <h3>{{ $items->total() ? 'No jobs on this page' : ($resettableFilterCount ? 'No active jobs match these filters.' : 'No active jobs posted yet') }}</h3>
+                    <p>{{ $items->total() ? 'Return to the first page of matching jobs.' : ($resettableFilterCount ? 'Try another keyword or fewer filters to find more opportunities.' : 'Check back for new opportunities from Manitoba employers.') }}</p>
                     <div class="market-empty-actions">
+                        @if($items->total())
+                            <a class="button button-primary" href="{{ $items->url(1) }}">First page of jobs</a>
+                        @endif
                         @if($resettableFilterCount)
                             <a class="button button-outline" href="{{ $clearUrl }}">Clear search filters</a>
                         @endif

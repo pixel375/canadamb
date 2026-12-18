@@ -68,6 +68,10 @@ class JobPostingTest extends TestCase
         $this->get($base.'/'.$items[0]->id)->assertOk()->assertSee('More jobs from this employer')->assertSee('Second local mechanic')
             ->assertDontSee('Remote community mechanic')->assertDontSee('Private mechanic fixture');
         $this->get($base.'?employer=nonexistent')->assertOk()->assertDontSee('First local mechanic');
+        $this->get('https://canadamb.ca/jobs?location=Brandon&employer=fixture%20repair&page=2')->assertOk()
+            ->assertSee('No jobs on this page')->assertSee('First page of jobs')->assertSee('page=1', false);
+        $this->get($base.'?page=2')->assertOk()->assertSee('No jobs on this page')
+            ->assertSee('First page of jobs')->assertDontSee('Search all Manitoba');
         $detail = '/jobs/'.$items[0]->id;
         $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca'.$detail.'?browse=')->assertOk()
             ->assertSee('href="/jobs?location="', false)->assertSee('href="/businesses/'.$business->slug.'?browse="', false);
