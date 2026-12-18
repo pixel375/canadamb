@@ -76,6 +76,21 @@ class WeatherPreferenceTest extends TestCase
             && $request['q'] === '49.884,-97.146');
     }
 
+    public function test_account_without_signup_community_uses_winnipeg_not_device_preference(): void
+    {
+        $member = User::factory()->create();
+        Http::fake(['https://api.weatherapi.com/v1/current.json*' => Http::response(['current' => [
+            'temp_c' => -6, 'condition' => ['text' => 'Clear'], 'last_updated_epoch' => now()->timestamp,
+        ]])]);
+        $this->actingAs($member)->withCookie('canadamb_community', 'brandon')
+            ->getJson('https://canadamb.ca/local-weather/account?location=brandon')
+            ->assertOk()->assertJsonPath('place', 'Winnipeg');
+        $this->get('https://canadamb.ca/account/settings')->assertOk()
+            ->assertSee('Default location')->assertSee('Browsing community')
+            ->assertSee('href="/local-weather/account/forecast"', false);
+        Http::assertSent(fn ($request) => $request['q'] === '49.884,-97.146');
+    }
+
     public function test_forecast_uses_same_weather_scope_and_caches_only_valid_fields(): void
     {
         $member = User::factory()->create();
@@ -99,6 +114,7 @@ class WeatherPreferenceTest extends TestCase
         $path = 'https://canadamb.ca/local-weather/account/forecast';
         $this->get($path.'?location=brandon')->assertOk()->assertSee('Winnipeg forecast')
             ->assertSee('Fixture snow')->assertSee('Fixture hourly')->assertSee('Feels like -12°C')
+            ->assertSee('href="/account/settings#weather-location-heading"', false)
             ->assertDontSee('Invalid hour')->assertDontSee('never-render-provider-body')
             ->assertDontSee('fixture-weather-preference-key')->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertHeader('Referrer-Policy', 'no-referrer');
@@ -106,7 +122,7 @@ class WeatherPreferenceTest extends TestCase
         Http::assertSentCount(1);
         $this->get('https://brandonmb.ca/local-weather/account/forecast')->assertNotFound();
         $this->get('https://brandonmb.ca/local-weather/'.$winnipeg->id.'/forecast')->assertNotFound();
-        $this->get('https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast')->assertOk()->assertSee('Brandon forecast');
+        $this->get('https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast')->assertOk()->assertSee('Brandon forecast')->assertDontSee('Change weather location');
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request['days'] === 3 && $request['q'] === '49.884,-97.146');
     }
@@ -126,18 +142,22 @@ class WeatherPreferenceTest extends TestCase
         ]);
         $this->actingAs($member)
             ->post($base.'/account/settings/weather-location/search', ['community' => 'Oak Lake'])
-            ->assertRedirect('/account/settings');
+            ->assertRedirect('/account/settings#weather-location-heading');
         $this->get($base.'/account/settings')->assertOk()->assertSee('Weather location')->assertSee('Oak Lake')
-            ->assertDontSee('value="8002"', false);
+            ->assertSee('value="Oak Lake"', false)->assertDontSee('value="8002"', false);
+        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => ['8001']])->assertSessionHasErrors('provider_id');
+        $this->get($base.'/account/settings')->assertOk()->assertSee('Verified Manitoba results');
         $this->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => 8002])->assertSessionHasErrors('provider_id');
         $this->post($base.'/account/settings/weather-location', ['action' => 'save', 'provider_id' => 8001])->assertSessionHasNoErrors()
-            ->assertRedirect('/account/settings');
+            ->assertRedirect('/account/settings#weather-location-heading');
         $this->assertDatabaseHas('member_weather_preferences', ['user_id' => $member->id, 'place_name' => 'Oak Lake']);
         $this->post($base.'/account/data-export', ['current_password' => 'password', 'section' => 'weather-preferences'])
             ->assertOk()->assertJsonPath('records.0.place_name', 'Oak Lake')->assertJsonMissingPath('records.0.latitude');
         $this->getJson($base.'/local-weather/account')->assertOk()->assertJsonPath('place', 'Oak Lake')
             ->assertDontSee('fixture-weather-preference-key');
-        $this->post($base.'/account/settings/weather-location', ['action' => 'reset'])->assertRedirect('/account/settings');
+        $this->post($base.'/account/settings/weather-location', ['action' => 'reset'])->assertRedirect('/account/settings#weather-location-heading');
         $this->assertDatabaseMissing('member_weather_preferences', ['user_id' => $member->id]);
+        $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])->assertSessionHasErrors('community');
+        $this->get($base.'/account/settings')->assertOk()->assertSee('Enter a Manitoba community name, not an address.');
     }
 }

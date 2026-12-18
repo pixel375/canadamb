@@ -584,6 +584,57 @@ if (adminMenu) {
 Alpine.start();
 
 
+// Profile photo preview stays local and never replaces the saved picture until submission.
+for (const input of document.querySelectorAll('[data-avatar-photo]')) {
+    const form = input.closest('form');
+    const selection = form.querySelector('[data-avatar-selection]');
+    const preview = form.querySelector('[data-avatar-preview]');
+    const clearButton = form.querySelector('[data-avatar-clear]');
+    const feedback = form.querySelector('[data-avatar-feedback]');
+    let url = null;
+    const release = () => {
+        preview.onerror = null;
+        preview.onload = null;
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        if (url) URL.revokeObjectURL(url);
+        url = null;
+    };
+    const render = () => {
+        release();
+        const file = input.files[0];
+        selection.hidden = !file;
+        feedback.textContent = '';
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            feedback.textContent = 'Choose a JPEG, PNG or WebP picture up to 5 MB.';
+            return;
+        }
+        url = URL.createObjectURL(file);
+        const selectedUrl = url;
+        preview.onload = () => {
+            if (url !== selectedUrl) return;
+            preview.hidden = false;
+            feedback.textContent = 'Preview only. Save to update your public picture.';
+        };
+        preview.onerror = () => {
+            if (url !== selectedUrl) return;
+            release();
+            feedback.textContent = 'Preview unavailable. Choose another picture.';
+        };
+        preview.src = url;
+    };
+    input.addEventListener('change', render);
+    clearButton.addEventListener('click', () => {
+        input.value = '';
+        render();
+        input.focus();
+    });
+    window.addEventListener('pagehide', release);
+    window.addEventListener('pageshow', render);
+    render();
+}
+
 // Preview only locally selected listing photos; never upload before submission.
 for (const input of document.querySelectorAll('[data-listing-photos]')) {
     const form = input.closest('form');

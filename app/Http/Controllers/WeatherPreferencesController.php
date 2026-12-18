@@ -39,7 +39,7 @@ final class WeatherPreferencesController extends Controller
             'places' => $matches,
         ]);
 
-        return redirect(LocationScope::detailUrl('/account/settings'));
+        return redirect(LocationScope::detailUrl('/account/settings', [], '#weather-location-heading'))->withInput(['community' => $name]);
     }
 
     public function save(Request $request): RedirectResponse
@@ -55,7 +55,7 @@ final class WeatherPreferencesController extends Controller
             DB::table('member_weather_preferences')->where('user_id', $member)->delete();
             $request->session()->forget(self::MATCHES);
 
-            return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Weather uses your account community.');
+            return redirect(LocationScope::detailUrl('/account/settings', [], '#weather-location-heading'))->with('status', 'Default weather location restored.');
         }
 
         $offer = $request->session()->get(self::MATCHES);
@@ -71,6 +71,6 @@ final class WeatherPreferencesController extends Controller
         ]], ['user_id'], ['provider_id', 'place_name', 'latitude', 'longitude', 'updated_at']);
         $request->session()->forget(self::MATCHES);
 
-        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Weather location saved.');
+        return redirect(LocationScope::detailUrl('/account/settings', [], '#weather-location-heading'))->with('status', 'Weather location saved.');
     }
 }

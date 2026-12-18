@@ -37,8 +37,14 @@
                 @if($avatarEnabled && $member->hasVerifiedEmail() && !\App\Support\AccountRestrictions::blocked($member->id))
                     <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/avatar') }}" enctype="multipart/form-data">@csrf
                         <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
-                        <label>Choose picture<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
-                        <p class="field-note">JPEG, PNG or WebP, up to 5 MB. Your picture is public.</p>
+                        <label>Choose picture<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-avatar-photo required></label>
+                        <div class="avatar-upload-selection" data-avatar-selection hidden>
+                            <img class="avatar-upload-preview" data-avatar-preview alt="Selected profile picture preview" width="96" height="96" hidden>
+                            <button type="button" class="button button-outline" data-avatar-clear>Clear selection</button>
+                        </div>
+                        <p class="field-note" data-avatar-feedback role="status" aria-live="polite"></p>
+                        <p class="field-note">JPEG, PNG or WebP, up to 5 MB. Your picture is public after saving.</p>
+                        @error('photo')<p role="alert">{{ $message }}</p>@enderror
                         <button class="button button-primary">Update picture</button>
                     </form>
                 @endif
@@ -74,10 +80,12 @@
             @elseif(\App\Support\MemberWeather::available() && \App\Support\LocalWeather::configured(app(\App\Support\NetworkSettings::class)->forSite($weatherSite)))
                 @php($weatherPreference = \App\Support\MemberWeather::preference($member->id))
                 @php($weatherOffer = session(\App\Http\Controllers\WeatherPreferencesController::MATCHES))
-                <p>{{ $weatherPreference?->place_name ?? 'Uses your account community.' }}</p>
-                <p class="field-note">This changes weather only. CanadaMB doesn’t use your device location or IP address.</p>
+                @php($accountWeatherCommunity = \App\Support\MemberWeather::accountCommunity($member->id))
+                <p><strong>{{ $weatherPreference?->place_name ?? $accountWeatherCommunity?->name ?? 'Winnipeg' }}</strong> <span class="field-note">({{ $weatherPreference ? 'Custom weather location' : ($accountWeatherCommunity ? 'Account community' : 'Default location') }})</span></p>
+                <a class="text-link" href="/local-weather/account/forecast">View forecast</a>
+                <p class="field-note">Separate from your browsing community. CanadaMB doesn’t use your device location or IP address.</p>
                 <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location/search') }}">@csrf
-                    <label>Manitoba community <input name="community" maxlength="80" value="{{ old('community') }}" required></label>
+                    <label>Manitoba community <input name="community" maxlength="80" value="{{ is_string(old('community')) ? old('community') : '' }}" required></label>
                     @error('community')<p role="alert">{{ $message }}</p>@enderror
                     <button class="button button-outline">Find community</button>
                 </form>
@@ -88,18 +96,18 @@
                             <select name="provider_id" required>
                                 <option value="">Choose a community</option>
                                 @foreach($weatherOffer['places'] as $result)
-                                    <option value="{{ $result['provider_id'] }}">{{ $result['place_name'] }}, Manitoba ({{ round($result['latitude'], 2) }}°, {{ round($result['longitude'], 2) }}°)</option>
+                                    <option value="{{ $result['provider_id'] }}" @selected(old('provider_id') === (string) $result['provider_id'] || old('provider_id') === $result['provider_id'])>{{ $result['place_name'] }}, Manitoba ({{ round($result['latitude'], 2) }}°, {{ round($result['longitude'], 2) }}°)</option>
                                 @endforeach
                             </select>
                         </label>
-                        @error('provider_id')<p role="alert">{{ $message }}</p>@enderror
                         <button class="button button-primary">Save weather location</button>
                     </form>
                 @endif
+                @error('provider_id')<p role="alert">{{ $message }}</p>@enderror
                 @if($weatherPreference)
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/weather-location') }}">@csrf
                         <input type="hidden" name="action" value="reset">
-                        <button class="button button-outline">Use my account community</button>
+                        <button class="button button-outline">{{ $accountWeatherCommunity ? 'Use my account community' : 'Use Winnipeg default' }}</button>
                     </form>
                 @endif
             @else
@@ -111,7 +119,7 @@
             <h2 id="device-preferences-heading" tabindex="-1" class="section-link-target">Device preferences</h2>
             <div class="device-community-setting">
                 <?php $settingsSite = request()->attributes->get("site"); $savedCommunity = \App\Support\LocationScope::preferred($settingsSite, request()->cookie(\App\Support\LocationScope::PREFERENCE_COOKIE)); ?>
-                <strong>Preferred community</strong>
+                <strong>Browsing community</strong>
                 <p>{{ $settingsSite->isNetwork() ? ($savedCommunity?->name ?? "All Manitoba") : $settingsSite->location?->name }}</p>
                 <a class="text-link" href="{{ $settingsSite->isNetwork() ? '/communities' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Change community <x-icon name="arrow" size="16"/></a>
             </div>

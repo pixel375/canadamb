@@ -271,7 +271,16 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
 
         await visit(member, city, '/account/settings');
         const avatar = member.locator('form[action="/account/settings/avatar"]');
-        await avatar.locator('input[type=file]').setInputFiles('database/professional-browser-avatar.png');
+        const avatarFile = avatar.locator('input[type=file]');
+        const avatarPreview = avatar.getByRole('img', { name: 'Selected profile picture preview' });
+        await avatarFile.setInputFiles('database/professional-browser-avatar.png');
+        await decoded(avatarPreview);
+        check((await avatarPreview.getAttribute('src')).startsWith('blob:'), 'Profile picture preview was not local');
+        await avatar.getByRole('button', { name: 'Clear selection' }).click();
+        check(await avatarFile.evaluate(input => input.files.length === 0), 'Profile picture clear did not reset the file input');
+        check(!await avatarPreview.isVisible(), 'Cleared profile picture preview stayed visible');
+        await avatarFile.setInputFiles('database/professional-browser-avatar.png');
+        await decoded(avatarPreview);
         await submit(member, avatar, 'Update picture', '/account/settings/avatar');
         await member.locator('img[alt="Current profile picture"]').waitFor();
 

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Support\LocalWeather;
-use App\Support\LocationScope;
 use App\Support\MemberWeather;
 use App\Support\NetworkSettings;
 use Illuminate\Http\Request;
@@ -17,7 +16,7 @@ final class LocalWeatherController extends Controller
         abort_unless($site->isNetwork(), 404);
         $published = $settings->forSite($site);
         abort_unless(LocalWeather::configured($published), 404);
-        $fallback = LocationScope::preferred($site, $request->cookie(LocationScope::PREFERENCE_COOKIE));
+        $fallback = Location::selectable()->where('slug', 'winnipeg')->first();
         $place = MemberWeather::chosenPlace($request->user()->id, $weather, $published, $fallback);
         if ($request->is('local-weather/*/forecast')) {
             return $this->forecastPage($place, $weather, $published);

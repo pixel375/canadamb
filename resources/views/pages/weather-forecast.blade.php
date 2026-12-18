@@ -1,6 +1,11 @@
 <x-layouts.site title="Local weather forecast">
     <div class="container page-shell">
-        <div class="page-intro"><div><p class="section-label">Local weather</p><h1>{{ $place ? $place.' forecast' : 'Local weather forecast' }}</h1><p>Daily and hourly conditions · Manitoba local time</p></div><a class="button button-outline" href="/">Home</a></div>
+        <div class="page-intro"><div><p class="section-label">Local weather</p><h1>{{ $place ? $place.' forecast' : 'Local weather forecast' }}</h1><p>Daily and hourly conditions · Manitoba local time</p></div><div class="inline-actions">
+            @if(request()->attributes->get('site')->isNetwork() && auth()->check() && \App\Support\MemberWeather::available())
+                <a class="button button-outline" href="/account/settings#weather-location-heading">Change weather location</a>
+            @endif
+            <a class="button button-outline" href="/">Home</a>
+        </div></div>
         @if($days)
             <section aria-label="Daily forecast" class="form-stack">
                 <h2>Upcoming days</h2>

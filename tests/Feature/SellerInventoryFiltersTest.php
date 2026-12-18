@@ -57,13 +57,21 @@ class SellerInventoryFiltersTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good&max_price=0')
+        $filteredPage = $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good&max_price=0')
             ->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('Elkhorn free table')->assertDontSee('Brandon free table')
             ->assertDontSee('Elkhorn priced table')->assertDontSee('Elkhorn worn table')
             ->assertDontSee('Hidden pending table')->assertDontSee('Hidden expired table')
             ->assertSee('4 active listings across Manitoba')
-            ->assertSee('1 matching listings')->assertSee('name="browse" value="brandon"', false)
-            ->assertSee('value="0"', false)->assertDontSee($seller->email);
+            ->assertSee('<p class="field-note">1 matching listing</p>', false)->assertSee('name="browse" value="brandon"', false)
+            ->assertSee('value="0"', false)->assertDontSee($seller->email)
+            ->assertSee('aria-label="Applied filters"', false)
+            ->assertSee('Remove Community: Elkhorn filter')
+            ->assertSee('Remove Maximum price: $0 filter')
+            ->assertSee('href="/users/'.$seller->id.'?condition=good&amp;inventory_location=elkhorn&amp;browse=brandon#member-listings"', false);
+        $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\s+open\s*>/', $filteredPage->getContent());
+        $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good')
+            ->assertOk()->assertSee('Elkhorn free table')->assertSee('Elkhorn priced table')
+            ->assertDontSee('Elkhorn worn table')->assertDontSee('Brandon free table');
 
         $this->get('https://brandonmb.ca/users/'.$seller->id.'?inventory_location=elkhorn&max_price=0')
             ->assertOk()->assertSee('Brandon free table')->assertDontSee('Elkhorn free table')
