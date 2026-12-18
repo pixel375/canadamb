@@ -269,7 +269,9 @@
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Start a local conversation</h4>
-                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/community?location=">All Manitoba discussions</a>@endif@endunless
+                                        @if(!($preview ?? false) && $site->isNetwork() && $location)
+                                            <a class="text-link" href="/community?location=">All Manitoba discussions</a>
+                                        @endif
                                     </div>
                                 @endforelse
                             </div>
@@ -298,7 +300,9 @@
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Have an event to share?</h4>
-                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/events?location=">All Manitoba events</a>@endif@endunless
+                                        @if(!($preview ?? false) && $site->isNetwork() && $location)
+                                            <a class="text-link" href="/events?location=">All Manitoba events</a>
+                                        @endif
                                     </div>
                                 @endforelse
                             </div>
@@ -323,7 +327,9 @@
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Find work nearby</h4>
-                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/jobs?location=">All Manitoba jobs</a>@endif@endunless
+                                        @if(!($preview ?? false) && $site->isNetwork() && $location)
+                                            <a class="text-link" href="/jobs?location=">All Manitoba jobs</a>
+                                        @endif
                                         
                                     </div>
                                 @endforelse
