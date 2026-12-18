@@ -9,10 +9,8 @@
             <div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/saved') }}">Saved listings</a><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/new', $returnParams) }}"><x-icon name="plus" size="18"/> Post a listing</a></div>
         </div>
         
-        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'sort' || $value !== 'newest')->count(); ?>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
-            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
-            <nav class="seller-status-grid" aria-label="Filter listings by status">
+        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'status' && ($field !== 'sort' || $value !== 'newest'))->count(); ?>
+        <nav class="seller-status-grid owner-status-navigation" aria-label="Filter listings by status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')) }}" @if($selected) aria-current="page" @endif>
@@ -21,6 +19,14 @@
                 </a>
             @endforeach
         </nav>
+        @if($soonCount || ($filters['expiry'] ?? null) === 'soon')
+            <div class="inline-actions owner-expiry-shortcut mb-3">
+                <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_filter(array_replace($filters, ['expiry' => 'soon', 'status' => null]), fn ($value) => $value !== null && $value !== '')) }}" @if(($filters['expiry'] ?? null) === 'soon' && empty($filters['status'])) aria-current="page" @endif>Expiring within 7 days ({{ $soonCount }})</a>
+                @if(($filters['expiry'] ?? null) === 'soon')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_diff_key($returnFilters, ['expiry' => true])) }}">Clear expiry filter</a>@endif
+            </div>
+        @endif
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/account/listings" class="panel form-stack">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
@@ -40,12 +46,13 @@
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found</p>
         @if($canSell || $canRenew)
             <details class="panel form-stack mb-4"><summary>Manage selected listings</summary>
-                <form method="post" id="listing-batch-status" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/batch-status') }}" class="form-stack mt-3">@csrf
+                <form method="post" id="listing-batch-status" data-review-selection data-selection-limit="10" data-listing-batch action="{{ \App\Support\LocationScope::detailUrl('/account/listings/batch-status') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Select up to ten listings below. All must be eligible for the same action; renewal returns them to moderation for another 7 days.</p>
                     <label>Action<select name="status">@if($canSell)<option value="sold">Mark active listings sold</option>@endif @if($canRenew)<option value="pending">Renew expired listings for 7 days</option>@endif</select></label>
+                    <x-review-selection-status/>
                     <label class="checkbox-line"><input type="checkbox" name="confirm_batch" value="1" required> Confirm changes to selected listings</label>
-                    <button class="button button-outline">Apply to selected listings</button>
+                    <button class="button button-outline" data-listing-batch-submit>Apply to selected listings</button>
                 </form>
             </details>
         @endif
@@ -95,7 +102,7 @@
                         @endif
                     </div>
                     @if($item->allowsSellerStatus('sold') || $item->allowsSellerStatus('pending'))
-                        <label class="checkbox-line"><input form="listing-batch-status" type="checkbox" name="listings[]" value="{{ $item->id }}" aria-describedby="listing-title-{{ $item->id }} listing-status-{{ $item->id }}"> {{ $item->allowsSellerStatus('sold') ? 'Select to mark sold' : 'Select for renewal' }}</label>
+                        <label class="checkbox-line"><input form="listing-batch-status" type="checkbox" name="listings[]" data-listing-batch-action="{{ $item->allowsSellerStatus('sold') ? 'sold' : 'pending' }}" value="{{ $item->id }}" aria-describedby="listing-title-{{ $item->id }} listing-status-{{ $item->id }}"> {{ $item->allowsSellerStatus('sold') ? 'Select to mark sold' : 'Select for renewal' }}</label>
                         <input form="listing-batch-status" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
                     @endif
                     <details class="seller-remove-listing">

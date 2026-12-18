@@ -5,15 +5,15 @@
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>Private property drafts</h1><p>Prepare and manage your property information for internal review.</p></div><div class="inline-actions"><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/history', $returnParams) }}">Archived history</a><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/new', $returnParams) }}"><x-icon name="plus" size="17"/> New property draft</a></div></div>
         <div class="property-private-notice"><strong>Private workspace</strong><p>Drafts, submitted properties and reviewed properties are not public advertisements. Review does not authorize publication.</p></div>
         
-        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'sort' || $value !== 'recent')->count(); ?>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
-            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
-            <nav class="seller-status-grid property-owner-status" aria-label="Filter property drafts">
+        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'status' && ($field !== 'sort' || $value !== 'recent'))->count(); ?>
+        <nav class="seller-status-grid owner-status-navigation property-owner-status" aria-label="Filter property drafts">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_diff_key($filters, ['status' => true]) + ['status' => $status === 'all' ? null : $status], fn ($value) => $value !== null && $value !== ''); ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/properties', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst(str_replace('_', ' ', $status)) }}</span></a>
             @endforeach
         </nav>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/account/properties" class="panel filter-bar">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif

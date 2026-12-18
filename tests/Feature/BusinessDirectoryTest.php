@@ -273,7 +273,10 @@ class BusinessDirectoryTest extends TestCase
         $this->actingAs($owner)->post($path, array_replace($grant, ['role' => 'owner']))->assertSessionHasErrors('role');
         $this->post($path, $grant)->assertRedirect()->assertSessionHasNoErrors();
         $this->get($path)->assertOk()->assertSee($member->name)->assertDontSee($member->email);
-        $this->actingAs($member)->get($path)->assertOk()->assertDontSee('Grant access');
+        $this->actingAs($member)->get($path)->assertOk()->assertDontSee('Grant access')
+            ->assertSee('business-management-navigation')
+            ->assertSee('href="/account/businesses/'.$business->id.'/updates"', false)
+            ->assertDontSee('href="/account/businesses/'.$business->id.'/jobs"', false);
         $this->get('https://canadamb.ca/account/businesses/'.$business->id.'/jobs')->assertNotFound();
         $this->put($path.'/'.$member->id, ['role' => 'manager'])->assertNotFound();
         $this->actingAs($owner)->put($path.'/'.$member->id, ['role' => 'manager'])->assertSessionHasErrors('expected_role');

@@ -2,6 +2,7 @@
 <x-layouts.site :title="$business->exists ? 'Manage '.$business->name : 'Add a business'">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><h1>{{ $business->exists ? $business->name : 'Add a business' }}</h1><a class="text-link mt-2" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">My businesses</a></div></div>
+        @if($business->exists)<x-business-management-navigation :business="$business" current="profile"/>@endif
         <x-section-links label="Business form sections" :links="array_filter([
             'business-overview' => $business->exists ? 'Overview' : null,
             'profile-information' => 'Profile information',

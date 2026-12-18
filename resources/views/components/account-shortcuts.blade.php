@@ -22,7 +22,9 @@
     ];
     $groups = [
         'Activity' => ['/account/messages', '/account/notifications'],
-        'Marketplace and work' => ['/account/listings', '/account/saved', '/account/marketplace-searches', '/account/businesses', '/account/saved-jobs', '/account/job-searches', '/account/saved-properties', '/account/properties'],
+        'Marketplace' => ['/account/listings', '/account/saved', '/account/marketplace-searches'],
+        'Work and business' => ['/account/businesses', '/account/saved-jobs', '/account/job-searches'],
+        'Real estate' => ['/account/saved-properties', '/account/properties'],
         'Community' => ['/account/discussions', '/account/replies', '/account/followed-discussions', '/account/events'],
         'Preferences' => ['/account/settings'],
     ];

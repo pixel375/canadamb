@@ -2133,10 +2133,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .home-search-disclosure > .home-unified-search { grid-template-columns: minmax(0,1fr); margin: 8px 0 0; }
 
 /* Owner dashboards: compact status choices, with the result list taking priority. */
-.owner-search-disclosure > .seller-status-grid { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
-.owner-search-disclosure .seller-status-tile { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 10px; }
-.owner-search-disclosure .seller-status-tile strong { font-size:.9rem; order:2; }
-.owner-search-disclosure .seller-status-tile span { font-size:.85rem; }
+.owner-status-navigation { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.owner-status-navigation .seller-status-tile { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:7px 10px; }
+.owner-status-navigation .seller-status-tile strong { font-size:.9rem; order:2; }
+.owner-status-navigation .seller-status-tile span { font-size:.85rem; }
 .owner-search-disclosure > form { margin-top:8px; }
 
 /* Compact activity and settings layouts retain all destinations and controls. */
@@ -2342,4 +2342,15 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 @media (max-width: 640px) {
     .listing-photo-actions .button { min-height: 44px; }
     [data-reset-photo-changes] { min-height: 44px; }
+}
+
+/* Compact owner navigation and direct publication shortcuts. */
+.owner-expiry-shortcut [aria-current=page], .business-management-navigation [aria-current=page] { background:var(--soft); border-color:var(--link); color:var(--link); }
+.business-management-navigation { margin-bottom:12px; }
+@media (min-width:360px) and (max-width:580px) {
+    .account-shortcut-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .account-shortcut { gap:7px; padding:8px; }
+    .account-shortcut-icon { width:30px; height:30px; flex-basis:30px; }
+    .account-shortcut-copy strong { font-size:.82rem; }
+    .account-shortcut > svg { display:none; }
 }

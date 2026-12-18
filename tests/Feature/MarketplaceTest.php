@@ -482,6 +482,7 @@ class MarketplaceTest extends TestCase
                     DB::flushQueryLog();
                     $page = $this->get($host.'/account/listings'.$suffix)->assertOk();
                     $this->assertSame($expected, $page->viewData('items')->total());
+                    $this->assertSame($suffix === '?expiry=ended' ? 0 : min(1, $total), $page->viewData('soonCount'));
                     $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
                     $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from listings')));
                     $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'as effective_status, count(*) as total') && str_contains($sql, 'from listings')));
@@ -498,6 +499,9 @@ class MarketplaceTest extends TestCase
             ->assertSee('href="/account/listings/'.$items[0]->id.'/duplicate?return_filters%5Bstatus%5D=expired&amp;browse=brandon"', false);
         $this->assertSame(1, (int) $expired->viewData('counts')['expired']);
         $this->assertSame(1, (int) $expired->viewData('counts')['active']);
+        $expired->assertSee('owner-status-navigation')->assertSee('Expiring within 7 days (1)');
+        $this->get($base.'?expiry=soon&browse=brandon')->assertOk()
+            ->assertSee('Still visible desk')->assertDontSee('Due now desk')->assertSee('Clear expiry filter');
         $this->assertStringContainsString('browse=brandon', $expired->viewData('items')->url(2));
         $this->get($base.'?status=active&browse=brandon')->assertOk()->assertSee('Still visible desk')->assertDontSee('Due now desk');
         $this->get(self::CITY.'/account/listings?status=expired&browse=winnipeg')->assertOk()->assertDontSee('Due now desk');

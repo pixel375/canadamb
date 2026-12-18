@@ -135,6 +135,12 @@ $ownedListing->media()->createMany(app(ListingPhotos::class)->store([
     UploadedFile::fake()->image('second.jpg', 200, 200),
 ]));
 
+Listing::create([
+    'user_id' => $member->id, 'location_id' => $brandon->id,
+    'title' => 'Browser QA expired selection fixture', 'description' => 'Private expired listing for bulk selection controls.',
+    'category' => 'furniture', 'condition' => 'good', 'price_cents' => 3000, 'status' => 'expired',
+]);
+
 $property = PropertyListing::create([
     'owner_id' => $member->id, 'location_id' => $brandon->id,
     'title' => 'Browser QA private property gallery', 'description' => 'A disposable private property with two photos.',

@@ -2009,14 +2009,42 @@ for (const form of document.querySelectorAll('form[data-review-selection]')) {
     if (!feedback || !clear) continue;
     const selected = () => Array.from(form.elements).filter(el => el instanceof HTMLInputElement && el.type === 'checkbox' && el.name.endsWith('[]'));
     const limit = Number(form.dataset.selectionLimit);
+    const action = form.matches('[data-listing-batch]') ? form.querySelector('select[name="status"]') : null;
+    const submit = form.querySelector('[data-listing-batch-submit]');
     const update = () => {
+        if (action) {
+            const boxes = selected();
+            const checked = boxes.filter(el => el.checked);
+            if (checked.length && !checked.some(el => el.dataset.listingBatchAction === action.value)) {
+                action.value = checked[0].dataset.listingBatchAction;
+            }
+            boxes.forEach(el => {
+                if (el.checked && el.dataset.listingBatchAction !== action.value) el.checked = false;
+            });
+            const hasSelection = boxes.some(el => el.checked);
+            boxes.forEach(el => { el.disabled = hasSelection && el.dataset.listingBatchAction !== action.value; });
+        }
         const count = selected().filter(el => el.checked).length;
+        if (submit) submit.disabled = count === 0 || count > limit;
         feedback.textContent = count + ' of ' + limit + ' selected' + (count > limit ? ' — reduce the selection before submitting.' : '');
         clear.disabled = count === 0;
     };
     clear.hidden = false;
     feedback.hidden = false;
-    document.addEventListener('change', event => { if (event.target.form === form) update(); });
+    document.addEventListener('change', event => {
+        const target = event.target;
+        if (target.form !== form) return;
+        if (action && target === action) {
+            selected().forEach(el => {
+                if (el.dataset.listingBatchAction !== action.value) el.checked = false;
+            });
+        } else if (action && target.checked && target.dataset.listingBatchAction) {
+            action.value = target.dataset.listingBatchAction;
+            const panel = form.closest('details');
+            if (panel) panel.open = true;
+        }
+        update();
+    });
     clear.addEventListener('click', () => { selected().forEach(el => { el.checked = false; }); update(); });
     window.addEventListener('pageshow', update);
     form.addEventListener('reset', () => setTimeout(update, 0));

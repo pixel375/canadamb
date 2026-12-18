@@ -2,6 +2,7 @@
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
     <div class="container page-shell">
         <div class="page-intro"><div><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id) }}" class="text-link">Business dashboard</a><h1>{{ $employer->name }} jobs</h1></div></div>
+        <x-business-management-navigation :business="$employer" current="jobs"/>
         
         @if($openBranches->isNotEmpty())
             <details class="panel job-posting-editor" @if($errors->any()) open @endif><summary><x-icon name="plus" size="18"/> Post a job</summary>
@@ -18,10 +19,8 @@
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif
-        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'sort' || $value !== 'recent')->count(); ?>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
-            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
-            <nav class="seller-status-grid" aria-label="Filter jobs by status">
+        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'status' && ($field !== 'sort' || $value !== 'recent'))->count(); ?>
+        <nav class="seller-status-grid owner-status-navigation" aria-label="Filter jobs by status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs', array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')) }}" @if($selected) aria-current="page" @endif>
@@ -29,6 +28,8 @@
                 </a>
             @endforeach
         </nav>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form class="panel saved-search" method="get" action="/account/businesses/{{ $employer->id }}/jobs">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif

@@ -4,15 +4,15 @@
         
         <x-community-workspace-navigation current="replies"/>
         @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
-        <?php $activeFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && ($key !== 'sort' || $value !== 'newest') && ($key !== 'status' || $value !== 'all'))->count(); ?>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $activeFilterCount) open @endif>
-            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeFilterCount)<small>({{ $activeFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
-            <nav class="seller-status-grid discussion-owner-status" aria-label="Reply status">
+        <?php $activeFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && ($key !== 'sort' || $value !== 'newest') && $key !== 'status')->count(); ?>
+        <nav class="seller-status-grid owner-status-navigation discussion-owner-status" aria-label="Reply status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''))
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
             @endforeach
         </nav>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $activeFilterCount) open @endif>
+            <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeFilterCount)<small>({{ $activeFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/account/replies" class="panel saved-search">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             @if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
@@ -37,7 +37,7 @@
                         @endif
                     @endif
                 </article>
-            @empty<div class="panel"><h2>{{ $activeFilterCount ? 'No replies match these filters.' : 'You have not posted any replies here yet.' }}</h2>@if($activeFilterCount)<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">View all my replies</a>@else<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Explore discussions</a>@endif</div>@endforelse
+            @empty<div class="panel"><h2>{{ ($activeFilterCount || ($filters['status'] ?? null)) ? 'No replies match these filters.' : 'You have not posted any replies here yet.' }}</h2>@if(($activeFilterCount || ($filters['status'] ?? null)))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies') }}">View all my replies</a>@else<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Explore discussions</a>@endif</div>@endforelse
         </section>
         {{ $items->links() }}
     </div>

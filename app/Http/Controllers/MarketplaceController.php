@@ -183,7 +183,9 @@ class MarketplaceController extends Controller
         } elseif (($filters['expiry'] ?? null) === 'ended') {
             $matching->whereRaw($effectiveStatus.' = ?', [$asOf, 'expired']);
         }
-        $counts = (clone $matching)->selectRaw($effectiveStatus.' AS effective_status, COUNT(*) AS total', [$asOf])->groupBy('effective_status')->pluck('total', 'effective_status');
+        $statusTotals = (clone $matching)->selectRaw($effectiveStatus." AS effective_status, COUNT(*) AS total, SUM(CASE WHEN status = 'active' AND expires_at > ? AND expires_at <= ? THEN 1 ELSE 0 END) AS soon_total", [$asOf, $asOf, $asOf->copy()->addDays(7)])->groupBy('effective_status')->get();
+        $counts = $statusTotals->pluck('total', 'effective_status');
+        $soonCount = (int) $statusTotals->sum('soon_total');
         $query = $matching->with(['location', 'media', 'categoryRecord'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->whereRaw($effectiveStatus.' = ?', [$asOf, $status]));
         match ($filters['sort'] ?? 'newest') {
@@ -197,7 +199,7 @@ class MarketplaceController extends Controller
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $query->paginate(18, total: $total)->appends($filters + LocationScope::detailParams());
 
-        return view('marketplace.mine', compact('items', 'counts', 'statuses', 'filters', 'places', 'categories', 'asOf'));
+        return view('marketplace.mine', compact('items', 'counts', 'statuses', 'filters', 'places', 'categories', 'asOf', 'soonCount'));
     }
 
     public function history(Request $request, int $listing)
