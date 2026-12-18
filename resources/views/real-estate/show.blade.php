@@ -2,7 +2,7 @@
     <div class="container page-shell property-private-detail">
         <x-browse-return :url="$browseReturn"/>
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Real Estate listings</a>
-        <x-section-links label="Property listing sections" :links="array_filter(['property-overview' => 'Overview', 'property-photos' => ($item->photos->isNotEmpty() ? 'View photos' : null), 'property-description' => 'Property details', 'property-advertiser' => ($agentCard || $item->brokerage_name || $soldVersion || (auth()->check() && ($canInquire || $canSave)) ? 'Advertiser and actions' : null), 'property-safety' => 'Safety tips', 'property-related' => ($related->isNotEmpty() ? 'Nearby properties' : null)])"/>
+        <x-section-links label="Property listing sections" :links="array_filter(['property-overview' => 'Overview', 'property-photos' => ($item->photos->isNotEmpty() ? 'View photos' : null), 'property-description' => 'Property details', 'property-safety' => 'Safety tips', 'property-related' => ($related->isNotEmpty() ? 'Nearby properties' : null)])"/>
         <article class="panel">
             <p class="section-label">{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ $item->location->name }}, Manitoba</p>
             <h1 id="property-overview" tabindex="-1" data-section-link-target>{{ $item->title }}</h1>
@@ -13,6 +13,10 @@
                 @if($item->bathrooms !== null)<span>{{ $item->bathrooms }} bathrooms</span>@endif
                 @if($item->floor_area !== null)<span>{{ number_format($item->floor_area) }} sq ft</span>@endif
                 @if($item->acreage !== null)<span>{{ $item->acreage }} acres</span>@endif
+            </div>
+            <div class="detail-quick-actions inline-actions">
+                @if($agentCard || $item->brokerage_name || $soldVersion || (auth()->check() && ($canInquire || $canSave)))<a class="button button-primary" href="#property-advertiser">Advertiser and contact</a>@endif
+                <x-content-share :url="$canonical"/>
             </div>
             @if($item->photos->isNotEmpty())<div id="property-photos" tabindex="-1" data-section-link-target><x-property-gallery :photos="$item->photos" :title="$item->title" :base="'/real-estate/'.$item->id.'/photo'"/></div>@else<div class="listing-detail-no-photo"><x-icon name="photo" size="32"/><span>No photos provided</span></div>@endif
             <h2 id="property-description" tabindex="-1" data-section-link-target>About this property</h2>
@@ -57,6 +61,6 @@
             @else
                 <a class="text-link" href="/contact?topic=safety">Contact support about a property</a>
             @endif</section>
-        @if($related->isNotEmpty())<section class="mt-4"><h2 id="property-related" tabindex="-1" data-section-link-target>Similar properties nearby</h2><div class="property-result-grid">@foreach($related as $suggestion)<x-property-card :item="$suggestion"/>@endforeach</div></section>@endif
+        @if($related->isNotEmpty())<section class="mt-4"><h2 id="property-related" tabindex="-1" data-section-link-target>Similar properties nearby</h2><div class="property-result-grid">@foreach($related as $suggestion)<x-property-card :item="$suggestion" :browse-context="$browseContext"/>@endforeach</div></section>@endif
     </div>
 </x-layouts.site>

@@ -27,9 +27,11 @@
                 <p class="section-label">{{ $item->branch->business->name }}</p>
                 <h1>{{ $item->title }}</h1>
                 <p>{{ $item->branch->location->name }} · Posted {{ $item->published_at->diffForHumans() }}</p>
+                <p class="detail-deadline">Applications close <time datetime="{{ $item->closing_on->toDateString() }}">{{ $item->closing_on->format('M j, Y') }}</time></p>
+                <div class="detail-quick-actions inline-actions"><a class="button button-primary" href="#job-apply">Apply now</a><x-content-share :url="$canonical"/></div>
             </div>
         </header>
-        <x-section-links label="Job detail sections" :links="array_filter(['job-overview' => 'Overview', 'job-description' => 'Read description', 'job-apply' => 'Application details', 'job-employer' => 'Employer profile', 'job-related' => ($related->isNotEmpty() ? 'Other opportunities' : null)])"/>
+        <x-section-links label="Job detail sections" :links="array_filter(['job-overview' => 'Overview', 'job-description' => 'Read description', 'job-employer' => 'Employer profile', 'job-related' => ($related->isNotEmpty() ? 'Other opportunities' : null)])"/>
         <div class="public-profile-layout">
             <div class="public-profile-main">
                 <section class="panel">
@@ -44,7 +46,7 @@
                 </section>
                 @if($related->isNotEmpty())
                     <section class="panel"><h2 id="job-related" tabindex="-1" data-section-link-target>More jobs from this employer</h2>
-                        @foreach($related as $other)<x-job-result :item="$other" :show-description="false"/>@endforeach
+                        @foreach($related as $other)<x-job-result :item="$other" :show-description="false" :browse-context="$browseContext"/>@endforeach
                     </section>
                 @endif
             </div>

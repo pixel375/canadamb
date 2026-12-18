@@ -16,7 +16,7 @@
         </form>
         </x-saved-search-disclosure>
         @if($unavailable->total())<p class="saved-unavailable-shortcut"><a class="text-link" href="#unavailable-saved">Unavailable bookmarks ({{ $unavailable->total() }})</a></p>@endif
-        <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found · Closed or unpublished jobs are hidden.</p>
+        <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
         <div class="panel">
             @forelse($items as $item)<x-job-result :item="$item" :removable="true" :show-description="true" :return-filters="$filters"/>@empty<div class="market-results-empty"><h3>{{ $total ? 'No saved jobs match your search.' : 'No active saved jobs on this portal.' }}</h3><a class="button button-outline" href="{{ $total ? \App\Support\LocationScope::detailUrl('/account/saved-jobs') : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/jobs', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">{{ $total ? 'View all saved jobs' : 'Browse jobs' }}</a></div>@endforelse
         </div>

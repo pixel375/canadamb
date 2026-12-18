@@ -56,6 +56,8 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN."/marketplace/$item->id")
             ->assertOk()->assertSee('Oak table')
             ->assertSee('<link rel="canonical" href="'.self::CITY."/marketplace/$item->id".'">', false)
+            ->assertSee('data-share-url="'.self::CITY."/marketplace/$item->id".'"', false)
+            ->assertSee('href="#listing-seller"', false)
             ->assertSee('href="/marketplace?category=furniture"', false)
             ->assertDontSee('href="/marketplace?category=furniture&amp;location=brandon"', false)
             ->assertSee('Oak table in Brandon | Marketplace | CanadaMB Manitoba Community')

@@ -279,20 +279,53 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
     let active = 0;
     let opener = null;
     let touchStart = null;
+    const strip = document.createElement('div');
+    strip.className = 'listing-lightbox-thumbnails';
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Choose photo');
+    strip.hidden = links.length < 2;
+    const thumbnails = links.map((link, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'listing-lightbox-thumbnail';
+        button.setAttribute('aria-label', 'Show photo ' + (index + 1) + ' of ' + links.length);
+        const image = document.createElement('img');
+        image.alt = '';
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.src = link.dataset.galleryThumbnail || link.querySelector('img').src;
+        button.append(image);
+        button.addEventListener('click', () => display(index));
+        strip.append(button);
+        return button;
+    });
+    dialog.querySelector('.listing-lightbox-stage').after(strip);
 
     const display = index => {
         active = (index + links.length) % links.length;
         viewer.show(links[active].href, links[active].querySelector('img')?.alt ?? 'Listing photo');
         counter.textContent = (active + 1) + ' of ' + links.length;
         previous.hidden = next.hidden = links.length < 2;
+        thumbnails.forEach((button, index) => {
+            if (index === active) button.setAttribute('aria-current', 'true');
+            else button.removeAttribute('aria-current');
+        });
+        if (dialog.open) {
+            const button = thumbnails[active];
+            const edge = button.offsetLeft - strip.offsetLeft;
+            if (edge < strip.scrollLeft) strip.scrollLeft = edge;
+            else if (edge + button.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+                strip.scrollLeft = edge + button.offsetWidth - strip.clientWidth;
+            }
+        }
     };
 
     links.forEach((link, index) => link.addEventListener('click', event => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         opener = link;
-        display(index);
         dialog.showModal();
+        display(index);
         document.documentElement.classList.add('listing-lightbox-open');
         close.focus();
     }));
@@ -316,14 +349,16 @@ for (const gallery of document.querySelectorAll('[data-listing-gallery]')) {
         // Native dialog already handles Escape and traps focus.
     });
     preview.addEventListener('touchstart', event => {
-        touchStart = event.touches.length === 1 ? event.touches[0].clientX : null;
+        touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
     }, { passive: true });
     preview.addEventListener('touchend', event => {
         if (touchStart === null || !event.changedTouches.length) return;
-        const change = event.changedTouches[0].clientX - touchStart;
+        const change = event.changedTouches[0].clientX - touchStart.x;
+        const vertical = event.changedTouches[0].clientY - touchStart.y;
         touchStart = null;
-        if (Math.abs(change) >= 50 && links.length > 1) display(active + (change < 0 ? 1 : -1));
+        if (Math.abs(change) >= 50 && Math.abs(change) > Math.abs(vertical) && links.length > 1) display(active + (change < 0 ? 1 : -1));
     }, { passive: true });
+    preview.addEventListener('touchcancel', () => { touchStart = null; }, { passive: true });
     gallery.dataset.galleryReady = 'true';
 }
 
@@ -2049,4 +2084,36 @@ for (const form of document.querySelectorAll('form[data-review-selection]')) {
     window.addEventListener('pageshow', update);
     form.addEventListener('reset', () => setTimeout(update, 0));
     update();
+}
+
+// Share only the public record URL supplied by the server, never account or browsing parameters.
+for (const root of document.querySelectorAll('[data-content-share]')) {
+    const button = root.querySelector('[data-share-action]');
+    const feedback = root.querySelector('[data-share-feedback]');
+    const fallback = root.querySelector('[data-share-fallback]');
+    const input = root.querySelector('[data-share-link]');
+    if (!button || !feedback || !fallback || !input) continue;
+    root.hidden = false;
+    button.addEventListener('click', async () => {
+        const url = root.dataset.shareUrl;
+        feedback.hidden = true;
+        fallback.hidden = true;
+        if (typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title: document.title, url });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            feedback.textContent = 'Link copied';
+            feedback.hidden = false;
+        } catch {
+            fallback.hidden = false;
+            input.focus();
+            input.select();
+        }
+    });
 }

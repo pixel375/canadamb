@@ -15,7 +15,7 @@
         </form>
         </x-saved-search-disclosure>
         @if($unavailable->total())<p class="saved-unavailable-shortcut"><a class="text-link" href="#unavailable-saved">Unavailable bookmarks ({{ $unavailable->total() }})</a></p>@endif
-        <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found · Only currently public listings are shown.</p>
+        <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found</p>
         <div class="listing-grid">
             @forelse($items as $item)<div class="saved-listing-card"><x-listing-card :item="$item"/><form method="post" action="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id.'/save') }}" class="mt-2">@csrf @method('DELETE')@foreach($filters as $key => $value)@if(filled($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif @endforeach<button class="button button-outline">Unsave listing</button></form></div>
             @empty<div class="panel market-results-empty"><span class="empty-icon"><x-icon name="tag" size="24"/></span><h3>{{ $total ? 'No saved listings match your search.' : 'You have no active saved listings here.' }}</h3><a class="button button-primary" href="{{ $total ? \App\Support\LocationScope::detailUrl('/account/saved') : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">{{ $total ? 'View all saved listings' : 'Browse Marketplace' }}</a></div>@endforelse

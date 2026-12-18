@@ -348,6 +348,14 @@ All photo recovery assertions passed in .252. The additional property edit reque
 
 Exact release 3906f692 passed all main checks and the [guarded private rollout](https://github.com/pixel375/canadamb/actions/runs/50302240680), including private access, PWA and database checks on both portals.
 
-### v0.9.254 — publication dashboards and business workspace (CI pending)
+### v0.9.254 — publication dashboards and business workspace (verified live)
 
 Keep all seven owner status navigations visible while advanced search remains collapsed by default. Marketplace shows an upcoming expiry shortcut using the existing aggregate query, and batch selection gives immediate eligible-action and selection-limit feedback. Business profile, updates, jobs and team share scoped navigation; the account dashboard groups entries by activity, Marketplace, work and business, real estate and community with compact mobile shortcuts. Server and browser regressions cover publication filters, counts and navigation. No schema, moderation rules, production records, feature flags or workflow changes.
+
+Exact 5b99be34 all four CI checks passed, followed by [guarded private deployment and independent PWA/access and DB audits](https://github.com/pixel375/canadamb/actions/runs/50307309828).
+
+### v0.9.255 — public detail, gallery and discovery usability (CI pending)
+
+Marketplace, Jobs, public Real Estate, Business, Events and Discussions have explicit sharing of the server-provided canonical record URL (native share, clipboard, then manual copy fallback); no account or browse parameters are shared. Public record headers provide direct in-page contact/application navigation, visible job deadlines and event venues; conventional validated business phone numbers get a dial action while nonstandard numbers retain their original text. The shared photo viewer adds directly selectable thumbnails, touch-oriented full-width mobile layout and rejects predominantly vertical swipes, preserving keyboard and full-size fallback. Related listing, job and property links retain validated original browsing context. Homepage empty local content can broaden to all Manitoba on the main portal only, and active event/job/discussion cards expose useful venue, pay/deadline and recent activity information. Saved property pages distinguish available cards from unavailable private-safe reference rows; compact settings and saved content presentation. Tests cover canonical sharing and copy fallback, thumbnail navigation, mobile image viewer, and explicit province-wide links. No workflow, schema, activation, news, policy or gate changes.
+
+Population review: the existing [2026-12-12 tranche receipt](MANITOBA_POPULATION_REVIEW.md#actual-private-import-receipt--2026-12-12) already establishes 12 approved added communities. The held 18 require identity, geometry or collision review and must not be duplicated or imported automatically. Ste. Anne and Swan River are identified in the existing held-geography report as potential second-tranche candidates; no new source, approval or live collision receipt is claimed. No community data changed in .255.

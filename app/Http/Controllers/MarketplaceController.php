@@ -78,10 +78,10 @@ class MarketplaceController extends Controller
         // canonical community URL. City portals still enforce their own scope.
         $related = $this->marketplace->visible($site)->whereKeyNot($item->id)
             ->where('category', $item->category)->orderByRaw('CASE WHEN location_id = ? THEN 0 ELSE 1 END', [$item->location_id])
-            ->latest('published_at')->limit(4)->get();
+            ->latest('published_at')->latest('id')->limit(4)->get();
         $recent = $this->marketplace->visible($site)->whereKeyNot($item->id)
             ->where('location_id', $item->location_id)->whereNotIn('id', $related->pluck('id'))
-            ->latest('published_at')->limit(4)->get();
+            ->latest('published_at')->latest('id')->limit(4)->get();
 
         $member = $request->user();
         // These buyer actions are not displayed to guests or the seller.

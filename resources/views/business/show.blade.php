@@ -21,10 +21,15 @@
                 <h1>{{ $business->name }}</h1>
                 <p>{{ $branches->pluck('location.name')->unique()->implode(' · ') }}</p>
                 @if($claimed)<p class="field-note"><x-icon name="check" size="16"/> Owner-managed profile</p>@endif
+                <div class="detail-quick-actions inline-actions">
+                    <a class="button button-primary" href="#business-contact">Contact business</a>
+                    @if($openJobs->isNotEmpty())<a class="button button-outline" href="#business-jobs">View jobs ({{ $openJobs->count() }})</a>@endif
+                    <x-content-share :url="$canonical"/>
+                </div>
             </div>
             @if($managesProfile)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}">Manage profile</a>@endif
         </header>
-        <x-section-links label="Business profile sections" :links="array_filter(['business-about' => 'About', 'business-contact' => 'Contact details', 'business-photos' => ($profileMedia->where('kind', 'gallery')->isNotEmpty() ? 'View photos' : null), 'business-jobs' => ($openJobs->isNotEmpty() ? 'Job opportunities' : null), 'business-updates' => ($updates->isNotEmpty() ? 'Latest updates' : null)])"/>
+        <x-section-links label="Business profile sections" :links="array_filter(['business-about' => 'About', 'business-photos' => ($profileMedia->where('kind', 'gallery')->isNotEmpty() ? 'View photos' : null), 'business-jobs' => ($openJobs->isNotEmpty() ? 'Job opportunities' : null), 'business-updates' => ($updates->isNotEmpty() ? 'Latest updates' : null)])"/>
         <div class="public-profile-layout">
             <div class="public-profile-main">
                 <section class="panel">
@@ -52,7 +57,12 @@
                     @foreach($branches as $branch)<div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>{{ $branch->location->name }}</h3><p>{{ $branch->address }}</p>@if($source = $sources->get($branch->source_id))<p class="field-note">Source: <a rel="nofollow ugc" href="{{ $source->url }}">{{ $source->name }}</a> · {{ $source->license }}. Imported {{ $branch->imported_at ? \Illuminate\Support\Carbon::parse($branch->imported_at)->format('M Y') : 'previously' }}; confirm current details with the business.</p>@endif</div></div>@endforeach
                     @if($business->hours)<div class="business-contact-row"><x-icon name="clock" size="20"/><div><h3>Business-wide hours and service area</h3><p class="whitespace-pre-line">{{ $business->hours }}</p></div></div>@endif
                     @if($business->website)<a class="button button-primary" href="{{ $business->website }}" rel="nofollow ugc">Visit website <x-icon name="arrow" size="16"/></a>@endif
-                    @if($business->phone)<div><strong>Phone</strong><p>{{ $business->phone }}</p></div>@endif
+                    @if($business->phone)
+                        @php($phoneDigits = preg_replace('/[^0-9]/', '', $business->phone))
+                        @if(preg_match('/^\+?[0-9().\s-]+$/D', $business->phone) && strlen($phoneDigits) >= 7 && strlen($phoneDigits) <= 15)
+                            <a class="button button-outline" href="tel:{{ str_starts_with($business->phone, '+') ? '+' : '' }}{{ $phoneDigits }}">Call {{ $business->phone }}</a>
+                        @else<div><strong>Phone</strong><p>{{ $business->phone }}</p></div>@endif
+                    @endif
                     @if($business->public_email)<a class="button button-outline" href="mailto:{{ $business->public_email }}">Email business</a>@endif
                 </section>
                 @php($inquiryRecipient = $claimed && !$managesProfile && auth()->check() && auth()->user()->hasVerifiedEmail() ? \App\Support\BusinessInquirySettings::recipient($business, false) : null)

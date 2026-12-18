@@ -437,6 +437,22 @@ async function pwaAcceptance(browser, storageState, check) {
             check(await page.getByRole('link', { name: 'Apply on the employer’s site' }).getAttribute('href') === jobApply, 'Application destination differs');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Job detail overflows at mobile width');
         }
+        const shareJob = page.locator('[data-content-share]');
+        check(await shareJob.isVisible(), 'Job share action missing');
+        const shareUrl = await shareJob.getAttribute('data-share-url');
+        check(shareUrl === await page.locator('link[rel="canonical"]').getAttribute('href') && new URL(shareUrl).search === '', 'Share URL includes browsing state or differs from canonical');
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('Clipboard unavailable'); } }, configurable: true });
+        });
+        await shareJob.getByRole('button', { name: 'Share', exact: true }).click();
+        check(await shareJob.locator('[data-share-link]').isVisible() && await shareJob.locator('[data-share-link]').inputValue() === shareUrl, 'Manual share fallback did not reveal the canonical URL');
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { window.sharedJobUrl = value; } }, configurable: true });
+        });
+        await shareJob.getByRole('button', { name: 'Share', exact: true }).click();
+        await shareJob.getByText('Link copied', { exact: true }).waitFor();
+        check(await page.evaluate(() => window.sharedJobUrl) === shareUrl, 'Copied share URL differs from canonical');
         const saveJob = page.getByRole('button', { name: 'Save job', exact: true });
         check(await saveJob.getAttribute('aria-pressed') === 'false', 'New job unexpectedly saved');
         await saveJob.focus();

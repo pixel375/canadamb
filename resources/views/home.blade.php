@@ -203,7 +203,7 @@
             @if($latest->isEmpty())
                 <div class="empty-state">
                     <span class="empty-icon"><x-icon name="tag" size="25"/></span>
-                    <div><h3>No active listings yet</h3>@unless($preview ?? false)<a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories <x-icon name="arrow" size="15"/></a>@endunless</div>
+                    <div><h3>No active listings yet</h3>@unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories <x-icon name="arrow" size="15"/></a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/marketplace?view=all&amp;location=">All Manitoba listings <x-icon name="arrow" size="15"/></a>@endif</div>@endunless</div>
                     @unless($preview ?? false)<a class="button button-outline" href="{{ $homeBrowseLink('/marketplace/new') }}"><x-icon name="plus" size="16"/> Post a listing</a>@endunless
                 </div>
             @else
@@ -230,7 +230,7 @@
                             <div>
                                 <h3>Discover local businesses</h3>
                                 <p>Find shops and services near you.</p>
-                                @unless($preview ?? false)<a class="text-link home-empty-link" href="{{ $homeBrowseLink('/businesses') }}">Browse the directory <x-icon name="arrow" size="15"/></a>@endunless
+                                @unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="{{ $homeBrowseLink('/businesses') }}">Browse the directory <x-icon name="arrow" size="15"/></a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/businesses?location=">All Manitoba businesses <x-icon name="arrow" size="15"/></a>@endif</div>@endunless
                             </div>
                         </div>
                     @endforelse
@@ -264,12 +264,12 @@
                                     <article class="home-community-item">
                                         <p class="home-community-item-eyebrow">{{ \App\Support\Community::FORUMS[$thread->category] ?? 'Discussion' }} · {{ $thread->location?->name ?? 'Manitoba' }}</p>
                                         <h4>@if($preview ?? false){{ $thread->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/community/'.$thread->id) }}">{{ $thread->title }}</a>@endif</h4>
-                                        <p>{{ $thread->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $thread->replies_count) }} · {{ \Illuminate\Support\Str::limit($thread->body, 88) }}</p>
+                                        <p>{{ $thread->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $thread->replies_count) }}@if($thread->last_activity_at) · <time datetime="{{ $thread->last_activity_at->toIso8601String() }}">{{ $thread->last_activity_at->diffForHumans() }}</time>@endif</p><p>{{ \Illuminate\Support\Str::limit($thread->body, 88) }}</p>
                                     </article>
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Start a local conversation</h4>
-                                        <p>Ask a question, share a recommendation, or connect with neighbours.</p>
+                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/community?location=">All Manitoba discussions</a>@endif@endunless
                                     </div>
                                 @endforelse
                             </div>
@@ -292,13 +292,13 @@
                                         </time>
                                         <div>
                                             <h4>@if($preview ?? false){{ $event->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/events/'.$event->id) }}">{{ $event->title }}</a>@endif</h4>
-                                            <p>{{ $event->timeLabel() }} · {{ $event->location->name }}</p>
+                                            <p>{{ $event->timeLabel() }} · {{ $event->location->name }}</p><p>{{ $event->venue }}</p>
                                         </div>
                                     </article>
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Have an event to share?</h4>
-                                        <p>Share what’s happening nearby.</p>
+                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/events?location=">All Manitoba events</a>@endif@endunless
                                     </div>
                                 @endforelse
                             </div>
@@ -318,11 +318,12 @@
                                     <article class="home-community-item">
                                         <p class="home-community-item-eyebrow">{{ $job->branch->location->name }}</p>
                                         <h4>@if($preview ?? false){{ $job->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$job->id) }}">{{ $job->title }}</a>@endif</h4>
-                                        <p>{{ $job->branch->business->name }}</p>
+                                        <p>{{ $job->branch->business->name }}@if($job->payLabel()) · {{ $job->payLabel() }} CAD @endif</p>@if($job->closing_on)<p>Apply by <time datetime="{{ $job->closing_on->toDateString() }}">{{ $job->closing_on->format('M j') }}</time></p>@endif
                                     </article>
                                 @empty
                                     <div class="home-community-empty">
                                         <h4>Find work nearby</h4>
+                                        @unless($preview ?? false)@if($site->isNetwork() && $location)<a class="text-link" href="/jobs?location=">All Manitoba jobs</a>@endif@endunless
                                         
                                     </div>
                                 @endforelse

@@ -7,17 +7,21 @@
             <span aria-hidden="true">/</span>
             <a class="text-link" href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter(['category' => $item->category, 'location' => $currentSite->isNetwork() ? \App\Support\LocationScope::currentBrowsing($currentSite)?->slug : null]))) }}">{{ $item->categoryRecord->name }}</a>
         </nav>
-        <x-section-links label="Listing sections" :links="array_filter(['listing-photos' => 'View photos', 'listing-description' => 'Item description', 'listing-seller' => 'Seller and actions', 'listing-safety' => 'Safety tips', 'listing-similar' => ($related->isNotEmpty() ? 'Similar items' : null), 'listing-recent' => ($recent->isNotEmpty() ? 'Nearby items' : null)])"/>
+        <x-section-links label="Listing sections" :links="array_filter(['listing-photos' => 'View photos', 'listing-description' => 'Item description', 'listing-safety' => 'Safety tips', 'listing-similar' => ($related->isNotEmpty() ? 'Similar items' : null), 'listing-recent' => ($recent->isNotEmpty() ? 'Nearby items' : null)])"/>
         <div class="listing-detail-layout">
             <article class="panel listing-detail">
                 <h1>{{ $item->title }}</h1>
                 <p class="listing-price">{{ $item->priceLabel() }} <small>{{ $item->negotiable ? 'Negotiable' : '' }}</small></p>
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
                 <div class="listing-key-facts">@if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif<span><x-icon name="photo" size="16"/> {{ $item->media->count() }} {{ \Illuminate\Support\Str::plural('photo', $item->media->count()) }}</span></div>
+                <div class="detail-quick-actions inline-actions">
+                    <a class="button button-primary" href="#listing-seller">{{ auth()->id() === $item->user_id ? 'Manage listing' : 'Seller and contact' }}</a>
+                    <x-content-share :url="$canonical"/>
+                </div>
                 @if($item->media->isNotEmpty())
                     <div class="listing-gallery" id="listing-photos" tabindex="-1" data-section-link-target data-listing-gallery aria-label="Photos of {{ $item->title }}">
                         @foreach($item->media as $photo)
-                            <a class="listing-gallery-link" data-gallery-item
+                            <a class="listing-gallery-link" data-gallery-item data-gallery-thumbnail="/marketplace/{{ $item->id }}/thumbnail/{{ $photo->id }}"
                                 href="/marketplace/{{ $item->id }}/photo/{{ $photo->id }}"
                                 aria-label="View photo {{ $loop->iteration }} of {{ $item->media->count() }} larger">
                                 <img src="/marketplace/{{ $item->id }}/{{ $loop->first ? 'photo' : 'thumbnail' }}/{{ $photo->id }}"
@@ -112,7 +116,7 @@
                         <h2 id="listing-similar" tabindex="-1" data-section-link-target>Similar listings</h2>
                         <div class="listing-grid listing-grid-compact">
                             @foreach($related as $suggestion)
-                                <x-listing-card :item="$suggestion"/>
+                                <x-listing-card :item="$suggestion" :browse-context="$browseContext"/>
                             @endforeach
                         </div>
                     </section>
@@ -122,7 +126,7 @@
                         <h2 id="listing-recent" tabindex="-1" data-section-link-target>Recently listed nearby</h2>
                         <div class="listing-grid listing-grid-compact">
                             @foreach($recent as $suggestion)
-                                <x-listing-card :item="$suggestion"/>
+                                <x-listing-card :item="$suggestion" :browse-context="$browseContext"/>
                             @endforeach
                         </div>
                     </section>

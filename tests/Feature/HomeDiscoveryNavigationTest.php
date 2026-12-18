@@ -132,6 +132,21 @@ class HomeDiscoveryNavigationTest extends TestCase
         }
     }
 
+    public function test_empty_local_home_can_broaden_without_changing_saved_location(): void
+    {
+        $this->withCookie('canadamb_community', 'winnipeg')->get('https://canadamb.ca/?location=virden')->assertOk()
+            ->assertSee('href="/marketplace?view=all&amp;location="', false)
+            ->assertSee('href="/businesses?location="', false)
+            ->assertSee('href="/community?location="', false)
+            ->assertSee('href="/events?location="', false)
+            ->assertSee('href="/jobs?location="', false)
+            ->assertCookieMissing('canadamb_community');
+        $this->get('https://brandonmb.ca/')->assertOk()
+            ->assertDontSee('All Manitoba listings')
+            ->assertDontSee('All Manitoba discussions')
+            ->assertDontSee('All Manitoba jobs');
+    }
+
     public function test_community_activity_uses_real_approved_posts_events_and_location_scope(): void
     {
         $this->travelTo('2026-11-24 12:00:00');

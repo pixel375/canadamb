@@ -58,6 +58,7 @@
                 <div class="discussion-original-footer">
                     <a class="discussion-reply-total" href="#discussion-replies">{{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
                     <div class="discussion-post-actions">
+                    <x-content-share :url="$canonical"/>
                     @if($ownsDiscussion && !$item->locked)
                         @if($hasManagedEventLink)
                             @if($canManageEvents)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">Manage linked event</a>@endif
@@ -86,7 +87,7 @@
             <section id="discussion-replies" class="panel discussion-replies" aria-labelledby="discussion-replies-heading">
                 <header class="discussion-replies-heading">
                     <div>
-                        <h2 id="discussion-replies-heading">Replies</h2>
+                        <h2 id="discussion-replies-heading">Replies ({{ $item->replies_count }})</h2>
                     </div>
 
                 </header>

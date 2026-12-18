@@ -2354,3 +2354,35 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
     .account-shortcut-copy strong { font-size:.82rem; }
     .account-shortcut > svg { display:none; }
 }
+
+/* Public detail actions and cross-portal photo viewer. */
+.detail-quick-actions { margin-block:12px 4px; gap:8px; align-items:flex-start; flex-wrap:wrap; }
+.detail-quick-actions .button, .content-share .button { min-height:44px; }
+.detail-quick-actions .content-share { min-width:0; max-width:100%; }
+.content-share[hidden], .content-share [hidden], .listing-lightbox-thumbnails[hidden] { display:none !important; }
+.content-share label { display:grid; gap:4px; margin-top:6px; min-width:0; }
+.content-share input { width:100%; min-width:0; }
+.detail-deadline { font-weight:650; }
+.listing-lightbox-thumbnails { display:flex; gap:8px; overflow-x:auto; padding:4px; min-width:0; max-width:100%; scrollbar-width:thin; }
+.listing-lightbox-thumbnail { flex:0 0 64px; width:64px; height:52px; border:2px solid transparent; border-radius:7px; background:#263447; overflow:hidden; padding:2px; }
+.listing-lightbox-thumbnail img { display:block; width:100%; height:100%; object-fit:cover; border-radius:3px; }
+.listing-lightbox-thumbnail[aria-current=true] { border-color:#fff; }
+.listing-lightbox-stage img { max-height:calc(90dvh - 196px); }
+@media (max-width:580px) {
+    .listing-lightbox { width:100%; max-width:100%; height:100dvh; max-height:100dvh; margin:0; border:0; border-radius:0; }
+    .listing-lightbox-inner { height:100%; grid-template-rows:auto minmax(0,1fr) auto; gap:8px; }
+    .listing-lightbox-stage { min-height:0; }
+    .listing-lightbox-stage img { max-height:100%; }
+    .listing-lightbox-hint { display:none; }
+    .listing-gallery-arrow { width:44px; min-height:52px; }
+    .listing-lightbox-thumbnail { flex-basis:58px; width:58px; height:48px; }
+    .detail-quick-actions { gap:6px; }
+    .detail-quick-actions .button { white-space:normal; }
+    .discussion-post-actions .content-share .button { min-height:44px; }
+}
+
+.home-empty-actions { display:flex; flex-wrap:wrap; gap:6px 14px; }
+.home-community-empty .text-link { margin-top:8px; display:inline-flex; font-size:.83rem; }
+.saved-listing-card .property-result-card { flex:1; }
+.saved-unavailable-shortcut a { display:inline-flex; min-height:44px; align-items:center; }
+.compact-account-settings .section-links { gap:6px; padding:9px; }

@@ -371,7 +371,8 @@ class RealEstateBrowsingTest extends TestCase
         $this->post($base.'/searches', ['name' => 'Duplicate', 'property_type' => 'house', 'max_price' => '350000.00'])->assertSessionHasErrors('name');
         $search = DB::table('property_saved_items')->where('kind', 'search')->sole();
         $this->assertArrayNotHasKey('location', json_decode($search->filters, true));
-        $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Brandon homes')->assertSee('Property type: Detached house')->assertDontSee('Remote property fixture');
+        $this->get($base)->assertOk()->assertSee('Saved property fixture')->assertSee('Saved properties (1)')
+            ->assertDontSee('Unavailable saved properties')->assertSee('Brandon homes')->assertSee('Property type: Detached house')->assertDontSee('Remote property fixture');
         $this->post('https://brandonmb.ca/account/data-export', ['current_password' => 'password', 'section' => 'property-saved-items'])
             ->assertOk()->assertJsonCount(2, 'records');
         $this->get('https://canadamb.ca/account/saved-properties')->assertOk()->assertDontSee('Brandon homes')->assertDontSee('Saved property fixture');
@@ -395,7 +396,9 @@ class RealEstateBrowsingTest extends TestCase
         $this->actingAs($other)->delete($base.'/searches/'.$search->id)->assertNotFound();
         $this->get($base)->assertOk()->assertDontSee('Brandon homes');
         DB::table('property_publications')->where('property_listing_id', $listed->id)->update(['expires_at' => now()->subSecond()]);
-        $this->actingAs($member)->get($base)->assertOk()->assertSee('Property no longer available')->assertDontSee('Saved property fixture');
+        $this->actingAs($member)->get($base)->assertOk()->assertSee('Property no longer available')
+            ->assertSee('Saved properties (0)')->assertSee('Unavailable saved properties (1)')
+            ->assertSee('href="#unavailable-saved"', false)->assertDontSee('Saved property fixture');
         config(['network.real_estate_public_listings' => false]);
         $this->get($base)->assertOk()->assertDontSee('Saved property fixture')->assertDontSee('Run search');
         $this->post($base.'/searches', ['name' => 'Paused search'])->assertNotFound();
