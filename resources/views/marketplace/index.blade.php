@@ -10,7 +10,9 @@
 
             return '/marketplace'.($query === '' ? '' : '?'.$query);
         };
-        $marketPlace = isset($filters['location']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'])?->name : null;
+        $browseCommunity = isset($filters['location']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location']) : null;
+        $marketPlace = $browseCommunity?->name;
+        $distanceOrigin = isset($filters['radius']) ? $browseCommunity : null;
         $postParams = \App\Support\LocationScope::preserveAll(array_intersect_key($filters, ['category' => true, 'location' => true]));
         $visibleFilterCount = count($removableFilters) + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         $postUrl = '/marketplace/new'.($postParams ? '?'.http_build_query($postParams) : '');
@@ -155,7 +157,7 @@
                 <label>Sort by
                     <select name="sort">
                         @foreach($sortOptions as $key => $label)
-                            <option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>
+                            @if($key !== 'nearest' || isset($filters['radius']))<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endif
                         @endforeach
                     </select>
                 </label>
@@ -186,6 +188,7 @@
                         <h2 id="market-results-title">
                             {{ isset($filters['category']) ? $categories[$filters['category']] : ($selectedGroup ? $categoryGroups[$selectedGroup]['name'] : 'All current listings') }}
                         </h2>
+                        @if($items->total() > 1)<x-distance-sort path="/marketplace" :filters="$filters"/>@endif
                     </div>
                     <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
                 </div>
@@ -206,7 +209,7 @@
                                 <a class="button button-outline" href="{{ $marketLink(['view' => 'all']) }}">Clear search filters</a>
                             @endif
                             @if($marketPlace)
-                                <a class="button button-outline" href="{{ '/marketplace?'.http_build_query(array_diff_key($filters, ['location' => true, 'radius' => true]) + ['view' => 'all', 'location' => '']) }}">Search all Manitoba</a>
+                                <a class="button button-outline" href="{{ '/marketplace?'.http_build_query(array_diff_key($filters, ['location' => true, 'radius' => true] + (($filters['sort'] ?? null) === 'nearest' ? ['sort' => true] : [])) + ['view' => 'all', 'location' => '']) }}">Search all Manitoba</a>
                             @endif
                             <a class="button button-outline" href="{{ $marketLink() }}">Browse categories</a>
                             <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="16"/> Post a listing</a>
@@ -215,7 +218,7 @@
                 @else
                     <div class="listing-grid">
                         @foreach($items as $item)
-                            <x-listing-card :item="$item"/>
+                            <x-listing-card :item="$item" :distance-origin="$distanceOrigin"/>
                         @endforeach
                     </div>
                     {{ $items->links() }}

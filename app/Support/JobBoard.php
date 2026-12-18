@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\BusinessLocation;
 use App\Models\JobPosting;
 use App\Models\Location;
 use App\Models\Site;
@@ -64,6 +65,10 @@ class JobBoard
             $filters['radius'] = (int) $filters['radius'];
         }
 
+        if (($filters['sort'] ?? null) === 'nearest' && ! isset($filters['radius'])) {
+            unset($filters['sort']);
+        }
+
         return $filters;
     }
 
@@ -78,8 +83,12 @@ class JobBoard
             ->when(isset($filters['minimum_pay']), fn ($query) => $query->where('pay_max', '>=', (int) round($filters['minimum_pay'] * 100)))
             ->when($site->isNetwork() && isset($filters['radius']), function ($query) use ($filters, $site) {
                 $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null, byName: true);
-                $ids = CommunityRadius::within($origin, (int) $filters['radius']);
-                $query->whereHas('branch', fn ($branch) => $branch->whereIntegerInRaw('location_id', $ids));
+                $distances = CommunityRadius::distances($origin, (int) $filters['radius']);
+                $query->whereHas('branch', fn ($branch) => $branch->whereIntegerInRaw('location_id', array_keys($distances)));
+                if (($filters['sort'] ?? null) === 'nearest' && ($order = CommunityRadius::nearestOrder($distances, 'business_locations.location_id')) !== null) {
+                    $query->orderBy(BusinessLocation::query()->selectRaw($order)
+                        ->whereColumn('business_locations.id', 'job_postings.business_location_id'));
+                }
             })
             ->when($site->isNetwork() && ! isset($filters['radius']) && filled($filters['location'] ?? null), function ($query) use ($filters, $site) {
                 $place = LocationScope::forBrowsing($site, $filters['location'], byName: true);

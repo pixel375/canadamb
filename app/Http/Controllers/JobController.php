@@ -25,7 +25,7 @@ class JobController extends Controller
     {
         $site = $request->attributes->get('site');
         $query = $this->visible($request);
-        $filters = JobBoard::normalizeRadius($site, $request->validate(JobBoard::searchRules($site) + ['sort' => 'nullable|in:newest,deadline,pay-high']));
+        $filters = JobBoard::normalizeRadius($site, $request->validate(JobBoard::searchRules($site) + ['sort' => 'nullable|in:newest,deadline,pay-high,nearest']));
         $query = $this->jobs->filter($query, $site, $filters);
         if (($filters['sort'] ?? '') === 'deadline') {
             $query->orderBy('closing_on');

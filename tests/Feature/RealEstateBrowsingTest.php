@@ -241,11 +241,16 @@ class RealEstateBrowsingTest extends TestCase
         config(['network.real_estate_public_listings' => true, 'network.property_saves' => true, 'network.property_searches' => true]);
         $this->get($base.$query)->assertOk()->assertSee($near->title)->assertSee($origin->title)
             ->assertDontSee($far->title)->assertDontSee('Unapproved nearby home')->assertDontSee($expired->title)
-            ->assertSee('Within 50 km', false)->assertViewHas('items', fn ($items) => $items->total() === 2);
-        $this->get($base.'?location=elkhorn')->assertOk()->assertSee($origin->title)->assertDontSee($near->title);
+            ->assertSee('Within 50 km', false)->assertSee('Same community')->assertSee('Approx.')->assertSee('Nearest first')
+            ->assertViewHas('items', fn ($items) => $items->total() === 2);
+        $nearest = $this->get($base.'?location=elkhorn&radius=100&property_type=house&sort=nearest')->assertOk()
+            ->assertSee('Newest first')->viewData('items');
+        $this->assertSame([$origin->title, $near->title, $far->title], $nearest->pluck('title')->all());
+        $this->get($base.'?location=elkhorn&sort=nearest')->assertOk()->assertSee($origin->title)->assertDontSee($near->title)
+            ->assertDontSee('Same community')->assertDontSee('Nearest first');
         $this->get($base.'?location=elkhorn&radius=100&property_type=house')->assertOk()->assertSee($far->title);
-        $this->get('https://brandonmb.ca/real-estate'.$query)->assertOk()->assertSee($far->title)
-            ->assertDontSee($near->title)->assertDontSee('name="radius"', false);
+        $this->get('https://brandonmb.ca/real-estate'.$query.'&sort=nearest')->assertOk()->assertSee($far->title)
+            ->assertDontSee($near->title)->assertDontSee('name="radius"', false)->assertDontSee('Same community')->assertDontSee('Nearest first');
         $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson($base.'?location=elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $member = User::factory()->create();

@@ -10,6 +10,10 @@
             $scope = \App\Support\LocationScope::preserveAll(!$localSite && filled($activeFilters['location'] ?? null) ? ['location' => $activeFilters['location']] : []);
             $clearUrl = '/jobs'.($scope ? '?'.http_build_query($scope) : '');
             $wideFilters = array_diff_key($activeFilters, ['location' => true, 'radius' => true]) + ['location' => ''];
+            if (($wideFilters['sort'] ?? null) === 'nearest') {
+                unset($wideFilters['sort']);
+            }
+            $distanceOrigin = isset($filters['radius']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'] ?? null, byName: true) : null;
             $wideUrl = '/jobs'.($wideFilters ? '?'.http_build_query($wideFilters) : '');
         @endphp
         @php
@@ -32,7 +36,7 @@
             <label>Workplace<select name="workplace"><option value="">Any workplace</option>@foreach(\App\Support\JobBoard::WORKPLACES as $id => $label)<option value="{{ $id }}" @selected(($filters['workplace'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <label>Pay period<select name="pay_unit"><option value="">Any pay period</option><option value="hour" @selected(($filters['pay_unit'] ?? null) === 'hour')>Hourly</option><option value="year" @selected(($filters['pay_unit'] ?? null) === 'year')>Annual</option></select></label>
             <label>Minimum pay (CAD)<input name="minimum_pay" type="number" min="0" step="0.01" value="{{ $filters['minimum_pay'] ?? '' }}"></label>
-            <label>Sort<select name="sort" aria-describedby="job-pay-sort-help">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
+            <label>Sort<select name="sort" aria-describedby="job-pay-sort-help">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] + (isset($filters['radius']) ? ['nearest' => 'Nearest community'] : []) as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
             <small id="job-pay-sort-help" class="field-note">Select a pay period before sorting by compensation.</small>
             </x-more-filters>
             <div class="inline-actions">
@@ -60,6 +64,7 @@
                 <div>
                     <h2 id="jobs-results-title">@if(isset($filters['radius'])) Jobs within {{ $filters['radius'] }} km of {{ \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name }} @else Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }} @endif</h2>
                     @if(isset($filters['radius']))<p class="field-note">Straight-line distance; communities without known coordinates are excluded. <a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a></p>@endif
+                    @if($items->total() > 1)<x-distance-sort path="/jobs" :filters="$activeFilters"/>@endif
                 </div>
                 <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
             </div>
@@ -83,7 +88,7 @@
             @else
                 <div class="browse-feed">
                     @foreach($items as $item)
-                        <div class="panel"><x-job-result :item="$item" :show-description="true"/></div>
+                        <div class="panel"><x-job-result :item="$item" :show-description="true" :distance-origin="$distanceOrigin"/></div>
                     @endforeach
                 </div>
                 {{ $items->links() }}

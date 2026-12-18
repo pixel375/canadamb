@@ -51,21 +51,28 @@ class JobSearchesTest extends TestCase
         $base = 'https://canadamb.ca/jobs';
         $this->get($base.'?location=Elkhorn&radius=50')->assertOk()->assertSee('Origin clerk')->assertSee('Nearby clerk')
             ->assertDontSee('Far clerk')->assertDontSee('Pending clerk')->assertDontSee('Expired clerk')->assertDontSee('Closed branch clerk')
+            ->assertSee('Same community')->assertSee('Approx.')->assertSee('Nearest first')->assertDontSee('Origin clerk Road')
             ->assertViewHas('items', fn ($items) => $items->total() === 2);
-        $this->get($base.'?location=Elkhorn')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk');
+        $nearest = $this->get($base.'?location=place:elkhorn&radius=100&sort=nearest')->assertOk()
+            ->assertSee('Newest first')->viewData('items');
+        $this->assertSame(['Origin clerk', 'Nearby clerk', 'Far clerk'], $nearest->pluck('title')->all());
+        $this->get($base.'?location=Elkhorn&sort=nearest')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk')
+            ->assertDontSee('Same community')->assertDontSee('Nearest first');
         $this->get($base.'?location=place:elkhorn&radius=100')->assertOk()->assertSee('Far clerk');
         $this->get($base.'?location=Elk')->assertOk()->assertSee('Origin clerk')->assertDontSee('Nearby clerk');
         $this->getJson($base.'?location=Elk&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson($base.'?location=&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson($base.'?location=Elkhorn&radius=12')->assertUnprocessable()->assertJsonValidationErrors('radius');
-        $this->get('https://brandonmb.ca/jobs?location=Elkhorn&radius=50')->assertOk()->assertSee('Far clerk')->assertDontSee('Nearby clerk')->assertDontSee('name="radius"', false);
+        $this->get('https://brandonmb.ca/jobs?location=Elkhorn&radius=50&sort=nearest')->assertOk()->assertSee('Far clerk')
+            ->assertDontSee('Nearby clerk')->assertDontSee('name="radius"', false)->assertDontSee('Same community')->assertDontSee('Nearest first');
         config(['network.job_searches' => true]);
         $saved = 'https://canadamb.ca/account/job-searches';
         $this->actingAs(User::factory()->create())->post($saved, ['name' => 'Nearby jobs', 'location' => 'Elkhorn', 'radius' => '50'])->assertRedirect()->assertSessionHasNoErrors();
         $search = JobSearch::sole();
         $this->assertSame(50, $search->filters['radius']);
         $this->get($saved)->assertOk()->assertSee('Distance: 50 km (straight-line)');
-        $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertSee('Nearby clerk')->assertDontSee('Far clerk');
+        $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertSee('Nearby clerk')->assertDontSee('Far clerk')
+            ->assertSee('Same community')->assertSee('Approx.');
         $this->get($saved.'/'.$search->id.'/edit')->assertOk()->assertSee('name="radius"', false);
         $this->put($saved.'/'.$search->id, ['name' => 'Wider search', 'location' => 'Elkhorn', 'radius' => '100', 'version' => $search->fresh()->editVersion()])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($saved.'/'.$search->id.'?view=all')->assertOk()->assertSee('Far clerk');

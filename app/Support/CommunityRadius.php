@@ -47,6 +47,12 @@ final class CommunityRadius
 
     public static function within(?Location $origin, int $radius): array
     {
+        return array_keys(self::distances($origin, $radius));
+    }
+
+    /** @return array<int, float> Community IDs and straight-line kilometres. */
+    public static function distances(?Location $origin, int $radius): array
+    {
         if (! in_array($radius, self::OPTIONS, true) || ($point = self::point($origin)) === null) {
             return [];
         }
@@ -64,11 +70,49 @@ final class CommunityRadius
             return [];
         }
 
-        return $places->filter(function (Location $place) use ($point, $radius) {
+        $distances = [];
+        foreach ($places as $place) {
             $candidate = self::point($place);
+            if ($candidate !== null && ($km = self::distance($point, $candidate)) <= $radius) {
+                $distances[(int) $place->id] = $km;
+            }
+        }
 
-            return $candidate !== null && self::distance($point, $candidate) <= $radius;
-        })->pluck('id')->map(fn ($id) => (int) $id)->all();
+        return $distances;
+    }
+
+    /** Compare community centres only, never private addresses or GPS. */
+    public static function label(?Location $origin, ?Location $place): ?string
+    {
+        $from = self::point($origin);
+        $to = self::point($place);
+        if ($from === null || $to === null) {
+            return null;
+        }
+        if ($origin->id === $place->id) {
+            return 'Same community';
+        }
+        $km = self::distance($from, $to);
+
+        return $km < 1 ? 'Less than 1 km away' : 'Approx. '.(int) round($km).' km away';
+    }
+
+    /**
+     * A bounded, portable SQL ordering expression. Its keys are canonical
+     * database IDs and its values are integer metres, not request strings.
+     * Callers use only these two fixed location columns.
+     */
+    public static function nearestOrder(array $distances, string $column = 'location_id'): ?string
+    {
+        if ($distances === [] || ! in_array($column, ['location_id', 'business_locations.location_id'], true)) {
+            return null;
+        }
+        $cases = [];
+        foreach ($distances as $id => $km) {
+            $cases[] = 'WHEN '.(int) $id.' THEN '.(int) round($km * 1000);
+        }
+
+        return 'CASE '.$column.' '.implode(' ', $cases).' ELSE 250001 END';
     }
 
     private static function distance(array $from, array $to): float

@@ -602,18 +602,24 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good')->assertOk()
             ->assertSee('100 km of Virden')->assertSee('Radius fixture brandon')->assertSee('Radius fixture elkhorn')
             ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture winnipeg')->assertDontSee('Radius fixture dauphin')
-            ->assertSee('name="radius"', false);
+            ->assertSee('name="radius"', false)->assertSee('Same community')->assertSee('Approx.')->assertSee('Nearest first');
+        $nearest = $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good&sort=nearest')->assertOk()
+            ->assertSee('Newest first')->viewData('items');
+        $this->assertSame(['Radius fixture virden', 'Radius fixture elkhorn', 'Radius fixture brandon'], $nearest->pluck('title')->all());
+        $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=100&condition=good&sort=nearest')->assertOk()
+            ->assertJsonPath('data.0.title', 'Radius fixture virden')->assertJsonPath('data.1.title', 'Radius fixture elkhorn')
+            ->assertJsonPath('data.2.title', 'Radius fixture brandon');
         $this->get(self::MAIN.'/marketplace?location=virden&radius=25')->assertOk()
             ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture brandon');
-        $this->get(self::MAIN.'/marketplace?location=virden&view=all')->assertOk()
-            ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture brandon');
+        $this->get(self::MAIN.'/marketplace?location=virden&view=all&sort=nearest')->assertOk()
+            ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture brandon')->assertDontSee('Same community')->assertDontSee('Nearest first');
         $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=100&condition=good')->assertOk()
             ->assertJsonPath('meta.total', 3);
         $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=900')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson(self::MAIN.'/api/v1/marketplace?location=dauphin&radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
         $this->getJson(self::MAIN.'/api/v1/marketplace?radius=50')->assertUnprocessable()->assertJsonValidationErrors('radius');
-        $this->get(self::CITY.'/marketplace?view=all&location=virden&radius=250')->assertOk()
-            ->assertSee('Radius fixture brandon')->assertDontSee('Radius fixture virden');
+        $this->get(self::CITY.'/marketplace?view=all&location=virden&radius=250&sort=nearest')->assertOk()
+            ->assertSee('Radius fixture brandon')->assertDontSee('Radius fixture virden')->assertDontSee('Same community')->assertDontSee('Nearest first');
     }
 
     public function test_radius_uses_all_editorial_starter_points_and_preserves_pagination(): void
@@ -631,6 +637,9 @@ class MarketplaceTest extends TestCase
         $this->assertContains($elkhorn->id, CommunityRadius::within($virden, 50));
         $this->assertNotContains($brandon->id, CommunityRadius::within($virden, 50));
         $this->assertContains($brandon->id, CommunityRadius::within($virden, 100));
+        $this->assertSame('Same community', CommunityRadius::label($virden, $virden));
+        $this->assertStringStartsWith('Approx. ', CommunityRadius::label($virden, $elkhorn));
+        $this->assertNull(CommunityRadius::label(null, $elkhorn));
         $this->assertNull(CommunityRadius::point(new Location([
             'slug' => 'virden', 'name' => 'Different place', 'type' => 'town', 'province' => 'MB', 'selectable' => true,
         ])));
@@ -646,6 +655,10 @@ class MarketplaceTest extends TestCase
         $this->assertStringContainsString('radius=50', $page->viewData('items')->url(2));
         $this->assertStringContainsString('location=virden', $page->viewData('items')->url(2));
         $this->assertCount(1, $this->get($path.'&page=2')->assertOk()->viewData('items'));
+        $nearestPage = $this->get($path.'&sort=nearest')->assertOk()->viewData('items');
+        $this->assertSame(array_fill(0, 10, $virden->id), $nearestPage->pluck('location_id')->take(10)->all());
+        $this->assertStringContainsString('sort=nearest', $nearestPage->nextPageUrl());
+        $this->assertSame($elkhorn->id, $this->get($nearestPage->nextPageUrl())->assertOk()->viewData('items')->first()->location_id);
         $this->getJson(self::MAIN.'/api/v1/marketplace?location=virden&radius=50&category=furniture&page=2')->assertOk()
             ->assertJsonPath('meta.total', 19)->assertJsonCount(1, 'data');
     }

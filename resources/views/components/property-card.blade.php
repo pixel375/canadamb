@@ -1,4 +1,5 @@
-@props(['item'])
+@props(['item', 'distanceOrigin' => null])
+@php($distance = \App\Support\CommunityRadius::label($distanceOrigin, $item->location))
 <article class="property-result-card">
     <a href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}" aria-label="View {{ $item->title }}" class="property-result-image">
         @if($item->photos->isNotEmpty())
@@ -8,7 +9,7 @@
         @endif
     </a>
     <div class="property-result-body">
-        <p class="section-label">{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ $item->location->name }}</p>
+        <p class="section-label">{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ $item->location->name }}@if($distance) · {{ $distance }}@endif</p>
         <h3><a href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}">{{ $item->title }}</a></h3>
         <strong class="property-result-price">${{ number_format($item->price_cents / 100, $item->price_cents % 100 === 0 ? 0 : 2) }}{{ $item->transaction === 'rent' ? ' / month' : '' }}</strong>
         <p class="property-result-meta">

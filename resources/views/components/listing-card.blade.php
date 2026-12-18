@@ -1,4 +1,5 @@
-@props(['item', 'preview' => false])
+@props(['item', 'preview' => false, 'distanceOrigin' => null])
+@php($distance = \App\Support\CommunityRadius::label($distanceOrigin, $item->location))
 <article class="listing-card">
     @if($preview)
         <div class="listing-image">
@@ -18,6 +19,6 @@
         <h3>@if($preview){{ $item->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id) }}">{{ $item->title }}</a>@endif</h3>
         @php($details = \App\Support\Marketplace::cardDetails($item))
         @if($details)<p class="listing-meta listing-card-details">{{ implode(' · ', $details) }}</p>@endif
-        <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} @if($item->published_at)<span aria-hidden="true">·</span> {{ $item->published_at->diffForHumans() }}@endif</p>
+        <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} @if($distance)<span>· {{ $distance }}</span>@endif @if($item->published_at)<span aria-hidden="true">·</span> {{ $item->published_at->diffForHumans() }}@endif</p>
     </div>
 </article>

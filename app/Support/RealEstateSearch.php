@@ -27,7 +27,7 @@ final class RealEstateSearch
             'year_min' => 'nullable|integer|min:1600|max:'.(now()->year + 5),
             'available_by' => 'nullable|date_format:Y-m-d',
             'pets' => 'nullable|in:allowed',
-            'sort' => 'nullable|in:newest,price_asc,price_desc,largest',
+            'sort' => 'nullable|in:newest,price_asc,price_desc,largest,nearest',
         ];
         if ($site->isNetwork()) {
             $rules['location'] = ['nullable', 'string', 'max:100', LocationScope::filterRule()];
@@ -41,6 +41,10 @@ final class RealEstateSearch
                 throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance, or select this community only.']);
             }
             $filters['radius'] = (int) $filters['radius'];
+        }
+
+        if (($filters['sort'] ?? null) === 'nearest' && ! isset($filters['radius'])) {
+            unset($filters['sort']);
         }
 
         return $filters;
@@ -65,7 +69,11 @@ final class RealEstateSearch
 
         if ($site->isNetwork() && isset($filters['radius'])) {
             $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
-            $query->whereIntegerInRaw('location_id', CommunityRadius::within($origin, (int) $filters['radius']));
+            $distances = CommunityRadius::distances($origin, (int) $filters['radius']);
+            $query->whereIntegerInRaw('location_id', array_keys($distances));
+            if (($filters['sort'] ?? null) === 'nearest' && ($order = CommunityRadius::nearestOrder($distances)) !== null) {
+                $query->orderByRaw($order);
+            }
         }
 
         match ($filters['sort'] ?? 'newest') {

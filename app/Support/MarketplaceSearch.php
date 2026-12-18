@@ -15,6 +15,7 @@ final class MarketplaceSearch
         'newest' => 'Newest',
         'price_asc' => 'Price: low to high',
         'price_desc' => 'Price: high to low',
+        'nearest' => 'Nearest community',
     ];
 
     public static function filters(Request $request, Site $site, array $categoryGroups): array
@@ -43,7 +44,7 @@ final class MarketplaceSearch
             }
             $filters['radius'] = (int) $filters['radius'];
         }
-        if (($filters['sort'] ?? null) === 'newest') {
+        if (($filters['sort'] ?? null) === 'newest' || (($filters['sort'] ?? null) === 'nearest' && ! isset($filters['radius']))) {
             unset($filters['sort']);
         }
         // A direct leaf-category link always defines its own navigation group.
@@ -75,6 +76,9 @@ final class MarketplaceSearch
                 default => $value,
             };
             $remaining = array_diff_key($filters, [$key => true]);
+            if ($key === 'radius' && ($remaining['sort'] ?? null) === 'nearest') {
+                unset($remaining['sort']);
+            }
             if ($key === 'category') {
                 // Removing a leaf also removes filters that require that leaf.
                 $remaining = array_diff_key($remaining, MarketplaceDetailFilters::FIELDS);
@@ -101,10 +105,14 @@ final class MarketplaceSearch
             ->when(isset($filters['location']) && ! isset($filters['radius']), fn ($query) => $query->whereHas('location', fn ($location) => $location->usable()->where('slug', $filters['location'])));
         if ($site->isNetwork() && isset($filters['radius'])) {
             $origin = LocationScope::forBrowsing($site, $filters['location'] ?? null);
-            $query->whereIntegerInRaw('location_id', CommunityRadius::within($origin, (int) $filters['radius']));
+            $distances = CommunityRadius::distances($origin, (int) $filters['radius']);
+            $query->whereIntegerInRaw('location_id', array_keys($distances));
+            if (($filters['sort'] ?? null) === 'nearest' && ($order = CommunityRadius::nearestOrder($distances)) !== null) {
+                $query->orderByRaw($order);
+            }
         }
         MarketplaceDetailFilters::apply($query, $filters);
-        if (isset($filters['sort'])) {
+        if (in_array($filters['sort'] ?? null, ['price_asc', 'price_desc'], true)) {
             $query->orderBy('price_cents', $filters['sort'] === 'price_asc' ? 'asc' : 'desc');
         }
 

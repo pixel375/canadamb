@@ -1,6 +1,7 @@
-@props(['item', 'removable' => false, 'showDescription' => false, 'returnFilters' => []])
+@props(['item', 'removable' => false, 'showDescription' => false, 'returnFilters' => [], 'distanceOrigin' => null])
+@php($distance = \App\Support\CommunityRadius::label($distanceOrigin, $item->branch->location))
 <article class="item-row"><div>
-    <p class="section-label">{{ $item->branch->business->name }} · {{ $item->branch->location->name }}</p>
+    <p class="section-label">{{ $item->branch->business->name }} · {{ $item->branch->location->name }}@if($distance) · {{ $distance }}@endif</p>
     <h2><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id) }}">{{ $item->title }}</a></h2>
     <p>{{ \App\Support\JobBoard::TYPES[$item->employment_type] }} · {{ \App\Support\JobBoard::WORKPLACES[$item->workplace] }}@if($item->payLabel()) · {{ $item->payLabel() }} CAD @endif</p>
     @if($showDescription)

@@ -94,7 +94,7 @@
                 <label>Available by<input type="date" name="available_by" value="{{ $filters['available_by'] ?? '' }}"></label>
                 <label>Rental pet policy<select name="pets"><option value="">Any / unspecified</option><option value="allowed" @selected(($filters['pets'] ?? '') === 'allowed')>Pet-friendly rentals only</option></select></label>
                 <p class="field-note">Properties with unspecified features are excluded when a corresponding feature filter is selected.</p>
-                <label>Sort by<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Lowest price</option><option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Highest price</option><option value="largest" @selected(($filters['sort'] ?? '') === 'largest')>Largest floor area</option></select></label>
+                <label>Sort by<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Lowest price</option><option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Highest price</option><option value="largest" @selected(($filters['sort'] ?? '') === 'largest')>Largest floor area</option>@if(isset($filters['radius']))<option value="nearest" @selected(($filters['sort'] ?? '') === 'nearest')>Nearest community</option>@endif</select></label>
                 </x-more-filters>
                 <div class="inline-actions">
                     <button type="submit" class="button button-primary"><x-icon name="search" size="17"/> Apply filters</button>
@@ -123,7 +123,7 @@
         @endauth
         <section aria-labelledby="property-results-heading">
             <div class="property-section-heading">
-                <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2></div>
+                <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2>@if($publicEnabled && $items->total() > 1)<x-distance-sort path="/real-estate" :filters="$filters"/>@endif</div>
                 @if($publicEnabled)
                     <span class="discussion-count">{{ $items->total() }} results</span>
                 @endif
@@ -145,7 +145,7 @@
             @else
                 <div class="property-result-grid">
                     @foreach($items as $item)
-                        <x-property-card :item="$item"/>
+                        <x-property-card :item="$item" :distance-origin="isset($filters['radius']) ? $selectedLocation : null"/>
                     @endforeach
                 </div>
                 {{ $items->links() }}
