@@ -49,6 +49,9 @@
                 <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.' : 'Saving profile information does not publish this profile.' }}</p>
             @endif
             @if($business->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $business->profileVersion()) }}">
+                @if(old('version') && old('version') !== $business->profileVersion())
+                    <p class="notice notice-error" role="alert">This profile changed. <a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}#profile-information">Reload the editor</a> before saving.</p>
+                @endif
             @else
                 <label>Business name<input name="name" value="{{ old('name') }}" required maxlength="140"></label>
                 <label>Category<select name="category" required><option value="">Choose a category</option>@foreach($categories as $key => $category)<option value="{{ $key }}" @selected(old('category') === $key)>{{ $category }}</option>@endforeach</select></label>

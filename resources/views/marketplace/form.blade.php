@@ -59,16 +59,17 @@
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->media, old('manage_photos') && old('photo_version') === $photoVersion, old('keep_photos'));
                     ?>
-                    @if($selection['restored'])<p class="field-note">Previous photo choices restored. Select any new uploads again.</p>@endif
+                    @if($selection['restored'])<p class="field-note">Previous choices restored.</p>@endif
                     <div class="listing-photo-preview" data-existing-photo-grid>
                         @foreach($selection['photos'] as $photo)
-                            <figure data-existing-photo="{{ $photo->id }}">
+                            <figure data-existing-photo="{{ $photo->id }}" data-saved-photo-position="{{ $photo->position }}">
                                 <img src="/marketplace/{{ $item->id }}/thumbnail/{{ $photo->id }}" alt="Existing listing photo {{ $loop->iteration }}" loading="lazy">
                                 <figcaption data-existing-caption id="existing-photo-caption-{{ $photo->id }}">{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
                                 <label class="checkbox"><input type="checkbox" name="keep_photos[]" aria-describedby="existing-photo-caption-{{ $photo->id }}" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
                                 <div class="listing-photo-actions" data-existing-controls hidden>
                                     <button type="button" class="button button-outline" data-existing-cover>Make cover</button>
                                     <button type="button" class="button button-outline" data-existing-move>Move earlier</button>
+                                    <button type="button" class="button button-outline" data-existing-later>Move later</button>
                                 </div>
                             </figure>
                         @endforeach
@@ -76,9 +77,13 @@
                     <p class="field-note" data-existing-feedback role="status"></p>
                 </div>
             @endif
-            <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
+            @if($errors->any() && old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
+                @if($errors->any())<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
+                <input type="hidden" name="new_photos_selected" value="0" data-new-photos-selected>
+                <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-validation-alias="photos" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple><small id="listing-photo-help" class="field-note">Up to 5 photos total. JPG, PNG or WebP; 4 MB and 16 megapixels each.</small></label>
             <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p>
-            <div class="listing-photo-preview" data-photo-preview hidden></div>
+            <button type="button" class="button button-outline photo-reset" data-reset-photo-changes hidden>{{ $item->exists && $item->media->isNotEmpty() ? 'Undo photo changes' : 'Clear selected photos' }}</button>
+                <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <section class="panel form-stack listing-editor-section" aria-labelledby="listing-location-heading">
                 <h2 id="listing-location-heading" tabindex="-1" class="section-link-target">Location</h2>

@@ -605,6 +605,24 @@ async function pwaAcceptance(browser, storageState, check) {
             await form.locator('[name=body]').fill('Disposable event composer acceptance fixture.');
             const date = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
             await form.locator('[name=starts_on]').fill(date);
+            const eventStartTime = form.locator('[name=start_time]');
+            const eventEndTime = form.locator('[name=end_time]');
+            const eventEndDate = form.locator('[name=ends_on]');
+            // Date-only and timed events must remain distinct, without discarding values.
+            await eventEndDate.fill(date);
+            check(await eventEndDate.evaluate(el => el.validity.valid), 'A same-day date-only range is invalid');
+            await eventEndTime.fill('10:00');
+            check(await eventStartTime.evaluate(el => el.required && el.validity.valueMissing), 'End time without start time is accepted');
+            await eventEndTime.fill('');
+            await eventStartTime.fill('10:00');
+            check(await eventEndTime.evaluate(el => el.required && el.validity.valueMissing), 'Timed multi-date event does not require an end time');
+            await eventEndTime.fill('09:59');
+            check(await eventEndTime.evaluate(el => !el.validity.valid), 'Same-day end before start is accepted');
+            await eventEndTime.fill('11:00');
+            check(await eventEndTime.evaluate(el => el.validity.valid), 'Corrected end time is invalid');
+            await eventEndDate.fill('');
+            await eventStartTime.fill('');
+            await eventEndTime.fill('');
             if (host === city) {
                 await form.locator('[name=start_time]').fill('10:00');
                 await form.locator('[name=end_time]').fill('11:00');

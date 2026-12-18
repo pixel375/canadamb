@@ -16,5 +16,5 @@
     </div>
 </fieldset>
 <h2 id="job-application-heading" tabindex="-1" class="section-link-target">Application and description</h2>
-<label>Application page (HTTPS)<input type="url" name="apply_url" required maxlength="1024" placeholder="https://" value="{{ old('apply_url', $item?->apply_url) }}"></label>
+<label>Application page (HTTPS)<input type="url" name="apply_url" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Use an HTTPS address" required maxlength="1024" placeholder="https://" value="{{ old('apply_url', $item?->apply_url) }}"></label>
 <label>Job description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="7">{{ old('description', $item?->description) }}</textarea><small class="field-note" data-character-feedback></small></label>

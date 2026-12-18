@@ -11,6 +11,9 @@
             @endforeach
             <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">
             @if($linkedThread)<input type="hidden" name="thread_version" value="{{ old('thread_version', $linkedThread->contentVersion()) }}">@endif
+            @if((old('version') && old('version') !== $item->contentVersion()) || ($linkedThread && old('thread_version') && old('thread_version') !== $linkedThread->contentVersion()))
+                <p class="notice notice-error" role="alert">This event or its linked discussion changed. <a href="{{ \App\Support\LocationScope::detailUrl('/account/events/'.$item->id.'/edit', array_filter(['series' => $series, 'return_filters' => $returnFilters])) }}">Reload the editor</a> before saving.</p>
+            @endif
             <h2 id="event-info-heading" tabindex="-1" class="section-link-target">Event information</h2>
             <label>Title<input name="title" required maxlength="140" value="{{ old('title', $item->title) }}"></label>
             <label>Category<select name="category" required>@foreach(\App\Support\Community::EVENTS as $id => $label)<option value="{{ $id }}" @selected(old('category', $item->category) === $id)>{{ $label }}</option>@endforeach</select></label>
@@ -19,7 +22,7 @@
             <h2 id="event-schedule-heading" tabindex="-1" class="section-link-target">Dates and time</h2>
             <x-event-schedule-fields :item="$item"/>
             <h2 id="event-description-heading" tabindex="-1" class="section-link-target">Description and link</h2>
-            <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $item->event_url) }}"></label>
+            <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Use an HTTPS address" maxlength="1024" value="{{ old('event_url', $item->event_url) }}"></label>
             <label>Description<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $item->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <x-posting-terms/>
             <div class="inline-actions" id="event-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save event</button><a class="button button-outline" href="{{ $returnUrl }}">Cancel</a></div>

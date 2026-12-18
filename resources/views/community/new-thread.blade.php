@@ -39,7 +39,7 @@
                 <x-event-schedule-fields/>
                 <x-event-repeat-fields/>
                 <h2 id="event-description-heading" tabindex="-1" class="section-link-target">Description and link</h2>
-                <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
+                <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Use an HTTPS address" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <x-posting-terms/>
             <div class="discussion-form-footer" id="event-submit" tabindex="-1" data-section-link-target>@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>

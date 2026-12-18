@@ -9,6 +9,7 @@ use App\Support\CommunityRadius;
 use App\Support\ListingPhotos;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -22,6 +23,22 @@ class MarketplaceTest extends TestCase
     private const MAIN = 'https://canadamb.ca';
 
     private const CITY = 'https://brandonmb.ca';
+
+    public function test_failed_new_listing_explains_when_selected_photos_must_be_chosen_again(): void
+    {
+        $seller = User::factory()->withLaunchTerms()->create();
+        $editor = self::CITY.'/marketplace/new';
+        $this->actingAs($seller)->from($editor)->post(self::CITY.'/marketplace', array_replace($this->listing(''), [
+            'new_photos_selected' => '1',
+            'photos' => [UploadedFile::fake()->image('new.jpg')],
+        ]))->assertRedirect($editor)->assertSessionHasErrors('title');
+
+        $this->get($editor)->assertOk()
+            ->assertSee('Choose your new photos again.')
+            ->assertSee('Includes the table and chairs.')
+            ->assertSee('data-new-photos-selected', false);
+        $this->assertDatabaseCount('listings', 0);
+    }
 
     public function test_listing_has_one_record_and_one_canonical_domain_across_both_feeds(): void
     {

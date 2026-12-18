@@ -558,6 +558,12 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
     const megabytes = Number(input.dataset.photoMb) || 4;
     const existing = form.querySelector('[data-existing-photo-grid]');
     const existingFeedback = form.querySelector('[data-existing-feedback]');
+    const resetPhotos = form.querySelector('[data-reset-photo-changes]');
+    const photoFlag = form.querySelector('[data-new-photos-selected]');
+    const recovery = form.querySelector('[data-photo-recovery]');
+    // Saved positions are independent of temporarily restored edit choices.
+    const savedOrder = existing ? [...existing.querySelectorAll('[data-existing-photo]')]
+        .sort((a, b) => Number(a.dataset.savedPhotoPosition) - Number(b.dataset.savedPhotoPosition)) : [];
     const kept = () => existing ? [...existing.querySelectorAll('input[name="keep_photos[]"]:checked')] : [];
     const updateExisting = () => {
         if (!existing) return;
@@ -570,8 +576,13 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             caption.textContent = index < 0 ? 'Will be removed' : index === 0 ? 'Cover photo' : 'Photo ' + (index + 1);
             const cover = figure.querySelector('[data-existing-cover]');
             const move = figure.querySelector('[data-existing-move]');
+            const later = figure.querySelector('[data-existing-later]');
             cover.disabled = index <= 0;
             move.disabled = index <= 0;
+            if (later) {
+                later.disabled = index < 0 || index >= retained.length - 1;
+                later.setAttribute('aria-label', index >= 0 ? 'Move existing photo ' + (index + 1) + ' later' : 'Move later');
+            }
             cover.setAttribute('aria-label', index > 0 ? 'Make existing photo ' + (index + 1) + ' the cover' : 'Make cover');
             move.setAttribute('aria-label', index > 0 ? 'Move existing photo ' + (index + 1) + ' earlier' : 'Move earlier');
         }
@@ -607,12 +618,27 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         selectedFiles = files;
         const invalid = files.some(file => !validFile(file));
         const available = Math.max(0, limit - kept().length);
-        const error = files.length > available ? 'Choose no more than ' + available + ' new photos, or remove existing photos first.' :
-            invalid ? 'Use JPEG, PNG or WebP photos no larger than ' + megabytes + ' MB each.' : '';
-        input.setCustomValidity(error);
+        const oversized = new Set();
         const count = files.length + kept().length;
         const slots = Math.max(0, limit - count);
-        feedback.textContent = [error, count + ' of ' + limit + ' photos · ' + slots + ' slot(s) left.', notice].filter(Boolean).join(' ');
+        const updateFeedback = () => {
+            const error = files.length > available ? 'Choose no more than ' + available + ' new photos, or remove existing photos first.' :
+                invalid ? 'Use JPEG, PNG or WebP photos no larger than ' + megabytes + ' MB each.' :
+                oversized.size ? 'Remove photos larger than 16 megapixels.' : '';
+            input.setCustomValidity(error);
+            feedback.textContent = [error, count + ' of ' + limit + ' photos · ' + slots + ' slot(s) left.', notice].filter(Boolean).join(' ');
+            // Reconcile previous native feedback after programmatic removal or reordering.
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        if (photoFlag) photoFlag.value = files.length ? '1' : '0';
+        if (recovery && files.length) recovery.hidden = true;
+        if (resetPhotos) {
+            const retained = kept();
+            const changed = retained.length !== savedOrder.length ||
+                retained.some((checkbox, index) => checkbox.closest('figure') !== savedOrder[index]);
+            resetPhotos.hidden = !files.length && !changed;
+        }
+        updateFeedback();
         // Rebuilding the preview removes the original focused button.
         // Keep keyboard users at the affected photo, or return to the picker.
         const apply = (updated, focusIndex) => {
@@ -629,10 +655,21 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             if (url) urls.push(url);
             const figure = document.createElement('figure');
             const image = document.createElement('img');
-            if (url) image.src = url;
             image.alt = 'Selected photo ' + (index + 1);
             const caption = document.createElement('figcaption');
             caption.textContent = index === 0 && kept().length === 0 ? 'Cover photo' : 'Photo ' + (kept().length + index + 1);
+            if (url) {
+                // A decoded preview catches oversized image dimensions before
+                // a normal submission. Server validation remains authoritative.
+                image.addEventListener('load', () => {
+                    if (!preview.contains(figure) || image.naturalWidth * image.naturalHeight <= 16_000_000) return;
+                    oversized.add(index);
+                    caption.textContent += ' · Over 16 MP';
+                    figure.classList.add('photo-too-large');
+                    updateFeedback();
+                }, { once: true });
+                image.src = url;
+            }
             if (url) figure.append(image);
             else caption.textContent = file.name + ' (unsupported photo)';
             figure.append(caption);
@@ -654,6 +691,13 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                     updated.unshift(updated.splice(index, 1)[0]);
                     apply(updated, 0);
                 });
+                const move = (offset) => {
+                    const updated = [...files];
+                    [updated[index], updated[index + offset]] = [updated[index + offset], updated[index]];
+                    apply(updated, index + offset);
+                };
+                if (index > 0) button('Move earlier', 'Move new photo ' + (index + 1) + ' earlier', () => move(-1));
+                if (index < files.length - 1) button('Move later', 'Move new photo ' + (index + 1) + ' later', () => move(1));
                 const remove = button('Remove', 'Remove photo ' + (index + 1), () => {
                     apply(files.filter((_, position) => position !== index), Math.min(index, files.length - 2));
                 });
@@ -693,9 +737,30 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                 const move = figure.querySelector('[data-existing-move]');
                 (move.disabled ? figure.querySelector('input') : move).focus();
             });
+            figure.querySelector('[data-existing-later]')?.addEventListener('click', () => {
+                const retained = kept();
+                const index = retained.indexOf(figure.querySelector('input'));
+                if (index >= 0 && index < retained.length - 1) {
+                    const next = retained[index + 1].closest('figure');
+                    existing.insertBefore(figure, next.nextSibling);
+                }
+                updateExisting(); render();
+                const later = figure.querySelector('[data-existing-later]');
+                (later.disabled ? figure.querySelector('input') : later).focus();
+            });
         }
         updateExisting();
     }
+    resetPhotos?.addEventListener('click', () => {
+        input.value = '';
+        for (const figure of savedOrder) {
+            figure.querySelector('input[name="keep_photos[]"]').checked = true;
+            existing.append(figure);
+        }
+        updateExisting();
+        render();
+        input.focus();
+    });
     input.addEventListener('change', () => {
         const picked = [...input.files];
         if (!picked.length) {
@@ -1434,9 +1499,12 @@ const showInvalidField = (control, errorId) => {
 // Match the existing server compensation requirements without changing data.
 for (const group of document.querySelectorAll('[data-job-pay]')) {
     const controls = [...group.querySelectorAll('select[name="pay_unit"], input[name="pay_min"], input[name="pay_max"]')];
+    const minimum = group.querySelector('input[name="pay_min"]');
+    const maximum = group.querySelector('input[name="pay_max"]');
     const sync = () => {
         const disclosed = controls.some(control => control.value !== '');
         for (const control of controls) control.required = disclosed;
+        if (minimum && maximum) maximum.min = minimum.value !== '' && minimum.validity.valid ? minimum.value : '0';
     };
     group.addEventListener('input', sync);
     group.addEventListener('change', sync);
@@ -1589,6 +1657,40 @@ const reconcileFieldFeedback = control => {
         if (message.textContent !== control.validationMessage) message.textContent = control.validationMessage;
     }
 };
+// Preserve typed event values while preventing invalid date/time combinations.
+for (const group of document.querySelectorAll('[data-event-schedule]')) {
+    const startDate = group.querySelector('[name="starts_on"]');
+    const startTime = group.querySelector('[name="start_time"]');
+    const endDate = group.querySelector('[name="ends_on"]');
+    const endTime = group.querySelector('[name="end_time"]');
+    const start = group.querySelector('[name="starts_at"]');
+    const end = group.querySelector('[name="ends_at"]');
+    const hint = group.querySelector('[data-event-schedule-hint]');
+    const sync = () => {
+        if (startDate && startTime && endDate && endTime) {
+            endDate.min = startDate.value;
+            startTime.required = !!endTime.value;
+            endTime.required = !!startTime.value && !!endDate.value;
+            const sameDay = !endDate.value || endDate.value === startDate.value;
+            endTime.min = sameDay ? startTime.value : '';
+            endTime.setCustomValidity(sameDay && startTime.value && endTime.value && endTime.value <= startTime.value
+                ? 'End time must be after start time.' : '');
+            if (hint) hint.textContent = startTime.value
+                ? 'Leave the last date blank for a same-day end time.'
+                : 'Leave both times blank for an all-day or time-unknown event.';
+            for (const control of [startTime, endDate, endTime]) reconcileFieldFeedback(control);
+        } else if (start && end) {
+            end.min = start.value;
+            end.setCustomValidity(start.value && end.value && end.value <= start.value
+                ? 'End time must be after start time.' : '');
+            reconcileFieldFeedback(end);
+        }
+    };
+    group.addEventListener('input', sync);
+    group.addEventListener('change', sync);
+    syncRestoredForm((startDate || start)?.form, sync);
+    sync();
+}
 const clearCorrectedField = event => {
     const control = event.target;
     if (!control.matches('input, select, textarea') || !control.form) return;

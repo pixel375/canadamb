@@ -2333,3 +2333,13 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 @media (max-width: 640px) {
     .browse-filter-chips .button { min-height: 44px; }
 }
+
+/* Photo controls remain comfortably tappable without widening narrow forms. */
+.photo-reset { justify-self: start; max-width: 100%; }
+.photo-reset[hidden], [data-photo-recovery][hidden] { display: none; }
+.listing-photo-preview figure.photo-too-large { border-color: var(--danger, #b91c1c); }
+.listing-photo-preview figure.photo-too-large figcaption { font-weight: 700; }
+@media (max-width: 640px) {
+    .listing-photo-actions .button { min-height: 44px; }
+    [data-reset-photo-changes] { min-height: 44px; }
+}

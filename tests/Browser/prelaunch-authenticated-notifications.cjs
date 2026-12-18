@@ -483,6 +483,17 @@ const fs = require('node:fs');
             check(await page.locator('.owner-search-disclosure select[name="sort"]').inputValue() === 'upcoming', 'Event date filter lost');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Event dashboard overflow at ' + width);
         }
+        await page.goto(host + '/events/new?location=brandon');
+        const schedule = page.locator('[data-event-schedule]');
+        if (await schedule.locator('[name=starts_at]').count()) {
+            const starts = schedule.locator('[name=starts_at]');
+            const ends = schedule.locator('[name=ends_at]');
+            await starts.fill('2027-01-10T10:00');
+            await ends.fill('2027-01-10T10:00');
+            check(await ends.evaluate(el => el.validity.customError), 'Legacy timed event allows an equal start/end');
+            await ends.fill('2027-01-10T11:00');
+            check(await ends.evaluate(el => el.validity.valid), 'Corrected legacy event duration is invalid');
+        }
         console.log('PASS: discussion and event discovery, scoped composer and private dashboards at four widths');
 
         for (const width of [320, 390, 1024, 1440]) {
@@ -557,6 +568,10 @@ const fs = require('node:fs');
             await input.setInputFiles([{ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') }]);
             check(await input.evaluate(el => el.files.length === 2 && el.validity.valid), 'Invalid selection discarded valid photos');
             check((await page.locator('[data-photo-feedback]').textContent()).includes('skipped'), 'Invalid photo feedback missing');
+            await page.getByRole('button', { name: 'Move new photo 1 later', exact: true }).click();
+            check(await input.evaluate(el => el.files[0].name) === 'second.png', 'Moving a new photo later did not update upload order');
+            await page.getByRole('button', { name: 'Move new photo 2 earlier', exact: true }).click();
+            check(await input.evaluate(el => el.files[0].name) === 'sample.png', 'Moving a new photo earlier did not update upload order');
             const makeCover = page.getByRole('button', { name: 'Make photo 2 the cover' });
             await makeCover.focus();
             await page.keyboard.press('Enter');
@@ -573,8 +588,29 @@ const fs = require('node:fs');
             await input.setInputFiles(Array.from({ length: 6 }, (_, i) => ({ ...file, name: 'listing-' + i + '.png' })));
             check(await input.evaluate(el => el.files.length === 5 && el.validity.valid), 'Six photos must retain only five');
             check((await page.locator('[data-photo-feedback]').textContent()).includes('limit reached'), 'Photo limit feedback missing');
-            await input.setInputFiles([]);
-            check(await input.evaluate(el => el.validity.valid), 'Clearing photo input did not reset validation');
+            await title.fill('Keep this text while clearing photos');
+            await page.getByRole('button', { name: 'Clear selected photos', exact: true }).click();
+            check(await input.evaluate(el => el.files.length === 0 && el.validity.valid), 'Clearing photo input did not reset validation');
+            check(await title.inputValue() === 'Keep this text while clearing photos', 'Photo reset erased an unrelated field');
+            check(await page.locator('[data-new-photos-selected]').inputValue() === '0', 'Photo recovery flag was not reset');
+            await title.fill('');
+            if (width === 390) {
+                // A highly compressible PNG fits the byte cap but exceeds the pixel cap.
+                await input.evaluate(async el => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 4001; canvas.height = 4001;
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    const transfer = new DataTransfer();
+                    transfer.items.add(new File([blob], 'oversized.png', { type: 'image/png' }));
+                    el.files = transfer.files;
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                await page.waitForFunction(() => document.querySelector('[data-listing-photos]').validationMessage.includes('16 megapixels'));
+                check(await page.locator('[data-photo-preview] .photo-too-large').count() === 1, 'Oversized image is not identified');
+                check(await page.locator('[data-new-photos-selected]').inputValue() === '1', 'Photo recovery flag did not reflect selected files');
+                await page.getByRole('button', { name: 'Clear selected photos', exact: true }).click();
+                check(await input.evaluate(el => el.files.length === 0 && el.validity.valid), 'Removing oversized photo retained invalid state');
+            }
             // A browser may restore or clear file controls without change.
             await input.setInputFiles([file, file, file, file, file, file]);
             await input.evaluate(el => {
@@ -1277,6 +1313,13 @@ const fs = require('node:fs');
         await existing.first().getByRole('checkbox', { name: 'Keep photo' }).evaluate(el => el.form.reset());
         await page.waitForFunction(id => document.querySelector('[data-existing-photo]').dataset.existingPhoto === id, firstId);
         check(await existing.first().locator('[data-existing-caption]').textContent() === 'Cover photo', 'Reset did not restore original cover');
+        await existing.first().locator('[data-existing-later]').click();
+        check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Move later did not update existing photo order');
+        await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).uncheck();
+        await page.locator('[data-listing-photos]').setInputFiles({ name: 'undo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64') });
+        await page.getByRole('button', { name: 'Undo photo changes', exact: true }).click();
+        check(await existing.first().getAttribute('data-existing-photo') === firstId && await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).isChecked(), 'Undo did not restore saved photo order and selection');
+        check(await page.locator('[data-listing-photos]').evaluate(el => el.files.length === 0), 'Undo retained new files');
         await existing.nth(1).locator('[data-existing-cover]').click();
         check(await existing.first().getAttribute('data-existing-photo') === secondId, 'Cover reorder after reset failed');
         await existing.nth(1).getByRole('checkbox', { name: 'Keep photo' }).uncheck();
@@ -1318,6 +1361,18 @@ const fs = require('node:fs');
             await page.getByRole('link', { name: 'Reuse posting' }).click();
             check(await page.locator('input[name="title"]').inputValue() === 'Browser QA technician', 'Reusable posting did not retain title');
             check(await page.locator('input[name="closing_on"]').inputValue() === '', 'Reuse must require new closing date');
+            const pay = page.locator('[data-job-pay]');
+            await pay.locator('[name=pay_unit]').selectOption('hour');
+            await pay.locator('[name=pay_min]').fill('30');
+            await pay.locator('[name=pay_max]').fill('20');
+            check(await pay.locator('[name=pay_max]').evaluate(el => el.validity.rangeUnderflow), 'Job max pay can be below min pay');
+            await pay.locator('[name=pay_min]').fill('10');
+            check(await pay.locator('[name=pay_max]').evaluate(el => el.validity.valid), 'Corrected job interval is still invalid');
+            const applyUrl = page.locator('[name=apply_url]');
+            await applyUrl.fill('http://example.test/application');
+            check(await applyUrl.evaluate(el => el.validity.patternMismatch), 'Non-HTTPS application URL is accepted');
+            await applyUrl.fill('https://example.test/application');
+            check(await applyUrl.evaluate(el => el.validity.valid), 'HTTPS application URL is invalid');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Reuse posting overflow');
         }
         console.log('PASS: owner team grants, role changes and removals, reusable job forms at two widths');

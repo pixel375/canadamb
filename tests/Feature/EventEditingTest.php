@@ -150,6 +150,8 @@ class EventEditingTest extends TestCase
         $this->assertSame('pending', $event->fresh()->status);
         $this->get($public)->assertNotFound();
         $this->put($path, $changed)->assertSessionHasErrors('version');
+        $this->get($path.'/edit')->assertOk()->assertSee('This event or its linked discussion changed.')
+            ->assertSee('href="/account/events/'.$event->id.'/edit"', false);
         $this->actingAs($admin)->post($review, ['action' => 'approve', 'version' => $data['version']])->assertSessionHasErrors('version');
         $this->post($review, ['action' => 'approve', 'version' => $event->fresh()->contentVersion()])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($public)->assertOk()->assertSee('New venue');

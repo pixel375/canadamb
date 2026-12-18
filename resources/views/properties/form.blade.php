@@ -54,30 +54,35 @@
             <label>Description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="6">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             </section>
             <section class="panel form-stack listing-editor-section"><h2 id="property-photos-heading" tabindex="-1" class="section-link-target">Private photos</h2>
-                <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to 6 JPEG, PNG or WebP photos, 5 MB each. Photos stay private.</small></label>
+                @if($errors->any() && old('new_photos_selected') === '1')<p class="notice notice-error" data-photo-recovery>Choose your new photos again.</p>@endif
+                @if($errors->any())<noscript><p class="field-note">If you selected new photos, choose them again.</p></noscript>@endif
+                <input type="hidden" name="new_photos_selected" value="0" data-new-photos-selected>
+                <label>Add photos<input data-listing-photos aria-describedby="listing-photo-help listing-photo-feedback" data-photo-limit="6" data-photo-mb="5" type="file" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"><small id="listing-photo-help" class="field-note">Up to 6 JPEG, PNG or WebP photos, 5 MB and 16 megapixels each. Photos stay private.</small></label>
                 @if($item->exists && $item->photos->isNotEmpty())
                     <input type="hidden" name="manage_photos" value="1">
                     <h3>Current photos</h3><p class="field-note">First kept photo is the cover; new photos follow.</p>
                     <?php
                         $selection = \App\Support\RetainedPhotoSelection::forEditor($item->photos, old('manage_photos') && old('version') === $item->contentVersion(), old('keep_photos'));
                     ?>
-                    @if($selection['restored'])<p class="field-note">Previous photo choices restored. Select any new uploads again.</p>@endif
+                    @if($selection['restored'])<p class="field-note">Previous choices restored.</p>@endif
                     <div class="listing-photo-preview" data-existing-photo-grid>
                         @foreach($selection['photos'] as $photo)
-                            <figure data-existing-photo="{{ $photo->id }}">
+                            <figure data-existing-photo="{{ $photo->id }}" data-saved-photo-position="{{ $photo->position }}">
                                 <img src="/account/properties/{{ $item->id }}/media/{{ $photo->id }}" alt="Current property photo {{ $loop->iteration }}" loading="lazy">
                                 <figcaption data-existing-caption id="existing-photo-caption-{{ $photo->id }}">{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption>
                                 <label class="checkbox"><input type="checkbox" name="keep_photos[]" aria-describedby="existing-photo-caption-{{ $photo->id }}" value="{{ $photo->id }}" {{ in_array($photo->id, $selection['keep'], true) ? 'checked' : '' }}> Keep photo</label>
                                 <div class="listing-photo-actions" data-existing-controls hidden>
                                     <button type="button" class="button button-outline" data-existing-cover>Make cover</button>
                                     <button type="button" class="button button-outline" data-existing-move>Move earlier</button>
+                                    <button type="button" class="button button-outline" data-existing-later>Move later</button>
                                 </div>
                             </figure>
                         @endforeach
                     </div>
                     <p class="field-note" data-existing-feedback role="status"></p>
                 @endif
-                <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p><div class="listing-photo-preview" data-photo-preview hidden></div>
+                <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p><button type="button" class="button button-outline photo-reset" data-reset-photo-changes hidden>{{ $item->exists && $item->photos->isNotEmpty() ? 'Undo photo changes' : 'Clear selected photos' }}</button>
+                <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
             <div class="inline-actions" id="property-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save private draft</button><a class="text-link" href="{{ $workspacePath }}">Back to private drafts</a></div>
         </form>

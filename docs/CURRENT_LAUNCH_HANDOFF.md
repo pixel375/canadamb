@@ -328,6 +328,12 @@ Jobs, Real Estate, Business Directory, Events, Discussions and Business Updates 
 
 The .248 backend check caught a test helper named query, which conflicts with Laravel's inherited TestCase method. Rename the helper to chipQuery while retaining all assertions. No website behavior or workflow changes in this correction; .248 was not deployed.
 
-### v0.9.250 — preserve explicit province-wide filter scope (CI pending)
+### v0.9.250 — preserve explicit province-wide filter scope (verified live behind both gates)
 
 The .249 SQLite suite completed 504 tests with one new assertion failing: removing the pay period discarded an explicit blank location when no preferred community existed. Preserve an explicit all-Manitoba query independently of preference, without altering local portal scope. The regression assertion is unchanged. No workflow, schema or gate changes; .249 was not deployed.
+
+All four exact .250 verification suites passed, followed by the [guarded rollout and independent private-access, PWA and database checks](https://github.com/pixel375/canadamb/actions/runs/50294629148).
+
+### v0.9.251 — posting and editing usability (CI pending)
+
+Marketplace and private property editors add earlier/later photo ordering, a photo-only reset that restores the saved cover and selections without touching text, file re-selection feedback after rejected submissions, and decoded preview checks for the existing 16-megapixel limit. Native date/time and job salary range constraints now reflect server rules; HTTPS-only application and event links are checked before submission. Stale event or business-profile edits direct the owner back to a fresh editor without discarding input or bypassing version checks. Added server and browser regressions. No production data, schema, moderation policy, feature activation, public access or deployment workflow changes. Exact CI and guarded deployment pending.
