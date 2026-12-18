@@ -9,6 +9,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BrowseReturn;
 use App\Support\BusinessActors;
+use App\Support\CommunityRadius;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -39,8 +40,11 @@ class JobController extends Controller
         $items = $query->latest('published_at')->latest('id')->paginate(18)->appends(LocationScope::preserveAll($filters));
 
         $places = collect();
+        $radiusEligible = [];
         if ($site->isNetwork()) {
-            $groups = Location::selectable()->orderBy('name')->orderBy('id')->get(['id', 'name', 'slug', 'type'])->groupBy(fn ($place) => mb_strtolower($place->name));
+            $groups = Location::selectable()->orderBy('name')->orderBy('id')->get(['id', 'name', 'slug', 'type', 'province', 'selectable', 'latitude', 'longitude'])->groupBy(fn ($place) => mb_strtolower($place->name));
+            $radiusEligible = $groups->flatMap(fn ($group) => $group->filter(fn ($place) => CommunityRadius::point($place) !== null)
+                ->map(fn ($place) => $group->count() > 1 ? 'place:'.$place->slug : $place->name))->values()->all();
             $places = $groups->flatMap(fn ($group) => $group->mapWithKeys(fn ($place) => [
                 $group->count() > 1 ? 'place:'.$place->slug : $place->name => $group->count() > 1
                     ? $place->name.' · '.$place->type.' ('.$place->slug.')' : $place->name,
@@ -49,7 +53,7 @@ class JobController extends Controller
 
         $browseContext = BrowseReturn::capture($request, 'from_jobs', $filters, $items->currentPage());
 
-        return view('jobs.index', compact('items', 'filters', 'places', 'browseContext'));
+        return view('jobs.index', compact('items', 'filters', 'places', 'radiusEligible', 'browseContext'));
     }
 
     public function show(Request $request, int $job)

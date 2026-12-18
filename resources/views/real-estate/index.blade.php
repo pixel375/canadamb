@@ -104,6 +104,7 @@
             </form>
         </details>
         <div class="browse-results-column">
+                <x-browse-filter-chips path="/real-estate" :filters="$filters"/>
 
         @auth
             @if(auth()->user()->hasVerifiedEmail() && \App\Support\PropertySaves::enabled($site))

@@ -62,6 +62,7 @@
                         @endif
                     </form>
                 </details>
+                <x-browse-filter-chips path="/community" :filters="$filters"/>
                 <div class="panel discussion-topics">
                     @if($threads->isEmpty())
                         @php

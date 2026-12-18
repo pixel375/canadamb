@@ -314,6 +314,12 @@ All four exact .245 Actions suites and the [guarded private rollout with indepen
 
 Marketplace, Jobs, Real Estate, Discussions, Business Directory and Business Updates now carry validated, same-portal browse context (keyword, category, scope, radius, ordering, page as applicable) into detail links. Back to results restores the originating selection; listing/job/property bookmarks and discussion follow/reply/permalink navigation retain it. Business Updates adds compact type shortcuts, visible active filter counts and scoped clear/broaden actions. Return URLs are limited to known browse paths; malformed or stale context falls back to normal navigation; fixed local portals ignore network-only parameters. Existing authorization, publication, canonical URLs and gates are unchanged. No external sends, production records, schema, paid/news activation or workflow changes. Exact CI and guarded deployment pending.
 
-### v0.9.247 — verify scoped detail links (CI pending)
+### v0.9.247 — verify scoped detail links (verified live behind both gates)
 
 The .246 SQLite suite reached 501 tests with two legacy exact-URL failures (temporary discussion scope and rural listing photo detail). Update those assertions to require the new nested context as well as the original browsing scope, and check the restored browse URL and authorized photo rendering. The existing scope and media-denial checks remain. No runtime or workflow changes; .246 had not been deployed.
+
+All four exact .247 CI suites passed. The [guarded rollout and independent private access, PWA and database checks](https://github.com/pixel375/canadamb/actions/runs/50234045534) passed on the second attempt; no workflow modification was made.
+
+### v0.9.248 — individually removable browse filters and valid search combinations (CI pending)
+
+Jobs, Real Estate, Business Directory, Events, Discussions and Business Updates show individually removable applied filters. Removing a criterion retains unrelated filters and resets pagination. Removing the community explicitly searches all Manitoba; radius and nearest ordering are cleared together when necessary. Network browse forms allow nearest sorting as soon as a valid radius is chosen; all-Manitoba, custom and unlocated communities cannot submit a radius through these controls. Jobs prevent mixed-unit pay sorting and require a pay period for minimum compensation. Existing server validation, fixed local scope, private gates, publication policies, schema and workflows remain unchanged. Exact CI and deployment pending.

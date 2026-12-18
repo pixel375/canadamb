@@ -39,6 +39,7 @@
         </form>
         </details>
         <div class="browse-results-column">
+                <x-browse-filter-chips path="/businesses" :filters="$filters"/>
         <section class="panel business-category-discovery" aria-labelledby="business-category-heading">
             <div class="section-heading"><h2 id="business-category-heading">Browse by category</h2><a class="text-link" href="{{ $clearUrl }}">View all businesses</a></div>
             <?php

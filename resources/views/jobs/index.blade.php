@@ -25,7 +25,7 @@
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())
-                <x-community-filter :places="$places" :selected="$filters['location'] ?? null" :jobs="true"/>
+                <x-community-filter :places="$places" :selected="$filters['location'] ?? null" :jobs="true" :radius-eligible="$radiusEligible"/>
                 <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
             @elseif(\App\Support\CommunityRadius::point(request()->attributes->get('site')->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/jobs?'.http_build_query(['location' => \App\Support\LocationScope::jobValue(request()->attributes->get('site')->location), 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
@@ -46,6 +46,7 @@
         </form>
         </details>
         <div class="browse-results-column">
+                <x-browse-filter-chips path="/jobs" :filters="$filters"/>
         @auth
             @if(auth()->user()->hasVerifiedEmail() && \App\Support\JobSearches::enabled(request()->attributes->get('site')))
                 <details class="panel mb-4"><summary>Save this job search</summary>

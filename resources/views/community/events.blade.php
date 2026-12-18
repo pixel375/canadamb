@@ -53,7 +53,7 @@
             @elseif(\App\Support\CommunityRadius::point($eventSite->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/events?'.http_build_query(['location' => $eventSite->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
-            @if(isset($filters['radius']))
+            @if($eventSite->isNetwork())
                 <label>Sort by<select name="sort"><option value="upcoming">Upcoming first</option><option value="nearest" @selected(($filters['sort'] ?? null) === 'nearest')>Nearest community</option></select></label>
             @endif
             <button class="button button-primary">Filter events</button>
@@ -61,6 +61,7 @@
         </form>
         </details>
         <div class="browse-results-column">
+                <x-browse-filter-chips path="/events" :filters="$filters"/>
         @if(isset($filters['radius']))<p class="field-note mb-4"><a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a></p>@endif
         @if($month)
             @php

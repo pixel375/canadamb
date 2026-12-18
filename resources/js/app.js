@@ -32,6 +32,57 @@ const syncRestoredForm = (form, sync) => {
     form?.addEventListener('reset', () => setTimeout(sync, 0));
 };
 
+// Keep related browse filters valid before a GET search, including history restore.
+for (const radius of document.querySelectorAll('[data-radius-select]')) {
+    const form = radius.form;
+    const location = form?.querySelector('select[name="location"]');
+    if (!location || !['/marketplace', '/jobs', '/real-estate', '/businesses', '/events'].includes(form.getAttribute('action'))) continue;
+    const sort = form.querySelector('select[name="sort"]');
+    const hint = form.querySelector('[data-radius-hint]');
+    let nearest = sort?.querySelector('option[value="nearest"]');
+    if (sort && !nearest) {
+        nearest = new Option('Nearest community', 'nearest');
+        sort.add(nearest);
+    }
+
+    const sync = () => {
+        const eligible = !!location.value && location.value !== 'other-rural' && location.selectedOptions[0]?.dataset.radiusEligible !== 'false';
+        if (!eligible) radius.value = '';
+        radius.disabled = !eligible;
+        if (nearest) {
+            nearest.disabled = !eligible || !radius.value;
+            if (nearest.disabled && sort.value === 'nearest') sort.value = sort.options[0].value;
+        }
+        if (hint) hint.textContent = eligible
+            ? 'Approximate straight-line distance between known communities, not driving distance.'
+            : 'Choose a community with known coordinates to search by distance.';
+    };
+    location.addEventListener('change', sync);
+    radius.addEventListener('change', sync);
+    syncRestoredForm(form, sync);
+    sync();
+}
+
+for (const unit of document.querySelectorAll('select[name="pay_unit"]')) {
+    const form = unit.form;
+    const minimum = form?.querySelector('input[name="minimum_pay"]');
+    if (!minimum || form.getAttribute('action') !== '/jobs') continue;
+    const sort = form.querySelector('select[name="sort"]');
+    const highest = sort?.querySelector('option[value="pay-high"]');
+    const sync = () => {
+        if (highest) {
+            highest.disabled = !unit.value;
+            if (highest.disabled && sort.value === 'pay-high') sort.value = sort.options[0].value;
+        }
+        unit.required = minimum.value.trim() !== '' || sort?.value === 'pay-high';
+    };
+    unit.addEventListener('change', sync);
+    minimum.addEventListener('input', sync);
+    sort?.addEventListener('change', sync);
+    syncRestoredForm(form, sync);
+    sync();
+}
+
 // Search and filter disclosures start closed on every viewport.
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {

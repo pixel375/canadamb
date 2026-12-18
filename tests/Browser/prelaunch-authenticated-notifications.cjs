@@ -379,6 +379,45 @@ const fs = require('node:fs');
         }
         console.log('PASS: active search filters remain visible on mobile and desktop');
 
+        // Filter chips work without resetting unrelated search criteria, and
+        // dependent criteria cannot accidentally submit an invalid combination.
+        await page.goto(host + '/jobs?location=Brandon&radius=50&sort=nearest&q=fixture');
+        const jobFilters = page.locator('.browse-sidebar form');
+        const jobLocation = jobFilters.locator('select[name="location"]');
+        const jobRadius = jobFilters.locator('select[name="radius"]');
+        const jobSort = jobFilters.locator('select[name="sort"]');
+        await page.waitForFunction(() => !document.querySelector('.browse-sidebar select[name="radius"]').disabled);
+        await jobLocation.selectOption('');
+        check(await jobRadius.isDisabled() && await jobRadius.inputValue() === '', 'All Manitoba retained an invalid distance');
+        check(await jobSort.inputValue() !== 'nearest', 'All Manitoba retained nearest ordering');
+        await jobLocation.selectOption('Brandon');
+        await jobRadius.selectOption('50');
+        await jobSort.selectOption('nearest');
+        check(await jobSort.inputValue() === 'nearest', 'Nearest ordering unavailable before submitting radius');
+        const payUnit = jobFilters.locator('select[name="pay_unit"]');
+        const minPay = jobFilters.locator('input[name="minimum_pay"]');
+        await payUnit.selectOption('hour');
+        await minPay.fill('0');
+        await jobSort.selectOption('pay-high');
+        await payUnit.selectOption('');
+        check(await jobSort.inputValue() !== 'pay-high' && await minPay.inputValue() === '0', 'Pay filter dependency was not preserved');
+        check(await payUnit.evaluate(el => el.required && !el.checkValidity()), 'Minimum pay does not require a pay period');
+
+        await page.getByRole('navigation', {name: 'Remove search filters'}).getByRole('link', {name: 'Remove Distance: 50 km'}).click();
+        let chipUrl = new URL(page.url());
+        check(chipUrl.searchParams.get('location') === 'Brandon' && chipUrl.searchParams.get('q') === 'fixture'
+            && !chipUrl.searchParams.has('radius') && !chipUrl.searchParams.has('sort'), 'Distance chip discarded unrelated criteria or retained nearest sort');
+        for (const route of ['/businesses', '/events', '/community', '/business-updates', '/real-estate']) {
+            await page.goto(host + route + '?location=brandon&q=fixture');
+            const chip = page.getByRole('navigation', {name: 'Remove search filters'}).getByRole('link', {name: 'Remove Keywords: fixture'});
+            await chip.click();
+            chipUrl = new URL(page.url());
+            check(chipUrl.pathname === route && chipUrl.searchParams.get('location') === 'brandon'
+                && !chipUrl.searchParams.has('q'), 'Filter chip lost scope on ' + route);
+        }
+        console.log('PASS: individual filter removal and dependent job/radius controls');
+
+
         for (const width of [320, 390, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             const directoryResponse = await page.goto(host + '/businesses?location=brandon');

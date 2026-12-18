@@ -27,6 +27,7 @@
                 </form>
             </details>
             <div class="browse-results-column">
+                <x-browse-filter-chips path="/business-updates" :filters="$filters"/>
                 <div class="market-results-heading"><div><p class="section-label">Business activity</p><h2>Latest from {{ $place?->name ?? 'Manitoba' }}</h2></div><span class="discussion-count">{{ $updates->total() }} {{ \Illuminate\Support\Str::plural('update', $updates->total()) }}</span></div>
                 <div class="browse-feed">
                     @forelse($updates as $update)

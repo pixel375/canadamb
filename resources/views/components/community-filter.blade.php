@@ -1,4 +1,4 @@
-@props(['places', 'selected' => null, 'jobs' => false, 'label' => 'Location'])
+@props(['places', 'selected' => null, 'jobs' => false, 'radiusEligible' => null, 'label' => 'Location'])
 @php
     $site = request()->attributes->get('site');
     $custom = $site->isNetwork() && \App\Support\CommunitySuggestions::enabled();
@@ -12,10 +12,10 @@
     <label>{{ $label }}<select name="location">
         <option value="">All Manitoba</option>
         @if($jobs)
-            @if(filled($selected) && !$places->has($selected) && !$customSelected)<option value="{{ $selected }}" selected>{{ $selected }} (text search)</option>@endif
-            @foreach($places as $value => $name)<option value="{{ $value }}" @selected(!$customSelected && (string) $selected === (string) $value)>{{ $name }}</option>@endforeach
+            @if(filled($selected) && !$places->has($selected) && !$customSelected)<option value="{{ $selected }}" selected data-radius-eligible="false">{{ $selected }} (text search)</option>@endif
+            @foreach($places as $value => $name)<option value="{{ $value }}" @selected(!$customSelected && (string) $selected === (string) $value) @if($radiusEligible !== null) data-radius-eligible="{{ in_array((string) $value, $radiusEligible, true) ? 'true' : 'false' }}" @endif>{{ $name }}</option>@endforeach
         @else
-            @foreach($places as $place)<option value="{{ $place->slug }}" @selected(!$customSelected && $selected === $place->slug)>{{ $place->name }}</option>@endforeach
+            @foreach($places as $place)<option value="{{ $place->slug }}" @selected(!$customSelected && $selected === $place->slug) data-radius-eligible="{{ \App\Support\CommunityRadius::point($place) !== null ? 'true' : 'false' }}">{{ $place->name }}</option>@endforeach
         @endif
         @if($custom)<option value="other-rural" @selected($customSelected)>Other / Custom</option>@endif
     </select></label>
