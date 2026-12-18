@@ -411,3 +411,9 @@ Marketplace, Real Estate, Business Directory and Business Updates distinguish em
 ### v0.9.266 — separate Business Updates Blade conditionals (CI pending)
 
 Exact .265 backend 50367786624 completed 513 SQLite tests with 10 failures, all caused by the Business Updates compiled Blade parse error (unexpected endif). Integrated Chromium 50367786533 reproduced HTTP 500 on the same page; mobile WebKit 50367786557 passed. Separate the adjacent inline directives into distinct block-form conditions without changing the displayed values, links, permissions or regression assertions. .265 was not deployed. No other application, schema, workflow or gate change.
+
+### v0.9.267 — final member-access and recovery journey (CI pending)
+
+Verified v0.9.266 exact main/live `c03a092340713313c4d2fb7d7c50c0a3798a8e6d`: deployment 50369465874 passed; backend 50368274364 (513 tests / 16,353 assertions on each database), desktop 50368274358, integrated 50368274501 and WebKit 50368274432 passed. Production DB audit 155400739533 and PWA 155400739529 passed; external gates both denied access. 
+
+This UX batch keeps validated same-portal destinations and filter queries through guest sign-in and sign-up, including the existing PKCE flow. BrandonMB members receive a local verification notice, guarded resend and check action instead of arriving at an unrelated unauthenticated central notice; verification links remain central. Existing members accepting updated terms can return to the originating posting form, without replaying the blocked payload. Invalid password reset links recover at the request form while JSON errors remain unchanged. Added dedicated journey regressions, adjusted expected child verification redirect, retained existing authorization, mail restrictions, feature flags, schema, workflows and password gate. No public activation. Exact CI and rollout pending.

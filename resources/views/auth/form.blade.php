@@ -3,7 +3,7 @@
         'register' => ['Create an account', '/register'],
         'forgot' => ['Reset your password', '/forgot-password'],
         'reset' => ['Choose a new password', '/reset-password'],
-        'verify' => ['Verify your email', '/email/verification-notification'],
+        'verify' => ['Verify your email', $verificationAction ?? '/email/verification-notification'],
         default => ['Sign in', '/login'],
     };
     $site = request()->attributes->get('site');
@@ -11,15 +11,19 @@
     $email = old('email', request()->query->all()['email'] ?? null);
     $continuation = request()->query->all()['continuation'] ?? old('continuation');
     $continuation = is_string($continuation) && preg_match('/^[a-zA-Z0-9]{40}$/D', $continuation) ? $continuation : null;
+    $returnPath = \App\Support\AccountReturn::target(request(), request()->query->all()['return'] ?? old('return'));
+    $authParams = array_filter(['continuation' => $continuation, 'return' => $returnPath]);
+    $authQuery = $authParams ? '?'.http_build_query($authParams, '', '&', PHP_QUERY_RFC3986) : '';
+    $verificationCheck = $verificationCheck ?? '/email/verify';
 @endphp
 <x-layouts.site :title="$title">
     <div class="container page-shell auth-shell">
         <div class="auth-intro"><span class="member-profile-avatar"><x-icon name="person" size="27"/></span><div><p class="section-label">One CanadaMB account</p><h1>{{ $title }}</h1><p>{{ match($mode) { 'register' => 'One account for all Manitoba communities.', 'login' => 'Welcome back.', 'verify' => 'Verify your account before posting or messaging.', default => 'Manage access to your CanadaMB account.' } }}</p></div></div>
-        @if(config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true) && !\App\Support\PrivateMail::ready('identity'))
+        @if(config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true) && !($mode === 'verify' && request()->user() ? \App\Support\PrivateMail::identity(request()->user()) : \App\Support\PrivateMail::ready('identity')))
             <div class="panel form-stack">
                 @if($mode === 'verify')
                     <p>Prelaunch does not send verification email. Ask the administrator coordinating your test to verify your account, then check again.</p>
-                    <a class="button button-primary" href="/email/verify">Check verification</a>
+                    <a class="button button-primary" href="{{ $verificationCheck }}">Check verification</a>
                 @else
                     <p>Password reset email is unavailable during prelaunch. Contact the administrator coordinating your test if you cannot sign in.</p>
                 @endif
@@ -28,6 +32,9 @@
         <form class="panel form-stack" method="post" action="{{ $action }}" @if($mode === 'register' && ($signupOtherRural ?? false)) data-other-rural-form @endif>
             @csrf
             @if($continuation && in_array($mode, ['login', 'register'], true))<input type="hidden" name="continuation" value="{{ $continuation }}">@endif
+            @if($returnPath && in_array($mode, ['login', 'register'], true))
+                <input type="hidden" name="return" value="{{ $returnPath }}">
+            @endif
             @if($mode === 'register' && $registrationCommunity)<input type="hidden" name="community" value="{{ $registrationCommunity }}">@endif
             @if($mode === 'register' && config('network.prelaunch') && !app(\App\Support\NetworkSettings::class)->privateRegistrationEnabled())
                 <p>Prelaunch does not send verification email. Your testing administrator will review your account before you can post or use verified features.</p>
@@ -65,13 +72,22 @@
                     <p class="field-note"><a class="text-link" href="{{ \App\Support\LaunchTerms::PATH }}">Read the Terms of Service</a> · <a class="text-link" href="/privacy-overview">Account privacy</a></p>
                 </div>
             @endif
-            @if($mode === 'verify')<p>Open the verification link in your email. You can request a new link here.</p>@endif
+            @if($mode === 'verify')
+                <p>Open the verification link in your email.</p>
+                @if($localVerification ?? false)
+                    <p>The link opens CanadaMB.ca. Sign in with the same account if asked, then return here and check verification.</p>
+                @endif
+                <a class="text-link" href="{{ $verificationCheck }}">Check verification</a>
+            @endif
+            @if($mode === 'reset')
+                <a class="text-link" href="/forgot-password">Request a new reset link</a>
+            @endif
             <div><button class="button button-primary">{{ match($mode) { 'forgot' => 'Send reset link', 'verify' => 'Resend verification link', default => $title } }}</button></div>
         </form>
         @endif
         @if($mode === 'login')
-            <div class="inline-actions">@if(app(\App\Support\NetworkSettings::class)->registrationAllowed())<a class="text-link" href="{{ $continuation ? '/register?continuation='.$continuation : '/register' }}">Create account</a>@endif<a class="text-link" href="/forgot-password">Forgot password?</a></div>
-        @elseif($mode !== 'verify')<a class="text-link" href="{{ $continuation ? '/login?continuation='.$continuation : '/login' }}">Back to sign in</a>
+            <div class="inline-actions">@if(app(\App\Support\NetworkSettings::class)->registrationAllowed())<a class="text-link" href="{{ '/register'.$authQuery }}">Create account</a>@endif<a class="text-link" href="/forgot-password">Forgot password?</a></div>
+        @elseif($mode !== 'verify')<a class="text-link" href="{{ '/login'.$authQuery }}">Back to sign in</a>
         @else<form action="/account/logout" method="post">@csrf<button class="button button-outline">Sign out</button></form>@endif
     </div>
 </x-layouts.site>

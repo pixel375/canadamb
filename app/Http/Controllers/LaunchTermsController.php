@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AccountReturn;
 use App\Support\LaunchTerms;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,10 @@ class LaunchTermsController extends Controller
 {
     public function show(Request $request): View
     {
-        return view('account.terms', ['accepted' => LaunchTerms::accepted($request->user()->id)]);
+        return view('account.terms', [
+            'accepted' => LaunchTerms::accepted($request->user()->id),
+            'returnTo' => AccountReturn::target($request, $request->query->all()['continue'] ?? null),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -27,6 +31,8 @@ class LaunchTermsController extends Controller
 
         LaunchTerms::acceptExisting($request->user()->id, $request->attributes->get('site')?->id);
 
-        return redirect('/account/settings', 303)->with('status', 'Terms of Service accepted. You can now return to your post.');
+        $target = AccountReturn::target($request, $request->input('continue'));
+
+        return redirect($target ?? '/account/settings', 303)->with('status', 'Terms of Service accepted. You can now post.');
     }
 }

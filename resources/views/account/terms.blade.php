@@ -10,11 +10,14 @@
                 <form method="post" action="/account/terms" class="form-stack">
                     @csrf
                     <input type="hidden" name="terms_version" value="{{ \App\Support\LaunchTerms::VERSION }}">
+                    @if($returnTo)
+                        <input type="hidden" name="continue" value="{{ $returnTo }}">
+                    @endif
                     <label class="checkbox-line"><input type="checkbox" name="terms_accepted" value="1" required> <span>I am 18 or older and agree to the Terms of Service.</span></label>
                     <div><button class="button button-primary">Agree and continue</button></div>
                 </form>
             @endif
-            <a class="text-link" href="/account/settings">Back to account settings</a>
+            <a class="text-link" href="{{ $returnTo ?? '/account/settings' }}">{{ $returnTo ? 'Back to previous page' : 'Back to account settings' }}</a>
         </div>
     </div>
 </x-layouts.site>

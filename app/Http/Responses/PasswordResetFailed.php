@@ -9,6 +9,11 @@ class PasswordResetFailed implements FailedPasswordResetResponse
 {
     public function toResponse($request)
     {
-        throw ValidationException::withMessages(['email' => 'The reset link is invalid or has expired. Request a new link.']);
+        $message = 'The reset link is invalid or has expired. Request a new link.';
+        if (! $request->wantsJson()) {
+            return redirect('/forgot-password')->withErrors(['email' => $message]);
+        }
+
+        throw ValidationException::withMessages(['email' => $message]);
     }
 }

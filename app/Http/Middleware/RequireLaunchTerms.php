@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AccountReturn;
 use App\Support\LaunchTerms;
 use App\Support\PropertyPublishing;
 use Closure;
@@ -26,6 +27,8 @@ class RequireLaunchTerms
             return response()->json(['message' => 'Agree to the current Terms of Service before posting.', 'agreement' => '/account/terms'], 403);
         }
 
-        return redirect('/account/terms', 303);
+        $previous = AccountReturn::fromUrl($request, $request->session()->previousUrl());
+
+        return redirect(AccountReturn::terms($request, $previous), 303)->with('status', 'Your submission was not saved. Agree to the terms before trying again.');
     }
 }

@@ -181,7 +181,7 @@
                     </details>
                     <a class="sign-in header-profile-mobile" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}" aria-label="My profile"><x-icon name="person" size="19"/></a>
                 @else
-                    <a class="sign-in" href="{{ $site->isNetwork() ? '/login' : '/auth/start' }}" aria-label="Sign in"><x-icon name="person" size="18"/> <span>Sign in</span></a>
+                    <a class="sign-in" href="{{ \App\Support\AccountReturn::signIn(request()) }}" aria-label="Sign in"><x-icon name="person" size="18"/> <span>Sign in</span></a>
                     @if($registerLink)<a class="text-link header-register" href="{{ $registerLink }}">Create account</a>@endif
                 @endauth
                 @if($marketEnabled)<a class="button button-primary header-post" href="{{ $browseLink('/marketplace/new') }}" title="Post a listing"><x-icon name="plus" size="16"/> <span>Post a listing</span></a>@endif
@@ -298,7 +298,7 @@
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}"><x-icon name="settings" size="20"/> Settings</a>
             @if($showNetworkAdmin)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}"><x-icon name="shield" size="20"/> Administration</a>@elseif($showLocalModeration)<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/community') }}"><x-icon name="shield" size="20"/> Local moderation</a>@endif
         @else
-            <a href="{{ $site->isNetwork() ? '/login' : '/auth/start' }}"><x-icon name="person" size="20"/> Sign in</a>
+            <a href="{{ \App\Support\AccountReturn::signIn(request()) }}"><x-icon name="person" size="20"/> Sign in</a>
             @if($registerLink)<a href="{{ $registerLink }}"><x-icon name="plus" size="20"/> Create account</a>@endif
         @endauth
         <hr>

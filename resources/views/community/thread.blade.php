@@ -168,7 +168,7 @@
             @else
                 <div class="panel discussion-reply-notice">
                     <x-icon name="messages" size="22"/>
-                    <div><h2>Have something to add?</h2><p>Sign in to reply to this discussion or follow new replies.</p><a class="button button-primary" href="{{ $currentSite->isNetwork() ? '/login' : '/auth/start' }}">Sign in to participate</a></div>
+                    <div><h2>Have something to add?</h2><p>Sign in to reply to this discussion or follow new replies.</p><a class="button button-primary" href="{{ \App\Support\AccountReturn::signIn(request()) }}">Sign in to participate</a></div>
                 </div>
             @endif
         </div>

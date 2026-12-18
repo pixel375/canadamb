@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\NetworkUrl;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,6 +15,8 @@ class RequireVerifiedEmail
         }
         abort_if($request->expectsJson() || $request->is('api/*'), 403, 'Verify your email before continuing.');
 
-        return redirect()->guest(NetworkUrl::to(NetworkUrl::main(), '/email/verify'));
+        $site = $request->attributes->get('site');
+
+        return redirect()->guest($site->isNetwork() ? '/email/verify' : '/account/verify-email');
     }
 }

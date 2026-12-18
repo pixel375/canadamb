@@ -20,11 +20,11 @@ class IdentityTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
-    public function test_unverified_community_user_is_sent_to_central_verification(): void
+    public function test_unverified_community_user_can_verify_from_the_same_portal(): void
     {
         $this->actingAs(User::factory()->unverified()->create())
             ->get('https://brandonmb.ca/account/listings')
-            ->assertRedirect('https://canadamb.ca/email/verify');
+            ->assertRedirect('https://brandonmb.ca/account/verify-email');
         $this->postJson('https://brandonmb.ca/api/v1/marketplace', [])->assertForbidden();
     }
 

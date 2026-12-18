@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountExportController;
 use App\Http\Controllers\AccountNotificationsController;
 use App\Http\Controllers\AccountPrivacyController;
+use App\Http\Controllers\AccountVerificationController;
 use App\Http\Controllers\Admin\AccountRestrictionController;
 use App\Http\Controllers\Admin\AdvertisingReviewController;
 use App\Http\Controllers\Admin\AgentProfileReviewController;
@@ -95,6 +96,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/local-weather/account/forecast', [LocalWeatherController::class, 'account'])->middleware('throttle:20,1,local-weather');
     Route::post('/account/settings/weather-location/search', [WeatherPreferencesController::class, 'search'])->middleware('throttle:6,1,weather-location-search');
     Route::post('/account/settings/weather-location', [WeatherPreferencesController::class, 'save'])->middleware('throttle:8,1,weather-location-save');
+    Route::get('/account/verify-email', [AccountVerificationController::class, 'show']);
+    Route::post('/account/verify-email/resend', [AccountVerificationController::class, 'resend'])->middleware('throttle:6,1,local-email-verification')->block(8, 8);
     Route::get('/account/terms', [LaunchTermsController::class, 'show']);
     Route::post('/account/terms', [LaunchTermsController::class, 'store'])->middleware(['verified', 'throttle:8,1,account-terms'])->block(8, 8);
     Route::get('/account/privacy-requests', [AccountPrivacyController::class, 'index']);

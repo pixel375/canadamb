@@ -159,7 +159,7 @@ class SignupLocationsTest extends TestCase
         $this->get($url)->assertOk()->assertSee('This signup is for Brandon')->assertDontSee('name="location_id"', false);
         $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Brandon member', 'email' => 'local@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567', 'location_public' => '1'];
         $this->post($url, $data + ['location_id' => $winnipeg->id])->assertSessionHasErrors('location_id');
-        $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect('https://canadamb.ca/email/verify');
+        $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect('https://brandonmb.ca/account/verify-email');
         $user = User::where('email', 'local@example.test')->sole();
         $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $brandon->id]);
         $link = null;

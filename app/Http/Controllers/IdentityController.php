@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\AccountRestrictions;
+use App\Support\AccountReturn;
 use App\Support\Identity;
 use App\Support\NetworkUrl;
 use Illuminate\Http\Request;
@@ -29,7 +30,8 @@ class IdentityController extends Controller
         if (! $client) {
             return $this->signInError(503);
         }
-        $path = NetworkUrl::pathOn($site, $request->session()->pull('url.intended'));
+        $intended = $request->session()->pull('url.intended');
+        $path = AccountReturn::target($request, $request->query->all()['return'] ?? null) ?? NetworkUrl::pathOn($site, $intended);
         if (! $path || Str::is(['auth', 'auth/*', 'login', 'register'], ltrim(parse_url($path, PHP_URL_PATH), '/'))) {
             $path = '/account/listings';
         }

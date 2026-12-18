@@ -71,7 +71,7 @@
                 @endif
                 @if($claimed && \App\Support\BusinessDisputes::enabled())
                     <section class="panel form-stack"><h2>Ownership concerns</h2><p class="field-note">If you believe this profile has been claimed incorrectly, request private independent review.</p>
-                        @auth<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/dispute') }}">Raise an ownership dispute</a>@else<a class="text-link" href="{{ request()->attributes->get('site')->isNetwork() ? '/login' : '/auth/start' }}">Sign in to request review</a>@endauth
+                        @auth<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/dispute') }}">Raise an ownership dispute</a>@else<a class="text-link" href="{{ \App\Support\AccountReturn::signIn(request()) }}">Sign in to request review</a>@endauth
                     </section>
                 @endif
                 @if(!$claimed)
@@ -87,7 +87,7 @@
                                     <button class="button button-primary">Request a claim</button>
                                 </form>
                             </details>
-                        @else<a href="{{ request()->attributes->get('site')->isNetwork() ? '/login' : '/auth/start' }}" class="text-link">Sign in to claim this listing <x-icon name="arrow" size="16"/></a>@endauth
+                        @else<a href="{{ \App\Support\AccountReturn::signIn(request()) }}" class="text-link">Sign in to claim this listing <x-icon name="arrow" size="16"/></a>@endauth
                     </section>
                 @endif
             </aside>
