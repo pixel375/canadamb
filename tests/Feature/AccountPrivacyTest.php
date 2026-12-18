@@ -166,7 +166,7 @@ class AccountPrivacyTest extends TestCase
                 'version' => DirectMessaging::version(DirectMessaging::preferences($member->id))])
                 ->assertRedirect('/account/settings?browse=brandon');
             $this->assertTrue(DirectMessaging::preferences($member->id)['member_messages']);
-            $this->post($settings.'/weather-location?browse=', ['action' => 'reset'])->assertRedirect('/account/settings?browse=');
+            $this->post($settings.'/weather-location?browse=', ['action' => 'reset'])->assertRedirect('/account/settings?browse=#weather-location-heading');
             $this->get($base.'/account/blocked-members?browse=brandon')->assertOk()
                 ->assertSee('href="/account/settings?browse=brandon"', false);
             $this->get($base.'/account/listing-reports?browse=brandon')->assertOk()

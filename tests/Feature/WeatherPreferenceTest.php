@@ -161,7 +161,8 @@ class WeatherPreferenceTest extends TestCase
         $this->from($base.'/account/settings')->post($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])
             ->assertRedirect('/account/settings#weather-location-heading')
             ->assertSessionHasErrors(['community' => 'Enter a Manitoba community name, not an address.']);
-        $this->get($base.'/account/settings')->assertOk()->assertSee('Enter a Manitoba community name, not an address.')
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get($base.'/account/settings')->assertOk()->assertSee('Enter a Manitoba community name, not an address.')
             ->assertSee('name="community" maxlength="80" value=""', false);
         $this->postJson($base.'/account/settings/weather-location/search', ['community' => ['Oak Lake']])
             ->assertUnprocessable()->assertJsonValidationErrors('community');
