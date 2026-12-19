@@ -163,6 +163,16 @@ class PublicController extends Controller
 
     public function sitemap(Request $request, Marketplace $marketplace, BusinessDirectory $businesses, News $news)
     {
+        // Public browsing and verified signup do not authorize publishing a
+        // crawler inventory. Even an unlocked preview cannot bypass this.
+        if (config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled')) {
+            return response('Sitemap is not available.', 404, [
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'Cache-Control' => 'private, no-store',
+                'X-Robots-Tag' => 'noindex, nofollow',
+            ]);
+        }
+
         $site = $request->attributes->get('site');
         $urls = [NetworkUrl::to($site)];
         $urls[] = NetworkUrl::to($site, '/communities');

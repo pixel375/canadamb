@@ -217,6 +217,27 @@ class RealEstateBrowsingTest extends TestCase
             $this->get('https://'.$host.'/account/saved-properties')->assertNotFound();
         }
         $this->assertFalse(config('network.real_estate_public_listings'));
+
+        // Select property browsing independently of registration and indexing.
+        config(\App\Support\PublicOpeningReadiness::target('browse', true, false));
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $root = 'https://'.$host;
+            $this->get($root.'/real-estate/'.$listed->id)->assertOk()->assertSee('Password preview listing')
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($root.'/account/saved-properties')->assertOk()->assertSee('Password preview listing');
+            $this->get($root.'/sitemap.xml')->assertNotFound();
+        }
+
+        // Emergency reclosure must protect advertising and the account even
+        // if the public phase switches have not yet been reset.
+        config(['network.prelaunch' => true, 'network.public_registration_enabled' => true, 'network.public_indexing_enabled' => true]);
+        $this->withUnencryptedCookie('__Host-canadamb-preview', 'locked');
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->get('https://'.$host.'/real-estate/'.$listed->id)->assertForbidden();
+            $this->get('https://'.$host.'/account/saved-properties')->assertForbidden();
+            $this->get('https://'.$host.'/sitemap.xml')->assertForbidden();
+        }
+        $this->assertDatabaseHas('property_publications', ['property_listing_id' => $listed->id]);
     }
 
     public function test_advanced_property_filters_respect_publication_gate_and_explicit_features(): void

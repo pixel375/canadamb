@@ -24,6 +24,12 @@
             </ul>
         @endif
         <p class="field-note">{{ count(array_filter($report['checks'])) }} of {{ count($report['checks']) }} checks passed.</p>
+        <h3>Selected phase checks</h3>
+        <p class="field-note">{{ $report['phase_checks_mode'] }}. These evaluate configuration and feature guards, not actual delivery or public acceptance.</p>
+        @foreach($report['phase_checks'] as $label => $passed)
+            <article class="item-row readiness-row"><div><h3>{{ $label }}</h3></div><strong>{{ $passed ? 'Passed' : 'Review required' }}</strong></article>
+        @endforeach
+        <p class="field-note">Scheduler: {{ $report['scheduler_observation']['state'] }}</p>
         <h3>Current and required settings</h3>
         @foreach($report['target'] as $name => $value)
             <article class="item-row readiness-row"><div><h3>{{ $name }}</h3><p class="field-note">Current: {{ is_bool($report['current'][$name]) ? ($report['current'][$name] ? 'On' : 'Off') : $report['current'][$name] }}</p></div><strong>Required: {{ is_bool($value) ? ($value ? 'On' : 'Off') : $value }}</strong></article>

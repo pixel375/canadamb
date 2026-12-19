@@ -9,6 +9,7 @@ use App\Support\LaunchTerms;
 use App\Support\OtherRuralRelease;
 use App\Support\OtherRuralSchema;
 use App\Support\PrelaunchFeatureRelease;
+use App\Support\PublicOpeningReadiness;
 use App\Support\SignupLocations;
 use App\Support\StagedActivationPlan;
 use Database\Seeders\DatabaseSeeder;
@@ -125,6 +126,74 @@ class SignupLocationsTest extends TestCase
             Notification::assertSentTo($user, VerifyEmail::class);
             $this->get($host.'/account/verify-email')->assertOk()->assertSee('Check verification');
             $this->get($host.'/robots.txt')->assertSee('Disallow: /');
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
+    }
+
+    public function test_all_public_opening_phases_preserve_both_portals_and_reclosure(): void
+    {
+        Notification::fake();
+        $this->withoutVite();
+        $this->app->instance('env', 'production');
+        try {
+            config([
+                'network.staging' => false,
+                'network.signup_locations' => true,
+                'network.privacy_requests' => true,
+                'network.prelaunch_password_hash' => password_hash('phase-fixture', PASSWORD_BCRYPT, ['cost' => 4]),
+                'mail.after_preview' => 'smtp',
+                'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+                'mail.mailers.smtp.port' => 465,
+                'mail.mailers.smtp.scheme' => 'smtps',
+                'mail.mailers.smtp.url' => null,
+                'mail.mailers.smtp.username' => 'noreply@canadamb.ca',
+                'mail.mailers.smtp.password' => 'synthetic-fixture-only',
+                'mail.from.address' => 'noreply@canadamb.ca',
+                'mail.from.name' => 'CanadaMB',
+            ]);
+            $member = User::factory()->create();
+            foreach (['browse', 'signup', 'indexing'] as $phase) {
+                config(PublicOpeningReadiness::target($phase, false, false));
+                foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                    $home = $this->get($host.'/')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+                    if ($phase === 'indexing') {
+                        $home->assertHeaderMissing('X-Robots-Tag');
+                        $this->get($host.'/robots.txt')->assertOk()->assertSee('Sitemap: '.$host.'/sitemap.xml');
+                        $this->get($host.'/sitemap.xml')->assertOk()->assertSee('<loc>'.$host.'/</loc>', false)
+                            ->assertDontSee('/account/')->assertDontSee('/admin/')->assertDontSee('/users/');
+                    } else {
+                        $home->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+                        $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+                        $this->get($host.'/sitemap.xml')->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+                            ->assertHeader('Cache-Control', 'no-store, private');
+                    }
+                    foreach (['/marketplace', '/community', '/events', '/businesses', '/jobs', '/news', '/privacy-overview'] as $path) {
+                        $this->get($host.$path)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+                    }
+                    foreach (['/account/profile', '/account/privacy-requests', '/account/data-export', '/account/messages/1/attachments/1'] as $path) {
+                        $this->getJson($host.$path)->assertUnauthorized();
+                    }
+                    $this->get($host.'/app.webmanifest')->assertOk();
+                    $registration = $this->get($host.'/register');
+                    $registration->assertStatus($phase === 'browse' ? 404 : 200);
+                    $registration->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+                }
+            }
+            $this->assertDatabaseCount('users', 1);
+            $this->assertDatabaseHas('users', ['id' => $member->id]);
+            Notification::assertNothingSent();
+
+            // Stage the deliberately inconsistent flags to prove the password
+            // gate still wins over a previously approved public phase.
+            config(['network.prelaunch' => true]);
+            foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+                foreach (['/', '/register', '/sitemap.xml', '/account/privacy-requests', '/sw.js'] as $path) {
+                    $this->get($host.$path)->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+                }
+                $this->get($host.'/robots.txt')->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+                $this->get($host.'/app.webmanifest')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            }
         } finally {
             $this->app->instance('env', 'testing');
         }

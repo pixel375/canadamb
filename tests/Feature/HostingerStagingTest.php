@@ -24,6 +24,8 @@ class HostingerStagingTest extends TestCase
             $this->get("https://{$host}/robots.txt")
                 ->assertOk()
                 ->assertDontSee('Sitemap:', false);
+            $this->get("https://{$host}/sitemap.xml")->assertNotFound()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
     }
 

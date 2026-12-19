@@ -81,6 +81,7 @@ final class PublicOpeningReadiness
                 && config('mail.default') === 'array'
             : (! $current['network.public_indexing_enabled'] || $current['network.public_registration_enabled']) && config('mail.default') === 'smtp';
 
+        $observations = app(OperationalObservations::class)->inspect($queue);
         $checks = [
             ($active ? 'Actual configuration matches the selected opening phase and independent switches' : 'Current preview or public source configuration is consistent') => $active ? self::matches($target, $current) : $sourceConsistent,
             'Production origin, disabled debug and non-staging environment' => app()->isProduction() && config('app.url') === 'https://canadamb.ca' && ! config('network.staging') && ! config('app.debug'),
@@ -105,6 +106,9 @@ final class PublicOpeningReadiness
             'Weather provider configured' => LocalWeather::configured($published),
             'Queue processing configured without failed or overdue work' => config('network.cron_queue_drain') && $queue['database_queue'] === true && $queue['failed'] === 0
                 && $queue['retryable_reservations'] === 0 && ($queue['oldest_ready_seconds'] ?? 0) <= 300,
+            'Recent scheduler log observation (not execution proof)' => $observations['scheduler']['state'] === 'Recent log activity only',
+            'Private member requests, messaging, image and document attachments available' => PrivacyRequests::enabled()
+                && DirectMessaging::enabled() && MessageAttachments::enabled() && MessageDocuments::enabled(),
             'Deferred feed polling and commercial checkout remain off' => ! config('network.news_polling') && ! config('network.commercial_test_checkout'),
         ];
 
@@ -112,7 +116,9 @@ final class PublicOpeningReadiness
             $site = $sites->get($host);
             $effective = $site ? $settings->forSite($site) : [];
             $checks[$host.' — Marketplace, discussions, events, directory, jobs and news browsing available'] = $site !== null
-                && collect(['marketplace', 'community', 'events', 'businesses', 'jobs', 'news'])->every(fn ($module) => ($effective['modules'][$module] ?? false) === true);
+                && app(Marketplace::class)->enabled($site) && app(Community::class)->enabled($site, 'community')
+                && app(Community::class)->enabled($site, 'events') && app(BusinessDirectory::class)->enabled($site)
+                && app(JobBoard::class)->enabled($site) && app(News::class)->enabled($site);
             $checks[$host.' — weather and PWA enabled'] = ($effective['weather_enabled'] ?? false) === true && ($effective['pwa_install_enabled'] ?? true) === true && $site !== null;
         }
 
@@ -121,19 +127,15 @@ final class PublicOpeningReadiness
                 && $professional['blockers'] === [] && ($professional['flags']['real_estate_public_listings']['dependencies_ready'] ?? false)
                 && config('network.property_drafts') && PublicProperties::schemaReady() && PropertySaves::schemaReady()
                 && PropertyPublicationProvenance::enabled();
-            if ($active) {
-                $checks['Selected public real estate: listings, renewals and bookmarks active on both portals'] = $expectedHosts
-                    && collect(self::HOSTS)->every(fn ($host) => PublicProperties::enabled($sites[$host]) && PropertyPublishing::revisionEnabled($sites[$host]) && PropertySaves::enabled($sites[$host]));
-            }
         }
 
-        if ($activityEmail && $active) {
-            $checks['Selected public ordinary activity email enabled'] = TransactionalEmail::publicReady() && TransactionalEmail::queueReady();
-        }
-
-        if ($active && $target['network.public_registration_enabled']) {
-            $checks['Verified public signup actually available'] = $settings->registrationAllowed();
-        }
+        // Only these read-only feature predicates are evaluated against a
+        // proposed configuration. No route, mail, queue, migration, configuration-file write or
+        // provider action is executed. Current inventory stays in current mode.
+        $targetChecks = $active
+            ? $this->phaseChecks($target, $sites, $expectedHosts, $settings)
+            : $this->prospectiveChecks($target, $sites, $expectedHosts, $settings);
+        $checks += $targetChecks;
 
         $checks = array_map('boolval', $checks);
         $blockers = array_keys(array_filter($checks, fn ($passed) => ! $passed));
@@ -151,6 +153,9 @@ final class PublicOpeningReadiness
             'blockers' => $blockers,
             'technical_checks_passed' => $blockers === [],
             'content_inventory' => $this->inventory($sites),
+            'phase_checks' => $targetChecks,
+            'phase_checks_mode' => $active ? 'Actual runtime predicates' : 'Projected runtime predicates (temporary in-memory configuration only)',
+            'scheduler_observation' => $observations['scheduler'],
             'manual_acceptance' => [
                 'Owner approval of exact candidate, selected phase and independent property and activity-mail switches.',
                 'Review existing publicly visible records for unintended preview content; no automatic deletion.',
@@ -158,6 +163,42 @@ final class PublicOpeningReadiness
                 'Verify external both-domain HTTPS access, SSO, registration, public/private routes, robots and sitemap after the authorized transition.',
             ],
             'activation_authorized' => false,
+        ];
+    }
+
+    private function prospectiveChecks(array $target, $sites, bool $expectedHosts, NetworkSettings $settings): array
+    {
+        $original = [];
+        foreach (array_keys($target) as $key) {
+            $original[$key] = config($key);
+        }
+
+        try {
+            config($target);
+
+            return $this->phaseChecks($target, $sites, $expectedHosts, $settings);
+        } finally {
+            config($original);
+        }
+    }
+
+    private function phaseChecks(array $target, $sites, bool $expectedHosts, NetworkSettings $settings): array
+    {
+        $property = $target['network.real_estate_public_listings'];
+        $mail = $target['network.public_activity_mail'];
+        $signup = $target['network.public_registration_enabled'];
+
+        return [
+            'Phase — identity email usable; existing members can recover accounts' => ! config('network.prelaunch') && config('mail.default') === 'smtp'
+                && IdentityMail::publicUsable() && IdentityMail::publicConfigured(),
+            'Phase — registration availability matches selected phase' => $settings->registrationAllowed() === $signup,
+            'Phase — ordinary activity email matches independent selection' => TransactionalEmail::publicReady() === $mail
+                && TransactionalEmail::queueReady() === $mail,
+            'Phase — real estate visibility matches independent selection on both portals' => $expectedHosts
+                && collect(self::HOSTS)->every(fn ($host) => PublicProperties::enabled($sites[$host]) === $property
+                    && (! $property || (PropertyPublishing::revisionEnabled($sites[$host]) && PropertySaves::enabled($sites[$host])))),
+            'Phase — general-member device notifications remain available on both portals' => $expectedHosts
+                && collect(self::HOSTS)->every(fn ($host) => OneSignalActivity::memberAvailable($sites[$host])),
         ];
     }
 

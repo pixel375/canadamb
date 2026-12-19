@@ -91,6 +91,53 @@ class PublicOpeningReadinessTest extends TestCase
         $this->assertFalse($active['activation_authorized']);
     }
 
+    public function test_prospective_phase_evaluates_actual_feature_predicates_and_restores_configuration(): void
+    {
+        Http::fake();
+        Notification::fake();
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.real_estate_public_listings' => false,
+            'network.public_activity_mail' => false,
+            'mail.default' => 'array',
+            'mail.after_preview' => 'smtp',
+            'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+            'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.scheme' => 'smtps',
+            'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.username' => 'fixture@canadamb.ca',
+            'mail.mailers.smtp.password' => 'synthetic-only-not-a-secret',
+            'mail.from.address' => 'fixture@canadamb.ca',
+            'mail.from.name' => 'CanadaMB',
+        ]);
+        $before = PublicOpeningReadiness::current();
+        $beforeRows = DB::table('audit_logs')->count();
+        $opening = app(PublicOpeningReadiness::class);
+        foreach (['browse', 'signup', 'indexing'] as $phase) {
+            $report = $opening->inspect($phase, false, true);
+            $this->assertTrue($report['phase_checks']['Phase — identity email usable; existing members can recover accounts']);
+            $this->assertTrue($report['phase_checks']['Phase — registration availability matches selected phase']);
+            $this->assertTrue($report['phase_checks']['Phase — ordinary activity email matches independent selection']);
+            $this->assertTrue($report['phase_checks']['Phase — real estate visibility matches independent selection on both portals']);
+            $this->assertSame($before, PublicOpeningReadiness::current());
+            $this->assertSame('array', config('mail.default'));
+            $this->assertFalse($report['activation_authorized']);
+            $this->assertStringNotContainsString('synthetic-only-not-a-secret', json_encode($report, JSON_THROW_ON_ERROR));
+        }
+        config(['mail.mailers.smtp.password' => null]);
+        $report = $opening->inspect('signup', false, true);
+        $this->assertFalse($report['phase_checks']['Phase — identity email usable; existing members can recover accounts']);
+        $this->assertFalse($report['phase_checks']['Phase — ordinary activity email matches independent selection']);
+        $this->assertContains('Phase — ordinary activity email matches independent selection', $report['blockers']);
+        $this->assertSame($before, PublicOpeningReadiness::current());
+        $this->assertSame($beforeRows, DB::table('audit_logs')->count());
+        Http::assertNothingSent();
+        Notification::assertNothingSent();
+    }
+
     public function test_opening_check_is_owner_only_and_does_not_enable_selected_features(): void
     {
         $this->withoutVite();
