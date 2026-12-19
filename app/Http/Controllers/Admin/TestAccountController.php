@@ -89,4 +89,3 @@ class TestAccountController extends Controller
         return redirect('/admin/test-accounts?status=manual')->with('status', 'Real email verification is now required. The account was signed out across the network; its content was retained.');
     }
 }
-

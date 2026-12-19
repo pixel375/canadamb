@@ -443,3 +443,7 @@ Owner-only opening content review uses existing public read scopes for Marketpla
 Legacy test registration and manually verified accounts are distinct from genuine private signup. An unresolved explicit manual verification audit event now blocks prospective public readiness. The owner can require genuine verification on the selected legacy account only, after confirming the current password and exact account version. This revokes existing authentication and device registrations, preserves account/content records, sends no mail, and records the disposition. No production account changes are authorized or executed by this release. Existing private registration and signup/recovery remain unchanged.
 
 One operational correction only: the existing bounded failed audit retry can capture raw log bytes in its private temporary file when the runner logs contain ANSI escape sequences. All exact-run checks, fixed timeout annotation, no-output rule and one-retry limit are unchanged. Exact CI and guarded private rollout pending. No migrations, gates, public signup/indexing, provider activation, news, commercial or data changes.
+
+### v0.9.273 — required formatter correction (CI pending)
+
+Exact .272 backend 50445544920 stopped at Pint, which reported one extra trailing blank line in TestAccountController. Apply only the emitted formatter diff; preserve all opening-content, legacy verification and regression coverage. .272 was not eligible for deployment.
