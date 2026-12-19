@@ -81,12 +81,13 @@ class PublicIdentityLaunchTest extends TestCase
             $this->get($host.'/')->assertOk()->assertDontSee('class="text-link header-register"', false);
             $this->get($host.'/login')->assertOk()->assertSee('Account creation is temporarily unavailable');
             $this->get($host.'/register')->assertStatus(503);
-            $this->post($host.'/register', $this->registration('blocked-signup@example.test'))->assertStatus(503);
+            $csrf = 'public-opening-csrf-fixture';
+            $this->withSession(['_token' => $csrf])->post($host.'/register', $this->registration('blocked-signup@example.test') + ['_token' => $csrf])->assertStatus(503);
             $this->assertDatabaseCount('users', 0);
             $user = User::factory()->create();
             $this->get($host.'/forgot-password')->assertOk()->assertSee('Account email is temporarily unavailable')->assertDontSee('Send reset link');
-            $first = $this->postJson($host.'/forgot-password', ['email' => $user->email])->assertStatus(503)->json();
-            $this->postJson($host.'/forgot-password', ['email' => 'unknown@example.test'])->assertStatus(503)->assertExactJson($first);
+            $first = $this->withSession(['_token' => $csrf])->postJson($host.'/forgot-password', ['email' => $user->email, '_token' => $csrf])->assertStatus(503)->json();
+            $this->withSession(['_token' => $csrf])->postJson($host.'/forgot-password', ['email' => 'unknown@example.test', '_token' => $csrf])->assertStatus(503)->assertExactJson($first);
             $this->assertDatabaseCount('password_reset_tokens', 0);
             $this->get($host.'/robots.txt')->assertSee('Disallow: /');
             Notification::assertNothingSent();
@@ -94,7 +95,7 @@ class PublicIdentityLaunchTest extends TestCase
             $this->configuredPublicMail();
             $this->assertTrue(app(NetworkSettings::class)->registrationAllowed());
             $this->get($host.'/register')->assertOk();
-            $this->post($host.'/register', $this->registration('ready-signup@example.test'))
+            $this->withSession(['_token' => $csrf])->post($host.'/register', $this->registration('ready-signup@example.test') + ['_token' => $csrf])
                 ->assertRedirect($host.'/email/verify')->assertSessionHasNoErrors();
             $member = User::where('email', 'ready-signup@example.test')->sole();
             $this->assertAuthenticatedAs($member);

@@ -100,7 +100,8 @@ class SignupLocationsTest extends TestCase
                 'location_public' => '1'];
             $this->get($host.'/')->assertOk();
             $this->get($host.'/register')->assertStatus(503);
-            $this->post($host.'/register', $data)->assertStatus(503);
+            $csrf = 'public-community-csrf-fixture';
+            $this->withSession(['_token' => $csrf])->post($host.'/register', $data + ['_token' => $csrf])->assertStatus(503);
             $this->assertDatabaseCount('users', 0);
             Notification::assertNothingSent();
 
@@ -117,7 +118,7 @@ class SignupLocationsTest extends TestCase
                 'mail.from.name' => 'CanadaMB',
             ]);
             $this->get($host.'/register')->assertOk();
-            $this->post($host.'/register', $data)->assertRedirect($host.'/account/verify-email')->assertSessionHasNoErrors();
+            $this->withSession(['_token' => $csrf])->post($host.'/register', $data + ['_token' => $csrf])->assertRedirect($host.'/account/verify-email')->assertSessionHasNoErrors();
             $user = User::where('email', $data['email'])->sole();
             $brandon = Location::where('slug', 'brandon')->sole();
             $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $brandon->id]);
