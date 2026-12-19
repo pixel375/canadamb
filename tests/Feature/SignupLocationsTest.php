@@ -79,6 +79,56 @@ class SignupLocationsTest extends TestCase
         $this->artisan('network:staged-plan')->assertSuccessful();
     }
 
+    public function test_public_community_registration_waits_for_production_identity_mail(): void
+    {
+        Notification::fake();
+        $this->withoutVite();
+        $this->app->instance('env', 'production');
+        try {
+            config([
+                'network.prelaunch' => false,
+                'network.staging' => false,
+                'network.public_registration_enabled' => true,
+                'network.public_indexing_enabled' => false,
+                'network.signup_locations' => true,
+                'mail.default' => 'log',
+                'mail.after_preview' => 'log',
+            ]);
+            $host = 'https://brandonmb.ca';
+            $data = ['terms_accepted' => '1', 'terms_version' => LaunchTerms::VERSION, 'name' => 'Brandon public fixture',
+                'email' => 'brandon-public@example.test', 'password' => 'Test4567', 'password_confirmation' => 'Test4567',
+                'location_public' => '1'];
+            $this->get($host.'/')->assertOk();
+            $this->get($host.'/register')->assertStatus(503);
+            $this->post($host.'/register', $data)->assertStatus(503);
+            $this->assertDatabaseCount('users', 0);
+            Notification::assertNothingSent();
+
+            config([
+                'mail.default' => 'smtp',
+                'mail.after_preview' => 'smtp',
+                'mail.mailers.smtp.host' => 'smtp.hostinger.com',
+                'mail.mailers.smtp.port' => 465,
+                'mail.mailers.smtp.scheme' => 'smtps',
+                'mail.mailers.smtp.url' => null,
+                'mail.mailers.smtp.username' => 'noreply@canadamb.ca',
+                'mail.mailers.smtp.password' => 'synthetic-fixture-only',
+                'mail.from.address' => 'noreply@canadamb.ca',
+                'mail.from.name' => 'CanadaMB',
+            ]);
+            $this->get($host.'/register')->assertOk();
+            $this->post($host.'/register', $data)->assertRedirect($host.'/account/verify-email')->assertSessionHasNoErrors();
+            $user = User::where('email', $data['email'])->sole();
+            $brandon = Location::where('slug', 'brandon')->sole();
+            $this->assertDatabaseHas('user_signup_locations', ['user_id' => $user->id, 'location_id' => $brandon->id]);
+            Notification::assertSentTo($user, VerifyEmail::class);
+            $this->get($host.'/account/verify-email')->assertOk()->assertSee('Check verification');
+            $this->get($host.'/robots.txt')->assertSee('Disallow: /');
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
+    }
+
     public function test_registration_bot_trap_rejects_filled_or_malformed_values_on_both_portals(): void
     {
         Notification::fake();

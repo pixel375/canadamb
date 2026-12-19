@@ -16,6 +16,9 @@ return [
 
     'default' => env('CANADAMB_PRELAUNCH', false) ? 'array' : env('MAIL_MAILER', 'log'),
 
+    // Inspect the independent production transport before opening the gate.
+    'after_preview' => env('MAIL_MAILER', 'log'),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations
@@ -45,7 +48,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => 12,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

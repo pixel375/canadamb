@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Notifications\PrivateResetPassword;
 use App\Notifications\PrivateVerifyEmail;
 use App\Support\AccountRestrictions;
+use App\Support\IdentityMail;
 use App\Support\PrivateMail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -25,19 +27,46 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     public function sendEmailVerificationNotification(): void
     {
-        if (! config('network.prelaunch')) {
-            parent::sendEmailVerificationNotification();
-        } elseif (! $this->hasVerifiedEmail() && PrivateMail::identity($this)) {
-            $this->notify(new PrivateVerifyEmail);
+        if ($this->hasVerifiedEmail()) {
+            return;
+        }
+
+        if (config('network.prelaunch')) {
+            if (! PrivateMail::identity($this)) {
+                return;
+            }
+        } elseif (! IdentityMail::publicUsable() || AccountRestrictions::blocked($this->id)) {
+            IdentityMail::markVerificationUnavailable();
+
+            return;
+        }
+
+        try {
+            if (config('network.prelaunch')) {
+                $this->notify(new PrivateVerifyEmail);
+            } else {
+                parent::sendEmailVerificationNotification();
+            }
+        } catch (TransportExceptionInterface) {
+            // The account may already be committed. Keep verification required
+            // and let the member resend instead of returning a broken signup.
+            IdentityMail::transportFailure('verification');
+            IdentityMail::markVerificationUnavailable();
         }
     }
 
     public function sendPasswordResetNotification($token): void
     {
-        if (! config('network.prelaunch') && ! AccountRestrictions::blocked($this->id)) {
-            parent::sendPasswordResetNotification($token);
-        } elseif ($this->hasVerifiedEmail() && PrivateMail::identity($this)) {
-            $this->notify(new PrivateResetPassword($token));
+        try {
+            if (! config('network.prelaunch') && IdentityMail::publicUsable() && ! AccountRestrictions::blocked($this->id)) {
+                parent::sendPasswordResetNotification($token);
+            } elseif ($this->hasVerifiedEmail() && PrivateMail::identity($this)) {
+                $this->notify(new PrivateResetPassword($token));
+            }
+        } catch (TransportExceptionInterface) {
+            // The public reset response must remain identical for an existing
+            // account, a missing account and a failed SMTP attempt.
+            IdentityMail::transportFailure('password-reset');
         }
     }
 

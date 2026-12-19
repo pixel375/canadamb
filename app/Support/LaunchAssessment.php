@@ -28,7 +28,7 @@ final class LaunchAssessment
                 'Secure session cookies' => config('session.secure') === true && config('session.http_only') === true,
                 'Commercial checkout disabled' => ! config('network.commercial_test_checkout'),
             ],
-            'registration_mode' => $prelaunch ? ($settings->registrationAllowed() ? 'Password-protected testing enabled' : 'Password-protected testing disabled') : ($publicRegistration ? 'Public registration enabled' : 'Registration disabled'),
+            'registration_mode' => $prelaunch ? ($settings->registrationAllowed() ? 'Password-protected testing enabled' : 'Password-protected testing disabled') : ($settings->registrationAllowed() ? 'Public registration enabled' : ($publicRegistration ? 'Public registration paused — account email unavailable' : 'Registration disabled')),
             'indexing_mode' => $prelaunch || config('network.staging') || ! $publicIndexing ? 'Blocked' : 'Public indexing permitted',
             'active_portals' => Site::where('status', 'active')->count(),
             'weather' => [
@@ -66,6 +66,7 @@ final class LaunchAssessment
                     && in_array($senderDomain, ['canadamb.ca', 'brandonmb.ca'], true),
                 'private_identity_mail_ready' => PrivateMail::ready('identity'),
                 'private_activity_mail_ready' => PrivateMail::ready('activity'),
+                'public_identity_mail_configured_after_preview' => IdentityMail::publicConfigured(),
                 'public_activity_mail_ready' => TransactionalEmail::publicReady(),
                 'private_mail_all_members' => (bool) config('network.private_mail_all_members'),
                 'delivery_verified' => false,

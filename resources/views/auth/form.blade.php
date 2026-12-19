@@ -28,6 +28,13 @@
                     <p>Password reset email is unavailable during prelaunch. Contact the administrator coordinating your test if you cannot sign in.</p>
                 @endif
             </div>
+        @elseif(!config('network.prelaunch') && in_array($mode, ['verify', 'forgot'], true) && !\App\Support\IdentityMail::publicUsable())
+            <div class="panel form-stack">
+                <p>Account email is temporarily unavailable. Try again later or <a class="text-link" href="/contact">contact support</a>.</p>
+                @if($mode === 'verify')
+                    <a class="button button-primary" href="{{ $verificationCheck }}">Check verification</a>
+                @endif
+            </div>
         @else
         <form class="panel form-stack" method="post" action="{{ $action }}" @if($mode === 'register' && ($signupOtherRural ?? false)) data-other-rural-form @endif>
             @csrf
@@ -73,11 +80,15 @@
                 </div>
             @endif
             @if($mode === 'verify')
-                <p>Open the verification link in your email.</p>
+                <p>Open the verification link in your email. Check your junk folder if it has not arrived.</p>
+                <p class="field-note">Still having trouble? <a class="text-link" href="/contact">Contact support</a>.</p>
                 @if($localVerification ?? false)
                     <p>The link opens CanadaMB.ca. Sign in with the same account if asked, then return here and check verification.</p>
                 @endif
                 <a class="text-link" href="{{ $verificationCheck }}">Check verification</a>
+            @endif
+            @if($mode === 'forgot')
+                <p class="field-note">If no email arrives, check your junk folder, try again in a few minutes or <a class="text-link" href="/contact">contact support</a>.</p>
             @endif
             @if($mode === 'reset')
                 <a class="text-link" href="/forgot-password">Request a new reset link</a>
@@ -86,6 +97,9 @@
         </form>
         @endif
         @if($mode === 'login')
+            @if(\App\Support\IdentityMail::publicRegistrationPaused())
+                <p>Account creation is temporarily unavailable. Existing members can still sign in.</p>
+            @endif
             <div class="inline-actions">@if(app(\App\Support\NetworkSettings::class)->registrationAllowed())<a class="text-link" href="{{ '/register'.$authQuery }}">Create account</a>@endif<a class="text-link" href="/forgot-password">Forgot password?</a></div>
         @elseif($mode !== 'verify')<a class="text-link" href="{{ '/login'.$authQuery }}">Back to sign in</a>
         @else<form action="/account/logout" method="post">@csrf<button class="button button-outline">Sign out</button></form>@endif

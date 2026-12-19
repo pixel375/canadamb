@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\IdentityMail;
 use App\Support\NetworkUrl;
 use Illuminate\Console\Command;
 
@@ -20,6 +21,7 @@ class IdentityMailCheck extends Command
                 return self::FAILURE;
             }
             $this->info('Prelaunch mail is safely suppressed. Real delivery remains untested.');
+            $this->line('Post-preview account mailer: '.(IdentityMail::publicConfigured() ? 'configured' : 'needs review'));
 
             return self::SUCCESS;
         }
@@ -35,6 +37,7 @@ class IdentityMailCheck extends Command
                 && (($smtp['port'] ?? 0) == 465 ? ($smtp['scheme'] ?? null) === 'smtps' : in_array($smtp['scheme'] ?? null, [null, 'smtp'], true)),
             'Sender address' => is_string($from) && filter_var($from, FILTER_VALIDATE_EMAIL) && ! str_ends_with($from, '@example.com') && ! str_ends_with($from, '@example.test'),
             'CanadaMB sender name' => config('mail.from.name') === 'CanadaMB',
+            'Approved public SMTP profile' => IdentityMail::publicConfigured(),
             'Central support address' => is_string($support) && filter_var($support, FILTER_VALIDATE_EMAIL) && ! str_ends_with($support, '@example.com') && ! str_ends_with($support, '@example.test'),
         ];
         foreach ($checks as $label => $passed) {

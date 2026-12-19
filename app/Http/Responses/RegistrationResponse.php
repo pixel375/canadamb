@@ -42,8 +42,8 @@ class RegistrationResponse extends RegisterResponse
             $session->put('url.intended', NetworkUrl::to($community, '/auth/start'));
         }
 
-        return config('network.prelaunch') || $community || $target !== null || str_starts_with($intended ?? '', '/oauth/authorize?')
-            ? redirect('/email/verify')
-            : parent::toResponse($request);
+        // Send new members straight to the verification screen, including
+        // when SMTP was temporarily unavailable after the account was created.
+        return redirect('/email/verify')->header('Cache-Control', 'private, no-store');
     }
 }

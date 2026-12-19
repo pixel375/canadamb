@@ -56,7 +56,7 @@ final class NetworkSettings
     public function registrationAllowed(): bool
     {
         if (! config('network.prelaunch')) {
-            return (bool) config('network.public_registration_enabled');
+            return (bool) config('network.public_registration_enabled') && IdentityMail::publicUsable();
         }
 
         return config('network.private_member_registration')
