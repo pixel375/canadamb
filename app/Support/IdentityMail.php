@@ -15,8 +15,21 @@ final class IdentityMail
     // mailer is still array. This is configuration evidence, not delivery proof.
     public static function publicConfigured(): bool
     {
-        return config('mail.after_preview') === 'smtp' && PrivateMail::smtpReady()
-            && config('mail.from.name') === 'CanadaMB';
+        return ! in_array(false, self::configurationChecks(), true);
+    }
+
+    public static function configurationChecks(): array
+    {
+        $futureName = config('mail.prepared_public_profile')
+            ? config('mail.after_preview_sender_name')
+            : config('mail.from.name');
+
+        return [
+            'post_preview_smtp_selected' => config('mail.after_preview') === 'smtp',
+            'authenticated_smtp_profile_ready' => PrivateMail::smtpReady(),
+            'post_preview_sender_name_approved' => $futureName === 'CanadaMB',
+            'active_sender_name_approved' => (bool) config('network.prelaunch') || config('mail.from.name') === 'CanadaMB',
+        ];
     }
 
     public static function publicUsable(): bool

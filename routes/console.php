@@ -17,6 +17,7 @@ use App\Support\OtherRuralRelease;
 use App\Support\OwnerNotifications;
 use App\Support\PrelaunchFeatureRelease;
 use App\Support\PropertyMediaInventory;
+use App\Support\PublicOpeningReadiness;
 use App\Support\PushDelivery;
 use App\Support\QueueInventory;
 use App\Support\SearchAlertPreview;
@@ -192,8 +193,24 @@ Artisan::command('media:inventory {--limit=500}', function (PropertyMediaInvento
     $this->line(json_encode($inventory->inspect($limit), JSON_THROW_ON_ERROR));
 })->purpose('Read-only bounded Marketplace, property and business photo inventory');
 
-Artisan::command('network:launch-assessment', function (LaunchAssessment $assessment) {
-    $this->line(json_encode($assessment->inspect(), JSON_THROW_ON_ERROR));
+Artisan::command('network:launch-assessment {--opening-projection : Include the conditional public signup scope}', function (LaunchAssessment $assessment) {
+    $report = $assessment->inspect();
+    if ($this->option('opening-projection') || (app()->isProduction() && config('network.prelaunch') && ! config('network.staging'))) {
+        // The owner-approved planning scope is signup, real estate and ordinary
+        // activity email, subject to separate actual launch authorization.
+        $projection = app(PublicOpeningReadiness::class)->inspect('signup', true, true, includeInventory: false);
+        $report['opening_projection'] = [
+            'mode' => $projection['mode'],
+            'phase' => $projection['phase'],
+            'property_selected' => $projection['property_selected'],
+            'activity_email_selected' => $projection['activity_email_selected'],
+            'technical_checks_passed' => $projection['technical_checks_passed'],
+            'checks' => $projection['checks'],
+            'blockers' => $projection['blockers'],
+            'activation_authorized' => false,
+        ];
+    }
+    $this->line(json_encode($report, JSON_THROW_ON_ERROR));
 
     // An assessment never grants launch permission, even when all observations pass.
     return 0;

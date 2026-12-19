@@ -32,6 +32,40 @@ final class PublicOpeningReadiness
         ];
     }
 
+    /**
+     * Allowlisted prospective environment assignments only; never read or
+     * modify production .env or output values for credentials.
+     */
+    public static function environmentTarget(string $phase, bool $property, bool $activityEmail): array
+    {
+        $target = self::target($phase, $property, $activityEmail);
+
+        return [
+            'CANADAMB_PRELAUNCH' => false,
+            'CANADAMB_PUBLIC_REGISTRATION_ENABLED' => $target['network.public_registration_enabled'],
+            'CANADAMB_PUBLIC_INDEXING_ENABLED' => $target['network.public_indexing_enabled'],
+            'CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS' => $property,
+            'CANADAMB_PUBLIC_ACTIVITY_MAIL' => $activityEmail,
+            'CANADAMB_NEWS_POLLING' => false,
+            'CANADAMB_COMMERCIAL_TEST_CHECKOUT' => false,
+            ...($property ? ['CANADAMB_PROPERTY_SAVES' => true] : []),
+            'CANADAMB_PUBLIC_MAILER' => 'smtp',
+        ];
+    }
+
+    public static function emergencyReclosure(): array
+    {
+        return [
+            'CANADAMB_PRELAUNCH' => true,
+            'CANADAMB_PUBLIC_REGISTRATION_ENABLED' => false,
+            'CANADAMB_PUBLIC_INDEXING_ENABLED' => false,
+            'CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS' => false,
+            'CANADAMB_PUBLIC_ACTIVITY_MAIL' => false,
+            'CANADAMB_NEWS_POLLING' => false,
+            'CANADAMB_COMMERCIAL_TEST_CHECKOUT' => false,
+        ];
+    }
+
     public static function current(): array
     {
         $keys = array_keys(self::target('indexing', true, true));
@@ -59,7 +93,7 @@ final class PublicOpeningReadiness
         return self::matches(self::target($phase, $property, $activityEmail), self::current());
     }
 
-    public function inspect(string $phase, bool $property = false, bool $activityEmail = false, bool $active = false): array
+    public function inspect(string $phase, bool $property = false, bool $activityEmail = false, bool $active = false, bool $includeInventory = true): array
     {
         $target = self::target($phase, $property, $activityEmail);
         $current = self::current();
@@ -149,10 +183,12 @@ final class PublicOpeningReadiness
             'release' => config('release.version'),
             'current' => $current,
             'target' => $target,
+            'environment_target' => self::environmentTarget($phase, $property, $activityEmail),
+            'emergency_reclosure' => self::emergencyReclosure(),
             'checks' => $checks,
             'blockers' => $blockers,
             'technical_checks_passed' => $blockers === [],
-            'content_inventory' => $this->inventory($sites),
+            'content_inventory' => $includeInventory ? $this->inventory($sites) : [],
             'phase_checks' => $targetChecks,
             'phase_checks_mode' => $active ? 'Actual runtime predicates' : 'Projected runtime predicates (temporary in-memory configuration only)',
             'scheduler_observation' => $observations['scheduler'],
@@ -168,6 +204,12 @@ final class PublicOpeningReadiness
 
     private function prospectiveChecks(array $target, $sites, bool $expectedHosts, NetworkSettings $settings): array
     {
+        // Project the configured future transport, not the desired one.
+        // A disabled/missing SMTP profile must stay a prospective blocker.
+        $target['mail.default'] = config('mail.after_preview');
+        if (config('mail.prepared_public_profile')) {
+            $target['mail.from.name'] = config('mail.after_preview_sender_name');
+        }
         $original = [];
         foreach (array_keys($target) as $key) {
             $original[$key] = config($key);

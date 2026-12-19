@@ -22,6 +22,9 @@ class IdentityMailCheck extends Command
             }
             $this->info('Prelaunch mail is safely suppressed. Real delivery remains untested.');
             $this->line('Post-preview account mailer: '.(IdentityMail::publicConfigured() ? 'configured' : 'needs review'));
+            foreach (IdentityMail::configurationChecks() as $name => $passed) {
+                $this->line(str_replace('_', ' ', $name).': '.($passed ? 'configured' : 'needs review'));
+            }
 
             return self::SUCCESS;
         }

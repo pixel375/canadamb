@@ -1,5 +1,16 @@
 <?php
 
+use App\Support\PublicIdentityMailProfile;
+
+$production = env('APP_ENV', 'production') === 'production';
+$profile = PublicIdentityMailProfile::resolve(
+    $production && env('APP_URL') === 'https://canadamb.ca' && ! env('CANADAMB_STAGING', false),
+    (bool) env('CANADAMB_PRELAUNCH', $production),
+    env('MAIL_MAILER', 'log'),
+    env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    env('CANADAMB_PUBLIC_MAILER', 'smtp'),
+);
+
 return [
 
     /*
@@ -14,10 +25,13 @@ return [
     |
     */
 
-    'default' => env('CANADAMB_PRELAUNCH', env('APP_ENV', 'production') === 'production') ? 'array' : env('MAIL_MAILER', 'log'),
+    'default' => $profile['default'],
 
-    // Inspect the independent production transport before opening the gate.
-    'after_preview' => env('MAIL_MAILER', 'log'),
+    // Effective preview delivery stays suppressed; inspect the independent
+    // approved production identity profile without opening the gate.
+    'prepared_public_profile' => $profile['prepared_public_profile'],
+    'after_preview' => $profile['after_preview'],
+    'after_preview_sender_name' => $profile['after_preview_sender_name'],
 
     /*
     |--------------------------------------------------------------------------
@@ -115,7 +129,7 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'name' => $profile['sender_name'],
     ],
 
 ];

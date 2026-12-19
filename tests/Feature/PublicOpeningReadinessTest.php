@@ -48,6 +48,33 @@ class PublicOpeningReadinessTest extends TestCase
         $this->assertFalse(PublicOpeningReadiness::phaseMatches('signup', true, true));
     }
 
+    public function test_public_transition_and_reclosure_assignments_are_explicit_nonsecret_and_preserve_unrelated_settings(): void
+    {
+        $before = PublicOpeningReadiness::current();
+        foreach (['browse', 'signup', 'indexing'] as $phase) {
+            $plan = PublicOpeningReadiness::environmentTarget($phase, true, false);
+            $this->assertFalse($plan['CANADAMB_PRELAUNCH']);
+            $this->assertSame($phase !== 'browse', $plan['CANADAMB_PUBLIC_REGISTRATION_ENABLED']);
+            $this->assertSame($phase === 'indexing', $plan['CANADAMB_PUBLIC_INDEXING_ENABLED']);
+            $this->assertTrue($plan['CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS']);
+            $this->assertTrue($plan['CANADAMB_PROPERTY_SAVES']);
+            $this->assertFalse($plan['CANADAMB_PUBLIC_ACTIVITY_MAIL']);
+            $this->assertSame('smtp', $plan['CANADAMB_PUBLIC_MAILER']);
+            $this->assertArrayNotHasKey('MAIL_PASSWORD', $plan);
+            $this->assertArrayNotHasKey('CANADAMB_PRELAUNCH_PASSWORD_HASH', $plan);
+            $this->assertArrayNotHasKey('CANADAMB_PROPERTY_SAVES', PublicOpeningReadiness::environmentTarget($phase, false, false));
+        }
+        $closed = PublicOpeningReadiness::emergencyReclosure();
+        $this->assertTrue($closed['CANADAMB_PRELAUNCH']);
+        $this->assertFalse($closed['CANADAMB_PUBLIC_REGISTRATION_ENABLED']);
+        $this->assertFalse($closed['CANADAMB_PUBLIC_INDEXING_ENABLED']);
+        $this->assertFalse($closed['CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS']);
+        $this->assertFalse($closed['CANADAMB_PUBLIC_ACTIVITY_MAIL']);
+        $this->assertArrayNotHasKey('CANADAMB_PROPERTY_SAVES', $closed);
+        $this->assertArrayNotHasKey('CANADAMB_PUBLIC_MAILER', $closed);
+        $this->assertSame($before, PublicOpeningReadiness::current());
+    }
+
     public function test_readiness_is_fail_closed_and_counts_only_currently_visible_content(): void
     {
         Http::fake();
@@ -127,7 +154,23 @@ class PublicOpeningReadinessTest extends TestCase
             $this->assertFalse($report['activation_authorized']);
             $this->assertStringNotContainsString('synthetic-only-not-a-secret', json_encode($report, JSON_THROW_ON_ERROR));
         }
-        config(['mail.mailers.smtp.password' => null]);
+        // An explicit future public profile can have its own sender name
+        // without changing the currently effective preview mailer or name.
+        config(['mail.prepared_public_profile' => true, 'mail.after_preview_sender_name' => 'CanadaMB',
+            'mail.from.name' => 'Existing preview name']);
+        $report = $opening->inspect('signup', false, true);
+        $this->assertTrue($report['phase_checks']['Phase — identity email usable; existing members can recover accounts']);
+        $this->assertSame('Existing preview name', config('mail.from.name'));
+        $this->assertSame('array', config('mail.default'));
+
+        config(['mail.after_preview' => 'array']);
+        $report = $opening->inspect('signup', false, true);
+        $this->assertFalse($report['phase_checks']['Phase — identity email usable; existing members can recover accounts']);
+        $this->assertFalse($report['phase_checks']['Phase — ordinary activity email matches independent selection']);
+        $this->assertSame('array', config('mail.after_preview'));
+        $this->assertSame($before, PublicOpeningReadiness::current());
+
+        config(['mail.after_preview' => 'smtp', 'mail.mailers.smtp.password' => null]);
         $report = $opening->inspect('signup', false, true);
         $this->assertFalse($report['phase_checks']['Phase — identity email usable; existing members can recover accounts']);
         $this->assertFalse($report['phase_checks']['Phase — ordinary activity email matches independent selection']);

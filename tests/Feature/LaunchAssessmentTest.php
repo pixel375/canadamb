@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\LaunchAssessment;
 use App\Support\OperationalObservations;
+use App\Support\PublicOpeningReadiness;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -97,6 +98,10 @@ class LaunchAssessmentTest extends TestCase
         $this->assertStringContainsString('does not authorize launch', $result['configuration']['manual_acceptance']);
         $this->assertStringNotContainsString(config('network.prelaunch_password_hash'), json_encode($result, JSON_THROW_ON_ERROR));
         $this->artisan('network:launch-assessment')->assertSuccessful();
+        $state = PublicOpeningReadiness::current();
+        $this->artisan('network:launch-assessment', ['--opening-projection' => true])
+            ->expectsOutputToContain('"opening_projection"')->expectsOutputToContain('"activation_authorized":false')->assertSuccessful();
+        $this->assertSame($state, PublicOpeningReadiness::current());
         $this->assertSame($before, DB::table('migrations')->count());
         config(['network.prelaunch' => false, 'app.debug' => true, 'network.public_registration_enabled' => true]);
         $checks = app(LaunchAssessment::class)->configuration()['checks'];

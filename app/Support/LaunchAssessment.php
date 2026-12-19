@@ -67,6 +67,7 @@ final class LaunchAssessment
                 'private_identity_mail_ready' => PrivateMail::ready('identity'),
                 'private_activity_mail_ready' => PrivateMail::ready('activity'),
                 'public_identity_mail_configured_after_preview' => IdentityMail::publicConfigured(),
+                'public_identity_profile_checks' => IdentityMail::configurationChecks(),
                 'public_activity_mail_ready' => TransactionalEmail::publicReady(),
                 'private_mail_all_members' => (bool) config('network.private_mail_all_members'),
                 'delivery_verified' => false,
