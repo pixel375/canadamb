@@ -7,6 +7,7 @@ use App\Models\PropertyListing;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\PropertySaves;
+use App\Support\PublicOpeningReadiness;
 use App\Support\PublicProperties;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -219,7 +220,7 @@ class RealEstateBrowsingTest extends TestCase
         $this->assertFalse(config('network.real_estate_public_listings'));
 
         // Select property browsing independently of registration and indexing.
-        config(\App\Support\PublicOpeningReadiness::target('browse', true, false));
+        config(PublicOpeningReadiness::target('browse', true, false));
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $root = 'https://'.$host;
             $this->get($root.'/real-estate/'.$listed->id)->assertOk()->assertSee('Password preview listing')
