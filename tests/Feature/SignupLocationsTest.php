@@ -322,6 +322,53 @@ class SignupLocationsTest extends TestCase
         $this->assertDatabaseCount('pending_signup_communities', 0);
     }
 
+    public function test_both_portals_progress_through_opening_phases_and_can_reclose(): void
+    {
+        $this->withoutVite();
+        $hosts = ['https://canadamb.ca', 'https://brandonmb.ca'];
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => [], 'network.staging' => false,
+            'network.signup_locations' => true, 'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false, 'network.real_estate_public_listings' => false,
+            'network.public_activity_mail' => false, 'mail.default' => 'array']);
+        foreach ($hosts as $host) {
+            $this->get($host.'/')->assertForbidden();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /');
+        }
+
+        config(['network.prelaunch' => false]);
+        foreach ($hosts as $host) {
+            $this->get($host.'/')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($host.'/register')->assertNotFound();
+            $this->post($host.'/register', [])->assertNotFound();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+            $this->get($host.'/account/settings')->assertRedirect();
+        }
+
+        config(['network.public_registration_enabled' => true]);
+        foreach ($hosts as $host) {
+            $this->get($host.'/register')->assertOk();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        }
+
+        config(['network.public_indexing_enabled' => true]);
+        foreach ($hosts as $host) {
+            $this->get($host.'/register')->assertOk();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Sitemap: '.$host.'/sitemap.xml');
+            $this->get($host.'/sitemap.xml')->assertOk()->assertSee($host.'/')->assertDontSee('/account/')->assertDontSee('/auth/');
+            $this->get($host.'/account/settings')->assertRedirect();
+        }
+        $this->assertFalse(config('network.real_estate_public_listings'));
+        $this->assertFalse(config('network.public_activity_mail'));
+
+        config(['network.prelaunch' => true, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false]);
+        foreach ($hosts as $host) {
+            $this->get($host.'/')->assertForbidden();
+            $this->get($host.'/register')->assertForbidden();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        }
+        $this->assertDatabaseCount('users', 0);
+    }
+
     public function test_prelaunch_gate_and_legacy_profile_remain_safe(): void
     {
         config(['network.signup_locations' => true, 'network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10']]);

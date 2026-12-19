@@ -387,6 +387,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/', [NetworkController::class, 'index']);
     Route::get('/audit', [NetworkController::class, 'audit']);
     Route::get('/readiness', [NetworkController::class, 'readiness']);
+    Route::get('/readiness/opening', [NetworkController::class, 'publicOpening'])->middleware(['can:manage-theme', 'throttle:10,1,public-opening-review']);
     Route::get('/announcements', [SiteAnnouncementController::class, 'index']);
     Route::post('/announcements', [SiteAnnouncementController::class, 'publish'])->middleware('throttle:8,1,site-announcement');
     Route::post('/announcements/{announcement}/remove', [SiteAnnouncementController::class, 'remove'])->middleware('throttle:8,1,site-announcement');

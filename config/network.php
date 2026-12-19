@@ -7,7 +7,8 @@ use App\Support\PushSigningProfile;
 
 $settings = [
     'staging' => env('CANADAMB_STAGING', false),
-    'prelaunch' => env('CANADAMB_PRELAUNCH', false),
+    // An omitted production variable must never remove the password gate.
+    'prelaunch' => env('CANADAMB_PRELAUNCH', env('APP_ENV', 'production') === 'production'),
     // Independent public launch decisions. Production defaults closed even if the preview gate is removed.
     'public_registration_enabled' => env('CANADAMB_PUBLIC_REGISTRATION_ENABLED', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
     'public_indexing_enabled' => env('CANADAMB_PUBLIC_INDEXING_ENABLED', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),

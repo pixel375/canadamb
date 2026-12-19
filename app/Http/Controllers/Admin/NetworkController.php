@@ -35,6 +35,7 @@ use App\Support\PrivacyRequests;
 use App\Support\PrivateOperationalMonitor;
 use App\Support\ProfessionalProfileReadiness;
 use App\Support\PropertyMediaInventory;
+use App\Support\PublicOpeningReadiness;
 use App\Support\QueueInventory;
 use App\Support\RetentionInventory;
 use App\Support\ReturnFilters;
@@ -179,6 +180,20 @@ class NetworkController extends Controller
         $monitoring = auth()->user()->can('manage-theme') ? app(PrivateOperationalMonitor::class)->read() : [];
 
         return response()->view('admin.readiness', compact('monitoring', 'checks', 'unverified', 'staged', 'queue', 'launch', 'operations', 'professional', 'propertyPreview', 'delivery'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function publicOpening(Request $request, PublicOpeningReadiness $opening)
+    {
+        $data = $request->validate([
+            'phase' => ['nullable', Rule::in(array_keys(PublicOpeningReadiness::PHASES))],
+            'property' => ['nullable', 'boolean'],
+            'activity_email' => ['nullable', 'boolean'],
+            'active' => ['nullable', 'boolean'],
+        ]);
+        $report = $opening->inspect($data['phase'] ?? 'browse', (bool) ($data['property'] ?? false), (bool) ($data['activity_email'] ?? false), (bool) ($data['active'] ?? false));
+
+        return response()->view('admin.public-opening', ['report' => $report, 'phases' => PublicOpeningReadiness::PHASES])
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

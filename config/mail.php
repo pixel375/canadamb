@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'default' => env('CANADAMB_PRELAUNCH', false) ? 'array' : env('MAIL_MAILER', 'log'),
+    'default' => env('CANADAMB_PRELAUNCH', env('APP_ENV', 'production') === 'production') ? 'array' : env('MAIL_MAILER', 'log'),
 
     // Inspect the independent production transport before opening the gate.
     'after_preview' => env('MAIL_MAILER', 'log'),

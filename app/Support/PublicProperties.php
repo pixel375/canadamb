@@ -29,7 +29,12 @@ final class PublicProperties
     public static function enabled(Site $site): bool
     {
         return (config('network.real_estate_public_listings') || self::privatePreviewEnabled()) && self::moduleEnabled($site)
-            && Schema::hasColumns('property_publications', ['property_listing_id', 'reviewer_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'authority_reference', 'registration_reference', 'approved_at', 'expires_at', 'revoked_at'])
+            && self::schemaReady();
+    }
+
+    public static function schemaReady(): bool
+    {
+        return Schema::hasColumns('property_publications', ['property_listing_id', 'reviewer_id', 'location_id', 'title', 'description', 'transaction', 'property_type', 'seller_type', 'price_cents', 'bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed', 'brokerage_name', 'authority_reference', 'registration_reference', 'approved_at', 'expires_at', 'revoked_at'])
             && Schema::hasColumns('property_publication_photos', ['property_listing_id', 'property_photo_id', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256']);
     }
 

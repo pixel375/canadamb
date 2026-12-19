@@ -1,6 +1,9 @@
 <x-layouts.admin title="Launch readiness">
     <div class="page-intro"><div><p class="section-label">Operations</p><h1>Launch readiness</h1><p>Read-only configuration indicators and outstanding acceptance checks.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
     <p class="notice">Configuration is not proof of service health or authorization to launch. This page cannot change operational settings.</p>
+    @can('manage-theme')
+        <div class="inline-actions"><a class="button button-primary" href="/admin/readiness/opening">Public opening check</a></div>
+    @endcan
     <section class="panel form-stack readiness-panel"><h2>Private launch candidate</h2><p>Release configuration observations only; no automatic launch authorization.</p>
         @foreach($launch['checks'] as $label => $passed)<article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $passed ? 'Expected' : 'Review required' }}</strong></article>@endforeach
         <p>Registration: {{ $launch['registration_mode'] }} · Indexing: {{ $launch['indexing_mode'] }}</p>

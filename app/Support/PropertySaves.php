@@ -22,8 +22,12 @@ final class PropertySaves
 
     public static function manageable(): bool
     {
-        return (config('network.property_saves') || PublicProperties::privatePreviewEnabled())
-            && Schema::hasColumns('property_saved_items', ['id', 'user_id', 'site_id', 'kind', 'item_key', 'property_listing_id', 'name', 'filters', 'created_at']);
+        return (config('network.property_saves') || PublicProperties::privatePreviewEnabled()) && self::schemaReady();
+    }
+
+    public static function schemaReady(): bool
+    {
+        return Schema::hasColumns('property_saved_items', ['id', 'user_id', 'site_id', 'kind', 'item_key', 'property_listing_id', 'name', 'filters', 'created_at']);
     }
 
     public static function owned(Request $request): Builder

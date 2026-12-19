@@ -7,6 +7,7 @@ use App\Models\CommunityOAuthClient;
 use App\Models\Site;
 use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
+use App\Support\PublicOpeningReadiness;
 use App\Support\StagedFeatures;
 use Illuminate\Console\Command;
 use Illuminate\Encryption\Encrypter;
@@ -18,7 +19,10 @@ class DeploymentCheck extends Command
     protected $signature = 'network:deployment-check
         {--hostinger : Require the Hostinger production configuration}
         {--staging-database= : Check the independently selected MariaDB staging schema and grants}
-        {--production-database= : Check the confirmed exact production schema and grants for prelaunch}
+        {--production-database= : Check the confirmed exact production schema and grants}
+        {--public-phase= : Read-only post-opening verification: browse, signup or indexing}
+        {--include-property : Verify the independently selected public property and bookmarks scope}
+        {--include-activity-email : Verify the independently selected public ordinary activity email scope}
         {--migration-state : Print a read-only fingerprint of managed tables and migration history}
         {--database : Check the installed database state after migration}';
 
@@ -28,6 +32,15 @@ class DeploymentCheck extends Command
     {
         $staging = $this->option('staging-database');
         $production = $this->option('production-database');
+        $phase = $this->option('public-phase');
+        if (($phase !== null && (! is_string($phase) || ! array_key_exists($phase, PublicOpeningReadiness::PHASES)
+            || $production === null || $staging !== null || ! $this->option('hostinger') || ! $this->option('database') || $this->option('migration-state')))
+            || ($phase === null && ($this->option('include-property') || $this->option('include-activity-email')))) {
+            $this->error('Public-phase checks require an exact production database, hostinger and database checks, with no migration-state or staging option.');
+
+            return self::FAILURE;
+        }
+
         if (($staging !== null && $production !== null) || ($this->option('migration-state') && $staging === null && $production === null)) {
             $this->error('Select one deployment database when checking migration state.');
 
@@ -38,8 +51,11 @@ class DeploymentCheck extends Command
 
             return self::FAILURE;
         }
-        if ($production !== null && (! config('network.prelaunch') || config('network.staging') || ! preg_match('/^[a-z0-9_]{1,64}$/iD', $production))) {
-            $this->error('Production-initial requires a prelaunch environment and the exact MariaDB production database name.');
+        if ($production !== null && (($phase === null && ! config('network.prelaunch')) || ($phase !== null && config('network.prelaunch'))
+            || config('network.staging') || ! preg_match('/^[a-z0-9_]{1,64}$/iD', $production))) {
+            $this->error($phase === null
+                ? 'Production-initial requires a prelaunch environment and the exact MariaDB production database name.'
+                : 'Active public verification requires the already-open environment and exact MariaDB production database name.');
 
             return self::FAILURE;
         }
@@ -90,7 +106,7 @@ class DeploymentCheck extends Command
             }
         }
 
-        if ($production !== null) {
+        if ($production !== null && $phase === null) {
             if (! RestrictPrelaunch::validHash(config('network.prelaunch_password_hash'))) {
                 $issues[] = 'Configure a valid prelaunch password hash.';
             }
@@ -132,6 +148,13 @@ class DeploymentCheck extends Command
                         break;
                     }
                 }
+            }
+        }
+
+        if ($phase !== null) {
+            $opening = app(PublicOpeningReadiness::class)->inspect($phase, (bool) $this->option('include-property'), (bool) $this->option('include-activity-email'), active: true);
+            foreach ($opening['blockers'] as $blocker) {
+                $issues[] = 'Public opening: '.$blocker.'.';
             }
         }
 
