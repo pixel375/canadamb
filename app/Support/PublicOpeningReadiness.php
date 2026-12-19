@@ -95,6 +95,7 @@ final class PublicOpeningReadiness
                 && collect($plan['migrations'])->every(fn ($row) => $row['recorded'] && $row['schema_ready'])
                 && collect(PrelaunchFeatureRelease::FLAGS)->every(fn ($flag) => (bool) config('network.'.$flag)),
             'Signup communities and Other / Custom ready' => SignupLocations::enabled() && SignupLocations::otherRuralEnabled(),
+            'No unresolved manually verified legacy preview accounts' => ! PreviewAccounts::manualVerificationOutstanding()->exists(),
             'Member profiles, photos and business verification ready' => $professional['blockers'] === []
                 && collect($profileFlags)->every(fn ($flag) => ($professional['flags'][$flag]['configured'] ?? false) && ($professional['flags'][$flag]['dependencies_ready'] ?? false)),
             'Support inbox and public identity SMTP profile configured' => filter_var($main?->contact_email, FILTER_VALIDATE_EMAIL) !== false && IdentityMail::publicConfigured(),

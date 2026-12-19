@@ -28,7 +28,7 @@ class EditorialController extends Controller
         BoundedPages::validate($request, 'page', 'feeds');
         $input = $request->validate([
             'candidate' => 'nullable|integer|min:1', 'status' => 'nullable|in:draft,published,withdrawn',
-            'q' => 'nullable|string|max:100', 'source_id' => 'nullable|integer|exists:news_sources,id',
+            'q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1', 'source_id' => 'nullable|integer|exists:news_sources,id',
             'feed_view' => 'nullable|in:pending,dismissed', 'feed_q' => 'nullable|string|max:100',
             'feed_source' => 'nullable|integer|exists:news_sources,id',
             'location' => 'nullable|integer|exists:locations,id',
@@ -37,6 +37,7 @@ class EditorialController extends Controller
         return response()->view('admin.editorial', [
             'articles' => NewsArticle::with(['source', 'location'])
                 ->when($input['status'] ?? null, fn ($query, $status) => $query->where('status', $status), fn ($query) => $query->whereIn('status', ['draft', 'published']))
+                ->when($input['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
                 ->when($input['source_id'] ?? null, fn ($query, $source) => $query->where('source_id', $source))
                 ->when(filled($input['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $input['q'], ['title', 'body']))
                 ->when($input['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))

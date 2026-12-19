@@ -97,6 +97,9 @@
     @endif
 
     <section class="panel" id="editorial-queue">
+        @if(filled($filters['reference'] ?? null))
+            <p class="notice">Reviewing exact article #{{ $filters['reference'] }}. <a href="/admin/news?status=published#editorial-queue">Show all published articles</a></p>
+        @endif
         <h2>Editorial queue</h2>
         <form method="get" action="/admin/news#editorial-queue" class="form-stack mb-4">
             @foreach(['feed_q','feed_source','feed_view'] as $field)

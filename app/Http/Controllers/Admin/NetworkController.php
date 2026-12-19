@@ -31,6 +31,8 @@ use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
 use App\Support\OperationalObservations;
 use App\Support\OwnerNotifications;
+use App\Support\PreviewAccounts;
+use App\Support\PreviewContentReview;
 use App\Support\PrivacyRequests;
 use App\Support\PrivateOperationalMonitor;
 use App\Support\ProfessionalProfileReadiness;
@@ -197,6 +199,25 @@ class NetworkController extends Controller
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
+    public function previewContent(Request $request, PreviewContentReview $review)
+    {
+        BoundedPages::validate($request);
+        $filters = $request->validate([
+            'portal' => ['nullable', Rule::in(PreviewContentReview::HOSTS)],
+            'type' => ['nullable', Rule::in(array_keys(PreviewContentReview::TYPES))],
+            'q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
+        ]);
+        $filters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['portal' => 'canadamb.ca', 'type' => 'marketplace'];
+        $site = Site::with('domain')->where('status', 'active')->whereHas('domain', fn ($domain) => $domain->where('host', $filters['portal']))->firstOrFail();
+        $items = $review->records($site, $filters['type'], $filters);
+        $legacy = PreviewAccounts::legacy()->count();
+        $manual = PreviewAccounts::manualVerificationOutstanding()->count();
+
+        return response()->view('admin.preview-content', ['items' => $items, 'filters' => $filters, 'types' => PreviewContentReview::TYPES,
+            'hosts' => PreviewContentReview::HOSTS, 'legacy' => $legacy, 'manual' => $manual])
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
     public function members(Request $request)
     {
         BoundedPages::validate($request);
@@ -281,6 +302,7 @@ class NetworkController extends Controller
         $filters = $request->validate($this->moderationFilters());
         $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])->where('user_id', '!=', $request->user()->id)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
+            ->when($filters['listing_reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
@@ -375,7 +397,7 @@ class NetworkController extends Controller
     private function moderationFilters(): array
     {
         return ['status' => 'nullable|in:pending,active,rejected,expired,sold,removed', 'q' => 'nullable|string|max:100',
-            'location' => 'nullable|integer|exists:locations,id', 'report_status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1'];
+            'location' => 'nullable|integer|exists:locations,id', 'report_status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1', 'listing_reference' => 'nullable|integer|min:1'];
     }
 
     private function moderationReturn(Request $request, string $section): string

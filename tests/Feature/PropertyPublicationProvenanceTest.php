@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Location;
 use App\Models\PropertyListing;
+use App\Models\Site;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\ContentReports;
 use App\Support\LaunchTerms;
 use App\Support\NetworkSettings;
+use App\Support\PreviewContentReview;
 use App\Support\RetentionInventory;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -89,6 +91,11 @@ class PropertyPublicationProvenanceTest extends TestCase
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('published', $item->fresh()->status);
         $this->get('https://brandonmb.ca/real-estate/'.$item->id)->assertOk()->assertDontSee('Private fixture road');
+        $site = Site::with('domain')->where('code', 'brandon')->sole();
+        $review = app(PreviewContentReview::class)->records($site, 'property', ['reference' => $item->id]);
+        $this->assertSame(1, $review->total());
+        $this->assertSame($item->title, $review->items()[0]['label']);
+        $this->assertStringNotContainsString('Private fixture road', json_encode($review->items(), JSON_THROW_ON_ERROR));
     }
 
     public function test_visible_property_inquiry_uses_member_messages_and_respects_advertiser_preferences(): void

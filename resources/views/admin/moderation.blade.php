@@ -2,13 +2,16 @@
     <div class="page-intro"><div><h1>Marketplace moderation</h1><p>Review new listings and remove approved listings when needed. Your own listings and reports involving your account require an independent reviewer.</p></div></div>
     <x-admin-moderation-navigation/>
     @php($returnFilters = array_filter($filters + request()->only(['page', 'reports_page']), fn ($value) => $value !== null && $value !== ''))
-    @php($reportFilters = array_intersect_key($returnFilters, array_flip(['report_status', 'reference', 'reports_page'])))
+    @php($reportFilters = array_intersect_key($returnFilters, array_flip(['report_status', 'reference', 'reports_page', 'listing_reference'])))
+    @if(filled($filters['listing_reference'] ?? null))
+        <p class="notice">Reviewing exact listing #{{ $filters['listing_reference'] }}. <a href="/admin/moderation?status=active#listing-review-results">Show all active listings</a></p>
+    @endif
     <x-admin-queue-filters :carry="$reportFilters" path="/admin/moderation" :filters="$filters" :counts="$counts" :statuses="['pending','active','rejected','expired','sold','removed']" :places="$places" search-label="Search listing title or description"/>
     <nav class="section-links" aria-label="Marketplace review sections"><a href="#reports">Listing reports ({{ $reports->total() }})</a><a href="#listing-review-results">Listings ({{ $items->total() }})</a></nav>
     <section class="panel mb-4" id="reports" tabindex="-1" data-section-link-target>
         <h2>Listing report queue</h2>
         <form method="get" action="/admin/moderation#reports" class="form-grid">
-            @foreach(['status', 'q', 'location', 'page'] as $field)
+            @foreach(['status', 'q', 'location', 'page', 'listing_reference'] as $field)
                 @if(filled($returnFilters[$field] ?? null))<input type="hidden" name="{{ $field }}" value="{{ $returnFilters[$field] }}">@endif
             @endforeach
             <label>Report status<select name="report_status"><option value="pending" @selected(($filters['report_status'] ?? 'pending') === 'pending')>Open listing reports</option><option value="resolved" @selected(($filters['report_status'] ?? '') === 'resolved')>Resolved listing reports</option></select></label>

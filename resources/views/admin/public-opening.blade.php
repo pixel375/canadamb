@@ -30,7 +30,7 @@
         @endforeach
     </section>
     <section class="panel form-stack readiness-panel mt-4">
-        <h2>Currently visible content</h2>
+        <div class="section-heading"><h2>Currently visible content</h2><a class="button button-outline" href="/admin/readiness/content">Review visible records</a></div>
         <p class="field-note">Counts use current visibility and portal scope. They can overlap between portals. A dash means the module is unavailable. Review records before opening; numbers do not establish whether content is genuine.</p>
         @foreach($report['content_inventory'] as $host => $counts)
             <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">

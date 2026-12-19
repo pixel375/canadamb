@@ -431,3 +431,15 @@ Public signup must not create accounts that cannot receive verification because 
 ### v0.9.270 — exercise real production CSRF in launch fixtures (CI pending)
 
 Exact .269 backend 50415176283 passed formatting and ran 526 SQLite tests with two failures, both simulated production POSTs receiving expected Laravel CSRF 419 because the fixture lacked a token. Submit valid matching session/form tokens for both portals and JSON reset checks. Keep production CSRF enforcement, actual public switches and all application behavior intact. No workflow, schema or public activation change; .269 not deployed.
+
+### v0.9.271 — verified deployed and independently audited
+
+All four exact main push checks passed: backend 50426907977 (531 tests / 16,634 assertions on each engine), desktop 50426907980, integrated 50426908009 and WebKit 50426907961. Guarded deployment 50427545029 activated exact d8e18d62ff707c1e1209f4b66752cc70c49ed021 with both gates intact, PWA audit passed. Independent database audit originally exhausted six SSH connection timeouts; bounded automatic audit retry could not read ANSI-containing logs. A specific failed-job retry completed successfully: job 155649790725 confirmed exact live SHA and zero ready/delayed/reserved/failed jobs at the audit snapshot. No application defect or change to opening authorization.
+
+### v0.9.272 — opening content and legacy identity review (CI pending)
+
+Owner-only opening content review uses existing public read scopes for Marketplace, directory/business updates, discussions/replies, events (including still-public historical/cancelled events), jobs, news and Real Estate. Select either portal, search public labels or exact reference, and use existing moderation actions independently without exposing private drafts, messages, attachments or account information in the content queue. No content is removed automatically, and scope/permission conflicts still require an independent reviewer. C17 requires actual owner review; B13 genuine opening-content seeding stays deferred.
+
+Legacy test registration and manually verified accounts are distinct from genuine private signup. An unresolved explicit manual verification audit event now blocks prospective public readiness. The owner can require genuine verification on the selected legacy account only, after confirming the current password and exact account version. This revokes existing authentication and device registrations, preserves account/content records, sends no mail, and records the disposition. No production account changes are authorized or executed by this release. Existing private registration and signup/recovery remain unchanged.
+
+One operational correction only: the existing bounded failed audit retry can capture raw log bytes in its private temporary file when the runner logs contain ANSI escape sequences. All exact-run checks, fixed timeout annotation, no-output rule and one-retry limit are unchanged. Exact CI and guarded private rollout pending. No migrations, gates, public signup/indexing, provider activation, news, commercial or data changes.

@@ -388,6 +388,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/audit', [NetworkController::class, 'audit']);
     Route::get('/readiness', [NetworkController::class, 'readiness']);
     Route::get('/readiness/opening', [NetworkController::class, 'publicOpening'])->middleware(['can:manage-theme', 'throttle:10,1,public-opening-review']);
+    Route::get('/readiness/content', [NetworkController::class, 'previewContent'])->middleware(['can:manage-theme', 'throttle:30,1,preview-content-review']);
     Route::get('/announcements', [SiteAnnouncementController::class, 'index']);
     Route::post('/announcements', [SiteAnnouncementController::class, 'publish'])->middleware('throttle:8,1,site-announcement');
     Route::post('/announcements/{announcement}/remove', [SiteAnnouncementController::class, 'remove'])->middleware('throttle:8,1,site-announcement');
@@ -420,6 +421,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::middleware('can:manage-theme')->group(function () {
         Route::get('/test-accounts', [TestAccountController::class, 'index']);
         Route::post('/test-accounts/{account}/verify', [TestAccountController::class, 'verify'])->whereNumber('account');
+        Route::post('/test-accounts/{account}/require-verification', [TestAccountController::class, 'requireVerification'])->whereNumber('account')->middleware('throttle:6,1,preview-reverification');
         Route::get('/entitlements', [BusinessEntitlementController::class, 'index']);
         Route::post('/entitlements', [BusinessEntitlementController::class, 'grant'])->middleware('throttle:8,1,commercial-trials');
         Route::post('/entitlements/{entitlement}/revoke', [BusinessEntitlementController::class, 'revoke'])->whereNumber('entitlement')->middleware('throttle:8,1,commercial-trials');
