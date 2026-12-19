@@ -127,8 +127,65 @@ class AccountPrivacyTest extends TestCase
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $deletion->id, 'status' => 'pending']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-response-recorded', 'actor_id' => $admin->id]);
         $this->actingAs($member)->get('https://brandonmb.ca/account/privacy-requests?status=responded')->assertOk()
-            ->assertSee('Responded')->assertDontSee($input['note']);
+            ->assertSee('Responded')->assertSee('Initial response recorded')->assertDontSee($input['note']);
         $this->assertDatabaseHas('users', ['id' => $member->id]);
+    }
+
+    public function test_initial_response_is_attested_private_and_keeps_deletion_open(): void
+    {
+        config(['network.privacy_requests' => true]);
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $url = 'https://canadamb.ca/account/privacy-requests';
+        $queue = 'https://canadamb.ca/admin/privacy-requests';
+        $data = ['kind' => 'deletion', 'confirm_request' => '1', 'current_password' => 'password'];
+        foreach ([$member, $other] as $user) {
+            $this->actingAs($user)->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $id = (int) DB::table('account_privacy_requests')->where('user_id', $member->id)->value('id');
+        $otherId = (int) DB::table('account_privacy_requests')->where('user_id', $other->id)->value('id');
+        DB::table('account_privacy_requests')->where('id', $id)->update(['created_at' => now()->subDays(14)]);
+        $item = DB::table('account_privacy_requests')->where('id', $id)->first();
+        $this->actingAs($member)->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Referrer-Policy', 'no-referrer')->assertSee('Awaiting initial response');
+        $this->actingAs($other)->get($url)->assertOk()->assertDontSee('Reference #'.$id);
+        $this->post($queue.'/'.$id, ['decision' => 'initial-response'])->assertForbidden();
+        $this->actingAs($admin)->get($queue.'?response=waiting')->assertOk()
+            ->assertViewHas('waiting', 2)->assertViewHas('acknowledged', 0)
+            ->assertSee('Reference #'.$id)->assertSee('Past weekday target')->assertSee('Reference #'.$otherId);
+        $this->get($queue.'?response=invalid')->assertSessionHasErrors('response');
+        $input = [
+            'note' => 'Synthetic internal response review note.',
+            'current_password' => 'password',
+            'version' => PrivacyRequests::reviewVersion($item),
+            'decision' => 'initial-response',
+        ];
+        $this->post($queue.'/'.$id, $input)->assertSessionHasErrors(['confirm_identity', 'confirm_response']);
+        $confirmed = $input + ['confirm_identity' => '1', 'confirm_response' => '1'];
+        $this->post($queue.'/'.$id, array_replace($confirmed, ['current_password' => 'wrong']))->assertSessionHasErrors('current_password');
+        $this->assertDatabaseMissing('audit_logs', ['action' => PrivacyRequests::INITIAL_RESPONSE]);
+        $this->post($queue.'/'.$id, $confirmed + ['return_filters' => ['response' => 'waiting']])
+            ->assertRedirect('/admin/privacy-requests?response=waiting')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('account_privacy_requests', ['id' => $id, 'status' => 'in-review', 'reviewer_id' => $admin->id]);
+        $this->assertDatabaseHas('users', ['id' => $member->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => PrivacyRequests::INITIAL_RESPONSE, 'actor_id' => $admin->id]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'user.privacy-response-recorded']);
+        $updated = DB::table('account_privacy_requests')->where('id', $id)->first();
+        $this->post($queue.'/'.$id, array_replace($confirmed, ['version' => PrivacyRequests::reviewVersion($updated)]))
+            ->assertSessionHasErrors('decision');
+        $this->assertSame(1, DB::table('audit_logs')->where('action', PrivacyRequests::INITIAL_RESPONSE)->count());
+        $this->get($queue.'?response=waiting')->assertOk()->assertViewHas('waiting', 1)->assertViewHas('acknowledged', 1)
+            ->assertDontSee('Reference #'.$id)->assertSee('Reference #'.$otherId);
+        $this->get($queue.'?response=recorded')->assertOk()->assertSee('Reference #'.$id)->assertDontSee('Reference #'.$otherId)
+            ->assertSee('Initial response recorded')->assertSee('name="return_filters[response]" value="recorded"', false);
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->actingAs($member)->get('https://'.$host.'/account/privacy-requests')->assertOk()
+                ->assertSee('Initial response recorded')->assertSee('Your request remains open while reviewed.')
+                ->assertDontSee($input['note'])->assertDontSee('Reference #'.$otherId);
+        }
+        $this->actingAs($other)->get($url)->assertOk()->assertDontSee('Initial response recorded')->assertDontSee($input['note']);
+        $this->assertSame('2026-12-11', PrivacyRequests::responseTarget('2026-12-04 15:00:00')->toDateString());
     }
 
     public function test_temporary_browsing_scope_survives_account_settings_and_privacy_history(): void

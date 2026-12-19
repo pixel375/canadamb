@@ -447,3 +447,10 @@ One operational correction only: the existing bounded failed audit retry can cap
 ### v0.9.273 — required formatter correction (CI pending)
 
 Exact .272 backend 50445544920 stopped at Pint, which reported one extra trailing blank line in TestAccountController. Apply only the emitted formatter diff; preserve all opening-content, legacy verification and regression coverage. .272 was not eligible for deployment.
+
+
+### v0.9.274 — accountable privacy-request response and follow-up (CI pending)
+
+Exact .273 browser runs 50445660906, 50445660892 and 50445660905 passed. Backend 50445660910 passed formatting, dependencies and 534 tests / 16,694 assertions on each database engine, then failed two synthetic audit-retry tests because the fake gh CLI did not accept the newly required raw-log flag. Update the fake CLI and add a colored-log fixture without changing any production workflow or retry authorization. .273 did not deploy; .271 remains the last independently verified private release.
+
+Distinguish internal review from an actual initial response delivered through an approved private channel. The restricted admin queue exposes open requests awaiting response, recorded receipts, and a five-weekday operational target (not a holiday calendar, resolution guarantee or legal deadline). Recording the initial response requires current reviewer password, exact request version, verified identity and secure delivery attestation. It leaves the request open; no mail is sent, account data erased, or deletion marked complete. Existing completed data-review response receipts remain valid. Members can follow their own receipt and reference on both portals without exposure to internal notes, other accounts, or audit context. Preserve explicit independent reviewer access and private history cache protections. No new migration, feature activation, data handling or gate change. Actual private-response handling, operator acceptance and opening authorization remain separate from this implementation.

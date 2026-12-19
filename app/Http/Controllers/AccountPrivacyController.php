@@ -29,7 +29,10 @@ class AccountPrivacyController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
             ->latest('id')->paginate(20, ['id', 'kind', 'status', 'created_at', 'updated_at'])->appends($filters + LocationScope::detailParams());
 
-        return view('account.privacy-requests', compact('items', 'filters', 'openCount'));
+        $responses = PrivacyRequests::initialResponses($items->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        return response()->view('account.privacy-requests', compact('items', 'filters', 'openCount', 'responses'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     public function store(Request $request)
@@ -79,17 +82,27 @@ class AccountPrivacyController extends Controller
         BoundedPages::validate($request);
         $filters = $request->validate([
             'status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review',
-            'reference' => 'nullable|integer|min:1',
+            'reference' => 'nullable|integer|min:1', 'response' => 'nullable|in:waiting,recorded',
         ]);
         $eligible = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $request->user()->id);
         $matching = (clone $eligible)->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference));
+        $open = (clone $matching)->whereIn('status', ['pending', 'in-review']);
+        $waiting = PrivacyRequests::withInitialResponse(clone $open, false)->count();
+        $acknowledged = PrivacyRequests::withInitialResponse(clone $open, true)->count();
+        if (($filters['response'] ?? null) === 'waiting') {
+            PrivacyRequests::withInitialResponse($matching->whereIn('status', ['pending', 'in-review']), false);
+        } elseif (($filters['response'] ?? null) === 'recorded') {
+            PrivacyRequests::withInitialResponse($matching, true);
+        }
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status),
             fn ($query) => $query->whereIn('status', ['pending', 'in-review']))
             ->orderBy('id')->paginate(20)->appends($filters);
 
-        return response()->view('admin.privacy-requests', compact('items', 'filters', 'counts'))
+        $responses = PrivacyRequests::initialResponses($items->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        return response()->view('admin.privacy-requests', compact('items', 'filters', 'counts', 'waiting', 'acknowledged', 'responses'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -124,23 +137,32 @@ class AccountPrivacyController extends Controller
             $item = DB::table('account_privacy_requests')->where('id', $privacy)->lockForUpdate()->firstOrFail();
             abort_if((int) $item->user_id === $request->user()->id, 403);
             abort_unless($item->user_id && in_array($item->status, ['pending', 'in-review'], true), 409);
-            $data = $request->validate(['note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72', 'version' => 'required|string|size:64', 'decision' => 'nullable|in:review,responded', 'confirm_response' => 'accepted_if:decision,responded']);
+            $data = $request->validate(['note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72', 'version' => 'required|string|size:64', 'decision' => 'nullable|in:review,initial-response,responded', 'confirm_response' => 'accepted_if:decision,responded,initial-response', 'confirm_identity' => 'accepted_if:decision,initial-response']);
             $this->confirmPassword($reviewer, $data['current_password']);
             if (! hash_equals(PrivacyRequests::reviewVersion($item), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'This request changed. Reload the review queue before saving.']);
             }
-            $responded = ($data['decision'] ?? 'review') === 'responded';
+            $decision = $data['decision'] ?? 'review';
+            $responded = $decision === 'responded';
+            $initial = $decision === 'initial-response';
+            if ($initial && PrivacyRequests::withInitialResponse(DB::table('account_privacy_requests')->where('id', $privacy), true)->exists()) {
+                throw ValidationException::withMessages(['decision' => 'An initial response is already recorded. Reload the review queue.']);
+            }
             if ($responded && ($item->kind !== 'data-review' || $item->status !== 'in-review')) {
                 throw ValidationException::withMessages(['decision' => 'Only a data-review request already in review can be closed after a verified response.']);
             }
-            if (! $responded && $item->status === 'in-review' && (int) $item->reviewer_id === $reviewer->id && $item->review_note === $data['note']) {
+            if (! $responded && ! $initial && $item->status === 'in-review' && (int) $item->reviewer_id === $reviewer->id && $item->review_note === $data['note']) {
                 return;
             }
             DB::table('account_privacy_requests')->where('id', $privacy)->update([
                 'status' => $responded ? 'responded' : 'in-review', 'reviewer_id' => $request->user()->id, 'review_note' => $data['note'],
                 'reviewed_at' => now(), 'updated_at' => now(),
             ]);
-            Audit::record($responded ? 'user.privacy-response-recorded' : 'user.privacy-review-started', $request->user()->id, context: ['request' => $privacy]);
+            Audit::record(match ($decision) {
+                'initial-response' => PrivacyRequests::INITIAL_RESPONSE,
+                'responded' => 'user.privacy-response-recorded',
+                default => 'user.privacy-review-started',
+            }, $request->user()->id, context: ['request' => $privacy]);
         }, attempts: 3);
 
         return redirect($this->queueReturnPath($returnFilters))->with('status', 'Review recorded. No account data has been deleted.');
@@ -151,7 +173,7 @@ class AccountPrivacyController extends Controller
         $rules = [
             'status' => 'nullable|in:pending,in-review,withdrawn,responded',
             'kind' => 'nullable|in:deletion,data-review',
-            'reference' => 'nullable|integer|min:1',
+            'reference' => 'nullable|integer|min:1', 'response' => 'nullable|in:waiting,recorded',
             'page' => 'nullable|integer|min:1|max:1000000',
         ];
         $nested = ['return_filters' => 'nullable|array'];

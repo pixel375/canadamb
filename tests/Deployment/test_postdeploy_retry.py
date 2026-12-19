@@ -73,7 +73,7 @@ elif args == ["api", ref]:
     print(json.dumps({"object": {"sha": sha}}))
 elif args == ["api", run + "/jobs?filter=latest&per_page=100"]:
     print(json.dumps(data["jobs"]))
-elif args == ["api", job + "/logs"]:
+elif args == ["api", "--allow-escape-sequences", job + "/logs"]:
     print(data["log"], end="")
 elif args not in (["api", "--method", "POST", job + "/rerun", "--silent"],
                    ["workflow", "run", "hostinger-readonly-audit-retry.yml",
@@ -166,6 +166,14 @@ class DispatchPolicyTest(unittest.TestCase):
 
     def test_only_readonly_audit_job_is_retried_once(self):
         self.exercise(self.fixture(), True)
+
+    def test_colored_log_is_read_without_emitting_terminal_sequences(self):
+        fixture = self.fixture()
+        fixture["log"] = "\u001b[36mprivate synthetic log\u001b[0m\n" + RECEIPT
+        result, actions = self.exercise(fixture, True)
+        self.assertIn(["api", "--allow-escape-sequences", AUDIT_JOB + "/logs"], actions)
+        self.assertNotIn("\u001b", result.stdout + result.stderr)
+        self.assertNotIn("private synthetic log", result.stdout + result.stderr)
 
     def test_untrusted_stale_or_second_attempt_never_retried(self):
         for key, value in [
