@@ -9,6 +9,15 @@ on:
         type: boolean
         required: false
         default: false
+      phase:
+        type: string
+        default: private
+      property:
+        type: string
+        default: 'false'
+      activity:
+        type: string
+        default: 'false'
   workflow_dispatch:
     inputs:
       commit_sha:
@@ -20,6 +29,15 @@ on:
         type: boolean
         required: false
         default: false
+      phase:
+        type: string
+        default: private
+      property:
+        type: string
+        default: 'false'
+      activity:
+        type: string
+        default: 'false'
 permissions:
   contents: read
   actions: read
@@ -50,9 +68,12 @@ jobs:
         env:
           AUDIT_SHA: ${{ steps.expected.outputs.sha }}
           REQUIRE_OTHER_RURAL: ${{ inputs.require_other_rural }}
+          PHASE: ${{ inputs.phase }}
+          PROPERTY: ${{ inputs.property }}
+          ACTIVITY: ${{ inputs.activity }}
         run: |
           set -Eeuo pipefail
-          [[ "$AUDIT_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ "$AUDIT_SHA" =~ ^[0-9a-f]{40}$ && "$PHASE" =~ ^(private|browse|signup|indexing)$ && "$PROPERTY" =~ ^(true|false)$ && "$ACTIVITY" =~ ^(true|false)$ ]] || exit 1
           [[ "$REQUIRE_OTHER_RURAL" == true || "$REQUIRE_OTHER_RURAL" == false ]] || exit 1
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
              "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
@@ -67,6 +88,7 @@ jobs:
           set -Eeuo pipefail
           sha=$1
           require_other_rural=$2
+          phase=$3 property=$4 activity=$5
           [[ "$require_other_rural" == true || "$require_other_rural" == false ]] || exit 1
           site="$HOME/domains/canadamb.ca"
           app="$site/canadamb-app"
@@ -85,7 +107,19 @@ jobs:
           [[ -s "$app/hostinger-cron.sh" ]] || exit 1
           grep -Fq 'update.pause' "$app/hostinger-cron.sh"
           [[ -s "$app/shared/storage/oauth-private.key" && -s "$app/shared/storage/oauth-public.key" ]] || exit 1
-          /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
+          if [[ -f "$actual/deploy/public-deployment-state.sh" ]]; then
+            [[ "$(bash "$actual/deploy/public-deployment-state.sh" "$site")" == "$phase:$property:$activity" ]] || exit 1
+          else
+            [[ "$phase:$property:$activity" == private:false:false ]] || exit 1
+          fi
+          if [[ "$phase" == private ]]; then
+            /usr/bin/php "$actual/artisan" network:deployment-check --hostinger --production-database=u713153343_canadamb --database --migration-state
+          else
+            check=(network:deployment-check --hostinger --production-database=u713153343_canadamb --database "--public-phase=$phase" --public-code-state)
+            [[ "$property" == false ]] || check+=(--include-property)
+            [[ "$activity" == false ]] || check+=(--include-activity-email)
+            /usr/bin/php "$actual/artisan" "${check[@]}"
+          fi
           # The consumed activation approval is separate from the ongoing read-only requirement.
           expectation="$actual/deploy/required-other-rural-manifest"
           if [[ -e "$expectation" || -L "$expectation" ]]; then
@@ -113,7 +147,7 @@ jobs:
             printf '%s\n' "$assessment" | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); foreach (["agent_portfolios","property_publication_lifecycle"] as $flag) { $f=$p["professional_profiles"]["flags"][$flag] ?? []; if (!($f["configured"] ?? false) || !($f["schema_ready"] ?? false) || !($f["dependencies_ready"] ?? false)) exit(1); }'
             echo 'Agent portfolios and property publication history independently verified enabled and schema-ready.'
           fi
-          if [[ -f "$actual/deploy/required-private-property-preview" ]]; then
+          if [[ "$phase" == private && -f "$actual/deploy/required-private-property-preview" ]]; then
             printf '%s\n' "$assessment" | /usr/bin/php -r '$p=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $x=$p["private_property_preview"]; $c=$p["configuration"]["checks"]; $t=$p["professional_profiles"]["report_index_transition"]; if (!$x["enabled"] || array_intersect(["brandonmb.ca","canadamb.ca"],$x["listing_and_bookmark_portals"]) !== ["brandonmb.ca","canadamb.ca"] || $t["state"] !== "Generation schema recorded" || !$c["Public property advertising disabled"] || !$c["Password gate configured"] || !$c["Public registration switch off"] || !$c["Public indexing switch off"]) exit(1);'
             echo 'Private property listing preview and bookmarks verified on both password-protected portals.'
           fi
@@ -190,7 +224,7 @@ jobs:
           for attempt in 1 2 3 4 5 6; do
             if ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=1 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" \
-              "$SSH_USER@$SSH_HOST" bash -se -- "$AUDIT_SHA" "$REQUIRE_OTHER_RURAL" < "$dir/audit.sh" 2>"$dir/audit-stderr"; then
+              "$SSH_USER@$SSH_HOST" bash -se -- "$AUDIT_SHA" "$REQUIRE_OTHER_RURAL" "${PHASE:-private}" "${PROPERTY:-false}" "${ACTIVITY:-false}" < "$dir/audit.sh" 2>"$dir/audit-stderr"; then
               cat "$dir/audit-stderr" >&2
               break
             else
@@ -218,8 +252,10 @@ jobs:
           for host in canadamb.ca brandonmb.ca; do
             result=$(curl -sS --max-time 15 --retry 2 --retry-delay 3 --retry-max-time 50 -o /dev/null -w '%{http_code} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total} %{size_download}' "https://$host/")
             read -r status dns connect tls ttfb total bytes <<< "$result"
-            [[ "$status" == 403 ]] || exit 1
-            echo "$host: external HTTP 403 gate intact"
+            expected_status=403
+            [[ "$PHASE" == private ]] || expected_status=200
+            [[ "$status" == "$expected_status" ]] || exit 1
+            echo "$host: external HTTP $expected_status as authorized"
             printf 'PERF_GATE %s status=%s dns_s=%s connect_s=%s tls_s=%s ttfb_s=%s total_s=%s bytes=%s\n' "$host" "$status" "$dns" "$connect" "$tls" "$ttfb" "$total" "$bytes"
           done
-          echo 'PERF_GATE measures only the password gate, not unlocked page latency.'
+          echo 'PERF_GATE measures only the anonymous home response.'

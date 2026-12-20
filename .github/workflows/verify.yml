@@ -83,6 +83,9 @@ jobs:
         run: |
           php -l deploy/public-opening-files.php
           bash -n deploy/hostinger-public-opening.sh
+          bash -n deploy/public-deployment-state.sh
+          bash -n deploy/hostinger-public-upgrade.sh
+          bash tests/Deployment/hostinger-public-upgrade.sh
           bash -n tools/check-opening-authorization.sh
           bash -n tools/run-public-opening-ssh.sh
           bash tests/Deployment/test-opening-authorization.sh

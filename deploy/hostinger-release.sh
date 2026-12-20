@@ -29,7 +29,7 @@ case "$mode" in
         [[ $database =~ ^[a-zA-Z0-9_]+_staging$ && -z ${CANADAMB_PRODUCTION_DB:-} ]] || usage
         database_option=staging-database
         ;;
-    production-initial|production-update)
+    production-initial|production-update|production-public-update)
         database="${CANADAMB_PRODUCTION_DB:-}"
         [[ $database =~ ^[a-zA-Z0-9_]{1,64}$ && -z ${CANADAMB_STAGING_DB:-} ]] || usage
         database_option=production-database
@@ -59,7 +59,18 @@ artisan() {
 }
 
 check_deployment() {
-    artisan "$release" network:deployment-check --hostinger "--$database_option=$database" "$@"
+    if [[ "$mode" == production-public-update ]]; then
+        [[ "${CANADAMB_PUBLIC_PHASE:-}" =~ ^(browse|signup|indexing)$ &&
+           "${CANADAMB_PUBLIC_PROPERTY:-}" =~ ^(true|false)$ &&
+           "${CANADAMB_PUBLIC_ACTIVITY:-}" =~ ^(true|false)$ &&
+           -z "${CANADAMB_APPROVED_FEATURE_MANIFEST:-}${CANADAMB_APPROVED_OTHER_RURAL_MANIFEST:-}" ]] || return 1
+        local args=(--database "--public-phase=$CANADAMB_PUBLIC_PHASE" --public-code-state)
+        [[ "$CANADAMB_PUBLIC_PROPERTY" == false ]] || args+=(--include-property)
+        [[ "$CANADAMB_PUBLIC_ACTIVITY" == false ]] || args+=(--include-activity-email)
+        artisan "$release" network:deployment-check --hostinger "--$database_option=$database" "${args[@]}"
+    else
+        artisan "$release" network:deployment-check --hostinger "--$database_option=$database" "$@"
+    fi
 }
 
 preflight_receipt() {
@@ -99,7 +110,7 @@ validate_files() {
 case "$action" in
     prepare)
         [[ $# -eq 4 && -f "$4/manifest.json" && -d "$4/assets" && -f "$4/source-commit" ]] || usage
-        if [[ $mode == production-update ]]; then
+        if [[ $mode == production-update || $mode == production-public-update ]]; then
             old=$(readlink -e "$private_dir/current" || true)
             [[ "$old" == "$private_dir/releases/"* && -s "$old/artisan" && "$old" != "$release" ]] || {
                 echo "Production updates require an existing, different active release." >&2
@@ -153,7 +164,7 @@ case "$action" in
     preflight)
         [[ $# -eq 3 && -f "$release/.prepared" ]] || usage
         old=$(readlink -f "$private_dir/current" || true)
-        if [[ $mode == production-update ]]; then
+        if [[ $mode == production-update || $mode == production-public-update ]]; then
             [[ "$old" == "$private_dir/releases/"* && -s "$old/artisan" &&
                "$old" != "$release" && -f "$old/storage/framework/down" ]] || {
                 echo "Existing production release must be in maintenance before update preflight." >&2
@@ -173,7 +184,7 @@ case "$action" in
         [[ "${CANADAMB_ACTIVATION_CONFIRMED:-}" == "$commit" ]] || {
             echo "Set CANADAMB_ACTIVATION_CONFIRMED to the reviewed commit."; exit 1;
         }
-        if [[ "$mode" == production-initial || "$mode" == production-update ]] && [[ ${CANADAMB_PRODUCTION_CONFIRMED:-} != "$database" ]]; then
+        if [[ "$mode" == production-initial || "$mode" == production-update || "$mode" == production-public-update ]] && [[ ${CANADAMB_PRODUCTION_CONFIRMED:-} != "$database" ]]; then
             echo "Set CANADAMB_PRODUCTION_CONFIRMED to the exact production database after approving activation."; exit 1
         fi
         validate_files "$web" web
@@ -184,7 +195,7 @@ case "$action" in
         [[ $(cat "$release/.preflight") == "$receipt" ]] || { echo "Database state changed. Repeat preflight."; exit 1; }
         old=$(readlink -f "$private_dir/current" || true)
         [[ "$old" != "$release" ]] || { echo "That release is already current."; exit 1; }
-        if [[ $mode == production-update ]]; then
+        if [[ $mode == production-update || $mode == production-public-update ]]; then
             [[ "${CANADAMB_APPROVED_CURRENT_SHA:-}" =~ ^[0-9a-f]{40}$ &&
                "$old" == "$private_dir/releases/$CANADAMB_APPROVED_CURRENT_SHA" &&
                -f "$old/storage/framework/down" ]] || {
@@ -201,43 +212,45 @@ case "$action" in
         fi
         mv "$release/.preflight" "$release/.last-preflight"
         artisan "$release" down --retry=60
-        artisan "$release" migrate --force
-        if [[ -n ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} ]]; then
-            [[ "$mode" == production-update && "$CANADAMB_APPROVED_FEATURE_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
-            artisan "$release" network:reviewed-feature-release schema "$CANADAMB_APPROVED_FEATURE_MANIFEST"
-            artisan "$release" network:staged-plan
-            # Only activate completed feature flags after a successful schema-only check.
-            artisan "$release" network:reviewed-feature-release enable "$CANADAMB_APPROVED_FEATURE_MANIFEST"
-            artisan "$release" config:cache
-            artisan "$release" network:staged-plan
-        fi
-        if [[ -n ${CANADAMB_APPROVED_OTHER_RURAL_MANIFEST:-} ]]; then
-            [[ "$mode" == production-update && -z ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} && "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1
-            [[ $(cat "$release/deploy/approved-other-rural-manifest") == "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" ]] || exit 1
-            artisan "$release" network:reviewed-other-rural-release schema "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
-            artisan "$release" network:staged-plan
-            artisan "$release" network:reviewed-other-rural-release enable "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
-            artisan "$release" config:cache
-            artisan "$release" network:staged-plan
-        fi
-        if [[ "$mode" == production-update && -f "$release/deploy/required-member-profile-activation" ]]; then
-            [[ $(cat "$release/deploy/required-member-profile-activation") == member-profiles-avatars-v1 ]] || exit 1
-            artisan "$release" network:reviewed-member-profile-release
-            artisan "$release" config:cache
-            artisan "$release" network:staged-plan
-        fi
-        artisan "$release" db:seed --force
-        if [[ ! -f "$shared/storage/oauth-private.key" && ! -f "$shared/storage/oauth-public.key" ]]; then
-            artisan "$release" passport:keys --no-interaction
-            for part in oauth-private.key oauth-public.key; do
-                mv "$release/storage/$part" "$shared/storage/$part"
-            done
+        if [[ "$mode" != production-public-update ]]; then
+            artisan "$release" migrate --force
+            if [[ -n ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} ]]; then
+                [[ "$mode" == production-update && "$CANADAMB_APPROVED_FEATURE_MANIFEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+                artisan "$release" network:reviewed-feature-release schema "$CANADAMB_APPROVED_FEATURE_MANIFEST"
+                artisan "$release" network:staged-plan
+                # Only activate completed feature flags after a successful schema-only check.
+                artisan "$release" network:reviewed-feature-release enable "$CANADAMB_APPROVED_FEATURE_MANIFEST"
+                artisan "$release" config:cache
+                artisan "$release" network:staged-plan
+            fi
+            if [[ -n ${CANADAMB_APPROVED_OTHER_RURAL_MANIFEST:-} ]]; then
+                [[ "$mode" == production-update && -z ${CANADAMB_APPROVED_FEATURE_MANIFEST:-} && "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' ]] || exit 1
+                [[ $(cat "$release/deploy/approved-other-rural-manifest") == "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST" ]] || exit 1
+                artisan "$release" network:reviewed-other-rural-release schema "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
+                artisan "$release" network:staged-plan
+                artisan "$release" network:reviewed-other-rural-release enable "$CANADAMB_APPROVED_OTHER_RURAL_MANIFEST"
+                artisan "$release" config:cache
+                artisan "$release" network:staged-plan
+            fi
+            if [[ "$mode" == production-update && -f "$release/deploy/required-member-profile-activation" ]]; then
+                [[ $(cat "$release/deploy/required-member-profile-activation") == member-profiles-avatars-v1 ]] || exit 1
+                artisan "$release" network:reviewed-member-profile-release
+                artisan "$release" config:cache
+                artisan "$release" network:staged-plan
+            fi
+            artisan "$release" db:seed --force
+            if [[ ! -f "$shared/storage/oauth-private.key" && ! -f "$shared/storage/oauth-public.key" ]]; then
+                artisan "$release" passport:keys --no-interaction
+                for part in oauth-private.key oauth-public.key; do
+                    mv "$release/storage/$part" "$shared/storage/$part"
+                done
+            fi
         fi
         for part in oauth-private.key oauth-public.key; do
             [[ -s "$shared/storage/$part" ]]
             [[ -e "$release/storage/$part" ]] || ln -s "$shared/storage/$part" "$release/storage/$part"
         done
-        artisan "$release" network:sync-sso
+        if [[ "$mode" != production-public-update ]]; then artisan "$release" network:sync-sso; fi
         check_deployment --database
         install -d "$web/build/assets" "$web/images"
         install -m 644 "$release/public/build/assets/"* "$web/build/assets/"

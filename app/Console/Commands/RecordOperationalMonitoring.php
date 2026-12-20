@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Support\PrivateOperationalMonitor;
+use App\Support\PublicOpeningReadiness;
+use App\Support\PublicOpeningTransition;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -14,17 +16,41 @@ final class RecordOperationalMonitoring extends Command
 
     public function handle(PrivateOperationalMonitor $monitor): int
     {
-        if (! app()->isProduction() || ! config('network.prelaunch') || config('network.staging')
-            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')) {
+        if (! app()->isProduction() || config('network.staging') || config('app.debug') || config('app.url') !== 'https://canadamb.ca') {
             return self::FAILURE;
         }
         try {
+            $path = dirname(base_path(), 2).'/opening-boundary.json';
+            $boundary = PublicOpeningTransition::readBoundary($path);
+            $state = PublicOpeningReadiness::current();
+            $phase = PublicOpeningTransition::source($state, config('mail.default'));
+            if ($phase === null || ($boundary === null && $phase !== 'private')) {
+                return self::FAILURE;
+            }
+            if ($boundary !== null && ($boundary['stage'] !== 'stable' || ! PublicOpeningTransition::allowsTraffic($boundary, $state, config('mail.default'), 'GET', time()))) {
+                return self::FAILURE;
+            }
             if ($this->argument('mode') === 'gates') {
                 $input = stream_get_contents(STDIN, 1025);
                 if (strlen($input) > 1024) {
                     return self::FAILURE;
                 }
                 $signals = json_decode($input, true, 8, JSON_THROW_ON_ERROR);
+                if (array_keys($signals) === ['started', 'phases']) {
+                    $started = $signals['started'];
+                    if (! is_int($started) || $started > time() || $started < time() - 600
+                        || array_keys($signals['phases']) !== PublicOpeningTransition::PHASES) {
+                        return self::FAILURE;
+                    }
+                    // A boundary transition after sampling began makes both samples
+                    // ambiguous. Do not record a false incident from another phase.
+                    if ($boundary !== null && filemtime($path) >= $started) {
+                        return self::SUCCESS;
+                    }
+                    $signals = $signals['phases'][$phase];
+                } elseif ($phase !== 'private') {
+                    return self::FAILURE;
+                }
                 $monitor->recordGates($signals, (bool) $this->option('release-active'));
             } elseif ($this->argument('mode') === 'daily') {
                 if ($this->option('release-active') || app()->isDownForMaintenance()) {

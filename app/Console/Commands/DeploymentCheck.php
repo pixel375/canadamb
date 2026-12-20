@@ -23,6 +23,7 @@ class DeploymentCheck extends Command
         {--public-phase= : Read-only post-opening verification: browse, signup or indexing}
         {--include-property : Verify the independently selected public property and bookmarks scope}
         {--include-activity-email : Verify the independently selected public ordinary activity email scope}
+        {--public-code-state : Fingerprint the schema for a read-only public code update}
         {--migration-state : Print a read-only fingerprint of managed tables and migration history}
         {--database : Check the installed database state after migration}';
 
@@ -35,7 +36,7 @@ class DeploymentCheck extends Command
         $phase = $this->option('public-phase');
         if (($phase !== null && (! is_string($phase) || ! array_key_exists($phase, PublicOpeningReadiness::PHASES)
             || $production === null || $staging !== null || ! $this->option('hostinger') || ! $this->option('database') || $this->option('migration-state')))
-            || ($phase === null && ($this->option('include-property') || $this->option('include-activity-email')))) {
+            || ($phase === null && ($this->option('include-property') || $this->option('include-activity-email') || $this->option('public-code-state')))) {
             $this->error('Public-phase checks require an exact production database, hostinger and database checks, with no migration-state or staging option.');
 
             return self::FAILURE;
@@ -152,8 +153,16 @@ class DeploymentCheck extends Command
         }
 
         if ($phase !== null) {
-            $opening = app(PublicOpeningReadiness::class)->inspect($phase, (bool) $this->option('include-property'), (bool) $this->option('include-activity-email'), active: true);
+            $opening = app(PublicOpeningReadiness::class)->inspect($phase, (bool) $this->option('include-property'), (bool) $this->option('include-activity-email'), active: true, includeInventory: false);
             foreach ($opening['blockers'] as $blocker) {
+                // A code-only release pauses the scheduler. Operational backlog is
+                // monitored separately and does not prevent deploying its fix.
+                if ($this->option('public-code-state') && in_array($blocker, [
+                    'Queue processing configured without failed or overdue work',
+                    'Recent scheduler log observation (not execution proof)',
+                ], true)) {
+                    continue;
+                }
                 $issues[] = 'Public opening: '.$blocker.'.';
             }
         }
@@ -164,7 +173,7 @@ class DeploymentCheck extends Command
         if ($issues !== []) {
             return self::FAILURE;
         }
-        if ($this->option('migration-state') && ! $this->writeMigrationState()) {
+        if (($this->option('migration-state') || $this->option('public-code-state')) && ! $this->writeMigrationState()) {
             return self::FAILURE;
         }
 

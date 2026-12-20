@@ -55,6 +55,29 @@ class PreviewMonitorTest(unittest.TestCase):
         with patch.object(monitor, "fetch", side_effect=[gated, (200, b"fixture", ""), robots]):
             self.assertEqual("suspected_exposure", monitor.probe("canadamb.ca"))
 
+    def test_phase_selection_and_protected_routes(self):
+        host = "canadamb.ca"
+        sample = {
+            "/": (200, b"CanadaMB", "noindex", ""),
+            "/account/messages": (302, b"", "", "/login"),
+            "/admin/readiness": (302, b"", "", "/login"),
+            "/register": (404, b"", "noindex", ""),
+            "/robots.txt": (200, b"User-agent: *\nDisallow: /\n", "noindex", ""),
+            "/sitemap.xml": (404, b"", "noindex", ""),
+        }
+        self.assertEqual("private", monitor.classify_sample(host, "browse", sample))
+        self.assertEqual("suspected_exposure", monitor.classify_sample(host, "private", sample))
+        self.assertEqual("gate_unconfirmed", monitor.classify_sample(host, "signup", sample))
+        sample["/register"] = (200, b"", "", "")
+        self.assertEqual("private", monitor.classify_sample(host, "signup", sample))
+        self.assertEqual("suspected_exposure", monitor.classify_sample(host, "browse", sample))
+        sample["/"] = (200, b"CanadaMB", "", "")
+        sample["/robots.txt"] = (200, b"Disallow: /account\nDisallow: /admin\nSitemap: https://canadamb.ca/sitemap.xml", "", "")
+        sample["/sitemap.xml"] = (200, b"<xml/>", "", "")
+        self.assertEqual("private", monitor.classify_sample(host, "indexing", sample))
+        sample["/account/messages"] = (200, b"unexpected", "", "")
+        self.assertEqual("suspected_exposure", monitor.classify_sample(host, "indexing", sample))
+
     def test_recovery_requires_two_observations_and_security_remains_open(self):
         self.assertEqual("inconclusive", monitor.incident("private"))
         self.assertEqual("healthy", monitor.incident("private", "private"))

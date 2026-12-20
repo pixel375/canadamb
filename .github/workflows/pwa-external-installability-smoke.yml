@@ -2,7 +2,27 @@ name: CanadaMB public PWA metadata vs private prelaunch audit
 
 on:
   workflow_call:
+    inputs:
+      commit_sha:
+        type: string
+        default: ''
+      phase:
+        type: string
+        default: private
+      property:
+        type: string
+        default: 'false'
   workflow_dispatch:
+    inputs:
+      commit_sha:
+        type: string
+        default: ''
+      phase:
+        type: string
+        default: private
+      property:
+        type: string
+        default: 'false'
 
 permissions:
   contents: read
@@ -14,12 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.commit_sha || github.sha }}
           persist-credentials: false
       - name: Public manifest/icon fetch and sensitive routes remain HTTP 403
         shell: bash
+        env:
+          PHASE: ${{ inputs.phase }}
+          PROPERTY: ${{ inputs.property }}
         run: |
           set -Eeuo pipefail
           source tools/pwa-http.sh
+          if [[ "$PHASE" != private ]]; then python3 tools/check-public-opening-http.py "$PHASE" "$PROPERTY"; fi
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
 
@@ -57,6 +82,12 @@ jobs:
             grep -qi '^x-robots-tag:.*noindex' "$tmp/headers" || exit 1
             cmp resources/onesignal/OneSignalSDKWorker.js "$tmp/onesignal.js"
             echo "$host dedicated push worker verified; no SDK registration or outbound notification exercised"
+            if [[ "$PHASE" != private ]]; then
+              code=$(pwa_http -D "$tmp/headers" -o "$tmp/sw.js" -w '%{http_code}' "https://$host/sw.js")
+              [[ "$code" == 200 ]] || exit 1
+              grep -qi '^content-type:.*javascript' "$tmp/headers" || exit 1
+              continue
+            fi
             for sensitive in /push/onesignal/ /push/onesignal/OneSignalSDKUpdaterWorker.js /OneSignalSDKWorker.js / /marketplace /real-estate /real-estate/1 /real-estate/1/photo/1 /account/saved-properties /account/messages /admin /sw.js /register /policies /sitemap.xml /move-to-manitoba /move-to-manitoba/countries/colombia; do
               code=$(pwa_http -o /dev/null -w '%{http_code}' \
                 "https://$host$sensitive")
@@ -69,4 +100,8 @@ jobs:
             if grep -qi '^Sitemap:' "$tmp/robots"; then echo '::error::Private robots file advertises sitemap'; exit 1; fi
             echo "$host install metadata publicly fetchable, private site and worker still HTTP 403; registration/policy/sitemap gated and robots disallowed"
           done
-          echo "PWA PUBLIC METADATA / PRELAUNCH PRIVATE ACCESS AUDIT PASSED"
+          if [[ "$PHASE" == private ]]; then
+            echo "PWA PUBLIC METADATA / PRELAUNCH PRIVATE ACCESS AUDIT PASSED"
+          else
+            echo "PWA METADATA AND AUTHORIZED ACCESS PHASE AUDIT PASSED ($PHASE)"
+          fi

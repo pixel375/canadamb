@@ -8,7 +8,7 @@ name: CanadaMB automatic guarded deploy after green CI
 # always disabled for automation.
 on:
   workflow_run:
-    workflows: ['Verify CanadaMB', 'Prelaunch desktop navigation hotfix browser QA', 'Other Rural feature-enabled browser QA']
+    workflows: ['Verify CanadaMB', 'Prelaunch desktop navigation hotfix browser QA', 'Other Rural feature-enabled browser QA', 'Private preview WebKit companion']
     types: [completed]
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
             exit 0
           fi
 
-          # All three exact-SHA push checks must be green. Select the last completed
+          # All four exact-SHA push checks must be green. Select the last completed
           # check to avoid dispatching twice when completion events queue.
           # The filtered Actions run index can omit existing exact-SHA runs.
           # Discover run IDs from GitHub Actions check records as well, then
@@ -56,7 +56,7 @@ jobs:
           checks=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/commits/$TARGET_SHA/check-runs?filter=all&per_page=100")
           ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '
             [.[].check_runs[] | select(.app.slug == "github-actions" and
-              (.name == "verify" or .name == "chromium")) | .details_url
+              (.name == "verify" or .name == "chromium" or .name == "webkit")) | .details_url
               | select(type == "string" and startswith($prefix)) | ltrimstr($prefix)
               | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber]
             | unique[]' <<<"$checks")
@@ -69,13 +69,13 @@ jobs:
           ready=$(jq -r --arg sha "$TARGET_SHA" --arg repo "$GITHUB_REPOSITORY" '
             [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
               .head_repository.full_name == $repo and
-              (.name == "Verify CanadaMB" or .name == "Prelaunch desktop navigation hotfix browser QA" or .name == "Other Rural feature-enabled browser QA"))]
+              (.name == "Verify CanadaMB" or .name == "Prelaunch desktop navigation hotfix browser QA" or .name == "Other Rural feature-enabled browser QA" or .name == "Private preview WebKit companion"))]
             | group_by(.name) | map(max_by([.run_number,.run_attempt]))
-            | if length == 3 and all(.[]; .status == "completed" and .conclusion == "success")
+            | if length == 4 and all(.[]; .status == "completed" and .conclusion == "success")
               then (max_by([.updated_at,.id]) | .id) else "" end
           ' <<<"$runs")
           if [[ -z "$ready" ]]; then
-            echo "Waiting for all three exact-SHA verification and browser QA workflows to pass."
+            echo "Waiting for all four exact-SHA verification and browser QA workflows to pass."
             exit 0
           fi
           if [[ "$ready" != "$TRIGGER_RUN_ID" ]]; then

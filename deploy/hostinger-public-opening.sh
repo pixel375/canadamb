@@ -70,7 +70,14 @@ start_blocked() {
         if ! owned_pause; then
             # A killed transition may have installed its blocked boundary just
             # before replacing its previous opening-owned pause receipt.
-            [[ "$stage" == blocked && "$boundary_sha" == "$sha" && "$(cat "$pause")" =~ ^public-opening:$sha:[1-9][0-9]{0,19}$ ]] || die 'An unrelated update owns the maintenance pause.'
+            if [[ "$action" == reclose && "$stage" == stable && "$(cat "$pause")" =~ ^public-code:([a-f0-9]{40}):([a-f0-9]{40})$ &&
+                  ( "$sha" == "${BASH_REMATCH[1]}" || "$sha" == "${BASH_REMATCH[2]}" ) ]]; then
+                : # A public code-only update never runs migrations; close, not roll back.
+            elif [[ "$stage" == blocked && "$boundary_sha" == "$sha" && "$(cat "$pause")" =~ ^public-opening:$sha:[1-9][0-9]{0,19}$ ]]; then
+                :
+            else
+                die 'An unrelated update owns the maintenance pause.'
+            fi
         fi
     elif [[ -e "$release/storage/framework/down" && "$stage" != blocked && "$stage" != trial ]]; then
         die 'Unrelated maintenance is active.'

@@ -106,7 +106,7 @@ jobs:
           checks=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA/check-runs?filter=all&per_page=100")
           ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '
             [.[].check_runs[] | select(.app.slug == "github-actions" and
-              (.name == "verify" or .name == "chromium")) | .details_url
+              (.name == "verify" or .name == "chromium" or .name == "webkit")) | .details_url
               | select(type == "string" and startswith($prefix)) | ltrimstr($prefix)
               | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber]
             | unique[]' <<<"$checks")
@@ -116,7 +116,7 @@ jobs:
             [[ "$id" =~ ^[0-9]+$ ]] || exit 1
             gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
           done <<<"$ids" | jq -s '{workflow_runs: .}')
-          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA"]'
+          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA","Private preview WebKit companion"]'
           jq -e --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson required "$required" '
             [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
               .head_repository.full_name == $repo and (.name as $name | $required | index($name) != null))]
@@ -152,6 +152,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: hostinger-prelaunch
+    outputs:
+      phase: ${{ steps.activation.outputs.phase }}
+      property: ${{ steps.activation.outputs.property }}
+      activity: ${{ steps.activation.outputs.activity }}
     env:
       DEPLOY_SHA: ${{ inputs.commit_sha }}
       ALLOW_DATABASE_CHANGES: ${{ needs.build.outputs.allow_reviewed_database_changes }}
@@ -262,6 +266,7 @@ jobs:
               /tmp/canadamb-download/canadamb-build.tgz \
               "$SSH_USER@$SSH_HOST:domains/canadamb.ca/.builds/$DEPLOY_SHA/canadamb-build.tgz"
       - name: Verify remote Git object, preflight and approved activation
+        id: activation
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -277,7 +282,7 @@ jobs:
           ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=3 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
-              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE'
+              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE' | tee "$RUNNER_TEMP/canadamb-scope-receipt"
           set -Eeuo pipefail
           umask 077
           [[ $# -eq 3 ]] || { echo "Invalid deployment argument count." >&2; exit 1; }
@@ -316,6 +321,18 @@ jobs:
             [[ $(git -C "$app/source" show "$sha:deploy/approved-other-rural-manifest") == "$manifest" ]] || exit 1
           fi
 
+          scope_state() { git -C "$app/source" show "$sha:deploy/public-deployment-state.sh" | bash -s -- "$site"; }
+          scope=$(scope_state)
+          [[ "$scope" =~ ^(private|browse|signup|indexing):(true|false):(true|false)$ ]] || exit 1
+          if [[ "$scope" != private:false:false ]]; then
+            [[ "$allow" == false && -z "$manifest" && "$scope" != private:* ]] || exit 1
+          fi
+          scope_receipt() {
+            [[ "$(scope_state)" == "$scope" ]] || exit 1
+            IFS=: read -r phase property activity <<<"$scope"
+            echo "DEPLOYMENT_SCOPE $sha $phase $property $activity"
+          }
+
           # A previous attempt may have activated the exact SHA but failed a
           # subsequent external audit. Re-audit without rebuilding it.
           if [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]]; then
@@ -325,6 +342,7 @@ jobs:
               [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || { echo 'Feature activation requires a fresh reviewed release; refusing to skip requested migration.'; exit 1; }
             fi
             echo "Exact SHA already active; proceeding to independent audits without another release."
+            scope_receipt
             exit 0
           fi
 
@@ -346,7 +364,11 @@ jobs:
           export CANADAMB_PRODUCTION_DB=u713153343_canadamb
           export CANADAMB_PHP_BIN=/usr/bin/php
           export CANADAMB_COMPOSER_BIN=/usr/local/bin/composer
-          bash "$incoming/hostinger-upgrade.sh" "$site" "$sha" "$incoming" "$allow"
+          if [[ "$scope" == private:false:false ]]; then
+            bash "$incoming/hostinger-upgrade.sh" "$site" "$sha" "$incoming" "$allow"
+          else
+            git -C "$app/source" show "$sha:deploy/hostinger-public-upgrade.sh" | bash -s -- "$site" "$sha" "$incoming" "$scope"
+          fi
           [[ "$(readlink -f "$app/current")" == "$app/releases/$sha" ]] || exit 1
           [[ ! -f "$app/releases/$sha/storage/framework/down" && ! -e "$app/update.pause" ]] || exit 1
           if [[ -n "$manifest" ]]; then
@@ -354,11 +376,23 @@ jobs:
             [[ -f "$marker" && ! -L "$marker" && $(cat "$marker") == "$manifest" ]] || exit 1
           fi
           echo "Deployment receipt verified for $sha."
+          scope_receipt
           REMOTE
-      - name: Check both production hosts remain prelaunch-gated
+          receipt=$(grep -E "^DEPLOYMENT_SCOPE $DEPLOY_SHA (private|browse|signup|indexing) (true|false) (true|false)$" "$RUNNER_TEMP/canadamb-scope-receipt")
+          [[ $(grep -c '^DEPLOYMENT_SCOPE ' "$RUNNER_TEMP/canadamb-scope-receipt") == 1 ]] || exit 1
+          read -r _ _ phase property activity <<<"$receipt"
+          printf 'phase=%s\nproperty=%s\nactivity=%s\n' "$phase" "$property" "$activity" >> "$GITHUB_OUTPUT"
+      - name: Check both production hosts match authorized access phase
         shell: bash
+        env:
+          PHASE: ${{ steps.activation.outputs.phase }}
+          PROPERTY: ${{ steps.activation.outputs.property }}
         run: |
           set -Eeuo pipefail
+          if [[ "$PHASE" != private ]]; then
+            python3 tools/check-public-opening-http.py "$PHASE" "$PROPERTY"
+            exit 0
+          fi
           body=$(mktemp)
           trap 'rm -f -- "$body"' EXIT
           for host in canadamb.ca brandonmb.ca; do
@@ -401,6 +435,9 @@ jobs:
     uses: ./.github/workflows/hostinger-postdeploy-audit.yml
     with:
       commit_sha: ${{ inputs.commit_sha }}
+      phase: ${{ needs.deploy.outputs.phase }}
+      property: ${{ needs.deploy.outputs.property }}
+      activity: ${{ needs.deploy.outputs.activity }}
       require_other_rural: ${{ needs.build.outputs.reviewed_feature_manifest == '921a6b650ce51ad59c3af995c4c66f2fa155adc997cf84b1febc154101bbadd3' }}
     secrets: inherit
 
@@ -408,6 +445,10 @@ jobs:
     name: Independent PWA metadata and private-access audit
     needs: deploy
     uses: ./.github/workflows/pwa-external-installability-smoke.yml
+    with:
+      commit_sha: ${{ inputs.commit_sha }}
+      phase: ${{ needs.deploy.outputs.phase }}
+      property: ${{ needs.deploy.outputs.property }}
 
   request_readonly_recovery:
     name: Request bounded read-only audit recovery

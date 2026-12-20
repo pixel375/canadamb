@@ -486,3 +486,9 @@ Implement manual owner-only, SHA/scope-bound opening and explicit emergency recl
 ### v0.9.279 — pass 1 trial mutation containment
 
 Same release-blocker batch. .278's SQLite, Pint, desktop, integrated and WebKit checks passed; its second database suite and shell rehearsal were still running when the reviewer identified that GET is not universally read-only (signed email verification and SSO callback are examples). Restrict the unconfirmed trial to the fixed credential-free anonymous HTTP probe paths, with no cookies, authorization header or query parameters. Confirmed stable phases retain normal behavior; the emergency gate still applies. Added middleware and pure predicate cases. This supersedes the initial candidate, not a new feature pass. Exact CI and guarded private rollout required; no phase transition dispatched.
+
+## Pass 2 — future public releases and operational continuity
+
+v0.9.280 implements the phase-preserving code-only release policy and monitoring described in [public opening verification](public-opening-verification.md). No public phase or independent feature scope is authorized by this change. The prior v0.9.279 private release passed exact main backend (546 tests, 17,265 assertions per engine), Chromium and WebKit, opening/reclosure rehearsals, and [actual guarded private deployment](https://github.com/pixel375/canadamb/actions/runs/50565776637). Pass 2 awaits its own exact CI and production receipts.
+
+Owner's postlaunch ideas remain deferred: per-member module visibility preferences and password-protected, non-indexed test mirror/update center. Pass 3 covers remaining governance, privacy and launch freeze.

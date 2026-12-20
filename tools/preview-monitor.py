@@ -1,4 +1,4 @@
-"""Bounded private-preview probes. No response bodies or signal output to logs."""
+"""Bounded phase-aware probes. No response bodies or signal output to logs."""
 
 HOSTS = ("canadamb.ca", "brandonmb.ca")
 
@@ -15,7 +15,7 @@ def classify(status, password_form):
 
 
 def classify_public(status, expected_portal, password_form, redirected=False):
-    """Future public-mode policy; never selected by the private probe."""
+    """Public home must identify the expected portal and not require a preview password."""
     if status is None or status == 429 or 500 <= status <= 599:
         return "availability"
     if redirected or (status is not None and 300 <= status < 400):
@@ -63,7 +63,7 @@ def classify_robots(status, body, robots_header):
     return "gate_unconfirmed"
 
 
-def fetch(host, path):
+def fetch_details(host, path):
     import urllib.error
     import urllib.request
 
@@ -83,11 +83,15 @@ def fetch(host, path):
         with response:
             body = response.read(131073)
             if len(body) > 131072:
-                return response.code, b"", ""
+                body = body[:131072]
             header = response.headers.get("X-Robots-Tag", "")
-            return response.code, body, ",".join(part.strip() for part in header.split(","))
+            return response.code, body, ",".join(part.strip() for part in header.split(",")), response.headers.get("Location", "")
     except (OSError, urllib.error.URLError):
-        return None, b"", ""
+        return None, b"", "", ""
+
+
+def fetch(host, path):
+    return fetch_details(host, path)[:3]
 
 
 def probe(host):
@@ -106,20 +110,94 @@ def probe(host):
     return "private"
 
 
+PHASES = ("private", "browse", "signup", "indexing")
+PATHS = ("/", "/account/messages", "/admin/readiness", "/robots.txt", "/register", "/sitemap.xml")
+
+
+def combine(signals):
+    for value in ("suspected_exposure", "gate_unconfirmed", "availability"):
+        if value in signals:
+            return value
+    return "private"
+
+
+def status_signal(status, expected):
+    if status is None or status == 429 or 500 <= status <= 599:
+        return "availability"
+    return "private" if status == expected else "gate_unconfirmed"
+
+
+def classify_sample(host, phase, observations):
+    import urllib.parse
+
+    home, messages, admin, robots, register, sitemap = (observations[path] for path in PATHS)
+    if phase == "private":
+        return combine([classify(item[0], b'name="preview_password"' in item[1])
+                        for item in (home, messages, admin, register, sitemap)]
+                       + [classify_robots(*robots[:3])])
+    status, body, header, _ = home
+    portal = b"canadamb" if host == HOSTS[0] else b"brandonmb"
+    signals = [classify_public(status, portal in body.lower(), b'name="preview_password"' in body)]
+    if status == 200 and ("noindex" in header.lower()) == (phase == "indexing"):
+        signals.append("gate_unconfirmed" if phase == "indexing" else "suspected_exposure")
+    for status, _, _, location in (messages, admin):
+        if status is None or status == 429 or 500 <= status <= 599:
+            signals.append("availability")
+        elif 200 <= status < 300:
+            signals.append("suspected_exposure")
+        else:
+            try:
+                target = urllib.parse.urlsplit(urllib.parse.urljoin("https://" + host + "/", location))
+            except ValueError:
+                signals.append("gate_unconfirmed")
+                continue
+            expected = "/login" if host == HOSTS[0] else "/auth/start"
+            signals.append("private" if status in (302, 303) and target.scheme == "https"
+                           and target.netloc == host and target.path == expected else "gate_unconfirmed")
+    signals.append(status_signal(register[0], 404 if phase == "browse" else 200))
+    if phase == "browse" and register[0] == 200:
+        signals.append("suspected_exposure")
+    if phase != "indexing":
+        signals.append(classify_robots(*robots[:3]))
+        signals.append(status_signal(sitemap[0], 404))
+        if sitemap[0] == 200:
+            signals.append("suspected_exposure")
+    else:
+        robots_body = robots[1]
+        signals.append(status_signal(robots[0], 200))
+        if robots[0] == 200 and not all(token in robots_body for token in
+                                      (("Sitemap: https://" + host + "/sitemap.xml").encode(),
+                                       b"Disallow: /account", b"Disallow: /admin")):
+            signals.append("gate_unconfirmed")
+        signals.append(status_signal(sitemap[0], 200))
+    return combine(signals)
+
+
+def sample():
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Each path is fetched once per observation regardless of candidate phase.
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        requests = {(host, path): pool.submit(fetch_details, host, path) for host in HOSTS for path in PATHS}
+        observations = {host: {path: requests[host, path].result() for path in PATHS} for host in HOSTS}
+    return {phase: {host: classify_sample(host, phase, observations[host]) for host in HOSTS} for phase in PHASES}
+
+
 def main():
     import json
     import sys
     import time
 
-    first = {host: probe(host) for host in HOSTS}
-    # Do not wait to record a suspected security issue.
-    if "suspected_exposure" in first.values():
-        result = {host: incident(first[host]) for host in HOSTS}
-    else:
-        time.sleep(120)
-        result = {host: incident(first[host], probe(host)) for host in HOSTS}
+    started = int(time.time())
+    first = sample()
+    time.sleep(120)
+    second = sample()
+    # Hosting selects only the authorized stable phase. Anonymous responses
+    # cannot determine authorization. Security findings in either sample stick.
+    result = {phase: {host: incident(first[phase][host], second[phase][host]) for host in HOSTS}
+              for phase in PHASES}
     with open(sys.argv[1], "x", encoding="utf-8") as output:
-        json.dump(result, output)
+        json.dump({"started": started, "phases": result}, output)
 
 
 if __name__ == "__main__":
