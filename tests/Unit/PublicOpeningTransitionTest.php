@@ -43,6 +43,11 @@ class PublicOpeningTransitionTest extends TestCase
         $this->assertFalse(PublicOpeningTransition::allowsTraffic($blocked, $state, 'smtp', 'GET', 1000));
         $this->assertTrue(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000));
         $this->assertTrue(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'HEAD', 1000));
+        $this->assertTrue(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000, '/auth/start'));
+        $this->assertFalse(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000, '/email/verify/1/signed'));
+        $this->assertFalse(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000, '/auth/callback'));
+        $this->assertFalse(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000, '/', false));
+        $this->assertFalse(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', 'GET', 1000, '/', true, true));
         foreach (['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as $method) {
             $this->assertFalse(PublicOpeningTransition::allowsTraffic($trial, $state, 'smtp', $method, 1000));
             $this->assertTrue(PublicOpeningTransition::allowsTraffic($stable, $state, 'smtp', $method, 2000));

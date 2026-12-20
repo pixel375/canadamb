@@ -29,7 +29,9 @@ class RestrictPrelaunch
             try {
                 $boundary = PublicOpeningTransition::readBoundary(dirname(base_path(), 2).'/opening-boundary.json');
                 if ($boundary !== null && (! app()->isProduction() || config('network.staging') || config('app.url') !== 'https://canadamb.ca'
-                    || ! PublicOpeningTransition::allowsTraffic($boundary, PublicOpeningReadiness::current(), config('mail.default'), $request->method(), time()))) {
+                    || ! PublicOpeningTransition::allowsTraffic($boundary, PublicOpeningReadiness::current(), config('mail.default'), $request->method(), time(), $request->getPathInfo(),
+                        ! $request->headers->has('Authorization') && ! $request->headers->has('Cookie') && $request->cookies->count() === 0,
+                        $request->query->count() > 0))) {
                     return $this->openingUnavailable();
                 }
             } catch (Throwable) {

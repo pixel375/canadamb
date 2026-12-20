@@ -139,7 +139,7 @@ case "$action" in
         start_blocked
         build_and_check
         set_boundary trial "$(( $(date +%s) + 900 ))"
-        echo "OPENING TRIAL $sha $phase $property $activity; read-only HTTP, cron paused, expires in 15 minutes."
+        echo "OPENING TRIAL $sha $phase $property $activity; anonymous probe-only HTTP, cron paused, expires in 15 minutes."
         ;;
     confirm)
         matching_trial && owned_pause || die 'No matching trial to confirm.'

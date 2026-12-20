@@ -24,13 +24,17 @@ class PublicOpeningBoundaryTest extends TestCase
         try {
             config(PublicOpeningReadiness::target('signup', true, true) + ['app.url' => 'https://canadamb.ca', 'network.staging' => false]);
             $middleware = new RestrictPrelaunch;
-            $request = fn (string $host, string $method) => $middleware->handle(Request::create('https://'.$host.'/', $method), fn () => response('allowed'));
+            $request = fn (string $host, string $method, string $path = '/', array $cookies = []) => $middleware->handle(Request::create('https://'.$host.$path, $method, [], $cookies), fn () => response('allowed'));
             foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
                 PublicOpeningTransition::atomicWrite($path, json_encode(PublicOpeningTransition::boundary('blocked', $sha, '1', 'signup', true, true), JSON_THROW_ON_ERROR));
                 $this->assertSame(503, $request($host, 'GET')->getStatusCode());
                 PublicOpeningTransition::atomicWrite($path, json_encode(PublicOpeningTransition::boundary('trial', $sha, '1', 'signup', true, true, time() + 900), JSON_THROW_ON_ERROR));
                 $this->assertSame(200, $request($host, 'GET')->getStatusCode());
                 $this->assertSame(503, $request($host, 'POST')->getStatusCode());
+                $this->assertSame(503, $request($host, 'GET', '/email/verify/1/signed')->getStatusCode());
+                $this->assertSame(503, $request($host, 'GET', '/auth/callback')->getStatusCode());
+                $this->assertSame(503, $request($host, 'GET', '/?signature=fixture')->getStatusCode());
+                $this->assertSame(503, $request($host, 'GET', '/', ['session' => 'fixture'])->getStatusCode());
                 PublicOpeningTransition::atomicWrite($path, json_encode(PublicOpeningTransition::boundary('trial', $sha, '1', 'signup', true, true, time() - 1), JSON_THROW_ON_ERROR));
                 $this->assertSame(503, $request($host, 'GET')->getStatusCode());
                 PublicOpeningTransition::atomicWrite($path, json_encode(PublicOpeningTransition::boundary('stable', $sha, '1', 'signup', true, true), JSON_THROW_ON_ERROR));

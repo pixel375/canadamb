@@ -75,11 +75,13 @@ final class PublicOpeningTransition
         return $value;
     }
 
-    public static function allowsTraffic(array $boundary, array $state, mixed $mailer, string $method, int $now): bool
+    public static function allowsTraffic(array $boundary, array $state, mixed $mailer, string $method, int $now, string $path = '/', bool $anonymous = true, bool $hasQuery = false): bool
     {
         if (! self::validBoundary($boundary) || $boundary['stage'] === 'blocked'
             || ($boundary['stage'] === 'trial' && ($boundary['expires'] <= $now || $boundary['expires'] > $now + 900
-                || ! in_array($method, ['GET', 'HEAD'], true)))) {
+                || ! in_array($method, ['GET', 'HEAD'], true) || ! $anonymous || $hasQuery
+                || ! in_array($path, ['/', '/marketplace', '/real-estate', '/register', '/account/messages', '/admin/readiness',
+                    '/account/messages/1/documents/1', '/auth/start', '/robots.txt', '/sitemap.xml', '/app.webmanifest'], true)))) {
             return false;
         }
 
