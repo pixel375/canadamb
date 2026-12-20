@@ -51,6 +51,16 @@ old=$(readlink -e "$app/current" || true)
 old_sha=${old##*/}
 [[ "$old_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 [[ -s "$old/vendor/autoload.php" ]] || exit 1
+# Do not prepare another release during an interrupted opening transition.
+# This ordinary path still supports only private production (including a
+# confirmed reclosure); public-phase-preserving updates are a separate mode.
+if [[ -e "$app/opening-boundary.json" || -L "$app/opening-boundary.json" ]]; then
+    [[ -f "$old/deploy/public-opening-files.php" ]] || exit 1
+    opening_record=$("$php" "$old/deploy/public-opening-files.php" read)
+    [[ "$opening_record" =~ ^stable:[a-f0-9]{40}:[1-9][0-9]{0,19}:private:false:false:0$ ]] || {
+        echo 'Private deployment refuses an unfinished or public opening boundary.' >&2; exit 1;
+    }
+fi
 [[ -s "$web/index.php" && -s "$web/.htaccess" && ! -e "$web/.git" ]] || exit 1
 [[ -s "$app/shared/storage/oauth-private.key" && -s "$app/shared/storage/oauth-public.key" ]] || exit 1
 

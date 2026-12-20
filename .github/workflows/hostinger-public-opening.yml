@@ -1,0 +1,167 @@
+name: CanadaMB authorized public opening or emergency reclosure
+
+# Explicit owner dispatch ONLY. Ordinary private deployments never call this.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Open the next phase or emergency reclose'
+        type: choice
+        options: [open, reclose]
+        required: true
+        default: reclose
+      commit_sha:
+        description: 'Exact active 40-character release SHA (also current main for opening)'
+        type: string
+        required: true
+      phase:
+        description: 'Explicit cumulative phase; private only for reclosure'
+        type: choice
+        options: [private, browse, signup, indexing]
+        required: true
+        default: private
+      property:
+        description: 'Independently authorize public property listings and bookmarks'
+        type: boolean
+        required: true
+        default: false
+      activity_email:
+        description: 'Independently authorize ordinary activity email'
+        type: boolean
+        required: true
+        default: false
+      approval:
+        description: 'Owner receipt: action:SHA:phase:property:activity_email (true/false)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+
+concurrency:
+  group: canadamb-production-prelaunch-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ACTION: ${{ inputs.action }}
+      DEPLOY_SHA: ${{ inputs.commit_sha }}
+      PHASE: ${{ inputs.phase }}
+      PROPERTY: ${{ inputs.property }}
+      ACTIVITY: ${{ inputs.activity_email }}
+      APPROVAL: ${{ inputs.approval }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require explicit exact-scope owner authorization
+        run: bash tools/check-opening-authorization.sh
+      - name: Require active candidate to be current main and independently verified
+        if: inputs.action == 'open'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$DEPLOY_SHA" ]] || exit 1
+          indexed=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$DEPLOY_SHA&event=push&per_page=100")
+          checks=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/commits/$DEPLOY_SHA/check-runs?filter=all&per_page=100")
+          ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '
+            [.[].check_runs[] | select(.app.slug == "github-actions") | .details_url
+              | select(type == "string" and startswith($prefix)) | ltrimstr($prefix)
+              | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber]
+            | unique[]' <<<"$checks")
+          ids=$(printf '%s\n' "$ids" "$(jq -r '.workflow_runs[].id' <<<"$indexed")" | sed '/^$/d' | sort -u)
+          runs=$(while IFS= read -r id; do
+            [[ "$id" =~ ^[0-9]+$ ]] || continue
+            gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
+          done <<<"$ids" | jq -s '{workflow_runs: .}')
+          required='["Verify CanadaMB","Prelaunch desktop navigation hotfix browser QA","Other Rural feature-enabled browser QA","Private preview WebKit companion"]'
+          jq -e --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson required "$required" '
+            [.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main" and
+              .head_repository.full_name == $repo and (.name as $name | $required | index($name) != null))]
+            | group_by(.name) | map(max_by([.run_number,.run_attempt]))
+            | length == ($required|length) and all(.[]; .status == "completed" and .conclusion == "success")
+          ' <<<"$runs" >/dev/null
+          gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/hostinger-deploy.yml/runs?head_sha=$DEPLOY_SHA&event=workflow_dispatch&per_page=100" |
+            jq -e --arg sha "$DEPLOY_SHA" '.workflow_runs | any(.head_sha == $sha and .head_branch == "main" and .status == "completed" and .conclusion == "success")' >/dev/null
+
+  transition:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: hostinger-prelaunch
+    env:
+      ACTION: ${{ inputs.action }}
+      DEPLOY_SHA: ${{ inputs.commit_sha }}
+      PHASE: ${{ inputs.phase }}
+      PROPERTY: ${{ inputs.property }}
+      ACTIVITY: ${{ inputs.activity_email }}
+      APPROVAL: ${{ inputs.approval }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+      SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+      SSH_USER: ${{ vars.HOSTINGER_USER }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reconfirm authorization and main before using hosting credentials
+        run: |
+          set -Eeuo pipefail
+          bash tools/check-opening-authorization.sh
+          if [[ "$ACTION" == open ]]; then
+            [[ "$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$DEPLOY_SHA" ]] || exit 1
+          fi
+      - name: Prepare pinned SSH credentials
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || exit 1
+          install -d -m 700 "$RUNNER_TEMP/canadamb-ssh"
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/canadamb-ssh/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/canadamb-ssh/known_hosts"
+          ssh-keygen -y -P '' -f "$RUNNER_TEMP/canadamb-ssh/key" >/dev/null
+      - name: Start explicitly approved read-only opening trial
+        if: inputs.action == 'open'
+        id: apply
+        run: bash tools/run-public-opening-ssh.sh apply
+      - name: Independently verify actual phase on both public origins
+        if: inputs.action == 'open'
+        run: python3 tools/check-public-opening-http.py "$PHASE" "$PROPERTY"
+      - name: Confirm verified trial and resume writes and cron
+        if: inputs.action == 'open'
+        run: |
+          set -Eeuo pipefail
+          [[ "$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" == "$DEPLOY_SHA" ]] || exit 1
+          bash tools/run-public-opening-ssh.sh confirm
+      - name: Reclose an unfinished trial owned by this exact run
+        if: failure() && inputs.action == 'open' && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure')
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          receipt=$(bash tools/run-public-opening-ssh.sh recover)
+          printf '%s\n' "$receipt"
+          if grep -Fxq "OPENING STABLE $DEPLOY_SHA private false false" <<<"$receipt"; then
+            python3 tools/check-public-opening-http.py private false
+          fi
+      - name: Explicit emergency reclosure (no green-CI prerequisite)
+        if: inputs.action == 'reclose'
+        run: bash tools/run-public-opening-ssh.sh reclose
+      - name: Independently verify both password gates after reclosure
+        if: inputs.action == 'reclose'
+        run: python3 tools/check-public-opening-http.py private false
+      - name: Remove runner credentials
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/canadamb-ssh"

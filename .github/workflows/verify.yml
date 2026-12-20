@@ -79,6 +79,15 @@ jobs:
       - run: npm run build
       - run: npm audit
       - run: bash -n deploy/hostinger-release.sh && bash -n deploy/hostinger-upgrade.sh && bash -n deploy/hostinger-cron.sh && bash -n deploy/smoke.sh
+      - name: Rehearse guarded public opening and emergency reclosure without live access
+        run: |
+          php -l deploy/public-opening-files.php
+          bash -n deploy/hostinger-public-opening.sh
+          bash -n tools/check-opening-authorization.sh
+          bash -n tools/run-public-opening-ssh.sh
+          bash tests/Deployment/test-opening-authorization.sh
+          bash tests/Deployment/hostinger-public-opening.sh
+          python3 tests/Deployment/test_public_opening_http.py
       - name: Verify inactive code reclamation without touching archives
         run: bash -n deploy/reclaim-inactive-code.sh && bash tests/Deployment/hostinger-code-reclaim.sh
       - name: Validate protected preview timing script syntax

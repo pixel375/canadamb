@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Support\NetworkSettings;
 use App\Support\OneSignalIdentity;
+use App\Support\PublicOpeningReadiness;
+use App\Support\PublicOpeningTransition;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -11,6 +13,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class RestrictPrelaunch
 {
@@ -20,6 +23,20 @@ class RestrictPrelaunch
 
     public function handle(Request $request, Closure $next): Response
     {
+        // The shared, nonsecret boundary survives interrupted cache changes.
+        // It is checked on every dynamic request, including robots and APIs.
+        if (preg_match('/^[a-f0-9]{40}$/D', basename(base_path())) && basename(dirname(base_path())) === 'releases') {
+            try {
+                $boundary = PublicOpeningTransition::readBoundary(dirname(base_path(), 2).'/opening-boundary.json');
+                if ($boundary !== null && (! app()->isProduction() || config('network.staging') || config('app.url') !== 'https://canadamb.ca'
+                    || ! PublicOpeningTransition::allowsTraffic($boundary, PublicOpeningReadiness::current(), config('mail.default'), $request->method(), time()))) {
+                    return $this->openingUnavailable();
+                }
+            } catch (Throwable) {
+                return $this->openingUnavailable();
+            }
+        }
+
         if (! config('network.prelaunch')) {
             return $next($request);
         }
@@ -84,6 +101,16 @@ class RestrictPrelaunch
         }
 
         return $response;
+    }
+
+    private function openingUnavailable(): Response
+    {
+        return response('CanadaMB is temporarily unavailable.', 503, [
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Retry-After' => '60',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+        ]);
     }
 
     public static function validHash(mixed $hash): bool
