@@ -1,6 +1,6 @@
 # CanadaMB priority launch checklist
 
-Updated 2026-12-13 (UTC); older dated evidence remains historical. Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
+Final autonomous freeze candidate v0.9.281; see [launch governance and owner handoff](LAUNCH_GOVERNANCE.md) for current release evidence, remaining opening prerequisites and deferred backlog. Older dated evidence below remains historical. Start here for the current working order. [Master checklist](../TODO.md) and [launch register](FINALIZATION_CHECKLIST.md) are detail and history, not separate work queues. Checked means verified on the relevant environment; a branch, a passed test and a verified live release are different.
 
 **Active execution register:** [GitHub issue #35](https://github.com/pixel375/canadamb/issues/35) tracks automated batches, owner decisions and manual acceptance with individual IDs and evidence. Check off only verified work; preserve this historical checklist and the master TODO as supporting detail. Do not treat a green isolated candidate as deployed.
 
@@ -67,8 +67,8 @@ Before staging a real record, capture source URL, last-checked date, scope, perm
 
 ## 3. Launch readiness
 
-- [ ] Final public legal review: verify what mailing contact, if applicable, and provider details need to be published. Confirm retention, evidence holds and request/erasure fulfillment. Private policy and agreed consent are already deployed; automated deletion has not been enabled.
-- [ ] Genuine opening content and source rights: Manitoba locations, business listings, local events and jobs. Prepare and review geography against official place records and source licence before any database change. News is deferred; no bulk import or test-record removal is assumed.
+- [ ] C13/C14 owner/provider/legal acceptance: final governance candidate reconciles named provider purposes, approved retention review targets, privacy response and evidence/incident procedures without claiming compliance. Verify actual provider region/contract, any required mailing contact and regulatory role. No automated deletion or new consent version.
+- Deferred by owner (B13/B16): genuine opening content seeding and news automation/publication. Only separately authorized genuine/licensed submissions or imports; no bulk import or test-record removal. Review currently visible preview content before opening.
 - [x] Prepared initial event candidates and a source-rights review for jobs, businesses and geography. No records created or sources approved for copying.
 - [x] Both portal desktop/narrow-screen Chromium checks passed, including keyboard navigation, installed worker replacement, offline privacy and recovery. [Browser batch](https://github.com/pixel375/canadamb/actions/runs/48253380587).
 - [ ] Native Android/iOS installation and screen-reader acceptance remain separate from Chromium coverage. Reuse automated account, listing, messaging, event, business/job and moderation evidence; do not ask the owner to create fixtures.
@@ -90,7 +90,7 @@ At Dec 10 01:11 UTC, the [independent deployment audit](https://github.com/pixel
 | Evidence and notification | Record UTC, exact verified SHA where available, the affected site, sanitized status or aggregate fact, and the supporting run. Report the first meaningful change or recovery only. A green parser annotation is not a new uptime, access or capacity measurement. |
 
 This baseline uses existing post-deploy evidence and installs no recurring production job. See the [proposed monitoring cadence, thresholds and incident response](PRIVATE_MONITORING_PROPOSAL.md) for A30/B18; nothing is activated. [Existing operating runbook](LAUNCH_OPERATIONS.md) has the authorized read-only audit and optional protected guest timing procedure.
-- [ ] Freeze verified candidate. Obtain separate approval for opening public browsing, public signup and public indexing. Until then both sites stay password-protected.
+- [ ] Freeze the exact v0.9.281 candidate when CI, private deployment and independent assessment are verified. Resolve specifically identified legacy manual verification accounts using existing owner-only review. Obtain separate exact-scope public opening approval; both sites stay password-protected. Stop routine development after verified freeze.
 
 Deferred until closer to release: news feeds and their verification. The owner plans to run news through ChatGPT Scheduled. Do not configure, enable, or publish feeds as part of the active checklist.
 

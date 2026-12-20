@@ -134,6 +134,7 @@ final class PublicOpeningReadiness
             'Member profiles, photos and business verification ready' => $professional['blockers'] === []
                 && collect($profileFlags)->every(fn ($flag) => ($professional['flags'][$flag]['configured'] ?? false) && ($professional['flags'][$flag]['dependencies_ready'] ?? false)),
             'Support inbox and public identity SMTP profile configured' => filter_var($main?->contact_email, FILTER_VALIDATE_EMAIL) !== false && IdentityMail::publicConfigured(),
+            'Published privacy contact matches the approved support address' => LaunchGovernance::primaryContactMatches($main?->contact_email),
             'Ordinary activity email preferences and delivery records installed' => MemberEmailPreferences::available() && Schema::hasTable('transactional_email_events'),
             'General member OneSignal delivery configured on both portals' => $expectedHosts && OneSignalActivity::memberEnabled()
                 && collect(self::HOSTS)->every(fn ($host) => ($credentials['configured'][$host] ?? false) && OneSignalActivity::memberAvailable($sites[$host])),

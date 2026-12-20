@@ -110,6 +110,7 @@ final class LaunchAssessment
             'professional_profiles' => ProfessionalProfileReadiness::inspect(),
             'private_property_preview' => $this->privatePropertyPreview(),
             'delivery_readiness' => $this->deliveryConfiguration(),
+            'governance' => app(LaunchGovernance::class)->inspect(),
             'queue' => $queue,
             'operations' => app(OperationalObservations::class)->inspect($queue),
             'media' => app(PropertyMediaInventory::class)->inspect(100),

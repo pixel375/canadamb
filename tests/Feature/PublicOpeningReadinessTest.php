@@ -192,6 +192,8 @@ class PublicOpeningReadinessTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get($url)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->get($url)->assertOk()
             ->assertSee('Public opening check')->assertSee('Current and required settings')
+            ->assertSee('Final governance review')->assertSee('Approved retention review targets')
+            ->assertSee('Legacy manual email verification')
             ->assertSee('No configuration, publication or data changes are made by this check.');
         $this->assertSame($state, PublicOpeningReadiness::current());
     }

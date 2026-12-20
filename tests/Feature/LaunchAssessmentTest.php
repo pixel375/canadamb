@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Site;
 use App\Models\User;
+use App\Support\Audit;
 use App\Support\LaunchAssessment;
+use App\Support\LaunchGovernance;
 use App\Support\OperationalObservations;
 use App\Support\PublicOpeningReadiness;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,6 +77,54 @@ class LaunchAssessmentTest extends TestCase
             ->assertSee('Email, support and Web Push')->assertSee('Non-delivering transport')->assertSee('Private scheduled monitoring')->assertSee('OneSignal managed Web Push')
             ->assertDontSee('PRIVATE_MAIL_FIXTURE')->assertDontSee('PRIVATE_PUSH_FIXTURE')
             ->assertDontSee('isolated backup restoration');
+    }
+
+    public function test_governance_reports_only_aggregate_evidence_and_matches_both_policy_portals(): void
+    {
+        $this->withoutVite();
+        config(['network.prelaunch' => false, 'network.public_indexing_enabled' => false,
+            'mail.mailers.smtp.host' => 'smtp.hostinger.com', 'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.scheme' => 'smtps', 'mail.mailers.smtp.url' => null,
+            'mail.mailers.smtp.username' => 'fixture@canadamb.ca', 'mail.mailers.smtp.password' => 'PRIVATE_GOVERNANCE_FIXTURE',
+            'mail.from.address' => 'fixture@canadamb.ca']);
+        Site::where('code', 'network')->update(['contact_email' => LaunchGovernance::SUPPORT]);
+        Site::where('code', 'brandon')->update(['contact_email' => null]);
+        $legacy = User::factory()->create(['role' => 'member', 'email_verified_at' => now()]);
+        $ordinary = User::factory()->create(['role' => 'member', 'email_verified_at' => now()]);
+        Audit::record('identity.prelaunch.registered', $legacy->id);
+        Audit::record('identity.prelaunch.verified', null, context: ['user_id' => $legacy->id]);
+        Audit::record('identity.prelaunch.verified', null, context: ['user_id' => $ordinary->id]);
+        $before = DB::table('audit_logs')->count();
+
+        $report = app(LaunchGovernance::class)->inspect();
+        $this->assertTrue($report['primary_privacy_contact_matches']);
+        $this->assertSame(['canadamb.ca' => true, 'brandonmb.ca' => true], $report['portal_support_contact_matches']);
+        $this->assertTrue($report['hostinger_authenticated_smtp']);
+        $this->assertSame(1, $report['legacy_preview_verification_outstanding']);
+        $this->assertFalse($report['automatic_erasure_authorized']);
+        $this->assertFalse($report['provider_regions_and_contracts_verified']);
+        $this->assertFalse($report['launch_authorized']);
+        $this->assertStringNotContainsString('PRIVATE_GOVERNANCE_FIXTURE', json_encode($report, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString($legacy->email, json_encode($report, JSON_THROW_ON_ERROR));
+
+        foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+            $this->get('https://'.$host.'/privacy-overview')->assertOk()
+                ->assertSee('Hostinger')->assertSee('WeatherAPI')->assertSee('OneSignal')
+                ->assertSee('How long we keep information')->assertSee('30 days')->assertSee('90 days')
+                ->assertSee('12 months')->assertSee('At least 24 months')->assertSee('not automatic deletion dates')
+                ->assertSee('/contact?topic=privacy', false)->assertSee(LaunchGovernance::SUPPORT);
+            $this->get('https://'.$host.'/policies')->assertOk()
+                ->assertSee('Real estate advertisements')->assertSee('neutral, free property classifieds')
+                ->assertSee('charge commissions or referral fees')->assertSee('/terms/2026-12-v1', false);
+            $this->get('https://'.$host.'/terms/2026-12-v1')->assertOk()->assertSee('18 or older');
+            $this->get('https://'.$host.'/contact?topic=privacy')->assertOk()->assertSee(LaunchGovernance::SUPPORT);
+        }
+        $this->assertSame($before, DB::table('audit_logs')->count());
+        $this->assertNotNull($legacy->fresh()->email_verified_at);
+
+        Site::where('code', 'network')->update(['contact_email' => 'different@example.invalid']);
+        $this->assertFalse(app(LaunchGovernance::class)->inspect()['primary_privacy_contact_matches']);
+        $this->assertContains('Published privacy contact matches the approved support address', app(PublicOpeningReadiness::class)->inspect('signup')['blockers']);
     }
 
     public function test_launch_assessment_is_read_only_and_never_claims_authorization(): void

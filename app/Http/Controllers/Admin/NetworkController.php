@@ -23,6 +23,7 @@ use App\Support\CommercialRecords;
 use App\Support\ContentReports;
 use App\Support\KeywordSearch;
 use App\Support\LaunchAssessment;
+use App\Support\LaunchGovernance;
 use App\Support\LocalModeration;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
@@ -195,7 +196,8 @@ class NetworkController extends Controller
         ]);
         $report = $opening->inspect($data['phase'] ?? 'browse', (bool) ($data['property'] ?? false), (bool) ($data['activity_email'] ?? false), (bool) ($data['active'] ?? false));
 
-        return response()->view('admin.public-opening', ['report' => $report, 'phases' => PublicOpeningReadiness::PHASES])
+        return response()->view('admin.public-opening', ['report' => $report, 'phases' => PublicOpeningReadiness::PHASES,
+            'governance' => app(LaunchGovernance::class)->inspect()])
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

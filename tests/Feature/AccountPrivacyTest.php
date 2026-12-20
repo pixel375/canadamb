@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\AgentProfiles;
 use App\Support\DirectMessaging;
+use App\Support\LaunchGovernance;
 use App\Support\MemberEmailPreferences;
 use App\Support\MemberProfiles;
 use App\Support\PrivacyImpact;
@@ -115,6 +116,9 @@ class AccountPrivacyTest extends TestCase
         $this->post('https://canadamb.ca/account/privacy-requests', array_replace($data, ['kind' => 'deletion']))->assertRedirect()->assertSessionHasNoErrors();
         $review = DB::table('account_privacy_requests')->where('kind', 'data-review')->first();
         $deletion = DB::table('account_privacy_requests')->where('kind', 'deletion')->first();
+        $governance = app(LaunchGovernance::class)->inspect();
+        $this->assertSame(2, $governance['privacy_open_requests']);
+        $this->assertSame(2, $governance['privacy_waiting_initial_response']);
         $base = 'https://canadamb.ca/admin/privacy-requests/';
         $input = ['note' => 'Verified private response recorded.', 'current_password' => 'password', 'version' => PrivacyRequests::reviewVersion($review)];
         $this->actingAs($admin)->post($base.$review->id, $input + ['decision' => 'responded', 'confirm_response' => '1'])->assertSessionHasErrors('decision');
@@ -125,6 +129,9 @@ class AccountPrivacyTest extends TestCase
         $this->post($base.$review->id, $input + ['decision' => 'responded', 'confirm_response' => '1'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $review->id, 'status' => 'responded']);
         $this->assertDatabaseHas('account_privacy_requests', ['id' => $deletion->id, 'status' => 'pending']);
+        $governance = app(LaunchGovernance::class)->inspect();
+        $this->assertSame(1, $governance['privacy_open_requests']);
+        $this->assertSame(1, $governance['privacy_waiting_initial_response']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.privacy-response-recorded', 'actor_id' => $admin->id]);
         $this->actingAs($member)->get('https://brandonmb.ca/account/privacy-requests?status=responded')->assertOk()
             ->assertSee('Responded')->assertSee('Initial response recorded')->assertDontSee($input['note']);
