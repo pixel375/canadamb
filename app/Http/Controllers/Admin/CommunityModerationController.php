@@ -11,6 +11,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\LocalModeration;
+use App\Support\ModerationAccess;
 use App\Support\OwnerNotifications;
 use App\Support\ReplyPublication;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class CommunityModerationController extends Controller
             'reference' => 'nullable|integer|min:1']);
         $location = $filters['location'] ?? null;
         $reviewer = $request->user();
+        $previewOwner = ModerationAccess::previewOwner($reviewer);
         $scope = LocalModeration::scope($reviewer);
         abort_if($scope !== null && $location !== null && (int) $location !== $scope, 403);
         BoundedPages::validate($request, 'threads', 'replies', 'events');
@@ -33,15 +35,15 @@ class CommunityModerationController extends Controller
         if ($scope !== null) {
             $filters['location'] = $scope;
         }
-        $threads = CommunityThread::where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
+        $threads = CommunityThread::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']));
-        $replies = CommunityReply::where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
+        $replies = CommunityReply::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
             ->where(fn ($query) => $query->whereIn('status', ['rejected', 'withdrawn'])
                 ->orWhereHas('thread', fn ($thread) => $thread->where('status', 'approved')))
             ->when($location, fn ($query, $id) => $query->whereHas('thread', fn ($thread) => $thread->where('location_id', $id)))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']));
-        $events = CommunityEvent::where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id))->whereIn('status', ['pending', 'approved', 'cancelled', 'rejected', 'withdrawn'])
+        $events = CommunityEvent::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'cancelled', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body', 'venue']));
         $counts = collect();
@@ -82,7 +84,7 @@ class CommunityModerationController extends Controller
     {
         $return = DB::transaction(function () use ($request, $thread) {
             $item = CommunityThread::lockForUpdate()->findOrFail($thread);
-            LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
+            LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id, 'discussion', $item->id);
             $data = $request->validate([
                 'action' => 'required|in:approve,reject,pin,unpin,lock,unlock',
                 'version' => 'required|string|size:64',
@@ -126,7 +128,7 @@ class CommunityModerationController extends Controller
             $initial = CommunityReply::findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $thread->replies()->lockForUpdate()->findOrFail($reply);
-            LocalModeration::authorize($request->user()->id, $thread->location_id, $item->author_id);
+            LocalModeration::authorize($request->user()->id, $thread->location_id, $item->author_id, 'reply', $item->id);
             $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
             $return = $this->returnFilters($request, 'replies');
             if (! hash_equals($item->contentVersion(), $data['version'])) {
@@ -154,7 +156,7 @@ class CommunityModerationController extends Controller
     {
         $return = DB::transaction(function () use ($request, $event) {
             $item = CommunityEvent::lockForUpdate()->findOrFail($event);
-            LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id);
+            LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id, 'event', $item->id);
             $data = $request->validate(['action' => 'required|in:approve,reject', 'version' => 'required|string|size:64', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
             $return = $this->returnFilters($request, 'events');
             if (! hash_equals($item->contentVersion(), $data['version'])) {

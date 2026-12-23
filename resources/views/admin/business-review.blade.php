@@ -33,8 +33,10 @@
                 @if($history)
                     <p class="field-note">{{ ucfirst($item->status) }} · Historical record</p>
                 @else
-                    @php($verification = \App\Support\BusinessVerification::application($item->id, null))
-                    <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
+                    @php($ownPreview = $previewOwner && $item->members()->whereKey(auth()->id())->exists())
+                    @php($verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null))
+                    @if($ownPreview)<p class="field-note">Private preview: approving your own test profile does not verify its ownership.</p>@endif
+                    <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
                 @endif
             </article>
         @empty<p>No profiles match the current review filters.</p>@endforelse

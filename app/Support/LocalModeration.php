@@ -47,10 +47,11 @@ final class LocalModeration
         return $scope;
     }
 
-    public static function authorize(int $reviewer, ?int $location, ?int $author): void
+    public static function authorize(int $reviewer, ?int $location, ?int $author, string $kind, int $reference): void
     {
         $actor = User::lockForUpdate()->findOrFail($reviewer);
-        abort_unless($actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer, lock: true) && $reviewer !== $author, 403);
+        abort_unless($actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer, lock: true), 403);
+        ModerationAccess::authorizeConflict($reviewer, $reviewer === $author, $kind, $reference);
         if ($actor->can('manage-network')) {
             return;
         }

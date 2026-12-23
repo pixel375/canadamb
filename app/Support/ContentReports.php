@@ -21,7 +21,14 @@ final class ContentReports
 {
     public const TYPES = ['discussion' => 'Discussion', 'reply' => 'Discussion reply', 'event' => 'Event', 'job' => 'Job posting', 'business' => 'Business profile', 'business-update' => 'Business update', 'profile' => 'Member profile', 'property' => 'Property advertisement', 'message' => 'Private message', 'message-photo' => 'Private message photo', 'message-document' => 'Private text attachment'];
 
+    private const PREVIEW_REVIEWABLE_TYPES = ['discussion', 'reply', 'event', 'job', 'business', 'business-update', 'profile'];
+
     public const REASONS = ['spam' => 'Spam or scam', 'harassment' => 'Harassment or threats', 'privacy' => 'Personal information', 'misleading' => 'Misleading content', 'other' => 'Other concern'];
+
+    public static function previewReviewable(string $type): bool
+    {
+        return in_array($type, self::PREVIEW_REVIEWABLE_TYPES, true);
+    }
 
     public static function enabled(): bool
     {
@@ -103,6 +110,11 @@ final class ContentReports
                     ->join('business_locations', 'business_locations.id', '=', $table.'.business_location_id')
                     ->join('business_memberships', 'business_memberships.business_id', '=', 'business_locations.business_id')
                     ->whereColumn($table.'.id', 'content_reports.target_id')->where('business_memberships.user_id', $reviewer)));
+        }
+
+        if (ModerationAccess::previewOwner(User::findOrFail($reviewer))) {
+            return DB::table('content_reports')->where(fn ($reports) => $reports
+                ->whereIn('target_type', self::PREVIEW_REVIEWABLE_TYPES)->orWhereIn('id', $query->select('id')));
         }
 
         return $query;

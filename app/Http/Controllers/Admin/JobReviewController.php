@@ -11,6 +11,7 @@ use App\Support\BoundedPages;
 use App\Support\BusinessActors;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
+use App\Support\ModerationAccess;
 use App\Support\OwnerNotifications;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +22,11 @@ class JobReviewController extends Controller
     public function index(Request $request, JobBoard $board)
     {
         $filters = $request->validate($this->filterRules());
+        $previewOwner = ModerationAccess::previewOwner($request->user());
         BoundedPages::validate($request);
         $matching = $board->scope(isset($filters['location']) ? (int) $filters['location'] : null)->whereIn('status', ['pending', 'approved', 'rejected', 'expired', 'withdrawn'])
-            ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
-            ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
+            ->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id))))
+            ->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id)))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
@@ -64,7 +66,7 @@ class JobReviewController extends Controller
                 if (! $business || ! isset($data['versions'][$item->id]) || ! hash_equals($item->reviewVersion(), $data['versions'][$item->id])) {
                     throw ValidationException::withMessages(['jobs' => 'A selected posting changed. No review actions were saved.']);
                 }
-                abort_if($item->author_id === $reviewer || $business->members()->whereKey($reviewer)->exists(), 403);
+                ModerationAccess::authorizeConflict($reviewer, $item->author_id === $reviewer || $business->members()->whereKey($reviewer)->exists(), 'job', $item->id);
                 $eligible = $data['action'] === 'approve'
                     ? $item->status === 'pending' && $item->branch->isOpen() && $business->status === 'active'
                         && $item->closing_on->toDateString() >= $board->closingToday()
@@ -95,7 +97,7 @@ class JobReviewController extends Controller
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = JobPosting::with('branch.business')->lockForUpdate()->findOrFail($job);
             BusinessActors::reviewer($request->user()->id);
-            abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
+            ModerationAccess::authorizeConflict($request->user()->id, $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'job', $job);
             $version = $request->validate(['version' => 'required|string|size:64|alpha_num'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'The posting changed. Reload it before reviewing.');
             $data = $request->validate(['action' => 'required|in:approve,reject', 'reason' => 'required_if:action,reject|nullable|string|max:300']);

@@ -13,6 +13,7 @@ use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
 use App\Support\BusinessVerification;
 use App\Support\KeywordSearch;
+use App\Support\ModerationAccess;
 use App\Support\OwnerNotifications;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class BusinessReviewController extends Controller
         $filters = $request->validate($this->filterRules());
         BoundedPages::validate($request, 'page', 'claims_page', 'updates_page', 'imports_page');
         $history = ($filters['history'] ?? 'pending') === 'completed';
+        $previewOwner = ModerationAccess::previewOwner($request->user());
         $pages = [];
         foreach (['page', 'claims_page', 'updates_page', 'imports_page'] as $name) {
             $page = filter_var($request->query($name), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
@@ -34,13 +36,13 @@ class BusinessReviewController extends Controller
         }
 
         return view('admin.business-review', [
-            'filters' => $filters, 'pages' => $pages, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'history' => $history,
+            'filters' => $filters, 'pages' => $pages, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'history' => $history, 'previewOwner' => $previewOwner,
             'businesses' => Business::with('locations.location')->whereIn('status', $history ? ['active', 'rejected'] : ['pending'])
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('locations', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
                 ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'profiles' ? $query : $query->whereRaw('1 = 0'))
                 ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
-                ->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id))->latest()->latest('id')->paginate(15)->appends($filters + array_diff_key($pages, ['page' => true]))->fragment('profiles'),
+                ->when(! $previewOwner, fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))->latest()->latest('id')->paginate(15)->appends($filters + array_diff_key($pages, ['page' => true]))->fragment('profiles'),
             'claims' => DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
                 ->join('users', 'users.id', '=', 'business_claims.user_id')->whereIn('business_claims.status', $history ? ['approved', 'rejected', 'withdrawn', 'superseded'] : ['pending'])
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereExists(fn ($branch) => $branch->selectRaw('1')->from('business_locations')->whereColumn('business_locations.business_id', 'business_claims.business_id')->where('location_id', $id)))
@@ -62,8 +64,8 @@ class BusinessReviewController extends Controller
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
                 ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'updates' ? $query : $query->whereRaw('1 = 0'))
                 ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
-                ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
-                ->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))
+                ->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id)))
+                ->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id))))
                 ->latest()->latest('id')->paginate(15, ['*'], 'updates_page')->appends($filters + array_diff_key($pages, ['updates_page' => true]))->fragment('updates'),
             'imports' => DB::table('business_import_runs')->join('business_sources', 'business_sources.id', '=', 'business_import_runs.source_id')
                 ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'imports' ? $query : $query->whereRaw('1 = 0'))
@@ -98,14 +100,20 @@ class BusinessReviewController extends Controller
         $filters = DB::transaction(function () use ($business, $request) {
             $item = Business::lockForUpdate()->findOrFail($business);
             BusinessActors::reviewer($request->user()->id);
-            abort_if($item->members()->whereKey($request->user()->id)->exists(), 403);
+            $ownReview = ModerationAccess::authorizeConflict($request->user()->id, $item->members()->whereKey($request->user()->id)->exists(), 'business-profile', $business);
             abort_unless($item->status === 'pending', 409);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->profileVersion(), $version), 409, 'This profile changed. Reload before reviewing.');
             $data = $this->decision($request);
             $filters = $this->returnFilters($request, 'page');
             if ($data['decision'] === 'approved') {
-                BusinessVerification::confirm($request, $item, null);
+                if ($ownReview) {
+                    // Private preview may activate an owner's own test directory
+                    // profile, but must never confirm its ownership evidence.
+                    abort_unless(BusinessActors::currentMember($item, $request->user()->id, ['owner']), 403);
+                } else {
+                    BusinessVerification::confirm($request, $item, null);
+                }
             }
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
             if (OwnerNotifications::enabled()) {
@@ -180,7 +188,7 @@ class BusinessReviewController extends Controller
             $item = BusinessUpdate::with('branch')->lockForUpdate()->findOrFail($update);
             BusinessActors::reviewer($request->user()->id);
             abort_unless($item->status === 'pending', 409);
-            abort_if($item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
+            ModerationAccess::authorizeConflict($request->user()->id, $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'business-update', $update);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'This update changed. Reload before reviewing.');
             $data = $this->decision($request);

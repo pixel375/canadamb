@@ -334,6 +334,31 @@ class ContentReportsTest extends TestCase
         $this->get('https://canadamb.ca/community')->assertRedirect('/community?location=winnipeg');
     }
 
+    public function test_preview_owner_reviews_public_test_reports_but_independence_returns_at_launch(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.content_reports' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
+        $member = User::factory()->withLaunchTerms()->create();
+        $thread = CommunityThread::create([
+            'author_id' => $member->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'category' => 'general', 'title' => 'Preview public discussion', 'body' => 'A public discussion body.',
+        ]);
+        $thread->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+        $this->actingAs($admin)->post('https://brandonmb.ca/account/report/discussion/'.$thread->id, [
+            'reason' => 'spam', 'explanation' => 'Preview test report explanation.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $id = DB::table('content_reports')->value('id');
+        $url = 'https://canadamb.ca/admin/content-reports/'.$id;
+        $this->get('https://canadamb.ca/admin/content-reports?reference='.$id)
+            ->assertOk()->assertSee('Preview test report explanation.');
+        config(['network.prelaunch' => false]);
+        $this->post($url, ['note' => 'Private preview report decision.'])->assertForbidden();
+        config(['network.prelaunch' => true]);
+        $this->post($url, ['note' => 'Private preview report decision.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
+    }
+
     public function test_reports_are_scoped_private_deduplicated_and_independently_resolved(): void
     {
         $author = User::factory()->withLaunchTerms()->create();

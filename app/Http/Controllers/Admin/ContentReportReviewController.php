@@ -10,6 +10,7 @@ use App\Support\BoundedPages;
 use App\Support\ContentReports;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
+use App\Support\ModerationAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -139,10 +140,14 @@ class ContentReportReviewController extends Controller
             $this->authorizeReviewer($request->user()->id);
             $item = DB::table('content_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             abort_unless($item->status === 'pending', 409);
-            abort_if((int) $item->reporter_id === $request->user()->id, 403);
             abort_if($item->target_type === 'property' && ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists(), 403);
             $target = ContentReports::forReview($item->target_type, $item->target_id, $item);
-            abort_if($target && ContentReports::conflicts($target, $request->user()->id), 403);
+            $conflict = (int) $item->reporter_id === $request->user()->id || ($target && ContentReports::conflicts($target, $request->user()->id));
+            if (ContentReports::previewReviewable($item->target_type)) {
+                ModerationAccess::authorizeConflict($request->user()->id, $conflict, 'content-report', $report);
+            } else {
+                abort_if($conflict, 403);
+            }
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
             $data = $request->validate([
                 'note' => 'required|string|min:8|max:1000',
