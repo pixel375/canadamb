@@ -3,23 +3,7 @@ name: Private preview WebKit companion
 on:
   push:
     branches: [main, qa/mobile-webkit-launch, qa/master-launch-batch-01]
-    paths:
-      - '.github/workflows/mobile-webkit-launch.yml'
-      - 'tests/Browser/mobile-webkit-launch.cjs'
-      - 'tests/Browser/seed-mobile-webkit-fixtures.php'
-      - 'app/**'
-      - 'bootstrap/**'
-      - 'config/**'
-      - 'database/**'
-      - 'public/**'
-      - 'resources/**'
-      - 'routes/**'
-      - '.env.example'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.*'
+    # Guarded deployment requires this exact-SHA check for every main push.
 
 permissions:
   contents: read
