@@ -17,7 +17,7 @@
         ]];
     }
 @endphp
-<x-layouts.site :title="$item->title.' | Jobs in '.$item->branch->location->name" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$jobData">
+<x-layouts.site :seo-title-override="$item->title.' in '.$item->branch->location->name.' MB | CanadaMB Jobs'" :title="$item->title.' | Jobs in '.$item->branch->location->name" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$jobData">
     <div class="container page-shell">
         <x-browse-return :url="$browseReturn"/>
         <a href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/jobs', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" class="text-link mb-4">Job board</a>
@@ -31,8 +31,7 @@
                 <div class="detail-quick-actions inline-actions"><a class="button button-primary" href="#job-apply">Apply now</a><x-content-share :url="$canonical"/></div>
             </div>
         </header>
-        <x-section-links label="Job detail sections" :links="array_filter(['job-overview' => 'Overview', 'job-description' => 'Read description', 'job-employer' => 'Employer profile', 'job-related' => ($related->isNotEmpty() ? 'Other opportunities' : null)])"/>
-        <div class="public-profile-layout">
+                <div class="public-profile-layout">
             <div class="public-profile-main">
                 <section class="panel">
                     <h2 id="job-overview" tabindex="-1" data-section-link-target>Job overview</h2>
@@ -54,7 +53,7 @@
                 <section class="panel form-stack">
                     <h2 id="job-apply" tabindex="-1" data-section-link-target>Apply for this job</h2><x-content-report-link type="job" :target="$item->id"/>
                     <p>Applications close <strong>{{ $item->closing_on->format('F j, Y') }}</strong> (Manitoba time).</p>
-                    <a href="{{ $item->apply_url }}" rel="nofollow ugc" class="button button-primary">Apply on the employer’s site <x-icon name="arrow" size="16"/></a>
+                    <a href="{{ $item->apply_url }}" rel="nofollow ugc" class="button button-primary">Apply on the employer’s site</a>
                     <p class="field-note">Applications are handled by the employer, not CanadaMB. Do not pay application fees or share sensitive information before verifying the employer.</p><a class="text-link" href="/contact?topic=business">Raise a concern about this job</a>
                     @auth
                         <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id.'/save', $browseContext) }}">@csrf @if($saved) @method('DELETE') @endif
@@ -72,7 +71,7 @@
                     <h2 id="job-employer" tabindex="-1" data-section-link-target>About the employer</h2>
                     <p><strong>{{ $item->branch->business->name }}</strong></p><p>{{ $item->branch->location->name }}</p>
                     @if(app(\App\Support\BusinessDirectory::class)->enabled(request()->attributes->get('site')))
-                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$item->branch->business->slug) }}">View business profile <x-icon name="arrow" size="16"/></a>
+                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$item->branch->business->slug) }}">View business profile</a>
                     @endif
                 </section>
             </aside>

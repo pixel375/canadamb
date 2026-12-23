@@ -4,8 +4,7 @@
         <x-member-push-button/>
         @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
             <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
-        <x-section-links label="Notification preference sections" :links="array_filter(['announcement-preferences' => $broadcastEnabled ? 'Announcements' : null, 'device-notifications' => $pushEnabled ? 'Registered devices' : null, 'discussion-alerts' => $preferencesEnabled ? 'Discussion and job alerts' : null])"/>
-        @if($broadcastEnabled)
+                @if($broadcastEnabled)
             <section class="panel form-stack">
                 <h2 id="announcement-preferences" tabindex="-1" data-section-link-target>Member announcements</h2>
                 

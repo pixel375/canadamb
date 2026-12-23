@@ -71,7 +71,7 @@ class CommentReplyTest extends TestCase
         $this->actingAs($admin)->post('https://canadamb.ca/admin/community/replies/'.$own->id, ['action' => 'approve', 'version' => $own->contentVersion()])->assertRedirect();
         $this->assertDatabaseMissing('community_notifications', ['user_id' => $author->id, 'reply_id' => $own->id]);
         $this->post('https://canadamb.ca/admin/community/replies/'.$parent->id, ['action' => 'reject', 'reason' => 'Parent removed after review.', 'version' => $parent->fresh()->contentVersion()])->assertRedirect();
-        $this->get($url)->assertOk()->assertSee($child->body)->assertDontSee($parent->body)->assertDontSee('Replying to '.$author->name);
+        $this->get($url)->assertOk()->assertSee($child->body)->assertSee('Comment removed')->assertDontSee($parent->body)->assertDontSee('Replying to '.$author->name);
         $this->get($url.'/replies/'.$parent->id)->assertNotFound();
         $this->actingAs($author)->get('https://canadamb.ca/account/community-notifications')->assertOk()->assertDontSee('replied to your comment.');
     }

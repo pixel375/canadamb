@@ -38,7 +38,7 @@
                 </nav>
                 @if($context)<a class="chat-context-card" href="{{ $context['url'] }}">
                     @if($context['thumbnail'])<img src="{{ $context['thumbnail'] }}" alt="">@endif
-                    <span><small>{{ $thread->kindLabel() }}</small><strong>{{ $context['title'] }}</strong></span><x-icon name="arrow" size="18"/>
+                    <span><small>{{ $thread->kindLabel() }}</small><strong>{{ $context['title'] }}</strong></span>
                 </a>@endif
                 @forelse($messages->reverse() as $message)
                     <article data-message-id="{{ $message->id }}" class="chat-message {{ $message->sender_id === auth()->id() ? 'is-own' : 'is-other' }}">

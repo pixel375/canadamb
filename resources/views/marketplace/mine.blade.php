@@ -25,7 +25,7 @@
                 @if(($filters['expiry'] ?? null) === 'soon')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings', array_diff_key($returnFilters, ['expiry' => true])) }}">Clear expiry filter</a>@endif
             </div>
         @endif
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/account/listings" class="panel form-stack">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
@@ -44,18 +44,6 @@
         </form>
         </details>
         <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('listing', $items->total()) }} found</p>
-        @if($canSell || $canRenew)
-            <details class="panel form-stack mb-4"><summary>Manage selected listings</summary>
-                <form method="post" id="listing-batch-status" data-review-selection data-selection-limit="10" data-listing-batch action="{{ \App\Support\LocationScope::detailUrl('/account/listings/batch-status') }}" class="form-stack mt-3">@csrf
-                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-                    <p class="field-note">Select up to ten listings below. All must be eligible for the same action; renewal returns them to moderation for another 7 days.</p>
-                    <label>Action<select name="status">@if($canSell)<option value="sold">Mark active listings sold</option>@endif @if($canRenew)<option value="pending">Renew expired listings for 7 days</option>@endif</select></label>
-                    <x-review-selection-status/>
-                    <label class="checkbox-line"><input type="checkbox" name="confirm_batch" value="1" required> Confirm changes to selected listings</label>
-                    <button class="button button-outline" data-listing-batch-submit>Apply to selected listings</button>
-                </form>
-            </details>
-        @endif
         <div class="member-listing-manager seller-listing-grid">
             @forelse($items as $item)
                 @php($sellerStatus = $item->sellerStatus($asOf))
@@ -78,16 +66,15 @@
                         @switch($sellerStatus)
                             @case('active')
                                 @if($item->expires_at?->isFuture()) Visible to buyers · Expires {{ $item->expires_at->format('M j, Y') }}
-                                @else Publication period ended. Renew for 7 days after review. @endif
+                                @else Publication period ended. Renew for 7 days. @endif
                                 @break
                             @case('pending') Awaiting moderator approval. Your listing is not public yet. @break
-                            @case('expired') @if($item->expires_at === null) Publication deadline missing. @endif No longer public. Renew after review. @break
+                            @case('expired') @if($item->expires_at === null) Publication deadline missing. @endif No longer public. Renew for 7 days. @break
                             @case('rejected') Not approved. Edit the listing before submitting it again. @break
                             @case('sold') Marked sold. No longer visible in Marketplace. @break
                         @endswitch
                     </p>
                     <div class="inline-actions seller-listing-actions">
-                        <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/history', $returnParams) }}">Status history</a>
                         @if(in_array($sellerStatus, ['sold','expired','rejected'], true))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/duplicate', $returnParams) }}">Create similar listing</a>@endif
                         @if($item->status === 'active' && $item->expires_at?->isFuture())
                             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/marketplace/'.$item->id) }}">View listing</a>
@@ -101,10 +88,6 @@
                             </form>
                         @endif
                     </div>
-                    @if($item->allowsSellerStatus('sold') || $item->allowsSellerStatus('pending'))
-                        <label class="checkbox-line"><input form="listing-batch-status" type="checkbox" name="listings[]" data-listing-batch-action="{{ $item->allowsSellerStatus('sold') ? 'sold' : 'pending' }}" value="{{ $item->id }}" aria-describedby="listing-title-{{ $item->id }} listing-status-{{ $item->id }}"> {{ $item->allowsSellerStatus('sold') ? 'Select to mark sold' : 'Select for renewal' }}</label>
-                        <input form="listing-batch-status" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
-                    @endif
                     <details class="seller-remove-listing">
                         <summary>Remove listing</summary>
                         <p class="field-note">This removes the listing from your dashboard and Marketplace. It cannot be restored here. Moderation records may be retained.</p>

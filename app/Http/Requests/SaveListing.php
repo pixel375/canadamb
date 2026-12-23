@@ -76,7 +76,7 @@ class SaveListing extends FormRequest
         $data['price_cents'] = (int) round((float) $data['price'] * 100);
         $data['negotiable'] = (bool) ($data['negotiable'] ?? false);
         // Keep the existing non-null column and use an empty value for unspecified condition.
-        $data['condition'] = $data['condition'] ?? '';
+        $data['condition'] = $data['category'] === 'food' ? '' : ($data['condition'] ?? '');
         $fields = Marketplace::FIELDS[$data['category']] ?? [];
         $data['attributes'] = array_filter(Arr::only($data['details'] ?? [], array_keys($fields)), fn ($value) => $value !== null);
         unset($data['submission_token'], $data['price'], $data['details'], $data['photos'], $data['manage_photos'], $data['photo_version'], $data['keep_photos'], $data['version']);

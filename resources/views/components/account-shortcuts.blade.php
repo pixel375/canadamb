@@ -50,9 +50,9 @@
         @endif
     @endforeach
     @can('manage-network')
-        <a class="text-link mt-3" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}">Network administration <x-icon name="arrow" size="16"/></a>
+        <a class="text-link mt-3" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin') }}">Network administration</a>
     @endcan
     @can('manage-news')
-        <a class="text-link mt-3" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/news') }}">News editorial <x-icon name="arrow" size="16"/></a>
+        <a class="text-link mt-3" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/admin/news') }}">News editorial</a>
     @endcan
 </section>

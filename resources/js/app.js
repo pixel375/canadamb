@@ -38,7 +38,7 @@ for (const radius of document.querySelectorAll('[data-radius-select]')) {
     const location = form?.querySelector('select[name="location"]');
     if (!location || !['/marketplace', '/jobs', '/real-estate', '/businesses', '/events'].includes(form.getAttribute('action'))) continue;
     const sort = form.querySelector('select[name="sort"]');
-    const hint = form.querySelector('[data-radius-hint]');
+    
     let nearest = sort?.querySelector('option[value="nearest"]');
     if (sort && !nearest) {
         nearest = new Option('Nearest community', 'nearest');
@@ -53,9 +53,6 @@ for (const radius of document.querySelectorAll('[data-radius-select]')) {
             nearest.disabled = !eligible || !radius.value;
             if (nearest.disabled && sort.value === 'nearest') sort.value = sort.options[0].value;
         }
-        if (hint) hint.textContent = eligible
-            ? 'Approximate straight-line distance between known communities, not driving distance.'
-            : 'Choose a community with known coordinates to search by distance.';
     };
     location.addEventListener('change', sync);
     radius.addEventListener('change', sync);
@@ -86,7 +83,7 @@ for (const unit of document.querySelectorAll('select[name="pay_unit"]')) {
 // Search and filter disclosures start closed on every viewport.
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {
-    if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search')) continue;
+    if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search, .browse-compact-selector')) continue;
     if (!form.querySelector('input[type="search"], input[name="q"], select[name="sort"], select[name="status"], select[name="category"], input[name="reference"], select[name="location"], select[name="signup_location"]')) continue;
     const disclosure = document.createElement('details');
     disclosure.className = 'search-disclosure compact-search-disclosure';
@@ -912,6 +909,7 @@ for (const form of document.querySelectorAll('form[data-listing-review]')) {
         showValue('price', (price === 0 ? 'Free' : new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'symbol' }).format(price) + ' CAD') + (negotiable ? ' · Negotiable' : ''));
         showValue('category', selectedLabel('category'));
         showValue('condition', selectedLabel('condition'));
+        dialog.querySelector('[data-review-condition]').hidden = value('category') === 'food';
         showValue('community', value('location_id') === 'other-rural' ? value('custom_community').trim() :
             selectedLabel('location_id') || form.querySelector('[data-listing-fixed-location]')?.value || '');
         showValue('description', value('description'));
@@ -2167,4 +2165,14 @@ for (const root of document.querySelectorAll('[data-content-share]')) {
             input.select();
         }
     });
+}
+
+// Native topic/category selects avoid duplicate navigation; the submit remains usable without JS.
+for (const select of document.querySelectorAll('[data-quick-filter]')) {
+    select.addEventListener('change', () => select.form?.requestSubmit());
+}
+for (const avatar of document.querySelectorAll('[data-member-avatar-image]')) {
+    const fallback = () => { avatar.hidden = true; };
+    avatar.addEventListener('error', fallback);
+    if (avatar.complete && !avatar.naturalWidth) fallback();
 }

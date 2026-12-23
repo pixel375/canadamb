@@ -26,7 +26,7 @@ class CommunityPublishingTest extends TestCase
             ->assertSee('No discussions match these filters')
             ->assertSee('href="/community?location=brandon"', false)
             ->assertSee('Search all Manitoba');
-        $this->assertMatchesRegularExpression('/<details class="search-disclosure"\s+open\b/', $response->getContent());
+        $this->assertDoesNotMatchRegularExpression('/<details class="search-disclosure"\s+open\b/', $response->getContent());
         $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\s+open\b/', $response->getContent());
         $this->assertSame(1, substr_count($response->getContent(), '>Clear search filters</a>'));
     }

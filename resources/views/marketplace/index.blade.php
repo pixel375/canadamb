@@ -14,7 +14,11 @@
         $marketPlace = $browseCommunity?->name;
         $distanceOrigin = isset($filters['radius']) ? $browseCommunity : null;
         $postParams = \App\Support\LocationScope::preserveAll(array_intersect_key($filters, ['category' => true, 'location' => true]));
+        $removableFilters = array_values(array_filter($removableFilters, fn ($filter) => !str_starts_with($filter['label'], 'Category:') && !str_starts_with($filter['label'], 'Category group:')));
         $visibleFilterCount = count($removableFilters) + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
+        if ($selectedGroup && count($categoryGroups[$selectedGroup]['available']) === 1) {
+            $postParams['category'] = array_key_first($categoryGroups[$selectedGroup]['available']);
+        }
         $postUrl = '/marketplace/new'.($postParams ? '?'.http_build_query($postParams) : '');
     @endphp
     <div class="container page-shell browse-page">
@@ -37,7 +41,6 @@
                     <div class="inline-actions">
                         @if($selectedGroup)
                             <a class="button button-outline" href="{{ $marketLink() }}">All main categories</a>
-                            <a class="button button-primary" href="{{ $marketLink(['group' => $selectedGroup, 'view' => 'all']) }}">View all in {{ $categoryGroups[$selectedGroup]['name'] }}</a>
                         @else
                             <a class="button button-primary" href="{{ $marketLink(['view' => 'all']) }}">View all listings</a>
                         @endif
@@ -58,13 +61,20 @@
                         @foreach($categoryGroups[$selectedGroup]['available'] as $slug => $name)
                             <a class="market-category-card market-subcategory-card" href="{{ $marketLink(['category' => $slug]) }}">
                                 <span class="market-category-name">{{ $name }}</span>
-                                <span class="market-category-link" aria-hidden="true">→</span>
+                                
                             </a>
                         @endforeach
                     </div>
                 @else
                     <div class="market-category-grid">
                         @foreach($categoryGroups as $slug => $group)
+                            @if(count($group['available']) === 1)
+                                <a class="market-category-card market-compact-category" href="{{ $marketLink(['category' => array_key_first($group['available'])]) }}">
+                                    <span class="market-category-icon" aria-hidden="true"><x-icon :name="$group['icon']" size="25"/></span>
+                                    <span class="market-category-name">{{ $slug === 'miscellaneous' ? 'Other' : $group['name'] }}</span>
+                                </a>
+                                @continue
+                            @endif
                             <article class="market-category-card market-category-parent" aria-labelledby="market-group-{{ $slug }}">
                                 <div class="market-parent-header">
                                     <span class="market-category-icon" aria-hidden="true"><x-icon :name="$group['icon']" size="25"/></span>
@@ -81,15 +91,14 @@
                                     @endforeach
                                 </nav>
                                 <a class="market-category-link market-parent-more" href="{{ $marketLink(['group' => $slug]) }}">
-                                    Browse {{ $group['name'] }} <x-icon name="arrow" size="15"/>
+                                    Browse {{ $group['name'] }}
                                 </a>
                             </article>
                         @endforeach
                         @php($propertyBrowseEnabled = \App\Support\PublicProperties::enabled(request()->attributes->get('site')))
-                        <a class="market-category-card{{ $propertyBrowseEnabled ? '' : ' market-category-upcoming' }}" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" aria-label="{{ $propertyBrowseEnabled ? 'Browse Real Estate listings' : 'Browse Real Estate categories, listings coming later' }}">
+                        <a class="market-category-card market-compact-category{{ $propertyBrowseEnabled ? '' : ' market-category-upcoming' }}" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" aria-label="{{ $propertyBrowseEnabled ? 'Browse Real Estate listings' : 'Browse Real Estate categories, listings coming later' }}">
                             <span class="market-category-icon" aria-hidden="true"><x-icon name="house" size="25"/></span>
                             <span class="market-category-name">Real Estate</span>
-                            <span class="market-category-description">Explore homes, rentals, acreages and land in a dedicated section.</span>
                             @unless($propertyBrowseEnabled)<span class="market-category-coming">Coming later</span>@endunless
                         </a>
                     </div>
@@ -99,10 +108,7 @@
             <div class="market-browse-context">
                 <div class="inline-actions">
                     <a class="text-link" href="{{ $marketLink() }}">All categories</a>
-                    @if($selectedGroup)
-                        <span aria-hidden="true">/</span>
-                        <a class="text-link" href="{{ $marketLink(['group' => $selectedGroup]) }}">{{ $categoryGroups[$selectedGroup]['name'] }}</a>
-                    @elseif(isset($filters['category']))
+                    @if(isset($filters['category']))
                         @foreach($categoryGroups as $slug => $group)
                             @if(isset($group['available'][$filters['category']]))
                                 <span aria-hidden="true">/</span>
@@ -111,18 +117,21 @@
                             @endif
                         @endforeach
                     @endif
-                    @if(isset($filters['category']))
-                        <span aria-hidden="true">/</span>
-                        <strong>{{ $categories[$filters['category']] }}</strong>
-                    @endif
                 </div>
                 @if(!isset($filters['category']) && !$selectedGroup && !isset($filters['q']))
                     <p class="field-note">Showing all current listings. <a class="text-link" href="{{ $marketLink() }}">Browse categories instead</a></p>
                 @endif
             </div>
         @endif
+        @if($selectedGroup && count($categoryGroups[$selectedGroup]['available']) > 1)
+            <nav class="market-category-grid market-subcategory-grid mb-4" aria-label="Subcategories">
+                @foreach($categoryGroups[$selectedGroup]['available'] as $slug => $name)
+                    <a class="market-category-card market-subcategory-card" href="{{ $marketLink(['category' => $slug]) }}"><span class="market-category-name">{{ $name }}</span></a>
+                @endforeach
+            </nav>
+        @endif
         <div @class(['browse-workspace' => !$isDiscovery])>
-        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any() || (!$isDiscovery && $visibleFilterCount)) open @endif>
+        <details @class(['search-disclosure', 'browse-sidebar' => !$isDiscovery]) @if($errors->any()) open @endif>
             <summary>
                 <x-icon name="search" size="18"/>
                 <span>Search Marketplace @if($visibleFilterCount) <small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small> @endif</span>
@@ -152,8 +161,8 @@
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
                 <x-more-filters :expand-active="true" :filters="$filters" :fields="['condition', 'negotiable', 'sort']">
-                <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-                <label class="checkbox"><input type="checkbox" name="negotiable" value="yes" @checked(($filters['negotiable'] ?? null) === 'yes')> Negotiable price only</label>
+                <label x-show="detailCategory !== 'food'" style="{{ ($filters['category'] ?? null) === 'food' || $selectedGroup === 'food' ? 'display:none' : '' }}">Condition<select name="condition" x-bind:disabled="detailCategory === 'food'"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label class="checkbox-line"><input type="checkbox" name="negotiable" value="yes" @checked(($filters['negotiable'] ?? null) === 'yes')> Negotiable price only</label>
                 <label>Sort by
                     <select name="sort">
                         @foreach($sortOptions as $key => $label)
@@ -208,8 +217,8 @@
                             @if($items->total())
                                 <a class="button button-outline" href="{{ $items->url(1) }}">First page of listings</a>
                             @endif
-                            @if(array_diff_key($filters, ['location' => true, 'view' => true]))
-                                <a class="button button-outline" href="{{ $marketLink(['view' => 'all']) }}">Clear search filters</a>
+                            @if(array_diff_key($filters, ['location' => true, 'view' => true, 'group' => true, 'category' => true]))
+                                <a class="button button-outline" href="{{ $marketLink(array_intersect_key($filters, ['group' => true, 'category' => true]) + ['view' => 'all']) }}">Clear search filters</a>
                             @endif
                             @if($marketPlace)
                                 <a class="button button-outline" href="{{ '/marketplace?'.http_build_query(array_diff_key($filters, ['location' => true, 'radius' => true] + (($filters['sort'] ?? null) === 'nearest' ? ['sort' => true] : [])) + ['view' => 'all', 'location' => '']) }}">Search all Manitoba</a>

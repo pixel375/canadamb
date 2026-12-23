@@ -88,9 +88,9 @@ class MarketplaceCategoryNavigationTest extends TestCase
         $this->get(self::MAIN.'/marketplace?group=vehicles&location=brandon')->assertOk()
             ->assertSee('Cars &amp; Trucks', false)
             ->assertSee('href="/marketplace?category=cars&amp;location=brandon"', false)
-            ->assertSee('href="/marketplace?group=vehicles&amp;view=all&amp;location=brandon"', false)
+            ->assertDontSee('View all in Vehicles')
             ->assertSee('href="/marketplace?location=brandon"', false)
-            ->assertDontSee('Brandon family car');
+            ->assertSee('Brandon family car')->assertDontSee('Elkhorn family car');
 
         $this->get(self::MAIN.'/marketplace?category=cars&location=brandon')->assertOk()
             ->assertSee('Brandon family car')
@@ -120,11 +120,11 @@ class MarketplaceCategoryNavigationTest extends TestCase
             ->assertSee('Cars &amp; Trucks', false)
             ->assertSee('Motorcycles &amp; Powersports', false)
             ->assertSee('href="/marketplace?category=cars"', false)
-            ->assertSee('href="/marketplace?group=vehicles&amp;view=all"', false)
-            ->assertDontSee('Used family car');
+            ->assertDontSee('View all in Vehicles')
+            ->assertSee('Used family car');
         $this->get(self::MAIN.'/marketplace?group=vehicles&view=all')->assertOk()
             ->assertSee('Used family car')->assertSee('Elkhorn truck')->assertDontSee('Kitchen sofa')
-            ->assertSee('All in Vehicles &amp; Motors', false)->assertSee('1 active filter')
+            ->assertSee('All in Vehicles &amp; Motors', false)->assertDontSee('1 active filter')
             ->assertSee('href="/marketplace?view=all">Search across all categories', false);
         $this->get(self::CITY.'/marketplace?group=vehicles&view=all')->assertOk()
             ->assertSee('Used family car')->assertDontSee('Elkhorn truck')->assertDontSee('Kitchen sofa');
@@ -163,7 +163,7 @@ class MarketplaceCategoryNavigationTest extends TestCase
         $this->assertArrayNotHasKey('category', $category['params']);
         $this->assertArrayNotHasKey('make', $category['params']);
         $this->assertSame('yes', $category['params']['negotiable']);
-        $response->assertSee('href="/marketplace?negotiable=yes&amp;view=all&amp;location="', false);
+        $response->assertDontSee('aria-label="Remove Category: Cars &amp; Trucks"', false);
         $this->get(self::MAIN.'/marketplace?negotiable=yes&view=all&location=')->assertOk()
             ->assertSee($remote->title)->assertDontSee('Fixed price car fixture');
         $this->getJson(self::CITY.'/api/v1/marketplace?negotiable=yes')->assertOk()->assertJsonPath('meta.total', 1);

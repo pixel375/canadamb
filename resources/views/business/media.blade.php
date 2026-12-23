@@ -1,8 +1,7 @@
 <x-layouts.site :title="'Media — '.$item->name">
     <div class="container page-shell form-stack">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Logo, cover and photos</h1></div></div>
-        <x-section-links label="Business media sections" :links="array_filter(['media-upload' => 'Submit image', 'media-history' => 'Submitted images'])"/>
-        <form class="panel form-stack" method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/media') }}">@csrf
+                <form class="panel form-stack" method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/media') }}">@csrf
             <h2 id="media-upload" tabindex="-1" data-section-link-target>Submit a business image</h2>
             <label>Image type<select name="kind" required><option value="logo" @selected(old('kind') === 'logo')>Logo</option><option value="cover" @selected(old('kind') === 'cover')>Cover photo</option><option value="gallery" @selected(old('kind') === 'gallery')>Gallery photo</option></select></label>
             <label>Photo<input type="file" name="photo" required accept="image/jpeg,image/png,image/webp"></label>

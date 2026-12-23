@@ -40,7 +40,7 @@ class MarketplaceController extends Controller
         // visit still starts with main categories; search, direct legacy leaf
         // links and explicit "View all" show listing results immediately.
         $isDiscovery = ! $request->is('api/*')
-            && ! isset($filters['category']) && ! isset($filters['view'])
+            && ! isset($filters['category']) && ! isset($filters['group']) && ! isset($filters['view'])
             && ! array_intersect_key($filters, array_flip(['q', 'condition', 'negotiable', 'min_price', 'max_price', 'sort', 'radius']));
         $selectedGroup = $filters['group'] ?? null;
         $query = MarketplaceSearch::matching($site, $filters, $categories->all());
@@ -61,7 +61,7 @@ class MarketplaceController extends Controller
             'items' => $items, 'filters' => $filters, 'categories' => $categories,
             'categoryGroups' => $categoryGroups, 'selectedGroup' => $selectedGroup, 'isDiscovery' => $isDiscovery,
             'removableFilters' => MarketplaceSearch::removableFilters($filters, $categories->all(), $categoryGroups),
-            'sortOptions' => MarketplaceSearch::SORT_OPTIONS, 'activeFilterCount' => count(array_diff_key($filters, ['location' => true, 'view' => true])),
+            'sortOptions' => MarketplaceSearch::SORT_OPTIONS, 'activeFilterCount' => count(array_diff_key($filters, ['location' => true, 'view' => true, 'category' => true, 'group' => true])),
             'locations' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);
     }
@@ -208,13 +208,7 @@ class MarketplaceController extends Controller
         abort_unless($this->marketplace->enabled($site), 404);
         $item = Listing::with('location')->where('user_id', $request->user()->id)
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->findOrFail($listing);
-        BoundedPages::validate($request);
-        $filters = $this->sellerReturnFilters($request);
-        $returnUrl = $this->sellerReturnPath($filters);
-        $history = DB::table('listing_status_history')->where('listing_id', $item->id)
-            ->latest('id')->paginate(30, ['id', 'previous_status', 'status', 'created_at'])->appends(['return_filters' => $filters] + LocationScope::detailParams());
-
-        return view('marketplace.history', compact('item', 'history', 'returnUrl'));
+        return redirect(LocationScope::detailUrl('/account/listings', ['reference' => $item->id]));
     }
 
     public function duplicate(Request $request, int $listing)
@@ -303,22 +297,28 @@ class MarketplaceController extends Controller
     public function status(Request $request, int $listing)
     {
         abort_unless($this->marketplace->enabled($request->attributes->get('site')), 404);
-        [$filters, $previouslyPublished] = DB::transaction(function () use ($request, $listing) {
+        [$filters, $previouslyPublished, $renewed] = DB::transaction(function () use ($request, $listing) {
             $item = $this->owned($request, $listing, true);
             $data = $request->validate(['status' => ['required', Rule::in(['removed', 'sold', 'pending'])], 'version' => 'required|string|size:64']);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Listing changed. Reload before changing status.');
             abort_unless($item->allowsSellerStatus($data['status']), 409);
             $filters = $this->sellerReturnFilters($request);
-            $this->marketplace->changeStatus($item, $data['status'], $request->user()->id);
+            $previouslyPublished = $item->published_at !== null;
+            $renewed = $data['status'] === 'pending' && $previouslyPublished
+                && PublicationPolicy::allows('listings', $request->user(), $item->location_id);
+            $this->marketplace->changeStatus($item, $renewed ? 'active' : $data['status'], $request->user()->id);
+            if ($renewed) {
+                Audit::record('marketplace.listing.auto-renewed', $request->user()->id, context: ['listing' => $item->id]);
+            }
 
-            return [$filters, $item->published_at !== null];
+            return [$filters, $previouslyPublished, $renewed];
         });
 
         $message = match ($request->input('status')) {
             'sold' => 'Listing marked sold and removed from Marketplace.',
-            'pending' => $previouslyPublished
+            'pending' => $renewed ? 'Listing renewed for 7 days.' : ($previouslyPublished
                 ? 'Renewal submitted for review. Once approved, the listing is available for another 7 days.'
-                : 'Listing submitted for review. Publication begins once approved.',
+                : 'Listing submitted for review. Publication begins once approved.'),
             'removed' => 'Listing removed from your dashboard and Marketplace.',
         };
 

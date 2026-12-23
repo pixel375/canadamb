@@ -1,8 +1,7 @@
 <x-layouts.site title="Download my data">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Account settings</a><h1>Download my data</h1><p>Export selected records associated with your account across CanadaMB communities.</p></div></div>
-        <x-section-links label="Data export sections" :links="array_filter(['export-download' => 'Choose data', 'export-included' => 'Export contents'])"/>
-        <section class="panel form-stack"><h2 id="export-download" tabindex="-1" data-section-link-target>Choose a section</h2><p>Downloads are private JSON files. Confirm your password for every download. Keep exported files secure, especially messages and property details.</p>
+                <section class="panel form-stack"><h2 id="export-download" tabindex="-1" data-section-link-target>Choose a section</h2><p>Downloads are private JSON files. Confirm your password for every download. Keep exported files secure, especially messages and property details.</p>
             <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/data-export') }}" class="form-stack">@csrf
                 <label>Data section<select name="section"><option value="profile" @selected(old('section', 'profile') === 'profile')>Account profile</option>@foreach($counts as $key => $count)<option value="{{ $key }}" @selected(old('section') === $key)>{{ ucfirst(str_replace('-', ' ', $key)) }} ({{ $count }})</option>@endforeach</select></label>
                 <label>Continue after record ID (optional)<input type="number" name="after_id" min="0" value="{{ old('after_id') }}"></label>

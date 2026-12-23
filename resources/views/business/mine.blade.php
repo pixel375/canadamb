@@ -2,8 +2,7 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My businesses</h1></div><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/new') }}"><x-icon name="plus" size="18"/> Add a business</a></div>
         <x-business-account-navigation current="profiles"/>
-        <x-section-links label="Business account sections" :links="array_filter(['managed-profiles' => 'Managed profiles', 'received-invitations' => ($pendingInvitations > 0 ? 'Pending invitations' : null), 'business-claims' => ($claimCounts->isNotEmpty() ? 'Claim requests' : null)])"/>
-        @if($pendingInvitations > 0)
+                @if($pendingInvitations > 0)
             <div class="panel form-stack mb-4">
                 <h2 id="received-invitations" tabindex="-1" data-section-link-target>{{ $pendingInvitations }} pending {{ \Illuminate\Support\Str::plural('invitation', $pendingInvitations) }}</h2>
                 <p>Review requests from business owners. No new role is granted until you accept.</p>
@@ -43,7 +42,7 @@
                             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}"><x-icon name="briefcase" size="17"/> Manage jobs</a>
                         @endif
                         @if($business->status === 'active' && app(\App\Support\BusinessDirectory::class)->enabled($site) && $business->locations->contains(fn ($branch) => $branch->isOpen() && ($site->isNetwork() || $branch->location_id === $site->location_id)))
-                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile <x-icon name="arrow" size="16"/></a>
+                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile</a>
                         @endif
                     </div>
                 </article>

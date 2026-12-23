@@ -441,7 +441,7 @@ class MarketplaceEngagementTest extends TestCase
         $this->withCookie('canadamb_community', '');
         $this->assertDatabaseCount('user_blocks', 0);
         app(Marketplace::class)->changeStatus($item, 'sold', null);
-        $this->get('https://canadamb.ca/account/saved')->assertOk()->assertDontSee('Patio set')->assertSee('Unavailable saved listings (1)');
+        $this->get('https://canadamb.ca/account/saved')->assertOk()->assertDontSee('Patio set')->assertDontSee('Unavailable saved listings');
         $this->delete($base.'/save')->assertRedirect('/account/saved');
         $this->assertDatabaseMissing('listing_favourites', ['listing_id' => $item->id, 'user_id' => $buyer->id]);
     }

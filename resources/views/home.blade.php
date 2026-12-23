@@ -96,13 +96,6 @@
                 <p class="hero-location"><x-icon name="pin" size="16"/> {{ $location ? $location->name.', Manitoba' : 'Manitoba, Canada' }}</p>
                 <h1 id="hero-title">{{ $site->tagline }}</h1>
                 <p class="hero-description">{{ $site->description }}</p>
-                @unless($preview ?? false)
-                    <div class="hero-actions">
-                        @if($enabled)<a class="button button-primary" href="/marketplace{{ $scope }}">Browse Marketplace <x-icon name="arrow" size="18"/></a>@endif
-                        @if($site->isNetwork())<a class="button button-hero" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">Explore communities</a>
-                        @elseif($enabled)<a class="button button-hero" href="{{ $homeBrowseLink('/marketplace/new') }}">Post a listing</a>@endif
-                    </div>
-                @endunless
             </div>
             @if($hero)<a class="hero-credit" href="/photo-credits">{{ $hero === 'brandon' ? 'Brandon from North Hill' : 'Canola fields in Manitoba' }}</a>@endif
         </section>
@@ -117,77 +110,68 @@
                     <a href="/marketplace{{ $scope }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="marketplace" size="23"/></span>
                         <span><strong>Marketplace</strong><small>Browse local classifieds</small></span>
-                        <x-icon name="arrow" size="17"/>
+
                     </a>
                 @endif
-                @if($enabled)
+                @if($enabled || $propertiesEnabled)
                     <a href="/real-estate{{ $scope }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="house" size="23"/></span>
                         <span><strong>Real Estate</strong><small>{{ \App\Support\PublicProperties::enabled($site) ? 'Homes, rentals and land' : 'Homes, rentals and land · Listings coming soon' }}</small></span>
-                        <x-icon name="arrow" size="17"/>
-                    </a>
-                @endif
-                @if(app(\App\Support\BusinessDirectory::class)->enabled($site))
-                    <a href="{{ $homeBrowseLink('/businesses') }}" class="home-explore-link">
-                        <span class="home-explore-icon"><x-icon name="building" size="23"/></span>
-                        <span><strong>Local businesses</strong><small>Shops and services nearby</small></span>
-                        <x-icon name="arrow" size="17"/>
+
                     </a>
                 @endif
                 @if($homeModules['community'] ?? false)
                     <a href="{{ $homeBrowseLink('/community') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="discussions" size="23"/></span>
                         <span><strong>Discussions</strong><small>Connect with your neighbours</small></span>
-                        <x-icon name="arrow" size="17"/>
+
                     </a>
                 @endif
                 @if($homeModules['events'] ?? false)
                     <a href="{{ $homeBrowseLink('/events') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="calendar" size="23"/></span>
                         <span><strong>Events</strong><small>See what's happening locally</small></span>
-                        <x-icon name="arrow" size="17"/>
+
+                    </a>
+                @endif
+                @if(app(\App\Support\BusinessDirectory::class)->enabled($site))
+                    <a href="{{ $homeBrowseLink('/businesses') }}" class="home-explore-link">
+                        <span class="home-explore-icon"><x-icon name="building" size="23"/></span>
+                        <span><strong>Businesses</strong><small>Shops and services nearby</small></span>
+
                     </a>
                 @endif
                 @if($homeModules['jobs'] ?? false)
                     <a href="{{ $homeBrowseLink('/jobs') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="briefcase" size="23"/></span>
                         <span><strong>Jobs</strong><small>Find opportunities in your area</small></span>
-                        <x-icon name="arrow" size="17"/>
-                    </a>
-                @endif
-                @if($site->isNetwork())
-                    <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" class="home-explore-link">
-                        <span class="home-explore-icon"><x-icon name="map" size="23"/></span>
-                        <span><strong>Communities</strong><small>Explore cities and towns</small></span>
-                        <x-icon name="arrow" size="17"/>
-                    </a>
-                @endif
-                @if(config('network.prelaunch') && !($preview ?? false))
-                    <a href="/move-to-manitoba" class="home-explore-link">
-                        <span class="home-explore-icon"><x-icon name="globe" size="23"/></span>
-                        <span><strong>Move to Manitoba</strong><small>Immigration and newcomer resources</small></span>
-                        <x-icon name="arrow" size="17"/>
+
                     </a>
                 @endif
                 @if($newsEnabled)
                     <a href="{{ $homeBrowseLink('/news') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="news" size="23"/></span>
-                        <span><strong>Local news</strong><small>What's happening nearby</small></span>
-                        <x-icon name="arrow" size="17"/>
+                        <span><strong>News</strong><small>What's happening nearby</small></span>
+
                     </a>
                 @endif
+                    <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" class="home-explore-link">
+                        <span class="home-explore-icon"><x-icon name="map" size="23"/></span>
+                        <span><strong>Communities</strong><small>Explore cities and towns</small></span>
+
+                    </a>
             </div>
         </aside>
         </div>
 
         @if($newsEnabled)
             <section class="homepage-section" aria-labelledby="news-title">
-                <div class="section-heading"><h2 id="news-title">Latest news</h2>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">All news <x-icon name="arrow" size="16"/></a>@endunless</div>
+                <div class="section-heading"><h2 id="news-title">Latest news</h2>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">All news</a>@endunless</div>
                 <div class="home-news-grid">
                     @forelse($articles as $article)
                                                 <article class="panel home-news-card"><p class="section-label">{{ \App\Support\News::CATEGORIES[$article->category] }} · {{ $article->location?->name ?? 'Manitoba' }}</p><h3>@if($preview ?? false){{ $article->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a>@endif</h3><p>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($article->body), 150) }}</p><p class="field-note">{{ $article->source->name }} · {{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}</p></article>
                     @empty
-                        <div class="panel home-news-empty"><x-icon name="news" size="26"/><div><h3>No published news here yet</h3><p>Check the local news section for source-attributed reports and public notices.</p>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">Browse news <x-icon name="arrow" size="16"/></a>@endunless</div></div>
+                        <div class="panel home-news-empty"><x-icon name="news" size="26"/><div><h3>No published news here yet</h3><p>Check the local news section for source-attributed reports and public notices.</p>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">Browse news</a>@endunless</div></div>
                     @endforelse
                 </div>
             </section>
@@ -198,12 +182,12 @@
         <section class="homepage-section" aria-labelledby="market-title">
             <div class="section-heading">
                 <div><p class="section-label"><x-icon name="marketplace" size="15"/> Marketplace</p><h2 id="market-title">Latest in {{ $place }}</h2></div>
-                @unless($preview ?? false)<a class="text-link" href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(['view' => 'all'] + ($site->isNetwork() && $location ? ['location' => $location->slug] : []))) }}">View all listings <x-icon name="arrow" size="16"/></a>@endunless
+                @unless($preview ?? false)<a class="text-link" href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(['view' => 'all'] + ($site->isNetwork() && $location ? ['location' => $location->slug] : []))) }}">View all listings</a>@endunless
             </div>
             @if($latest->isEmpty())
                 <div class="empty-state">
                     <span class="empty-icon"><x-icon name="tag" size="25"/></span>
-                    <div><h3>No active listings yet</h3>@unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories <x-icon name="arrow" size="15"/></a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/marketplace?view=all&amp;location=">All Manitoba listings <x-icon name="arrow" size="15"/></a>@endif</div>@endunless</div>
+                    <div><h3>No active listings yet</h3>@unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="/marketplace{{ $scope }}">Browse categories</a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/marketplace?view=all&amp;location=">All Manitoba listings</a>@endif</div>@endunless</div>
                     @unless($preview ?? false)<a class="button button-outline" href="{{ $homeBrowseLink('/marketplace/new') }}"><x-icon name="plus" size="16"/> Post a listing</a>@endunless
                 </div>
             @else
@@ -216,7 +200,7 @@
             <section class="homepage-section" aria-labelledby="business-title">
                 <div class="section-heading">
                     <h2 id="business-title">Business updates</h2>
-                    @unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/business-updates') }}">View all updates <x-icon name="arrow" size="16"/></a>@endunless
+                    @unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/business-updates') }}">View all updates</a>@endunless
                 </div>
                 <div class="panel">
                     @forelse($businessUpdates as $update)
@@ -230,7 +214,7 @@
                             <div>
                                 <h3>Discover local businesses</h3>
                                 <p>Find shops and services near you.</p>
-                                @unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="{{ $homeBrowseLink('/businesses') }}">Browse the directory <x-icon name="arrow" size="15"/></a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/businesses?location=">All Manitoba businesses <x-icon name="arrow" size="15"/></a>@endif</div>@endunless
+                                @unless($preview ?? false)<div class="home-empty-actions"><a class="text-link home-empty-link" href="{{ $homeBrowseLink('/businesses') }}">Browse the directory</a>@if($site->isNetwork() && $location)<a class="text-link home-empty-link" href="/businesses?location=">All Manitoba businesses</a>@endif</div>@endunless
                             </div>
                         </div>
                     @endforelse
@@ -249,7 +233,7 @@
                         
                     </div>
                     @unless($preview ?? false)
-                        @if($homeModules['community'] ?? false)<a class="text-link" href="{{ $homeBrowseLink('/community') }}">Explore discussions <x-icon name="arrow" size="16"/></a>@endif
+                        @if($homeModules['community'] ?? false)<a class="text-link" href="{{ $homeBrowseLink('/community') }}">Explore discussions</a>@endif
                     @endunless
                 </div>
                 <div class="community-activity home-community-grid">
@@ -276,7 +260,7 @@
                                 @endforelse
                             </div>
                             @unless($preview ?? false)
-                                <footer class="home-community-card-footer"><a href="{{ $recentDiscussions->isEmpty() ? $homeBrowseLink('/community/new') : $homeBrowseLink('/community') }}">{{ $recentDiscussions->isEmpty() ? 'Start a discussion' : 'Browse all discussions' }} <x-icon name="arrow" size="16"/></a></footer>
+                                <footer class="home-community-card-footer"><a href="{{ $recentDiscussions->isEmpty() ? $homeBrowseLink('/community/new') : $homeBrowseLink('/community') }}">{{ $recentDiscussions->isEmpty() ? 'Start a discussion' : 'Browse all discussions' }}</a></footer>
                             @endunless
                         </section>
                     @endif
@@ -307,7 +291,7 @@
                                 @endforelse
                             </div>
                             @unless($preview ?? false)
-                                <footer class="home-community-card-footer"><a href="{{ $upcomingEvents->isEmpty() ? $eventPostUrl : $homeBrowseLink('/events') }}">{{ $upcomingEvents->isEmpty() ? 'Submit an event' : 'View events calendar' }} <x-icon name="arrow" size="16"/></a></footer>
+                                <footer class="home-community-card-footer"><a href="{{ $upcomingEvents->isEmpty() ? $eventPostUrl : $homeBrowseLink('/events') }}">{{ $upcomingEvents->isEmpty() ? 'Submit an event' : 'View events calendar' }}</a></footer>
                             @endunless
                         </section>
                     @endif
@@ -335,7 +319,7 @@
                                 @endforelse
                             </div>
                             @unless($preview ?? false)
-                                <footer class="home-community-card-footer"><a href="{{ $homeBrowseLink('/jobs') }}">Browse local jobs <x-icon name="arrow" size="16"/></a></footer>
+                                <footer class="home-community-card-footer"><a href="{{ $homeBrowseLink('/jobs') }}">Browse local jobs</a></footer>
                             @endunless
                         </section>
                     @endif
@@ -347,11 +331,11 @@
         <section class="network-strip" aria-label="Manitoba community network">
             <span class="location-icon"><x-icon name="building"/></span>
             @if($site->isNetwork())
-                <div><h2>Explore the Manitoba network</h2><p>Browse any community on CanadaMB or visit its dedicated website when available.</p></div>
-                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">All communities <x-icon name="arrow" size="16"/></a>
+                <div><h2>Explore Manitoba Communities</h2><p>Discover towns and cities across Manitoba and find local listings, news and events.</p></div>
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">All communities</a>
             @else
-                <div><h2>Explore Manitoba</h2><p>Find other Manitoba communities on CanadaMB.</p></div>
-                <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">View communities <x-icon name="arrow" size="16"/></a>
+                <div><h2>Explore Manitoba Communities</h2><p>Discover towns and cities across Manitoba.</p></div>
+                <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">View communities</a>
             @endif
         </section>
         @if($site->isNetwork() && $activePortals->isNotEmpty())
@@ -360,7 +344,7 @@
                     <a class="panel home-portal-link" href="{{ \App\Support\NetworkUrl::to($portal) }}">
                         <span class="home-portal-accent" style="background:{{ $portal->accentCss() }}"></span>
                         <span><strong>{{ $portal->name }}</strong><small>{{ $portal->location->name }}, Manitoba</small></span>
-                        <x-icon name="arrow" size="18"/>
+
                     </a>
                 @endforeach
             </section>

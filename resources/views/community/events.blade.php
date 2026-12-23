@@ -27,19 +27,18 @@
             $periodParams = array_diff_key($returnFilters, ['period' => true, 'month' => true, 'day' => true, 'page' => true]);
             $periodUrl = fn (?string $period) => '/events'.(($query = http_build_query($periodParams + ($period ? ['period' => $period] : []))) ? '?'.$query : '');
         @endphp
-        <nav class="discussion-category-nav event-date-shortcuts mb-4" aria-label="Event date shortcuts">
-            @foreach(['' => 'All upcoming', 'weekend' => 'This weekend', 'week' => 'Next 7 days', 'today' => 'Today', 'month' => 'Next 30 days'] as $key => $label)
-                <a class="discussion-filter-chip" href="{{ $periodUrl($key ?: null) }}" @if(($filters['period'] ?? '') === $key && !isset($filters['month']) && !isset($filters['day'])) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
-        <nav class="discussion-category-nav mb-4" aria-label="Event categories">
-            <a class="discussion-filter-chip" href="{{ $categoryUrl(null) }}" @if(!isset($filters['category'])) aria-current="page" @endif>All categories</a>
-            @foreach(\App\Support\Community::EVENTS as $key => $label)
-                <a class="discussion-filter-chip" href="{{ $categoryUrl($key) }}" @if(($filters['category'] ?? null) === $key) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
+        <form class="browse-compact-selector mb-4" method="get" action="/events">
+            @foreach(array_diff_key($periodParams, ['category' => true]) as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+            <label class="sr-only" for="event-period">Period</label><select id="event-period" name="period" data-quick-filter>
+                @foreach(['' => 'All upcoming', 'weekend' => 'This weekend', 'week' => 'Next 7 days', 'today' => 'Today', 'month' => 'Next 30 days'] as $key => $label)<option value="{{ $key }}" @selected(($filters['period'] ?? '') === $key)>{{ $label }}</option>@endforeach
+            </select>
+            <label class="sr-only" for="event-category">Category</label><select id="event-category" name="category" data-quick-filter><option value="">All categories</option>
+                @foreach(\App\Support\Community::EVENTS as $key => $label)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $label }}</option>@endforeach
+            </select>
+            <button type="submit" class="button button-outline">Apply</button>
+        </form>
         <div class="browse-workspace">
-        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleCount) open @endif>
+        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Event filters @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/events" class="panel filter-bar">
             <label>Search events<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
@@ -113,7 +112,7 @@
                     <h2><a href="{{ $eventDetailUrl($item->id) }}">{{ $item->title }}</a></h2>
                     <p>{{ $item->venue }} · {{ \App\Support\Community::EVENTS[$item->category] }}</p>
                     @if(!$item->isDateOnly() && $item->localStart()->isPast() && $item->localEnd()?->isFuture())<p class="field-note">In progress</p>@endif
-                    @if($item->endLabel())<p class="field-note">{{ $item->isDateOnly() ? 'Through' : 'Ends' }} {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ $eventDetailUrl($item->id) }}">Event details <x-icon name="arrow" size="16"/></a>
+                    @if($item->endLabel())<p class="field-note">{{ $item->isDateOnly() ? 'Through' : 'Ends' }} {{ $item->endLabel('M j · g:i a T') }}</p>@endif<p class="field-note">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->body), 160) }}</p><a class="text-link" href="{{ $eventDetailUrl($item->id) }}">Event details</a>
                     @if(isset($discussionIds[$item->id]))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$discussionIds[$item->id]) }}">Discussion <x-icon name="messages" size="16"/></a>@endif
                 </div></article>
             @empty

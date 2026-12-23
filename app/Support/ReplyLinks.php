@@ -38,14 +38,29 @@ final class ReplyLinks
         }
     }
 
-    private static function visibleLinks()
+    private static function visibleLinks(bool $approvedOnly = true)
     {
         return DB::table('community_reply_links as links')
             ->join('community_replies as child', 'child.id', '=', 'links.reply_id')
             ->join('community_replies as parent', 'parent.id', '=', 'links.parent_reply_id')
             ->whereColumn('child.thread_id', 'parent.thread_id')
             ->whereColumn('parent.id', '<', 'child.id')
-            ->where('parent.status', 'approved');
+            ->when($approvedOnly, fn ($query) => $query->where('parent.status', 'approved'));
+    }
+
+    public static function displayReplies(CommunityThread $thread)
+    {
+        return $thread->replies()->where(function ($query) {
+            $query->where('status', 'approved');
+            if (self::enabled()) {
+                $query->orWhere(fn ($removed) => $removed->whereIn('status', ['withdrawn', 'rejected'])
+                    ->whereExists(fn ($links) => $links->selectRaw('1')->from('community_reply_links as edges')
+                        ->join('community_replies as child', 'child.id', '=', 'edges.reply_id')
+                        ->whereColumn('edges.parent_reply_id', 'community_replies.id')
+                        ->whereColumn('child.thread_id', 'community_replies.thread_id')
+                        ->whereIn('child.status', ['approved', 'withdrawn', 'rejected'])));
+            }
+        });
     }
 
     public static function publicParents(CommunityThread $thread, array $ids): array
@@ -54,9 +69,12 @@ final class ReplyLinks
             return [];
         }
 
-        return self::visibleLinks()->where('child.thread_id', $thread->id)->where('child.status', 'approved')
+        return self::visibleLinks(false)->where('child.thread_id', $thread->id)->where('child.status', 'approved')
             ->whereIn('child.id', $ids)->leftJoin('users as authors', 'authors.id', '=', 'parent.author_id')
-            ->get(['child.id as child_id', 'parent.id', 'parent.body', 'authors.name as author_name'])->keyBy('child_id')->all();
+            ->select(['child.id as child_id', 'parent.id', 'parent.status'])
+            ->selectRaw("CASE WHEN parent.status = 'approved' THEN parent.body ELSE NULL END AS body")
+            ->selectRaw("CASE WHEN parent.status = 'approved' THEN authors.name ELSE NULL END AS author_name")
+            ->get()->keyBy('child_id')->all();
     }
 
     public static function approvedParentAuthor(CommunityThread $thread, CommunityReply $reply): ?int

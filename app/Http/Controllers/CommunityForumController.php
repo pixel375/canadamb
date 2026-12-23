@@ -105,7 +105,7 @@ class CommunityForumController extends Controller
 
         $browseContext = BrowseReturn::read($request, 'from_discussions');
         $browseReturn = BrowseReturn::url($browseContext);
-        $replies = $item->replies()->where('status', 'approved')->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
+        $replies = ReplyLinks::displayReplies($item)->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
         $replyLinksEnabled = ReplyLinks::enabled();
         $parents = ReplyLinks::publicParents($item, $replies->pluck('id')->all());
         $replyTo = null;
@@ -294,7 +294,7 @@ class CommunityForumController extends Controller
 
     public function updateReply(Request $request, int $reply)
     {
-        [$returnPath, $changed] = DB::transaction(function () use ($request, $reply) {
+        [$returnPath, $changed, $approved] = DB::transaction(function () use ($request, $reply) {
             $initial = $this->ownedReplyQuery($request)->findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $this->ownedReplyQuery($request)->lockForUpdate()->findOrFail($reply);
@@ -304,14 +304,15 @@ class CommunityForumController extends Controller
             $data['return_filters'] = $this->workspaceReturnFilters($request, replies: true);
             $changed = $item->body !== $data['body'];
             if ($changed) {
-                $item->forceFill(['body' => $data['body'], 'status' => 'pending'])->save();
+                $approvedEdit = $item->status === 'approved' && PublicationPolicy::allows('replies', $request->user(), $thread->location_id);
+                $item->forceFill(['body' => $data['body'], 'status' => $approvedEdit ? 'approved' : 'pending'])->save();
                 Audit::record('community.reply.edited', $request->user()->id, context: ['reply' => $reply]);
             }
 
-            return [$this->replyReturnPath($item, $data), $changed];
+            return [$this->replyReturnPath($item, $data), $changed, $item->status === 'approved'];
         }, attempts: 3);
 
-        return redirect($returnPath)->with('status', $changed ? 'Reply submitted for review.' : 'No changes. Your reply status is unchanged.');
+        return redirect($returnPath)->with('status', $changed ? ($approved ? 'Reply updated.' : 'Reply submitted for review.') : 'No changes. Your reply status is unchanged.');
     }
 
     private function replyReturnPath(CommunityReply $item, array $origin): string
@@ -387,7 +388,7 @@ class CommunityForumController extends Controller
     {
         $item = $this->visible($request)->findOrFail($thread);
         $approved = $item->replies()->where('status', 'approved')->findOrFail($reply);
-        $position = $item->replies()->where('status', 'approved')->where('id', '<=', $approved->id)->count();
+        $position = ReplyLinks::displayReplies($item)->where('id', '<=', $approved->id)->count();
         $page = (int) ceil($position / 25);
         $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, ($page > 1 ? ['page' => $page] : []) + BrowseReturn::read($request, 'from_discussions'), '#reply-'.$approved->id));
 

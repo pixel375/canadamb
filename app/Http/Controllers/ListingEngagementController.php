@@ -72,12 +72,6 @@ class ListingEngagementController extends Controller
         abort_unless($this->marketplace->enabled($site), 404);
         BoundedPages::validate($request, 'page', 'unavailable_page');
         $filters = $this->savedFilters($request);
-        $unavailable = DB::table('listing_favourites')->join('listings', 'listings.id', '=', 'listing_favourites.listing_id')
-            ->where('listing_favourites.user_id', $request->user()->id)
-            ->when($site->location_id, fn ($query, $id) => $query->where('listings.location_id', $id))
-            ->where(function ($query) {
-                $query->where('listings.status', '!=', 'active')->orWhereNull('listings.expires_at')->orWhere('listings.expires_at', '<=', now());
-            })->orderByDesc('listing_favourites.listing_id')->paginate(15, ['listing_favourites.listing_id'], 'unavailable_page')->appends($filters + LocationScope::detailParams());
         $matching = $this->marketplace->visible($site)->whereExists(function ($query) use ($request) {
             $query->selectRaw('1')->from('listing_favourites')->whereColumn('listing_id', 'listings.id')->where('user_id', $request->user()->id);
         });
@@ -93,14 +87,7 @@ class ListingEngagementController extends Controller
             default => $items->latest('published_at'),
         };
         $items = $items->latest('id')->paginate(18)->appends($filters + LocationScope::detailParams());
-        if ($items->currentPage() > 1) {
-            $unavailable->appends(['page' => $items->currentPage()]);
-        }
-        if ($unavailable->currentPage() > 1) {
-            $items->appends(['unavailable_page' => $unavailable->currentPage()]);
-        }
-
-        return view('marketplace.saved', compact('items', 'filters', 'total', 'unavailable', 'categories', 'places'));
+        return view('marketplace.saved', compact('items', 'filters', 'total', 'categories', 'places'));
     }
 
     public function clearUnavailable(Request $request)

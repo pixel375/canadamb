@@ -1,8 +1,7 @@
 <x-layouts.site title="Submit an event">
     <div class="container page-shell narrow">
         <div class="page-intro"><div><h1>Submit an event</h1>@if($source)<p>Choose new dates. The original event stays unchanged.</p>@endif</div></div>
-        <x-section-links label="Event form sections" :links="['event-info-heading' => 'Event information', 'event-schedule-heading' => 'Dates and time', 'event-description-heading' => 'Description', 'event-submit' => 'Submit']"/>
-        <form method="post" action="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" class="panel form-stack">@csrf
+                <form method="post" action="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" class="panel form-stack">@csrf
             <x-shared-publication-note/>
             <h2 id="event-info-heading" tabindex="-1" class="section-link-target">Event information</h2>
             <label>Title<input name="title" required maxlength="140" value="{{ old('title', $source?->title) }}"></label>

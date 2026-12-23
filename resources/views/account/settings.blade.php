@@ -1,18 +1,7 @@
 <x-layouts.site title="My settings">
     <div class="container page-shell narrow compact-account-settings">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My settings</h1></div></div>
-        <x-section-links label="Settings sections" :links="array_filter([
-            'display-name-heading' => 'Display name',
-            'email-notifications-heading' => $emailPreferences !== null ? 'Email notifications' : null,
-            'profile-picture' => ($avatarEnabled || $avatar?->image_path) ? 'Profile picture' : null,
-            'public-profile-heading' => $profilePreferences !== null ? 'Public profile' : null,
-            'weather-location-heading' => 'Weather',
-            'device-preferences-heading' => 'Device',
-            'account-privacy-heading' => 'Account and privacy',
-            'direct-messaging-preferences' => ($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled()) ? 'Messaging' : null,
-            'account-security-heading' => 'Security',
-        ])"/>
-        <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">
+                <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">
             @csrf
             <input type="hidden" name="version" value="{{ old('version', $member->profileVersion()) }}">
             <h2 id="display-name-heading" tabindex="-1" class="section-link-target">Public display name</h2>
@@ -121,7 +110,7 @@
                 <?php $settingsSite = request()->attributes->get("site"); $savedCommunity = \App\Support\LocationScope::preferred($settingsSite, request()->cookie(\App\Support\LocationScope::PREFERENCE_COOKIE)); ?>
                 <strong>Browsing community</strong>
                 <p>{{ $settingsSite->isNetwork() ? ($savedCommunity?->name ?? "All Manitoba") : $settingsSite->location?->name }}</p>
-                <a class="text-link" href="{{ $settingsSite->isNetwork() ? '/communities' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Change community <x-icon name="arrow" size="16"/></a>
+                <a class="text-link" href="{{ $settingsSite->isNetwork() ? '/communities' : \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Change community</a>
             </div>
             <label>Appearance
                 <select id="theme-choice-settings">

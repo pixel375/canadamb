@@ -107,6 +107,19 @@ final class BusinessVerification
         return self::enabled() && Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']);
     }
 
+    public static function verifiedOwner(Business $business): bool
+    {
+        if (! Schema::hasColumns('business_verifications', ['invalidated_at', 'confirmed_at', 'reviewer_id'])) {
+            return false;
+        }
+
+        return $business->members()->wherePivot('role', 'owner')->whereNotNull('users.email_verified_at')
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('business_verifications')
+                ->where('business_verifications.business_id', $business->id)->whereColumn('business_verifications.user_id', 'users.id')
+                ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id'))
+            ->pluck('users.id')->contains(fn ($id) => ! AccountRestrictions::blocked((int) $id));
+    }
+
     public static function current(int $business, int $member): ?object
     {
         if (! Schema::hasColumns('business_verifications', ['invalidated_at', 'confirmed_at'])) {

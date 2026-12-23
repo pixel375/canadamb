@@ -78,6 +78,11 @@ class PublicationPolicyTest extends TestCase
         $active = Listing::where('title', 'Established member desk')->sole();
         $this->assertSame('active', $active->status);
         $this->assertNotNull($active->expires_at);
+        $active->forceFill(['expires_at' => now()->subMinute()])->save();
+        $this->post('https://brandonmb.ca/account/listings/'.$active->id.'/status', ['status' => 'pending', 'version' => $active->reviewVersion()])->assertRedirect()->assertSessionHasNoErrors();
+        $active->refresh();
+        $this->assertSame('active', $active->status);
+        $this->assertTrue($active->expires_at->isFuture());
         $this->post('https://brandonmb.ca/community', ['title' => 'Garden discussion', 'body' => 'A community gardening discussion.', 'category' => 'general'])->assertRedirect();
         $thread = CommunityThread::sole();
         $this->assertSame('approved', $thread->status);

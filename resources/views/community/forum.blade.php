@@ -16,7 +16,7 @@
                 <h1>Discussions</h1>
                 <p>Ask questions, share recommendations, and see what's happening nearby.</p>
             </div>
-            <div class="discussion-intro-actions">
+            <div class="discussion-intro-actions compact-forum-actions">
                 @auth
                     @if(auth()->user()->hasVerifiedEmail())
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">My discussions</a>
@@ -25,25 +25,28 @@
                 @endauth
                 <a class="button button-primary" href="{{ $postUrl }}"><x-icon name="plus" size="17"/> Start a discussion</a>
                 @if($eventsEnabled)
-                    <a class="button button-outline" href="{{ $eventUrl }}"><x-icon name="calendar" size="17"/> Submit an event</a>
+                    <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($forumSite, '/events', $forumPlace) }}">Events</a>
                 @endif
             </div>
         </div>
 
         <div class="discussion-hub">
-            @if($eventsEnabled)<nav class="discussion-mobile-jumps" aria-label="Jump to discussion sections"><a class="button button-outline" href="#discussion-feed-title">Topics</a><a class="button button-outline" href="#discussion-events-title"><x-icon name="calendar" size="16"/> Upcoming events</a></nav>@endif
             <section class="discussion-feed" aria-labelledby="discussion-feed-title">
                 <div class="discussion-section-heading">
                     <h2 id="discussion-feed-title">Browse discussions</h2>
                     <span class="discussion-count">{{ $threads->total() }} {{ \Illuminate\Support\Str::plural('topic', $threads->total()) }}</span>
                 </div>
-                <nav class="discussion-category-nav" aria-label="Discussion categories">
-                    <a class="discussion-filter-chip" href="/community{{ $categoryParams ? '?'.http_build_query($categoryParams) : '' }}" aria-current="{{ isset($filters['category']) ? 'false' : 'page' }}">All topics <small>{{ $categoryCounts->sum() }}</small></a>
-                    @foreach(\App\Support\Community::FORUMS as $key => $label)
-                        <a class="discussion-filter-chip" href="/community?{{ http_build_query(['category' => $key] + $categoryParams) }}" aria-current="{{ ($filters['category'] ?? null) === $key ? 'page' : 'false' }}">{{ $label }} <small>{{ $categoryCounts[$key] ?? 0 }}</small></a>
-                    @endforeach
-                </nav>
-                <details class="search-disclosure" @if($errors->any() || $visibleCount) open @endif>
+                <form class="browse-compact-selector" method="get" action="/community">
+                    @foreach($categoryParams as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                    <label class="sr-only" for="forum-topic">Topic</label>
+                    <select id="forum-topic" name="category" data-quick-filter><option value="">All topics</option>
+                        @foreach(\App\Support\Community::FORUMS as $key => $label)
+                            <option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="button button-outline">Apply</button>
+                </form>
+                <details class="search-disclosure" @if($errors->any()) open @endif>
                     <summary><x-icon name="search" size="18"/> <span>Search discussions @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
                     <form method="get" action="/community" class="panel filter-bar">
                         <label>Search discussions<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search conversations"></label>
@@ -101,7 +104,7 @@
                                 <p class="discussion-topic-excerpt">{{ \Illuminate\Support\Str::limit($thread->body, 150) }}</p>
                                 <div class="discussion-topic-footer">
                                     <span class="discussion-topic-author">
-                                        <span class="discussion-mini-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($thread->author?->name ?? 'M', 0, 1)) }}</span>
+                                        <x-member-avatar :member="$thread->author" class="discussion-mini-avatar"/>
                                         @if($thread->author)
                                             <a href="{{ \App\Support\LocationScope::detailUrl('/users/'.$thread->author->id) }}">{{ $thread->author->name }}</a>
                                         @else
@@ -128,7 +131,7 @@
                             <h2 id="discussion-events-title">Upcoming events</h2>
                             <p>Events over the next 60 days.</p>
                         </div>
-                        <a class="discussion-events-browse" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'] ?? null)) }}" aria-label="Open the full events calendar"><x-icon name="arrow" size="19"/></a>
+                        
                     </div>
                     <div class="discussion-timeline">
                         @if($eventDays->isEmpty())
@@ -161,7 +164,7 @@
                         @endif
                     </div>
                     <div class="discussion-events-footer">
-                        <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'] ?? null)) }}">Full events calendar <x-icon name="arrow" size="16"/></a>
+                        <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/events', \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location'] ?? null)) }}">Full events calendar</a>
                         <a class="text-link" href="{{ $eventUrl }}">Suggest an event</a>
                     </div>
                 </aside>

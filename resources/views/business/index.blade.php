@@ -16,7 +16,7 @@
             $resettableFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'name'))->count();
             $visibleFilterCount = $resettableFilterCount + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         @endphp
-        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
+        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Find businesses @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form action="/businesses" method="get" class="panel filter-bar">
             <label>Business or service<input type="search" name="q" placeholder="Search names and services" value="{{ $filters['q'] ?? '' }}" maxlength="100"></label>
@@ -39,12 +39,14 @@
         </details>
         <div class="browse-results-column">
                 <x-browse-filter-chips path="/businesses" :filters="$filters"/>
-        <section class="panel business-category-discovery" aria-labelledby="business-category-heading">
-            <div class="section-heading"><h2 id="business-category-heading">Browse by category</h2><a class="text-link" href="{{ $clearUrl }}">View all businesses</a></div>
             <?php
                 $categoryIcons = ['retail' => 'shopping-bag', 'food' => 'building', 'services' => 'briefcase', 'trades' => 'settings', 'health' => 'shield', 'agriculture' => 'tractor', 'arts' => 'calendar', 'other' => 'layers'];
                 $categoryParams = \App\Support\LocationScope::preserveAll(array_diff_key($activeFilters, ['category' => true]));
             ?>
+        @if(empty($filters['category']))
+        <section class="panel business-category-discovery" aria-labelledby="business-category-heading">
+            <div class="section-heading"><h2 id="business-category-heading">Browse by category</h2><a class="text-link" href="{{ $clearUrl }}">View all businesses</a></div>
+
             <nav class="business-category-grid" aria-label="Business categories">
                 @foreach($categories as $key => $category)
                     <a class="business-category-tile" href="/businesses?{{ http_build_query($categoryParams + ['category' => $key]) }}" @if(($activeFilters['category'] ?? null) === $key) aria-current="page" @endif>
@@ -54,6 +56,7 @@
                 @endforeach
             </nav>
         </section>
+        @else<a class="text-link mb-3" href="{{ $clearUrl }}">All business categories</a>@endif
         <section class="market-results" aria-labelledby="business-results-title">
             <div class="market-results-heading">
                 <div>
@@ -82,10 +85,11 @@
                     </div>
                 </div>
             @else
+                @php($businessLogos = \App\Support\BusinessMedia::approvedLogos($businesses->pluck('id')->all()))
                 <div class="place-grid">
                     @foreach($businesses as $business)
                         <article class="panel business-result-card">
-                            <span class="location-icon mb-2"><x-icon :name="$categoryIcons[$business->category] ?? 'building'"/></span>
+                            <a class="location-icon business-card-logo mb-2" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}" aria-label="View {{ $business->name }}">@if($logo = $businessLogos->get($business->id))<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="" loading="lazy" decoding="async">@else<x-icon :name="$categoryIcons[$business->category] ?? 'building'"/>@endif</a>
                             <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}">{{ $business->name }}</a></h3>
                             @if(isset($filters['radius']))
                                 @php

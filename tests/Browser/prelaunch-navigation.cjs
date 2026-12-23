@@ -335,8 +335,8 @@ const fs = require('node:fs');
                     const categoryForm = page.locator('form.filter-bar[action="/marketplace"]');
                     const checkActiveFilters = async () => {
                         const details = page.locator('details.search-disclosure').filter({ has: categoryForm });
-                        check(await details.evaluate(el => el.open), 'Active Marketplace filters should be visible');
-                        check(await details.locator(':scope > summary').textContent().then(text => text.includes('active filter')), 'Active Marketplace filter count missing');
+                        check(await details.evaluate(el => !el.open), 'Marketplace filters should start collapsed');
+                        await details.locator(':scope > summary').click();
                     };
                     await checkActiveFilters();
                     const mileage = categoryForm.locator('input[name="mileage_max"]');
@@ -398,7 +398,7 @@ const fs = require('node:fs');
                             } else {
                                 const radius = form.getByRole('combobox', { name: 'Search radius' });
                                 check(await radius.isVisible(), 'Network job radius control missing');
-                                check(await radius.getAttribute('aria-describedby') === 'community-radius-help', 'Radius help not associated with control');
+                                check(await radius.isDisabled(), 'Radius must be disabled without a selected community');
                             }
                         }
                         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Expanded filters overflow: ' + host + path + ' ' + width);
@@ -496,7 +496,7 @@ const fs = require('node:fs');
                     'Events timeline is not integrated into Discussions');
                 check(await page.locator('.discussion-empty-actions a[href="/community/new"]').count() > 0,
                     'Empty discussions have no useful first-post action');
-                check(await page.locator('.discussion-category-nav a').count() >= 6,
+                check(await page.locator('#forum-topic option').count() >= 6,
                     'Discussion topics are missing their browse categories');
                 check(await page.locator('a[href="/community/new?type=event"]').count() > 0,
                     'No event-request entry point from Discussions');

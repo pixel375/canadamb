@@ -3,8 +3,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnUrl }}">My listings</a><h1>{{ $item->exists ? 'Edit listing' : 'Post a listing' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">A new listing using your previous details. Previous photos are not copied.</p>@endif
-        <x-section-links label="Listing form sections" :links="['listing-details-heading' => 'Item details', 'listing-price-heading' => 'Price', 'listing-photos-heading' => 'Photos', 'listing-location-heading' => 'Location', 'listing-submit' => 'Review and save']"/>
-        <form class="listing-editor-form form-stack" @unless($item->exists) data-listing-review @endunless method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
+                <form class="listing-editor-form form-stack" @unless($item->exists) data-listing-review @endunless method="post" enctype="multipart/form-data" action="{{ $item->exists ? \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id) : \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}" x-data="{ category: @js(old('category', $item->category ?? '')) }">
             @csrf
             @unless($item->exists)
                 @php($oldToken = old('submission_token'))
@@ -20,14 +19,14 @@
             <label>Title<input name="title" value="{{ old('title', $item->title) }}" required maxlength="120" placeholder="e.g. Solid oak dining table"></label>
             <label>Description<textarea data-character-count name="description" rows="5" required maxlength="5000" placeholder="Describe your item and anything a buyer should know.">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
             <div class="form-grid">
-                <label>Category<select name="category" x-model="category" required><option value="">Choose a subcategory</option>
+                <label>Category<select name="category" x-model="category" required><option value="">Choose category</option>
                     @foreach(\App\Support\MarketplaceCategories::grouped($categories->all()) as $group)
                         <optgroup label="{{ $group['name'] }}">
                             @foreach($group['available'] as $key => $label)<option value="{{ $key }}" @selected(old('category', $item->category) === $key)>{{ $label }}</option>@endforeach
                         </optgroup>
                     @endforeach
                 </select></label>
-                <label>Condition (optional)<select name="condition"><option value="" @selected(blank(old('condition', $item->condition)))>Not applicable / not specified</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label x-show="category !== 'food'" style="{{ old('category', $item->category) === 'food' ? 'display:none' : '' }}">Condition<select name="condition" x-bind:disabled="category === 'food'" @disabled(old('category', $item->category) === 'food')><option value="" @selected(blank(old('condition', $item->condition)))>Not applicable / not specified</option>@foreach($conditions as $key => $label)<option value="{{ $key }}" @selected(old('condition', $item->condition) === $key)>{{ $label }}</option>@endforeach</select></label>
             </div>
             <p class="field-note" x-show="category === 'food'" style="{{ old('category', $item->category) === 'food' ? '' : 'display:none' }}">Only lawful, safe food may be listed by authorized sellers. Follow the <a href="/policies">food listing rules</a>.</p>
             @foreach($fields as $category => $attributes)
@@ -107,11 +106,10 @@
                             <div><dt>Price</dt><dd data-review-value="price"></dd></div>
                             <div><dt>Category</dt><dd data-review-value="category"></dd></div>
                             <div><dt>Community</dt><dd data-review-value="community"></dd></div>
-                            <div><dt>Condition</dt><dd data-review-value="condition"></dd></div>
+                            <div data-review-condition><dt>Condition</dt><dd data-review-value="condition"></dd></div>
                         </dl>
                         <p class="listing-review-description" data-review-value="description"></p>
                         <div><h3>Photos</h3><p class="field-note" data-review-value="photo-count"></p><div class="listing-photo-preview" data-review-photos hidden></div></div>
-                        <p class="field-note">Your listing will be published or sent for moderation under the existing posting rules.</p>
                         <div class="listing-review-actions">
                             <button type="button" class="button button-outline" data-review-edit autofocus>Edit listing</button>
                             <button type="button" class="button button-primary" data-review-submit>Submit listing</button>

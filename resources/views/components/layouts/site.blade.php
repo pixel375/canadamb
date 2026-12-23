@@ -1,4 +1,4 @@
-@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false])
+@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false, 'seoTitleOverride' => null])
 <!doctype html>
 <html lang="en-CA">
 <head>
@@ -7,7 +7,7 @@
     @php
         $seoPlace = $site->location?->name ?? 'Manitoba';
         $brand = $site->name.' '.$seoPlace.' Community';
-        $seoTitle = $title ? $title.' | '.$brand : ($site->seo_title ?? $brand);
+        $seoTitle = $seoTitleOverride ?? ($title ? $title.' | '.$brand : ($site->seo_title ?? $brand));
         $seoDescription = \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($description ?? $site->overrides['seo_description'] ?? $site->description ?? '')), 160);
         $seoLanding = request()->is('/', 'marketplace', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news', 'real-estate', 'communities', 'faq', 'about', 'contact', 'safety', 'privacy-overview', 'photo-credits');
         // Filter combinations and pagination are useful to visitors, but
@@ -137,7 +137,7 @@
                 <x-icon name="search" size="19"/>
                 <input type="search" name="q" maxlength="100" aria-label="Search {{ $quickLabel }}" placeholder="Search {{ $quickLabel }}" value="{{ $quickTerm }}">
                 @if($quickLocation !== null)<input type="hidden" name="location" value="{{ $quickLocation }}">@endif
-                <button class="header-search-submit" type="submit" aria-label="Submit {{ $quickLabel }} search"><x-icon name="arrow" size="18"/></button>
+                <button class="header-search-submit" type="submit" aria-label="Submit {{ $quickLabel }} search"><x-icon name="search" size="18"/></button>
             </form>
         @endif
         <div class="header-actions">
@@ -256,7 +256,7 @@
                 <label class="sr-only" for="site-drawer-query">Search {{ $quickLabel }}</label>
                 <input id="site-drawer-query" type="search" name="q" placeholder="Search {{ $quickLabel }}" maxlength="100" value="{{ $quickTerm }}">
                 @if($quickLocation !== null)<input type="hidden" name="location" value="{{ $quickLocation }}">@endif
-                <button type="submit" aria-label="Submit {{ $quickLabel }} search"><x-icon name="arrow" size="18"/></button>
+                <button type="submit" aria-label="Submit {{ $quickLabel }} search"><x-icon name="search" size="18"/></button>
             </form>
             @if($marketEnabled)<a class="button button-primary site-drawer-post" href="{{ $browseLink('/marketplace/new') }}"><x-icon name="plus" size="18"/> Post a listing</a>@endif
         </div>
@@ -292,7 +292,7 @@
         @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="20"/> Events</a>@endif
         <hr>
         <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="map" size="20"/> Communities</a>
-        @if(config('network.prelaunch'))<a href="/move-to-manitoba" @if(request()->is('move-to-manitoba*')) aria-current="page" @endif><x-icon name="map" size="20"/> Move to Manitoba</a>@endif
+
         @auth
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}"><x-icon name="person" size="20"/> My Profile</a>
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}"><x-icon name="settings" size="20"/> Settings</a>
@@ -332,7 +332,7 @@
         @elseif($browsePlace)
             @php($dedicated = $browsePlace->site)
             @if($dedicated?->status === 'active' && $dedicated->domain)
-                <div class="container community-switch-banner"><a href="{{ \App\Support\NetworkUrl::to($dedicated) }}">Visit {{ $dedicated->name }} — your CanadaMB account works there too. <x-icon name="arrow" size="16"/></a></div>
+                <div class="container community-switch-banner"><a href="{{ \App\Support\NetworkUrl::to($dedicated) }}">Visit {{ $dedicated->name }} — your CanadaMB account works there too.</a></div>
             @endif
         @endif
     @endunless
@@ -401,7 +401,7 @@
 @unless($chat)
 <footer class="site-footer">
     <div class="container footer-inner">
-        <div>
+        <div class="footer-identity">
             <strong>{{ $site->name }}</strong>
             <p>Independent Manitoba community network.</p>
             @php($supportEmail = $site->contact_email ?: \App\Support\NetworkUrl::main()->contact_email)
@@ -409,7 +409,6 @@
                 <p>{{ $supportEmail }}</p>
             @endif
             @unless($isPreview)<small class="site-build-version" data-build-version="{{ config('release.version') }}">v{{ config('release.version') }}</small>@endunless
-        </div>
         @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
             <div class="pwa-install" id="pwa-install" hidden>
                 <button class="button button-outline" type="button" id="pwa-install-button"
@@ -418,17 +417,17 @@
                 <noscript><p>App installation requires JavaScript and a supported browser.</p></noscript>
             </div>
         @endif
+        </div>
         <nav aria-label="Footer">
-            @if($site->isNetwork())<a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">Manitoba communities</a>
-            @else<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main()) }}">Part of CanadaMB</a>@endif
+            @if($site->isNetwork())<a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}">Communities</a>
+            @else<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Communities</a>@endif
             <a href="/about">About us</a>
         <a href="/faq">FAQ</a>
         @if(config('network.prelaunch'))<a href="/move-to-manitoba">Move to Manitoba</a>@endif
             <a href="/contact">Contact us</a>
-            <a href="/safety">Safety and help</a>
-            <a href="/privacy-overview">Privacy overview</a>
-            <a href="/policies">Community policies</a>
-            <a href="/photo-credits">Photo credits</a>
+            <a href="/safety">Safety</a>
+            <a href="/privacy-overview">Privacy</a>
+            <a href="/policies">Policies</a>
         </nav>
     </div>
 </footer>

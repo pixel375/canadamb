@@ -60,7 +60,7 @@ class MarketplaceTest extends TestCase
             ->assertSee('href="#listing-seller"', false)
             ->assertSee('href="/marketplace?category=furniture"', false)
             ->assertDontSee('href="/marketplace?category=furniture&amp;location=brandon"', false)
-            ->assertSee('Oak table in Brandon | Marketplace | CanadaMB Manitoba Community')
+            ->assertSee('Oak table for sale in Brandon MB | CanadaMB Marketplace')
             ->assertSee('Member since');
         $this->get(self::CITY."/marketplace/$item->id")
             ->assertOk()->assertSee('<link rel="canonical" href="'.self::CITY."/marketplace/$item->id".'">', false)
@@ -232,7 +232,7 @@ class MarketplaceTest extends TestCase
         $rural = Listing::where('title', 'Rural bookshelf')->sole();
         $this->get(self::CITY.'/account/listings/'.$sold->id.'/duplicate')->assertOk()->assertSee('A new listing using your previous details. Previous photos are not copied.')->assertSee('Sold patio set');
         $this->assertDatabaseCount('listings', 4);
-        $this->get(self::CITY.'/account/listings/'.$sold->id.'/history')->assertOk()->assertSee('Status history');
+        $this->get(self::CITY.'/account/listings/'.$sold->id.'/history')->assertRedirect('/account/listings?reference='.$sold->id);
         $this->get(self::CITY.'/account/listings/'.$rural->id.'/duplicate')->assertNotFound();
         $this->actingAs($other)->get(self::MAIN.'/account/listings/'.$sold->id.'/history')->assertNotFound();
         $this->actingAs($seller);

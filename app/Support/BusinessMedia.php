@@ -26,6 +26,17 @@ final class BusinessMedia
         return self::enabled() ? self::approvedQuery($business)->orderBy('id')->get() : collect();
     }
 
+    public static function approvedLogos(array $businesses): Collection
+    {
+        if ($businesses === [] || ! self::enabled()) {
+            return collect();
+        }
+
+        return DB::table('business_profile_media')->whereIn('business_id', $businesses)->where('kind', 'logo')
+            ->where('status', 'approved')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id')
+            ->orderBy('id')->get()->groupBy('business_id')->map(fn ($rows) => $rows->first());
+    }
+
     public static function approvedPhoto(int $business, int $media): ?object
     {
         return self::enabled() ? self::approvedQuery($business)->where('id', $media)->first() : null;

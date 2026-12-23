@@ -372,7 +372,7 @@ const fs = require('node:fs');
                 const response = await page.goto(host + route);
                 check(response && response.ok(), 'Filtered browse request failed: ' + route);
                 const sidebar = page.locator('.browse-workspace > details.browse-sidebar');
-                check(await sidebar.evaluate(el => el.open), 'Active filter hidden: ' + route);
+                check(await sidebar.evaluate(el => el.open) === (route.startsWith('/jobs') || route.startsWith('/real-estate')), 'Unexpected filter disclosure state: ' + route);
                 check(await sidebar.locator('summary').first().textContent().then(value => value.includes('active filter')), 'Active filter count missing: ' + route);
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Filtered browse overflow: ' + route + ' at ' + width);
             }
@@ -536,13 +536,8 @@ const fs = require('node:fs');
 
 
 
-        const checkSectionLinks = async (expected) => {
-            const links = page.locator('.section-links a');
-            check(await links.count() === expected, 'Wrong number of section shortcuts');
-            check(await links.evaluateAll(nodes => nodes.every(a => {
-                const target = document.getElementById(a.hash.slice(1));
-                return target && target.tabIndex === -1 && a.getBoundingClientRect().height >= 44;
-            })), 'Section shortcut has no focusable target or touch size');
+        const checkSectionLinks = async () => {
+            check(await page.locator('.section-links a').count() === 0, 'Redundant same-page section shortcuts');
         };
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
@@ -561,8 +556,7 @@ const fs = require('node:fs');
             await checkSectionLinks(5);
             const title = page.locator('input[name="title"]');
             await title.fill('Unsaved section navigation fixture');
-            await page.locator('.section-links').getByRole('link', { name: 'Photos', exact: true }).click();
-            check(new URL(page.url()).hash === '#listing-photos-heading', 'Listing photo section shortcut failed');
+            await page.locator('#listing-photos-heading').scrollIntoViewIfNeeded();
             check(await title.inputValue() === 'Unsaved section navigation fixture', 'Section navigation lost unsaved listing values');
             await title.fill('');
             check(await page.locator('select[name="location_id"] option:checked').innerText() === 'Brandon', 'New listing lost browsing community');
@@ -651,8 +645,7 @@ const fs = require('node:fs');
             await page.getByRole('link', { name: 'Prepare a private property draft' }).click();
             check(await page.locator('.listing-editor-section').count() === 4, 'Private property editor missing sections');
             await checkSectionLinks(5);
-            await page.locator('.section-links').getByRole('link', { name: 'Private information', exact: true }).click();
-            check(new URL(page.url()).hash === '#property-private-heading', 'Property private information shortcut failed');
+            await page.locator('#property-private-heading').scrollIntoViewIfNeeded();
             check(await page.locator('select[name="location_id"] option:checked').innerText() === 'Brandon', 'Property draft lost community');
             check(await page.locator('select[name="transaction"]').inputValue() === 'rent', 'Property draft lost rental selection');
             const input = page.locator('[data-listing-photos][data-photo-ready="true"]');
@@ -1081,7 +1074,7 @@ const fs = require('node:fs');
             check((await page.goto(host + '/account/saved?q=oak&sort=price-low')).ok(), 'Saved listings search failed');
             check(await page.locator('.saved-listing-card').count() === 1, 'Saved listing not found');
             const savedFilters = page.locator('.saved-search-disclosure');
-            check(await savedFilters.evaluate(el => el.open), 'Saved listing filters hidden');
+            check(await savedFilters.evaluate(el => !el.open), 'Saved listing filters should stay collapsed');
             check(await savedFilters.locator('summary').textContent().then(value => value.includes('2 active filters')), 'Saved listing filter count incorrect');
             check(await page.locator('.saved-navigation [aria-current="page"]').count() === 1, 'Saved navigation state missing');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Saved listings overflow');
@@ -1090,7 +1083,7 @@ const fs = require('node:fs');
             await savedFilters.locator('summary').click();
             check(await page.locator('select[name="sort"]').isVisible(), 'Job sort missing');
             await page.goto(host + '/account/saved-jobs?sort=closing');
-            check(await savedFilters.evaluate(el => el.open), 'Applied saved jobs sort hidden');
+            check(await savedFilters.evaluate(el => !el.open), 'Applied saved jobs filters should stay collapsed');
             check(await page.locator('select[name="sort"]').inputValue() === 'closing', 'Saved jobs sort lost');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Saved jobs overflow');
             check((await page.goto(host + '/account/messages?q=BOOKSHELF+OAK')).ok(), 'Conversation search failed');

@@ -148,7 +148,7 @@ final class OwnerNotifications
         }
 
         return match ($kind) {
-            'listing' => $base.'/'.$target.'/history',
+            'listing' => $base.'?reference='.$target,
             'discussion', 'reply', 'event' => $base.'?reference='.$target,
             'business-profile' => $base.'/'.$target,
             'business-claim' => $base.'?claim_reference='.$target,

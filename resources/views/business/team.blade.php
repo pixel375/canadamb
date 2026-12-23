@@ -2,8 +2,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>{{ $item->name }} team</h1></div></div>
         <x-business-management-navigation :business="$item" current="team"/>
-        <x-section-links label="Team management sections" :links="array_filter(['team-members' => 'Team members', 'team-permissions' => 'Role permissions', 'team-requests' => ($accessEnabled ? 'Invitations and transfers' : null), 'team-grant' => (!$accessEnabled && \App\Support\BusinessAccess::legacyGrantAllowed() && $isOwner && $item->status === 'active' ? 'Add member' : null)])"/>
-        <section class="panel form-stack"><h2 id="team-members" tabindex="-1" data-section-link-target>Team members ({{ $members->count() }})</h2>
+                <section class="panel form-stack"><h2 id="team-members" tabindex="-1" data-section-link-target>Team members ({{ $members->count() }})</h2>
             @foreach($members as $member)
                 <article class="item-row business-team-row"><div><strong>{{ $member->name }}</strong>
                     <p><span class="member-listing-status">{{ ucfirst($member->pivot->role) }}</span> @if($member->id === auth()->id()) · You @endif</p></div>

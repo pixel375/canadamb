@@ -61,7 +61,11 @@ class MobileNavigationTest extends TestCase
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $page);
                 if (in_array($page, ['marketplace', 'businesses', 'jobs', 'real-estate', 'community', 'events'], true)) {
-                    $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                    if (in_array($page, ['jobs', 'real-estate'], true)) {
+                        $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                    } else {
+                        $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                    }
                     $this->assertStringContainsString('1 active filter', $response, $page);
                 } else {
                     $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
@@ -73,7 +77,11 @@ class MobileNavigationTest extends TestCase
                 $response = $this->get("https://$host/$route")->assertOk()->getContent();
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $route);
-                $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $route);
+                if (str_starts_with($route, 'marketplace') || str_starts_with($route, 'businesses')) {
+                    $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $route);
+                } else {
+                    $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $route);
+                }
                 $this->assertStringContainsString('1 active filter', $response, $route);
                 $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"[^>]*\\bopen\\b/', $response, $route);
             }
@@ -85,14 +93,8 @@ class MobileNavigationTest extends TestCase
         $this->actingAs(User::factory()->create());
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $html = $this->get("https://$host/account/settings")->assertOk()
-                ->assertSee('aria-label="Settings sections"', false)->getContent();
-            preg_match('/<nav class="section-links"[^>]*>(.*?)<\\/nav>/s', $html, $navigation);
-            $this->assertArrayHasKey(1, $navigation);
-            preg_match_all('/href="#([a-z-]+)"/', $navigation[1], $links);
-            $this->assertGreaterThanOrEqual(5, count($links[1]));
-            foreach ($links[1] as $id) {
-                $this->assertSame(1, substr_count($html, 'id="'.$id.'"'), $id);
-            }
+                ->assertDontSee('aria-label="Settings sections"', false)->getContent();
+            $this->assertStringNotContainsString('class="section-links"', $html);
         }
     }
 
@@ -105,7 +107,7 @@ class MobileNavigationTest extends TestCase
                 $default = $this->get($base.'?sort=recent')->assertOk()->getContent();
                 $this->assertMatchesRegularExpression('/<details class="search-disclosure compact-search-disclosure saved-search-disclosure"\\s*>/', $default);
                 $active = $this->get($base.'?q=0')->assertOk()->assertSee('1 active filter')->getContent();
-                $this->assertMatchesRegularExpression('/<details class="search-disclosure compact-search-disclosure saved-search-disclosure"\\s+open\\s*>/', $active);
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure compact-search-disclosure saved-search-disclosure"\\s*>/', $active);
             }
         }
     }

@@ -98,7 +98,7 @@ class OwnerNotificationsTest extends TestCase
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->actingAs($member)->get($host.'/account/notifications')->assertOk()->assertSee('Your Marketplace listing expired.')
                 ->assertSee('action="/account/notifications/updates/'.DB::table('owner_notifications')->value('id').'/open"', false);
-            $this->get($host.'/account/listings/'.$listing->id.'/history')->assertOk()->assertSee($listing->title);
+            $this->get($host.'/account/listings/'.$listing->id.'/history')->assertRedirect('/account/listings?reference='.$listing->id);
         }
         $admin = User::factory()->withLaunchTerms()->create(['role' => 'super_admin']);
         $this->actingAs($admin)->get('https://canadamb.ca/admin/notifications')->assertOk()->assertSee('Expired: 1')->assertDontSee($listing->title);

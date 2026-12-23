@@ -53,6 +53,10 @@ final class MarketplaceSearch
             unset($filters['group']);
         }
 
+        if (($filters['category'] ?? null) === 'food' || ($filters['group'] ?? null) === 'food') {
+            unset($filters['condition']);
+        }
+
         return $filters;
     }
 

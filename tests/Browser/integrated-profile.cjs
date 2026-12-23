@@ -299,7 +299,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await owned.getByRole('link', { name: 'Manage profile' }).click();
             await page.waitForURL(url => url.origin === host && /^\/account\/businesses\/\d+$/.test(url.pathname));
             await visit(host, claimPath);
-            check(await page.getByText('Owner-managed profile', { exact: true }).isVisible(), 'Public owner-managed label missing');
+            check(await page.getByText('Owner-managed profile', { exact: true }).count() === 0, 'Legacy owner-managed label should be removed');
             check(!(await page.locator('main').innerText()).includes(claimEmail), 'Private claim contact exposed');
         }
         console.log('PASS: H02/QA-09 ordinary ownership claim, independent moderator approval and mirrored management access');

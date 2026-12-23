@@ -141,7 +141,7 @@
                     <div>
                         <h3>Property listings are being prepared</h3>
                         <p>Browse the available categories and filters while we prepare the advertising and verification process. No properties are being advertised here yet.</p>
-                        <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/marketplace', $selectedLocation) }}">Browse other Marketplace listings <x-icon name="arrow" size="16"/></a>
+                        <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/marketplace', $selectedLocation) }}">Browse other Marketplace listings</a>
                     </div>
                 </div>
             @elseif($items->isEmpty())

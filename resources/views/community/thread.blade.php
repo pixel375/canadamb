@@ -1,7 +1,7 @@
 @php($currentSite = request()->attributes->get('site'))
 @php($canParticipate = auth()->check() && auth()->user()->hasVerifiedEmail())
 @php($reportsEnabled = $canParticipate && \App\Support\ContentReports::enabled())
-<x-layouts.site :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical">
+<x-layouts.site :seo-title-override="$item->title.' in '.($item->location ? $item->location->name.' MB' : 'Manitoba').' | CanadaMB Discussions'" :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical">
     <div class="container page-shell discussion-thread-shell">
         <x-browse-return :url="$browseReturn"/>
         <nav class="discussion-breadcrumb" aria-label="Discussion navigation">
@@ -30,7 +30,7 @@
                 </div>
                 <h1 id="discussion-title">{{ $item->title }}</h1>
                 <div class="discussion-author-line">
-                    <span class="discussion-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($item->author?->name ?? 'M', 0, 1)) }}</span>
+                    <x-member-avatar :member="$item->author" class="discussion-avatar"/>
                     <div class="discussion-author-copy">
                         <strong>
                             @if($item->author)
@@ -81,7 +81,7 @@
                 @if($related->isNotEmpty())
                     <section class="panel discussion-related"><h2>Related discussions</h2>@foreach($related as $topic)<div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$topic->id) }}">{{ $topic->title }}</a><p class="field-note">{{ $topic->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $topic->replies_count) }}</p></div>@endforeach</section>
                 @endif
-                <a class="discussion-thread-all" href="{{ \App\Support\LocationScope::browseUrl($currentSite, '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="arrow" size="16"/> Browse more discussions</a>
+                <a class="discussion-thread-all" href="{{ \App\Support\LocationScope::browseUrl($currentSite, '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"> Browse more discussions</a>
             </aside>
 
             <section id="discussion-replies" class="panel discussion-replies" aria-labelledby="discussion-replies-heading">
@@ -93,8 +93,11 @@
                 </header>
                 @forelse($replies as $reply)
                     <article class="discussion-reply" id="reply-{{ $reply->id }}">
+                        @if($reply->status !== 'approved')
+                            <p class="field-note"><em>Comment removed</em></p>
+                        @else
                         @if((int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" :reports-enabled="$reportsEnabled" compact/></span>@endif
-                        <span class="discussion-avatar discussion-reply-avatar" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($reply->author?->name ?? 'M', 0, 1)) }}</span>
+                        <x-member-avatar :member="$reply->author" class="discussion-avatar discussion-reply-avatar"/>
                         <div class="discussion-reply-content">
                             <div class="discussion-reply-byline" data-reply-byline>
                                 <strong>
@@ -107,10 +110,14 @@
                                 <time datetime="{{ $reply->created_at->toIso8601String() }}">{{ $reply->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</time>
                             </div>
                             @if($parent = $parents[$reply->id] ?? null)
+                                @if($parent->status !== 'approved')
+                                    <div class="discussion-parent-reference"><small>Replying to</small><em>Comment removed</em></div>
+                                @else
                                 <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id, $browseContext) }}">
                                     <small>Replying to {{ $parent->author_name ?? 'Former member' }}</small>
                                     <span>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($parent->body), 140) }}</span>
                                 </a>
+                                @endif
                             @endif
                             <p class="prose-text" data-reply-text>{{ $reply->body }}</p>
                             <div class="discussion-comment-actions">
@@ -120,6 +127,7 @@
                             @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
                             </div>
                         </div>
+                        @endif
                     </article>
                 @empty
                     <div class="discussion-no-replies">
@@ -157,7 +165,7 @@
                     <div class="discussion-reply-submit">
 
                         <x-posting-terms/>
-            <button class="button button-primary" type="submit"><x-icon name="arrow" size="17"/> Post reply</button>
+            <button class="button button-primary" type="submit"> Post reply</button>
                     </div>
                 </form>
             @elseif(auth()->check())

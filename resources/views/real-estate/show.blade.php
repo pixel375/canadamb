@@ -1,9 +1,8 @@
-<x-layouts.site :title="$item->title.' | Real Estate in '.$item->location->name" :description="\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->description), 155)" :canonical="$canonical">
+<x-layouts.site :seo-title-override="$item->title.($item->transaction === 'rent' ? ' for rent in ' : ' for sale in ').$item->location->name.' MB | CanadaMB Real Estate'" :title="$item->title.' | Real Estate in '.$item->location->name" :description="\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->description), 155)" :canonical="$canonical">
     <div class="container page-shell property-private-detail">
         <x-browse-return :url="$browseReturn"/>
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Real Estate listings</a>
-        <x-section-links label="Property listing sections" :links="array_filter(['property-overview' => 'Overview', 'property-photos' => ($item->photos->isNotEmpty() ? 'View photos' : null), 'property-description' => 'Property details', 'property-safety' => 'Safety tips', 'property-related' => ($related->isNotEmpty() ? 'Nearby properties' : null)])"/>
-        <article class="panel">
+                <article class="panel">
             <p class="section-label">{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ $item->location->name }}, Manitoba</p>
             <h1 id="property-overview" tabindex="-1" data-section-link-target>{{ $item->title }}</h1>
             <p class="property-result-price">${{ number_format($item->price_cents / 100, $item->price_cents % 100 === 0 ? 0 : 2) }}{{ $item->transaction === 'rent' ? ' / month' : '' }}</p>

@@ -1,5 +1,5 @@
 @php($currentSite = request()->attributes->get('site'))
-<x-layouts.site :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical">
+<x-layouts.site :seo-title-override="$item->title.' for sale in '.$item->location->name.' MB | CanadaMB Marketplace'" :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical">
     <div class="container page-shell">
         <x-browse-return :url="$browseReturn"/>
         <nav class="listing-breadcrumb" aria-label="Breadcrumb">
@@ -7,13 +7,12 @@
             <span aria-hidden="true">/</span>
             <a class="text-link" href="/marketplace?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter(['category' => $item->category, 'location' => $currentSite->isNetwork() ? \App\Support\LocationScope::currentBrowsing($currentSite)?->slug : null]))) }}">{{ $item->categoryRecord->name }}</a>
         </nav>
-        <x-section-links label="Listing sections" :links="array_filter(['listing-photos' => 'View photos', 'listing-description' => 'Item description', 'listing-safety' => 'Safety tips', 'listing-similar' => ($related->isNotEmpty() ? 'Similar items' : null), 'listing-recent' => ($recent->isNotEmpty() ? 'Nearby items' : null)])"/>
-        <div class="listing-detail-layout">
+                <div class="listing-detail-layout">
             <article class="panel listing-detail">
                 <h1>{{ $item->title }}</h1>
                 <p class="listing-price">{{ $item->priceLabel() }} <small>{{ $item->negotiable ? 'Negotiable' : '' }}</small></p>
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
-                <div class="listing-key-facts">@if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif<span><x-icon name="photo" size="16"/> {{ $item->media->count() }} {{ \Illuminate\Support\Str::plural('photo', $item->media->count()) }}</span></div>
+                <div class="listing-key-facts">@if($item->category !== 'food' && isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif</div>
                 <div class="detail-quick-actions inline-actions">
                     <a class="button button-primary" href="#listing-seller">{{ auth()->id() === $item->user_id ? 'Manage listing' : 'Seller and contact' }}</a>
                     <x-content-share :url="$canonical"/>
@@ -40,7 +39,6 @@
                                     <img data-gallery-preview alt="">
                                     <button type="button" class="listing-gallery-arrow" data-gallery-next aria-label="Next photo">›</button>
                                 </div>
-                                <p class="listing-lightbox-hint">Use the arrow keys to browse, or Escape to close.</p>
                             </div>
                         </dialog>
                     </div>
@@ -62,9 +60,9 @@
             <aside class="listing-detail-aside" aria-label="Seller and other listings">
                 <section class="panel seller-panel">
                     <h2 id="listing-seller" tabindex="-1" data-section-link-target>Seller</h2>
-                    <div class="listing-seller-identity"><span class="message-avatar"><x-icon name="person" size="24"/></span><div><p class="seller-name"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id) }}">{{ $item->seller->name }}</a></p>
+                    <div class="listing-seller-identity"><x-member-avatar :member="$item->seller" class="message-avatar"/><div><p class="seller-name"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id) }}">{{ $item->seller->name }}</a></p>
                     <p class="seller-since">Member since {{ $item->seller->created_at->format('F Y') }}</p></div></div>
-                    <a class="text-link seller-inventory-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id, [], '#member-listings') }}">View seller profile · {{ $sellerListingCount }} active {{ \Illuminate\Support\Str::plural('listing', $sellerListingCount) }} <x-icon name="arrow" size="16"/></a>
+                    <a class="text-link seller-inventory-link" href="{{ \App\Support\LocationScope::detailUrl('/users/'.$item->seller->id, [], '#member-listings') }}">View seller profile · {{ $sellerListingCount }} active {{ \Illuminate\Support\Str::plural('listing', $sellerListingCount) }}</a>
                     @auth
                         @if($item->user_id === auth()->id())
                             <a class="button button-primary seller-action" href="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/edit') }}">Edit listing</a>

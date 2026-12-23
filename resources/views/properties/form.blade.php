@@ -4,8 +4,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $workspacePath }}">Private property drafts</a><h1>{{ $item->exists ? 'Edit private property draft' : 'New private property draft' }}</h1><p>Only you and authorized reviewers can access a submitted draft.</p></div></div>
         @if($duplicating ?? false)<p class="notice">Copied property details only. Private address, legal land description, availability date, photos and review declarations are not copied. Review the information before saving a new private draft.</p>@endif
-        <x-section-links label="Property form sections" :links="['property-overview-heading' => 'Overview', 'property-features-heading' => 'Features', 'property-private-heading' => 'Private information', 'property-photos-heading' => 'Photos', 'property-submit' => 'Save draft']"/>
-        <form method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/properties'.($item->exists ? '/'.$item->id : '')) }}" class="form-stack">@csrf
+                <form method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/properties'.($item->exists ? '/'.$item->id : '')) }}" class="form-stack">@csrf
             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             @unless($item->exists)
                 <input type="hidden" name="submission" value="{{ $errors->has('submission') ? \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id) : old('submission', \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id)) }}">

@@ -9,7 +9,7 @@
         @if($newcomerComposer)
             <a class="text-link mb-4" href="/move-to-manitoba/discussions"><x-icon name="arrow-left" size="16"/> Back to newcomer discussions</a>
         @else
-            <a class="text-link mb-4" href="/community{{ $locationParams ? '?'.http_build_query($locationParams) : '' }}"><x-icon name="arrow" size="16"/> Back to Discussions</a>
+            <a class="text-link mb-4" href="/community{{ $locationParams ? '?'.http_build_query($locationParams) : '' }}"> Back to Discussions</a>
         @endif
         <div class="page-intro">
             <div>
@@ -23,8 +23,7 @@
         </nav>
         @if($postType === 'event')
             @if($source)<p class="notice">Choose new dates. Your original event stays unchanged.</p>@endif
-            <x-section-links label="Event form sections" :links="['event-info-heading' => 'Event information', 'event-schedule-heading' => 'Dates and time', 'event-description-heading' => 'Description', 'event-submit' => 'Submit']"/>
-            <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/events', $browsePlace) }}" class="panel form-stack">
+                        <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/events', $browsePlace) }}" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
                 <h2 id="event-info-heading" tabindex="-1" class="section-link-target">Event information</h2>
@@ -45,8 +44,7 @@
             <div class="discussion-form-footer" id="event-submit" tabindex="-1" data-section-link-target>@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
-            <x-section-links label="Discussion form sections" :links="['discussion-info-heading' => 'Discussion information', 'discussion-body-heading' => 'Your post', 'discussion-submit' => 'Submit']"/>
-            <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" class="panel form-stack">
+                        <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
                 @if($newcomerComposer)

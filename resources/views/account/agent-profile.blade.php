@@ -1,8 +1,7 @@
 <x-layouts.site title="Real estate agent profile">
     <div class="container page-shell narrow">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">My properties</a><h1>Real estate agent profile</h1></div></div>
-        <x-section-links label="Agent profile sections" :links="array_filter(['agent-status' => $profile ? 'Application status' : null, 'agent-application' => (!$profile || $profile->status !== 'revoked') ? 'Application form' : null])"/>
-        @if($profile)
+                @if($profile)
             <section class="panel form-stack">
                 <h2 id="agent-status" tabindex="-1" data-section-link-target>{{ ucfirst($profile->status) }}</h2>
                 @if($profile->status === 'pending')<p>Your agent profile is pending approval.</p>@elseif($card)<p>{{ $card['name'] }} · {{ $card['brokerage'] }} · {{ $card['designation'] }}</p>@elseif($profile->status === 'approved')<p>Registration confirmation needs renewal before your agent profile can be shown.</p>@endif

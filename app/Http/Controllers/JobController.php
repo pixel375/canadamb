@@ -9,6 +9,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BrowseReturn;
 use App\Support\BusinessActors;
+use App\Support\BusinessVerification;
 use App\Support\CommunityRadius;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
@@ -121,7 +122,7 @@ class JobController extends Controller
         $data = $this->postingData($request);
         $branch = $employer->openLocations()->findOrFail($data['business_location_id']);
         LocationScope::forPublication($site, $branch->location_id);
-        DB::transaction(function () use ($request, $employer, $data) {
+        $published = DB::transaction(function () use ($request, $employer, $data) {
             Business::lockForUpdate()->findOrFail($employer->id);
             $current = $this->lockedEmployer($request, $employer->id);
             $branch = $current->openLocations()->findOrFail($data['business_location_id']);
@@ -133,10 +134,16 @@ class JobController extends Controller
                 throw ValidationException::withMessages(['title' => 'A matching open or pending posting already exists at this branch. Edit the existing posting instead.']);
             }
             $job = JobPosting::create($data + ['author_id' => $request->user()->id]);
+            if (BusinessVerification::verifiedOwner($current)) {
+                $job->forceFill(['status' => 'approved', 'published_at' => now()])->save();
+                Audit::record('jobs.auto-approved', $request->user()->id, context: ['job' => $job->id]);
+            }
             Audit::record('jobs.submitted', $request->user()->id, context: ['job' => $job->id]);
+
+            return $job->status === 'approved';
         });
 
-        return redirect($this->employerReturnPath($business, $filters))->with('status', 'Job submitted for review.');
+        return redirect($this->employerReturnPath($business, $filters))->with('status', $published ? 'Job published.' : 'Job submitted for review.');
     }
 
     public function duplicate(Request $request, int $business, int $job)
@@ -191,20 +198,23 @@ class JobController extends Controller
                     ->whereIn('status', ['pending', 'approved'])->where('closing_on', '>=', $this->jobs->closingToday())->exists()) {
                     throw ValidationException::withMessages(['title' => 'A matching open or pending posting already exists at this branch.']);
                 }
-                $item->forceFill(['status' => 'pending']);
-                if ($renewal) {
+                $eligible = $item->status !== 'rejected' && BusinessVerification::verifiedOwner($employer);
+                $item->forceFill(['status' => $eligible ? 'approved' : 'pending']);
+                if ($eligible) {
+                    $item->published_at = $renewal ? now() : ($item->published_at ?? now());
+                } elseif ($renewal) {
                     $item->published_at = null;
                 }
                 $item->save();
                 Audit::record('jobs.revised', $request->user()->id, context: ['job' => $job]);
 
-                return true;
+                return $item->status;
             }
 
             return false;
         });
 
-        return redirect($this->employerReturnPath($business, $filters))->with('status', $changed ? 'Job submitted for review.' : 'No changes. Your posting status is unchanged.');
+        return redirect($this->employerReturnPath($business, $filters))->with('status', $changed === 'approved' ? 'Job published.' : ($changed ? 'Job submitted for review.' : 'No changes. Your posting status is unchanged.'));
     }
 
     public function withdraw(Request $request, int $business, int $job)

@@ -2,6 +2,17 @@
     <div class="container page-shell">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Manage business updates</h1><p>{{ $item->name }} · Updates on this portal</p></div></div>
         <x-business-management-navigation :business="$item" current="updates"/>
+        @if($item->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
+            <form method="post" class="panel form-stack mb-4" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates') }}">@csrf
+                <input type="hidden" name="return_to_updates" value="1">
+                <h2>Post an update</h2>
+                <label>Branch<select name="business_location_id" required>@foreach($branches->filter(fn ($branch) => $branch->isOpen()) as $branch)<option value="{{ $branch->id }}" @selected(old('business_location_id') == $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
+                <label>Type<select name="type">@foreach(['update' => 'Update', 'announcement' => 'Announcement', 'promotion' => 'Promotion'] as $type => $label)<option value="{{ $type }}" @selected(old('type') === $type)>{{ $label }}</option>@endforeach</select></label>
+                <label>Title<input name="title" required maxlength="140" value="{{ old('title') }}"></label>
+                <label>Update<textarea name="body" required maxlength="3000" rows="4">{{ old('body') }}</textarea></label>
+                <x-posting-terms/><button class="button button-primary">Post update</button>
+            </form>
+        @endif
         
         @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
         @php($ownerFilterCount = collect($filters)->filter(fn ($value, $key) => filled($value) && $key !== 'status' && ($key !== 'sort' || $value !== 'newest'))->count())
@@ -11,7 +22,7 @@
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
             @endforeach
         </nav>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
         <form class="panel saved-search" method="get">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
 <label>Reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label><label>Search updates<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>@if($filters['status'] ?? null)<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif<label>Type<select name="type"><option value="">All types</option>@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected(($filters['type'] ?? '') === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label><label>Branch<select name="branch"><option value="">All branches</option>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int) ($filters['branch'] ?? 0) === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label><label>Sort<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="oldest" @selected(($filters['sort'] ?? '') === 'oldest')>Oldest</option></select></label><button class="button button-primary">Filter updates</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates') }}">Reset</a></form>
@@ -37,14 +48,14 @@
                         <label class="checkbox-line"><input form="update-batch" type="checkbox" name="updates[]" value="{{ $update->id }}"> Select for withdrawal</label>
                         <input form="update-batch" type="hidden" name="versions[{{ $update->id }}]" value="{{ $update->reviewVersion() }}">
                         @if($item->status === 'active' && $update->branch->isOpen())
-                            <details><summary>Edit and submit for review</summary>
+                            <details><summary>Edit update</summary>
                                 <form method="post" class="form-stack mt-2" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/updates/'.$update->id) }}">@csrf @method('PUT')
                                     <x-return-filter-fields :filters="$returnFilters"/>
                                     <input type="hidden" name="version" value="{{ $update->reviewVersion() }}">
                                     <label>Type<select name="type">@foreach(['announcement','promotion','update'] as $type)<option value="{{ $type }}" @selected($update->type === $type)>{{ ucfirst($type) }}</option>@endforeach</select></label>
                                     <label>Title<input name="title" maxlength="140" required value="{{ $update->title }}"></label>
                                     <label>Update<textarea data-character-count name="body" required maxlength="3000" rows="5">{{ $update->body }}</textarea><small class="field-note" data-character-feedback></small></label>
-                                    <p class="field-note">Changed approved content is hidden until independently reviewed again.</p><x-posting-terms/>
+                                    <x-posting-terms/>
                         <button class="button button-primary">Save revision</button>
                                 </form>
                             </details>
