@@ -2459,3 +2459,9 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 .business-report-option { display: block; padding: 8px 0; }
 .business-report-option + .business-report-option { border-top: 1px solid var(--border); }
 .admin-queue-card .queue-conflict { display: block; color: var(--muted); font-size: .75rem; margin-top: 4px; }
+
+/* Pending review inbox: long user-submitted titles must wrap at phone widths. */
+.admin-pending-reviews, .admin-pending-reviews .form-stack { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.admin-pending-reviews .form-stack { gap: 6px; }
+.admin-pending-reviews :is(strong, .text-link) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.admin-pending-reviews .text-link { display: block; }

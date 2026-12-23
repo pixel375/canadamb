@@ -7,7 +7,7 @@
             <a class="button button-outline" href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>
         </nav>
         @if(collect($queues)->contains(fn ($queue) => ! empty($queue['reviews'])))
-            <div class="panel form-stack mb-4">
+            <div class="panel form-stack admin-pending-reviews mb-4">
                 <h3>Pending reviews</h3>
                 @foreach($queues as $queue)
                     @if(! empty($queue['reviews']))
