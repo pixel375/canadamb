@@ -233,7 +233,12 @@ const fs = require('node:fs');
                 check(clear.searchParams.get('location') === location && !clear.searchParams.has('q'),
                     'Reset lost community or retained query: ' + section);
                 if (section === 'businesses' || section === 'jobs') {
-                    const reset = page.locator('.browse-sidebar').getByRole('link', { name: 'Reset filters', exact: true });
+                    const sidebar = page.locator('.browse-sidebar');
+                    if (section === 'businesses') {
+                        check(!(await sidebar.evaluate(el => el.open)), 'Business search should start collapsed');
+                        await sidebar.locator(':scope > summary').click();
+                    }
+                    const reset = sidebar.getByRole('link', { name: 'Reset filters', exact: true });
                     check(await reset.isVisible(), 'Sidebar reset missing: ' + section);
                     check(new URL(await reset.getAttribute('href'), host).href === clear.href, 'Sidebar reset differs from empty-state recovery: ' + section);
                     await reset.click();

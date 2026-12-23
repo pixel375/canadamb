@@ -243,11 +243,11 @@ async function pwaAcceptance(browser, storageState, check) {
         const claimEvidence = 'Synthetic ownership evidence for independent browser acceptance only.';
         const claimEmail = 'claim-private@example.test';
         await visit(city, claimPath);
-        await page.getByText('Request ownership', { exact: true }).click();
+        await page.locator('details > summary').filter({ hasText: /^Claim business$/ }).click();
         const claimForm = page.locator('form[action$="/claim"]');
         await claimForm.locator('[name=contact_email]').fill(claimEmail);
         await claimForm.locator('[name=evidence]').fill(claimEvidence);
-        await claimForm.getByRole('button', { name: 'Request a claim' }).click();
+        await claimForm.getByRole('button', { name: 'Claim business', exact: true }).click();
         await page.waitForURL(url => url.origin === city && url.pathname === '/account/businesses');
         for (const host of [main, city]) {
             await visit(host, '/account/businesses');

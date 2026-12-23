@@ -249,7 +249,7 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->assertDontSee('Visit BrandonMB —');
         $this->get('https://canadamb.ca/community')->assertRedirect('/community?location=winnipeg');
         $this->get('https://brandonmb.ca/community/'.$thread->id)->assertOk()
-            ->assertSee('BrandonMB Brandon Community')
+            ->assertSee('Brandon discussion scope fixture in Brandon MB | CanadaMB Discussions')
             ->assertSee('href="/community"', false);
         $event = CommunityEvent::create([
             'author_id' => $author->id, 'location_id' => $brandon->id,
@@ -261,7 +261,7 @@ class HomeDiscoveryNavigationTest extends TestCase
         $this->get('https://canadamb.ca/events/'.$event->id)->assertOk()
             ->assertSee('href="/events?location=winnipeg"', false)
             ->assertDontSee('href="/events?location=brandon"', false)
-            ->assertSee('Brandon event scope fixture | Events in Brandon | CanadaMB Manitoba Community');
+            ->assertSee('Brandon event scope fixture in Brandon MB | CanadaMB Events');
     }
 
     public function test_home_search_uses_real_site_scoped_get_routes_without_javascript(): void
@@ -324,8 +324,8 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->get('https://brandonmb.ca/')->assertOk()->assertSee('Explore Brandon');
         $this->get('https://brandonmb.ca/communities?browse=winnipeg')->assertOk()->assertSee('You are browsing BrandonMB')->assertDontSee('Saved location:')
             ->assertSee('href="/communities"', false)
-            ->assertSee('class="button button-outline" href="/jobs">Jobs</a>', false)
-            ->assertSee('class="button button-outline" href="/events">Events</a>', false)
+            ->assertDontSee('class="button button-outline" href="/jobs">Jobs</a>', false)
+            ->assertDontSee('class="button button-outline" href="/events">Events</a>', false)
             ->assertDontSee('class="button button-outline" href="/jobs?location=Winnipeg">Jobs</a>', false);
         $this->post('https://brandonmb.ca/communities/preference', ['location' => 'winnipeg'])->assertNotFound();
 

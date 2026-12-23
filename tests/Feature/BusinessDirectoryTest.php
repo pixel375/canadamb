@@ -471,7 +471,7 @@ class BusinessDirectoryTest extends TestCase
         $this->getJson('https://canadamb.ca/businesses?location=not-a-community')->assertUnprocessable()->assertJsonValidationErrors('location');
         $this->get('https://brandonmb.ca/businesses?location=not-a-community')->assertOk()->assertSee('Brandon Bicycle Repair')->assertDontSee('Elkhorn Farm Repairs');
         $this->get('https://canadamb.ca/businesses?q=Repair&category=retail')->assertOk()
-            ->assertSee('2 businesses')->assertSee('No matching businesses.');
+            ->assertDontSee('Browse by category')->assertSee('0 results')->assertSee('No matching businesses.');
         $business = Business::where('name', 'Brandon Bicycle Repair')->sole();
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertSee('Own this business?');
         $this->get('https://canadamb.ca/businesses/'.$business->slug)->assertOk()->assertSee($business->name)->assertSee('Own this business?');
