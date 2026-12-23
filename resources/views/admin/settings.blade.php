@@ -42,7 +42,7 @@
     </form>
     <section class="panel form-stack"><h2>Commercial planning</h2><p>Internal rate cards are versioned with network settings. They cannot activate payments or advertising.</p><a class="text-link" href="/admin/commercial">Advertising and subscription planning</a></section>
 
-    <section class="panel form-stack">
+    <section id="configuration-revision-history" class="panel form-stack">
         <h2>Configuration revision history</h2>
         <p class="field-note">Read-only revision metadata. Historical revisions are not necessarily published versions; settings values and credentials are never displayed here.</p>
         <div class="form-stack">

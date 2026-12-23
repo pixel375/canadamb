@@ -15,6 +15,7 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\PropertyListing;
 use App\Models\User;
+use App\Support\CommunitySuggestions;
 use App\Support\CustomCommunities;
 use App\Support\EventDiscussions;
 use App\Support\EventSeriesIdentity;
@@ -172,39 +173,43 @@ JobPosting::create([
 ]);
 User::factory()->withLaunchTerms()->create(['name' => 'Browser QA Teammate', 'email' => 'team-qa@example.test']);
 
-// Ordinary discovery fixtures use Manitoba calendar dates and the existing
-// date-only semantics. No real event, external source or delivery.
-$today = now('America/Winnipeg')->startOfDay();
-$saturday = $today->isSunday() ? $today->copy()->subDay() : $today->copy()->addDays(6 - $today->dayOfWeekIso);
-$rural = CustomCommunities::useName(null, 'Discovery Rural Fixture');
-foreach ([$brandon, Location::where('slug', 'winnipeg')->sole(), $rural] as $town) {
-    $event = CommunityEvent::create([
-        'author_id' => $author->id, 'location_id' => $town->id,
-        'title' => 'Browser discovery weekend '.$town->name,
-        'body' => 'An ordinary disposable community event for discovery acceptance.',
-        'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Community hall',
-        'starts_at' => $saturday->copy()->utc()->format('Y-m-d H:i:s'),
-        'ends_at' => $saturday->copy()->addDays(2)->utc()->format('Y-m-d H:i:s'), 'date_only' => true,
-    ]);
-    $event->forceFill(['status' => 'approved'])->save();
-    EventDiscussions::create($event);
-    EventDiscussions::linkedThread($event)->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
-}
+// These fixtures are only used by the integrated-feature browser suite.
+// Baseline QA deliberately has no reviewed community or event tables.
+if (CommunitySuggestions::enabled() && EventDiscussions::enabled() && EventSeriesIdentity::enabled()) {
+    // Ordinary discovery fixtures use Manitoba calendar dates and the existing
+    // date-only semantics. No real event, external source or delivery.
+    $today = now('America/Winnipeg')->startOfDay();
+    $saturday = $today->isSunday() ? $today->copy()->subDay() : $today->copy()->addDays(6 - $today->dayOfWeekIso);
+    $rural = CustomCommunities::useName(null, 'Discovery Rural Fixture');
+    foreach ([$brandon, Location::where('slug', 'winnipeg')->sole(), $rural] as $town) {
+        $event = CommunityEvent::create([
+            'author_id' => $author->id, 'location_id' => $town->id,
+            'title' => 'Browser discovery weekend '.$town->name,
+            'body' => 'An ordinary disposable community event for discovery acceptance.',
+            'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Community hall',
+            'starts_at' => $saturday->copy()->utc()->format('Y-m-d H:i:s'),
+            'ends_at' => $saturday->copy()->addDays(2)->utc()->format('Y-m-d H:i:s'), 'date_only' => true,
+        ]);
+        $event->forceFill(['status' => 'approved'])->save();
+        EventDiscussions::create($event);
+        EventDiscussions::linkedThread($event)->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+    }
 
-// Existing approved recurring series for the organizer lifecycle, independent of creation QA.
-$seriesKey = EventSeriesIdentity::newKey(3);
-foreach ([1 => -7, 2 => 21, 3 => 28] as $position => $offset) {
-    $date = $today->copy()->addDays($offset)->setTime(10, 0);
-    $occurrence = CommunityEvent::create([
-        'author_id' => $member->id, 'location_id' => $brandon->id,
-        'title' => 'Browser QA recurring organizer workshop',
-        'body' => 'Disposable recurring workshop for single-occurrence editing acceptance.',
-        'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Fixture workshop hall',
-        'starts_at' => $date->copy()->utc()->format('Y-m-d H:i:s'),
-        'ends_at' => $date->copy()->addHour()->utc()->format('Y-m-d H:i:s'), 'date_only' => false,
-    ]);
-    $occurrence->forceFill(['status' => 'approved'])->save();
-    EventSeriesIdentity::record($occurrence->id, $seriesKey, $position, 3, 'weekly');
+    // Existing approved recurring series for the organizer lifecycle, independent of creation QA.
+    $seriesKey = EventSeriesIdentity::newKey(3);
+    foreach ([1 => -7, 2 => 21, 3 => 28] as $position => $offset) {
+        $date = $today->copy()->addDays($offset)->setTime(10, 0);
+        $occurrence = CommunityEvent::create([
+            'author_id' => $member->id, 'location_id' => $brandon->id,
+            'title' => 'Browser QA recurring organizer workshop',
+            'body' => 'Disposable recurring workshop for single-occurrence editing acceptance.',
+            'category' => 'community', 'organizer' => 'Fixture organizers', 'venue' => 'Fixture workshop hall',
+            'starts_at' => $date->copy()->utc()->format('Y-m-d H:i:s'),
+            'ends_at' => $date->copy()->addHour()->utc()->format('Y-m-d H:i:s'), 'date_only' => false,
+        ]);
+        $occurrence->forceFill(['status' => 'approved'])->save();
+        EventSeriesIdentity::record($occurrence->id, $seriesKey, $position, 3, 'weekly');
+    }
 }
 
 echo "Disposable authenticated notification, marketplace, messaging and administrator fixtures seeded.\n";

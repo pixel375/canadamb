@@ -59,7 +59,12 @@ class BusinessMediaTest extends TestCase
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
         $this->get($overview.'?queue=bad')->assertRedirect('/admin')->assertSessionHasErrors('queue');
         $this->get($overview.'?queue=attention')->assertOk()
-            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
+            ->assertSee('0 reviewable · 1 awaiting other review')
+            ->assertViewHas('queues', function ($queues) {
+                $media = collect($queues)->firstWhere('url', '/admin/business-media');
+
+                return $media['count'] === 0 && $media['total'] === 1 && $media['restricted'] === 1;
+            });
         $this->actingAs($reviewer)->get($overview.'?queue=attention')->assertOk()
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 1);
         $business->members()->attach($reviewer->id, ['role' => 'editor']);
