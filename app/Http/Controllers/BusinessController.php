@@ -12,6 +12,7 @@ use App\Support\BrowseReturn;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
+use App\Support\BusinessMedia;
 use App\Support\BusinessVerification;
 use App\Support\CommunityRadius;
 use App\Support\JobBoard;
@@ -81,7 +82,9 @@ class BusinessController extends Controller
 
         $searchContext = BrowseReturn::capture($request, 'from_businesses', $filters, $businesses->currentPage())['from_businesses'] ?? [];
 
-        return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances', 'selectedPlace') + [
+        $businessLogos = BusinessMedia::approvedLogos($businesses->pluck('id')->all());
+
+        return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances', 'selectedPlace', 'businessLogos') + [
             'categories' => BusinessDirectory::CATEGORIES,
             'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
         ]);

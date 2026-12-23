@@ -39,10 +39,10 @@
         </details>
         <div class="browse-results-column">
                 <x-browse-filter-chips path="/businesses" :filters="$filters"/>
-            <?php
+            @php
                 $categoryIcons = ['retail' => 'shopping-bag', 'food' => 'building', 'services' => 'briefcase', 'trades' => 'settings', 'health' => 'shield', 'agriculture' => 'tractor', 'arts' => 'calendar', 'other' => 'layers'];
                 $categoryParams = \App\Support\LocationScope::preserveAll(array_diff_key($activeFilters, ['category' => true]));
-            ?>
+            @endphp
         @if(empty($filters['category']))
         <section class="panel business-category-discovery" aria-labelledby="business-category-heading">
             <div class="section-heading"><h2 id="business-category-heading">Browse by category</h2><a class="text-link" href="{{ $clearUrl }}">View all businesses</a></div>
@@ -56,7 +56,9 @@
                 @endforeach
             </nav>
         </section>
-        @else<a class="text-link mb-3" href="{{ $clearUrl }}">All business categories</a>@endif
+        @else
+            <a class="text-link mb-3" href="{{ $clearUrl }}">All business categories</a>
+        @endif
         <section class="market-results" aria-labelledby="business-results-title">
             <div class="market-results-heading">
                 <div>
@@ -85,11 +87,14 @@
                     </div>
                 </div>
             @else
-                @php($businessLogos = \App\Support\BusinessMedia::approvedLogos($businesses->pluck('id')->all()))
                 <div class="place-grid">
                     @foreach($businesses as $business)
                         <article class="panel business-result-card">
-                            <a class="location-icon business-card-logo mb-2" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}" aria-label="View {{ $business->name }}">@if($logo = $businessLogos->get($business->id))<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="" loading="lazy" decoding="async">@else<x-icon :name="$categoryIcons[$business->category] ?? 'building'"/>@endif</a>
+                            <a class="location-icon business-card-logo mb-2" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}" aria-label="View {{ $business->name }}">@if($businessLogos->has($business->id))
+                                <img src="/businesses/{{ $business->slug }}/media/{{ $businessLogos->get($business->id)->id }}" alt="" loading="lazy" decoding="async">
+                            @else
+                                <x-icon :name="$categoryIcons[$business->category] ?? 'building'"/>
+                            @endif</a>
                             <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}">{{ $business->name }}</a></h3>
                             @if(isset($filters['radius']))
                                 @php
