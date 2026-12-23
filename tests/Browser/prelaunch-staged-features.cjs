@@ -102,8 +102,10 @@ const password = 'New-browser-qa-42';
 
         await visit(page, '/account/businesses');
         check(await page.locator('.business-account-navigation a[aria-current="page"]').count() === 1, 'Business navigation current page missing');
-        check(await page.locator('.section-links a').count() === 0, 'Redundant business account shortcuts');
+        check(await page.locator('.section-links a[href^="#"]').count() === 0, 'Redundant same-page business account shortcuts');
+        check(await page.locator('.business-account-navigation a').evaluateAll(links => links.every(link => !new URL(link.href).hash)), 'Business account navigation should lead to separate pages');
         const business = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Browser QA Team' }) });
+        check(await business.getByRole('link', { name: 'Manage updates', exact: true }).count() === 1, 'Business update management shortcut missing');
         const jobLink = business.getByRole('link', { name: 'Manage jobs' });
         if (await jobLink.count()) {
             const jobsPath = await jobLink.getAttribute('href');
