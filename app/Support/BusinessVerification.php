@@ -107,6 +107,14 @@ final class BusinessVerification
         return self::enabled() && Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']);
     }
 
+    public static function mayPublishUpdates(Business $business): bool
+    {
+        // Active profiles have passed profile/claim approval; legacy claims may not have
+        // a separate verification record. Keep the public verification badge independent.
+        return $business->status === 'active' && $business->members()->wherePivot('role', 'owner')
+            ->whereNotNull('users.email_verified_at')->pluck('users.id')->contains(fn ($id) => ! AccountRestrictions::blocked((int) $id));
+    }
+
     public static function verifiedOwner(Business $business): bool
     {
         if (! Schema::hasColumns('business_verifications', ['invalidated_at', 'confirmed_at', 'reviewer_id'])) {

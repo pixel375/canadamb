@@ -24,9 +24,8 @@ class PassOneRegistrationTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $admin = User::factory()->create(['role' => 'super_admin']);
         $this->actingAs($admin)->post('https://canadamb.ca/admin/settings', ['prelaunch_test_registration_enabled' => 1])->assertRedirect();
-        $this->assertDatabaseHas('audit_logs', ['action' => 'configuration.draft', 'actor_id' => $admin->id]);
-        $this->assertFalse(app(NetworkSettings::class)->registrationAllowed());
-        $this->post('https://canadamb.ca/admin/settings/publish')->assertRedirect();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'configuration.publish', 'actor_id' => $admin->id]);
+        $this->assertTrue(app(NetworkSettings::class)->registrationAllowed());
         $this->post('https://canadamb.ca/account/logout')->assertRedirect();
         $this->get('https://canadamb.ca/register')->assertOk();
         Notification::fake();

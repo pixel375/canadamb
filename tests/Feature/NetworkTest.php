@@ -149,13 +149,11 @@ class NetworkTest extends TestCase
         $admin = User::factory()->create(['role' => 'super_admin']);
         $url = 'https://canadamb.ca/admin/theme';
         $this->actingAs($admin)->post($url, ['preset' => 'purple', 'action' => 'draft'])->assertRedirect();
-        $this->get('https://brandonmb.ca/')->assertDontSee('#7C3AED');
-        $this->post("$url/publish")->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertSee('#7C3AED')->assertSee('#22A06B');
         $this->get('https://canadamb.ca/')->assertSee('#7C3AED')->assertSee('#E85D75');
         $this->post("$url/rollback")->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertDontSee('#7C3AED');
-        $this->assertDatabaseCount('audit_logs', 3);
+        $this->assertDatabaseCount('audit_logs', 2);
     }
 
     public function test_configuration_discard_requires_confirmation_and_current_version_without_touching_published_settings(): void
@@ -169,7 +167,7 @@ class NetworkTest extends TestCase
         $version = NetworkSettings::stateVersion($draft);
         $data = ['configuration_version' => $version, 'confirm_discard' => '1'];
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->post($base.'/discard', $data)->assertForbidden();
-        $this->actingAs($admin)->get($base)->assertOk()->assertSee('Configuration revision history')->assertSee('Pending draft')->assertDontSee('PRIVATE_REVISION_FIXTURE');
+        $this->actingAs($admin)->get($base)->assertOk()->assertSee('Configuration revision history')->assertSee('Legacy unpublished revision')->assertDontSee('PRIVATE_REVISION_FIXTURE');
         $this->post($base.'/discard', ['configuration_version' => $version])->assertSessionHasErrors('confirm_discard');
         $this->post($base.'/discard', array_replace($data, ['configuration_version' => NetworkSettings::stateVersion($initial)]))->assertSessionHasErrors('configuration_version');
         $this->assertEquals($draft->draft_id, $settings->state()->draft_id);
@@ -195,8 +193,7 @@ class NetworkTest extends TestCase
             'weather_key_encrypted' => 'PRIVATE_REVIEW_FIXTURE', 'weather_enabled' => true,
             'publication_policy' => ['listings' => 'verified'],
         ]));
-        $this->actingAs($admin)->get($base)->assertOk()->assertSee('Weather credential')->assertSee('Different credential (hidden)')
-            ->assertSee('New Marketplace listings')->assertDontSee('PRIVATE_REVIEW_FIXTURE');
+        $this->actingAs($admin)->get($base)->assertOk()->assertDontSee('PRIVATE_REVIEW_FIXTURE');
         $settings->publish($admin->id);
         $settings->saveDraft($admin->id, fn (array $current) => array_replace($current, ['local_clock_enabled' => false]));
         $state = $settings->state();
@@ -448,8 +445,6 @@ class NetworkTest extends TestCase
         $this->post('https://canadamb.ca/admin/settings', [
             'modules' => ['businesses' => 1, 'marketplace' => 1, 'news' => 1],
         ])->assertRedirect();
-        $this->get('https://brandonmb.ca/businesses')->assertNotFound();
-        $this->post('https://canadamb.ca/admin/settings/publish')->assertRedirect();
         $this->get('https://brandonmb.ca/businesses')->assertOk();
     }
 }

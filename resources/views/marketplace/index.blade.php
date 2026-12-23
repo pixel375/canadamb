@@ -90,9 +90,6 @@
                                         <a href="{{ $marketLink(['category' => $childSlug]) }}">{{ $childName }}</a>
                                     @endforeach
                                 </nav>
-                                <a class="market-category-link market-parent-more" href="{{ $marketLink(['group' => $slug]) }}">
-                                    Browse {{ $group['name'] }}
-                                </a>
                             </article>
                         @endforeach
                         @php($propertyBrowseEnabled = \App\Support\PublicProperties::enabled(request()->attributes->get('site')))

@@ -17,7 +17,7 @@ class CommercialController extends Controller
     public function index(Request $request, NetworkSettings $settings)
     {
         $state = $settings->state();
-        $catalog = CommercialCatalog::fromSettings($settings->revision($state->draft_id ?? $state->published_id));
+        $catalog = CommercialCatalog::fromSettings($settings->revision($state->published_id));
         $published = CommercialCatalog::fromSettings($settings->revision($state->published_id));
         $filters = $request->validate([
             'business' => 'nullable|integer|min:1',
@@ -83,7 +83,7 @@ class CommercialController extends Controller
             $rules['prices.'.$key] = 'present|nullable|numeric|decimal:0,2|min:0|max:100000';
         }
         $data = $request->validate($rules);
-        $settings->saveDraft($request->user()->id, function (array $current) use ($data) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($data) {
             $current['commercial_catalog'] = [];
             foreach (CommercialCatalog::PRODUCTS as $key => $product) {
                 $value = $data['prices'][$key];
@@ -93,6 +93,6 @@ class CommercialController extends Controller
             return $current;
         }, $data['configuration_version']);
 
-        return redirect('/admin/commercial')->with('status', 'Commercial rate-card draft saved. No advertising or billing was activated.');
+        return redirect('/admin/commercial')->with('status', 'Commercial rate card saved. No advertising or billing was activated.');
     }
 }

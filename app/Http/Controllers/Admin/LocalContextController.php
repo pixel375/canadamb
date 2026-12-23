@@ -16,7 +16,7 @@ final class LocalContextController extends Controller
     public function edit(NetworkSettings $settings, LocalWeather $weather)
     {
         $state = $settings->state();
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $draft = $settings->revision($state->published_id);
         $published = $settings->revision($state->published_id);
 
         $places = $this->diagnosticLocations()->orderBy('name')->limit(100)->get()->filter(LocalWeather::supported(...));
@@ -36,7 +36,7 @@ final class LocalContextController extends Controller
         if (! hash_equals(NetworkSettings::stateVersion($state), $data['configuration_version'])) {
             throw ValidationException::withMessages(['configuration_version' => 'Network settings changed. Reload before testing.']);
         }
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $draft = $settings->revision($state->published_id);
         if (empty($draft['weather_key_encrypted'])) {
             throw ValidationException::withMessages(['location_id' => 'Save a provider credential before testing.']);
         }
@@ -45,7 +45,7 @@ final class LocalContextController extends Controller
         $draft['weather_enabled'] = true;
         $result = $weather->current($place, $draft, diagnostic: true);
         Audit::record('configuration.weather-diagnostic', $request->user()->id, context: [
-            'revision' => $state->draft_id ?? $state->published_id,
+            'revision' => $state->published_id,
             'location' => $place->id, 'available' => $result !== null,
         ]);
 
@@ -74,7 +74,7 @@ final class LocalContextController extends Controller
         if ($data['credential_action'] === 'replace' && (! is_string($key) || ! preg_match('/^[A-Za-z0-9_-]{16,128}$/D', $key))) {
             throw ValidationException::withMessages(['weather_api_key' => 'Enter a valid WeatherAPI.com key.']);
         }
-        $settings->saveDraft($request->user()->id, function (array $current) use ($data, $key) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($data, $key) {
             $current['local_clock_enabled'] = (bool) $data['local_clock_enabled'];
             $current['clock_format'] = $data['clock_format'];
             $current['weather_enabled'] = (bool) $data['weather_enabled'];
@@ -90,6 +90,6 @@ final class LocalContextController extends Controller
             return $current;
         }, $data['configuration_version']);
 
-        return redirect('/admin/local-context')->with('status', 'Local context draft saved. Publish network settings to apply it.');
+        return redirect('/admin/local-context')->with('status', 'Local context saved across the network.');
     }
 }

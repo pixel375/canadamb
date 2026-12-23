@@ -36,9 +36,8 @@ class PublicationPolicyTest extends TestCase
         $this->post($url, ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => 1,
             'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual', 'properties' => 'manual']])->assertRedirect()->assertSessionHasNoErrors();
         $state = $settings->state();
-        $this->assertSame('manual', PublicationPolicy::mode($settings->revision($state->draft_id), 'properties'));
-        $this->assertSame('verified', PublicationPolicy::mode($settings->revision($state->published_id), 'properties'));
-        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($state)])->assertRedirect();
+        $this->assertNull($state->draft_id);
+        $this->assertSame('manual', PublicationPolicy::mode($settings->revision($state->published_id), 'properties'));
         request()->attributes->remove('published_network_settings');
         $this->assertFalse(PublicationPolicy::allows('properties', $member, $site->location_id));
         $settings->saveDraft($admin->id, function (array $current) {
@@ -69,8 +68,7 @@ class PublicationPolicyTest extends TestCase
         $this->actingAs($member)->post($url, $data)->assertForbidden();
         $this->actingAs($admin)->get($url)->assertOk()->assertSee('Manual moderation');
         $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('manual', $settings->revision($settings->state()->published_id)['publication_policy']['listings'] ?? 'manual');
-        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($settings->state())])->assertRedirect();
+        $this->assertSame('established', $settings->revision($settings->state()->published_id)['publication_policy']['listings']);
         $listing = ['title' => 'Policy test desk', 'description' => 'A useful wooden desk.', 'price' => 25, 'category' => 'furniture', 'condition' => 'good'];
         $this->actingAs($fresh)->post('https://brandonmb.ca/marketplace', $listing)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('pending', Listing::sole()->status);
@@ -95,7 +93,6 @@ class PublicationPolicyTest extends TestCase
         $this->assertSame('pending', $active->fresh()->status);
         $this->actingAs($admin)->post($url, ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
             'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual']])->assertRedirect();
-        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($settings->state())])->assertRedirect();
         $this->actingAs($fresh)->post('https://brandonmb.ca/community/'.$thread->id.'/replies', ['body' => 'This later reply requires review.'])->assertRedirect();
         $this->assertDatabaseHas('community_replies', ['body' => 'This later reply requires review.', 'status' => 'pending']);
         $this->assertDatabaseHas('community_replies', ['body' => 'I can help with planting.', 'status' => 'approved']);

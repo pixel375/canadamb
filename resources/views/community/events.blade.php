@@ -35,7 +35,7 @@
             <label class="sr-only" for="event-category">Category</label><select id="event-category" name="category" data-quick-filter><option value="">All categories</option>
                 @foreach(\App\Support\Community::EVENTS as $key => $label)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $label }}</option>@endforeach
             </select>
-            <button type="submit" class="button button-outline">Apply</button>
+            <noscript><button type="submit" class="button button-outline">Apply</button></noscript>
         </form>
         <div class="browse-workspace">
         <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>

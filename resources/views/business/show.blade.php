@@ -50,7 +50,7 @@
             </div>
             <aside class="public-profile-aside">
                 <section class="panel form-stack">
-                    <h2 id="business-contact" tabindex="-1" data-section-link-target>Contact and locations</h2>@unless($claimed && \App\Support\BusinessDisputes::enabled())<x-content-report-link type="business" :target="$business->id" :reports-enabled="$reportsEnabled"/>@endunless
+                    <h2 id="business-contact" tabindex="-1" data-section-link-target>Contact and locations</h2>
                     @if($multiCommunity && !request()->attributes->get('site')->isNetwork())<p class="field-note">Showing only branches in this community.</p>@endif
                     @foreach($branches as $branch)<div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>{{ $branch->location->name }}</h3><p>{{ $branch->address }}</p>@if($source = $sources->get($branch->source_id))<p class="field-note">Source: <a rel="nofollow ugc" href="{{ $source->url }}">{{ $source->name }}</a> · {{ $source->license }}. Imported {{ $branch->imported_at ? \Illuminate\Support\Carbon::parse($branch->imported_at)->format('M Y') : 'previously' }}; confirm current details with the business.</p>@endif</div></div>@endforeach
                     @if($business->hours)<div class="business-contact-row"><x-icon name="clock" size="20"/><div><h3>Business-wide hours and service area</h3><p class="whitespace-pre-line">{{ $business->hours }}</p></div></div>@endif
@@ -66,10 +66,10 @@
                 @if($inquiryRecipient !== null)
                     <div id="business-message"><x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$inquiryRecipient" label="Message business" :expanded="true"/></div>
                 @endif
-                @if($claimed && \App\Support\BusinessDisputes::enabled())
+                @if($reportsEnabled || ($claimed && \App\Support\BusinessDisputes::enabled()))
                     <details class="business-report"><summary>Report business</summary>
-                        <x-content-report-link type="business" :target="$business->id" :reports-enabled="$reportsEnabled"/>
-                        @auth<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/dispute') }}">Report incorrect ownership</a>@else<a class="text-link" href="{{ \App\Support\AccountReturn::signIn(request()) }}">Sign in to report ownership</a>@endauth
+                        @if($reportsEnabled)<div class="business-report-option"><x-content-report-link type="business" :target="$business->id" :reports-enabled="$reportsEnabled"/></div>@endif
+                        @if($claimed && \App\Support\BusinessDisputes::enabled())<div class="business-report-option">@auth<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/dispute') }}">Report incorrect ownership</a>@else<a class="text-link" href="{{ \App\Support\AccountReturn::signIn(request()) }}">Sign in to report ownership</a>@endauth</div>@endif
                     </details>
                 @endif
                 @if(!$claimed)

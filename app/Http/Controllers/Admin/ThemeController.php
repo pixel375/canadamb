@@ -14,7 +14,7 @@ class ThemeController extends Controller
     public function edit(NetworkSettings $settings)
     {
         $state = $settings->state();
-        $theme = $settings->revision($state->draft_id ?? $state->published_id);
+        $theme = $settings->revision($state->published_id);
         $warnings = [];
         foreach ($theme['palette'] as $mode => $tokens) {
             foreach (Themes::TEXT_CONTRAST_PAIRS as [$text, $surface]) {
@@ -43,11 +43,11 @@ class ThemeController extends Controller
         }
         $data = $request->validate($rules);
         $palette = $data['palette'] ?? Themes::preset($data['preset']);
-        $settings->saveDraft($request->user()->id, fn (array $current) => array_replace($current, [
+        $settings->savePublished($request->user()->id, fn (array $current) => array_replace($current, [
             'preset' => $data['preset'], 'palette' => $palette,
         ]), $data['configuration_version'] ?? null);
 
-        return redirect('/admin/theme')->with('status', 'Theme draft saved.');
+        return redirect('/admin/theme')->with('status', 'Theme saved across the network.');
     }
 
     public function branding(Request $request, NetworkSettings $settings)
@@ -58,7 +58,7 @@ class ThemeController extends Controller
             'header_logo' => 'required_if:branding_action,upload|nullable|file|mimes:png|max:4096',
         ]);
         $hash = $data['branding_action'] === 'upload' ? NetworkBranding::storeHeader($request->file('header_logo')) : null;
-        $settings->saveDraft($request->user()->id, function (array $current) use ($hash) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($hash) {
             if ($hash === null) {
                 unset($current['header_logo']);
             } else {
@@ -68,13 +68,13 @@ class ThemeController extends Controller
             return $current;
         }, $data['configuration_version']);
 
-        return redirect('/admin/theme')->with('status', 'Logo draft saved. Review and publish the configuration to apply it.');
+        return redirect('/admin/theme')->with('status', 'Logo saved across the network.');
     }
 
     public function brandingPreview(NetworkSettings $settings)
     {
         $state = $settings->state();
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $draft = $settings->revision($state->published_id);
         $bytes = NetworkBranding::readHeader($draft['header_logo'] ?? null);
         abort_if($bytes === null, 404);
 
@@ -90,7 +90,7 @@ class ThemeController extends Controller
             'icon_background' => ['required_if:branding_action,upload', 'nullable', 'string', 'regex:/^#[a-fA-F0-9]{6}$/D'],
         ]);
         $hash = $data['branding_action'] === 'upload' ? NetworkBranding::storeIcon($request->file('icon_master')) : null;
-        $settings->saveDraft($request->user()->id, function (array $current) use ($hash, $data) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($hash, $data) {
             if ($hash === null) {
                 unset($current['icon_master'], $current['icon_background']);
             } else {
@@ -101,13 +101,13 @@ class ThemeController extends Controller
             return $current;
         }, $data['configuration_version']);
 
-        return redirect('/admin/theme')->with('status', 'App icon draft saved. Review and publish the configuration to apply it.');
+        return redirect('/admin/theme')->with('status', 'App icon saved across the network.');
     }
 
     public function iconPreview(Request $request, NetworkSettings $settings)
     {
         $state = $settings->state();
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $draft = $settings->revision($state->published_id);
         $bytes = NetworkBranding::iconBytes($draft, 192, $request->query('maskable') === '1');
         abort_if($bytes === null, 404);
 

@@ -13,13 +13,16 @@ use App\Models\PropertyListing;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\AccountRestrictions;
+use App\Support\AgentProfiles;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessAccess;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDisputes;
 use App\Support\BusinessMedia;
+use App\Support\BusinessVerification;
 use App\Support\CommercialRecords;
+use App\Support\CommunitySuggestions;
 use App\Support\ContentReports;
 use App\Support\KeywordSearch;
 use App\Support\LaunchAssessment;
@@ -109,11 +112,63 @@ class NetworkController extends Controller
             $queues[] = ['label' => 'News drafts', 'count' => DB::table('news_articles')->where('status', 'draft')->count(), 'url' => '/admin/news#editorial-queue', 'icon' => 'news'];
         }
 
-        $queueTotal = array_sum(array_column($queues, 'count'));
-        $attentionCount = count(array_filter($queues, fn ($queue) => $queue['count'] > 0));
+        if (AgentProfiles::enabled()) {
+            $queues[] = ['label' => 'Real estate agent profiles', 'count' => DB::table('real_estate_agent_profiles')->where('status', 'pending')->where('user_id', '!=', $reviewer)->count(), 'url' => '/admin/agent-profiles?status=pending', 'icon' => 'house'];
+        }
+        if (BusinessVerification::renewalEnabled()) {
+            $renewals = DB::table('business_verifications')->where('application_key', 'like', 'renewal:%')->whereNull('confirmed_at')->whereNull('invalidated_at');
+            $eligible = (clone $renewals)->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
+                ->whereColumn('business_memberships.business_id', 'business_verifications.business_id')->where('user_id', $reviewer));
+            $queues[] = ['label' => 'Business verification renewals', 'count' => $eligible->count(), 'total' => $renewals->count(), 'url' => '/admin/business-verifications', 'icon' => 'building'];
+        }
+        if (CommunitySuggestions::enabled()) {
+            $queues[] = ['label' => 'Community suggestions', 'count' => DB::table('community_suggestions')->where('status', 'pending')->count(), 'url' => '/admin/community-suggestions', 'icon' => 'map'];
+        }
+        if (config('network.prelaunch') && auth()->user()->can('manage-theme')) {
+            $queues[] = ['label' => 'Test account verification', 'count' => PreviewAccounts::legacy()->whereNull('email_verified_at')->count(), 'url' => '/admin/test-accounts?status=pending', 'icon' => 'person'];
+        }
+
+        // Report aggregate outstanding work even when this particular reviewer
+        // cannot act on it; never expose conflicted content or private evidence.
+        $totalQueries = [
+            'Marketplace listings' => Listing::where('status', 'pending'),
+            'Open listing reports' => DB::table('listing_reports')->whereNull('resolved_at'),
+            'Discussions' => DB::table('community_threads')->where('status', 'pending'),
+            'Replies' => DB::table('community_replies')->where('status', 'pending'),
+            'Events' => DB::table('community_events')->where('status', 'pending'),
+            'Job postings' => JobPosting::where('status', 'pending'),
+            'Business profiles' => Business::where('status', 'pending'),
+            'Ownership claims' => DB::table('business_claims')->where('status', 'pending'),
+            'Business updates' => BusinessUpdate::where('status', 'pending'),
+        ];
+        foreach ([
+            'Private property reviews' => ['property_listings', ['submitted']],
+            'Content reports' => ['content_reports', ['pending']],
+            'Branch and contact changes' => ['business_change_requests', ['pending']],
+            'Ownership disputes' => ['business_disputes', ['pending', 'escalated']],
+            'Business media' => ['business_profile_media', ['pending']],
+            'Privacy requests' => ['account_privacy_requests', ['pending', 'in-review']],
+            'Advertising reviews' => ['advertising_campaigns', ['pending']],
+            'Real estate agent profiles' => ['real_estate_agent_profiles', ['pending']],
+        ] as $label => [$table, $statuses]) {
+            if (in_array($label, array_column($queues, 'label'), true)) {
+                $totalQueries[$label] = DB::table($table)->whereIn('status', $statuses);
+            }
+        }
+        if (BusinessAccess::enabled()) {
+            $totalQueries['Ownership transfers'] = DB::table('business_access_requests')->where('kind', 'transfer')->where('status', 'accepted')->where('expires_at', '>', now());
+        }
+        foreach ($queues as &$queue) {
+            $queue['total'] = $queue['total'] ?? (isset($totalQueries[$queue['label']]) ? $totalQueries[$queue['label']]->count() : $queue['count']);
+            $queue['restricted'] = max(0, $queue['total'] - $queue['count']);
+        }
+        unset($queue);
+
+        $queueTotal = array_sum(array_column($queues, 'total'));
+        $attentionCount = count(array_filter($queues, fn ($queue) => $queue['total'] > 0));
         $attentionOnly = ($filters['queue'] ?? null) === 'attention';
-        $visibleQueues = collect($queues)->when($attentionOnly, fn ($items) => $items->filter(fn ($queue) => $queue['count'] > 0))
-            ->sortByDesc('count')->values()->all();
+        $visibleQueues = collect($queues)->when($attentionOnly, fn ($items) => $items->filter(fn ($queue) => $queue['total'] > 0))
+            ->sortByDesc('total')->values()->all();
 
         return view('admin.index', [
             'queues' => $visibleQueues, 'queueTotal' => $queueTotal, 'attentionCount' => $attentionCount, 'attentionOnly' => $attentionOnly,

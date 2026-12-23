@@ -87,13 +87,11 @@ class LocalContextTest extends TestCase
         $this->actingAs(User::factory()->create())->post($base.'/admin/local-context', $data)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'super_admin']))->post($base.'/admin/local-context', $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->get($base.'/admin/local-context')->assertOk()->assertSee('Configured (hidden)')->assertDontSee($key);
-        $revision = DB::table('configuration_revisions')->where('id', $settings->state()->draft_id)->value('settings');
+        $revision = DB::table('configuration_revisions')->where('id', $settings->state()->published_id)->value('settings');
         $this->assertStringNotContainsString($key, $revision);
         $this->assertArrayHasKey('weather_key_encrypted', json_decode($revision, true));
         $this->post($base.'/admin/local-context', array_replace($data, ['weather_api_key' => 'invalid']))->assertSessionHasErrors('weather_api_key');
         $this->assertNull(session()->getOldInput('weather_api_key'));
-        $this->getJson('https://brandonmb.ca'.$path)->assertNotFound();
-        $this->post($base.'/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($settings->state())])->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertOk()->assertSee($path)->assertDontSee($key);
         $other = Location::where('slug', 'winnipeg')->sole();
         $this->getJson('https://brandonmb.ca/local-weather/'.$other->id)->assertNotFound();
@@ -252,7 +250,7 @@ class LocalContextTest extends TestCase
         $admin = User::factory()->create(['role' => 'super_admin']);
         $settings = app(NetworkSettings::class);
         $key = 'fixture-diagnostic-key-123456789';
-        $settings->saveDraft($admin->id, fn (array $current) => array_replace($current, [
+        $settings->savePublished($admin->id, fn (array $current) => array_replace($current, [
             'weather_enabled' => false, 'weather_key_encrypted' => Crypt::encryptString($key),
         ]));
         $state = $settings->state();

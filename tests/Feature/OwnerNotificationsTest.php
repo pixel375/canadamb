@@ -43,7 +43,6 @@ class OwnerNotificationsTest extends TestCase
             'configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
             'policy' => ['listings' => 'verified', 'discussions' => 'verified', 'replies' => 'verified', 'events' => 'verified'],
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post('https://canadamb.ca/admin/settings/publish', ['configuration_version' => NetworkSettings::stateVersion($settings->state())])->assertRedirect();
         $base = 'https://brandonmb.ca';
         $this->actingAs($member)->post($base.'/marketplace', ['title' => 'Automatic listing fixture', 'description' => 'A useful wooden desk.', 'price' => 25, 'category' => 'furniture', 'condition' => 'good'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('active', Listing::sole()->status);

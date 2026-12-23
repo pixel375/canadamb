@@ -2,7 +2,7 @@
     <div class="page-intro"><div><p class="section-label">Monetization</p><h1>Advertising and subscriptions</h1><p>Prepare proposed CAD rates and inspect placement layouts before accepting payments.</p></div><a class="button button-outline" href="/admin/settings">Global settings</a></div>
     @if(\App\Support\CommercialRecords::enabled())<div class="inline-actions"><a class="button button-outline" href="/admin/advertising">Review campaign requests</a><a class="button button-outline" href="/admin/entitlements">Business Pro trials</a></div>@else<p class="field-note">Persistent campaign requests are disabled pending schema review and explicit configuration.</p>@endif
     @if(\App\Support\TestCheckoutAttempts::enabled())<a class="button button-outline" href="/admin/commercial/test-ledger">Inspect test-payment ledger</a>@endif
-    <p class="notice"><strong>Planning only.</strong> There is no live billing, ad delivery, checkout, subscription entitlement or paid ranking. Saving or publishing a rate card cannot activate these features.</p>
+    <p class="notice"><strong>Planning only.</strong> There is no live billing, ad delivery, checkout, subscription entitlement or paid ranking. Saving a rate card cannot activate these features.</p>
     <section class="panel form-stack"><h2>Proposed rate card</h2><p class="field-note">Blank means unpriced. Prices are Canadian dollars before applicable taxes. These are internal planning amounts, not customer offers.</p>
         <form method="post" action="/admin/commercial" class="form-stack">@csrf<input type="hidden" name="configuration_version" value="{{ old('configuration_version', \App\Support\NetworkSettings::stateVersion($state)) }}">
             @foreach($catalog as $key => $product)
@@ -10,9 +10,9 @@
                     <div class="form-grid"><label>Proposed price (CAD / {{ $product['period'] }})<input type="number" name="prices[{{ $key }}]" min="0" max="100000" step="0.01" value="{{ old('prices.'.$key, $product['price_cents'] === null ? '' : number_format($product['price_cents'] / 100, 2, '.', '')) }}"></label><div><p class="section-label">Published internal rate</p><p>{{ $published[$key]['price_cents'] === null ? 'Not set' : 'CAD $'.number_format($published[$key]['price_cents'] / 100, 2) }}</p></div></div>
                 </fieldset>
             @endforeach
-            <button class="button button-primary">Save rate-card draft</button>
+            <button class="button button-primary">Save rate card</button>
         </form>
-        <p class="field-note">Rate cards use the existing versioned configuration. Publishing in Global settings also publishes other pending network settings; review them together first.</p>
+        <p class="field-note">Rate cards are saved immediately for internal planning only.</p>
     </section>
     <section class="panel form-stack mt-4"><h2>Private placement previews</h2><p>Use an approved business profile to inspect how separate, explicitly labelled placements might look. These previews are never rendered to ordinary visitors.</p>
         <form method="get" action="/admin/commercial" class="form-stack">

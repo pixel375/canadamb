@@ -13,7 +13,7 @@ final class PublicationPolicyController extends Controller
     public function edit(NetworkSettings $settings)
     {
         $state = $settings->state();
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
+        $draft = $settings->revision($state->published_id);
         $published = $settings->revision($state->published_id);
 
         return view('admin.publication-policy', compact('state', 'draft', 'published'));
@@ -26,12 +26,12 @@ final class PublicationPolicyController extends Controller
             $rules['policy.'.$type] = [in_array($type, ['events', 'properties'], true) ? 'sometimes' : 'required', Rule::in(array_keys(PublicationPolicy::MODES))];
         }
         $data = $request->validate($rules);
-        $settings->saveDraft($request->user()->id, function (array $current) use ($data) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($data) {
             $current['publication_policy'] = array_replace($current['publication_policy'] ?? [], $data['policy']);
 
             return $current;
         }, $data['configuration_version']);
 
-        return redirect('/admin/publication-policy')->with('status', 'Moderation policy draft saved. Published policy is unchanged.');
+        return redirect('/admin/publication-policy')->with('status', 'Moderation policy saved across the network.');
     }
 }

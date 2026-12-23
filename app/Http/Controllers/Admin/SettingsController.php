@@ -15,13 +15,11 @@ class SettingsController extends Controller
         $state = $settings->state();
 
         $published = $settings->revision($state->published_id);
-        $draft = $settings->revision($state->draft_id ?? $state->published_id);
-        $changes = ConfigurationReview::changes($published, $draft);
         $restoreChanges = $state->previous_id ? ConfigurationReview::changes($published, $settings->revision($state->previous_id)) : [];
 
         return view('admin.settings', [
             'state' => $state,
-            'settings' => $draft, 'changes' => $changes, 'restoreChanges' => $restoreChanges,
+            'settings' => $published, 'restoreChanges' => $restoreChanges,
             'modules' => NetworkSettings::OPERATIONAL_MODULES,
             'revisions' => DB::table('configuration_revisions')->select(['id', 'actor_id', 'created_at'])->orderByDesc('id')->paginate(15, ['*'], 'revisions')->withQueryString(),
         ]);
@@ -35,7 +33,7 @@ class SettingsController extends Controller
             $rules['overrides.'.$key] = 'nullable|boolean';
         }
         $data = $request->validate($rules);
-        $settings->saveDraft($request->user()->id, function (array $current) use ($data) {
+        $settings->savePublished($request->user()->id, function (array $current) use ($data) {
             foreach (NetworkSettings::OPERATIONAL_MODULES as $key => $label) {
                 $current['modules'][$key] = (bool) ($data['modules'][$key] ?? false);
             }
@@ -48,7 +46,7 @@ class SettingsController extends Controller
             return $current;
         }, $data['configuration_version'] ?? null);
 
-        return redirect('/admin/settings')->with('status', 'Settings draft saved.');
+        return redirect('/admin/settings')->with('status', 'Settings saved across the network.');
     }
 
     public function discard(Request $request, NetworkSettings $settings)

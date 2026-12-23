@@ -9,7 +9,7 @@
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><h1>Contact us</h1><p>{{ $site->name }} feedback and support.</p></div></div>
         <section class="panel form-stack">
-            <form method="get" action="/contact" class="form-stack"><label>What can we help with?<select name="topic">@foreach($topics as $key => $label)<option value="{{ $key }}" @selected($key === $selected)>{{ $label }}</option>@endforeach</select></label><div><button class="button button-outline">Choose topic</button></div></form>
+            <form method="get" action="/contact" class="form-stack"><label>What can we help with?<select name="topic" data-quick-filter>@foreach($topics as $key => $label)<option value="{{ $key }}" @selected($key === $selected)>{{ $label }}</option>@endforeach</select></label><noscript><div><button class="button button-outline">Choose topic</button></div></noscript></form>
             @if($email)
                 <h2>{{ $topics[$selected] }}</h2>
                 @if($selected === 'appeal')

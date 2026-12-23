@@ -1,5 +1,5 @@
 <x-layouts.admin title="Theme & appearance">
-    <div class="page-intro"><div><h1>Theme & appearance</h1><p>Published configuration {{ $state->version }}{{ $state->draft_id ? ' · Draft available' : '' }}</p></div></div>
+    <div class="page-intro"><div><h1>Theme & appearance</h1><p>Published configuration {{ $state->version }}</p></div></div>
     <section class="panel form-stack">
         <h2>Network header logo</h2>
         @if(\App\Support\NetworkBranding::headerUrl($theme))
@@ -13,7 +13,7 @@
             <label>Header logo (PNG)<input type="file" name="header_logo" accept="image/png"></label>
             <p class="field-note">32–2048 px per side, up to 4 MB. Transparency and proportions are preserved.</p>
             <div class="inline-actions">
-                <button class="button button-primary" name="branding_action" value="upload">Save logo draft</button>
+                <button class="button button-primary" name="branding_action" value="upload">Save logo</button>
                 @if(!empty($theme['header_logo']))<button class="button button-outline" name="branding_action" value="reset">Restore default</button>@endif
             </div>
         </form>
@@ -35,7 +35,7 @@
             <label>Apple touch and maskable background<input type="color" name="icon_background" value="{{ \App\Support\NetworkBranding::iconBackground($theme) }}"></label>
             <p class="field-note">128–2048 px square, up to 4 MB; 512 px or larger recommended. Standard icons preserve transparency. Maskable icons are padded so cropping does not remove the artwork. Installed apps may refresh on their own schedule.</p>
             <div class="inline-actions">
-                <button class="button button-primary" name="branding_action" value="upload">Save icon draft</button>
+                <button class="button button-primary" name="branding_action" value="upload">Save icon</button>
                 @if(!empty($theme['icon_master']))<button class="button button-outline" name="branding_action" value="reset">Restore default icons</button>@endif
             </div>
         </form>
@@ -68,10 +68,7 @@
             <p class="field-note" x-show="contrast('{{ $mode }}')" style="display:none">{{ ucfirst($mode) }} preview has text contrast below 4.5:1.</p>
         @endforeach
         @if($warnings)<ul class="notice notice-error">@foreach($warnings as $warning)<li>{{ $warning }}</li>@endforeach</ul>@endif
-        <div class="inline-actions"><button class="button button-primary" name="action" value="draft">Save draft</button><button class="button button-outline" type="button" x-on:click="selected = 'blue'; preset()">Reset to defaults</button></div>
+        <div class="inline-actions"><button class="button button-primary" name="action" value="draft">Save theme</button><button class="button button-outline" type="button" x-on:click="selected = 'blue'; preset()">Reset to defaults</button></div>
     </form>
-    <p class="notice">Publishing or restoring a configuration applies every included setting, not just colors. <a class="text-link" href="/admin/settings">Review pending configuration changes</a> before publishing.</p>
-    <div class="panel inline-actions">
-        @if($state->draft_id || $state->previous_id)<a class="button button-primary" href="/admin/settings">Review publication or restoration</a>@else<p>Save a draft to publish a new theme.</p>@endif
-    </div>
+    <p class="field-note">Changes apply across the network when saved. <a class="text-link" href="/admin/settings">Configuration history and restoration</a></p>
 </x-layouts.admin>

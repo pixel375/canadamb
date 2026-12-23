@@ -83,7 +83,6 @@ class PwaInstallTest extends TestCase
             'modules' => $modules,
             'overrides' => $modules,
         ])->assertRedirect();
-        $this->post('https://canadamb.ca/admin/settings/publish')->assertRedirect();
 
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $this->get("https://$host/app.webmanifest")->assertNotFound();
@@ -100,7 +99,6 @@ class PwaInstallTest extends TestCase
             'overrides' => $modules,
             'pwa_install_enabled' => 1,
         ])->assertRedirect();
-        $this->post('https://canadamb.ca/admin/settings/publish')->assertRedirect();
 
         $this->get('https://canadamb.ca/app.webmanifest')->assertOk();
         $this->get('https://brandonmb.ca/app.webmanifest')->assertOk();

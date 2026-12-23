@@ -327,7 +327,7 @@ class BusinessController extends Controller
                 ->where('created_at', '>=', now()->subDay())->count() >= 5) {
                 throw ValidationException::withMessages(['title' => 'This profile has reached its daily update limit.']);
             }
-            $update = BusinessUpdate::create($data + ['author_id' => $author, 'status' => BusinessVerification::verifiedOwner($locked) ? 'approved' : 'pending']);
+            $update = BusinessUpdate::create($data + ['author_id' => $author, 'status' => BusinessVerification::mayPublishUpdates($locked) ? 'approved' : 'pending']);
             if ($update->status === 'approved') {
                 $update->forceFill(['published_at' => now()])->save();
                 Audit::record('business.update.auto-approved', $author, context: ['business' => $locked->id, 'update' => $update->id]);
@@ -377,7 +377,7 @@ class BusinessController extends Controller
             abort_unless(hash_equals($record->reviewVersion(), $data['version']), 409, 'This update changed. Reload before editing.');
             $record->fill(collect($data)->except('version')->all());
             if ($record->isDirty() || $record->status === 'rejected') {
-                $eligible = $record->status !== 'rejected' && BusinessVerification::verifiedOwner($record->branch->business);
+                $eligible = $record->status !== 'rejected' && BusinessVerification::mayPublishUpdates($record->branch->business);
                 $record->forceFill(['status' => $eligible ? 'approved' : 'pending', 'published_at' => $eligible ? ($record->published_at ?? now()) : null])->save();
                 Audit::record('business.update-revised', $request->user()->id, context: ['business' => $business, 'update' => $update]);
 

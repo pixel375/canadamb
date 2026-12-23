@@ -26,17 +26,14 @@ class CommercialPlanningTest extends TestCase
         $version = NetworkSettings::stateVersion($settings->state());
         $this->get($origin.'/settings')->assertOk()->assertSee($version);
         $this->post($origin.'/theme', ['preset' => 'blue', 'configuration_version' => $version])->assertRedirect()->assertSessionHasNoErrors();
-        $draft = $settings->state()->draft_id;
+        $published = $settings->state()->published_id;
         $this->post($origin.'/settings', ['configuration_version' => $version])->assertSessionHasErrors('configuration_version');
         $this->post($origin.'/settings/publish', ['configuration_version' => $version])->assertSessionHasErrors('configuration_version');
         $prices = ['business-pro' => '29.95', 'directory-sponsored' => null, 'home-banner' => '10.00', 'marketplace-banner' => '0'];
         $this->post($origin.'/commercial', ['prices' => $prices, 'configuration_version' => $version])->assertSessionHasErrors('configuration_version');
-        $this->assertSame($draft, $settings->state()->draft_id);
-        $current = NetworkSettings::stateVersion($settings->state());
-        $this->post($origin.'/settings/publish', ['configuration_version' => $current])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame($draft, $settings->state()->published_id);
-        $this->post($origin.'/theme/rollback', ['configuration_version' => $current])->assertSessionHasErrors('configuration_version');
-        $this->assertSame($draft, $settings->state()->published_id);
+        $this->assertNull($settings->state()->draft_id);
+        $this->post($origin.'/theme/rollback', ['configuration_version' => $version])->assertSessionHasErrors('configuration_version');
+        $this->assertSame($published, $settings->state()->published_id);
     }
 
     public function test_rate_card_is_private_versioned_and_never_activates_advertising(): void
@@ -55,7 +52,7 @@ class CommercialPlanningTest extends TestCase
         $this->post($url, ['prices' => $prices, 'configuration_version' => NetworkSettings::stateVersion(app(NetworkSettings::class)->state())])->assertRedirect()->assertSessionHasNoErrors();
         $settings = app(NetworkSettings::class);
         $state = $settings->state();
-        $draft = CommercialCatalog::fromSettings($settings->revision($state->draft_id));
+        $draft = CommercialCatalog::fromSettings($settings->revision($state->published_id));
         $this->assertSame(2995, $draft['business-pro']['price_cents']);
         $this->assertNull($draft['directory-sponsored']['price_cents']);
         $this->assertSame(0, $draft['marketplace-banner']['price_cents']);
@@ -63,14 +60,13 @@ class CommercialPlanningTest extends TestCase
         $this->assertNull(CommercialCatalog::estimate($draft, 'directory-sponsored', 3));
         $this->assertNull(CommercialCatalog::estimate($draft, 'business-pro', 3));
         $this->assertNull(CommercialCatalog::estimate($draft, 'home-banner', 13));
-        $this->assertNull(CommercialCatalog::fromSettings($settings->revision($state->published_id))['business-pro']['price_cents']);
+        $this->assertNull($state->draft_id);
         $business = Business::create(['name' => 'Example campaign shop', 'slug' => 'campaign-shop', 'category' => 'retail', 'status' => 'active']);
         $business->locations()->create(['location_id' => Location::where('slug', 'elkhorn')->sole()->id, 'address' => '1 Test Road']);
         $portal = Site::where('code', 'brandon')->sole();
         $this->get($url.'?business='.$business->id.'&portal='.$portal->id.'&placement=home-banner&weeks=3')
             ->assertOk()->assertSee('CAD $30.00')->assertSee('no physical branch in the selected community');
         $this->getJson($url.'?placement=business-pro')->assertUnprocessable();
-        $this->post('https://canadamb.ca/admin/settings/publish')->assertRedirect();
         $this->get($url)->assertOk()->assertSee('CAD $29.95');
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
             $this->get("https://$host/")->assertOk()->assertDontSee('Sponsored · preview only')->assertDontSee('CAD $29.95');

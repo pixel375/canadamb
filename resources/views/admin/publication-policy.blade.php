@@ -7,11 +7,10 @@
         @foreach(\App\Support\PublicationPolicy::TYPES as $type => $label)
             <fieldset class="form-stack"><legend>{{ $label }}</legend>
                 <p class="field-note">Live: {{ \App\Support\PublicationPolicy::MODES[\App\Support\PublicationPolicy::mode($published, $type)] }}</p>
-                <label>Draft policy<select name="policy[{{ $type }}]">@foreach(\App\Support\PublicationPolicy::MODES as $key => $mode)<option value="{{ $key }}" @selected(\App\Support\PublicationPolicy::mode($draft, $type) === $key)>{{ $mode }}</option>@endforeach</select></label>
+                <label>Policy<select name="policy[{{ $type }}]">@foreach(\App\Support\PublicationPolicy::MODES as $key => $mode)<option value="{{ $key }}" @selected(\App\Support\PublicationPolicy::mode($draft, $type) === $key)>{{ $mode }}</option>@endforeach</select></label>
             </fieldset>
         @endforeach
         <label class="checkbox-line"><input type="checkbox" name="confirm_policy" value="1" required> I understand the moderation implications of these settings.</label>
-        <button class="button button-primary">Save moderation draft</button>
+        <button class="button button-primary">Save moderation policy</button>
     </form>
-    <section class="panel form-stack"><h2>Publish deliberately</h2><p>All pending global configuration changes are published together. Review the draft before publishing; no changes are live yet.</p><a class="button button-outline" href="/admin/settings">Review and publish network settings</a></section>
 </x-layouts.admin>

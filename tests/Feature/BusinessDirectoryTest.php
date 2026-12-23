@@ -159,7 +159,9 @@ class BusinessDirectoryTest extends TestCase
         $this->actingAs($admin)->get('https://canadamb.ca/admin')->assertOk()->assertViewHas('queues', function ($queues) {
             $counts = collect($queues)->pluck('count', 'label');
 
-            return $counts['Business profiles'] === 1 && $counts['Business updates'] === 1;
+            $totals = collect($queues)->pluck('total', 'label');
+
+            return $counts['Business profiles'] === 1 && $counts['Business updates'] === 1 && $totals['Business profiles'] === 2 && $totals['Business updates'] === 2;
         });
         $this->get('https://canadamb.ca/admin?queue=attention')->assertOk()
             ->assertViewHas('queues', fn ($queues) => count($queues) >= 2 && collect($queues)->every(fn ($queue) => $queue['count'] > 0))
@@ -596,8 +598,10 @@ class BusinessDirectoryTest extends TestCase
             'business_location_id' => $branch->id, 'type' => 'announcement', 'title' => 'Workshop opens Saturday',
             'body' => 'Bring your bike for a tune-up.',
         ])->assertSessionHasNoErrors()->assertRedirect();
-        $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Saturday');
-        $this->get('https://brandonmb.ca/business-updates?q=Workshop')->assertOk()->assertDontSee('Workshop opens Saturday');
+        $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Saturday');
+        $this->get('https://brandonmb.ca/business-updates?q=Workshop')->assertOk()->assertSee('Workshop opens Saturday');
+        $this->get('https://brandonmb.ca/businesses/test-repair')->assertOk()->assertSee('Workshop opens Saturday');
+        $this->get('https://canadamb.ca/businesses/test-repair')->assertOk()->assertSee('Workshop opens Saturday');
         $this->get('https://brandonmb.ca/account/businesses')->assertOk()->assertSee('Manage jobs')->assertSee('Test Repair');
         DB::enableQueryLog();
         try {
@@ -634,13 +638,9 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://brandonmb.ca/account/businesses?claim_reference='.$competing)->assertOk()->assertDontSee('Reference #'.$competing);
         $this->actingAs($competitor)->get('https://brandonmb.ca/account/businesses?claim_status=withdrawn')->assertOk()->assertSee('Test Repair')->assertDontSee('Manage jobs');
         $this->actingAs($claimant);
-        $this->get("https://brandonmb.ca/account/businesses/$business->id")->assertOk()->assertSee('Recent business updates')->assertSee('Workshop opens Saturday')->assertSee('Pending');
+        $this->get("https://brandonmb.ca/account/businesses/$business->id")->assertOk()->assertSee('Recent business updates')->assertSee('Workshop opens Saturday');
         $update = DB::table('business_updates')->value('id');
-        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update)->assertOk()
-            ->assertSee('Update #'.$update)->assertViewHas('updates', fn ($items) => $items->total() === 1)->assertViewHas('claims', fn ($items) => $items->total() === 0);
-        $this->post("https://canadamb.ca/admin/business-updates/$update", [
-            'decision' => 'approved', 'notes' => 'Reviewed the update.', 'version' => BusinessUpdate::findOrFail($update)->reviewVersion(),
-        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('business_updates', ['id' => $update, 'status' => 'approved']);
         $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Saturday');
         $this->get('https://canadamb.ca/')->assertSee('Workshop opens Saturday');
         $this->get('https://canadamb.ca/business-updates?location=brandon&type=announcement&q=bike%20Workshop')->assertOk()->assertSee('Workshop opens Saturday');
@@ -665,12 +665,10 @@ class BusinessDirectoryTest extends TestCase
         $this->assertSame('approved', $record->fresh()->status);
         $this->assertSame($version, $record->fresh()->reviewVersion());
         $this->put($manage.'/'.$update, $revision)->assertRedirect()->assertSessionHasNoErrors()
-            ->assertSessionHas('status', 'Business update submitted for review.');
-        $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Sunday')->assertDontSee('Workshop opens Saturday');
+            ->assertSessionHas('status', 'Business update published.');
+        $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Sunday')->assertDontSee('Workshop opens Saturday');
         $this->actingAs($admin)->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Old approval attempt.', 'version' => $version])->assertConflict();
         $this->post("https://canadamb.ca/admin/business-updates/$update", ['version' => $version])->assertConflict();
-        $this->post("https://canadamb.ca/admin/business-updates/$update", ['decision' => 'approved', 'notes' => 'Reviewed revised content.', 'version' => $record->fresh()->reviewVersion(),
-            'return_filters' => ['q' => 'Workshop', 'updates_page' => '2', 'imports_page' => '3']])->assertRedirect('/admin/business-review?q=Workshop&imports_page=3#updates');
         $this->get('https://brandonmb.ca/')->assertSee('Workshop opens Sunday');
         $this->actingAs($claimant)->post($manage.'/'.$update.'/withdraw', ['version' => $record->fresh()->reviewVersion()])->assertRedirect();
         $this->get('https://brandonmb.ca/')->assertDontSee('Workshop opens Sunday');

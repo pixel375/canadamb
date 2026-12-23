@@ -31,9 +31,7 @@ class NetworkBrandingTest extends TestCase
         $this->get($base.'/admin/theme/branding/header.png')->assertOk()->assertHeader('Content-Type', 'image/png')
             ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertSessionHas('_previous.url', $base.'/admin/theme');
-        $this->get($base.'/branding/header.png')->assertNotFound();
-        $this->get($base.'/admin/settings')->assertOk()->assertSee('Network header logo');
-        $this->post($base.'/admin/settings/publish')->assertRedirect();
+        $this->get($base.'/branding/header.png')->assertOk();
         foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
             $this->get("https://$host/")->assertOk()->assertSee('/branding/header.png?v=', false)->assertSee($name);
             $icon = $this->get("https://$host/branding/header.png")->assertOk()->assertHeader('Content-Type', 'image/png')
@@ -44,8 +42,6 @@ class NetworkBrandingTest extends TestCase
             'configuration_version' => NetworkSettings::stateVersion($settings->state()),
             'branding_action' => 'reset',
         ])->assertSessionHasNoErrors()->assertRedirect();
-        $this->get($base.'/branding/header.png')->assertOk();
-        $this->post($base.'/admin/settings/publish')->assertRedirect();
         $this->get($base.'/branding/header.png')->assertNotFound();
         $this->get($base.'/')->assertOk()->assertDontSee('/branding/header.png?v=', false);
     }
@@ -77,10 +73,6 @@ class NetworkBrandingTest extends TestCase
         $this->get($base.'/admin/theme')->assertOk();
         $this->get($base.'/admin/theme/branding/icon.png?maskable=1')->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')->assertSessionHas('_previous.url', $base.'/admin/theme');
-        $this->get($base.'/app.webmanifest')->assertJsonPath('icons.0.src', '/pwa/icon/192.png?v=2');
-        $this->get($base.'/branding/favicon.png')->assertNotFound();
-        $this->get($base.'/admin/settings')->assertSee('Network app icon');
-        $this->post($base.'/admin/settings/publish')->assertRedirect();
         $version = NetworkBranding::iconVersion($settings->revision($settings->state()->published_id));
         $this->assertNotSame('2', $version);
         foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
@@ -111,7 +103,6 @@ class NetworkBrandingTest extends TestCase
             'configuration_version' => NetworkSettings::stateVersion($settings->state()),
             'branding_action' => 'reset',
         ])->assertSessionHasNoErrors()->assertRedirect();
-        $this->post($base.'/admin/settings/publish')->assertRedirect();
         $this->get($base.'/app.webmanifest')->assertJsonPath('icons.0.src', '/pwa/icon/192.png?v=2');
         $this->get($base.'/branding/favicon.png')->assertNotFound();
     }

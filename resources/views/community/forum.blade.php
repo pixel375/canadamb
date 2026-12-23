@@ -44,7 +44,7 @@
                             <option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <button type="submit" class="button button-outline">Apply</button>
+                    <noscript><button type="submit" class="button button-outline">Apply</button></noscript>
                 </form>
                 <details class="search-disclosure" @if($errors->any()) open @endif>
                     <summary><x-icon name="search" size="18"/> <span>Search discussions @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>

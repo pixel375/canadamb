@@ -542,9 +542,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         const policy = admin.locator('form[action="/admin/publication-policy"]');
         await policy.locator('select[name="policy[properties]"]').selectOption('manual');
         await policy.locator('[name=confirm_policy]').check();
-        await submit(admin, policy, 'Save moderation draft', '/admin/publication-policy');
-        await visit(admin, main, '/admin/settings');
-        await submit(admin, admin.locator('form[action="/admin/settings/publish"]'), 'Publish network settings', '/admin/settings/publish');
+        await submit(admin, policy, 'Save moderation policy', '/admin/publication-policy');
         await visit(admin, main, '/admin/publication-policy');
         await admin.locator('fieldset').filter({ hasText: 'New real estate advertisements' }).getByText('Live: Manual moderation', { exact: true }).waitFor();
 

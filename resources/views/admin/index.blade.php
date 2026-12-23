@@ -1,6 +1,17 @@
 <x-layouts.admin title="Network overview">
     <div class="page-intro"><div><p class="section-label">Network administration</p><h1>Network overview</h1></div><div class="inline-actions"><a href="/admin/members" class="button button-outline">Find members</a><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div></div>
     <x-section-links label="Administration overview sections" :links="array_filter(['admin-operating-mode' => 'Operating mode', 'admin-settings' => auth()->user()->can('manage-theme') ? 'Settings' : null, 'admin-queues' => 'Moderation queues', 'admin-activity' => 'Recent activity'])"/>
+    <section class="admin-overview-section" id="admin-queues" tabindex="-1" data-section-link-target><div class="section-heading"><div><h2>Moderation queues</h2><details class="field-note"><summary>About queue counts</summary>All outstanding items are counted. Items that involve your own account, a conflict of interest, or a related record that is not ready for review are marked separately.</details></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
+        <nav class="inline-actions mb-4" aria-label="Moderation queue filter">
+            <a class="button button-outline" href="/admin" @unless($attentionOnly) aria-current="page" @endunless>All queues</a>
+            <a class="button button-outline" href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>
+        </nav>
+        <div class="admin-queue-grid">
+            @forelse($queues as $queue)
+                <a class="panel admin-queue-card" href="{{ $queue['url'] }}"><span class="account-shortcut-icon"><x-icon :name="$queue['icon']" size="20"/></span><div><strong>{{ $queue['total'] }}</strong><small>{{ $queue['label'] }}</small>@if($queue['restricted'])<span class="queue-conflict">{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} awaiting other review</span>@endif</div></a>
+            @empty<div class="panel"><h3>No queues need attention</h3><p>There are no outstanding items.</p></div>@endforelse
+        </div>
+    </section>
     <section class="panel admin-readiness" id="admin-operating-mode" tabindex="-1" data-section-link-target>
         <div><span class="section-label">Operating mode</span><h2>{{ $prelaunch ? 'Private prelaunch' : 'Prelaunch mode disabled' }}</h2><p>{{ $prelaunch ? 'Application configuration indicates prelaunch mode is enabled. External access and infrastructure require separate verification.' : 'Review production access controls and launch readiness separately.' }}</p></div>
         <a class="button button-outline" href="/admin/readiness">Launch readiness</a><span class="admin-mode-icon"><x-icon name="shield" size="28"/></span>
@@ -19,17 +30,6 @@
             </div>
         </section>
     @endcan
-    <section class="admin-overview-section" id="admin-queues" tabindex="-1" data-section-link-target><div class="section-heading"><div><h2>Moderation queues</h2><details class="field-note"><summary>About queue counts</summary>Counts reflect your review permissions and exclude your own community submissions and conflicting business and Marketplace records.</details></div><span class="discussion-count">{{ number_format($queueTotal) }} pending actions</span></div>
-        <nav class="inline-actions mb-4" aria-label="Moderation queue filter">
-            <a class="button button-outline" href="/admin" @unless($attentionOnly) aria-current="page" @endunless>All queues</a>
-            <a class="button button-outline" href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>
-        </nav>
-        <div class="admin-queue-grid">
-            @forelse($queues as $queue)
-                <a class="panel admin-queue-card" href="{{ $queue['url'] }}"><span class="account-shortcut-icon"><x-icon :name="$queue['icon']" size="20"/></span><div><strong>{{ $queue['count'] }}</strong><small>{{ $queue['label'] }}</small></div><x-icon name="chevron" size="16"/></a>
-            @empty<div class="panel"><h3>No queues need attention</h3><p>There are no pending actions in the queues you can review.</p></div>@endforelse
-        </div>
-    </section>
     <section class="panel admin-overview-section" id="admin-activity" tabindex="-1" data-section-link-target><div class="section-heading"><h2>Recent administration activity</h2><a class="text-link" href="/admin/audit">Audit log</a></div>
         @forelse($recentAudit as $entry)<div class="item-row"><div><strong>{{ $entry->action }}</strong><p>{{ $entry->name ?? 'System' }}</p></div><time>{{ \Illuminate\Support\Carbon::parse($entry->created_at)->timezone('America/Winnipeg')->format('M j · g:i a') }}</time></div>@empty<p>No audited changes yet.</p>@endforelse
     </section>

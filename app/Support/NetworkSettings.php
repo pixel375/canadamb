@@ -117,8 +117,33 @@ final class NetworkSettings
     private function checkState(stdClass $state, ?string $expected): void
     {
         if ($expected !== null && ! hash_equals(self::stateVersion($state), $expected)) {
-            throw ValidationException::withMessages(['configuration_version' => 'Network configuration changed. Reload and review the current draft before continuing.']);
+            throw ValidationException::withMessages(['configuration_version' => 'Network configuration changed. Reload and review the current settings before continuing.']);
         }
+    }
+
+    public function savePublished(int $actor, Closure $change, ?string $expected = null): void
+    {
+        DB::transaction(function () use ($actor, $change, $expected) {
+            $state = $this->lockedState();
+            $this->checkState($state, $expected);
+            $settings = $change($this->revision($state->published_id));
+            $id = DB::table('configuration_revisions')->insertGetId([
+                'actor_id' => $actor,
+                'settings' => json_encode($settings, JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('network_configuration')->where('id', 1)->update([
+                'published_id' => $id,
+                'previous_id' => $state->published_id,
+                'draft_id' => null,
+                'version' => $state->version + 1,
+            ]);
+            Audit::record('configuration.publish', $actor, context: [
+                'before' => $state->published_id, 'after' => $id, 'version' => $state->version + 1,
+            ]);
+        }, attempts: 3);
+        request()->attributes->remove('published_network_settings');
     }
 
     public function saveDraft(int $actor, Closure $change, ?string $expected = null): void
