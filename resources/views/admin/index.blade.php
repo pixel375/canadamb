@@ -24,7 +24,7 @@
         @endif
         <div class="admin-queue-grid">
             @forelse($queues as $queue)
-                <a class="panel admin-queue-card" href="{{ $queue['url'] }}"><span class="account-shortcut-icon"><x-icon :name="$queue['icon']" size="20"/></span><div><strong>{{ $queue['total'] }}</strong><small>{{ $queue['label'] }}</small>@if($queue['restricted'])<span class="queue-conflict">{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} require a separate reviewer or related approval</span>@endif</div></a>
+                <a class="panel admin-queue-card" href="{{ $queue['url'] }}"><span class="account-shortcut-icon"><x-icon :name="$queue['icon']" size="20"/></span><div><strong>{{ $queue['total'] }}</strong><small>{{ $queue['label'] }}</small>@if($queue['restricted'])<span class="queue-conflict">{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} awaiting other review</span>@endif</div></a>
             @empty<div class="panel"><h3>No queues need attention</h3><p>There are no outstanding items.</p></div>@endforelse
         </div>
     </section>

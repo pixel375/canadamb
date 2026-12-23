@@ -203,7 +203,7 @@ class BusinessVerificationTest extends TestCase
         ]);
         $this->get('https://canadamb.ca/admin')->assertOk()->assertSee($update->title);
         $this->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update->id)->assertOk()->assertSee($update->title);
-        $decision = ['version' => $update->reviewVersion(), 'decision' => 'approved', 'notes' => 'Private preview review.'];
+        $decision = ['version' => $update->fresh()->reviewVersion(), 'decision' => 'approved', 'notes' => 'Private preview review.'];
         config(['network.prelaunch' => false]);
         $this->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update->id)->assertOk()->assertDontSee($update->title);
         $this->post('https://canadamb.ca/admin/business-updates/'.$update->id, $decision)->assertForbidden();
