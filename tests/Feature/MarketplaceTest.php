@@ -280,8 +280,7 @@ class MarketplaceTest extends TestCase
         $this->actingAs($seller)->get($path.'/edit?return_filters%5Bq%5D=0&return_filters%5Bsort%5D=oldest')->assertOk()
             ->assertSee('name="return_filters[q]" value="0"', false)
             ->assertSee('href="/account/listings?q=0&amp;sort=oldest"', false);
-        $this->get($path.'/history?return_filters%5Bsort%5D=oldest')->assertOk()
-            ->assertSee('href="/account/listings?sort=oldest"', false);
+        $this->get($path.'/history?return_filters%5Bsort%5D=oldest')->assertRedirect('/account/listings?reference='.$item->id);
         $this->put($path, $data + ['version' => $version, 'return_filters' => ['q' => '0', 'sort' => 'oldest']])
             ->assertRedirect('/account/listings?q=0&sort=oldest')->assertSessionHas('status', 'No changes. Your listing status is unchanged.');
         $this->assertSame('active', $item->fresh()->status);
@@ -311,8 +310,8 @@ class MarketplaceTest extends TestCase
         $url = self::CITY.'/account/listings/batch-status';
         $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->reviewVersion()])->all();
         $input = ['status' => 'sold', 'listings' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_batch' => '1'];
-        $this->actingAs($seller)->get(self::CITY.'/account/listings')->assertOk()->assertSee('Manage selected listings')
-            ->assertSee('Mark active listings sold')->assertDontSee('Renew expired listings for 7 days');
+        $this->actingAs($seller)->get(self::CITY.'/account/listings')->assertOk()->assertDontSee('Manage selected listings')
+            ->assertDontSee('Mark active listings sold')->assertDontSee('Renew expired listings for 7 days');
         $this->post($url, array_replace($input, ['listings' => [$items[0]->id, $items[2]->id]]))->assertNotFound();
         $this->post($url, array_replace($input, ['listings' => [$items[0]->id, $items[3]->id]]))->assertNotFound();
         $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('listings');
@@ -450,7 +449,7 @@ class MarketplaceTest extends TestCase
         }
         $this->actingAs($seller)->get(self::CITY.'/marketplace/'.$items[0]->id)->assertNotFound();
         $this->get(self::CITY.'/account/listings?expiry=ended')->assertOk()
-            ->assertSee('Renew expired listings for 7 days')->assertDontSee('Mark active listings sold');
+            ->assertDontSee('Renew expired listings for 7 days')->assertDontSee('Mark active listings sold');
         $path = self::CITY.'/account/listings/'.$items[0]->id.'/status';
         $version = $items[0]->reviewVersion();
         $this->post($path, ['status' => 'sold', 'version' => $version])->assertConflict();
@@ -508,9 +507,7 @@ class MarketplaceTest extends TestCase
         $this->get($base.'?status=active&browse=brandon')->assertOk()->assertSee('Still visible desk')->assertDontSee('Due now desk');
         $this->get(self::CITY.'/account/listings?status=expired&browse=winnipeg')->assertOk()->assertDontSee('Due now desk');
         $this->assertSame('active', $items[0]->fresh()->status);
-        $this->get($base.'/'.$items[0]->id.'/history?browse=brandon')->assertOk()
-            ->assertSee('Current status · Expired')->assertSee('after scheduled processing')
-            ->assertSee('href="/account/listings?browse=brandon"', false);
+        $this->get($base.'/'.$items[0]->id.'/history?browse=brandon')->assertRedirect('/account/listings?reference='.$items[0]->id.'&browse=brandon');
         $this->get($base.'/'.$items[0]->id.'/duplicate?browse=brandon')->assertOk()
             ->assertSee('action="/marketplace?location=brandon"', false);
         $this->post(self::MAIN.'/marketplace?location=brandon', $this->listing('New Winnipeg desk') + ['location_id' => $winnipeg->id])
@@ -539,7 +536,7 @@ class MarketplaceTest extends TestCase
         $this->get($base.'?status=expired&expiry=ended')->assertOk()
             ->assertSee('Missing deadline fixture')->assertSee('Publication deadline missing')
             ->assertSee('data-status="expired"', false);
-        $this->get($base.'/'.$item->id.'/history')->assertOk()->assertSee('The publication deadline is missing.');
+        $this->get($base.'/'.$item->id.'/history')->assertRedirect('/account/listings?reference='.$item->id);
         $this->assertSame('active', $item->fresh()->status);
         $this->post($base.'/'.$item->id.'/status', ['status' => 'sold', 'version' => $item->fresh()->reviewVersion()])->assertConflict();
         $this->artisan('marketplace:expire')->assertSuccessful();
@@ -562,7 +559,7 @@ class MarketplaceTest extends TestCase
         $data = $this->listing('Unspecified fixture');
         unset($data['condition']);
         $this->actingAs($seller)->get(self::CITY.'/marketplace/new')->assertOk()
-            ->assertSee('Condition (optional)')->assertSee('Not applicable / not specified')
+            ->assertDontSee('Condition (optional)')->assertSee('Not applicable / not specified')
             ->assertDontSee('name="condition" required', false);
         $this->postJson(self::MAIN.'/api/v1/marketplace', $data + ['location_id' => $brandon->id, 'condition' => 'invalid'])
             ->assertUnprocessable()->assertJsonValidationErrors('condition');

@@ -43,7 +43,7 @@ class MemberProfilesTest extends TestCase
             'title' => 'Public profile listing', 'description' => 'Fixture listing.', 'price_cents' => 100, 'condition' => 'good', 'status' => 'active']);
         $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addDays(30)])->save();
         $path = '/users/'.$member->id;
-        $this->get('https://canadamb.ca'.$path)->assertOk()->assertSee('Local public discussion')->assertSee('Remote public discussion')->assertDontSee('Private pending discussion')->assertSee('Public profile listing')->assertSee('aria-label="Visible profile sections"', false)->assertSee('href="#member-listings-heading"', false)->assertSee('href="#member-discussions-heading"', false);
+        $this->get('https://canadamb.ca'.$path)->assertOk()->assertSee('Local public discussion')->assertSee('Remote public discussion')->assertDontSee('Private pending discussion')->assertSee('Public profile listing')->assertDontSee('aria-label="Visible profile sections"', false)->assertSee('id="member-listings-heading"', false)->assertSee('id="member-discussions-heading"', false);
         $this->get('https://brandonmb.ca'.$path)->assertOk()->assertSee('Local public discussion')->assertDontSee('Remote public discussion');
         $version = MemberProfiles::version(MemberProfiles::preferences($member->id));
         $url = 'https://brandonmb.ca/account/settings/public-profile';

@@ -242,7 +242,7 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->assertSee('href="/community"', false)
             ->assertDontSee('href="/community?location=brandon"', false)
             ->assertDontSee('Visit BrandonMB —')
-            ->assertSee('Brandon discussion scope fixture | Discussions in Brandon | CanadaMB Manitoba Community');
+            ->assertSee('Brandon discussion scope fixture in Brandon MB | CanadaMB Discussions');
         $this->withCookie('canadamb_community', 'winnipeg')->get($url)->assertOk()
             ->assertSee('href="/community?location=winnipeg"', false)
             ->assertDontSee('href="/community?location=brandon"', false)
@@ -306,14 +306,12 @@ class HomeDiscoveryNavigationTest extends TestCase
         $this->get('https://canadamb.ca/?location=winnipeg')->assertOk()->assertSee('href="/communities?browse=winnipeg"', false);
         $this->get('https://canadamb.ca/communities?browse=winnipeg')->assertOk()
             ->assertSee('value="winnipeg" selected', false)->assertSee('Saved location: Brandon')
-            ->assertSee('href="/marketplace?location=winnipeg"', false)->assertCookieMissing('canadamb_community')
-            ->assertSee('aria-label="Browse selected community"', false)
-            ->assertSee('class="button button-outline" href="/jobs?location=Winnipeg">Jobs</a>', false)
-            ->assertSee('class="button button-outline" href="/events?location=winnipeg">Events</a>', false);
+            ->assertCookieMissing('canadamb_community')
+            ->assertDontSee('aria-label="Browse selected community"', false);
         $this->get('https://canadamb.ca/communities?browse=')->assertOk()
             ->assertSee('value="" selected', false)->assertSee('Saved location: Brandon')
-            ->assertSee('href="/marketplace?location="', false)->assertCookieMissing('canadamb_community')
-            ->assertSee('class="button button-outline" href="/community?location=">Discussions</a>', false);
+            ->assertCookieMissing('canadamb_community')
+            ->assertDontSee('aria-label="Browse selected community"', false);
         $this->get('https://canadamb.ca/communities')->assertOk()->assertSee('value="brandon" selected', false)->assertDontSee('Saved location:');
         foreach (['marketplace', 'real-estate', 'businesses', 'business-updates', 'community', 'events', 'news'] as $module) {
             $this->get('https://canadamb.ca/'.$module.'?q=local')->assertRedirect('/'.$module.'?q=local&location=brandon');

@@ -467,7 +467,7 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://canadamb.ca/businesses')->assertOk()->assertSee('Brandon Bicycle Repair')->assertSee('Elkhorn Farm Repairs');
         $this->get('https://brandonmb.ca/businesses')->assertOk()->assertSee('Brandon Bicycle Repair')->assertDontSee('Elkhorn Farm Repairs');
         $this->get('https://canadamb.ca/businesses?location=brandon&category=services')->assertOk()
-            ->assertSee('Browse by category')->assertSee('1 business')->assertSee('Brandon Bicycle Repair')->assertDontSee('Elkhorn Farm Repairs');
+            ->assertDontSee('Browse by category')->assertSee('1 result')->assertSee('Brandon Bicycle Repair')->assertDontSee('Elkhorn Farm Repairs');
         $this->getJson('https://canadamb.ca/businesses?location=not-a-community')->assertUnprocessable()->assertJsonValidationErrors('location');
         $this->get('https://brandonmb.ca/businesses?location=not-a-community')->assertOk()->assertSee('Brandon Bicycle Repair')->assertDontSee('Elkhorn Farm Repairs');
         $this->get('https://canadamb.ca/businesses?q=Repair&category=retail')->assertOk()

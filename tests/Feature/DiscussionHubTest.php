@@ -77,8 +77,8 @@ class DiscussionHubTest extends TestCase
     {
         $this->get('https://canadamb.ca/community?category=help')
             ->assertOk()
-            ->assertSee('aria-label="Discussion categories"', false)
-            ->assertSee('href="/community?category=help" aria-current="page"', false)
+            ->assertSee('id="forum-topic"', false)
+            ->assertSee('value="help" selected', false)
             ->assertSee('No upcoming events posted yet.')
             ->assertSee('class="search-disclosure"', false)
             ->assertDontSee('class="search-disclosure" open', false);
@@ -111,7 +111,8 @@ class DiscussionHubTest extends TestCase
             ->assertDontSee('Community search cleanup in Winnipeg')
             ->assertSee('name="location"', false)
             ->assertSee('value="brandon" selected', false)
-            ->assertSee('href="/community?category=help&amp;q=cleanup&amp;location=brandon"', false);
+            ->assertSee('type="hidden" name="q" value="cleanup"', false)
+            ->assertSee('type="hidden" name="location" value="brandon"', false);
 
         $this->get('https://canadamb.ca/community?location=winnipeg')
             ->assertOk()->assertSee('Community search cleanup in Winnipeg')
@@ -204,7 +205,7 @@ class DiscussionHubTest extends TestCase
             ->assertViewHas('threads', fn ($items) => (int) $items->firstWhere('id', $threads[1]->id)->recent_replies_count === 2
                 && (int) $items->firstWhere('id', $threads[2]->id)->recent_replies_count === 0);
         $this->get('https://canadamb.ca/community?location=brandon&sort=trending')->assertOk()
-            ->assertDontSee('Remote fixture topic')->assertSee('sort=trending&amp;location=brandon', false)
+            ->assertDontSee('Remote fixture topic')->assertSee('type="hidden" name="sort" value="trending"', false)
             ->assertSee('href="/community?location=brandon"', false);
         $this->get('https://canadamb.ca/community?sort=trending')->assertOk()->assertSee('Remote fixture topic');
         $context = ['from_discussions' => ['location' => 'brandon', 'sort' => 'trending', 'category' => 'general']];

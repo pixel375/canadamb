@@ -218,7 +218,7 @@ async function pwaAcceptance(browser, storageState, check) {
         await visit(main, '/events?location=other-rural&custom_community=Discovery%20Rural%20Fixture&q=Browser+discovery');
         const customSlug = new URL(page.url()).searchParams.get('location');
         check(customSlug?.startsWith('custom-'), 'Other/Rural event filter not resolved');
-        await page.getByRole('link', { name: 'This weekend', exact: true }).click();
+        await page.locator('#event-period').selectOption('weekend');
         await page.waitForURL(url => url.searchParams.get('period') === 'weekend');
         const customCard = page.locator('.event-discovery-card');
         check(await customCard.count() === 1, 'Rural selection did not scope results');
@@ -228,7 +228,7 @@ async function pwaAcceptance(browser, storageState, check) {
         check(await customCard.count() === 1 && new URL(page.url()).searchParams.get('period') === 'weekend', 'Rural return lost selection');
 
         await visit(main, '/events?location=&q=Browser+discovery');
-        await page.getByRole('link', { name: 'This weekend', exact: true }).click();
+        await page.locator('#event-period').selectOption('weekend');
         await page.waitForURL(url => url.searchParams.get('period') === 'weekend');
         check(new URL(page.url()).searchParams.get('location') === '', 'Explicit All Manitoba shortcut lost scope');
         check(await page.locator('.event-discovery-card').count() === 3, 'All Manitoba results not restored');
