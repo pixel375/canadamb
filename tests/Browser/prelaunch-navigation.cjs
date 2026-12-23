@@ -271,8 +271,9 @@ const fs = require('node:fs');
                     'Gated Real Estate category is not discoverable');
                 check(await page.locator('.market-category-card .market-category-icon svg').count() >= 6,
                     'Marketplace category artwork is not using the shared vector icon set');
-                check(await page.locator('.market-category-parent').count() >= 6,
+                check(await page.locator('.market-category-parent').count() >= 4,
                     'Main category cards must expose direct subcategory navigation');
+                check(await page.locator('.market-compact-category').count() >= 2, 'Single-leaf categories should be compact');
                 check(await page.locator('.market-category-children a').count() >= 16,
                     'Marketplace subcategory quick links are missing');
                 check(await page.locator('.market-category-children a[href^="/marketplace?category=cars"]').isVisible(),
@@ -363,6 +364,7 @@ const fs = require('node:fs');
                     await categoryForm.locator('select[name="condition"]').selectOption('good');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('platform') === 'PlayStation' && url.searchParams.get('condition') === 'good');
+                    await checkActiveFilters();
                     check(await advanced.evaluate(el => el.open), 'Active advanced filter should remain expanded');
                     check(await categoryForm.locator('select[name="condition"]').inputValue() === 'good', 'Applied condition was not retained');
                     await advanced.locator('summary').click();

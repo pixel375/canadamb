@@ -208,6 +208,7 @@ class MarketplaceController extends Controller
         abort_unless($this->marketplace->enabled($site), 404);
         $item = Listing::with('location')->where('user_id', $request->user()->id)
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->findOrFail($listing);
+
         return redirect(LocationScope::detailUrl('/account/listings', ['reference' => $item->id]));
     }
 

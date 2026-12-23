@@ -87,6 +87,7 @@ class ListingEngagementController extends Controller
             default => $items->latest('published_at'),
         };
         $items = $items->latest('id')->paginate(18)->appends($filters + LocationScope::detailParams());
+
         return view('marketplace.saved', compact('items', 'filters', 'total', 'categories', 'places'));
     }
 
