@@ -1229,7 +1229,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await directoryJourney(guest, directoryGuestContext, main, '', false);
             check(await rememberedCommunity(directoryGuestContext) === cookie, 'All Manitoba return changed the actual remembered community cookie');
             check((await guest.goto(main + '/businesses?location='))?.ok(), 'Explicit All Manitoba directory unavailable');
-            const picker = guest.getByRole('link', { name: 'Manitoba communities', exact: true });
+            const picker = guest.locator('footer.site-footer').getByRole('link', { name: 'Communities', exact: true });
             check(await picker.getAttribute('href') === '/communities?browse=', 'Community picker link lost All Manitoba scope');
             await picker.click();
             await guest.waitForURL(url => url.origin === main && url.pathname === '/communities' && url.searchParams.get('browse') === '');
