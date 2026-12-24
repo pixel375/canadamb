@@ -544,7 +544,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await policy.locator('[name=confirm_policy]').check();
         await submit(admin, policy, 'Save moderation policy', '/admin/publication-policy');
         await visit(admin, main, '/admin/publication-policy');
-        await admin.locator('fieldset').filter({ hasText: 'New real estate advertisements' }).getByText('Live: Manual moderation', { exact: true }).waitFor();
+        assert.equal(await admin.locator('select[name="policy[properties]"]').inputValue(), 'manual');
 
         await visit(admin, main, '/admin/content-reports?status=pending&type=property');
         await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
