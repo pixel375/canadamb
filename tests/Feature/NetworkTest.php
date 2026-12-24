@@ -285,9 +285,10 @@ class NetworkTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/account/listing-reports?page=99999999')->assertRedirect('/account/settings');
             foreach (['/account/listings' => 'page', '/account/events' => 'page', '/account/discussions' => 'page',
                 '/account/replies' => 'page', '/account/followed-discussions' => 'page', '/account/community-notifications' => 'page',
-                '/account/saved' => 'unavailable_page', '/account/saved-jobs' => 'unavailable_page', '/account/listing-reports' => 'page',
+                '/account/saved' => 'unavailable_page', '/account/saved-jobs' => 'unavailable_page',
                 '/account/blocked-members' => 'page'] as $path => $field) {
                 $this->get($host.$path.'?'.$field.'=99999999')->assertRedirect($path)->assertSessionHasErrors($field);
                 $this->getJson($host.$path.'?'.$field.'%5B%5D=2')->assertUnprocessable()->assertJsonValidationErrors($field);

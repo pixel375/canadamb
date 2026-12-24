@@ -388,7 +388,7 @@ class BusinessDirectoryTest extends TestCase
         $this->postJson($url.'/'.$business->id, $input + ['return_filters' => ['reference' => $business->id]])->assertUnprocessable()->assertJsonValidationErrors('return_filters.kind');
         $this->post($url.'/'.$business->id, $input + ['return_filters' => ['q' => '0', 'page' => '2', 'claims_page' => '2', 'redirect' => 'https://example.com']])
             ->assertRedirect('/admin/business-review?q=0&claims_page=2#profiles');
-        $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Historical record')->assertDontSee('action="/admin/business-review/'.$business->id.'"', false);
+        $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Remove from public view')->assertSee('action="/admin/business-review/'.$business->id.'"', false);
         $this->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
         $this->actingAs($owner)->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertForbidden();
     }

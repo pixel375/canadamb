@@ -182,7 +182,7 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->postJson($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertStatus(409);
         $this->get($public)->assertOk();
         $this->actingAs($admin)->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
-            ->assertSee('Remove content');
+            ->assertSee('Mark reviewed');
         $this->post($queue.'/'.$id, [
             'moderation_action' => 'remove', 'target_version' => $item->fresh()->contentVersion(),
         ])->assertRedirect()->assertSessionHasNoErrors();

@@ -36,7 +36,7 @@ final class OwnerNotifications
             return;
         }
         if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored', 'warned', 'suspended', 'banned'], true)
-            || ($kind === 'account') !== in_array($decision, ['restored', 'warned'], true) || ($kind === 'account' && $member !== $target)) {
+            || ($kind === 'account') !== in_array($decision, ['restored', 'warned', 'suspended', 'banned'], true) || ($kind === 'account' && $member !== $target)) {
             throw new \InvalidArgumentException('Unsupported owner notification.');
         }
         $event = DB::table('owner_notifications')->insertGetId([

@@ -233,8 +233,7 @@ class AccountPrivacyTest extends TestCase
             $this->post($settings.'/weather-location?browse=', ['action' => 'reset'])->assertRedirect('/account/settings?browse=#weather-location-heading');
             $this->get($base.'/account/blocked-members?browse=brandon')->assertOk()
                 ->assertSee('href="/account/settings?browse=brandon"', false);
-            $this->get($base.'/account/listing-reports?browse=brandon')->assertOk()
-                ->assertSee('href="/account/settings?browse=brandon"', false);
+            $this->get($base.'/account/listing-reports?browse=brandon')->assertRedirect('/account/settings?browse=brandon');
             $this->get($privacy.'?browse=brandon')->assertOk()
                 ->assertSee('href="/account/settings?browse=brandon"', false)
                 ->assertSee('action="/account/privacy-requests?browse=brandon"', false)

@@ -374,27 +374,20 @@ class MarketplaceEngagementTest extends TestCase
         $this->get('https://canadamb.ca/account/saved?location='.Location::where('slug', 'winnipeg')->sole()->id)->assertOk()->assertDontSee('Patio set');
         $this->post("$base/report", ['reason' => 'The images seem to belong to another seller.'])->assertRedirect();
         $this->assertDatabaseHas('listing_reports', ['listing_id' => $item->id, 'reporter_id' => $buyer->id]);
-        $this->get($base)->assertSee('You have already reported this listing.')->assertSee('href="/account/listing-reports"', false);
+        $this->get($base)->assertSee('You have already reported this listing.')->assertDontSee('href="/account/listing-reports"', false);
         $this->post("$base/report", ['reason' => 'Duplicate submitted report.'])->assertRedirect();
         $this->assertDatabaseCount('listing_reports', 1);
-        $this->get('https://canadamb.ca/account/listing-reports')->assertOk()->assertSee('Patio set')->assertSee('Awaiting review');
-        $this->get('https://canadamb.ca/account/listing-reports?status=pending')->assertOk()->assertSee('Patio set');
-        $this->withCookie('canadamb_community', 'brandon')->get('https://canadamb.ca/account/listing-reports?status=pending&browse=winnipeg')->assertOk()
-            ->assertSee('Patio set')->assertSee('name="browse" value="winnipeg"', false)
-            ->assertSee('href="/marketplace/'.$item->id.'?browse=winnipeg"', false);
-        $this->withCookie('canadamb_community', '');
-        $this->get('https://canadamb.ca/account/listing-reports?status=resolved')->assertOk()->assertDontSee('Patio set')->assertSee('No listing reports match these filters.');
-        $this->actingAs($stranger)->get('https://canadamb.ca/account/listing-reports')->assertOk()->assertDontSee('The images seem to belong to another seller.');
+        $this->get('https://canadamb.ca/account/listing-reports')->assertRedirect('/account/settings');
+        $this->get('https://canadamb.ca/account/listing-reports?status=pending&browse=winnipeg')->assertRedirect('/account/settings?browse=winnipeg');
+        $this->actingAs($stranger)->get('https://canadamb.ca/account/listing-reports')->assertRedirect('/account/settings');
         $report = DB::table('listing_reports')->value('id');
-        $this->actingAs($buyer)->get('https://canadamb.ca/account/listing-reports?reference='.($report + 1))
-            ->assertOk()->assertSee('0 awaiting review')->assertSee('0 completed');
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $this->actingAs($reviewer)->post('https://canadamb.ca/admin/moderation/reports/'.$report, ['note' => 'Reviewed the submitted report.', 'return_filters' => ['report_status' => 'pending', 'reference' => $report, 'page' => '2', 'reports_page' => '3']])->assertRedirect('/admin/moderation?report_status=pending&reference='.$report.'&page=2#reports');
         $this->post('https://canadamb.ca/admin/moderation/reports/'.$report, ['note' => 'Repeated decision.'])->assertConflict();
         $this->get('https://canadamb.ca/admin/moderation?report_status=resolved&reference='.$report)->assertOk()->assertSee('Report #'.$report)
             ->assertSee('Review completed')->assertDontSee('action="/admin/moderation/reports/'.$report.'"', false);
-        $this->actingAs($buyer)->get('https://canadamb.ca/account/listing-reports?status=resolved&reference='.$report)->assertOk()->assertSee('Patio set')->assertDontSee('Reviewed the submitted report.');
-        $this->get('https://canadamb.ca/account/listing-reports?status=pending')->assertOk()->assertDontSee('Patio set');
+        $this->actingAs($buyer)->get('https://canadamb.ca/account/listing-reports?status=resolved&reference='.$report)->assertRedirect('/account/settings');
+        $this->get('https://canadamb.ca/account/listing-reports?status=pending')->assertRedirect('/account/settings');
         $this->actingAs($buyer);
         $this->actingAs($buyer);
         $this->post("$base/message", ['body' => 'Are the chairs included?'])->assertRedirect();
