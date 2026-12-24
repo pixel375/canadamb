@@ -26,6 +26,7 @@ class ContentReportsTest extends TestCase
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
         $this->artisan('migrate', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
+            DB::table('account_restrictions')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/proposed-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];

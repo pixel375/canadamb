@@ -315,7 +315,7 @@ class SignupLocationsTest extends TestCase
         $this->actingAs($admin)->get($url.'?signup_location='.$brandon->id)->assertOk()
             ->assertSee($local->name)->assertSee('Signup community: Brandon')
             ->assertDontSee($rural->name)->assertDontSee($legacy->name)->assertDontSee($local->email);
-        $this->get($url.'?reference='.$legacy->id)->assertOk()->assertSee('Not recorded or unavailable');
+        $this->get($url.'?reference='.$legacy->id)->assertOk()->assertSee($legacy->name)->assertDontSee('Signup community: Not recorded or unavailable');
         $this->getJson($url.'?signup_location=99999999')->assertUnprocessable()->assertJsonValidationErrors('signup_location');
         $this->get('https://brandonmb.ca/admin/members?signup_location='.$brandon->id)->assertNotFound();
 
