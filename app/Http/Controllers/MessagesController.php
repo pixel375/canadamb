@@ -126,17 +126,25 @@ class MessagesController extends Controller
     public function preferences(Request $request)
     {
         abort_unless(DirectMessaging::enabled(), 404);
-        $data = $request->validate(['member_messages' => 'required|boolean', 'official_messages' => 'required|boolean', 'version' => 'required|string|size:64']);
+        $inbox = $request->input('return_to') === 'inbox';
+        $errorBag = $inbox ? 'messagePreferences' : 'default';
+        $data = $request->validateWithBag($errorBag, ['member_messages' => 'required|boolean', 'official_messages' => 'required|boolean', 'version' => 'required|string|size:64', 'return_to' => 'nullable|in:inbox']);
+        $returnFilters = $inbox ? $this->conversationReturnFilters($request) : [];
         $id = $request->user()->id;
-        DB::transaction(function () use ($id, $data) {
+        DB::transaction(function () use ($id, $data, $errorBag) {
             User::lockForUpdate()->findOrFail($id);
             if (! hash_equals(DirectMessaging::version(DirectMessaging::preferences($id)), $data['version'])) {
-                throw ValidationException::withMessages(['version' => 'Your messaging preferences changed. Reload settings before saving.']);
+                throw ValidationException::withMessages(['version' => 'Your messaging preferences changed. Reload settings before saving.'])->errorBag($errorBag);
             }
             DB::table('direct_message_preferences')->updateOrInsert(['user_id' => $id], [
                 'member_messages' => (bool) $data['member_messages'], 'official_messages' => (bool) $data['official_messages'], 'updated_at' => now(),
             ]);
         }, attempts: 3);
+
+        if ($inbox) {
+            return redirect(LocationScope::detailUrl('/account/messages', $returnFilters, '#message-settings'))
+                ->with('status', 'Direct messaging preferences saved.')->with('message_preferences_saved', true);
+        }
 
         return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Direct messaging preferences saved.');
     }

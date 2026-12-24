@@ -1,12 +1,16 @@
 <x-layouts.site title="Messages">
     <div class="container page-shell message-workspace">
-        <div class="page-intro message-inbox-heading activity-heading"><h1>Messages</h1>
-            <div class="activity-heading-actions">
-                <x-member-push-button/>
-                @if(auth()->user()->hasVerifiedEmail() && $direct)
-                    <a class="compact-icon" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#direct-messaging-preferences') }}" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
-                @endif
+        @php($hasMessageSettings = auth()->user()->hasVerifiedEmail() && $direct)
+        <div class="notification-top @if($hasMessageSettings) has-settings @endif">
+            <div class="page-intro message-inbox-heading activity-heading"><h1>Messages</h1>
+                <div class="activity-heading-actions"><x-member-push-button/></div>
             </div>
+            @if($hasMessageSettings)
+                <details class="notification-settings" id="message-settings" @if(session('message_preferences_saved') || $errors->getBag('messagePreferences')->any()) open @endif>
+                    <summary class="compact-icon" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></summary>
+                    @include('account.partials.direct-messaging-preferences', ['inboxSettings' => true, 'settingsFilters' => array_filter($filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []), fn ($value) => $value !== null && $value !== '')])
+                </details>
+            @endif
         </div>
         <p class="field-note activity-push-status" role="status" data-member-push-status></p>
         <?php
@@ -35,7 +39,7 @@
             $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
-            <details class="search-disclosure inbox-search" @if($errors->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($inboxFilterCount)<small>({{ $inboxFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $inboxFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
+            <details class="search-disclosure inbox-search" @if($errors->getBag('default')->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($inboxFilterCount)<small>({{ $inboxFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $inboxFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
             <form class="message-search" method="get" action="/account/messages" role="search">
                 @foreach(\App\Support\LocationScope::detailParams() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                 @if($unreadOnly || $archived)<input type="hidden" name="view" value="{{ $archived ? 'archived' : 'unread' }}">@endif
@@ -102,6 +106,6 @@
             </div>
             {{ $threads->links() }}
         </div>
-        <p class="field-note mt-2"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Blocked members</a></p>
+        @unless($hasMessageSettings)<p class="field-note mt-2"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Blocked members</a></p>@endunless
     </div>
 </x-layouts.site>

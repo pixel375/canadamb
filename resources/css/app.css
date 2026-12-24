@@ -2166,10 +2166,10 @@ body.chat-page { display:flex; flex-direction:column; height:min(100dvh,var(--ch
 .discussion-follow-toggle[aria-pressed="true"] svg { fill:currentColor; }
 .discussion-reply { padding-block:12px; }
 .discussion-comment-actions > a { min-height:36px; width:36px; }
-.chat-photo-lightbox { max-width: min(94vw, 960px); max-height:92dvh; border:0; border-radius:12px; background:var(--card); color:var(--text); padding:12px; }
+.chat-photo-lightbox { position:fixed; inset:0; margin:auto; width:fit-content; height:fit-content; max-width:min(calc(100vw - 24px), 960px); max-height:calc(100dvh - 24px); overflow:auto; border:0; border-radius:12px; background:var(--card); color:var(--text); padding:12px; }
 .chat-photo-lightbox::backdrop { background:rgba(0,0,0,.85); }
 .chat-photo-lightbox[open] { display:grid; justify-items:end; gap:8px; }
-.chat-photo-lightbox img { display:block; max-width:100%; max-height:75dvh; object-fit:contain; margin:auto; }
+.chat-photo-lightbox img { display:block; max-width:100%; max-height:min(75dvh, calc(100dvh - 140px)); object-fit:contain; margin:auto; justify-self:center; }
 
 .notification-feed-filter { display:flex; gap:20px; align-items:center; margin-bottom:10px; font-size:.88rem; }
 .notification-feed-filter [aria-current="page"] { border-bottom:2px solid var(--link); color:var(--text); padding-bottom:4px; }
@@ -2472,9 +2472,17 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 .activity-heading-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .activity-heading-actions .member-push-control { display: inline-flex; margin: 0; }
 .activity-heading-actions .compact-icon, .notification-settings > summary.compact-icon { border: 1px solid var(--border); background: var(--card); }
-.activity-heading-actions .member-push-toggle[aria-pressed="true"] { background: var(--soft); border-color: var(--link); }
+.member-push-toggle { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:44px; min-width:64px; padding:5px 7px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--muted); cursor:pointer; }
+.member-push-track { display:inline-flex; flex:none; align-items:center; width:32px; height:19px; padding:2px; border:1px solid var(--muted); border-radius:999px; background:var(--card); }
+.member-push-track > span { display:block; width:13px; height:13px; flex:none; border-radius:50%; background:var(--muted); transform:translateX(0); }
+.member-push-toggle[aria-checked="true"] { color:var(--link); border-color:var(--link); background:var(--soft); }
+.member-push-toggle[aria-checked="true"] .member-push-track { background:var(--link); border-color:var(--link); }
+.member-push-toggle[aria-checked="true"] .member-push-track > span { background:var(--card); transform:translateX(13px); }
+.member-push-toggle[data-push-state="checking"] .member-push-track > span, .member-push-toggle[data-push-state="unknown"] .member-push-track > span { transform:translateX(6px); }
+.member-push-toggle[aria-busy="true"], .member-push-toggle:disabled { cursor:progress; opacity:1; }
+.member-push-toggle:focus-visible { outline:2px solid var(--link); outline-offset:2px; }
 .activity-heading-actions .compact-icon:hover, .notification-settings > summary.compact-icon:hover, .notification-settings[open] > summary.compact-icon { background: var(--soft); }
-.activity-heading-actions .member-push-toggle[aria-pressed="false"] { color: var(--muted); }
+
 .activity-push-status { margin: 0 0 12px; overflow-wrap: anywhere; }
 .activity-push-status:empty { display: none; }
 .notification-top { position: relative; }
@@ -2499,6 +2507,6 @@ select:disabled { opacity:.5; cursor:not-allowed; }
     .activity-heading { gap: 6px; }
     .activity-heading-actions { gap: 6px; }
     .notification-top.has-settings .activity-heading { padding-right: 50px; }
-    .notification-top .activity-heading h1 { font-size: clamp(1.45rem, 6vw, 2rem); overflow-wrap: anywhere; }
+    .notification-top .activity-heading h1 { font-size: clamp(1.25rem, 5.5vw, 2rem); overflow-wrap: anywhere; }
     .message-thread-meta { max-width: 70px; }
 }

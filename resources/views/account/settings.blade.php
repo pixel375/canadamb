@@ -156,19 +156,7 @@
             @if(\App\Support\PrivacyRequests::enabled())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/privacy-requests') }}">Request account deletion or data review</a>@endif
         </div>
         @if($member->hasVerifiedEmail() && \App\Support\DirectMessaging::enabled())
-            @php($directPreferences = \App\Support\DirectMessaging::preferences($member->id))
-            <section id="direct-messaging-preferences" tabindex="-1" data-section-link-target class="panel form-stack" aria-labelledby="direct-messaging-heading">
-                <h2 id="direct-messaging-heading">Direct messaging preferences</h2>
-                <p>Choose who can message you directly. Existing conversations stay available.</p>
-                <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/preferences') }}" class="form-stack">@csrf
-                    <input type="hidden" name="version" value="{{ \App\Support\DirectMessaging::version($directPreferences) }}">
-                    @error('version')<p role="alert">{{ $message }} <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Reload settings</a></p>@enderror
-                    <label>Direct member messages<select name="member_messages"><option value="0" @selected(!$directPreferences['member_messages'])>Do not accept</option><option value="1" @selected($directPreferences['member_messages'])>Accept</option></select></label>
-                    <label>Official administrator messages<select name="official_messages"><option value="0" @selected(!$directPreferences['official_messages'])>Do not accept</option><option value="1" @selected($directPreferences['official_messages'])>Accept</option></select></label>
-                    <button class="button button-primary">Save messaging preferences</button>
-                </form>
-                <p class="field-note">Applies across CanadaMB communities. Direct member messages include real estate inquiries. Marketplace, business and job inquiries are separate.</p>
-            </section>
+            @include('account.partials.direct-messaging-preferences')
         @endif
         <section class="panel form-stack" aria-labelledby="account-security-heading">
             <h2 id="account-security-heading" tabindex="-1" class="section-link-target">Account security</h2>

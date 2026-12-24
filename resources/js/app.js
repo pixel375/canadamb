@@ -2042,11 +2042,11 @@ if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
         downloadUrl.searchParams.delete('inline');
         chatPhotoDialog.querySelector('[data-chat-photo-download]').href = downloadUrl.href;
         chatPhotoDialog.showModal();
-        chatPhotoDialog.querySelector('[data-chat-photo-close]').focus();
+        chatPhotoDialog.querySelector('[data-chat-photo-close]').focus({preventScroll: true});
     });
     chatPhotoDialog.querySelector('[data-chat-photo-close]').addEventListener('click', () => chatPhotoDialog.close());
     chatPhotoDialog.addEventListener('click', event => { if (event.target === chatPhotoDialog) chatPhotoDialog.close(); });
-    chatPhotoDialog.addEventListener('close', () => { viewer.clear(); photoOpener?.focus(); });
+    chatPhotoDialog.addEventListener('close', () => { viewer.clear(); photoOpener?.focus({preventScroll: true}); });
 }
 
 

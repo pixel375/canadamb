@@ -351,7 +351,17 @@ const password = 'New-browser-qa-42';
             releasePreview();
             await page.unroute(isPreview, delayed);
         }
-        console.log('PASS: delayed photo stays anchored at the latest chat message');
+        await attached.click();
+        const realPhotoViewer = page.locator('[data-chat-photo-dialog]');
+        await realPhotoViewer.locator('[data-chat-photo-preview]').waitFor({state: 'visible'});
+        check(await realPhotoViewer.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return Math.abs(r.x + r.width / 2 - innerWidth / 2) < 3 &&
+                Math.abs(r.y + r.height / 2 - innerHeight / 2) < 3 &&
+                r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        }), 'Actual uploaded chat photo viewer not centered');
+        await realPhotoViewer.getByRole('button', {name: 'Close photo'}).click();
+        console.log('PASS: delayed photo stays anchored and uploaded photo viewer is centered');
         console.log('PASS: compact inbox archive/restoration and attachment-only composer');
 
         // Synthetic submit events exercise the real composer lock without
@@ -575,6 +585,17 @@ const password = 'New-browser-qa-42';
             await photoLink.click();
             const lightbox = pollPage.locator('[data-chat-photo-dialog]');
             check(await lightbox.evaluate(el => el.open), 'Polled photo did not open lightbox');
+            await lightbox.locator('[data-chat-photo-preview]').waitFor({state: 'visible'});
+            for (const size of [{width: 390, height: 844}, {width: 320, height: 360}, {width: 1440, height: 900}]) {
+                await pollPage.setViewportSize(size);
+                check(await lightbox.evaluate(el => {
+                    const r = el.getBoundingClientRect();
+                    return Math.abs(r.x + r.width / 2 - innerWidth / 2) < 3 &&
+                        Math.abs(r.y + r.height / 2 - innerHeight / 2) < 3 &&
+                        r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+                }), 'Chat photo viewer not centered within viewport ' + JSON.stringify(size));
+            }
+            await pollPage.setViewportSize({width: 390, height: 844});
             check(new URL(await lightbox.locator('[data-chat-photo-preview]').getAttribute('src')).searchParams.get('inline') === '1', 'Lightbox did not load original');
             check(new URL(await lightbox.locator('[data-chat-photo-download]').getAttribute('href')).search === '', 'Download should retain attachment disposition');
             await lightbox.getByRole('button', { name: 'Close photo' }).click();

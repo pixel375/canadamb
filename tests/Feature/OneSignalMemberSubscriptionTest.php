@@ -97,7 +97,7 @@ class OneSignalMemberSubscriptionTest extends TestCase
             foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
                 foreach (['messages', 'notifications'] as $screen) {
                     $this->get('https://'.$host.'/account/'.$screen)->assertOk()->assertSee('Turn on Notifications')
-                        ->assertSee('data-member-push-control', false)->assertSee('aria-pressed="false"', false)
+                        ->assertSee('data-member-push-control', false)->assertSee('role="switch"', false)->assertSee('aria-checked="false"', false)
                         ->assertSee('class="sr-only" data-member-push-label', false)->assertDontSee('Receive new messages and activity through OneSignal')->assertDontSee($api);
                 }
             }

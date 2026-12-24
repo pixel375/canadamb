@@ -8,20 +8,25 @@ if (root) {
     const promptKey = 'canadamb-push-prompt:' + root.dataset.promptKey;
     const scope = location.origin + '/push/onesignal/';
     const supported = window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
-    let busy = false, subscribed = false, sdk, identity, lastChecked = 0, record;
+    let busy = false, subscribed = false, uncertain = false, sdk, identity, lastChecked = 0, record;
     const note = message => document.querySelectorAll('[data-member-push-status]').forEach(el => el.textContent = message);
     const render = () => {
         for (const button of buttons) {
             const label = button.querySelector('[data-member-push-label]') || button;
-            const action = subscribed ? 'Turn off Notifications' : 'Turn on Notifications';
+            const action = uncertain ? 'Cancel notification setup' : subscribed ? 'Turn off Notifications' : 'Turn on Notifications';
             label.textContent = action;
-            button.setAttribute('aria-label', action);
+            if (button.getAttribute('role') === 'switch') {
+                button.setAttribute('aria-checked', String(subscribed));
+                button.dataset.pushState = uncertain ? 'unknown' : subscribed ? 'on' : 'off';
+            } else {
+                button.setAttribute('aria-label', action);
+            }
             button.title = action;
             button.disabled = busy;
-            button.setAttribute('aria-pressed', String(subscribed));
+            button.setAttribute('aria-busy', String(busy));
         }
         controls.forEach(el => { el.hidden = false; el.setAttribute('aria-busy', String(busy)); });
-        if (subscribed) prompt.hidden = true;
+        if (subscribed || uncertain) prompt.hidden = true;
     };
     const post = async (action, data) => {
         const result = await fetch('/account/notifications/push/' + action, {
@@ -39,6 +44,17 @@ if (root) {
     const getRecord = () => {
         try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
     };
+    const saveRecord = confirmed => {
+        if (!record?.id) return;
+        record = {id: record.id, confirmed};
+        try { localStorage.setItem(key, JSON.stringify(record)); } catch {}
+    };
+    const clearRecord = () => {
+        record = null;
+        subscribed = false;
+        uncertain = false;
+        try { localStorage.removeItem(key); } catch {}
+    };
     const browserSubscription = async () => {
         if (!supported) return null;
         const worker = await navigator.serviceWorker.getRegistration(scope);
@@ -48,36 +64,47 @@ if (root) {
         if (busy || (!force && Date.now() - lastChecked < 15000)) return;
         lastChecked = Date.now();
         record = getRecord();
+        // Paint the last confirmed state immediately, not after the network
+        // request. Legacy records are reconciled on the first status check.
+        subscribed = !!record?.id && record.confirmed !== false && (!supported || Notification.permission === 'granted');
+        uncertain = !!record?.id && record.confirmed === false;
         if (!supported) {
-            subscribed = !!record?.id;
             render();
             note('Notifications require a supported browser or installed app.');
             return;
         }
-        if (!record?.id) { subscribed = false; render(); return; }
+        if (!record?.id) { render(); note(''); return; }
         // Avoid provider calls on unrelated pages once the prompt was shown.
-        if (!controls.length && shown) { subscribed = true; render(); return; }
-        busy = true; render();
+        if (!controls.length && shown) { render(); return; }
+        busy = true;
+        render();
         try {
             if (Notification.permission !== 'granted' || !await browserSubscription()) {
-                await post('revoke', {subscription: record.id});
-                localStorage.removeItem(key);
-                record = null;
                 subscribed = false;
+                uncertain = false;
+                render();
+                await post('revoke', {subscription: record.id});
+                clearRecord();
+                note('');
             } else {
                 const result = await post('status', {subscription: record.id});
                 if (result.subscribed === null) {
+                    uncertain = !subscribed;
+                    note('Notification status could not be confirmed. Try again later.');
+                } else if (result.subscribed === true) {
                     subscribed = true;
-                    note('Could not verify provider status just now. You can still turn notifications off.');
+                    uncertain = false;
+                    saveRecord(true);
+                    note('');
                 } else {
-                    subscribed = result.subscribed === true;
-                    if (!subscribed) { localStorage.removeItem(key); record = null; }
+                    clearRecord();
                     note('');
                 }
             }
         } catch {
-            subscribed = !!record?.id;
-            note('Subscription status could not be refreshed. Try again or turn notifications off.');
+            // Keep a handle for revocation if the provider or server failed.
+            uncertain = !!record?.id && !subscribed;
+            note('Notification status could not be refreshed. Try again later.');
         } finally { busy = false; render(); }
     };
     const load = async credentials => {
@@ -116,16 +143,15 @@ if (root) {
     };
     const toggle = async () => {
         if (busy) return;
-        if (!supported && !subscribed) { note('Use a supported browser or install the app first.'); return; }
+        if (!supported && !record?.id) { note('Use a supported browser or install the app first.'); return; }
         busy = true; render(); note('');
         let pendingId;
         try {
-            if (subscribed && record?.id) {
+            if (record?.id) {
                 await post('revoke', {subscription: record.id});
-                subscribed = false;
-                localStorage.removeItem(key);
-                record = null;
+                clearRecord();
                 dismiss();
+                render();
                 try {
                     if (sdk && sdk.User.externalId === identity?.external_id) {
                         await sdk.User.PushSubscription.optOut();
@@ -152,18 +178,22 @@ if (root) {
             await load(identity);
             await sdk.User.PushSubscription.optIn();
             pendingId = await waitForSubscription();
-            record = {id: pendingId};
+            record = {id: pendingId, confirmed: false};
             // Preserve a recovery handle even if the enrollment response is lost.
             localStorage.setItem(key, JSON.stringify(record));
             const result = await post('enroll', {subscription: pendingId, consent: true});
             if (result.subscribed !== true) throw new Error('Enrollment not confirmed');
             subscribed = true;
+            uncertain = false;
+            saveRecord(true);
             dismiss();
+            render();
             note('');
         } catch {
             if (pendingId) {
-                subscribed = true;
-                note('Enrollment could not be confirmed. Turn off notifications or refresh to check status.');
+                subscribed = false;
+                uncertain = true;
+                note('Enrollment not confirmed. Cancel setup or refresh to check status.');
             } else {
                 note('Notifications could not be enabled. Check browser permission and try again.');
             }
@@ -174,7 +204,7 @@ if (root) {
     let shown = false;
     try { shown = sessionStorage.getItem(promptKey) === '1'; } catch {}
     refresh(true).then(() => {
-        if (!subscribed && supported && !shown) {
+        if (!subscribed && !uncertain && supported && !shown) {
             prompt.hidden = false;
             try { sessionStorage.setItem(promptKey, '1'); } catch {}
         }
@@ -182,4 +212,11 @@ if (root) {
     window.addEventListener('focus', () => refresh());
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(true); });
     window.addEventListener('storage', event => { if (event.key === key) refresh(true); });
+    // Browser-level permission changes should update the switch without a
+    // reload or a second consent prompt. Safari may not support this query.
+    if (supported && navigator.permissions?.query) {
+        navigator.permissions.query({name: 'notifications'}).then(permission => {
+            permission.addEventListener('change', () => refresh(true));
+        }).catch(() => {});
+    }
 }

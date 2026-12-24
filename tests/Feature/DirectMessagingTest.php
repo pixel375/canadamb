@@ -121,16 +121,24 @@ class DirectMessagingTest extends TestCase
         $this->get($base.$path)->assertNotFound();
         $this->actingAs($recipient)->get($base.'/account/messages?kind=official')->assertOk()->assertViewHas('direct', true)->assertSee('Official administrator')->assertDontSee('Direct member conversation');
         $this->withCookie('canadamb_community', 'winnipeg')->get($base.'/account/messages?browse=brandon')->assertOk()
-            ->assertSee('href="/account/settings?browse=brandon#direct-messaging-preferences"', false);
+            ->assertSee('action="/account/messages/preferences?browse=brandon"', false)->assertSee('name="return_to" value="inbox"', false);
         $this->get($base.'/account/messages?browse=')->assertOk()
-            ->assertSee('href="/account/settings?browse=#direct-messaging-preferences"', false);
+            ->assertSee('action="/account/messages/preferences?browse="', false);
         $this->get('https://brandonmb.ca/account/messages?browse=winnipeg')->assertOk()
-            ->assertSee('href="/account/settings#direct-messaging-preferences"', false);
+            ->assertSee('action="/account/messages/preferences"', false);
         config(['network.direct_messaging' => false]);
         $this->get($base.'/account/messages?kind=official')->assertNotFound();
         $this->get($base.'/account/messages')->assertOk()->assertViewHas('extended', true)->assertViewHas('direct', false)->assertDontSee('Messaging preferences');
         config(['network.direct_messaging' => true]);
         $this->get($base.'/account/messages?kind=official')->assertOk()->assertViewHas('direct', true)->assertSee('Messaging preferences');
+        $inboxVersion = DirectMessaging::version(DirectMessaging::preferences($recipient->id));
+        $this->post($preferences.'?kind=official&browse=', ['member_messages' => 1, 'official_messages' => 1, 'version' => $inboxVersion, 'return_to' => 'inbox'])
+            ->assertRedirect('/account/messages?kind=official&browse=#message-settings')->assertSessionHas('message_preferences_saved', true);
+        $settingsResponse = $this->get($base.'/account/messages?kind=official&browse=')->assertOk()
+            ->assertSee('name="return_to" value="inbox"', false);
+        $this->assertMatchesRegularExpression('/id="message-settings"\\s+open\\s*>/', $settingsResponse->getContent());
+        $this->post($preferences, ['member_messages' => 0, 'official_messages' => 1, 'version' => $initial, 'return_to' => 'inbox'])
+            ->assertSessionHasErrorsIn('messagePreferences', ['version']);
         $this->get($base.$officialPath)->assertOk()->assertSee('Started by a CanadaMB administrator');
         DB::table('account_restrictions')->insert(['user_id' => $sender->id, 'status' => 'suspended', 'reason' => 'review', 'updated_by' => $admin->id, 'updated_at' => now()]);
         $this->postJson($base.$path.'/sync', ['after' => 0])->assertOk()->assertJsonPath('blocked', true);
