@@ -160,7 +160,7 @@
         @endif
         <section class="panel form-stack" aria-labelledby="account-security-heading">
             <h2 id="account-security-heading" tabindex="-1" class="section-link-target">Account security</h2>
-            @if($member->hasVerifiedEmail())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Manage blocked members</a><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl(\App\Support\ContentReports::enabled() ? '/account/content-reports' : '/account/listing-reports') }}">My reports</a> @endif
+            @if($member->hasVerifiedEmail())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/blocked-members') }}">Manage blocked members</a> @endif
             <details @if($errors->has('current_password') || $errors->has('password')) open @endif>
                 <summary>Change password</summary>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/password') }}" class="form-stack mt-3">@csrf

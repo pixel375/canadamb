@@ -24,8 +24,8 @@
                         <div class="admin-inbox-copy">
                             <p>{{ $row['label'] }} · #{{ $row['id'] }}</p>
                             <h3>@if($row['live'])<a href="{{ $row['live'] }}" target="_blank" rel="noopener noreferrer">{{ $row['title'] }}</a>@else{{ $row['title'] }}@endif</h3>
-                            @if($row['kind'] === 'content-reports' && $row['item'])<p>{{ \App\Support\ContentReports::REASONS[$row['item']->reason] }}</p>
-                            @elseif($row['kind'] === 'open-listing-reports' && $row['item'])<p>{{ $row['item']->reason }}</p>@endif
+                            @if($row['kind'] === 'content-reports' && $row['item'])<p>{{ \App\Models\User::whereKey($row['item']->reporter_id)->value('name') ?? 'Former member' }} reported this · {{ \App\Support\ContentReports::REASONS[$row['item']->reason] }}</p>
+                            @elseif($row['kind'] === 'open-listing-reports' && $row['item'])<p>{{ \App\Models\User::whereKey($row['item']->reporter_id)->value('name') ?? 'Former member' }} reported this · {{ $row['item']->reason }}</p>@endif
                         </div>
                         @if(!$row['item'])
                             <a class="button button-outline admin-inbox-action" href="{{ $row['url'] }}">Review</a>

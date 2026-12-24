@@ -12,6 +12,13 @@ final class SearchRecovery
 
     public static function render(ValidationException $error, Request $request): ?RedirectResponse
     {
+        if ($request->isMethod('POST') && ! $request->expectsJson() && $request->hasSession()
+            && preg_match('~^account/messages/[1-9][0-9]*$~D', $request->path())) {
+            $old = array_filter($request->only('body', 'submission'), fn ($value) => is_string($value) && strlen($value) <= 8000);
+
+            return redirect(LocationScope::detailUrl('/'.$request->path()))->withErrors($error->errors())->withInput($old)
+                ->header('Cache-Control', 'private, no-store');
+        }
         if (! $request->isMethod('GET') || $request->expectsJson() || $request->query->count() === 0 || ! $request->hasSession()) {
             return null;
         }

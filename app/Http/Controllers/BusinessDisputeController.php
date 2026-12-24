@@ -18,15 +18,7 @@ class BusinessDisputeController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless(BusinessDisputes::enabled(), 404);
-        BoundedPages::validate($request);
-        $filters = $request->validate($this->filterRules());
-        $items = $this->records()->where('claimant_id', $request->user()->id)
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status))
-            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_disputes.id', $reference))
-            ->latest('business_disputes.id')->paginate(20)->appends($filters + LocationScope::detailParams());
-
-        return response()->view('business.disputes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        return redirect(LocationScope::detailUrl('/account/settings'));
     }
 
     public function create(Request $request, string $slug)
@@ -43,38 +35,22 @@ class BusinessDisputeController extends Controller
         DB::transaction(function () use ($request, $slug) {
             $item = $this->visible($request, $slug)->lockForUpdate()->firstOrFail();
             abort_unless($item->members()->wherePivot('role', 'owner')->exists(), 404);
-            $data = $request->validate(['contact_email' => 'required|email|max:254', 'explanation' => 'required|string|min:30|max:2000']);
+            $data = $request->validate(['contact_email' => 'nullable|email|max:254', 'explanation' => 'required|string|min:10|max:2000']);
             $id = $request->user()->id;
             $pending = DB::table('business_disputes')->where('business_id', $item->id)
                 ->where('claimant_id', $id)->whereIn('status', ['pending', 'escalated'])->exists();
             if ($pending) {
-                throw ValidationException::withMessages(['explanation' => 'You already have an open dispute for this business.']);
+                return;
             }
-            $dispute = DB::table('business_disputes')->insertGetId($data + [
+            $dispute = DB::table('business_disputes')->insertGetId(array_replace($data, ['contact_email' => $data['contact_email'] ?? $request->user()->email]) + [
                 'business_id' => $item->id, 'claimant_id' => $id, 'site_id' => $request->attributes->get('site')->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+            \App\Support\ReportNotices::send('admin-ownership-report', $dispute);
             Audit::record('business.dispute-submitted', $id, context: ['business' => $item->id, 'dispute' => $dispute]);
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/business-disputes'))->with('status', 'Dispute submitted for independent review.');
-    }
-
-    public function withdraw(Request $request, int $dispute)
-    {
-        abort_unless(BusinessDisputes::enabled(), 404);
-        $filters = ReturnFilters::validated($request, $this->filterRules());
-        DB::transaction(function () use ($request, $dispute) {
-            $id = $request->user()->id;
-            $row = DB::table('business_disputes')->where('claimant_id', $id)->where('id', $dispute)->lockForUpdate()->firstOrFail();
-            abort_unless(in_array($row->status, ['pending', 'escalated'], true), 409);
-            $data = $request->validate(['expected_status' => 'required|in:pending,escalated']);
-            $this->checkStatus($row, $data['expected_status']);
-            DB::table('business_disputes')->where('id', $dispute)->update(['status' => 'withdrawn', 'updated_at' => now()]);
-            Audit::record('business.dispute-withdrawn', $id, context: ['dispute' => $dispute]);
-        }, attempts: 3);
-
-        return redirect(LocationScope::detailUrl('/account/business-disputes', $filters))->with('status', 'Dispute withdrawn.');
+        return redirect(LocationScope::detailUrl('/businesses/'.$slug))->with('status', 'Thank you for reporting. Moderators will review it shortly.');
     }
 
     public function queue(Request $request)
@@ -110,11 +86,11 @@ class BusinessDisputeController extends Controller
             $id = $request->user()->id;
             abort_if((int) $row->claimant_id === $id || $business->members()->whereKey($id)->exists(), 403);
             abort_unless($row->claimant_id && in_array($row->status, ['pending', 'escalated'], true), 409);
-            $data = $request->validate(['decision' => 'required|in:closed,escalated', 'note' => 'required|string|min:10|max:1000', 'expected_status' => 'required|in:pending,escalated']);
+            $data = $request->validate(['decision' => 'required|in:closed,escalated', 'note' => 'nullable|string|min:10|max:1000', 'expected_status' => 'required|in:pending,escalated']);
             $this->checkStatus($row, $data['expected_status']);
             abort_unless($row->status === 'pending' || $data['decision'] === 'closed', 409);
             DB::table('business_disputes')->where('id', $dispute)->update([
-                'status' => $data['decision'], 'review_note' => $data['note'], 'reviewer_id' => $id,
+                'status' => $data['decision'], 'review_note' => $data['note'] ?? 'Reviewed by moderator.', 'reviewer_id' => $id,
                 'reviewed_at' => now(), 'updated_at' => now(),
             ]);
             Audit::record('business.dispute-'.$data['decision'], $id, context: ['dispute' => $dispute, 'business' => $business->id]);

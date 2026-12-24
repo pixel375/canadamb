@@ -35,7 +35,7 @@ final class OwnerNotifications
         if (! $member || ! self::enabled()) {
             return;
         }
-        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored', 'warned'], true)
+        if (! isset(self::TARGETS[$kind]) || ! in_array($decision, ['approved', 'rejected', 'removed', 'expired', 'reviewed', 'changes_requested', 'superseded', 'restored', 'warned', 'suspended', 'banned'], true)
             || ($kind === 'account') !== in_array($decision, ['restored', 'warned'], true) || ($kind === 'account' && $member !== $target)) {
             throw new \InvalidArgumentException('Unsupported owner notification.');
         }
@@ -50,8 +50,15 @@ final class OwnerNotifications
         $modules = app(NetworkSettings::class)->forSite($site)['modules'];
 
         return DB::table('owner_notifications as alert')->where('alert.user_id', $user->id)
-            ->where(function (Builder $query) use ($site, $modules) {
+            ->where(function (Builder $query) use ($site, $modules, $user) {
                 $query->whereRaw('1 = 0');
+                foreach (ReportNotices::KINDS as $kind) {
+                    $eligible = ReportNotices::eligible($user, $kind);
+                    if ($eligible) {
+                        $query->orWhere(fn (Builder $notice) => $notice->where('alert.kind', $kind)
+                            ->whereIn('alert.target_id', $eligible->select(ReportNotices::key($kind))));
+                    }
+                }
                 foreach (self::TARGETS as $kind => [$table, $owner, $module]) {
                     if ($kind !== 'account' && ($kind === 'property' ? ! config('network.property_drafts') : ! ($modules[$module] ?? false))) {
                         continue;
@@ -99,6 +106,11 @@ final class OwnerNotifications
     {
         $alerts = collect($alerts);
         $result = [];
+        foreach ($alerts as $alert) {
+            if ($details = ReportNotices::details($alert)) {
+                $result[$alert->id] = $details['target'];
+            }
+        }
         foreach (['job' => 'job_postings', 'business-update' => 'business_updates'] as $kind => $table) {
             $ids = $alerts->where('kind', $kind)->pluck('target_id');
             if ($ids->isEmpty()) {
@@ -142,6 +154,9 @@ final class OwnerNotifications
 
     public static function destination(string $kind, ?int $target = null, ?int $business = null): string
     {
+        if (in_array($kind, ReportNotices::KINDS, true)) {
+            return '/admin';
+        }
         $base = self::TARGETS[$kind][3];
         if ($target === null) {
             return $base;
@@ -167,6 +182,9 @@ final class OwnerNotifications
 
     public static function description(string $kind, string $decision): string
     {
+        if (in_array($kind, ReportNotices::KINDS, true)) {
+            return 'New report for moderation.';
+        }
         $subject = match ($kind) {
             'account' => 'account access',
             'listing' => 'Marketplace listing',
@@ -182,6 +200,8 @@ final class OwnerNotifications
 
         return match ($decision) {
             'restored' => 'Your account access was restored.',
+            'suspended' => 'Your account access was suspended.',
+            'banned' => 'Your account access was banned.',
             'warned' => 'A moderator issued a warning on your account. Review the community rules or contact support for clarification.',
             'approved' => 'Your '.$subject.' was approved.',
             'rejected' => 'Your '.$subject.' was not approved.',

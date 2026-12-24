@@ -34,6 +34,35 @@ class MessageDocumentsTest extends TestCase
         });
     }
 
+    public function test_documents_download_privately_and_invalid_upload_returns_to_chat(): void
+    {
+        config(['network.message_documents' => true]);
+        Storage::fake(MessageAttachments::DISK);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $thread = Conversation::create(['listing_id' => Listing::create([
+            'user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Office document fixture', 'description' => 'Private conversation', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active',
+        ])->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $path = '/account/messages/'.$thread->id;
+        $url = 'https://canadamb.ca'.$path;
+        $this->actingAs($buyer)->post($url, ['body' => 'Preserve draft', 'document' => UploadedFile::fake()->createWithContent('fake.pdf', 'not a PDF')])
+            ->assertRedirect($path)->assertSessionHasErrors('document')->assertSessionHasInput('body', 'Preserve draft');
+        $this->assertDatabaseCount('messages', 0);
+        $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n";
+        $this->post($url, ['document' => UploadedFile::fake()->createWithContent('invoice.pdf', $pdf)])
+            ->assertRedirect($path)->assertSessionHasNoErrors();
+        $document = DB::table('message_documents')->sole();
+        $this->assertSame(strlen($pdf), (int) $document->bytes);
+        $this->assertSame(hash('sha256', $pdf), $document->sha256);
+        $this->assertCount(1, Storage::disk(MessageAttachments::DISK)->allFiles('documents'));
+        $download = $url.'/documents/'.$document->message_id;
+        $this->actingAs($seller)->get($download)->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'attachment; filename="invoice.pdf"')->assertSee($pdf, false);
+        $this->actingAs(User::factory()->create())->get($download)->assertNotFound();
+    }
+
     public function test_chat_display_reuses_attachment_and_report_availability_per_request(): void
     {
         config(['network.message_attachments' => true, 'network.message_documents' => true, 'network.content_reports' => true]);
@@ -54,7 +83,7 @@ class MessageDocumentsTest extends TestCase
                 DB::flushQueryLog();
                 $this->get($host.$path)->assertOk()
                     ->assertSee('aria-label="Attach a photo"', false)
-                    ->assertSee('aria-label="Attach a text document"', false)
+                    ->assertSee('aria-label="Attach a document"', false)
                     ->assertSee('href="'.$report.'"', false)
                     ->assertSee('data-chat-reportable="1"', false);
                 $schemaQueries = collect(DB::getQueryLog())->filter(function (array $query) {
@@ -75,7 +104,7 @@ class MessageDocumentsTest extends TestCase
         config(['network.message_attachments' => false, 'network.message_documents' => false, 'network.content_reports' => false]);
         $this->get('https://brandonmb.ca'.$path)->assertOk()
             ->assertDontSee('aria-label="Attach a photo"', false)
-            ->assertDontSee('aria-label="Attach a text document"', false)
+            ->assertDontSee('aria-label="Attach a document"', false)
             ->assertDontSee('href="'.$report.'"', false)
             ->assertSee('data-chat-reportable="0"', false);
         $this->postJson('https://brandonmb.ca'.$path, ['body' => 'Paused upload', 'photo' => UploadedFile::fake()->image('photo.png')])
@@ -84,7 +113,7 @@ class MessageDocumentsTest extends TestCase
         config(['network.message_attachments' => true, 'network.message_documents' => true, 'network.content_reports' => true]);
         $this->get('https://canadamb.ca'.$path)->assertOk()
             ->assertSee('aria-label="Attach a photo"', false)
-            ->assertSee('aria-label="Attach a text document"', false)
+            ->assertSee('aria-label="Attach a document"', false)
             ->assertSee('href="'.$report.'"', false);
         $this->get('https://canadamb.ca'.$report)->assertOk();
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca'.$path)->assertNotFound();
@@ -157,7 +186,7 @@ class MessageDocumentsTest extends TestCase
         $this->assertDatabaseCount('message_attachments', 0);
         $this->assertDatabaseCount('message_documents', 0);
         $this->post($url, ['document' => UploadedFile::fake()->createWithContent('notes.txt', $body)])->assertRedirect()->assertSessionHasNoErrors();
-        $this->get($base.'/account/messages')->assertOk()->assertSee('You: Text attachment')->assertDontSee($body);
+        $this->get($base.'/account/messages')->assertOk()->assertSee('You: Document attachment')->assertDontSee($body);
         $document = DB::table('message_documents')->sole();
         $this->assertSame(hash('sha256', $body), $document->sha256);
         $migration = require database_path('proposed-migrations/2026_11_27_000022_create_message_documents.php');
@@ -180,13 +209,13 @@ class MessageDocumentsTest extends TestCase
         $this->actingAs($seller)->post($export, $input)->assertOk()->assertJsonCount(1, 'records')
             ->assertJsonPath('records.0.message_id', $document->message_id)->assertJsonPath('records.0.bytes', strlen($body))
             ->assertJsonMissingPath('records.0.content')->assertJsonMissingPath('records.0.sha256');
-        $this->get($url)->assertOk()->assertSee('Download text attachment')->assertDontSee($body);
+        $this->get($url)->assertOk()->assertSee('Download document')->assertDontSee($body);
         $this->postJson($url.'/sync', ['after' => 0])->assertJsonPath('messages.0.has_document', true)->assertDontSee($body);
         $this->get($download)->assertOk();
         $this->post($base.'/account/report/message-document/'.$document->message_id, ['reason' => 'spam', 'explanation' => 'Suspicious text attachment reported.'])->assertRedirect();
         $report = DB::table('content_reports')->sole();
         $review = 'https://canadamb.ca/admin/content-reports/'.$report->id;
-        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports')->assertOk()->assertSee('Download reported text attachment')->assertDontSee($body);
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports')->assertOk()->assertSee('Download reported document')->assertDontSee($body);
         $this->post($review.'/evidence')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertSee($body);
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-document-accessed', 'actor_id' => $admin->id]);
         $this->post($review, ['note' => 'Independent document review complete.'])->assertRedirect();

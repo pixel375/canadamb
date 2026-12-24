@@ -44,12 +44,12 @@ class BusinessDisputesTest extends TestCase
         $this->withCookie('canadamb_community', 'brandon')->get('https://canadamb.ca/businesses/dispute-test/dispute?browse=')
             ->assertOk()->assertSee('href="/businesses/dispute-test?browse="', false)
             ->assertSee('action="/businesses/dispute-test/dispute?browse="', false);
-        $this->post($url.'?browse=winnipeg', $data)->assertRedirect('/account/business-disputes')->assertSessionHasNoErrors();
-        $this->post($url, $data)->assertSessionHasErrors('explanation');
+        $this->post($url.'?browse=winnipeg', $data)->assertRedirect('/businesses/dispute-test')->assertSessionHasNoErrors();
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
         $id = DB::table('business_disputes')->value('id');
-        $this->get($history)->assertSee($data['explanation']);
+        $this->get($history)->assertRedirect('/account/settings');
         $this->get($queue)->assertForbidden();
-        $this->actingAs($owner)->get($history)->assertDontSee($data['explanation']);
+        $this->actingAs($owner)->get($history)->assertRedirect('/account/settings');
         $this->get($queue)->assertDontSee($data['contact_email']);
         $decision = ['decision' => 'escalated', 'note' => 'Further verification is required.', 'expected_status' => 'pending'];
         $this->post($queue.'/'.$id, [])->assertForbidden();
@@ -62,16 +62,12 @@ class BusinessDisputesTest extends TestCase
         $this->assertDatabaseHas('business_disputes', ['id' => $id, 'status' => 'escalated']);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $this->assertDatabaseCount('business_memberships', 1);
-        $this->actingAs($claimant)->get($history)->assertSee('Escalated')->assertDontSee($decision['note']);
-        $this->get($history.'?status=escalated&reference='.$id)->assertOk()->assertSee($data['explanation'])->assertDontSee($decision['note']);
-        $this->get($history.'?status=pending')->assertOk()->assertDontSee($data['explanation']);
-        $this->post($history.'/'.$id.'/withdraw', ['expected_status' => 'pending'])->assertSessionHasErrors('expected_status');
-        $this->post($history.'/'.$id.'/withdraw')->assertSessionHasErrors('expected_status');
-        $this->post($url, $data)->assertSessionHasErrors('explanation');
+        $this->actingAs($claimant)->get($history)->assertRedirect('/account/settings');
+        $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($reviewer)->get($queue.'?status=escalated')->assertSee($data['contact_email']);
         $this->post($queue.'/'.$id, ['decision' => 'closed', 'note' => 'Independent verification was completed.', 'expected_status' => 'pending'])->assertSessionHasErrors('expected_status');
         $this->post($queue.'/'.$id, ['decision' => 'closed', 'note' => 'Independent verification was completed.', 'expected_status' => 'escalated'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->actingAs($claimant)->get($history)->assertSee('Closed');
-        $this->post($history.'/'.$id.'/withdraw')->assertConflict();
+        $this->actingAs($claimant)->get($history)->assertRedirect('/account/settings');
+        $this->assertDatabaseCount('business_disputes', 1);
     }
 }

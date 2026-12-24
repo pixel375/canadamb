@@ -30,7 +30,10 @@
                 <p>{{ $item->description }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if($history)
-                    <p class="field-note">{{ ucfirst($item->status) }} · Historical record</p>
+                    <p class="field-note">{{ ucfirst($item->status) }}</p>
+                    @if($item->status === 'active')
+                        <form method="post" action="/admin/business-review/{{ $item->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $item->profileVersion() }}"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
+                    @endif
                 @else
                     @php($ownPreview = $previewOwner && $item->members()->whereKey(auth()->id())->exists())
                     @php($verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null))
@@ -69,7 +72,10 @@
                 <p class="prose-text">{{ $update->body }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business-update&amp;target_reference={{ $update->id }}">Related reports</a>@endif
                 @if($history)
-                    <p class="field-note">{{ ucfirst($update->status) }} · Historical record</p>
+                    <p class="field-note">{{ ucfirst($update->status) }}</p>
+                    @if($update->status === 'approved')
+                        <form method="post" action="/admin/business-updates/{{ $update->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
+                    @endif
                 @else
                     <x-review-decision :simple="true" :action="'/admin/business-updates/'.$update->id" :version="$update->reviewVersion()" :return-filters="$returnFilters"/>
                 @endif

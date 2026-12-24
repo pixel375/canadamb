@@ -77,12 +77,13 @@ class JobReviewController extends Controller
                 }
             }
             foreach ($items as $item) {
-                if ($data['action'] === 'approve') {
+                $wasPublic = $item->status === 'approved';
+            if ($data['action'] === 'approve') {
                     $item->forceFill(['status' => 'approved', 'published_at' => $item->published_at ?? now()])->save();
                 } else {
                     $item->forceFill(['status' => 'rejected'])->save();
                 }
-                OwnerNotifications::record($item->author_id, 'job', $item->id, $item->status);
+                OwnerNotifications::record($item->author_id, 'job', $item->id, $wasPublic && $item->status === 'rejected' ? 'removed' : $item->status);
                 Audit::record('jobs.'.$data['action'], $reviewer, context: ['job' => $item->id, 'reason' => $data['reason'] ?? null, 'batch' => true]);
             }
         }, attempts: 3);

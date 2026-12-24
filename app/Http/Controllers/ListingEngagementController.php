@@ -123,24 +123,7 @@ class ListingEngagementController extends Controller
 
     public function reports(Request $request)
     {
-        $site = $request->attributes->get('site');
-        BoundedPages::validate($request);
-        $filters = $request->validate(['status' => 'nullable|in:pending,resolved', 'reference' => 'nullable|integer|min:1']);
-        $owned = DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')
-            ->where('listing_reports.reporter_id', $request->user()->id)
-            ->when($site->location_id, fn ($query, $id) => $query->where('listings.location_id', $id))
-            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('listing_reports.id', $id));
-        $pending = (clone $owned)->whereNull('listing_reports.resolved_at')->count();
-        $resolved = (clone $owned)->whereNotNull('listing_reports.resolved_at')->count();
-        $items = $owned->when(($filters['status'] ?? null) === 'pending', fn ($query) => $query->whereNull('listing_reports.resolved_at'))
-            ->when(($filters['status'] ?? null) === 'resolved', fn ($query) => $query->whereNotNull('listing_reports.resolved_at'))
-            ->select('listing_reports.id', 'listing_reports.listing_id', 'listing_reports.reason', 'listing_reports.created_at', 'listing_reports.resolved_at')
-            ->selectRaw("CASE WHEN listings.status = 'active' AND listings.expires_at > ? THEN listings.title ELSE NULL END AS public_title", [now()])
-            ->latest('listing_reports.id')->paginate(20)->appends($filters + LocationScope::detailParams());
-        $marketEnabled = $this->marketplace->enabled($site);
-
-        return response()->view('marketplace.reports', compact('items', 'marketEnabled', 'filters', 'pending', 'resolved'))
-            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+        return redirect(LocationScope::detailUrl('/account/settings'));
     }
 
     public function report(Request $request, int $listing)
@@ -148,12 +131,18 @@ class ListingEngagementController extends Controller
         $item = $this->visibleListing($request, $listing);
         abort_if($item->user_id === $request->user()->id, 403);
         $input = $request->validate(['reason' => 'required|string|min:8|max:500']);
-        $created = DB::table('listing_reports')->insertOrIgnore([
-            'listing_id' => $item->id, 'reporter_id' => $request->user()->id, 'reason' => $input['reason'],
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $item, $input) {
+            $created = DB::table('listing_reports')->insertOrIgnore([
+                'listing_id' => $item->id, 'reporter_id' => $request->user()->id, 'reason' => $input['reason'],
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($created) {
+                $report = DB::table('listing_reports')->where('listing_id', $item->id)->where('reporter_id', $request->user()->id)->value('id');
+                \App\Support\ReportNotices::send('admin-listing-report', (int) $report);
+            }
+        });
 
-        return redirect(LocationScope::detailUrl('/marketplace/'.$item->id))->with('status', $created ? 'Your report was submitted for review.' : 'You have already reported this listing.');
+        return redirect(LocationScope::detailUrl('/marketplace/'.$item->id))->with('status', 'Thank you for reporting. Moderators will review it shortly.');
     }
 
     private function visibleListing(Request $request, int $id): Listing

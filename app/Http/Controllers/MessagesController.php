@@ -545,7 +545,7 @@ class MessagesController extends Controller
         $returnFilters = $this->conversationReturnFilters($request);
         $enabled = MessageAttachments::enabled();
         $data = $request->validate(['body' => 'nullable|required_without_all:photo,document|string|max:2000', 'photo' => $enabled ? 'nullable|file|mimes:jpg,jpeg,png,webp|max:4096|prohibits:document' : 'prohibited',
-            'document' => MessageDocuments::enabled() ? 'nullable|file|max:60|prohibits:photo' : 'prohibited',
+            'document' => MessageDocuments::enabled() ? 'nullable|file|max:4096|prohibits:photo' : 'prohibited',
             'submission' => 'nullable|string|max:160']);
         abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403);
         $document = $request->hasFile('document') ? MessageDocuments::inspect($request->file('document')) : null;
@@ -560,7 +560,11 @@ class MessagesController extends Controller
             return redirect($destination)->with('status', 'Message already sent.');
         }
         $media = [];
+        $documentPath = null;
         try {
+            if ($document) {
+                $documentPath = MessageDocuments::store($document);
+            }
             if ($request->hasFile('photo')) {
                 if (! MessageAttachments::safeDirectory()) {
                     throw ValidationException::withMessages(['photo' => 'Private photo storage is unavailable.']);
@@ -588,7 +592,7 @@ class MessagesController extends Controller
                     throw ValidationException::withMessages(['photo' => 'Photo attachments are unavailable or the limit has been reached.']);
                 }
                 if ($document && (! MessageDocuments::enabled() || MessageDocuments::quotaExceeded($id, $conversation))) {
-                    throw ValidationException::withMessages(['document' => 'Text attachments are unavailable or the limit has been reached.']);
+                    throw ValidationException::withMessages(['document' => 'Document attachments are unavailable or the limit has been reached.']);
                 }
                 $message = $this->write($thread, $id, $data['body'] ?? '');
                 if ($document) {
@@ -604,10 +608,12 @@ class MessagesController extends Controller
                 return true;
             }, attempts: 3);
         } catch (Throwable $exception) {
+            MessageDocuments::discard($documentPath);
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
             throw $exception;
         }
         if (! $sent) {
+            MessageDocuments::discard($documentPath);
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
 
             return redirect($destination)->with('status', 'Message already sent.');
@@ -639,13 +645,7 @@ class MessagesController extends Controller
         abort_unless(MessageDocuments::enabled(), 404);
         $thread = Conversation::forMember($request->user()->id)->findOrFail($conversation);
         $document = $thread->messages()->findOrFail($message)->document()->firstOrFail();
-        abort_unless(strlen($document->content) === (int) $document->bytes && hash_equals($document->sha256, hash('sha256', $document->content)), 404);
-
-        return response($document->content, 200, [
-            'Content-Type' => 'text/plain; charset=utf-8', 'Content-Disposition' => 'attachment; filename="canadamb-document.txt"',
-            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
-            'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
+        return MessageDocuments::download($document);
     }
 
     public function blockedMembers(Request $request)

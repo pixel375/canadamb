@@ -76,8 +76,9 @@ class AccountRestrictionsTest extends TestCase
         $this->post('https://canadamb.ca/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertAuthenticatedAs($member->fresh());
         $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'account', 'decision' => 'restored']);
-        $this->assertDatabaseCount('owner_notifications', 1);
-        $alert = DB::table('owner_notifications')->sole();
+        $this->assertDatabaseHas('owner_notifications', ['user_id' => $member->id, 'kind' => 'account', 'decision' => 'suspended']);
+        $this->assertDatabaseCount('owner_notifications', 2);
+        $alert = DB::table('owner_notifications')->where('decision', 'restored')->sole();
         foreach (['brandonmb.ca', 'canadamb.ca'] as $host) {
             // Model a valid host-bound session; switching hosts requires SSO in production.
             $this->actingAs($member->fresh())->withSession(['session_version' => 2, 'session_host' => $host])

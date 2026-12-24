@@ -94,14 +94,10 @@ class ContentReportReviewController extends Controller
             if ($item->target_type === 'message-document') {
                 abort_unless(MessageDocuments::enabled(), 404);
                 $document = $target->document()->firstOrFail();
-                abort_unless(strlen($document->content) === (int) $document->bytes && hash_equals($document->sha256, hash('sha256', $document->content)), 404);
+                $response = MessageDocuments::download($document, report: true);
                 Audit::record('content.report-document-accessed', $reviewer, $item->site_id, ['report' => $report]);
 
-                return response($document->content, 200, [
-                    'Content-Type' => 'text/plain; charset=utf-8', 'Content-Disposition' => 'attachment; filename="reported-document.txt"',
-                    'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow',
-                    'Referrer-Policy' => 'no-referrer', 'Content-Security-Policy' => "default-src 'none'; sandbox",
-                ]);
+                return $response;
             }
             Audit::record('content.report-message-accessed', $reviewer, $item->site_id, ['report' => $report]);
 

@@ -506,12 +506,8 @@ async function pwaAcceptance(browser, storageState, check) {
         await explanation.fill(reportExplanation);
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Report form overflows at mobile width');
         await reportForm.getByRole('button', { name: 'Submit report' }).click();
-        await page.waitForURL(url => url.origin === city && url.pathname === '/account/content-reports');
-        const memberReport = page.locator('article.admin-review-card').filter({ hasText: reportExplanation });
-        await memberReport.waitFor();
-        check((await memberReport.innerText()).includes('Awaiting review'), 'Member report not pending');
-        const reportReference = (await memberReport.innerText()).match(/Report #(\d+)/)?.[1];
-        check(!!reportReference, 'Report reference missing');
+        await page.waitForURL(url => url.origin === city && url.pathname === discussionPath);
+        await page.getByText('Thank you for reporting. Moderators will review it shortly.', { exact: true }).waitFor();
 
         await visit(city, '/account/settings');
         await page.getByRole('link', { name: 'Request account deletion or data review', exact: true }).click();
@@ -550,9 +546,11 @@ async function pwaAcceptance(browser, storageState, check) {
             await reviewer.locator('input[name=password]').fill('browser-qa-admin-password-only');
             await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
             await reviewer.waitForURL(url => url.pathname !== '/login');
-            await reviewer.goto(main + '/admin/content-reports?reference=' + reportReference);
+            await reviewer.goto(main + '/admin/content-reports?type=discussion&target_reference=' + discussionPath.split('/').pop());
             const reportCard = reviewer.locator('article.admin-review-card').filter({ hasText: reportExplanation });
             await reportCard.waitFor();
+            const reportReference = (await reportCard.locator('h2').innerText()).match(/Report #(\d+)/)?.[1];
+            check(!!reportReference, 'Admin report reference missing');
             const discussionReference = discussionPath.split('/').pop();
             await reviewer.setViewportSize({ width: 768, height: 900 });
             const publicLink = reportCard.locator('a[href="' + discussionPath + '"]');
@@ -563,13 +561,11 @@ async function pwaAcceptance(browser, storageState, check) {
             await publicTab.waitForLoadState('domcontentloaded');
             check(new URL(publicTab.url()).pathname === discussionPath, 'Report did not open live discussion');
             await publicTab.close();
-            check(await reportCard.locator('select[name="moderation_action"]').count() === 1, 'Report must have one moderation action form');
+            check(await reportCard.getByRole('button', { name: 'Mark reviewed' }).count() === 1, 'Report must have one review button');
             check(await reviewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Report action overflows at tablet width');
             await reviewer.goto(main + '/admin/content-reports?reference=' + reportReference);
             await reviewer.setViewportSize({ width: 1440, height: 900 });
-            await reportCard.locator('[name=note]').fill(reportNote);
-            await reportCard.locator('[name=moderation_action]').selectOption('dismiss');
-            await reportCard.getByRole('button', { name: 'Apply action', exact: true }).click();
+            await reportCard.getByRole('button', { name: 'Mark reviewed', exact: true }).click();
             await reviewer.getByText('Report review recorded. Content visibility has not been changed.', { exact: true }).waitFor();
             check((await reportCard.innerText()).includes('Resolved'), 'Moderator report status not resolved');
             await reviewer.goto(main + '/admin/privacy-requests?reference=' + privacyReference);
@@ -583,9 +579,8 @@ async function pwaAcceptance(browser, storageState, check) {
             check((await privacyCard.innerText()).includes('In review'), 'Privacy review progress not reflected');
         } finally { await safetyReviewerContext.close(); }
         for (const host of [main, city]) {
-            await visit(host, '/account/content-reports');
-            check((await memberReport.innerText()).includes('Review completed'), 'Resolved report not visible to member');
-            check(!(await memberReport.innerText()).includes(reportNote), 'Internal report note exposed');
+            await visit(host, '/account/settings');
+            check(await page.getByRole('link', { name: 'My reports', exact: true }).count() === 0, 'Member report history is still exposed');
             await visit(host, discussionPath);
             check(await page.getByRole('heading', { name: 'Community garden neighbours', exact: true }).isVisible(), 'Report resolution changed content visibility');
             await visit(host, '/account/privacy-requests');

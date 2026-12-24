@@ -67,6 +67,7 @@
             @forelse($items as $notice)
                 @php($isOwner = $notice->source === 'owner')
                 @php($isAnnouncement = $notice->source === 'announcement')
+                @php($reportNotice = $isOwner ? \App\Support\ReportNotices::details($notice) : null)
                 @php($target = $isOwner ? ($ownerDestinations[$notice->id] ?? \App\Support\OwnerNotifications::destination($notice->kind, (int) $notice->target_id)) : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id : '/community/'.$notice->thread_id.'/replies/'.$notice->target_id))
                 @php($action = $isOwner ? '/account/notifications/updates/'.$notice->id.'/open' : ($isAnnouncement ? '/account/notifications/announcements/'.$notice->id.'/read' : '/account/community-notifications/'.$notice->id.'/open'))
                 <article class="item-row notification-feed-item @if(!$notice->read_at) is-unread @endif">
@@ -79,13 +80,14 @@
                     @endif
                         <span class="notification-feed-icon"><x-icon :name="$isAnnouncement ? 'bell' : ($isOwner ? 'check' : 'messages')" size="20"/></span>
                         <span class="notification-feed-copy">
-                            <strong>{{ $isOwner ? \App\Support\OwnerNotifications::description($notice->kind, $notice->decision) : $notice->title }}</strong>
+                            <strong>{{ $reportNotice['text'] ?? ($isOwner ? \App\Support\OwnerNotifications::description($notice->kind, $notice->decision) : $notice->title) }}</strong>
                             @if(!$isOwner && !$isAnnouncement)<span>{{ $notice->actor_name }} {{ in_array($notice->target_id, $directReplies, true) ? 'replied to your comment.' : (in_array((int) $notice->thread_id, $eventThreads, true) ? 'commented on this event.' : 'posted a reply in this discussion.') }}</span>@endif
                             @if($isAnnouncement)<span>{{ \Illuminate\Support\Str::limit($notice->body, 160) }}</span>@endif
                             <small>{{ \Illuminate\Support\Carbon::parse($notice->created_at)->diffForHumans() }}</small>
                         </span>
                         @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
                     @if($notice->read_at)</a>@else</button></form>@endif
+                    @if($reportNotice)<a class="text-link" href="{{ $reportNotice['management'] }}">Manage reported content</a>@endif
                     @if(!$notice->read_at)
                         <form class="notification-mark-read" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/read-selected') }}">
                             @csrf

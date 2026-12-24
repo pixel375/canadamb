@@ -74,7 +74,7 @@
                             @if($extended)<span class="message-thread-kind @if($thread->currentOfficialInitiator()) official-message-label @endif">{{ $thread->kindLabel() }}</span>@endif
                             @if($thread->latestMessage)
                                 @php($preview = \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($thread->latestMessage->body ?? ''), 100))
-                                @php($attachmentLabel = $thread->latestMessage->attachment_exists ? 'Photo attachment' : ($thread->latestMessage->document_exists ? 'Text attachment' : ''))
+                                @php($attachmentLabel = $thread->latestMessage->attachment_exists ? 'Photo attachment' : ($thread->latestMessage->document_exists ? 'Document attachment' : ''))
                                 <span class="message-thread-preview">{{ $thread->latestMessage->sender_id === $member ? 'You: ' : '' }}{{ $preview !== '' ? $preview : ($attachmentLabel ?: 'No message text') }}
                                     @if($preview !== '' && $attachmentLabel)
                                         <span role="img" aria-label="{{ $attachmentLabel }}" title="{{ $attachmentLabel }}"><x-icon :name="$thread->latestMessage->attachment_exists ? 'photo' : 'paperclip'" size="15"/></span>

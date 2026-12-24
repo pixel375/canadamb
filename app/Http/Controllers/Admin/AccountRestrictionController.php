@@ -89,9 +89,7 @@ class AccountRestrictionController extends Controller
             }
             Identity::revoke($target);
             Password::broker()->deleteToken($target);
-            if ($data['status'] === 'active') {
-                OwnerNotifications::record($target->id, 'account', $target->id, 'restored');
-            }
+            OwnerNotifications::record($target->id, 'account', $target->id, $data['status'] === 'active' ? 'restored' : $data['status']);
             Audit::record('user.access-changed', $actor->id, context: ['member' => $member, 'status' => $data['status'], 'reason' => $data['reason']]);
         }, attempts: 3);
 

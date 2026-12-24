@@ -47,9 +47,9 @@
                             <time datetime="{{ $message->created_at->toIso8601String() }}" title="{{ $message->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a') }}">{{ $message->created_at->diffForHumans() }}</time>
                         </div>
                         @if($message->body !== '')<p class="chat-bubble">{{ $message->body }}</p>@endif
-                        @if($message->document_exists)<a class="chat-document" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}" aria-label="Download text attachment"><x-icon name="paperclip" size="19"/> Text attachment (.txt)</a>@endif
+                        @if($message->document_exists)<a class="chat-document" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}" aria-label="Download document"><x-icon name="paperclip" size="19"/> Document attachment</a>@endif
                         @if($message->attachment_exists)<a class="chat-photo" href="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?inline=1" aria-label="View photo attachment"><img src="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?preview=1" alt="Photo attachment" width="240" height="180" loading="lazy" decoding="async"></a>@endif
-                        @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$message->id) }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-photo/'.$message->id) }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-document/'.$message->id) }}">Report text attachment</a>@endif
+                        @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$message->id) }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-photo/'.$message->id) }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-document/'.$message->id) }}">Report document</a>@endif
                         @endif
                     </article>
                 @empty<p class="field-note">No messages yet.</p>@endforelse
@@ -70,7 +70,7 @@
                             @error('photo')<span class="field-note" role="alert">{{ $message }}</span>@enderror
                         @endif
                         @if($documentsEnabled)
-                            <label class="compact-icon chat-file-icon" title="Attach a text document" aria-label="Attach a text document"><x-icon name="paperclip" size="23"/><input class="sr-only" type="file" name="document" aria-label="Attach a text document" accept=".txt,text/plain"></label>
+                            <label class="compact-icon chat-file-icon" title="Attach a document" aria-label="Attach a document"><x-icon name="paperclip" size="23"/><input class="sr-only" type="file" name="document" aria-label="Attach a document" accept=".txt,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.csv"></label>
                             @error('document')<span class="field-note" role="alert">{{ $message }}</span>@enderror
                         @endif
                         </div>

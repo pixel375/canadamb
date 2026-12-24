@@ -1199,8 +1199,8 @@ if (chatPanel) {
             const documentLink = document.createElement('a');
             documentLink.className = 'chat-document';
             documentLink.href = '/account/messages/' + conversation + '/documents/' + item.id;
-            documentLink.setAttribute('aria-label', 'Download text attachment');
-            documentLink.textContent = '📎 Text attachment (.txt)';
+            documentLink.setAttribute('aria-label', 'Download document');
+            documentLink.textContent = '📎 Document attachment';
             article.append(documentLink);
         }
         if (!item.own && chatPanel.dataset.chatReportable === '1' && Number.isSafeInteger(item.id)) {
@@ -1213,7 +1213,7 @@ if (chatPanel) {
                 const documentReport = document.createElement('a');
                 documentReport.className = 'text-link field-note';
                 documentReport.href = reportPath('message-document', item.id);
-                documentReport.textContent = 'Report text attachment';
+                documentReport.textContent = 'Report document';
                 article.append(documentReport);
             }
             if (item.has_attachment) {

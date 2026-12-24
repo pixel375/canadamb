@@ -245,6 +245,10 @@ if (config('network.push_delivery') && ! config('network.prelaunch')) {
     Schedule::command('notifications:push-activity')->everyMinute()->withoutOverlapping(3);
 }
 
+Artisan::command('messages:prune-orphan-documents', function () {
+    $this->info('Removed '.\App\Support\MessageDocuments::pruneOrphans().' unreferenced documents.');
+});
+Schedule::command('messages:prune-orphan-documents')->daily()->withoutOverlapping(10);
 Schedule::command('passport:purge --hours=24')->daily()->withoutOverlapping(10);
 if (config('network.news_polling') && ! config('network.prelaunch')) {
     Schedule::command('news:poll')->everyFiveMinutes()->withoutOverlapping(2);

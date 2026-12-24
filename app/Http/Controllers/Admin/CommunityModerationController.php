@@ -109,13 +109,14 @@ class CommunityModerationController extends Controller
                 'reject' => in_array($item->status, ['pending', 'approved'], true),
                 default => $item->status === 'approved',
             }, 409);
+            $wasPublic = $item->status === 'approved';
             $item->forceFill($changes);
             if (! $item->isDirty()) {
                 return $return;
             }
             $item->save();
             if (in_array($action, ['approve', 'reject'], true)) {
-                OwnerNotifications::record($item->author_id, 'discussion', $item->id, $action === 'approve' ? 'approved' : 'rejected');
+                OwnerNotifications::record($item->author_id, 'discussion', $item->id, $action === 'approve' ? 'approved' : ($wasPublic ? 'removed' : 'rejected'));
             }
             Audit::record('community.thread.'.$action, $request->user()->id, context: ['thread' => $thread, 'reason' => $data['reason'] ?? null]);
 
@@ -142,6 +143,7 @@ class CommunityModerationController extends Controller
             }
             $approval = $data['action'] === 'approve';
             abort_unless($approval ? $item->status === 'pending' : in_array($item->status, ['pending', 'approved'], true), 409);
+            $wasPublic = $item->status === 'approved';
             if ($approval) {
                 abort_unless($thread->status === 'approved', 409);
                 ReplyPublication::approve($thread, $item);
@@ -149,7 +151,7 @@ class CommunityModerationController extends Controller
             if (! $approval) {
                 $item->forceFill(['status' => 'rejected'])->save();
             }
-            OwnerNotifications::record($item->author_id, 'reply', $item->id, $approval ? 'approved' : 'rejected');
+            OwnerNotifications::record($item->author_id, 'reply', $item->id, $approval ? 'approved' : ($wasPublic ? 'removed' : 'rejected'));
             Audit::record('community.reply.'.$data['action'], $request->user()->id, context: ['reply' => $reply, 'reason' => $data['reason'] ?? null]);
 
             return $return;
@@ -177,8 +179,9 @@ class CommunityModerationController extends Controller
             } else {
                 abort_unless(in_array($item->status, ['pending', 'approved', 'cancelled'], true), 409);
             }
+            $wasPublic = in_array($item->status, ['approved', 'cancelled'], true);
             $item->forceFill(['status' => $data['action'] === 'approve' ? 'approved' : 'rejected'])->save();
-            OwnerNotifications::record($item->author_id, 'event', $item->id, $data['action'] === 'approve' ? 'approved' : 'rejected');
+            OwnerNotifications::record($item->author_id, 'event', $item->id, $data['action'] === 'approve' ? 'approved' : ($wasPublic ? 'removed' : 'rejected'));
             Audit::record('community.event.'.$data['action'], $request->user()->id, context: ['event' => $event, 'reason' => $data['reason'] ?? null]);
 
             return $return;

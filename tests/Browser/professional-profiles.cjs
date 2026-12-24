@@ -514,8 +514,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         }
         // Public child pages do not initiate SSO. Establish the reader's local
         // verified session through the normal protected report-history page.
-        await visit(reader, city, '/account/content-reports');
-        await reader.getByRole('heading', { name: 'My content reports', exact: true }).waitFor();
+        await visit(reader, city, '/account/settings');
         await visit(reader, city, publicProperty(ids.active));
         check(await reader.locator('.section-links a').count() === 0, 'Redundant public property shortcuts');
         await reader.locator('#property-safety').scrollIntoViewIfNeeded();
@@ -527,7 +526,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await report.locator('[name=explanation]').fill('Synthetic property concern for independent review.');
         // Use the real rendered submit button, without assuming its label.
         await submit(reader, report, (await report.locator('button[type=submit], button:not([type])').first().innerText()).trim(), '/account/report/property/' + ids.active);
-        await reader.waitForURL(url => url.pathname === '/account/content-reports');
+        await reader.waitForURL(url => url.pathname === publicProperty(ids.active));
         await visit(admin, main, '/admin/content-reports?status=pending&type=property');
         const reportReview = admin.locator('article').filter({ hasText: 'Synthetic property concern for independent review.' });
         await reportReview.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
@@ -553,10 +552,8 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await reportReview.locator('.member-listing-status[data-status="pending"]').filter({ hasText: /^Pending$/ }).waitFor();
         await reportReview.getByText('Misleading content', { exact: true }).waitFor();
         await checkPrivate(admin);
-        await reportReview.locator('[name=note]').fill('Synthetic independent report review.');
-        const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=note]') });
-        await reportForm.locator('[name=moderation_action]').selectOption('dismiss');
-        await submit(admin, reportForm, 'Apply action', await reportForm.getAttribute('action'));
+        const reportForm = reportReview.locator('form').filter({ has: admin.locator('[name=moderation_action]') });
+        await submit(admin, reportForm, 'Mark reviewed', await reportForm.getAttribute('action'));
         await visit(admin, main, '/admin/content-reports?status=resolved&type=property');
         await reportReview.getByRole('heading', { name: originalReport, exact: true }).waitFor();
         await reportReview.locator('.member-listing-status[data-status="resolved"]').filter({ hasText: /^Resolved$/ }).waitFor();

@@ -115,12 +115,13 @@ class BusinessReviewController extends Controller
                     BusinessVerification::confirm($request, $item, null);
                 }
             }
+            $notice = $item->status === 'active' && $data['decision'] === 'rejected' ? 'removed' : $data['decision'];
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
             if (OwnerNotifications::enabled()) {
                 DB::table('business_memberships')->where('business_id', $item->id)->where('role', 'owner')
-                    ->select('user_id')->chunkById(100, function ($owners) use ($item, $data) {
+                    ->select('user_id')->chunkById(100, function ($owners) use ($item, $notice) {
                         foreach ($owners as $owner) {
-                            OwnerNotifications::record($owner->user_id, 'business-profile', $item->id, $data['decision']);
+                            OwnerNotifications::record($owner->user_id, 'business-profile', $item->id, $notice);
                         }
                     }, 'user_id');
             }
@@ -198,8 +199,9 @@ class BusinessReviewController extends Controller
                 abort_unless(BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager', 'editor']), 409,
                     'The submitter no longer has eligible business access. Reject this update so an authorized team member can submit it again.');
             }
+            $notice = $item->status === 'approved' && $data['decision'] === 'rejected' ? 'removed' : $data['decision'];
             $item->update(['status' => $data['decision'], 'published_at' => $data['decision'] === 'approved' ? now() : null]);
-            OwnerNotifications::record($item->author_id, 'business-update', $update, $data['decision']);
+            OwnerNotifications::record($item->author_id, 'business-update', $update, $notice);
             Audit::record('business.update-'.$data['decision'], $request->user()->id, context: ['update' => $update, 'notes' => $data['notes']]);
 
             return $filters;

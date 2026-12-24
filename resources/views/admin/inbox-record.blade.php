@@ -8,7 +8,6 @@
     @if($report)
         @if($kind === 'content-reports' && filled($item->explanation))<p class="prose-text">{{ $item->explanation }}</p>@endif
         @if(!$row['live'] && !($kind === 'content-reports' && \App\Support\ContentReports::privateType($item->target_type)))<p class="field-note">Content is not currently public.</p>@endif
-        @if($row['target'] && $kind === 'content-reports' && $item->target_type !== 'profile')<p class="prose-text">{{ \App\Support\ContentReports::summary($row['target']) }}</p>@endif
         <x-moderation-report-actions :report="$item" :target="$row['target']" :legacy="$kind === 'open-listing-reports'" :inbox="true"/>
     @elseif($item->status !== 'pending')
         <p class="field-note">This record has changed. Reload before reviewing.</p>
