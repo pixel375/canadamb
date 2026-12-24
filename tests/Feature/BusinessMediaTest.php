@@ -85,8 +85,8 @@ class BusinessMediaTest extends TestCase
         $this->actingAs($reviewer)->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
         $this->get($admin.'?size=full')->assertOk();
         $this->post($admin, $input)->assertRedirect();
-        $this->get($overview.'?queue=attention')->assertOk()
-            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media') === null);
+        $this->get($overview.'?review_type=business-media')->assertOk()
+            ->assertViewHas('inbox', fn ($items) => $items->total() === 0);
         $this->get($public)->assertOk()->assertSee('/media/'.$row->id);
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame($row->id, BusinessMedia::approvedPhoto($business->id, $row->id)->id);

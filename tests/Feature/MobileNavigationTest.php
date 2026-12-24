@@ -147,7 +147,8 @@ class MobileNavigationTest extends TestCase
             ->assertSee('class="admin-nav-disclosure" open', false)
             ->assertSee('Administration sections')
             ->assertSee('class="admin-nav-links"', false)
-            ->assertSee('Discussions &amp; events', false);
+            ->assertSee('Moderation inbox')
+            ->assertDontSee('Discussions &amp; events', false);
     }
 
     public function test_member_profiles_are_public_without_email_and_account_settings_are_private(): void

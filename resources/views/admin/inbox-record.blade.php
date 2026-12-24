@@ -66,8 +66,10 @@
         @endif
         <p class="prose-text">{{ $item->body ?? $item->description ?? '' }}</p>
         @if($kind === 'business-profiles')
-            @php($ownPreview = \App\Support\ModerationAccess::previewOwner(auth()->user()) && $item->members()->whereKey(auth()->id())->exists())
-            @php($verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null))
+            @php
+                $ownPreview = \App\Support\ModerationAccess::previewOwner(auth()->user()) && $item->members()->whereKey(auth()->id())->exists();
+                $verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null);
+            @endphp
             @if($ownPreview)<p class="field-note">Approving your own test profile does not verify ownership.</p>@endif
             <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :inbox-record="$recordKey" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
         @elseif($kind === 'business-updates')

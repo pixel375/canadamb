@@ -163,9 +163,9 @@ class BusinessDirectoryTest extends TestCase
 
             return $counts['Business profiles'] === 1 && $counts['Business updates'] === 1 && $totals['Business profiles'] === 2 && $totals['Business updates'] === 2;
         });
-        $this->get('https://canadamb.ca/admin?queue=attention')->assertOk()
-            ->assertViewHas('queues', fn ($queues) => count($queues) >= 2 && collect($queues)->every(fn ($queue) => $queue['count'] > 0))
-            ->assertSee('Needs attention')->assertSee('Business profiles')->assertSee('Business updates');
+        $this->get('https://canadamb.ca/admin?review_type=business-profiles')->assertOk()
+            ->assertViewHas('inbox', fn ($items) => $items->total() === 1 && $items->first()['kind'] === 'business-profiles')
+            ->assertSee('Pending reviews')->assertSee('Business profiles')->assertSee('Business updates');
         $this->get('https://canadamb.ca/admin?queue=invalid')->assertSessionHasErrors('queue');
         $own = Business::where('slug', 'review-count-'.$admin->id)->sole();
         $foreign = Business::where('slug', 'review-count-'.$other->id)->sole();
