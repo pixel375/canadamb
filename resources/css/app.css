@@ -2485,11 +2485,12 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 
 .activity-push-status { margin: 0 0 12px; overflow-wrap: anywhere; }
 .activity-push-status:empty { display: none; }
-.notification-top { position: relative; }
+.notification-top { position: relative; --activity-heading-size:clamp(1.55rem, 6.4vw, 3rem); }
+.notification-top .activity-heading h1 { font-size:var(--activity-heading-size); }
 .notification-top.has-settings .activity-heading { padding-right: 52px; }
 .notification-top .notification-settings { margin: 0 0 14px; }
 .notification-top .notification-settings:not([open]) { margin: 0; }
-.notification-settings > summary.compact-icon { position: absolute; top: 0; right: 0; list-style: none; }
+.notification-settings > summary.compact-icon { position:absolute; top:max(0px, calc((var(--activity-heading-size) * 1.14 - 44px) / 2)); right:0; list-style:none; }
 .notification-settings > summary.compact-icon::-webkit-details-marker { display: none; }
 .notification-settings > summary.compact-icon::marker { content: ""; }
 .notification-settings > .panel { padding: 12px 14px; }
@@ -2507,6 +2508,7 @@ select:disabled { opacity:.5; cursor:not-allowed; }
     .activity-heading { gap: 6px; }
     .activity-heading-actions { gap: 6px; }
     .notification-top.has-settings .activity-heading { padding-right: 50px; }
-    .notification-top .activity-heading h1 { font-size: clamp(1.25rem, 5.5vw, 2rem); overflow-wrap: anywhere; }
+    .notification-top { --activity-heading-size:clamp(1.25rem, 5.5vw, 2rem); }
+    .notification-top .activity-heading h1 { overflow-wrap: anywhere; }
     .message-thread-meta { max-width: 70px; }
 }

@@ -170,7 +170,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             await member.locator('[data-reply-selection]').waitFor({ state: 'hidden' });
             check(await member.locator('input[name=parent_reply_id]').inputValue() === '', 'Parent selection not cleared');
             await visit(member, '/account/messages');
-            const settingsLink = member.getByRole('link', { name: 'Messaging preferences', exact: true });
+            const settingsLink = member.locator('#message-settings > summary[aria-label="Messaging preferences"]');
             await settingsLink.waitFor({ state: 'visible' });
             check(await settingsLink.evaluate(el => {
                 const icon = el.getBoundingClientRect();
@@ -205,12 +205,17 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
             console.log('PASS: per-comment reply and attachment controls at width ' + width);
         }
         await visit(member, '/account/messages');
-        await member.getByRole('link', { name: 'Messaging preferences', exact: true }).click();
+        const inlineSettings = member.locator('#message-settings');
+        check(await inlineSettings.evaluate(el => !el.open), 'Messaging settings must be collapsed initially');
+        await inlineSettings.locator('summary').click();
+        check(new URL(member.url()).pathname === '/account/messages', 'Messaging settings navigated away from inbox');
         await member.locator('#direct-messaging-preferences').waitFor({ state: 'visible' });
         check(await member.locator('select[name=member_messages]').inputValue() === '0', 'Member consent should default off');
         await member.locator('select[name=member_messages]').selectOption('1');
         await member.getByRole('button', { name: 'Save messaging preferences', exact: true }).click();
         await member.getByText('Direct messaging preferences saved.', { exact: true }).waitFor();
+        check(new URL(member.url()).pathname === '/account/messages', 'Saving messaging settings left inbox');
+        check(await inlineSettings.evaluate(el => el.open), 'Saved messaging preferences did not remain visible');
         await visit(member, '/account/settings');
         check(await member.locator('select[name=member_messages]').inputValue() === '1', 'Explicit consent did not persist');
         check(await member.locator('select[name=official_messages]').inputValue() === '0', 'Member consent unexpectedly changed official consent');
