@@ -286,6 +286,7 @@ class NetworkTest extends TestCase
         $this->actingAs(User::factory()->create());
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->get($host.'/account/listing-reports?page=99999999')->assertRedirect('/account/settings');
+            $this->get($host.'/account/content-reports?page=99999999')->assertRedirect('/account/settings');
             foreach (['/account/listings' => 'page', '/account/events' => 'page', '/account/discussions' => 'page',
                 '/account/replies' => 'page', '/account/followed-discussions' => 'page', '/account/community-notifications' => 'page',
                 '/account/saved' => 'unavailable_page', '/account/saved-jobs' => 'unavailable_page',
@@ -297,7 +298,7 @@ class NetworkTest extends TestCase
         }
         config(['network.property_drafts' => false, 'network.content_reports' => false]);
         $this->get('https://canadamb.ca/account/properties?page=99999999')->assertNotFound();
-        $this->get('https://canadamb.ca/account/content-reports?page=99999999')->assertNotFound();
+        $this->get('https://canadamb.ca/account/content-reports?page=99999999')->assertRedirect('/account/settings');
         config(['network.property_drafts' => true]);
         $this->get('https://canadamb.ca/account/properties/history?page=99999999')->assertRedirect('/account/properties/history')->assertSessionHasErrors('page');
         $this->getJson('https://canadamb.ca/account/properties?page=-1')->assertUnprocessable()->assertJsonValidationErrors('page');
