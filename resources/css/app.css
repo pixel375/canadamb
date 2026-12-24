@@ -2729,3 +2729,10 @@ select:disabled { opacity:.5; cursor:not-allowed; }
     .admin-inbox-detail { margin-left:0; }
     .admin-policy-row { grid-template-columns:minmax(0,1fr); gap:4px; }
 }
+
+/* One compact decision form per review. */
+.moderation-action-form { gap: .65rem; max-width: 34rem; margin-top: .5rem; }
+.moderation-action-form > label[data-moderation-password][hidden] { display: none; }
+.admin-inbox-content > .moderation-action-form { border: 0; padding: 0; }
+.admin-members-actions { max-width: 34rem; }
+.admin-members-actions .inline-actions, .admin-members-links { gap: .6rem 1rem; flex-wrap: wrap; }

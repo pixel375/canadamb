@@ -1003,26 +1003,16 @@ const fs = require('node:fs');
         check(await experienceForm.locator('select[name="clock_format"]').inputValue() === 'inherit', 'Local clock inheritance was not restored');
         console.log('PASS: responsive portal directory and local experience save and reset');
         await adminPage.goto(host + '/admin/moderation?status=pending&q=selected+browser+moderation');
-        const selectedReview = adminPage.locator('#listing-batch-review');
-        await adminPage.getByText('Review selected listings', { exact: true }).click();
-        const selectedItems = adminPage.locator('input[form="listing-batch-review"][name="listings[]"]');
-        check(await selectedItems.count() === 2, 'Expected two independently reviewable fixture listings');
-        await selectedItems.nth(0).check();
-        await selectedItems.nth(1).check();
-        check(await selectedReview.locator('[data-review-selection-count]').innerText() === '2 of 10 selected', 'Review selection count incorrect');
-        await selectedReview.getByRole('button', { name: 'Clear selection', exact: true }).click();
-        check(await selectedReview.locator('[data-review-selection-count]').innerText() === '0 of 10 selected', 'Review selection not cleared');
-        check(await selectedItems.nth(0).isChecked() === false && await selectedItems.nth(1).isChecked() === false, 'Cleared review selections still checked');
-        await selectedItems.nth(0).check();
-        await selectedItems.nth(1).check();
-        await selectedReview.locator('select[name="status"]').selectOption('rejected');
-        await selectedReview.locator('input[name="reason"]').fill('Disposable browser review fixture');
-        await selectedReview.locator('input[name="confirm_review"]').check();
-        await selectedReview.getByRole('button', { name: 'Apply selected moderation action' }).click();
-        await adminPage.getByText('2 selected listings moderated.', { exact: true }).waitFor();
+        check(await adminPage.locator('#listing-batch-review, input[form="listing-batch-review"]').count() === 0, 'Redundant bulk moderation controls remain');
+        const individualCards = adminPage.locator('article.admin-review-card');
+        check(await individualCards.count() === 2, 'Expected two independently reviewable fixture listings');
+        for (let i = 0; i < 2; i++) {
+            await individualCards.first().getByRole('button', { name: 'Reject', exact: true }).click();
+            await adminPage.getByText('Moderation action saved.', { exact: true }).waitFor();
+        }
         await adminPage.goto(host + '/admin/moderation?status=rejected&q=selected+browser+moderation');
-        check(await adminPage.locator('article.admin-review-card').count() === 2, 'Selected listing moderation did not persist');
-        console.log('PASS: selected Marketplace moderation through an actual mobile form');
+        check(await adminPage.locator('article.admin-review-card').count() === 2, 'Individual listing moderation did not persist');
+        console.log('PASS: compact individual Marketplace moderation through mobile forms');
         await adminPage.goto(host + '/admin/community?status=pending&q=local+garden');
         check(await adminPage.getByText('Pending local garden discussion for moderation', { exact: true }).count() === 1,
             'Pending review search did not find the seeded discussion');

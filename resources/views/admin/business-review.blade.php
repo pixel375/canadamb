@@ -1,6 +1,6 @@
 <x-layouts.admin title="Business review">
     <div class="page-intro">
-        <div><h1>Business review</h1><p>Review directory submissions, ownership claims and business updates.</p></div>
+        <div><h1>Business review</h1></div>
         <div class="inline-actions">
             <a class="button button-outline" href="/admin/business-ownership">Ownership lookup</a>
             @if(\Illuminate\Support\Facades\Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']))
@@ -35,7 +35,7 @@
                     @php($ownPreview = $previewOwner && $item->members()->whereKey(auth()->id())->exists())
                     @php($verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null))
                     @if($ownPreview)<p class="field-note">Private preview: approving your own test profile does not verify its ownership.</p>@endif
-                    <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
+                    <x-review-decision :simple="true" :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
                 @endif
             </article>
         @empty<p>No profiles match the current review filters.</p>@endforelse
@@ -54,7 +54,7 @@
                 <p class="prose-text">{{ $claim->evidence }}</p>
                 <p>Confirm ownership independently before approving.</p>
                 @php($verification = \App\Support\BusinessVerification::application($claim->business_id, $claim->id))
-                <x-review-decision :action="'/admin/business-claims/'.$claim->id" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
+                <x-review-decision :simple="true" :action="'/admin/business-claims/'.$claim->id" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
                 @endif
             </article>
         @empty<p>No claims match the current review filters.</p>@endforelse
@@ -71,7 +71,7 @@
                 @if($history)
                     <p class="field-note">{{ ucfirst($update->status) }} · Historical record</p>
                 @else
-                    <x-review-decision :action="'/admin/business-updates/'.$update->id" :version="$update->reviewVersion()" :return-filters="$returnFilters"/>
+                    <x-review-decision :simple="true" :action="'/admin/business-updates/'.$update->id" :version="$update->reviewVersion()" :return-filters="$returnFilters"/>
                 @endif
             </article>
         @empty<p>No updates match the current review filters.</p>@endforelse

@@ -82,6 +82,9 @@ class CommunityModerationController extends Controller
 
     public function threads(Request $request, int $thread)
     {
+        if ($request->boolean('simple_review') && ! $request->filled('reason') && $request->input('action') === 'reject') {
+            $request->merge(['reason' => 'Moderation decision.']);
+        }
         $return = DB::transaction(function () use ($request, $thread) {
             $item = CommunityThread::lockForUpdate()->findOrFail($thread);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id, 'discussion', $item->id);
@@ -124,6 +127,9 @@ class CommunityModerationController extends Controller
 
     public function replies(Request $request, int $reply)
     {
+        if ($request->boolean('simple_review') && ! $request->filled('reason') && $request->input('action') === 'reject') {
+            $request->merge(['reason' => 'Moderation decision.']);
+        }
         $return = DB::transaction(function () use ($request, $reply) {
             $initial = CommunityReply::findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
@@ -154,6 +160,9 @@ class CommunityModerationController extends Controller
 
     public function events(Request $request, int $event)
     {
+        if ($request->boolean('simple_review') && ! $request->filled('reason') && $request->input('action') === 'reject') {
+            $request->merge(['reason' => 'Moderation decision.']);
+        }
         $return = DB::transaction(function () use ($request, $event) {
             $item = CommunityEvent::lockForUpdate()->findOrFail($event);
             LocalModeration::authorize($request->user()->id, $item->location_id, $item->author_id, 'event', $item->id);

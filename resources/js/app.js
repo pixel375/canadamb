@@ -2202,3 +2202,20 @@ for (const avatar of document.querySelectorAll('[data-member-avatar-image]')) {
     avatar.addEventListener('error', fallback);
     if (avatar.complete && !avatar.naturalWidth) fallback();
 }
+
+for (const form of document.querySelectorAll('[data-moderation-action]')) {
+    const action = form.querySelector('select[name="moderation_action"]');
+    const password = form.querySelector('[data-moderation-password]');
+    if (!action || !password) continue;
+    const input = password.querySelector('input');
+    const update = () => {
+        const required = ['warn', 'suspended', 'banned'].includes(action.value);
+        password.hidden = !required;
+        input.disabled = !required;
+        input.required = required;
+        if (!required) input.value = '';
+    };
+    action.addEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    update();
+}

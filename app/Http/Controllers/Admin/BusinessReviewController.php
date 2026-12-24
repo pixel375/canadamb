@@ -101,10 +101,10 @@ class BusinessReviewController extends Controller
             $item = Business::lockForUpdate()->findOrFail($business);
             BusinessActors::reviewer($request->user()->id);
             $ownReview = ModerationAccess::authorizeConflict($request->user()->id, $item->members()->whereKey($request->user()->id)->exists(), 'business-profile', $business);
-            abort_unless($item->status === 'pending', 409);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->profileVersion(), $version), 409, 'This profile changed. Reload before reviewing.');
             $data = $this->decision($request);
+            abort_unless($item->status === 'pending' || ($item->status === 'active' && $data['decision'] === 'rejected'), 409);
             $filters = $this->returnFilters($request, 'page');
             if ($data['decision'] === 'approved') {
                 if ($ownReview) {
@@ -187,11 +187,11 @@ class BusinessReviewController extends Controller
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = BusinessUpdate::with('branch')->lockForUpdate()->findOrFail($update);
             BusinessActors::reviewer($request->user()->id);
-            abort_unless($item->status === 'pending', 409);
             ModerationAccess::authorizeConflict($request->user()->id, $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'business-update', $update);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'This update changed. Reload before reviewing.');
             $data = $this->decision($request);
+            abort_unless($item->status === 'pending' || ($item->status === 'approved' && $data['decision'] === 'rejected'), 409);
             $filters = $this->returnFilters($request, 'updates_page');
             if ($data['decision'] === 'approved') {
                 abort_unless($item->branch->isOpen() && $business->status === 'active', 409);
@@ -210,6 +210,9 @@ class BusinessReviewController extends Controller
 
     private function decision(Request $request): array
     {
+        if ($request->boolean('simple_review') && ! $request->filled('notes')) {
+            $request->merge(['notes' => 'Moderation decision.']);
+        }
         return $request->validate(['decision' => 'required|in:approved,rejected', 'notes' => 'required|string|min:8|max:1200']);
     }
 

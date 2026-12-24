@@ -27,11 +27,11 @@
                             @if($row['kind'] === 'content-reports' && $row['item'])<p>{{ \App\Support\ContentReports::REASONS[$row['item']->reason] }}</p>
                             @elseif($row['kind'] === 'open-listing-reports' && $row['item'])<p>{{ $row['item']->reason }}</p>@endif
                         </div>
-                        @if(!$row['item'] || ($row['kind'] === 'content-reports' && \App\Support\ContentReports::privateType($row['item']->target_type)))
+                        @if(!$row['item'])
                             <a class="button button-outline admin-inbox-action" href="{{ $row['url'] }}">Review</a>
                         @endif
                     </div>
-                    @if($row['item'] && !($row['kind'] === 'content-reports' && \App\Support\ContentReports::privateType($row['item']->target_type)))
+                    @if($row['item'])
                         <details class="admin-inbox-detail" @if($errors->any() && old('inbox_record') === $row['kind'].'-'.$row['id']) open @endif>
                             <summary><span>{{ $row['live'] ? 'Review report' : (in_array($row['kind'], ['content-reports','open-listing-reports'], true) ? 'Review report' : 'Review submission') }}</span><x-icon name="chevron-down" size="17"/></summary>
                             @include('admin.inbox-record', ['row' => $row])

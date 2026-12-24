@@ -392,6 +392,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::post('/announcements', [SiteAnnouncementController::class, 'publish'])->middleware('throttle:8,1,site-announcement');
     Route::post('/announcements/{announcement}/remove', [SiteAnnouncementController::class, 'remove'])->middleware('throttle:8,1,site-announcement');
     Route::get('/members', [NetworkController::class, 'members'])->middleware('throttle:30,1,admin-members');
+    Route::post('/members/{member}/moderate', [AccountRestrictionController::class, 'moderate'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-moderation']);
     Route::post('/members/{member}/access', [AccountRestrictionController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-access']);
     Route::post('/members/{member}/local-moderator', [LocalModeratorController::class, 'update'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,local-moderator']);
     Route::post('/members/{member}/warning', [AccountRestrictionController::class, 'warn'])->whereNumber('member')->middleware(['can:manage-theme', 'throttle:6,1,member-warning']);

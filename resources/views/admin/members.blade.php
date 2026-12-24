@@ -1,5 +1,5 @@
 <x-layouts.admin title="Members">
-    <div class="page-intro"><div><p class="section-label">Manitoba network</p><h1>Members</h1><p>Find an account by display name or exact member reference. Email addresses, credentials and private conversations are not displayed.</p></div><a class="button button-outline" href="/admin">Network overview</a></div>
+    <div class="page-intro"><div><h1>Members</h1></div><a class="button button-outline" href="/admin">Moderation inbox</a></div>
     <x-saved-search-disclosure :filters="$filters" default-sort="newest">
     <form method="get" action="/admin/members" class="panel form-stack">
         <div class="form-grid">
@@ -19,46 +19,39 @@
         <h2>{{ number_format($members->total()) }} matching accounts</h2>
         @forelse($members as $member)
             <article class="item-row">
-                <div><h3>{{ $member->name }} <small>#{{ $member->id }}</small></h3><p>{{ $roles[$member->role] ?? 'Other role' }} · {{ $member->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}</p><p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}</p>
-                    @if($signupLocationsEnabled)<p class="field-note">Signup community: {{ $signupNames->get($member->id, 'Not recorded or unavailable') }}</p>@endif
+                @php
+                    $restriction = $restrictions->get($member->id);
+                    $memberActions = $restrictionsEnabled && $member->role === 'member' ? \App\Support\ReportActions::memberOptions($member, true) : [];
+                @endphp
+                <div><h3><a class="text-link" href="/users/{{ $member->id }}">{{ $member->name }}</a> <small>#{{ $member->id }}</small></h3>
+                    <p>{{ $roles[$member->role] ?? 'Other role' }} · {{ $member->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}@if($restriction && $restriction->status !== 'active') · {{ ucfirst($restriction->status) }}@endif</p>
+                    <p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}@if($signupLocationsEnabled && $signupNames->has($member->id)) · {{ $signupNames->get($member->id) }}@endif</p>
                 </div>
-                <div class="inline-actions"><a class="text-link" href="/users/{{ $member->id }}">Public profile</a><a class="text-link" href="/admin/audit?actor_id={{ $member->id }}">Audit activity</a>@can('manage-theme')<a class="text-link" href="/admin/audit?member_id={{ $member->id }}">Moderation history</a>@endcan @if($reportsEnabled)<a class="text-link" href="/admin/content-reports?type=profile&amp;target_reference={{ $member->id }}">Profile reports</a>@endif</div>
-                @if($localModerationEnabled && $member->role === 'member')
-                    @php($assignment = $localAssignments->get($member->id))
-                    <details class="form-stack"><summary>Community moderator assignment</summary>
-                        <form method="post" action="/admin/members/{{ $member->id }}/local-moderator" class="form-stack">@csrf
-                            <input type="hidden" name="version" value="{{ \App\Support\LocalModeration::version($member->id, $assignment) }}">
-                            <label>Community<select name="location_id"><option value="">No assignment</option>@foreach($localChoices as $place)<option value="{{ $place->id }}" @selected(($assignment->location_id ?? null) == $place->id)>{{ $place->name }}</option>@endforeach</select></label>
-                            <p class="field-note">Grants only discussion, reply and event moderation in one community. No network settings, private reports or account controls.</p>
-                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'local-moderator-password-'.$member->id"/>
-                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm assignment</label><button class="button button-outline">Save assignment</button>
-                        </form>
-                    </details>
+                @if($memberActions)
+                    <form method="post" action="/admin/members/{{ $member->id }}/moderate" class="form-stack admin-members-actions">@csrf
+                        <input type="hidden" name="access_version" value="{{ \App\Support\ReportActions::accessVersion($member) }}">
+                        <input type="hidden" name="warning_version" value="{{ \App\Support\AccountRestrictions::warningVersion($member->id) }}">
+                        <label>Action<select name="member_action" required><option value="">Choose action</option>@foreach($memberActions as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                        <label>Reason<select name="reason">@foreach(['review'=>'Policy concern','spam'=>'Spam','abuse'=>'Abuse','fraud'=>'Fraud','security'=>'Security'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
+                        <label>Confirm with your password<input type="password" name="current_password" autocomplete="current-password" maxlength="72" required></label>
+                        <div><button class="button button-primary">Apply action</button></div>
+                    </form>
                 @endif
-                @if($warningsEnabled && $member->role === 'member' && ($restrictions->get($member->id)->status ?? 'active') === 'active')
-                    <details class="form-stack"><summary>Issue member warning</summary>
-                        <form method="post" action="/admin/members/{{ $member->id }}/warning" class="form-stack">@csrf
-                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::warningVersion($member->id) }}">
-                            <label>Reason<select name="reason">@foreach(['spam'=>'Spam','abuse'=>'Abuse','fraud'=>'Fraud','security'=>'Security','review'=>'Other policy concern'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
-                            <p class="field-note">Records an audited warning and sends a generic private in-site notice; does not suspend access.</p>
-                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'warning-password-'.$member->id"/>
-                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm warning</label><button class="button button-outline">Issue warning</button>
-                        </form>
-                    </details>
-                @endif
-                @if($restrictionsEnabled && $member->role === 'member')
-                    @php($restriction = $restrictions->get($member->id))
-                    <details class="form-stack"><summary>Account access · {{ ucfirst($restriction->status ?? 'active') }}</summary>
-                        <form method="post" action="/admin/members/{{ $member->id }}/access" class="form-stack mt-2">@csrf
-                            <input type="hidden" name="version" value="{{ \App\Support\AccountRestrictions::version($restriction, (int) $member->session_version) }}">
-                            <label>Access<select name="status"><option value="active" @selected(($restriction->status ?? 'active') === 'active')>Active</option><option value="suspended" @selected(($restriction->status ?? '') === 'suspended')>Suspended</option><option value="banned" @selected(($restriction->status ?? '') === 'banned')>Banned</option></select></label>
-                            <label>Reason<select name="reason">@foreach(['spam' => 'Spam', 'abuse' => 'Abuse', 'fraud' => 'Fraud', 'security' => 'Security', 'review' => 'Review'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select></label>
-                            <p class="field-note">Suspension and bans block sign-in on all communities and revoke any local moderation assignment. Restoring access does not restore that assignment. Existing public posts remain until separately moderated.</p>
-                            <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'member-access-password-'.$member->id"/>
-                            <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm account access change</label>
-                            <button class="button button-outline">Save access</button>
-                        </form>
-                    </details>
+                <div class="inline-actions admin-members-links">
+                    @if($reportsEnabled)<a class="text-link" href="/admin/content-reports?type=profile&amp;target_reference={{ $member->id }}">Profile reports</a>@endif
+                    @if($localModerationEnabled && $member->role === 'member')<a class="text-link" href="/admin/members?reference={{ $member->id }}&amp;assignment=1">Moderator role</a>@endif
+                </div>
+                @if($localModerationEnabled && $member->role === 'member' && request()->boolean('assignment') && (int) ($filters['reference'] ?? 0) === $member->id)
+                    @php
+                        $assignment = $localAssignments->get($member->id);
+                    @endphp
+                    <form method="post" action="/admin/members/{{ $member->id }}/local-moderator" class="form-stack">@csrf
+                        <h4>Moderator role</h4>
+                        <input type="hidden" name="version" value="{{ \App\Support\LocalModeration::version($member->id, $assignment) }}">
+                        <label>Community<select name="location_id"><option value="">No assignment</option>@foreach($localChoices as $place)<option value="{{ $place->id }}" @selected(($assignment->location_id ?? null) == $place->id)>{{ $place->name }}</option>@endforeach</select></label>
+                        <x-password-field name="current_password" label="Current password" autocomplete="current-password" :field-id="'local-moderator-password-'.$member->id"/>
+                        <label class="checkbox"><input type="checkbox" name="confirm_change" value="1" required> Confirm assignment</label><button class="button button-outline">Save assignment</button>
+                    </form>
                 @endif
             </article>
         @empty

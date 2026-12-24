@@ -17,6 +17,21 @@ use Illuminate\Validation\ValidationException;
 
 class AccountRestrictionController extends Controller
 {
+    public function moderate(Request $request, int $member)
+    {
+        $data = $request->validate([
+            'member_action' => 'required|in:warn,active,suspended,banned',
+            'warning_version' => 'required_if:member_action,warn|nullable|string|size:64',
+            'access_version' => 'required_unless:member_action,warn|nullable|string|size:64',
+        ]);
+        $request->merge([
+            'version' => $data['member_action'] === 'warn' ? $data['warning_version'] : $data['access_version'],
+            'status' => $data['member_action'], 'confirm_change' => '1',
+        ]);
+
+        return $data['member_action'] === 'warn' ? $this->warn($request, $member) : $this->update($request, $member);
+    }
+
     public function warn(Request $request, int $member)
     {
         abort_unless(AccountRestrictions::enabled() && OwnerNotifications::enabled(), 404);

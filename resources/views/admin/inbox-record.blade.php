@@ -6,42 +6,10 @@
 @endphp
 <div class="admin-inbox-content">
     @if($report)
-        @if($kind === 'content-reports')<p class="prose-text">{{ $item->explanation }}</p>@endif
-        @if($row['live'])<a class="text-link" href="{{ $row['live'] }}" target="_blank" rel="noopener noreferrer">View live content</a>@else<p class="field-note">Content is not currently public.</p>@endif
-        @if($row['target'] && $kind === 'content-reports')<p class="prose-text">{{ \App\Support\ContentReports::summary($row['target']) }}</p>@endif
-        @if($row['related'])<a class="text-link" href="{{ $row['related'] }}">Full moderation record</a>@endif
-        @php
-            $target = $row['target'];
-            $type = $kind === 'open-listing-reports' ? 'listing' : $item->target_type;
-            $removeEndpoint = $target && $row['live'] ? match($type) {
-                'listing' => '/admin/moderation/'.$target->id,
-                'discussion' => '/admin/community/threads/'.$target->id,
-                'reply' => '/admin/community/replies/'.$target->id,
-                'event' => '/admin/community/events/'.$target->id,
-                'job' => '/admin/jobs/'.$target->id,
-                default => null,
-            } : null;
-        @endphp
-        @if($removeEndpoint)
-            <details class="admin-inbox-secondary"><summary>Remove reported content</summary>
-                <form method="post" action="{{ $removeEndpoint }}" class="form-stack">
-                    @csrf
-                    <input type="hidden" name="return_to_inbox" value="1">
-                    <input type="hidden" name="inbox_record" value="{{ $recordKey }}">
-                    <input type="hidden" name="version" value="{{ in_array($type, ['listing','job'], true) ? $target->reviewVersion() : $target->contentVersion() }}">
-                    <label>Removal reason<input name="reason" required maxlength="{{ $type === 'listing' ? 240 : 300 }}"></label>
-                    <div><button class="button button-outline" name="{{ $type === 'listing' ? 'status' : 'action' }}" value="{{ $type === 'listing' ? 'removed' : 'reject' }}">Remove from public view</button></div>
-                </form>
-            </details>
-        @endif
-        <form method="post" action="{{ $kind === 'content-reports' ? '/admin/content-reports/'.$item->id : '/admin/moderation/reports/'.$item->id }}" class="form-stack">
-            @csrf
-            <input type="hidden" name="return_to_inbox" value="1">
-            <input type="hidden" name="inbox_record" value="{{ $recordKey }}">
-            <label>Resolution note<textarea name="note" rows="2" required maxlength="{{ $kind === 'content-reports' ? 1000 : 240 }}" @if($kind === 'content-reports') minlength="8" @endif>{{ old('inbox_record') === $recordKey ? old('note') : '' }}</textarea></label>
-            <p class="field-note">Resolving does not remove content.</p>
-            <div><button class="button button-primary">Resolve report</button></div>
-        </form>
+        @if($kind === 'content-reports' && filled($item->explanation))<p class="prose-text">{{ $item->explanation }}</p>@endif
+        @if(!$row['live'] && !($kind === 'content-reports' && \App\Support\ContentReports::privateType($item->target_type)))<p class="field-note">Content is not currently public.</p>@endif
+        @if($row['target'] && $kind === 'content-reports' && $item->target_type !== 'profile')<p class="prose-text">{{ \App\Support\ContentReports::summary($row['target']) }}</p>@endif
+        <x-moderation-report-actions :report="$item" :target="$row['target']" :legacy="$kind === 'open-listing-reports'" :inbox="true"/>
     @elseif($item->status !== 'pending')
         <p class="field-note">This record has changed. Reload before reviewing.</p>
     @else
@@ -89,13 +57,12 @@
                 <input type="hidden" name="version" value="{{ $version }}">
                 <input type="hidden" name="return_to_inbox" value="1">
                 <input type="hidden" name="inbox_record" value="{{ $recordKey }}">
-                <label>Reason (required if rejecting)<input name="reason" maxlength="{{ $market ? 240 : 300 }}" value="{{ old('inbox_record') === $recordKey ? old('reason') : '' }}"></label>
+                <input type="hidden" name="simple_review" value="1">
                 <div class="inline-actions">
                     <button class="button button-primary" name="{{ $market ? 'status' : 'action' }}" value="{{ $market ? 'active' : 'approve' }}">Approve</button>
                     <button class="button button-outline" name="{{ $market ? 'status' : 'action' }}" value="{{ $market ? 'rejected' : 'reject' }}">Reject</button>
                 </div>
             </form>
         @endif
-        <a class="text-link" href="{{ $row['url'] }}">Full review record</a>
     @endif
 </div>

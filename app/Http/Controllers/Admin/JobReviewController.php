@@ -92,6 +92,9 @@ class JobReviewController extends Controller
 
     public function update(Request $request, int $job, JobBoard $board)
     {
+        if ($request->boolean('simple_review') && ! $request->filled('reason') && $request->input('action') === 'reject') {
+            $request->merge(['reason' => 'Moderation decision.']);
+        }
         $filters = DB::transaction(function () use ($request, $job, $board) {
             $initial = JobPosting::with('branch')->findOrFail($job);
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);

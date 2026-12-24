@@ -47,6 +47,7 @@ use App\Support\ProfessionalProfileReadiness;
 use App\Support\PropertyMediaInventory;
 use App\Support\PublicOpeningReadiness;
 use App\Support\QueueInventory;
+use App\Support\ReportActions;
 use App\Support\RetentionInventory;
 use App\Support\ReturnFilters;
 use App\Support\SignupLocations;
@@ -498,16 +499,25 @@ class NetworkController extends Controller
     public function resolveReport(Request $request, int $report)
     {
         $return = $this->moderationReturn($request, 'reports');
-        $data = $request->validate(['note' => 'required|string|max:240']);
+        $data = $request->validate([
+            'moderation_action' => 'nullable|in:dismiss,remove',
+            'note' => 'required_without:moderation_action|nullable|string|max:240',
+            'target_version' => 'required_if:moderation_action,remove|nullable|string|size:64',
+        ]);
         DB::transaction(function () use ($request, $report, $data) {
             $initial = DB::table('listing_reports')->where('id', $report)->firstOrFail();
             $listing = Listing::lockForUpdate()->findOrFail($initial->listing_id);
             $row = DB::table('listing_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             ModerationAccess::authorizeConflict($request->user()->id, $listing->user_id === $request->user()->id || (int) $row->reporter_id === $request->user()->id, 'listing-report', $report);
             abort_unless($row->resolved_at === null, 409);
+            $action = $data['moderation_action'] ?? 'dismiss';
+            $note = $data['note'] ?? ($action === 'remove' ? 'Removed reported listing.' : 'Dismissed without further action.');
+            if ($action === 'remove') {
+                ReportActions::remove($request, 'listing', $listing, $data['target_version'], $note);
+            }
             DB::table('listing_reports')->where('id', $report)->update(['resolved_at' => now(), 'updated_at' => now()]);
             Audit::record('listing.report-resolved', $request->user()->id, context: [
-                'report' => $report, 'note' => $data['note'],
+                'report' => $report, 'note' => $note, 'decision' => $action,
             ]);
         });
 
@@ -548,6 +558,9 @@ class NetworkController extends Controller
 
     public function moderate(Request $request, int $listing, Marketplace $marketplace)
     {
+        if ($request->boolean('simple_review') && ! $request->filled('reason') && in_array($request->input('status'), ['rejected', 'removed'], true)) {
+            $request->merge(['reason' => 'Moderation decision.']);
+        }
         $return = $this->moderationReturn($request, 'listing-review-results');
         $data = $request->validate([
             'status' => ['required', Rule::in(['active', 'rejected', 'removed'])],

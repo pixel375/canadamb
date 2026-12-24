@@ -11,6 +11,7 @@ use App\Support\ContentReports;
 use App\Support\MessageAttachments;
 use App\Support\MessageDocuments;
 use App\Support\ModerationAccess;
+use App\Support\ReportActions;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,9 @@ class ContentReportReviewController extends Controller
             }
             abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
             $data = $request->validate([
-                'note' => 'required|string|min:8|max:1000',
+                'moderation_action' => 'nullable|in:dismiss,remove,warn,suspended,banned',
+                'note' => 'required_without:moderation_action|nullable|string|min:8|max:1000',
+                'target_version' => 'required_if:moderation_action,remove|nullable|string|size:64',
                 'return_filters' => 'sometimes|array:status,type,reference,target_reference,reason,sort,page',
                 'return_filters.status' => 'nullable|in:pending,resolved',
                 'return_filters.type' => ['required_with:return_filters.target_reference', 'nullable', Rule::in(array_keys(ContentReports::TYPES))],
@@ -160,11 +163,25 @@ class ContentReportReviewController extends Controller
                 'return_filters.sort' => 'nullable|in:priority,newest,oldest',
                 'return_filters.page' => 'nullable|integer|min:1|max:9999999',
             ]);
+            $action = $data['moderation_action'] ?? 'dismiss';
+            $note = $data['note'] ?? match ($action) {
+                'dismiss' => 'Dismissed without further action.',
+                'remove' => 'Removed reported content: '.ContentReports::REASONS[$item->reason],
+                'warn' => 'Warning issued to reported member.',
+                'suspended' => 'Reported member suspended.',
+                'banned' => 'Reported member banned.',
+            };
+            if ($action === 'remove') {
+                abort_unless($target && ! ContentReports::privateType($item->target_type), 409);
+                ReportActions::remove($request, $item->target_type, $target, $data['target_version'], $note);
+            } elseif ($action !== 'dismiss') {
+                ReportActions::moderateMember($request, $item->target_type, (int) $item->target_id, $action, $item->reason);
+            }
             DB::table('content_reports')->where('id', $report)->update([
-                'status' => 'resolved', 'review_note' => $data['note'], 'reviewer_id' => $request->user()->id,
+                'status' => 'resolved', 'review_note' => $note, 'reviewer_id' => $request->user()->id,
                 'resolved_at' => now(), 'updated_at' => now(),
             ]);
-            Audit::record('content.report-resolved', $request->user()->id, $item->site_id, ['report' => $report]);
+            Audit::record('content.report-resolved', $request->user()->id, $item->site_id, ['report' => $report, 'decision' => $action]);
 
             return array_filter($data['return_filters'] ?? [], fn ($value) => $value !== null && $value !== '');
         }, attempts: 3);
@@ -178,6 +195,6 @@ class ContentReportReviewController extends Controller
             }
         }
 
-        return redirect($request->boolean('return_to_inbox') ? '/admin' : '/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', 'Report review recorded. Content visibility has not been changed.');
+        return redirect($request->boolean('return_to_inbox') ? '/admin' : '/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', in_array($request->input('moderation_action'), ['remove', 'warn', 'suspended', 'banned'], true) ? 'Moderation action saved. Report resolved.' : 'Report review recorded. Content visibility has not been changed.');
     }
 }
