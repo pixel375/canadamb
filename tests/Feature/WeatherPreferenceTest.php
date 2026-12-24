@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\NetworkSettings;
+use App\Support\WeatherPresentation;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -145,9 +146,9 @@ class WeatherPreferenceTest extends TestCase
             ->assertSee('Daily outlook')->assertSee('weather-symbol--mixed', false)
             ->assertDontSee('Current conditions')->assertDontSee('Invalid current');
         Http::assertSentCount(1);
-        $this->assertSame('night', \App\Support\WeatherPresentation::icon('Clear', false));
-        $this->assertSame('partly-night', \App\Support\WeatherPresentation::icon('Partly cloudy', false));
-        $this->assertSame('neutral', \App\Support\WeatherPresentation::icon('Unknown'));
+        $this->assertSame('night', WeatherPresentation::icon('Clear', false));
+        $this->assertSame('partly-night', WeatherPresentation::icon('Partly cloudy', false));
+        $this->assertSame('neutral', WeatherPresentation::icon('Unknown'));
     }
 
     public function test_custom_lookup_saves_only_a_member_selected_verified_manitoba_match_and_can_reset(): void
