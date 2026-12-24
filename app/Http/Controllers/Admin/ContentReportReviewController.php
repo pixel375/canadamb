@@ -178,6 +178,6 @@ class ContentReportReviewController extends Controller
             }
         }
 
-        return redirect('/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', 'Report review recorded. Content visibility has not been changed.');
+        return redirect($request->boolean('return_to_inbox') ? '/admin' : '/admin/content-reports'.($return ? '?'.http_build_query($return) : ''))->with('status', 'Report review recorded. Content visibility has not been changed.');
     }
 }

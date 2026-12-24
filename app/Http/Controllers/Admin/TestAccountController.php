@@ -23,12 +23,12 @@ class TestAccountController extends Controller
         abort_unless(config('network.prelaunch'), 404);
         BoundedPages::validate($request);
 
-        $filters = $request->validate(['status' => 'nullable|in:pending,verified,manual,all', 'q' => 'nullable|string|max:100']);
+        $filters = $request->validate(['status' => 'nullable|in:pending,verified,manual,all', 'q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1']);
         $eligible = PreviewAccounts::legacy();
         $manual = PreviewAccounts::manualVerificationOutstanding()->count();
         $pending = (clone $eligible)->whereNull('email_verified_at')->count();
         $verified = (clone $eligible)->whereNotNull('email_verified_at')->count();
-        $accounts = $eligible->when(($filters['status'] ?? '') === 'manual', fn ($query) => $query->whereIn('id', PreviewAccounts::manualVerificationOutstanding()->select('id')))
+        $accounts = $eligible->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))->when(($filters['status'] ?? '') === 'manual', fn ($query) => $query->whereIn('id', PreviewAccounts::manualVerificationOutstanding()->select('id')))
             ->when(($filters['status'] ?? 'pending') === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
             ->when(($filters['status'] ?? 'pending') === 'pending', fn ($query) => $query->whereNull('email_verified_at'))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'email']))

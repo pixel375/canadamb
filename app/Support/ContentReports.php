@@ -168,6 +168,48 @@ final class ContentReports
         };
     }
 
+    // Only link to currently visible public content, never to private evidence
+    // or a replacement property advertisement that was not the reported version.
+    public static function livePath(string $type, Model $target): ?string
+    {
+        $site = NetworkUrl::main();
+        $community = app(Community::class);
+        $directory = app(BusinessDirectory::class);
+        $jobs = app(JobBoard::class);
+        $id = (int) $target->id;
+        $path = match ($type) {
+            'discussion' => $community->enabled($site, 'community') && $target->status === 'approved' ? '/community/'.$id : null,
+            'reply' => $community->enabled($site, 'community') && $target->status === 'approved' && $target->thread?->status === 'approved' ? '/community/'.$target->thread_id.'/replies/'.$id : null,
+            'event' => $community->enabled($site, 'events') && in_array($target->status, ['approved', 'cancelled'], true) ? '/events/'.$id : null,
+            'job' => $jobs->enabled($site) && $jobs->visible(null)->whereKey($id)->exists() ? '/jobs/'.$id : null,
+            'profile' => '/users/'.$id,
+            'business' => $directory->enabled($site) && $directory->visible($site)->whereKey($id)->exists() ? '/businesses/'.$target->slug : null,
+            'business-update' => self::liveUpdatePath($directory, $site, $target),
+            'property' => $target->status === 'published' && PublicProperties::visible($site)->whereKey($id)->exists() ? '/real-estate/'.$id : null,
+            'listing' => app(Marketplace::class)->enabled($site) && app(Marketplace::class)->visible($site)->whereKey($id)->exists() ? '/marketplace/'.$id : null,
+            default => null,
+        };
+
+        return $path !== null && request()->attributes->get('site')?->isNetwork() === false ? NetworkUrl::to($site, $path) : $path;
+    }
+
+    private static function liveUpdatePath(BusinessDirectory $directory, Site $site, BusinessUpdate $update): ?string
+    {
+        if (! $directory->enabled($site) || ! $directory->updates(null)->whereKey($update->id)->exists()) {
+            return null;
+        }
+        $business = $update->branch?->business;
+        if (! $business) {
+            return null;
+        }
+        $position = $directory->updates(null)->whereIn('business_location_id', $business->openLocations()->pluck('id'))
+            ->where(fn ($query) => $query->where('published_at', '>', $update->published_at)
+                ->orWhere(fn ($same) => $same->where('published_at', $update->published_at)->where('id', '>=', $update->id)))->count();
+        $page = max(1, (int) ceil($position / 12));
+
+        return '/businesses/'.$business->slug.($page > 1 ? '?page='.$page : '').'#business-update-'.$update->id;
+    }
+
     public static function summary(Model $target): string
     {
         return $target instanceof User ? 'Public display name only.' : (string) ($target->body ?? $target->description ?? '');

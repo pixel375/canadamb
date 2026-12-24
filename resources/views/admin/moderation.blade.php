@@ -19,7 +19,10 @@
         </form>
         @forelse($reports as $report)
                 <div class="item-row">
-                    <div><h3>{{ $report->title }}</h3><p class="field-note">Report #{{ $report->id }} · Submitted {{ \Illuminate\Support\Carbon::parse($report->created_at)->diffForHumans() }}</p><p>{{ $report->reason }}</p></div>
+                    <div>@php($reportedListing = \App\Models\Listing::find($report->listing_id))
+                    @php($live = $reportedListing ? \App\Support\ContentReports::livePath('listing', $reportedListing) : null)
+                    <h3>@if($live)<a class="text-link" href="{{ $live }}" target="_blank" rel="noopener noreferrer">{{ $report->title }}</a>@else{{ $report->title }}@endif</h3>
+                    <a class="text-link" href="/admin/moderation?listing_reference={{ $report->listing_id }}#listing-review-results">Manage listing</a><p class="field-note">Report #{{ $report->id }} · Submitted {{ \Illuminate\Support\Carbon::parse($report->created_at)->diffForHumans() }}</p><p>{{ $report->reason }}</p></div>
                     @if(!$report->resolved_at)
                     <form method="post" action="/admin/moderation/reports/{{ $report->id }}" class="form-grid">@csrf
                         <x-return-filter-fields :filters="$returnFilters"/>

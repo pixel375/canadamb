@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\RestrictPrelaunch;
 use App\Models\Business;
 use App\Models\BusinessUpdate;
+use App\Models\CommunityEvent;
+use App\Models\CommunityReply;
+use App\Models\CommunityThread;
 use App\Models\JobPosting;
 use App\Models\Listing;
 use App\Models\Location;
@@ -49,7 +52,9 @@ use App\Support\ReturnFilters;
 use App\Support\SignupLocations;
 use App\Support\StagedFeatures;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -57,7 +62,8 @@ class NetworkController extends Controller
 {
     public function index(Request $request, NetworkSettings $settings)
     {
-        $filters = $request->validate(['queue' => 'nullable|in:all,attention']);
+        BoundedPages::validate($request);
+        $filters = $request->validate(['queue' => 'nullable|in:all,attention', 'review_type' => 'nullable|string|max:80']);
         $reviewer = auth()->id();
         $previewOwner = ModerationAccess::previewOwner($request->user());
         $listingQuery = Listing::where('status', 'pending')->when(! $previewOwner, fn ($query) => $query->where('user_id', '!=', $reviewer));
@@ -74,7 +80,7 @@ class NetworkController extends Controller
         ];
         $listingCount = (clone $listingQuery)->count();
         if (config('network.property_drafts')) {
-            $queues[] = ['label' => 'Private property reviews', 'count' => PropertyListing::where('status', 'submitted')->where('owner_id', '!=', $reviewer)->count(), 'url' => '/admin/properties', 'icon' => 'house'];
+            $queues[] = ['label' => 'Private property reviews', 'query' => PropertyListing::where('status', 'submitted')->where('owner_id', '!=', $reviewer), 'url' => '/admin/properties', 'icon' => 'house'];
         }
         if (ContentReports::enabled()) {
             $queues[] = ['label' => 'Content reports', 'query' => ContentReports::reviewQueue($reviewer)->where('status', 'pending'), 'url' => '/admin/content-reports?status=pending', 'icon' => 'shield'];
@@ -93,42 +99,42 @@ class NetworkController extends Controller
             if ($table === 'business_access_requests') {
                 $query->where('kind', 'transfer')->where('recipient_id', '!=', $reviewer)->where('expires_at', '>', now());
             }
-            $queues[] = ['label' => $label, 'count' => $query->count(), 'url' => $url, 'icon' => $icon];
+            $queues[] = ['label' => $label, 'query' => $query, 'url' => $url, 'icon' => $icon];
         }
         if (BusinessMedia::enabled()) {
-            $queues[] = ['label' => 'Business media', 'count' => BusinessMedia::reviewableBy($reviewer)->where('business_profile_media.status', 'pending')->count(),
+            $queues[] = ['label' => 'Business media', 'query' => BusinessMedia::reviewableBy($reviewer)->where('business_profile_media.status', 'pending'),
                 'url' => '/admin/business-media', 'icon' => 'photo'];
         }
         if (auth()->user()->can('manage-theme')) {
             if (PrivacyRequests::enabled()) {
-                $queues[] = ['label' => 'Privacy requests', 'count' => DB::table('account_privacy_requests')->whereIn('status', ['pending', 'in-review'])->where('user_id', '!=', $reviewer)->count(), 'url' => '/admin/privacy-requests', 'icon' => 'shield'];
+                $queues[] = ['label' => 'Privacy requests', 'query' => DB::table('account_privacy_requests')->whereIn('status', ['pending', 'in-review'])->where('user_id', '!=', $reviewer), 'url' => '/admin/privacy-requests', 'icon' => 'shield'];
             }
             if (CommercialRecords::enabled()) {
-                $queues[] = ['label' => 'Advertising reviews', 'count' => DB::table('advertising_campaigns')->where('status', 'pending')
+                $queues[] = ['label' => 'Advertising reviews', 'query' => DB::table('advertising_campaigns')->where('status', 'pending')
                     ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))
                     ->whereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
-                        ->whereColumn('business_memberships.business_id', 'advertising_campaigns.business_id')->where('user_id', $reviewer))->count(),
+                        ->whereColumn('business_memberships.business_id', 'advertising_campaigns.business_id')->where('user_id', $reviewer)),
                     'url' => '/admin/advertising?status=pending', 'icon' => 'news'];
             }
         }
         if (auth()->user()->can('manage-news')) {
-            $queues[] = ['label' => 'News drafts', 'count' => DB::table('news_articles')->where('status', 'draft')->count(), 'url' => '/admin/news#editorial-queue', 'icon' => 'news'];
+            $queues[] = ['label' => 'News drafts', 'query' => DB::table('news_articles')->where('status', 'draft'), 'url' => '/admin/news#editorial-queue', 'icon' => 'news'];
         }
 
         if (AgentProfiles::enabled()) {
-            $queues[] = ['label' => 'Real estate agent profiles', 'count' => DB::table('real_estate_agent_profiles')->where('status', 'pending')->where('user_id', '!=', $reviewer)->count(), 'url' => '/admin/agent-profiles?status=pending', 'icon' => 'house'];
+            $queues[] = ['label' => 'Real estate agent profiles', 'query' => DB::table('real_estate_agent_profiles')->where('status', 'pending')->where('user_id', '!=', $reviewer), 'url' => '/admin/agent-profiles?status=pending', 'icon' => 'house'];
         }
         if (BusinessVerification::renewalEnabled()) {
             $renewals = DB::table('business_verifications')->where('application_key', 'like', 'renewal:%')->whereNull('confirmed_at')->whereNull('invalidated_at');
             $eligible = (clone $renewals)->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
                 ->whereColumn('business_memberships.business_id', 'business_verifications.business_id')->where('user_id', $reviewer));
-            $queues[] = ['label' => 'Business verification renewals', 'count' => $eligible->count(), 'total' => $renewals->count(), 'url' => '/admin/business-verifications', 'icon' => 'building'];
+            $queues[] = ['label' => 'Business verification renewals', 'query' => $eligible, 'total' => $renewals->count(), 'url' => '/admin/business-verifications', 'icon' => 'building'];
         }
         if (CommunitySuggestions::enabled()) {
-            $queues[] = ['label' => 'Community suggestions', 'count' => DB::table('community_suggestions')->where('status', 'pending')->count(), 'url' => '/admin/community-suggestions', 'icon' => 'map'];
+            $queues[] = ['label' => 'Community suggestions', 'query' => DB::table('community_suggestions')->where('status', 'pending'), 'url' => '/admin/community-suggestions', 'icon' => 'map'];
         }
         if (config('network.prelaunch') && auth()->user()->can('manage-theme')) {
-            $queues[] = ['label' => 'Test account verification', 'count' => PreviewAccounts::legacy()->whereNull('email_verified_at')->count(), 'url' => '/admin/test-accounts?status=pending', 'icon' => 'person'];
+            $queues[] = ['label' => 'Test account verification', 'query' => PreviewAccounts::legacy()->whereNull('email_verified_at'), 'url' => '/admin/test-accounts?status=pending', 'icon' => 'person'];
         }
 
         // Report aggregate outstanding work even when this particular reviewer
@@ -172,42 +178,123 @@ class NetworkController extends Controller
             'Ownership claims' => ['id', null, '/admin/business-review?kind=claims&reference=%d#claims'],
             'Business updates' => ['id', 'title', '/admin/business-review?kind=updates&reference=%d#updates'],
             'Content reports' => ['id', null, '/admin/content-reports?status=pending&reference=%d'],
+            'Private property reviews' => ['id', 'title', '/admin/properties/%d'],
+            'Branch and contact changes' => ['id', null, '/admin/business-changes?reference=%d'],
+            'Ownership disputes' => ['id', null, '/admin/business-disputes?reference=%d'],
+            'Ownership transfers' => ['id', null, '/admin/business-transfers?reference=%d'],
+            'Business media' => ['business_profile_media.id', null, '/admin/business-media?reference=%d'],
+            'Privacy requests' => ['id', null, '/admin/privacy-requests?reference=%d'],
+            'Advertising reviews' => ['id', 'title', '/admin/advertising?status=pending&reference=%d'],
+            'News drafts' => ['id', 'title', '/admin/news/%d/edit'],
+            'Real estate agent profiles' => ['user_id', 'registered_name', '/admin/agent-profiles?status=pending&reference=%d'],
+            'Business verification renewals' => ['id', null, '/admin/business-verifications?reference=%d'],
+            'Community suggestions' => ['id', null, '/admin/community-suggestions?reference=%d'],
+            'Test account verification' => ['id', 'name', '/admin/test-accounts?status=pending&reference=%d'],
         ];
         foreach ($queues as &$queue) {
-            if (isset($queue['query'])) {
-                $query = $queue['query'];
-                $queue['count'] = (clone $query)->count();
-                [$id, $title, $url] = $reviewLinks[$queue['label']];
-                $columns = [$id.' as review_id'];
-                if ($title !== null) {
-                    $columns[] = $title.' as review_title';
-                }
-                $queue['reviews'] = (clone $query)->oldest($id)->limit(3)->get($columns)->map(fn ($row) => [
-                    'title' => $row->review_title ?? ('#'.$row->review_id),
-                    'url' => sprintf($url, $row->review_id),
-                ])->all();
-                unset($queue['query']);
-            }
+            $queue['key'] = Str::slug($queue['label']);
+            $queue['count'] = (clone $queue['query'])->count();
             $queue['total'] = $queue['total'] ?? (isset($totalQueries[$queue['label']]) ? $totalQueries[$queue['label']]->count() : $queue['count']);
             $queue['restricted'] = max(0, $queue['total'] - $queue['count']);
         }
         unset($queue);
 
+        // A bounded flat inbox: reports first, then submissions and specialist
+        // reviews. Only authorized queries supply individual records.
+        $queues = collect($queues)->sortBy(fn ($queue) => match ($queue['label']) {
+            'Content reports' => 0, 'Open listing reports' => 1, default => 2,
+        })->values()->all();
+        $selected = $filters['review_type'] ?? '';
+        abort_if($selected !== '' && ! in_array($selected, array_column($queues, 'key'), true), 404);
+        $selectedQueues = array_values(array_filter($queues, fn ($queue) => $selected === '' || $queue['key'] === $selected));
+        $reviewCount = array_sum(array_column($selectedQueues, 'count'));
+        $page = max(1, min((int) $request->query('page', 1), max(1, (int) ceil($reviewCount / 20))));
+        $skip = ($page - 1) * 20;
+        $remaining = 20;
+        $rows = [];
+        foreach ($selectedQueues as $queue) {
+            if ($remaining === 0) {
+                break;
+            }
+            if ($skip >= $queue['count']) {
+                $skip -= $queue['count'];
+
+                continue;
+            }
+            [$id, $title, $url] = $reviewLinks[$queue['label']];
+            $columns = [$id.' as review_id'];
+            if ($title !== null) {
+                $columns[] = $title.' as review_title';
+            }
+            $query = (clone $queue['query'])->reorder();
+            if ($queue['label'] === 'Content reports') {
+                $query->orderByRaw("CASE WHEN reason IN ('harassment', 'privacy') THEN 0 WHEN reason = 'spam' THEN 1 ELSE 2 END");
+            }
+            $records = $query->orderBy($id)->offset($skip)->limit($remaining)->get($columns);
+            foreach ($records as $record) {
+                $rows[] = $this->inboxRecord($queue, (int) $record->review_id, $record->review_title ?? null, sprintf($url, $record->review_id));
+            }
+            $remaining -= $records->count();
+            $skip = 0;
+        }
+        foreach ($queues as &$queue) {
+            unset($queue['query']);
+        }
+        unset($queue);
+        $inbox = new LengthAwarePaginator($rows, $reviewCount, 20, $page, ['path' => '/admin', 'query' => $selected !== '' ? ['review_type' => $selected] : []]);
         $queueTotal = array_sum(array_column($queues, 'total'));
         $attentionCount = count(array_filter($queues, fn ($queue) => $queue['total'] > 0));
         $attentionOnly = ($filters['queue'] ?? null) === 'attention';
-        $visibleQueues = collect($queues)->when($attentionOnly, fn ($items) => $items->filter(fn ($queue) => $queue['total'] > 0))
-            ->sortByDesc('total')->values()->all();
+        $visibleQueues = $queues;
 
-        return view('admin.index', [
+        return response()->view('admin.index', [
             'queues' => $visibleQueues, 'queueTotal' => $queueTotal, 'attentionCount' => $attentionCount, 'attentionOnly' => $attentionOnly,
+            'inbox' => $inbox, 'selected' => $selected,
             'prelaunch' => (bool) config('network.prelaunch'),
             'recentAudit' => DB::table('audit_logs')->select('audit_logs.action', 'audit_logs.created_at', 'users.name')
                 ->leftJoin('users', 'users.id', '=', 'audit_logs.actor_id')->latest('audit_logs.id')->limit(6)->get(),
             'sites' => Site::count(), 'active' => Site::where('status', 'active')->count(),
             'locations' => Location::selectable()->count(), 'accounts' => User::count(),
             'pending' => $listingCount, 'version' => $settings->state()->version,
-        ]);
+        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function inboxRecord(array $queue, int $id, ?string $title, string $url): array
+    {
+        $kind = $queue['key'];
+        $item = match ($kind) {
+            'marketplace-listings' => Listing::with(['location', 'seller', 'categoryRecord', 'media'])->find($id),
+            'discussions' => CommunityThread::with(['author', 'location'])->find($id),
+            'replies' => CommunityReply::with(['thread', 'author'])->find($id),
+            'events' => CommunityEvent::with('location')->find($id),
+            'job-postings' => JobPosting::with('branch.business', 'branch.location')->find($id),
+            'business-updates' => BusinessUpdate::with('branch.business', 'branch.location')->find($id),
+            'business-profiles' => Business::with('locations.location')->find($id),
+            'content-reports' => DB::table('content_reports')->where('id', $id)->where('status', 'pending')->first(),
+            'open-listing-reports' => DB::table('listing_reports')->where('id', $id)->whereNull('resolved_at')->first(),
+            default => null,
+        };
+        $target = null;
+        $live = null;
+        $related = null;
+        if ($kind === 'content-reports' && $item) {
+            $target = ContentReports::privateType($item->target_type) ? null : ContentReports::forReview($item->target_type, $item->target_id, $item);
+            $title = $target ? ContentReports::label($target) : ContentReports::TYPES[$item->target_type];
+            $live = $target ? ContentReports::livePath($item->target_type, $target) : null;
+            $related = $target ? ContentReports::relatedReviewPath($item->target_type, $target) : null;
+            if ($item->target_type === 'property' && $target && config('network.property_drafts')) {
+                $related = '/admin/properties/'.$item->target_id;
+            }
+        } elseif ($kind === 'open-listing-reports' && $item) {
+            $target = Listing::find($item->listing_id);
+            $live = $target ? ContentReports::livePath('listing', $target) : null;
+            $related = '/admin/moderation?listing_reference='.$item->listing_id.'#listing-review-results';
+        } elseif ($kind === 'replies' && $item) {
+            $title = $item->thread?->title ?? 'Discussion reply';
+        }
+
+        return ['kind' => $kind, 'label' => $queue['label'], 'icon' => $queue['icon'], 'id' => $id,
+            'title' => $title ?? '#'.$id, 'url' => $url, 'item' => $item, 'target' => $target, 'live' => $live, 'related' => $related];
     }
 
     public function mediaInventory(Request $request, PropertyMediaInventory $media, MessageFileInventory $messages)
@@ -405,7 +492,7 @@ class NetworkController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('listing_reports.id', $id))
             ->when(! $previewOwner, fn ($query) => $query->where('listings.user_id', '!=', $request->user()->id))
             ->when(! $previewOwner, fn ($query) => $query->where('listing_reports.reporter_id', '!=', $request->user()->id))->latest('listing_reports.id')
-            ->paginate(15, ['listing_reports.id', 'listing_reports.reason', 'listing_reports.resolved_at', 'listing_reports.created_at', 'listings.title'], 'reports_page')->withQueryString()]);
+            ->paginate(15, ['listing_reports.id', 'listing_reports.listing_id', 'listing_reports.reason', 'listing_reports.resolved_at', 'listing_reports.created_at', 'listings.title'], 'reports_page')->withQueryString()]);
     }
 
     public function resolveReport(Request $request, int $report)
@@ -489,6 +576,9 @@ class NetworkController extends Controller
 
     private function moderationReturn(Request $request, string $section): string
     {
+        if ($request->boolean('return_to_inbox')) {
+            return '/admin';
+        }
         $rules = $this->moderationFilters() + ['page' => 'nullable|integer|min:1|max:9999999', 'reports_page' => 'nullable|integer|min:1|max:9999999'];
         $filters = ReturnFilters::validated($request, $rules);
         unset($filters[$section === 'reports' ? 'reports_page' : 'page']);

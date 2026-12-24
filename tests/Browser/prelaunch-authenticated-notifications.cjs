@@ -946,8 +946,8 @@ const fs = require('node:fs');
                 if (path === '/admin') {
                     check(await adminPage.locator('.section-links a').count() === 0, 'Redundant admin overview shortcuts');
                     check(await adminPage.locator('#admin-queues').isVisible(), 'Moderation dashboard missing');
-                    check(await adminPage.locator('.admin-empty-queues').count() === 1 && !(await adminPage.locator('.admin-empty-queues').evaluate(el => el.open)), 'Empty queues should be collapsed');
-                    check(await adminPage.locator('.admin-dashboard-review-head a').first().isVisible(), 'Review queue links missing');
+                    check(await adminPage.locator('.admin-inbox-history').count() === 1 && !(await adminPage.locator('.admin-inbox-history').evaluate(el => el.parentElement.open)), 'Historical queues should be collapsed');
+                    check(await adminPage.locator('.admin-inbox-row').count() > 0, 'Unified review records missing');
                     if (width === 1440) {
                         const navSearch = adminPage.locator('#admin-section-search');
                         const openBefore = await adminPage.locator('.admin-nav-group').evaluateAll(groups => groups.map(group => group.open));
@@ -959,9 +959,19 @@ const fs = require('node:fs');
                         const openAfter = await adminPage.locator('.admin-nav-group').evaluateAll(groups => groups.map(group => group.open));
                         check(JSON.stringify(openBefore) === JSON.stringify(openAfter), 'Admin navigation search did not restore group state');
                     }
-                    check(await adminPage.locator('.admin-queue-card').count() >= 9, 'Dashboard review counts missing');
-                    check(await adminPage.locator('.admin-queue-card').filter({ hasText: 'Discussions' }).locator('strong').innerText() === '1',
-                        'Pending discussion count incorrect');
+                    check((await adminPage.locator('#admin-review-type option[value="discussions"]').innerText()).includes('(1)'), 'Pending discussion count incorrect');
+                    const discussionRecord = adminPage.locator('.admin-inbox-row[id^="review-discussions-"]').first();
+                    check(await discussionRecord.isVisible(), 'Pending discussion absent from the inbox');
+                    await discussionRecord.locator('.admin-inbox-detail > summary').click();
+                    check(await discussionRecord.getByRole('button', { name: 'Approve', exact: true }).isVisible(), 'Discussion cannot be reviewed in the inbox');
+                    await discussionRecord.locator('.admin-inbox-detail > summary').click();
+                    if (width === 1440) {
+                        await adminPage.locator('#admin-review-type').selectOption('discussions');
+                        await adminPage.waitForURL(url => url.searchParams.get('review_type') === 'discussions');
+                        check(await adminPage.locator('.admin-inbox-row').count() === 1, 'Inbox type filter did not isolate the discussion');
+                        await adminPage.locator('#admin-review-type').selectOption('');
+                        await adminPage.waitForURL(url => !url.searchParams.get('review_type'));
+                    }
                     if (width === 390 || width === 1440) {
                         await adminPage.screenshot({ path: 'test-results/admin-overview-' + width + '.png', fullPage: true });
                     }

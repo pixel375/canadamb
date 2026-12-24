@@ -129,7 +129,7 @@ class BusinessReviewController extends Controller
             return $filters;
         });
 
-        return $this->success($filters, 'profiles');
+        return $request->boolean('return_to_inbox') ? redirect('/admin')->with('status', 'Review decision saved.') : $this->success($filters, 'profiles');
     }
 
     public function claim(Request $request, int $claim)
@@ -177,7 +177,7 @@ class BusinessReviewController extends Controller
             return $filters;
         });
 
-        return $this->success($filters, 'claims');
+        return $request->boolean('return_to_inbox') ? redirect('/admin')->with('status', 'Review decision saved.') : $this->success($filters, 'claims');
     }
 
     public function update(Request $request, int $update)
@@ -205,7 +205,7 @@ class BusinessReviewController extends Controller
             return $filters;
         });
 
-        return $this->success($filters, 'updates');
+        return $request->boolean('return_to_inbox') ? redirect('/admin')->with('status', 'Review decision saved.') : $this->success($filters, 'updates');
     }
 
     private function decision(Request $request): array

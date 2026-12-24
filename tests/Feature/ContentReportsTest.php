@@ -31,6 +31,46 @@ class ContentReportsTest extends TestCase
         });
     }
 
+    public function test_unified_inbox_links_to_live_discussion_and_reply_and_keeps_pending_review_actions_in_one_place(): void
+    {
+        config(['network.content_reports' => true]);
+        $author = User::factory()->withLaunchTerms()->create();
+        $reporter = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $location = Location::where('slug', 'brandon')->sole();
+        $thread = CommunityThread::create(['author_id' => $author->id, 'location_id' => $location->id,
+            'category' => 'general', 'title' => 'Live discussion for unified inbox', 'body' => 'Public discussion content.']);
+        $thread->forceFill(['status' => 'approved'])->save();
+        $reply = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Reported reply fixture.']);
+        $reply->forceFill(['status' => 'approved'])->save();
+        $pending = CommunityThread::create(['author_id' => $author->id, 'location_id' => $location->id,
+            'category' => 'general', 'title' => 'Pending unified inbox fixture', 'body' => 'A pending submission.']);
+        $pending->forceFill(['status' => 'pending'])->save();
+        $payload = ['reason' => 'spam', 'explanation' => 'Please inspect this specific public content.'];
+        $this->actingAs($reporter)->post('https://canadamb.ca/account/report/discussion/'.$thread->id, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('https://canadamb.ca/account/report/reply/'.$reply->id, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('https://canadamb.ca/admin')->assertForbidden();
+        $base = 'https://canadamb.ca/admin';
+        $this->actingAs($admin)->get($base)->assertOk()
+            ->assertSee('Moderation inbox')->assertSee('Pending unified inbox fixture')
+            ->assertSee('href="/community/'.$thread->id.'"', false)
+            ->assertSee('href="/community/'.$thread->id.'/replies/'.$reply->id.'"', false)
+            ->assertSee('action="/admin/community/threads/'.$pending->id.'"', false);
+        $this->get($base.'?review_type=discussions')->assertOk()
+            ->assertSee('Pending unified inbox fixture')->assertDontSee('Reported reply fixture.');
+        $this->post($base.'/community/threads/'.$pending->id, [
+            'action' => 'approve', 'version' => $pending->contentVersion(), 'return_to_inbox' => '1',
+        ])->assertRedirect('/admin')->assertSessionHasNoErrors();
+        $this->assertSame('approved', $pending->fresh()->status);
+        $report = DB::table('content_reports')->where('target_type', 'discussion')->sole();
+        $this->post($base.'/content-reports/'.$report->id, ['note' => 'Reviewed public discussion.', 'return_to_inbox' => '1'])->assertRedirect('/admin');
+        $this->assertSame('approved', $thread->fresh()->status);
+        $thread->forceFill(['status' => 'rejected'])->save();
+        $this->get($base.'?review_type=content-reports')->assertOk()
+            ->assertDontSee('href="/community/'.$thread->id.'/replies/'.$reply->id.'"', false)
+            ->assertSee('Content is not currently public.');
+    }
+
     public function test_discussion_reporting_display_reuses_availability_without_weakening_report_checks(): void
     {
         config(['network.content_reports' => true]);
@@ -140,6 +180,7 @@ class ContentReportsTest extends TestCase
         $this->post($admin.'/'.$report->id)->assertForbidden();
         $this->post($admin.'/'.$report->id, ['note' => 'Conflicted moderator attempt.'])->assertForbidden();
         $this->actingAs($reviewer)->get($chat)->assertNotFound();
+        $this->get('https://canadamb.ca/admin')->assertOk()->assertSee('Private message')->assertDontSee($message->body)->assertDontSee($other->body);
         $this->get($admin)->assertOk()->assertSee('View reported message')->assertDontSee($message->body)->assertDontSee($other->body)
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('pending') === 1)->assertDontSee('Open related review record');
         $this->post($admin.'/'.$report->id.'/evidence')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($message->body)->assertDontSee($other->body);

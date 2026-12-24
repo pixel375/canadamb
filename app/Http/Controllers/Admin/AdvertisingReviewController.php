@@ -28,6 +28,7 @@ class AdvertisingReviewController extends Controller
         $items = AdvertisingCampaign::with(['business', 'site'])
             ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
             ->whereDoesntHave('business.members', fn ($query) => $query->where('users.id', $request->user()->id))
+            ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['placement'] ?? null, fn ($query, $placement) => $query->where('placement', $placement))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['site_id'] ?? null, fn ($query, $site) => $query->where('site_id', $site))
@@ -79,7 +80,7 @@ class AdvertisingReviewController extends Controller
     private function filterRules(string $prefix = ''): array
     {
         return [
-            $prefix.'status' => 'nullable|in:pending,approved,rejected,withdrawn', $prefix.'q' => 'nullable|string|max:100',
+            $prefix.'reference' => 'nullable|integer|min:1', $prefix.'status' => 'nullable|in:pending,approved,rejected,withdrawn', $prefix.'q' => 'nullable|string|max:100',
             $prefix.'site_id' => 'nullable|integer|exists:sites,id', $prefix.'placement' => ['nullable', Rule::in(array_keys(CommercialCatalog::PLACEMENTS))],
         ];
     }

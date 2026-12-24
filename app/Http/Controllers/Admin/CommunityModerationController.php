@@ -119,7 +119,7 @@ class CommunityModerationController extends Controller
             return $return;
         }, attempts: 3);
 
-        return $this->done($return, 'threads');
+        return $request->boolean('return_to_inbox') && $request->user()->can('manage-network') ? redirect('/admin')->with('status', 'Moderation decision saved.') : $this->done($return, 'threads');
     }
 
     public function replies(Request $request, int $reply)
@@ -149,7 +149,7 @@ class CommunityModerationController extends Controller
             return $return;
         }, attempts: 3);
 
-        return $this->done($return, 'replies');
+        return $request->boolean('return_to_inbox') && $request->user()->can('manage-network') ? redirect('/admin')->with('status', 'Moderation decision saved.') : $this->done($return, 'replies');
     }
 
     public function events(Request $request, int $event)
@@ -175,7 +175,7 @@ class CommunityModerationController extends Controller
             return $return;
         }, attempts: 3);
 
-        return $this->done($return, 'events');
+        return $request->boolean('return_to_inbox') && $request->user()->can('manage-network') ? redirect('/admin')->with('status', 'Moderation decision saved.') : $this->done($return, 'events');
     }
 
     private function returnFilters(Request $request, string $section): array

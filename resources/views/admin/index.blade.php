@@ -1,56 +1,61 @@
 <x-layouts.admin title="Network overview">
     @php
-        $pendingQueues = array_values(array_filter($queues, fn ($queue) => $queue['total'] > 0));
-        $emptyQueues = array_values(array_filter($queues, fn ($queue) => $queue['total'] === 0));
-        $reviewable = array_sum(array_column($pendingQueues, 'count'));
-        $restricted = array_sum(array_column($pendingQueues, 'restricted'));
+        $reviewable = array_sum(array_column($queues, 'count'));
+        $restricted = array_sum(array_column($queues, 'restricted'));
     @endphp
-    <div class="page-intro admin-dashboard-heading"><h1>Network overview</h1><div class="inline-actions"><a href="/admin/members" class="button button-outline">Find members</a><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div></div>
-    <section class="panel admin-dashboard-queues" id="admin-queues" tabindex="-1" data-section-link-target>
-        <header class="admin-dashboard-queue-heading"><h2>Moderation queues</h2><nav class="admin-dashboard-filter" aria-label="Moderation queue filter">
-            <a href="/admin" @unless($attentionOnly) aria-current="page" @endunless>All queues</a>
-            <a href="/admin?queue=attention" @if($attentionOnly) aria-current="page" @endif>Needs attention ({{ $attentionCount }})</a>
-        </nav></header>
-        <dl class="admin-queue-totals">
-            <div><dt>Pending actions</dt><dd>{{ number_format($queueTotal) }}</dd></div>
-            <div><dt>Reviewable</dt><dd>{{ number_format($reviewable) }}</dd></div>
-            <div><dt>Awaiting other review</dt><dd>{{ number_format($restricted) }}</dd></div>
-        </dl>
-        @if($pendingQueues)
-            <h3 class="admin-dashboard-subtitle">Pending reviews</h3>
-            <div class="admin-dashboard-review-list">
-                @foreach($pendingQueues as $queue)
-                    <article class="admin-queue-card admin-dashboard-review">
-                        <div class="admin-dashboard-review-head">
-                            <span class="account-shortcut-icon"><x-icon :name="$queue['icon']" size="20"/></span>
-                            <div><a class="admin-dashboard-queue-link" href="{{ $queue['url'] }}">{{ $queue['label'] }}</a>
-                                @if($queue['restricted'])<span class="queue-conflict">{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} awaiting other review</span>@endif
-                            </div>
-                            <strong>{{ $queue['total'] }}</strong>
+    <div class="page-intro admin-dashboard-heading"><h1>Moderation inbox</h1><div class="inline-actions"><a href="/admin/members" class="button button-outline">Members</a>@can('manage-theme')<a href="/admin/publication-policy" class="button button-outline">Moderation policy</a>@endcan</div></div>
+    <section class="panel admin-inbox" id="admin-queues" aria-label="Moderation queues" tabindex="-1" data-section-link-target>
+        <div class="admin-inbox-header"><div><h2>Pending reviews</h2><p>{{ number_format($reviewable) }} ready to review · {{ number_format($queueTotal) }} outstanding</p></div>
+            <form method="get" action="/admin" class="admin-inbox-filter">
+                <label for="admin-review-type" class="sr-only">Filter moderation type</label>
+                <select id="admin-review-type" name="review_type" data-quick-filter>
+                    <option value="">All types ({{ $reviewable }})</option>
+                    @foreach($queues as $queue)@if($queue['count'] || $selected === $queue['key'])<option value="{{ $queue['key'] }}" @selected($selected === $queue['key'])>{{ $queue['label'] }} ({{ $queue['count'] }})</option>@endif @endforeach
+                </select>
+                <noscript><button class="button button-outline" type="submit">Filter</button></noscript>
+            </form>
+        </div>
+        @if($errors->any())<div class="notice" role="alert">{{ $errors->first() }}</div>@endif
+        <div class="admin-inbox-list">
+            @forelse($inbox as $row)
+                <article class="admin-inbox-row" id="review-{{ $row['kind'] }}-{{ $row['id'] }}">
+                    <div class="admin-inbox-row-heading">
+                        <span class="admin-inbox-icon"><x-icon :name="$row['icon']" size="20"/></span>
+                        <div class="admin-inbox-copy">
+                            <p>{{ $row['label'] }} · #{{ $row['id'] }}</p>
+                            <h3>@if($row['live'])<a href="{{ $row['live'] }}" target="_blank" rel="noopener noreferrer">{{ $row['title'] }}</a>@else{{ $row['title'] }}@endif</h3>
+                            @if($row['kind'] === 'content-reports' && $row['item'])<p>{{ \App\Support\ContentReports::REASONS[$row['item']->reason] }}</p>
+                            @elseif($row['kind'] === 'open-listing-reports' && $row['item'])<p>{{ $row['item']->reason }}</p>@endif
                         </div>
-                        @if(! empty($queue['reviews']))
-                            <ul class="admin-dashboard-review-links">
-                                @foreach($queue['reviews'] as $review)<li><a class="text-link" href="{{ $review['url'] }}">{{ $review['title'] }}</a></li>@endforeach
-                                @if($queue['count'] > count($queue['reviews']))<li><a class="text-link" href="{{ $queue['url'] }}">View all {{ $queue['label'] }}</a></li>@endif
-                            </ul>
+                        @if(!$row['item'] || ($row['kind'] === 'content-reports' && \App\Support\ContentReports::privateType($row['item']->target_type)))
+                            <a class="button button-outline admin-inbox-action" href="{{ $row['url'] }}">Review</a>
                         @endif
-                    </article>
-                @endforeach
-            </div>
-        @else
-            <div class="admin-dashboard-empty"><x-icon name="check" size="24"/><div><h3>No queues need attention</h3><p>No outstanding items.</p></div></div>
-        @endif
-        @if($emptyQueues)
-            <details class="admin-empty-queues"><summary><span>Empty queues ({{ count($emptyQueues) }})</span><x-icon name="chevron-down" size="17"/></summary>
-                <div class="admin-empty-queue-list">
-                    @foreach($emptyQueues as $queue)<a class="admin-queue-card admin-empty-queue" href="{{ $queue['url'] }}"><x-icon :name="$queue['icon']" size="18"/><span>{{ $queue['label'] }}</span><strong>0</strong></a>@endforeach
-                </div>
+                    </div>
+                    @if($row['item'] && !($row['kind'] === 'content-reports' && \App\Support\ContentReports::privateType($row['item']->target_type)))
+                        <details class="admin-inbox-detail" @if($errors->any() && old('inbox_record') === $row['kind'].'-'.$row['id']) open @endif>
+                            <summary><span>{{ $row['live'] ? 'Review report' : (in_array($row['kind'], ['content-reports','open-listing-reports'], true) ? 'Review report' : 'Review submission') }}</span><x-icon name="chevron-down" size="17"/></summary>
+                            @include('admin.inbox-record', ['row' => $row])
+                        </details>
+                    @endif
+                </article>
+            @empty
+                <p class="admin-inbox-empty"><x-icon name="check" size="20"/> No reviewable items match this filter.</p>
+            @endforelse
+        </div>
+        {{ $inbox->links() }}
+        @if($restricted)
+            <details class="admin-inbox-secondary"><summary>Awaiting another reviewer or prerequisite ({{ $restricted }})</summary>
+                @foreach($queues as $queue)@if($queue['restricted'])<div class="admin-inbox-restricted"><span>{{ $queue['label'] }}</span><span>{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} awaiting other review</span></div>@endif @endforeach
             </details>
         @endif
-        <p class="field-note admin-queue-note">Some reviews require an independent reviewer or approval of a related record first.</p>
+        <details class="admin-inbox-secondary"><summary>Browse records and completed reviews</summary>
+            <div class="admin-inbox-history">
+                @foreach($queues as $queue)<a href="{{ $queue['url'] }}">{{ $queue['label'] }}</a>@endforeach
+            </div>
+        </details>
     </section>
     <section class="panel admin-dashboard-network" id="admin-operating-mode" tabindex="-1" data-section-link-target>
-        <div class="admin-dashboard-mode"><div><h2>Network status</h2><span><x-icon name="shield" size="16"/> {{ $prelaunch ? 'Private prelaunch' : 'Prelaunch mode disabled' }} · Configuration</span></div><a class="text-link" href="/admin/readiness">Launch readiness</a></div>
+        <div class="admin-dashboard-mode"><div><h2>Network status</h2><span><x-icon name="shield" size="16"/> {{ $prelaunch ? 'Private prelaunch' : 'Prelaunch mode disabled' }} · Configuration</span></div><div class="inline-actions"><a class="text-link" href="/admin/readiness">Launch readiness</a><a class="text-link" href="/admin/communities/new">Add a community</a></div></div>
         <dl class="admin-dashboard-stats">
             @foreach(['Configured portals' => $sites, 'Active in configuration' => $active, 'Supported places' => $locations, 'Accounts' => $accounts, 'Published configuration version' => $version] as $label => $value)
                 <div><dt>{{ $label }}</dt><dd>{{ number_format($value) }}</dd></div>

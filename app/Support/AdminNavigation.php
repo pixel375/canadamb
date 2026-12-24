@@ -15,28 +15,14 @@ final class AdminNavigation
         $groups = [];
         if ($network) {
             $groups['Workspace'] = [
-                ['/admin', 'Network overview', 'home'],
+                ['/admin', 'Moderation inbox', 'shield'],
                 ['/admin/communities', 'Community websites', 'map'],
                 ['/admin/members', 'Members', 'person'],
                 ['/admin/announcements', 'Site announcements', 'news'],
             ];
-            $groups['Content & safety'] = array_values(array_filter([
-                ['/admin/moderation', 'Marketplace review', 'marketplace'],
-                ['/admin/community', 'Discussions & events', 'discussions'],
-                ['/admin/jobs', 'Job moderation', 'briefcase'],
-                config('network.property_drafts') ? ['/admin/properties', 'Private property review', 'house'] : null,
-                AgentProfiles::enabled() ? ['/admin/agent-profiles', 'Real estate agents', 'person'] : null,
-                ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,
-                $settings ? ['/admin/publication-policy', 'Moderation policy', 'settings'] : null,
-            ]));
-            $groups['Business management'] = array_values(array_filter([
-                ['/admin/business-review', 'Business review', 'building'],
+            $groups['Business management'] = [
                 ['/admin/business-ownership', 'Ownership directory', 'person'],
-                BusinessMedia::enabled() ? ['/admin/business-media', 'Business media review', 'photo'] : null,
-                BusinessChanges::enabled() ? ['/admin/business-changes', 'Change requests', 'settings'] : null,
-                BusinessAccess::enabled() ? ['/admin/business-transfers', 'Access transfers', 'person'] : null,
-                BusinessDisputes::enabled() ? ['/admin/business-disputes', 'Ownership disputes', 'shield'] : null,
-            ]));
+            ];
         }
         if (! $network && Gate::forUser($user)->allows('moderate-community')) {
             $groups['Local moderation'] = [['/admin/community', 'Discussions & events', 'discussions']];
@@ -54,6 +40,7 @@ final class AdminNavigation
                 ['/admin/seo', 'SEO & search visibility', 'search'],
                 ['/admin/local-context', 'Local time & weather', 'clock'],
                 ['/admin/notifications', 'Notifications', 'bell'],
+                ['/admin/publication-policy', 'Moderation policy', 'shield'],
                 ...((! config('network.staging') && ! config('onesignal.private_pilot') && (! config('network.prelaunch') || (! config('network.public_registration_enabled') && ! config('network.public_indexing_enabled')))) ? [['/admin/onesignal', 'OneSignal', 'bell']] : []),
             ];
             $groups['Commercial planning'] = array_values(array_filter([
@@ -67,11 +54,8 @@ final class AdminNavigation
         if ($network) {
             $groups['Operations & privacy'] = array_values(array_filter([
                 ['/admin/readiness', 'Launch readiness', 'shield'],
-                CommunitySuggestions::enabled() ? ['/admin/community-suggestions', 'Custom communities', 'map'] : null,
                 ['/admin/audit', 'Audit log', 'news'],
                 $settings ? ['/admin/media-inventory', 'Media inventory', 'photo'] : null,
-                $settings && PrivacyRequests::enabled() ? ['/admin/privacy-requests', 'Privacy requests', 'shield'] : null,
-                $settings && config('network.prelaunch') ? ['/admin/test-accounts', 'Prelaunch test accounts', 'person'] : null,
             ]));
         }
 
@@ -93,6 +77,10 @@ final class AdminNavigation
                     $best = $url;
                 }
             }
+        }
+
+        if ($best === null && isset($groups['Workspace']) && preg_match('~^/admin/(moderation|community|jobs|properties|agent-profiles|content-reports|business-review|business-verifications|business-media|business-changes|business-disputes|business-transfers|privacy-requests|community-suggestions|test-accounts)(?:/|$)~', $path)) {
+            return '/admin';
         }
 
         return $best;

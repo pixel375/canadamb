@@ -1,5 +1,5 @@
 <x-layouts.admin title="Content reports">
-    <div class="page-intro"><div><h1>Content reports</h1><p>Review concerns about discussions, events, jobs, businesses, property advertisements, member profiles and individually reported private messages. Resolve reports separately from content moderation.</p></div><a class="button button-outline" href="/admin/community">Community moderation</a></div>
+    <div class="page-intro"><h1>Content reports</h1></div>
     <x-admin-moderation-navigation/>
     <nav class="admin-queue-tabs" aria-label="Report review status">
         @foreach(['all', 'pending', 'resolved'] as $status)
@@ -16,7 +16,8 @@
     </x-saved-search-disclosure>
     <p class="field-note seller-results-count">{{ $items->total() }} matching reports</p>
     <section class="panel">@forelse($items as $item)
-        <?php $target = $targets[$item->id]; ?>
+        @php($target = $targets[$item->id])
+        @php($livePath = $target ? \App\Support\ContentReports::livePath($item->target_type, $target) : null)
         <article class="admin-review-card form-stack"><h2>Report #{{ $item->id }} · {{ \App\Support\ContentReports::TYPES[$item->target_type] }} #{{ $item->target_id }}</h2><div class="inline-actions"><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><span>{{ \App\Support\ContentReports::REASONS[$item->reason] }}</span><time class="field-note" datetime="{{ \Illuminate\Support\Carbon::parse($item->created_at)->toIso8601String() }}">Submitted {{ \Illuminate\Support\Carbon::parse($item->created_at)->diffForHumans() }}</time></div><p class="prose-text">{{ $item->explanation }}</p>
             @php($related = $relatedCounts[$item->target_type.':'.$item->target_id] ?? 0)
             @if($related > ($item->status === 'pending' ? 1 : 0))
@@ -33,7 +34,8 @@
                         @endif
                     @else<p>Evidence access closed after resolution.</p>@endif
                 </div>
-            @elseif($target)<div class="panel"><p class="section-label">{{ $item->target_type === 'property' ? 'Reported advertisement' : 'Current target' }} @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>{{ \App\Support\ContentReports::label($target) }}</h3><p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>{{ $item->target_type === 'property' ? 'Original advertisement evidence unavailable.' : 'Target no longer exists.' }}</p>@endif
+            @elseif($target)<div class="panel"><p class="section-label">{{ $item->target_type === 'property' ? 'Reported advertisement' : 'Current target' }} @if($target->status) · {{ ucfirst($target->status) }} @endif</p><h3>@if($livePath)<a class="text-link" href="{{ $livePath }}" target="_blank" rel="noopener noreferrer">{{ \App\Support\ContentReports::label($target) }}</a>@else{{ \App\Support\ContentReports::label($target) }}@endif</h3>
+                @if($livePath)<a class="text-link" href="{{ $livePath }}" target="_blank" rel="noopener noreferrer">View live content</a>@elseif(!\App\Support\ContentReports::privateType($item->target_type))<p class="field-note">Not currently public.</p>@endif<p class="prose-text">{{ \App\Support\ContentReports::summary($target) }}</p></div>@else<p>{{ $item->target_type === 'property' ? 'Original advertisement evidence unavailable.' : 'Target no longer exists.' }}</p>@endif
             @if($item->status === 'pending' && $target && ($reviewPath = \App\Support\ContentReports::relatedReviewPath($item->target_type, $target)))
                 <a class="button button-outline" href="{{ $reviewPath }}">{{ in_array($item->target_type, ['business', 'business-update'], true) ? 'Find business review record' : 'Open related review record' }}</a>
             @endif
@@ -44,7 +46,7 @@
                 @if($items->currentPage() > 1)
                     <input type="hidden" name="return_filters[page]" value="{{ $items->currentPage() }}">
                 @endif
-                <label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving does not remove or approve content. Use the relevant content moderation queue for any necessary action.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
+                <label>Internal review note<textarea name="note" minlength="8" maxlength="1000" required></textarea></label><p class="field-note">Resolving a report does not change content visibility.</p><button class="button button-primary">Resolve report</button></form>@else<p>{{ $item->review_note }}</p>@endif
         </article>
     @empty<p>No reports match these filters.</p><a class="text-link" href="/admin/content-reports">Reset report filters</a>@endforelse{{ $items->links() }}</section>
 </x-layouts.admin>

@@ -1,6 +1,7 @@
-@props(['action', 'version' => null, 'returnFilters' => [], 'businessVerification' => null, 'requiresVerification' => false])
+@props(['action', 'version' => null, 'returnFilters' => [], 'businessVerification' => null, 'requiresVerification' => false, 'inboxRecord' => null])
 <form class="form-stack" method="post" action="{{ $action }}">
     @csrf
+    @if($inboxRecord)<input type="hidden" name="return_to_inbox" value="1"><input type="hidden" name="inbox_record" value="{{ $inboxRecord }}">@endif
     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
     @if($version)<input type="hidden" name="version" value="{{ $version }}">@endif
     @if($requiresVerification)
@@ -13,6 +14,6 @@
             <label class="checkbox-line"><input type="checkbox" name="business_authority_confirmed" value="1"> Verified business identity and applicant authority</label>
         @else<p class="notice">Verification details missing. Applicant must complete the application before approval.</p>@endif
     @endif
-    <label>Review notes<textarea name="notes" required minlength="8" maxlength="1200" rows="2"></textarea></label>
+    <label>Review notes<textarea name="notes" required minlength="8" maxlength="1200" rows="2">{{ $inboxRecord && old('inbox_record') === $inboxRecord ? old('notes') : '' }}</textarea></label>
     <div class="inline-actions"><button class="button button-primary" name="decision" value="approved" @disabled($requiresVerification && !$businessVerification)>Approve</button><button class="button button-outline" name="decision" value="rejected">Reject</button></div>
 </form>

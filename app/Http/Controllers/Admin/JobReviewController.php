@@ -118,7 +118,7 @@ class JobReviewController extends Controller
             return $filters;
         });
 
-        return redirect($this->returnPath($filters))->with('status', 'Job moderation saved.');
+        return redirect($request->boolean('return_to_inbox') ? '/admin' : $this->returnPath($filters))->with('status', 'Job moderation saved.');
     }
 
     private function filterRules(string $prefix = ''): array
