@@ -37,7 +37,7 @@ class AccountRestrictionsTest extends TestCase
         $url = 'https://canadamb.ca/admin/members/'.$member->id.'/access';
         $data = ['status' => 'suspended', 'reason' => 'spam', 'version' => AccountRestrictions::version(null, 0), 'current_password' => 'password', 'confirm_change' => '1'];
         $this->actingAs($admin)->post($url, $data)->assertNotFound();
-        config(['network.account_restrictions' => true]);
+        config(['network.account_restrictions' => true, 'network.owner_notifications' => true]);
         $this->actingAs($operator)->post($url, $data)->assertForbidden();
         $this->actingAs($admin)->post($url, array_replace($data, ['current_password' => 'wrong']))->assertSessionHasErrors('current_password');
         $oldToken = Password::broker()->createToken($member->fresh());

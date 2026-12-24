@@ -645,6 +645,7 @@ class MessagesController extends Controller
         abort_unless(MessageDocuments::enabled(), 404);
         $thread = Conversation::forMember($request->user()->id)->findOrFail($conversation);
         $document = $thread->messages()->findOrFail($message)->document()->firstOrFail();
+
         return MessageDocuments::download($document);
     }
 

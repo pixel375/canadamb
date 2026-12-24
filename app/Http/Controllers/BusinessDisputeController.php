@@ -9,6 +9,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
 use App\Support\LocationScope;
+use App\Support\ReportNotices;
 use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ class BusinessDisputeController extends Controller
                 'business_id' => $item->id, 'claimant_id' => $id, 'site_id' => $request->attributes->get('site')->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            \App\Support\ReportNotices::send('admin-ownership-report', $dispute);
+            ReportNotices::send('admin-ownership-report', $dispute);
             Audit::record('business.dispute-submitted', $id, context: ['business' => $item->id, 'dispute' => $dispute]);
         }, attempts: 3);
 

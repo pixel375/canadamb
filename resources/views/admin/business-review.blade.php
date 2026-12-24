@@ -32,7 +32,7 @@
                 @if($history)
                     <p class="field-note">{{ ucfirst($item->status) }}</p>
                     @if($item->status === 'active')
-                        <form method="post" action="/admin/business-review/{{ $item->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $item->profileVersion() }}"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
+                        <form method="post" action="/admin/business-review/{{ $item->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $item->profileVersion() }}"><input type="hidden" name="simple_review" value="1"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
                     @endif
                 @else
                     @php($ownPreview = $previewOwner && $item->members()->whereKey(auth()->id())->exists())
@@ -74,7 +74,7 @@
                 @if($history)
                     <p class="field-note">{{ ucfirst($update->status) }}</p>
                     @if($update->status === 'approved')
-                        <form method="post" action="/admin/business-updates/{{ $update->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
+                        <form method="post" action="/admin/business-updates/{{ $update->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><input type="hidden" name="simple_review" value="1"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
                     @endif
                 @else
                     <x-review-decision :simple="true" :action="'/admin/business-updates/'.$update->id" :version="$update->reviewVersion()" :return-filters="$returnFilters"/>

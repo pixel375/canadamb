@@ -7,6 +7,7 @@ use App\Support\Audit;
 use App\Support\ContentReports;
 use App\Support\LocationScope;
 use App\Support\ReportNotices;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -70,7 +71,7 @@ class ContentReportController extends Controller
         return redirect(LocationScope::detailUrl($this->returnPath($type, $item)))->with('status', 'Thank you for reporting. Moderators will review it shortly.');
     }
 
-    private function returnPath(string $type, \Illuminate\Database\Eloquent\Model $item): string
+    private function returnPath(string $type, Model $item): string
     {
         return match ($type) {
             'profile' => '/users/'.$item->id,

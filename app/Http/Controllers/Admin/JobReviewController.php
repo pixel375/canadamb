@@ -77,13 +77,12 @@ class JobReviewController extends Controller
                 }
             }
             foreach ($items as $item) {
-                $wasPublic = $item->status === 'approved';
-            if ($data['action'] === 'approve') {
+                if ($data['action'] === 'approve') {
                     $item->forceFill(['status' => 'approved', 'published_at' => $item->published_at ?? now()])->save();
                 } else {
                     $item->forceFill(['status' => 'rejected'])->save();
                 }
-                OwnerNotifications::record($item->author_id, 'job', $item->id, $wasPublic && $item->status === 'rejected' ? 'removed' : $item->status);
+                OwnerNotifications::record($item->author_id, 'job', $item->id, $item->status);
                 Audit::record('jobs.'.$data['action'], $reviewer, context: ['job' => $item->id, 'reason' => $data['reason'] ?? null, 'batch' => true]);
             }
         }, attempts: 3);
@@ -106,6 +105,7 @@ class JobReviewController extends Controller
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'The posting changed. Reload it before reviewing.');
             $data = $request->validate(['action' => 'required|in:approve,reject', 'reason' => 'required_if:action,reject|nullable|string|max:300']);
             $filters = $this->returnFilters($request);
+            $wasPublic = $item->status === 'approved';
             if ($data['action'] === 'approve') {
                 abort_unless($item->status === 'pending' && $item->branch->isOpen() && $item->branch->business->status === 'active'
                     && $item->closing_on->toDateString() >= $board->closingToday(), 409);
@@ -116,7 +116,7 @@ class JobReviewController extends Controller
                 abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
                 $item->forceFill(['status' => 'rejected'])->save();
             }
-            OwnerNotifications::record($item->author_id, 'job', $item->id, $item->status);
+            OwnerNotifications::record($item->author_id, 'job', $item->id, $wasPublic && $item->status === 'rejected' ? 'removed' : $item->status);
             Audit::record('jobs.'.$data['action'], $request->user()->id, context: ['job' => $job, 'reason' => $data['reason'] ?? null]);
 
             return $filters;

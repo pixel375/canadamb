@@ -10,6 +10,7 @@ use App\Support\JobBoard;
 use App\Support\LaunchAssessment;
 use App\Support\Marketplace;
 use App\Support\MemberProfileRelease;
+use App\Support\MessageDocuments;
 use App\Support\MessageFileInventory;
 use App\Support\OneSignalActivity;
 use App\Support\OneSignalPilot;
@@ -246,7 +247,7 @@ if (config('network.push_delivery') && ! config('network.prelaunch')) {
 }
 
 Artisan::command('messages:prune-orphan-documents', function () {
-    $this->info('Removed '.\App\Support\MessageDocuments::pruneOrphans().' unreferenced documents.');
+    $this->info('Removed '.MessageDocuments::pruneOrphans().' unreferenced documents.');
 });
 Schedule::command('messages:prune-orphan-documents')->daily()->withoutOverlapping(10);
 Schedule::command('passport:purge --hours=24')->daily()->withoutOverlapping(10);

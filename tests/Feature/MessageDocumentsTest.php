@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
+use ZipArchive;
 
 class MessageDocumentsTest extends TestCase
 {
@@ -61,6 +62,22 @@ class MessageDocumentsTest extends TestCase
         $this->actingAs($seller)->get($download)->assertOk()->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('Content-Disposition', 'attachment; filename="invoice.pdf"')->assertSee($pdf, false);
         $this->actingAs(User::factory()->create())->get($download)->assertNotFound();
+        $this->actingAs($buyer);
+        foreach (['docx' => 'word/document.xml', 'xlsx' => 'xl/workbook.xml'] as $extension => $entry) {
+            $file = tempnam(sys_get_temp_dir(), 'office-');
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE));
+            $zip->addFromString('[Content_Types].xml', '<Types/>');
+            $zip->addFromString($entry, '<document/>');
+            $zip->close();
+            try {
+                $this->post($url, ['document' => new UploadedFile($file, 'sample.'.$extension, null, null, true)])
+                    ->assertRedirect($path)->assertSessionHasNoErrors();
+            } finally {
+                @unlink($file);
+            }
+        }
+        $this->assertDatabaseCount('message_documents', 3);
     }
 
     public function test_chat_display_reuses_attachment_and_report_availability_per_request(): void

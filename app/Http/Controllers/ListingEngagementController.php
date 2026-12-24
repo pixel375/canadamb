@@ -11,6 +11,7 @@ use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\ReportNotices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -138,7 +139,7 @@ class ListingEngagementController extends Controller
             ]);
             if ($created) {
                 $report = DB::table('listing_reports')->where('listing_id', $item->id)->where('reporter_id', $request->user()->id)->value('id');
-                \App\Support\ReportNotices::send('admin-listing-report', (int) $report);
+                ReportNotices::send('admin-listing-report', (int) $report);
             }
         });
 
