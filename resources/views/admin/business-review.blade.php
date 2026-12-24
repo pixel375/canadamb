@@ -21,7 +21,6 @@
     </x-saved-search-disclosure>
     @php($reportLinks = \App\Support\ContentReports::enabled())
     @php($returnFilters = array_filter($filters + $pages, fn ($value) => $value !== null && $value !== ''))
-    @if(empty($filters['kind']))<nav class="section-links admin-jump-links" aria-label="Business review sections"><a class="button button-outline" href="#profiles">Profiles ({{ $businesses->total() }})</a><a class="button button-outline" href="#claims">Claims ({{ $claims->total() }})</a><a class="button button-outline" href="#updates">Updates ({{ $updates->total() }})</a><a class="button button-outline" href="#imports">Imports</a></nav>@endif
     @if(empty($filters['kind']) || $filters['kind'] === 'profiles')
     <section class="panel" id="profiles" tabindex="-1" data-section-link-target>
         <h2>Profile submissions</h2>

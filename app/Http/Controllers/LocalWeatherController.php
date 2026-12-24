@@ -44,9 +44,12 @@ final class LocalWeatherController extends Controller
 
     private function forecastPage(?Location $place, LocalWeather $weather, array $published)
     {
+        $report = $place ? $weather->forecast($place, $published) : null;
+
         return response()->view('pages.weather-forecast', [
             'place' => $place?->name,
-            'days' => $place ? $weather->forecast($place, $published) : null,
+            'days' => $report['days'] ?? [],
+            'current' => $report['current'] ?? null,
         ])->header('Cache-Control', 'private, no-store')
             ->header('Referrer-Policy', 'no-referrer')
             ->header('X-Robots-Tag', 'noindex, nofollow');

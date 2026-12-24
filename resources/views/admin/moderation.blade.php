@@ -7,7 +7,6 @@
         <p class="notice">Reviewing exact listing #{{ $filters['listing_reference'] }}. <a href="/admin/moderation?status=active#listing-review-results">Show all active listings</a></p>
     @endif
     <x-admin-queue-filters :carry="$reportFilters" path="/admin/moderation" :filters="$filters" :counts="$counts" :statuses="['pending','active','rejected','expired','sold','removed']" :places="$places" search-label="Search listing title or description"/>
-    <nav class="section-links" aria-label="Marketplace review sections"><a href="#reports">Listing reports ({{ $reports->total() }})</a><a href="#listing-review-results">Listings ({{ $items->total() }})</a></nav>
     <section class="panel mb-4" id="reports" tabindex="-1" data-section-link-target>
         <h2>Listing report queue</h2>
         <form method="get" action="/admin/moderation#reports" class="form-grid">

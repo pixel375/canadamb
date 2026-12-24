@@ -557,11 +557,16 @@ if (adminMenu) {
     const adminInput = adminSearch?.querySelector('input');
     if (adminSearch && adminInput) {
         adminSearch.hidden = false;
+        const groups = [...adminMenu.querySelectorAll('.admin-nav-group')];
+        let savedGroupState = null;
         const filterAdmin = () => {
             const words = adminInput.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            if (words.length && savedGroupState === null) {
+                savedGroupState = groups.map(group => group.open);
+            }
             let visible = 0;
-            for (const group of adminMenu.querySelectorAll('.admin-nav-group')) {
-                const heading = group.querySelector('h2').textContent.toLowerCase();
+            for (const [index, group] of groups.entries()) {
+                const heading = group.querySelector('summary').textContent.toLowerCase();
                 let groupVisible = 0;
                 for (const link of group.querySelectorAll('a')) {
                     const haystack = heading + ' ' + link.textContent.toLowerCase();
@@ -569,8 +574,14 @@ if (adminMenu) {
                     if (!link.hidden) groupVisible++;
                 }
                 group.hidden = groupVisible === 0;
+                if (words.length) {
+                    group.open = groupVisible > 0;
+                } else if (savedGroupState !== null) {
+                    group.open = savedGroupState[index];
+                }
                 visible += groupVisible;
             }
+            if (!words.length) savedGroupState = null;
             adminSearch.querySelector('[data-admin-search-empty]').hidden = visible !== 0;
         };
         adminInput.addEventListener('input', filterAdmin);

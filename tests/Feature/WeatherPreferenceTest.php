@@ -99,6 +99,8 @@ class WeatherPreferenceTest extends TestCase
         DB::table('user_signup_locations')->insert(['user_id' => $member->id, 'location_id' => $winnipeg->id, 'created_at' => now()]);
         $date = now('America/Winnipeg')->toDateString();
         Http::fake(['https://api.weatherapi.com/v1/forecast.json*' => Http::response([
+            'current' => ['temp_c' => -9, 'condition' => ['text' => 'Partly Cloudy', 'icon' => 'https://unexpected.example/weather.png'], 'last_updated_epoch' => now()->timestamp,
+                'is_day' => 1, 'feelslike_c' => -17, 'wind_kph' => 20, 'humidity' => 83],
             'forecast' => ['forecastday' => [[
                 'date' => $date, 'day' => ['maxtemp_c' => -3, 'mintemp_c' => -15, 'condition' => ['text' => 'Fixture snow']],
                 'hour' => [
@@ -114,6 +116,8 @@ class WeatherPreferenceTest extends TestCase
         $path = 'https://canadamb.ca/local-weather/account/forecast';
         $this->get($path.'?location=brandon')->assertOk()->assertSee('Winnipeg forecast')
             ->assertSee('Fixture snow')->assertSee('Fixture hourly')->assertSee('Feels like -12°C')
+            ->assertSee('Current conditions')->assertSee('weather-symbol--partly', false)->assertSee('Updated')
+            ->assertSee('weather-hero-temperature', false)->assertSee('weather-hour-list', false)->assertDontSee('unexpected.example')
             ->assertSee('href="/account/settings#weather-location-heading"', false)
             ->assertDontSee('Invalid hour')->assertDontSee('never-render-provider-body')
             ->assertDontSee('fixture-weather-preference-key')->assertHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -125,6 +129,25 @@ class WeatherPreferenceTest extends TestCase
         $this->get('https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast')->assertOk()->assertSee('Brandon forecast')->assertDontSee('Change weather location');
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request['days'] === 3 && $request['q'] === '49.884,-97.146');
+    }
+
+    public function test_forecast_without_valid_current_observation_keeps_a_labeled_outlook(): void
+    {
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $date = now('America/Winnipeg')->toDateString();
+        Http::fake(['https://api.weatherapi.com/v1/forecast.json*' => Http::response([
+            'current' => ['temp_c' => 999, 'condition' => ['text' => 'Invalid current'], 'last_updated_epoch' => now()->timestamp],
+            'forecast' => ['forecastday' => [[
+                'date' => $date, 'day' => ['maxtemp_c' => -3, 'mintemp_c' => -15, 'condition' => ['text' => 'Light freezing rain']],
+            ]]],
+        ])]);
+        $this->get('https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast')->assertOk()
+            ->assertSee('Daily outlook')->assertSee('weather-symbol--mixed', false)
+            ->assertDontSee('Current conditions')->assertDontSee('Invalid current');
+        Http::assertSentCount(1);
+        $this->assertSame('night', \App\Support\WeatherPresentation::icon('Clear', false));
+        $this->assertSame('partly-night', \App\Support\WeatherPresentation::icon('Partly cloudy', false));
+        $this->assertSame('neutral', \App\Support\WeatherPresentation::icon('Unknown'));
     }
 
     public function test_custom_lookup_saves_only_a_member_selected_verified_manitoba_match_and_can_reset(): void

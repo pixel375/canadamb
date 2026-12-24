@@ -245,11 +245,18 @@ final class LocalWeather
             $credentialHash = hash_hmac('sha256', $key, (string) config('app.key'));
             $cooldownKey = 'local-weather:provider-cooldown:v2:'.$credentialHash;
             $today = now('America/Winnipeg')->toDateString();
-            $cacheKey = 'local-weather:forecast:v1:'.hash('sha256', $coordinates.'|'.$credentialHash.'|'.$today);
+            $cacheKey = 'local-weather:forecast:v2:'.hash('sha256', $coordinates.'|'.$credentialHash.'|'.$today);
 
             return Cache::lock($cacheKey.':lock', 15)->get(function () use ($coordinates, $key, $cacheKey, $cooldownKey, $today) {
                 if (is_array($cached = Cache::get($cacheKey))) {
-                    return $cached['days'] ?? null;
+                    if (! isset($cached['days'])) {
+                        return null;
+                    }
+                    if (! self::validObservation($cached['current'] ?? null)) {
+                        $cached['current'] = null;
+                    }
+
+                    return $cached;
                 }
                 if (Cache::has($cooldownKey) || ! self::reserveProviderRequest()) {
                     return null;
@@ -265,9 +272,10 @@ final class LocalWeather
                     if ($response->successful() && strlen($response->body()) <= 512000) {
                         $days = self::forecastDays($response->json('forecast.forecastday'), $today);
                         if ($days !== []) {
-                            Cache::put($cacheKey, ['days' => $days], now()->addMinutes(30));
+                            $report = ['days' => $days, 'current' => self::forecastObservation($response->json('current'))];
+                            Cache::put($cacheKey, $report, now()->addMinutes(30));
 
-                            return $days;
+                            return $report;
                         }
                     }
                 } catch (Throwable) {
@@ -280,6 +288,34 @@ final class LocalWeather
         } catch (Throwable) {
             return null;
         }
+    }
+
+    private static function forecastObservation(mixed $current): ?array
+    {
+        if (! is_array($current)) {
+            return null;
+        }
+        $timestamp = filter_var($current['last_updated_epoch'] ?? null, FILTER_VALIDATE_INT);
+        $observation = [
+            'temperature_c' => self::forecastNumber($current['temp_c'] ?? null, -80, 80),
+            'condition' => self::forecastCondition($current['condition']['text'] ?? null),
+            'observed_at' => $timestamp,
+            'is_day' => self::daylight($current['is_day'] ?? null),
+            'feels_like' => self::forecastNumber($current['feelslike_c'] ?? null, -100, 100),
+            'wind' => self::forecastNumber($current['wind_kph'] ?? null, 0, 400),
+            'humidity' => self::forecastNumber($current['humidity'] ?? null, 0, 100),
+        ];
+
+        return self::validObservation($observation) ? $observation : null;
+    }
+
+    private static function daylight(mixed $value): ?bool
+    {
+        return match ($value) {
+            1, '1' => true,
+            0, '0' => false,
+            default => null,
+        };
     }
 
     private static function forecastNumber(mixed $value, float $min, float $max): ?float
@@ -327,6 +363,7 @@ final class LocalWeather
                     $text = self::forecastCondition($hour['condition']['text'] ?? null);
                     if ($temp !== null && $text !== null) {
                         $hours[$time] = ['time' => substr($time, 11), 'temperature' => $temp, 'condition' => $text,
+                            'is_day' => self::daylight($hour['is_day'] ?? null),
                             'feels_like' => self::forecastNumber($hour['feelslike_c'] ?? null, -100, 100),
                             'wind' => self::forecastNumber($hour['wind_kph'] ?? null, 0, 400),
                             'rain' => self::forecastNumber($hour['chance_of_rain'] ?? null, 0, 100),

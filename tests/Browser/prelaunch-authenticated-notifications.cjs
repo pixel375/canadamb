@@ -944,7 +944,21 @@ const fs = require('node:fs');
                     check(await adminPage.locator('.admin-queue-filters').evaluate(el => el.open), 'Applied review queue filters hidden: ' + path);
                 }
                 if (path === '/admin') {
-                    check(await adminPage.locator('.section-links a').evaluateAll(links => links.length >= 3 && links.every(a => document.getElementById(a.hash.slice(1))?.tabIndex === -1)), 'Admin overview shortcut targets missing');
+                    check(await adminPage.locator('.section-links a').count() === 0, 'Redundant admin overview shortcuts');
+                    check(await adminPage.locator('#admin-queues').isVisible(), 'Moderation dashboard missing');
+                    check(await adminPage.locator('.admin-empty-queues').count() === 1 && !(await adminPage.locator('.admin-empty-queues').evaluate(el => el.open)), 'Empty queues should be collapsed');
+                    check(await adminPage.locator('.admin-dashboard-review-head a').first().isVisible(), 'Review queue links missing');
+                    if (width === 1440) {
+                        const navSearch = adminPage.locator('#admin-section-search');
+                        const openBefore = await adminPage.locator('.admin-nav-group').evaluateAll(groups => groups.map(group => group.open));
+                        await navSearch.fill('media inventory');
+                        check(await adminPage.locator('.admin-nav a[href="/admin/media-inventory"]').isVisible(), 'Admin search did not open matching navigation group');
+                        await navSearch.fill('zzzz-nonexistent');
+                        check(await adminPage.locator('[data-admin-search-empty]').isVisible(), 'Missing admin navigation empty result');
+                        await navSearch.fill('');
+                        const openAfter = await adminPage.locator('.admin-nav-group').evaluateAll(groups => groups.map(group => group.open));
+                        check(JSON.stringify(openBefore) === JSON.stringify(openAfter), 'Admin navigation search did not restore group state');
+                    }
                     check(await adminPage.locator('.admin-queue-card').count() >= 9, 'Dashboard review counts missing');
                     check(await adminPage.locator('.admin-queue-card').filter({ hasText: 'Discussions' }).locator('strong').innerText() === '1',
                         'Pending discussion count incorrect');
