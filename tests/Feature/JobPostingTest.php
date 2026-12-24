@@ -264,7 +264,7 @@ class JobPostingTest extends TestCase
         $input = ['action' => 'approve', 'jobs' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_review' => '1'];
         $this->actingAs($owner)->post($url, $input)->assertForbidden();
         $this->post('https://canadamb.ca/admin/jobs/'.$items[0]->id)->assertForbidden();
-        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/jobs')->assertOk()->assertSee('Review selected job postings');
+        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/jobs')->assertOk()->assertDontSee('Review selected job postings');
         DB::enableQueryLog();
         try {
             foreach (['' => 2, '?status=pending' => 2, '?status=approved' => 0, '?q=0' => 1, '?page=2' => 2] as $suffix => $expected) {

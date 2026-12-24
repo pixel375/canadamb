@@ -182,13 +182,12 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->postJson($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertStatus(409);
         $this->get($public)->assertOk();
         $this->actingAs($admin)->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
-            ->assertSee('Review property / withdraw advertisement');
-        $this->post('https://canadamb.ca/admin/properties/'.$item->id.'/withdraw-publication', [
-            'version' => $item->fresh()->contentVersion(), 'confirm_withdraw' => 1,
+            ->assertSee('Remove content');
+        $this->post($queue.'/'.$id, [
+            'moderation_action' => 'remove', 'target_version' => $item->fresh()->contentVersion(),
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($public)->assertNotFound();
         $this->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road');
-        $this->post($queue.'/'.$id, ['note' => 'Independent review and removal completed.'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
         $this->get($public)->assertNotFound();
     }

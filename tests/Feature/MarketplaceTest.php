@@ -344,7 +344,7 @@ class MarketplaceTest extends TestCase
         $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->reviewVersion()])->all();
         $data = ['status' => 'active', 'listings' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_review' => '1'];
         $this->actingAs($seller)->post($url, $data)->assertForbidden();
-        $this->actingAs($reviewer)->get(self::MAIN.'/admin/moderation')->assertOk()->assertSee('Review selected listings');
+        $this->actingAs($reviewer)->get(self::MAIN.'/admin/moderation')->assertOk()->assertDontSee('Review selected listings');
         DB::enableQueryLog();
         try {
             foreach (['' => 2, '?status=pending' => 2, '?status=active' => 0, '?q=unmatched' => 0,

@@ -213,6 +213,7 @@ class BusinessReviewController extends Controller
         if ($request->boolean('simple_review') && ! $request->filled('notes')) {
             $request->merge(['notes' => 'Moderation decision.']);
         }
+
         return $request->validate(['decision' => 'required|in:approved,rejected', 'notes' => 'required|string|min:8|max:1200']);
     }
 

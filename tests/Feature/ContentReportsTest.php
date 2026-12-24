@@ -356,6 +356,12 @@ class ContentReportsTest extends TestCase
             'target_reference' => $business->id, 'reason' => 'misleading', 'sort' => 'oldest']])
             ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report.'&target_reference='.$business->id.'&reason=misleading&sort=oldest');
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'resolved']);
+        $jobReport = DB::table('content_reports')->where('target_type', 'job')->sole();
+        $this->post('https://canadamb.ca/admin/content-reports/'.$jobReport->id, [
+            'moderation_action' => 'remove', 'target_version' => $job->fresh()->reviewVersion(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('rejected', $job->fresh()->status);
+        $this->assertDatabaseHas('content_reports', ['id' => $jobReport->id, 'status' => 'resolved']);
     }
 
     public function test_pending_safety_reports_are_prioritized_without_resolving_or_disclosing_evidence(): void

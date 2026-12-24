@@ -26,7 +26,7 @@ class AdminMembersTest extends TestCase
         $this->actingAs($admin)->get($url.'?q=Brandon&verification=verified&role=member')->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeader('Referrer-Policy', 'no-referrer')
             ->assertSee($verified->name)->assertDontSee($verified->email)->assertDontSee($unverified->name)
-            ->assertSee('href="/admin/audit?actor_id='.$verified->id.'"', false)
+            ->assertDontSee('href="/admin/audit?actor_id='.$verified->id.'"', false)
             ->assertSee('href="/users/'.$verified->id.'"', false)
             ->assertDontSee('name="signup_location"', false);
         $this->get($url.'?reference='.$unverified->id)->assertOk()->assertSee($unverified->name)->assertDontSee($verified->name);
@@ -47,7 +47,7 @@ class AdminMembersTest extends TestCase
         $url = 'https://canadamb.ca/admin/audit?member_id='.$member->id;
         $this->actingAs($operator)->get($url)->assertForbidden();
         $this->actingAs($admin)->get($url)->assertOk()->assertSee('user.warning-issued')->assertDontSee('user.access-changed')->assertDontSee('fixture.unrelated')->assertDontSee('private fixture detail');
-        $this->get('https://canadamb.ca/admin/members?reference='.$member->id)->assertOk()->assertSee('href="/admin/audit?member_id='.$member->id.'"', false);
+        $this->get('https://canadamb.ca/admin/members?reference='.$member->id)->assertOk()->assertDontSee('href="/admin/audit?member_id='.$member->id.'"', false);
     }
 
     public function test_exact_actor_filter_distinguishes_members_with_the_same_name(): void

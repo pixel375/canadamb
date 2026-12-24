@@ -25,7 +25,7 @@
                 @endphp
                 <div><h3><a class="text-link" href="/users/{{ $member->id }}">{{ $member->name }}</a> <small>#{{ $member->id }}</small></h3>
                     <p>{{ $roles[$member->role] ?? 'Other role' }} · {{ $member->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}@if($restriction && $restriction->status !== 'active') · {{ ucfirst($restriction->status) }}@endif</p>
-                    <p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}@if($signupLocationsEnabled && $signupNames->has($member->id)) · {{ $signupNames->get($member->id) }}@endif</p>
+                    <p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}@if($signupLocationsEnabled && $signupNames->has($member->id)) · Signup community: {{ $signupNames->get($member->id) }}@endif</p>
                 </div>
                 @if($memberActions)
                     <form method="post" action="/admin/members/{{ $member->id }}/moderate" class="form-stack admin-members-actions">@csrf
