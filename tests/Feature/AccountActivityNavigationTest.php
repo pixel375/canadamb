@@ -229,7 +229,7 @@ class AccountActivityNavigationTest extends TestCase
         $first = $this->notification($member, $author, $brandon, 'First local notification');
         $other = $this->notification($member, $author, $winnipeg, 'Other portal notification');
         $url = 'https://brandonmb.ca/account/community-notifications';
-        $this->actingAs($member)->get($url)->assertOk()->assertSee('name="cutoff" value="'.$first.'"', false);
+        $this->actingAs($member)->get($url)->assertOk()->assertSee('First local notification')->assertDontSee('name="cutoff"', false)->assertDontSee('Mark all as read');
         $later = $this->notification($member, $author, $brandon, 'Later local notification');
         $this->post($url.'/read-all', ['cutoff' => $first])->assertRedirect('/account/community-notifications');
         $this->assertNotNull(DB::table('community_notifications')->where('id', $first)->value('read_at'));

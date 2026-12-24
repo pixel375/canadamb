@@ -108,7 +108,7 @@ class OneSignalActivityTest extends TestCase
                 $this->assertStringNotContainsString($device, json_encode($readiness, JSON_THROW_ON_ERROR));
             }
             $this->assertStringNotContainsString($api, json_encode($readiness, JSON_THROW_ON_ERROR));
-            $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('OneSignal');
+            $this->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Device notifications')->assertDontSee('OneSignal');
             $this->assertStringNotContainsString($devices['canadamb.ca'], DB::table('push_devices')->first()->subscription);
             $activity = app(OneSignalActivity::class);
             $transport = app(OneSignalPilot::class);

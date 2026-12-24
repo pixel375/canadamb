@@ -212,7 +212,7 @@ class ExtendedMessagingTest extends TestCase
                 ->assertSee('3 active filters')
                 ->assertSee('No conversations match your search.')
                 ->assertSee('href="/account/messages?view=archived">Reset search filters', false);
-            $this->assertMatchesRegularExpression('/<details class="search-disclosure inbox-search"\\s+open\\s*>/', $response->getContent());
+            $this->assertMatchesRegularExpression('/<details class="search-disclosure inbox-search"\\s*>/', $response->getContent());
 
             $this->get($base.'?view=archived')->assertOk()
                 ->assertSee('You have no archived conversations.')

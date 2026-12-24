@@ -175,7 +175,7 @@ class BroadcastPreviewTest extends TestCase
         $url = 'https://brandonmb.ca/account/notifications';
         $this->actingAs($member)->get($url.'?view=unread&source=reply')->assertOk()
             ->assertSee('Selected local reply')->assertDontSee('Remote reply')->assertDontSee('Selected announcement')
-            ->assertSee('Mark page read (1)')->assertSee('name="notices[]" value="reply:'.$reply.'"', false);
+            ->assertDontSee('Mark page read')->assertDontSee('All types')->assertSee('name="notices[]" value="reply:'.$reply.'"', false);
         $this->get($url.'?source=owner')->assertOk()->assertViewHas('feed', fn ($feed) => $feed->total() === 1 && $feed->items()[0]->source === 'owner');
         $this->get($url.'?source=announcement')->assertOk()->assertSee('Selected announcement')->assertDontSee('Selected local reply');
         $later = $this->notification($member, $other, $brandon, 'Later reply');
