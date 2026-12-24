@@ -72,7 +72,7 @@ class PushDeliveryTest extends TestCase
         $device = DB::table('push_devices')->where('user_id', $owner->id)->sole();
         $this->actingAs($member)->post($url.'/'.$device->id.'/test')->assertNotFound();
         $this->actingAs($owner)->get('https://canadamb.ca/account/notifications')->assertOk()->assertSee('Send one test notification')
-            ->assertSee('Private owner test available. Ordinary activity push is off.');
+            ->assertSee('Private test only.');
         foreach (['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'] as $host => $name) {
             $this->get("https://$host/sw.js")->assertOk()
                 ->assertSee('showNotification(notificationIdentity.title', false)
