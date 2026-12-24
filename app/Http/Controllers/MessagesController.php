@@ -61,7 +61,7 @@ class MessagesController extends Controller
                 $column = 'CASE WHEN buyer_id = ? THEN buyer_archived_at ELSE seller_archived_at END';
                 $query->whereRaw($column.(($filters['view'] ?? null) === 'archived' ? ' IS NOT NULL' : ' IS NULL'), [$id]);
             })
-            ->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name',
+            ->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name,email_verified_at',
                 'latestMessage' => fn ($query) => $query->when($attachmentsEnabled, fn ($message) => $message->withExists('attachment'))
                     ->when($documentsEnabled, fn ($message) => $message->withExists('document'))])
             ->withCount(['messages as unread' => $unread])
@@ -82,13 +82,7 @@ class MessagesController extends Controller
             ->orderBy('updated_at', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')
             ->orderBy('id', ($filters['sort'] ?? '') === 'oldest' ? 'asc' : 'desc')->paginate(10)->appends($filters + LocationScope::detailParams());
 
-        $readCutoff = null;
-        if (($filters['view'] ?? null) !== 'archived') {
-            $unreadThreads = $this->activeInbox($id, $extended)->whereHas('messages', $unread);
-            $readCutoff = Message::whereIn('conversation_id', $unreadThreads->select('id'))->where('sender_id', '!=', $id)->max('id');
-        }
-
-        return response()->view('messages.index', ['threads' => $threads, 'member' => $id, 'filters' => $filters, 'readCutoff' => $readCutoff,
+        return response()->view('messages.index', ['threads' => $threads, 'member' => $id, 'filters' => $filters,
             'extended' => $extended, 'direct' => $direct])
             ->header('Cache-Control', 'private, no-store');
     }
@@ -127,33 +121,6 @@ class MessagesController extends Controller
         }
 
         return array_filter($filters, fn ($value) => $value !== null && $value !== '');
-    }
-
-    private function activeInbox(int $member, ?bool $extended = null)
-    {
-        return Conversation::forMember($member)->when($extended ?? MessagingExtensions::enabled(), fn ($query) => $query
-            ->whereRaw('CASE WHEN buyer_id = ? THEN buyer_archived_at ELSE seller_archived_at END IS NULL', [$member]));
-    }
-
-    public function readAll(Request $request)
-    {
-        $filters = $this->inboxFilters($request);
-        $data = $request->validate(['cutoff' => 'required|integer|min:1', 'confirm_read' => 'accepted']);
-        $member = $request->user()->id;
-        $cutoff = (int) $data['cutoff'];
-        $incoming = fn ($query) => $query->where('sender_id', '!=', $member)->where('id', '<=', $cutoff);
-        $this->activeInbox($member)->whereHas('messages', fn ($query) => $incoming($query)
-            ->whereRaw('messages.id > CASE WHEN conversations.buyer_id = ? THEN conversations.buyer_last_read_id ELSE conversations.seller_last_read_id END', [$member]))
-            ->withMax(['messages as seen_through' => $incoming], 'id')
-            ->chunkById(100, function ($threads) use ($member) {
-                foreach ($threads as $thread) {
-                    $marker = $thread->marker($member);
-                    DB::table('conversations')->where('id', $thread->id)->where($marker, '<', $thread->seen_through)
-                        ->update([$marker => $thread->seen_through]);
-                }
-            });
-
-        return redirect(LocationScope::detailUrl('/account/messages', ['view' => 'unread'] + array_filter($filters, fn ($value) => $value !== null && $value !== '')))->with('status', 'Messages received before the inbox was opened have been marked read. Newer messages remain unread.');
     }
 
     public function preferences(Request $request)
@@ -445,7 +412,7 @@ class MessagesController extends Controller
     public function show(Request $request, int $conversation)
     {
         $id = $request->user()->id;
-        $thread = Conversation::forMember($id)->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name'])->findOrFail($conversation);
+        $thread = Conversation::forMember($id)->with(['listing:id,title', 'buyer:id,name,role,email_verified_at', 'seller:id,name,email_verified_at'])->findOrFail($conversation);
         $request->session()->forget('conversation_history_search');
         $returnFilters = $this->conversationReturnFilters($request);
         $data = $request->validate(['history' => 'nullable|string|max:512']);

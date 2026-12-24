@@ -13,7 +13,10 @@ if (root) {
     const render = () => {
         for (const button of buttons) {
             const label = button.querySelector('[data-member-push-label]') || button;
-            label.textContent = subscribed ? 'Turn off Notifications' : 'Turn on Notifications';
+            const action = subscribed ? 'Turn off Notifications' : 'Turn on Notifications';
+            label.textContent = action;
+            button.setAttribute('aria-label', action);
+            button.title = action;
             button.disabled = busy;
             button.setAttribute('aria-pressed', String(subscribed));
         }
@@ -132,7 +135,7 @@ if (root) {
                         const browser = await browserSubscription();
                         if (browser) await browser.unsubscribe();
                     }
-                    note('Notifications are off for this device.');
+                    note('');
                 } catch { note('CanadaMB delivery is off. You can also remove browser notification permission in device settings.'); }
                 return;
             }
@@ -156,7 +159,7 @@ if (root) {
             if (result.subscribed !== true) throw new Error('Enrollment not confirmed');
             subscribed = true;
             dismiss();
-            note('Notifications are on for this device.');
+            note('');
         } catch {
             if (pendingId) {
                 subscribed = true;

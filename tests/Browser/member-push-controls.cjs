@@ -83,6 +83,7 @@ module.exports = async function memberPushControls(browser, host, check) {
         await prompt.getByRole('button', {name: 'Turn on Notifications'}).click();
         await page.waitForFunction(() => [...document.querySelectorAll('[data-member-push-control] button')].every(button => button.textContent.includes('Turn off Notifications')));
         check(enrolled && sdkLoads === 1 && calls.join(',') === 'start,enroll', 'Initial opt-in did not enroll');
+        check(await toggles.first().getAttribute('aria-pressed') === 'true' && await toggles.first().getAttribute('aria-label') === 'Turn off Notifications', 'Enabled icon state inaccessible');
         check(await prompt.isHidden(), 'Prompt remained visible after opt-in');
         await open();
         await page.waitForFunction(() => [...document.querySelectorAll('[data-member-push-control] button')].every(button => button.textContent.includes('Turn off Notifications')));
@@ -90,6 +91,7 @@ module.exports = async function memberPushControls(browser, host, check) {
         await toggles.first().click();
         await page.waitForFunction(() => [...document.querySelectorAll('[data-member-push-control] button')].every(button => button.textContent.includes('Turn on Notifications')));
         check(!enrolled && calls.includes('revoke'), 'Turn off did not revoke');
+        check(await toggles.first().getAttribute('aria-pressed') === 'false' && await toggles.first().getAttribute('aria-label') === 'Turn on Notifications', 'Disabled icon state inaccessible');
         check(await page.evaluate(() => localStorage.getItem('qa-browser-push')) === null, 'Browser subscription was not removed');
         await open();
         await toggles.first().waitFor({state: 'visible'});

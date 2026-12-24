@@ -64,6 +64,8 @@ const fs = require('node:fs');
             check(await page.locator('.notification-feed-item.is-unread').count() === 1,
                 'Unread notification count incorrect: ' + width);
             check(await page.locator('.activity-overview').count() === 0, 'Old notification summary cards remain');
+            check(await page.locator('.notification-source-filter, .notification-page-read').count() === 0, 'Redundant notification filters or bulk read remain');
+            check(await page.locator('.notification-settings > summary').count() === 0 || await page.locator('.notification-settings > summary.compact-icon').count() === 1, 'Settings should be an icon');
             check(await page.locator('.activity-panel .item-row').filter({ hasText: 'Community garden neighbours' }).count() > 0,
                 'Recent approved discussion reply missing: ' + width);
             check(!(await page.getByText('Private unpublished reply that browser QA must never show.').count()),
@@ -99,8 +101,8 @@ const fs = require('node:fs');
                 'Pending replies visible or approved replies missing at ' + width);
             check(await page.locator('.discussion-notification-row.is-unread').count() === 1,
                 'Read/unread notification styling incorrect at ' + width);
-            check(await page.locator('form[action="/account/community-notifications/read-all"]').count() === 1,
-                'Bulk read control missing at ' + width);
+            check(await page.locator('form[action="/account/community-notifications/read-all"]').count() === 0,
+                'Bulk read control still visible at ' + width);
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
                 'Full discussion notifications overflow at ' + width);
             if (width === 390 || width === 1440) {

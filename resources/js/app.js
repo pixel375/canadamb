@@ -1048,24 +1048,31 @@ if (chatPanel) {
     let newMessageNotice = '';
     const goLatest = () => { history.scrollTop = history.scrollHeight; };
     goLatest();
-    // Preserve the latest-message anchor when the keyboard, composer or viewport
-    // changes size. Do not jump readers who have intentionally scrolled back.
-    let historyHeight = history.clientHeight;
-    let historyWidth = history.clientWidth;
+    // Observe the content as well as the viewport. A photo, font or other
+    // late layout change must keep the bottom anchored only for readers who
+    // were already following the latest messages.
+    let geometry = [history.clientHeight, history.clientWidth, history.scrollHeight];
     let pinnedToLatest = atLatest();
-    const historyResized = () => historyHeight !== history.clientHeight || historyWidth !== history.clientWidth;
-    if (typeof ResizeObserver !== 'undefined') {
-        const observer = new ResizeObserver(() => {
-            if (!historyResized()) return;
-            historyHeight = history.clientHeight;
-            historyWidth = history.clientWidth;
-            if (pinnedToLatest) goLatest();
-            pinnedToLatest = atLatest();
-        });
-        observer.observe(history);
-    }
+    const dimensions = () => [history.clientHeight, history.clientWidth, history.scrollHeight];
+    const layoutChanged = () => dimensions().some((value, index) => value !== geometry[index]);
+    const preserveLatest = () => {
+        if (!layoutChanged()) return;
+        if (pinnedToLatest) goLatest();
+        geometry = dimensions();
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(preserveLatest) : null;
+    const observeHistory = () => {
+        observer?.observe(history);
+        for (const child of history.children) observer?.observe(child);
+    };
+    observeHistory();
+    history.addEventListener('load', preserveLatest, true);
+    history.addEventListener('error', preserveLatest, true);
     history.addEventListener('scroll', () => {
-        if (!historyResized() || typeof ResizeObserver === 'undefined') pinnedToLatest = atLatest();
+        if (!layoutChanged() || !observer) {
+            pinnedToLatest = atLatest();
+            geometry = dimensions();
+        }
         if (!atLatest() || !unseenMessages) return;
         unseenMessages = 0;
         if (status.textContent === newMessageNotice) status.textContent = '';
@@ -1113,6 +1120,9 @@ if (chatPanel) {
             olderStatus.textContent = nextUrl ? '' : 'Beginning of conversation';
             // Account for the history navigation changing size as well as the inserted messages.
             if (first) history.scrollTop += first.getBoundingClientRect().top - oldTop;
+            pinnedToLatest = atLatest();
+            geometry = dimensions();
+            observeHistory();
         } catch {
             // Keep history errors separate from the periodic message refresh status.
             olderStatus.textContent = 'Could not load older messages. Select Older messages to retry.';
@@ -1167,6 +1177,8 @@ if (chatPanel) {
             const image = document.createElement('img');
             image.src = attachment.href.replace('?inline=1', '?preview=1');
             image.alt = 'Photo attachment';
+            image.width = 240;
+            image.height = 180;
             image.loading = 'lazy';
             image.decoding = 'async';
             attachment.append(image);
@@ -1202,6 +1214,7 @@ if (chatPanel) {
             }
         }
         history.append(article);
+        observer?.observe(article);
         cursor = item.id;
     };
     const schedule = () => {
@@ -1232,11 +1245,13 @@ if (chatPanel) {
             const data = await response.json();
             const wasAtLatest = atLatest();
             for (const item of data.messages) append(item);
+            pinnedToLatest = wasAtLatest;
             if (data.messages.length && wasAtLatest) goLatest();
             else if (data.messages.length) {
                 unseenMessages += data.messages.length;
                 newMessageNotice = unseenMessages + (unseenMessages === 1 ? ' new message below.' : ' new messages below.');
             }
+            geometry = dimensions();
             if (archiveForm && data.messages.length) {
                 archiveForm.querySelector('button').disabled = true;
                 archiveForm.querySelector('[data-chat-archive-note]').textContent = 'Review the latest messages before changing archive status.';

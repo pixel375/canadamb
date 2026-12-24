@@ -1,9 +1,11 @@
 <x-layouts.site title="Notifications">
     <div class="container page-shell narrow notification-feed">
-        <div class="page-intro"><div><h1>Notifications</h1></div></div>
-        <x-member-push-button/>
-        @if($broadcastEnabled || $pushEnabled || $preferencesEnabled)
-            <details class="search-disclosure notification-settings" @if($errors->any()) open @endif><summary><x-icon name="settings" size="19"/> Notification preferences <x-icon name="chevron-down" size="17" class="disclosure-arrow"/></summary>
+        @php($emailPreferences = \App\Support\MemberEmailPreferences::available())
+        @php($hasSettings = $broadcastEnabled || $pushEnabled || $preferencesEnabled || $emailPreferences)
+        <div class="notification-top @if($hasSettings) has-settings @endif">
+            <div class="page-intro activity-heading"><h1>Notifications</h1><div class="activity-heading-actions"><x-member-push-button/></div></div>
+            @if($hasSettings)
+            <details class="notification-settings" @if($errors->any()) open @endif><summary class="compact-icon" aria-label="Notification preferences" title="Notification preferences"><x-icon name="settings" size="24"/></summary>
                 @if($broadcastEnabled)
             <section class="panel form-stack">
                 <h2 id="announcement-preferences" tabindex="-1" data-section-link-target>Member announcements</h2>
@@ -18,19 +20,17 @@
         @if($pushEnabled)
             <section class="panel form-stack" @unless(config('onesignal.member_delivery')) data-push-devices @endunless data-public-key="{{ $pushKey ?? '' }}" data-delivery-enabled="{{ $pushDelivery ? '1' : '0' }}" data-private-test="{{ $privatePushTest ? '1' : '0' }}">
                 <h2 id="device-notifications" tabindex="-1" data-section-link-target>Device notifications</h2>
-                @if(config('onesignal.member_delivery'))<p>Manage registered devices. Use Turn on Notifications above to subscribe through OneSignal.</p>@else
-                <p>{{ $pushDelivery ? 'Activity alerts' : ($privatePushTest ? 'Private owner test available. Ordinary activity push is off.' : 'Delivery not available yet.') }}</p>
+                @unless(config('onesignal.member_delivery'))
+                @unless($pushDelivery)<p class="field-note">{{ $privatePushTest ? 'Private test only.' : 'Delivery unavailable.' }}</p>@endunless
                 <form hidden data-push-token>@csrf</form>
                 <div class="form-grid" hidden data-push-controls>
                     @if($pushKey)<button type="button" class="button button-primary" data-push-register aria-label="Register this device">Enable on this device</button>@endif
                     <button type="button" class="button button-outline" data-push-unsubscribe aria-label="Unsubscribe this browser">Disable on this device</button>
                 </div>
                 <p role="status" data-push-status>{{ $pushKey ? 'Checking browser support…' : 'Registration unavailable on this portal.' }}</p>
-                @endif
-                <h3>Devices</h3>
-                <p class="field-note">Remove a registered device to revoke its saved notification registration. To enable notifications on this browser again, use the device subscription control.</p>
+                @endunless
                 @forelse($pushDevices as $device)
-                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>{{ str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) ? 'OneSignal' : 'Direct push' }} · Device #{{ $device->id }} · Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
+                    <div class="item-row"><div><strong>{{ $device->site_name }}</strong><p>Registered {{ \Illuminate\Support\Carbon::parse($device->created_at)->diffForHumans() }}</p></div>
                         @if(!config('onesignal.member_delivery') && $privatePushTest && !str_starts_with($device->endpoint_hash, \App\Support\OneSignalActivity::PREFIX) && (int) $device->site_id === (int) request()->attributes->get('site')->id)
                             <form method="post" action="/account/notifications/devices/{{ $device->id }}/test">@csrf<button class="button button-outline">Send one test notification</button></form>
                         @endif
@@ -52,35 +52,17 @@
             </section>
         @endif
 
+                @if($emailPreferences)<div class="panel"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#email-notifications-heading') }}">Email preferences</a></div>@endif
             </details>
-        @endif
-        @if(\App\Support\MemberEmailPreferences::available())<p class="field-note"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#email-notifications-heading') }}">Manage email preferences in account settings</a></p>@endif
+            @endif
+        </div>
+        <p class="field-note activity-push-status" role="status" data-member-push-status></p>
         <nav class="notification-feed-filter" aria-label="Notifications filter">
             @foreach(['all' => 'All', 'unread' => 'Unread'] as $mode => $label)
-                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_filter(array_replace($feedFilters, ['view' => $mode === 'unread' ? 'unread' : null]))) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
+                <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_filter(array_replace(array_diff_key($feedFilters, ['source' => true, 'submission_view' => true, 'announcement_view' => true]), ['view' => $mode === 'unread' ? 'unread' : null]))) }}" @if($view === $mode) aria-current="page" @endif>{{ $label }}@if($mode === 'unread' && $counts['notifications']) ({{ $counts['notifications'] }})@endif</a>
             @endforeach
         </nav>
-        @if(count($sourceOptions) > 1 || $source)
-            <nav class="notification-source-filter" aria-label="Notification type">
-                @foreach(['' => 'All types'] + $sourceOptions as $type => $label)
-                    <a class="discussion-filter-chip" href="{{ \App\Support\LocationScope::detailUrl('/account/notifications', array_filter(array_replace($feedFilters, ['source' => $type]))) }}" @if(($source ?? '') === $type) aria-current="page" @endif>{{ $label }}</a>
-                @endforeach
-            </nav>
-        @endif
-        @php($unreadItems = $items->whereNull('read_at'))
         @php($readParams = $feedFilters + (($feed?->currentPage() ?? 1) > 1 ? ['page' => $feed->currentPage()] : []))
-        @if($unreadItems->isNotEmpty())
-            <form method="post" class="notification-page-read" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/read-selected') }}">
-                @csrf
-                @foreach($readParams as $key => $value)
-                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-                @endforeach
-                @foreach($unreadItems as $notice)
-                    <input type="hidden" name="notices[]" value="{{ $notice->source }}:{{ $notice->id }}">
-                @endforeach
-                <button class="button button-outline" type="submit"><x-icon name="check" size="17"/> Mark page read ({{ $unreadItems->count() }})</button>
-            </form>
-        @endif
         <div class="panel activity-panel notification-list">
             @forelse($items as $notice)
                 @php($isOwner = $notice->source === 'owner')

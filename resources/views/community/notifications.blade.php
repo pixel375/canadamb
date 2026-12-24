@@ -20,21 +20,6 @@
                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications', array_replace($filters, ['view' => 'unread'])) }}" @if($view === 'unread') aria-current="page" @endif>Unread <span>{{ $unreadCount }}</span></a>
                 <a href="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications', array_replace($filters, ['view' => 'read'])) }}" @if($view === 'read') aria-current="page" @endif>Read history</a>
             </nav>
-            @if($unreadCount > 0)
-                <form action="{{ \App\Support\LocationScope::detailUrl('/account/community-notifications/read-all') }}" method="post">
-                    @csrf
-                    <input type="hidden" name="cutoff" value="{{ $readCutoff }}">
-                    <input type="hidden" name="view" value="{{ $view }}">
-                    @if(filled($filters['q'] ?? null))
-                        <input type="hidden" name="q" value="{{ $filters['q'] }}">
-                    @endif
-                    @if(filled($filters['period'] ?? null))
-                        <input type="hidden" name="period" value="{{ $filters['period'] }}">
-                    @endif
-                    <button type="submit" class="button button-outline"><x-icon name="check" size="16"/> Mark all as read</button>
-                    <p class="field-note">All visible unread notifications received before this page loaded, regardless of search filters.</p>
-                </form>
-            @endif
         </div>
         <x-saved-search-disclosure :filters="\Illuminate\Support\Arr::only($filters, ['q', 'period'])">
         <form method="get" action="/account/community-notifications" class="panel saved-search mb-4">

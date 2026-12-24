@@ -299,7 +299,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/messages/member/{member}/{kind}', [MessagesController::class, 'composeDirect'])->whereNumber('member')->whereIn('kind', ['member', 'official'])->middleware('throttle:20,1,direct-compose');
     Route::post('/account/messages/member/{member}/{kind}', [MessagesController::class, 'startDirect'])->whereNumber('member')->whereIn('kind', ['member', 'official'])->middleware('throttle:5,1,direct-start');
     Route::post('/account/messages/archive-selected', [MessagesController::class, 'archiveSelected'])->middleware('throttle:5,1,message-archive-batch');
-    Route::post('/account/messages/read-all', [MessagesController::class, 'readAll'])->middleware('throttle:5,1,message-read-all');
     Route::get('/account/blocked-members', [MessagesController::class, 'blockedMembers']);
     Route::delete('/account/blocked-members/{member}', [MessagesController::class, 'unblockMember'])->whereNumber('member')->middleware('throttle:20,1');
     Route::get('/account/messages/{conversation}', [MessagesController::class, 'show'])->whereNumber('conversation');

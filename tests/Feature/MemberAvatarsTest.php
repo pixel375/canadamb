@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Conversation;
+use App\Models\Listing;
+use App\Models\Location;
 use App\Models\User;
 use App\Support\MemberAvatars;
 use App\Support\PropertyMediaInventory;
@@ -28,6 +31,31 @@ class MemberAvatarsTest extends TestCase
             RefreshDatabaseState::$migrated = false;
             RefreshDatabaseState::$inMemoryConnections = [];
         });
+    }
+
+    public function test_inbox_and_conversation_render_the_other_members_picture_on_both_portals(): void
+    {
+        Storage::fake('local');
+        config(['network.member_profiles' => true, 'network.member_avatars' => true]);
+        $seller = User::factory()->create();
+        $buyer = User::factory()->create();
+        $this->actingAs($seller)->post('https://canadamb.ca/account/settings/avatar', [
+            'avatar_version' => MemberAvatars::version(null), 'photo' => UploadedFile::fake()->image('test.png', 640, 320),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Avatar fixture', 'description' => 'A listing for the conversation.', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100]);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $thread->messages()->create(['sender_id' => $seller->id, 'body' => 'Hello']);
+        $avatar = 'src="/users/'.$seller->id.'/avatar"';
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->actingAs($buyer)->get($host.'/account/messages')->assertOk()->assertSee($avatar, false)
+                ->assertSee('data-member-avatar-image', false);
+            $this->get($host.'/account/messages/'.$thread->id)->assertOk()->assertSee($avatar, false);
+            $this->get($host.'/users/'.$seller->id.'/avatar')->assertOk()->assertHeader('Content-Type', 'image/webp');
+            $this->actingAs($seller)->get($host.'/account/messages')->assertOk()->assertDontSee($avatar, false);
+            $this->get($host.'/account/messages/'.$thread->id)->assertOk()->assertDontSee($avatar, false);
+        }
     }
 
     public function test_profile_picture_replacement_removal_and_cross_host_read(): void

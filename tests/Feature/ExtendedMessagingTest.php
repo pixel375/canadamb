@@ -122,7 +122,7 @@ class ExtendedMessagingTest extends TestCase
         try {
             DB::flushQueryLog();
             $this->get('https://brandonmb.ca/account/messages?view=archived')->assertOk()
-                ->assertViewHas('readCutoff', null)->assertViewHas('extended', true)->assertSee('Archive pause fixture')
+                ->assertViewHas('extended', true)->assertSee('Archive pause fixture')
                 ->assertDontSee('Mark all messages as read');
             $queries = collect(DB::getQueryLog())->filter(function (array $query) {
                 $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));

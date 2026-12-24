@@ -278,19 +278,20 @@ const password = 'New-browser-qa-42';
         check(await inboxSearch.evaluate(el => !el.open), 'Default inbox search should begin collapsed');
         check(await page.getByRole('link', { name: 'Clear search', exact: true }).count() === 0, 'Default sort should not offer a no-op reset');
         await visit(page, '/account/messages?view=archived&q=zz-no-conversation-fixture');
-        check(await inboxSearch.evaluate(el => el.open), 'Filtered archive search should be expanded');
+        check(await inboxSearch.evaluate(el => !el.open), 'Filtered archive search should remain collapsed');
         check(await page.getByRole('heading', { name: 'No conversations match your search.' }).isVisible(), 'Filtered empty inbox guidance missing');
         await page.getByRole('link', { name: 'Reset search filters', exact: true }).click();
         await page.waitForURL(url => url.searchParams.get('view') === 'archived' && !url.searchParams.has('q'));
         check(await inboxSearch.evaluate(el => !el.open), 'Unfiltered archive search should be collapsed');
         await visit(page, '/account/messages?q=oak');
-        check(await inboxSearch.evaluate(el => el.open), 'Active inbox search should begin expanded');
+        check(await inboxSearch.evaluate(el => !el.open), 'Active inbox search should begin collapsed');
         check(await inboxSearch.locator('summary').textContent().then(value => value.includes('1 active filter')), 'Inbox active filter count missing');
         check(await inboxSearch.locator('input[name="q"]').inputValue() === 'oak', 'Inbox search term not retained');
         await inboxSearch.locator('summary').click();
-        check(await inboxSearch.evaluate(el => !el.open), 'Active inbox filters cannot be collapsed manually');
+        check(await inboxSearch.locator('input[name="q"]').isVisible(), 'Active inbox filters cannot be opened');
         await inboxSearch.locator('summary').click();
-        check(await inboxSearch.locator('input[name="q"]').isVisible(), 'Active inbox filters cannot be reopened');
+        check(await inboxSearch.evaluate(el => !el.open), 'Active inbox filters cannot be collapsed manually');
+        check(await page.locator('form[action="/account/messages/read-all"]').count() === 0, 'Bulk message read remains');
         check(await page.locator('input[form="conversation-batch"]').count() === 0, 'Batch controls remain in inbox');
         page.once('dialog', dialog => dialog.accept());
         await page.getByRole('button', { name: 'Archive conversation', exact: true }).click();
@@ -313,6 +314,44 @@ const password = 'New-browser-qa-42';
         });
         await page.locator('[data-chat-selected-file]').waitFor({ state: 'hidden' });
         check(await page.locator('textarea[name="body"]').evaluate(el => el.required), 'Restored empty attachment did not require message');
+        // Create a real fixture photo, then reopen with its preview delayed.
+        const photoBytes = await page.evaluate(() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 640; canvas.height = 480;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#46805c'; ctx.fillRect(0, 0, 640, 480);
+            return canvas.toDataURL('image/png').split(',')[1];
+        });
+        await attachment.setInputFiles({ name: 'chat-scroll-fixture.png', mimeType: 'image/png', buffer: Buffer.from(photoBytes, 'base64') });
+        await page.locator('textarea[name="body"]').fill('Delayed preview fixture');
+        await page.locator('[data-chat-send]').click();
+        const attached = page.locator('article[data-message-id]').filter({ hasText: 'Delayed preview fixture' }).locator('.chat-photo img');
+        await attached.waitFor({ state: 'attached' });
+        const previewPath = new URL(await attached.getAttribute('src'), host);
+        let releasePreview;
+        const heldPreview = new Promise(resolve => { releasePreview = resolve; });
+        const delayed = async route => { await heldPreview; await route.continue(); };
+        const isPreview = url => url.pathname === previewPath.pathname && url.searchParams.get('preview') === '1';
+        await page.route(isPreview, delayed);
+        try {
+            await page.goto(host + conversation, { waitUntil: 'domcontentloaded' });
+            await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor();
+            await page.waitForFunction(() => {
+                const history = document.querySelector('[data-chat-history]');
+                return history.scrollHeight - history.scrollTop - history.clientHeight < 3;
+            });
+            const before = await attached.boundingBox();
+            check(before && before.height > 50, 'Photo preview reserved no space before loading');
+            releasePreview();
+            await attached.evaluate(image => image.decode());
+            const after = await attached.boundingBox();
+            check(Math.abs(after.height - before.height) < 2, 'Photo decoding shifted the chat layout');
+            check(await page.locator('[data-chat-history]').evaluate(history => history.scrollHeight - history.scrollTop - history.clientHeight < 3), 'Late photo pushed the conversation away from its latest message');
+        } finally {
+            releasePreview();
+            await page.unroute(isPreview, delayed);
+        }
+        console.log('PASS: delayed photo stays anchored at the latest chat message');
         console.log('PASS: compact inbox archive/restoration and attachment-only composer');
 
         // Synthetic submit events exercise the real composer lock without

@@ -162,7 +162,7 @@ class AccountActivityNavigationTest extends TestCase
             ->assertSee('href="/marketplace/'.$listing->id.'"', false);
     }
 
-    public function test_bulk_message_read_keeps_later_messages_and_other_members_unread(): void
+    public function test_inbox_has_no_bulk_read_and_opening_one_chat_preserves_other_members(): void
     {
         $member = User::factory()->create();
         $other = User::factory()->create();
@@ -174,14 +174,13 @@ class AccountActivityNavigationTest extends TestCase
         $first = $thread->messages()->create(['sender_id' => $other->id, 'body' => 'First incoming message']);
         $unrelated->messages()->create(['sender_id' => $other->id, 'body' => 'Other member message']);
         $url = 'https://canadamb.ca/account/messages';
-        $this->actingAs($member)->get($url)->assertOk()->assertSee('Mark all messages as read')->assertSee('name="cutoff" value="'.$first->id.'"', false);
+        $this->actingAs($member)->get($url)->assertOk()->assertDontSee('Mark all messages as read')->assertDontSee('/account/messages/read-all', false);
         $later = $thread->messages()->create(['sender_id' => $other->id, 'body' => 'Later incoming message']);
-        $this->post($url.'/read-all', ['cutoff' => $first->id])->assertSessionHasErrors('confirm_read');
-        $this->post($url.'/read-all', ['cutoff' => $first->id, 'confirm_read' => '1', 'q' => '0', 'role' => 'sent'])->assertRedirect('/account/messages?view=unread&q=0&role=sent');
-        $this->assertSame($first->id, $thread->fresh()->buyer_last_read_id);
+        $this->post($url.'/read-all', ['cutoff' => $first->id, 'confirm_read' => '1'])->assertNotFound();
+        $this->assertSame(0, $thread->fresh()->buyer_last_read_id);
+        $this->get($url.'/'.$thread->id)->assertOk();
+        $this->assertSame($later->id, $thread->fresh()->buyer_last_read_id);
         $this->assertSame(0, $unrelated->fresh()->buyer_last_read_id);
-        $this->getJson('https://brandonmb.ca/account/activity-counts')->assertJsonPath('messages', 1);
-        $this->post($url.'/read-all', ['cutoff' => $later->id, 'confirm_read' => '1'])->assertRedirect();
         $this->getJson('https://brandonmb.ca/account/activity-counts')->assertJsonPath('messages', 0);
         $this->assertDatabaseCount('messages', 3);
     }
@@ -285,7 +284,7 @@ class AccountActivityNavigationTest extends TestCase
         $this->assertCount(20, $page->viewData('notifications')->items());
     }
 
-    public function test_unified_mark_page_read_clamps_the_filtered_unread_page(): void
+    public function test_individual_notification_read_clamps_the_filtered_unread_page(): void
     {
         $member = User::factory()->create();
         $author = User::factory()->create();
@@ -295,7 +294,7 @@ class AccountActivityNavigationTest extends TestCase
             $this->notification($member, $author, $brandon, 'Newer reply '.$i);
         }
         $url = 'https://brandonmb.ca/account/notifications';
-        $this->actingAs($member)->get($url.'?view=unread&source=reply&page=2')->assertOk()->assertSee('Oldest reply')->assertSee('Mark page read (1)');
+        $this->actingAs($member)->get($url.'?view=unread&source=reply&page=2')->assertOk()->assertSee('Oldest reply')->assertDontSee('Mark page read')->assertDontSee('Notification type')->assertSee('Mark notification as read');
         $this->post($url.'/read-selected', ['view' => 'unread', 'source' => 'reply', 'page' => 2, 'notices' => ['reply:'.$first]])
             ->assertRedirect('/account/notifications?view=unread&source=reply');
         $this->get($url.'?view=unread&source=reply')->assertViewHas('feed', fn ($feed) => $feed->total() === 15);

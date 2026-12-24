@@ -1,11 +1,14 @@
 <x-layouts.site title="Messages">
     <div class="container page-shell message-workspace">
-        <div class="page-intro message-inbox-heading"><h1>Messages</h1>
-            @if(auth()->user()->hasVerifiedEmail() && $direct)
-                <a class="compact-icon" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#direct-messaging-preferences') }}" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
-            @endif
+        <div class="page-intro message-inbox-heading activity-heading"><h1>Messages</h1>
+            <div class="activity-heading-actions">
+                <x-member-push-button/>
+                @if(auth()->user()->hasVerifiedEmail() && $direct)
+                    <a class="compact-icon" href="{{ \App\Support\LocationScope::detailUrl('/account/settings', [], '#direct-messaging-preferences') }}" aria-label="Messaging preferences" title="Messaging preferences"><x-icon name="settings" size="24"/></a>
+                @endif
+            </div>
         </div>
-        <x-member-push-button/>
+        <p class="field-note activity-push-status" role="status" data-member-push-status></p>
         <?php
             $unreadOnly = ($filters['view'] ?? null) === 'unread';
             $archived = ($filters['view'] ?? null) === 'archived';
@@ -32,7 +35,7 @@
             $returnFilters = $filters + ($threads->currentPage() > 1 ? ['page' => $threads->currentPage()] : []);
         ?>
         <div class="panel message-inbox">
-            <details class="search-disclosure inbox-search" @if($inboxFilterCount || $errors->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($inboxFilterCount)<small>({{ $inboxFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $inboxFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
+            <details class="search-disclosure inbox-search" @if($errors->any()) open @endif><summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($inboxFilterCount)<small>({{ $inboxFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $inboxFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="16"/></summary>
             <form class="message-search" method="get" action="/account/messages" role="search">
                 @foreach(\App\Support\LocationScope::detailParams() as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
                 @if($unreadOnly || $archived)<input type="hidden" name="view" value="{{ $archived ? 'archived' : 'unread' }}">@endif
@@ -55,24 +58,12 @@
                     @endforeach
                 </nav>
             @endif
-            @if($readCutoff && !$archived)
-                <details class="form-stack mb-4">
-                    <summary>Mark all messages as read</summary>
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/messages/read-all') }}" class="form-stack mt-2" data-confirm-action="Mark all messages as read?">@csrf
-                        <input type="hidden" name="cutoff" value="{{ $readCutoff }}">
-                        @foreach($params as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
-                        <p class="field-note">Mark messages in all active conversations as read.</p>
-                        <input type="hidden" name="confirm_read" value="1">
-                        <button class="button button-outline">Mark all as read</button>
-                    </form>
-                </details>
-            @endif
             <div class="message-thread-list">
                 @forelse($threads as $thread)
                     <?php $other = $thread->buyer_id === $member ? $thread->seller : $thread->buyer; ?>
                     <div class="inbox-row">
                     <a class="message-thread @if($thread->unread) is-unread @endif" href="{{ \App\Support\LocationScope::detailUrl('/account/messages/'.$thread->id, array_filter($returnFilters, fn ($value) => $value !== null && $value !== '')) }}">
-                        <span class="message-avatar" aria-hidden="true"><x-icon name="person" size="23"/></span>
+                        <x-member-avatar :member="$other" class="message-avatar"/>
                         <span class="message-thread-copy">
                             <span class="message-thread-name">{{ $other->name }} @if($thread->blocked_by_me)<small class="field-note"> · Blocked</small>@endif</span>
                             <strong>{{ $thread->title() }}</strong>
@@ -104,7 +95,7 @@
                     <div class="market-results-empty">
                         <span class="empty-icon"><x-icon name="messages" size="24"/></span>
                         <h3>{{ $inboxFilterCount ? 'No conversations match your search.' : ($archived ? 'You have no archived conversations.' : ($unreadOnly ? 'You have no unread messages.' : 'You have no conversations yet.')) }}</h3>
-                        <p>{{ $inboxFilterCount ? 'Try another keyword or clear your search filters.' : ($unreadOnly || $archived ? 'Browse all conversations to see your message history.' : 'When you contact a seller or receive an inquiry, your conversation will appear here.') }}</p>
+                        @if($inboxFilterCount)<p>Try another keyword.</p>@endif
                         @if($inboxFilterCount)<a class="button button-outline" href="{{ $clearSearchUrl }}">Reset search filters</a>@elseif($unreadOnly || $archived)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/messages') }}">All conversations</a>@else<a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/marketplace', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Browse Marketplace</a>@endif
                     </div>
                 @endforelse

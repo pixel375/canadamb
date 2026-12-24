@@ -98,7 +98,7 @@ class DiscussionNotificationWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Visible Brandon reply')
             ->assertSee('1', false)
-            ->assertSee('Mark all as read')
+            ->assertDontSee('Mark all as read')
             ->assertSee('action="/account/community-notifications/'.$brandon.'/open"', false)
             ->assertSee($author->name)
             ->assertDontSee('Visible Winnipeg reply')
