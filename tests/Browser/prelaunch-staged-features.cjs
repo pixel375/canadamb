@@ -364,6 +364,34 @@ const password = 'New-browser-qa-42';
         console.log('PASS: delayed photo stays anchored and uploaded photo viewer is centered');
         console.log('PASS: compact inbox archive/restoration and attachment-only composer');
 
+        // A confirmed native-user send replaces the current history entry.
+        await visit(page, '/account/messages');
+        await visit(page, conversation);
+        await page.locator('textarea[name="body"][data-character-count-ready="true"]').fill('Back navigation fixture');
+        await page.locator('input[name="photo"]').setInputFiles({name: 'back-history.png', mimeType: 'image/png', buffer: Buffer.from(photoBytes, 'base64')});
+        await page.evaluate(() => document.addEventListener('submit', event => event.preventDefault(), {once: true}));
+        await page.locator('[data-chat-send]').click();
+        check(await page.locator('.chat-composer').getAttribute('aria-busy') === null, 'Canceled real submission left composer locked');
+        check(await page.locator('textarea[name="body"]').inputValue() === 'Back navigation fixture', 'Canceled real submission cleared draft');
+        await Promise.all([page.waitForNavigation({waitUntil: 'load'}), page.locator('[data-chat-send]').click()]);
+        await page.locator('article[data-message-id]').filter({hasText: 'Back navigation fixture'}).waitFor();
+        await page.goBack({waitUntil: 'domcontentloaded'});
+        check(new URL(page.url()).pathname === '/account/messages', 'Sent message created an extra conversation history entry');
+        await page.goForward({waitUntil: 'domcontentloaded'});
+        await page.locator('textarea[name="body"][data-character-count-ready="true"]').waitFor();
+        check(await page.locator('textarea[name="body"]').inputValue() === '', 'Sent message restored into composer');
+        check(await page.locator('input[name="photo"]').evaluate(input => input.files.length) === 0, 'Sent photo restored into composer');
+        check(!(await page.locator('[data-chat-selected-file]').isVisible()), 'Sent attachment preview restored');
+        await page.locator('textarea[name="body"]').fill('Invalid upload draft');
+        await page.locator('input[name="photo"]').setInputFiles({name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not a photo')});
+        await page.locator('[data-chat-send]').click();
+        await page.locator('[data-chat-submission-status]').waitFor({state: 'visible'});
+        check(new URL(page.url()).pathname === new URL(host + conversation).pathname, 'Invalid photo navigated away from conversation');
+        check(await page.locator('textarea[name="body"]').inputValue() === 'Invalid upload draft', 'Invalid upload lost draft');
+        await page.locator('[data-chat-clear-file]').click();
+        await page.locator('textarea[name="body"]').fill('');
+        console.log('PASS: real canceled send, confirmed message/photo history replacement and inline failed upload');
+        
         // Synthetic submit events exercise the real composer lock without
         // posting messages or mutating the submission receipt.
         const recoveryContext = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await page.context().storageState(), serviceWorkers: 'block' });

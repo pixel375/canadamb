@@ -1989,54 +1989,16 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
             submissionStatus.hidden = !message;
         }
     };
-    composer.addEventListener('submit', async event => {
+    // Allow other listeners to cancel the native submit first. Synthetic
+    // submit events only exercise the lock, never cause a network upload.
+    const enhancedSubmit = event => event.isTrusted && composer.hasAttribute('data-chat-reply') && typeof fetch === 'function';
+    composer.addEventListener('submit', event => {
         if (event.defaultPrevented) return;
         if (submitting) {
             event.preventDefault();
             return;
         }
-        if (composer.hasAttribute('data-chat-reply') && typeof fetch === 'function') {
-            event.preventDefault();
-            const payload = new FormData(composer);
-            const controller = new AbortController();
-            clearSubmission();
-            submitting = true;
-            composer.setAttribute('aria-busy', 'true');
-            if (body) body.readOnly = true;
-            for (const input of files) input.disabled = true;
-            submissionTimer = setTimeout(() => controller.abort(), 30000);
-            try {
-                const response = await fetch(composer.action, {
-                    method: 'POST', body: payload, headers: {'Accept': 'application/json'},
-                    credentials: 'same-origin', redirect: 'error', signal: controller.signal,
-                });
-                const result = await response.json().catch(() => null);
-                if (!response.ok || !result?.sent || typeof result.submission !== 'string') {
-                    const error = Object.values(result?.errors || {}).flat()[0];
-                    clearSubmission(typeof error === 'string' ? error : 'Message could not be sent. Check the conversation before trying again.');
-                    return;
-                }
-                // A confirmed send must never leave a submitted form in the
-                // browser's Back history. Refresh this history entry in place.
-                if (body) {
-                    body.value = '';
-                    body.defaultValue = '';
-                    body.dispatchEvent(new Event('input', {bubbles: true}));
-                }
-                for (const input of files) input.value = '';
-                const token = composer.querySelector('input[name="submission"]');
-                if (token) token.value = token.defaultValue = result.submission;
-                update();
-                clearSubmission();
-                window.location.replace(composer.action);
-            } catch {
-                clearSubmission('Sending could not be confirmed. Check the conversation before trying again.');
-            } finally {
-                if (body) body.readOnly = false;
-                for (const input of files) input.disabled = false;
-            }
-            return;
-        }
+        if (enhancedSubmit(event)) return;
         clearSubmission();
         submitting = true;
         composer.setAttribute('aria-busy', 'true');
@@ -2051,6 +2013,52 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
             submissionTimer = setTimeout(() => clearSubmission(
                 'Sending could not be confirmed. Check the conversation before trying again.'
             ), 30000);
+        }
+    });
+    window.addEventListener('submit', async event => {
+        if (event.target !== composer || event.defaultPrevented || !enhancedSubmit(event)) return;
+        if (submitting) {
+            event.preventDefault();
+            return;
+        }
+        event.preventDefault();
+        const payload = new FormData(composer);
+        const controller = new AbortController();
+        clearSubmission();
+        submitting = true;
+        composer.setAttribute('aria-busy', 'true');
+        if (body) body.readOnly = true;
+        for (const input of files) input.disabled = true;
+        submissionTimer = setTimeout(() => controller.abort(), 30000);
+        try {
+            const response = await fetch(composer.action, {
+                method: 'POST', body: payload, headers: {'Accept': 'application/json'},
+                credentials: 'same-origin', redirect: 'error', signal: controller.signal,
+            });
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result?.sent || typeof result.submission !== 'string') {
+                const error = Object.values(result?.errors || {}).flat()[0];
+                clearSubmission(typeof error === 'string' ? error : 'Message could not be sent. Check the conversation before trying again.');
+                return;
+            }
+            // A confirmed send must never leave a submitted form in the
+            // browser's Back history. Refresh this history entry in place.
+            if (body) {
+                body.value = '';
+                body.defaultValue = '';
+                body.dispatchEvent(new Event('input', {bubbles: true}));
+            }
+            for (const input of files) input.value = '';
+            const token = composer.querySelector('input[name="submission"]');
+            if (token) token.value = token.defaultValue = result.submission;
+            update();
+            clearSubmission();
+            window.location.replace(composer.action);
+        } catch {
+            clearSubmission('Sending could not be confirmed. Check the conversation before trying again.');
+        } finally {
+            if (body) body.readOnly = false;
+            for (const input of files) input.disabled = false;
         }
     });
     const update = () => {
