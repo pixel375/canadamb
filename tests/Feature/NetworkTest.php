@@ -331,12 +331,12 @@ class NetworkTest extends TestCase
         $this->actingAs(User::factory()->create())->get('https://canadamb.ca/admin/moderation?status=pending')->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'super_admin']));
         $this->get('https://canadamb.ca/admin')->assertOk()->assertSee('Moderation queues')->assertSee('Open listing reports')->assertSee('Recent administration activity')
-            ->assertSee('Settings &amp; experience', false)->assertSee('Moderation policy')->assertSee('Local time &amp; weather', false)->assertSee('Ownership directory');
+            ->assertSee('Settings &amp; experience', false)->assertSee('Moderation policy')->assertSee('Local time &amp; weather', false)->assertSee('Business ownership');
         $this->get('https://canadamb.ca/admin/theme')->assertOk()->assertSee('Prairie Forest')->assertSee('Warm Amber')->assertSee('Soft Rose');
         $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get('https://canadamb.ca/admin/news/feed-health')->assertOk()
             ->assertSee('Editorial')->assertDontSee('Moderation policy')->assertDontSee('Media inventory');
         $this->actingAs(User::factory()->create(['role' => 'network_admin']))->get('https://canadamb.ca/admin')->assertOk()
-            ->assertSee('Ownership directory')->assertDontSee('Local time &amp; weather', false);
+            ->assertSee('Business ownership')->assertDontSee('Local time &amp; weather', false);
         $this->actingAs(User::factory()->create(['role' => 'super_admin']));
         $this->get('https://canadamb.ca/admin/moderation?status=pending&q=desk')->assertOk()->assertSee('Review status');
         $this->get('https://canadamb.ca/admin/community?status=pending&q=meeting')->assertOk()->assertSee('id="threads"', false)->assertDontSee('Community review sections');
