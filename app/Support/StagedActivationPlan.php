@@ -23,7 +23,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_FOOD_BLOB = 'aa1321a9b6565f0545de76ac99de156f59c60102';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false): array
+    private const REVIEWED_MEMBER_IP_MIGRATION = '2026_12_24_210000_create_member_ip_records_table';
+
+    private const REVIEWED_MEMBER_IP_BLOB = '6efe76ad6261f6460e3effc09902a73390901ad6';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -85,10 +89,15 @@ final class StagedActivationPlan
             }
             $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
             $missingStandard = array_values(array_diff($standard, $history));
-            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
-                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory)
-                && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema)) {
+            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp)
+                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory && ! $reviewedMemberIp)
+                && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedMemberIp)
+                && ! self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
+            }
+            if (in_array(self::REVIEWED_MEMBER_IP_MIGRATION, $history, true)
+                && ! Schema::hasColumns('member_ip_records', ['user_id', 'registered_ip', 'last_ip'])) {
+                $blockers[] = 'Recorded member IP schema is incomplete';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
@@ -154,6 +163,22 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals($reviewed[1], sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingMemberIp(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_MEMBER_IP_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumn('users', 'id') || Schema::hasTable('member_ip_records')) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_MEMBER_IP_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_MEMBER_IP_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 
     private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool

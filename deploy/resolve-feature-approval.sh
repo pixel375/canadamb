@@ -53,6 +53,24 @@ if [[ -e "$category_receipt" || -L "$category_receipt" ]]; then
     fi
 fi
 
+# The member IP table is a single additive, hash-pinned standard migration.
+ip_receipt=deploy/approved-member-ip-schema-base
+ip_path=database/migrations/2026_12_24_210000_create_member_ip_records_table.php
+ip_blob=6efe76ad6261f6460e3effc09902a73390901ad6
+if [[ -e "$ip_receipt" || -L "$ip_receipt" ]]; then
+    [[ -f "$ip_receipt" && ! -L "$ip_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$ip_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(cat "$ip_receipt")
+        [[ "$baseline" =~ ^[0-9a-f]{40}$ && $(git show "$sha:$ip_receipt") == "$baseline" ]] || exit 1
+        git merge-base --is-ancestor "$baseline" "$sha"
+        [[ $(git diff --name-only "$baseline" "$sha" -- database/migrations/ database/seeders/ database/proposed-migrations/) == "$ip_path" &&
+            $(git diff --diff-filter=A --name-only "$baseline" "$sha" -- "$ip_path") == "$ip_path" &&
+            $(git rev-parse "$sha:$ip_path") == "$ip_blob" ]] || exit 1
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

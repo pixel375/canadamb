@@ -111,6 +111,25 @@ if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$category_receipt") == "$
     }
 fi
 
+# Only the fresh approval receipt, exact live baseline and reviewed blob
+# can authorize the IP table. Other pending schema changes still fail closed.
+ip_receipt=deploy/approved-member-ip-schema-base
+ip_path=database/migrations/2026_12_24_210000_create_member_ip_records_table.php
+ip_blob=6efe76ad6261f6460e3effc09902a73390901ad6
+reviewed_ip=false
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$ip_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$ip_receipt" 2>/dev/null; then
+    [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" &&
+        $(git -C "$source" show "$sha:$ip_receipt") == "$old_sha" &&
+        "$changed_database" == "$ip_path" &&
+        $(git -C "$source" diff --diff-filter=A --name-only "$old_sha" "$sha" -- "$ip_path") == "$ip_path" &&
+        $(git -C "$source" rev-parse "$sha:$ip_path") == "$ip_blob" &&
+        -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]] || {
+        echo 'Member IP approval does not match the live baseline or exact migration.' >&2; exit 1;
+    }
+    reviewed_ip=true
+fi
+
 export CANADAMB_DEPLOYMENT_MODE=production-update
 export CANADAMB_PRODUCTION_DB="$database"
 export CANADAMB_PHP_BIN="$php"
@@ -220,6 +239,9 @@ if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other
       $(git -C "$source" rev-parse "$sha:$reviewed_category_path") == "$reviewed_category_blob" &&
       -z $(git -C "$source" diff --name-only "$old_sha" "$sha" -- database/proposed-migrations/) ]]; then
     plan_args+=(--reviewed-category)
+fi
+if [[ "$reviewed_ip" == true ]]; then
+    plan_args+=(--reviewed-member-ip-schema)
 fi
 "$php" "$release/artisan" network:staged-plan "${plan_args[@]}"
 echo "Read-only migration and staged-plan preflight passed."
