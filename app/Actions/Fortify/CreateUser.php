@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\Identity;
 use App\Support\LaunchTerms;
+use App\Support\MemberIps;
 use App\Support\NetworkSettings;
 use App\Support\SignupLocations;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -49,6 +50,7 @@ class CreateUser implements CreatesNewUsers
                 $custom = SignupLocations::customRegistration($input, $site);
                 $location = $custom ? null : SignupLocations::forRegistration($input, $site);
                 $user = User::create(Arr::only($data, ['name', 'email', 'password']));
+                MemberIps::registered($user->id, request()->ip());
                 Audit::record(LaunchTerms::ACCEPTED_ACTION, $user->id, $site?->id, ['version' => LaunchTerms::VERSION]);
                 if ($custom) {
                     SignupLocations::recordCustomRegistration($user, $input);

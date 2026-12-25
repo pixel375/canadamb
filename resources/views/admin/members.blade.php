@@ -21,11 +21,14 @@
             <article class="item-row">
                 @php
                     $restriction = $restrictions->get($member->id);
+                    $ip = $memberIps->get($member->id);
+                    $shared = $ip && ($sharedIps->contains($ip->registered_ip) || $sharedIps->contains($ip->last_ip));
                     $memberActions = $restrictionsEnabled && $member->role === 'member' ? \App\Support\ReportActions::memberOptions($member, true) : [];
                 @endphp
-                <div><h3><a class="text-link" href="/users/{{ $member->id }}">{{ $member->name }}</a> <small>#{{ $member->id }}</small></h3>
+                <div><h3><a class="text-link" href="/users/{{ $member->id }}">{{ $member->name }}</a> <small>#{{ $member->id }}</small> @if($shared)<span class="admin-shared-ip" title="Another account has the same registration or recent IP. This can be a shared network.">Shared IP</span>@endif</h3>
                     <p>{{ $roles[$member->role] ?? 'Other role' }} · {{ $member->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}@if($restriction && $restriction->status !== 'active') · {{ ucfirst($restriction->status) }}@endif</p>
                     <p class="field-note">Registered {{ $member->created_at?->timezone('America/Winnipeg')->format('M j, Y') ?? 'Unknown' }}@if($signupLocationsEnabled && $signupNames->has($member->id)) · Signup community: {{ $signupNames->get($member->id) }}@endif</p>
+                    <p class="field-note admin-member-ip">Registered IP: {{ $ip->registered_ip ?? 'Not recorded' }}<br>Last used IP: {{ $ip->last_ip ?? 'Not recorded' }}</p>
                 </div>
                 @if($memberActions)
                     <form method="post" action="/admin/members/{{ $member->id }}/moderate" class="form-stack admin-members-actions">@csrf

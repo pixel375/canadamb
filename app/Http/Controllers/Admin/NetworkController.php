@@ -33,6 +33,7 @@ use App\Support\LaunchGovernance;
 use App\Support\LocalModeration;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\MemberIps;
 use App\Support\MessageFileInventory;
 use App\Support\ModerationAccess;
 use App\Support\NetworkSettings;
@@ -418,6 +419,7 @@ class NetworkController extends Controller
             default => $members->latest('id'),
         };
         $members = $members->paginate(25)->appends($filters);
+        [$memberIps, $sharedIps] = MemberIps::forMembers($members->getCollection()->modelKeys());
         $reportsEnabled = ContentReports::enabled();
         $signupChoices = $signupLocationsEnabled ? SignupLocations::choices() : collect();
         // Only query public signup-community labels for the current page.
@@ -435,7 +437,7 @@ class NetworkController extends Controller
         $localChoices = $localModerationEnabled ? Location::selectable()->orderBy('name')->get(['id', 'name']) : collect();
         $warningsEnabled = $restrictionsEnabled && OwnerNotifications::enabled();
 
-        return response()->view('admin.members', compact('warningsEnabled', 'localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
+        return response()->view('admin.members', compact('warningsEnabled', 'localModerationEnabled', 'localAssignments', 'localChoices', 'members', 'memberIps', 'sharedIps', 'filters', 'roles', 'reportsEnabled', 'signupLocationsEnabled', 'signupChoices', 'signupNames', 'restrictionsEnabled', 'restrictions'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

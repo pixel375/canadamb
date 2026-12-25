@@ -80,6 +80,33 @@ class MessageDocumentsTest extends TestCase
         $this->assertDatabaseCount('message_documents', 3);
     }
 
+    public function test_enhanced_chat_send_confirms_success_and_rotates_token_without_redirect(): void
+    {
+        config(['network.message_documents' => true]);
+        Storage::fake(MessageAttachments::DISK);
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $listing = Listing::create(['user_id' => $seller->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Chat fixture', 'description' => 'Private message', 'category' => 'furniture',
+            'condition' => 'good', 'price_cents' => 100, 'status' => 'active']);
+        $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $buyer->id, 'seller_id' => $seller->id]);
+        $url = 'https://canadamb.ca/account/messages/'.$thread->id;
+        $token = MessageSubmission::issue($buyer->id, $thread->id);
+        $response = $this->actingAs($buyer)->postJson($url, ['body' => 'Sent once', 'submission' => $token])
+            ->assertOk()->assertJsonPath('sent', true);
+        $next = $response->json('submission');
+        $this->assertNotSame($token, $next);
+        $this->postJson($url, ['body' => 'Sent once', 'submission' => $token])->assertOk()->assertJsonPath('sent', true);
+        $this->assertDatabaseCount('messages', 1);
+        $this->postJson($url, ['submission' => $next, 'document' => UploadedFile::fake()->createWithContent('invalid.pdf', 'invalid')])
+            ->assertUnprocessable()->assertJsonValidationErrors('document');
+        $this->assertDatabaseCount('messages', 1);
+        $this->postJson($url, ['submission' => $next, 'document' => UploadedFile::fake()->createWithContent('notes.txt', 'Valid notes')])
+            ->assertOk()->assertJsonPath('sent', true);
+        $this->assertDatabaseCount('messages', 2);
+        $this->assertDatabaseCount('message_documents', 1);
+    }
+
     public function test_chat_display_reuses_attachment_and_report_availability_per_request(): void
     {
         config(['network.message_attachments' => true, 'network.message_documents' => true, 'network.content_reports' => true]);

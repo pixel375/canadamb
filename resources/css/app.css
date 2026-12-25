@@ -2736,3 +2736,6 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 .admin-inbox-content > .moderation-action-form { border: 0; padding: 0; }
 .admin-members-actions { max-width: 34rem; }
 .admin-members-actions .inline-actions, .admin-members-links { gap: .6rem 1rem; flex-wrap: wrap; }
+
+.admin-shared-ip { display:inline-block; margin-inline-start:.35rem; padding:.15rem .45rem; font-size:.72rem; font-weight:650; border:1px solid var(--border); border-radius:999px; color:var(--muted); vertical-align:middle; }
+.admin-member-ip { overflow-wrap:anywhere; }

@@ -17,7 +17,7 @@
                     </div>
                     <div class="admin-nav-links">
                         @foreach($groups as $group => $links)
-                            <details class="admin-nav-group" @if($group === 'Workspace' || in_array($active, array_column($links, 0), true)) open @endif>
+                            <details class="admin-nav-group" @if(in_array($group, ['Workspace', 'Content management'], true) || in_array($active, array_column($links, 0), true)) open @endif>
                                 <summary><span>{{ $group }}</span><x-icon name="chevron-down" size="16"/></summary>
                                 <div class="admin-nav-group-items">
                                     @foreach($links as [$href, $label, $icon])

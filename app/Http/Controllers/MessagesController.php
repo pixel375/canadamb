@@ -557,7 +557,7 @@ class MessagesController extends Controller
         $fingerprint = MessageSubmission::fingerprint($data['body'] ?? '', $photoHash, $document['sha256'] ?? null);
         $destination = LocationScope::detailUrl('/account/messages/'.$conversation, $returnFilters);
         if (MessageSubmission::alreadySent($receipt, $fingerprint)) {
-            return redirect($destination)->with('status', 'Message already sent.');
+            return $this->replyResponse($request, $destination, $conversation, true);
         }
         $media = [];
         $documentPath = null;
@@ -616,10 +616,21 @@ class MessagesController extends Controller
             MessageDocuments::discard($documentPath);
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
 
-            return redirect($destination)->with('status', 'Message already sent.');
+            return $this->replyResponse($request, $destination, $conversation, true);
         }
 
-        return redirect($destination);
+        return $this->replyResponse($request, $destination, $conversation);
+    }
+
+    private function replyResponse(Request $request, string $destination, int $conversation, bool $duplicate = false)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['sent' => true, 'submission' => MessageSubmission::issue($request->user()->id, $conversation)])->header('Cache-Control', 'private, no-store');
+        }
+
+        $response = redirect($destination);
+
+        return $duplicate ? $response->with('status', 'Message already sent.') : $response;
     }
 
     public function attachment(Request $request, int $conversation, int $message)

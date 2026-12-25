@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\AccountActivity;
 use App\Support\Identity;
 use App\Support\LocalModeration;
+use App\Support\MemberIps;
 use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
 use App\Support\SignupLocations;
@@ -81,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Login::class, function (Login $event) {
             if (request()->hasSession()) {
+                MemberIps::used($event->user->id, request()->ip());
                 request()->session()->put([
                     'session_version' => $event->user->session_version,
                     'session_host' => request()->getHost(),

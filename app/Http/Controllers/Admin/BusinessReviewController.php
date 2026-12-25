@@ -26,6 +26,7 @@ class BusinessReviewController extends Controller
         $filters = $request->validate($this->filterRules());
         BoundedPages::validate($request, 'page', 'claims_page', 'updates_page', 'imports_page');
         $history = ($filters['history'] ?? 'pending') === 'completed';
+        $all = ($filters['history'] ?? 'pending') === 'all';
         $previewOwner = ModerationAccess::previewOwner($request->user());
         $pages = [];
         foreach (['page', 'claims_page', 'updates_page', 'imports_page'] as $name) {
@@ -37,14 +38,14 @@ class BusinessReviewController extends Controller
 
         return view('admin.business-review', [
             'filters' => $filters, 'pages' => $pages, 'places' => Location::selectable()->orderBy('name')->get(['id', 'name']), 'history' => $history, 'previewOwner' => $previewOwner,
-            'businesses' => Business::with('locations.location')->whereIn('status', $history ? ['active', 'rejected'] : ['pending'])
+            'businesses' => Business::with('locations.location')->whereIn('status', $all ? ['pending', 'active', 'rejected'] : ($history ? ['active', 'rejected'] : ['pending']))
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('locations', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
                 ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'profiles' ? $query : $query->whereRaw('1 = 0'))
                 ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
                 ->when(! $previewOwner, fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id)))->latest()->latest('id')->paginate(15)->appends($filters + array_diff_key($pages, ['page' => true]))->fragment('profiles'),
             'claims' => DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
-                ->join('users', 'users.id', '=', 'business_claims.user_id')->whereIn('business_claims.status', $history ? ['approved', 'rejected', 'withdrawn', 'superseded'] : ['pending'])
+                ->join('users', 'users.id', '=', 'business_claims.user_id')->whereIn('business_claims.status', $all ? ['pending', 'approved', 'rejected', 'withdrawn', 'superseded'] : ($history ? ['approved', 'rejected', 'withdrawn', 'superseded'] : ['pending']))
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereExists(fn ($branch) => $branch->selectRaw('1')->from('business_locations')->whereColumn('business_locations.business_id', 'business_claims.business_id')->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), function ($query) use ($filters) {
                     foreach (KeywordSearch::patterns($filters['q']) as $pattern) {
@@ -59,7 +60,7 @@ class BusinessReviewController extends Controller
                         ->where('business_memberships.user_id', $request->user()->id);
                 })
                 ->latest('business_claims.id')->paginate(15, $history ? ['business_claims.id', 'business_claims.status', 'businesses.name', 'business_claims.created_at'] : ['business_claims.*', 'businesses.name', 'users.email'], 'claims_page')->appends($filters + array_diff_key($pages, ['claims_page' => true]))->fragment('claims'),
-            'updates' => BusinessUpdate::with('branch.business', 'branch.location')->whereIn('status', $history ? ['approved', 'rejected', 'withdrawn'] : ['pending'])
+            'updates' => BusinessUpdate::with('branch.business', 'branch.location')->whereIn('status', $all ? ['pending', 'approved', 'rejected', 'withdrawn'] : ($history ? ['approved', 'rejected', 'withdrawn'] : ['pending']))
                 ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereHas('branch', fn ($branch) => $branch->where('location_id', $id)))
                 ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
                 ->when($filters['kind'] ?? null, fn ($query, $kind) => $kind === 'updates' ? $query : $query->whereRaw('1 = 0'))
@@ -222,7 +223,7 @@ class BusinessReviewController extends Controller
     private function filterRules(string $prefix = ''): array
     {
         return [$prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id',
-            $prefix.'history' => 'nullable|in:pending,completed',
+            $prefix.'history' => 'nullable|in:pending,completed,all',
             $prefix.'kind' => 'required_with:'.$prefix.'reference|nullable|in:profiles,claims,updates,imports',
             $prefix.'reference' => 'nullable|integer|min:1'];
     }

@@ -104,6 +104,8 @@ class AccountExportController extends Controller
             $conversations->addSelect('direct_kind');
         }
         $sections = ['conversation-metadata' => DB::query()->fromSub($conversations, 'export_records')];
+        $ips = DB::table('member_ip_records')->where('user_id', $member)->selectRaw('user_id AS export_id, registered_ip, last_ip');
+        $sections['account-ip-metadata'] = DB::query()->fromSub($ips, 'export_records');
         if (Schema::hasTable('member_avatars')) {
             $avatar = DB::table('member_avatars')->where('user_id', $member)
                 ->selectRaw('user_id AS export_id, CASE WHEN image_path IS NULL THEN 0 ELSE 1 END AS has_picture, updated_at');

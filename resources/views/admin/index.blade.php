@@ -4,6 +4,9 @@
         $restricted = array_sum(array_column($queues, 'restricted'));
     @endphp
     <div class="page-intro admin-dashboard-heading"><h1>Moderation inbox</h1><div class="inline-actions"><a href="/admin/members" class="button button-outline">Members</a>@can('manage-theme')<a href="/admin/publication-policy" class="button button-outline">Moderation policy</a>@endcan</div></div>
+    <section class="panel admin-dashboard-network" aria-label="Content management"><h2>Manage content</h2><div class="admin-dashboard-shortcuts">
+        @foreach(\App\Support\AdminNavigation::contentLinks() as [$href, $label, $icon])<a href="{{ $href }}"><x-icon :name="$icon" size="19"/>{{ $label }}</a>@endforeach
+    </div></section>
     <section class="panel admin-inbox" id="admin-queues" aria-label="Moderation queues" tabindex="-1" data-section-link-target>
         <div class="admin-inbox-header"><div><h2>Pending reviews</h2><p>{{ number_format($reviewable) }} ready to review · {{ number_format($queueTotal) }} outstanding</p></div>
             <form method="get" action="/admin" class="admin-inbox-filter">

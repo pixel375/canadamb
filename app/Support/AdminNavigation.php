@@ -20,9 +20,7 @@ final class AdminNavigation
                 ['/admin/members', 'Members', 'person'],
                 ['/admin/announcements', 'Site announcements', 'news'],
             ];
-            $groups['Business management'] = [
-                ['/admin/business-ownership', 'Ownership directory', 'person'],
-            ];
+            $groups['Content management'] = self::contentLinks();
         }
         if (! $network && Gate::forUser($user)->allows('moderate-community')) {
             $groups['Local moderation'] = [['/admin/community', 'Discussions & events', 'discussions']];
@@ -66,14 +64,28 @@ final class AdminNavigation
         return $groups;
     }
 
+    public static function contentLinks(): array
+    {
+        return array_values(array_filter([
+            ['/admin/community', 'Discussions, replies & events', 'discussions'],
+            ['/admin/moderation', 'Marketplace listings', 'shopping-bag'],
+            ['/admin/business-review?history=all', 'Businesses & updates', 'building'],
+            ['/admin/jobs', 'Job listings', 'briefcase'],
+            config('network.property_drafts') ? ['/admin/properties', 'Real estate listings', 'house'] : null,
+            ['/admin/business-ownership', 'Business ownership', 'person'],
+            ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,
+        ]));
+    }
+
     public static function active(array $groups, string $path): ?string
     {
         $path = '/'.ltrim($path, '/');
         $best = null;
         foreach ($groups as $links) {
             foreach ($links as [$url]) {
-                if (($path === $url || ($url !== '/admin' && str_starts_with($path, $url.'/')))
-                    && strlen($url) > strlen($best ?? '')) {
+                $route = parse_url($url, PHP_URL_PATH);
+                if (($path === $route || ($route !== '/admin' && str_starts_with($path, $route.'/')))
+                    && strlen($route) > strlen((string) parse_url($best ?? '', PHP_URL_PATH))) {
                     $best = $url;
                 }
             }

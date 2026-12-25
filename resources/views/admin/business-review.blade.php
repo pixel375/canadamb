@@ -1,6 +1,6 @@
 <x-layouts.admin title="Business review">
     <div class="page-intro">
-        <div><h1>Business review</h1></div>
+        <div><h1>Manage businesses</h1></div>
         <div class="inline-actions">
             <a class="button button-outline" href="/admin/business-ownership">Ownership lookup</a>
             @if(\Illuminate\Support\Facades\Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']))
@@ -12,10 +12,10 @@
         </div>
     </div>
     <x-admin-moderation-navigation/>
-    <x-query-filter-chips path="/admin/business-review" :scoped="false" :filters="$filters" :remove-together="['kind' => ['reference']]" :labels="['history' => ($filters['history'] ?? 'pending') === 'completed' ? 'Completed records' : null, 'location' => $places->firstWhere('id', $filters['location'] ?? null)?->name, 'q' => 'Search: '.($filters['q'] ?? ''), 'kind' => ucfirst($filters['kind'] ?? ''), 'reference' => 'Record #'.($filters['reference'] ?? '')]"/>
+    <x-query-filter-chips path="/admin/business-review" :scoped="false" :filters="$filters" :remove-together="['kind' => ['reference']]" :labels="['history' => match ($filters['history'] ?? 'pending') {'completed' => 'Completed records', 'all' => 'All records', default => null}, 'location' => $places->firstWhere('id', $filters['location'] ?? null)?->name, 'q' => 'Search: '.($filters['q'] ?? ''), 'kind' => ucfirst($filters['kind'] ?? ''), 'reference' => 'Record #'.($filters['reference'] ?? '')]"/>
     <x-saved-search-disclosure :filters="$filters" :defaults="['history' => 'pending']">
     <form method="get" action="/admin/business-review" class="panel form-stack mb-4">
-        <div class="form-grid"><label>Queue<select name="history"><option value="pending" @selected(!$history)>Pending reviews</option><option value="completed" @selected($history)>Completed records</option></select></label><label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label><label>Search<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Business or update"></label><label>Record type<select name="kind"><option value="">All types</option>@foreach(['profiles' => 'Profiles', 'claims' => 'Claims', 'updates' => 'Updates', 'imports' => 'Imports'] as $key => $label)<option value="{{ $key }}" @selected(($filters['kind'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label><label>Record reference<input type="number" min="1" name="reference" value="{{ $filters['reference'] ?? '' }}"><small class="field-note">Choose a record type for an exact reference.</small></label></div>
+        <div class="form-grid"><label>Queue<select name="history"><option value="all" @selected(($filters['history'] ?? 'pending') === 'all')>All records</option><option value="pending" @selected(($filters['history'] ?? 'pending') === 'pending')>Pending reviews</option><option value="completed" @selected($history)>Completed records</option></select></label><label>Community<select name="location"><option value="">All communities</option>@foreach($places as $place)<option value="{{ $place->id }}" @selected((int) ($filters['location'] ?? 0) === $place->id)>{{ $place->name }}</option>@endforeach</select></label><label>Search<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Business or update"></label><label>Record type<select name="kind"><option value="">All types</option>@foreach(['profiles' => 'Profiles', 'claims' => 'Claims', 'updates' => 'Updates', 'imports' => 'Imports'] as $key => $label)<option value="{{ $key }}" @selected(($filters['kind'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label><label>Record reference<input type="number" min="1" name="reference" value="{{ $filters['reference'] ?? '' }}"><small class="field-note">Choose a record type for an exact reference.</small></label></div>
         <div class="inline-actions"><button class="button button-primary">Filter reviews</button><a class="button button-outline" href="/admin/business-review">Reset</a></div>
     </form>
     </x-saved-search-disclosure>
@@ -29,7 +29,7 @@
                 @foreach($item->locations as $branch)<p>{{ $branch->location->name }} · {{ $branch->address }}</p>@endforeach
                 <p>{{ $item->description }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business&amp;target_reference={{ $item->id }}">Related reports</a>@endif
-                @if($history)
+                @if($item->status !== 'pending')
                     <p class="field-note">{{ ucfirst($item->status) }}</p>
                     @if($item->status === 'active')
                         <form method="post" action="/admin/business-review/{{ $item->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $item->profileVersion() }}"><input type="hidden" name="simple_review" value="1"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
@@ -50,7 +50,7 @@
         <h2>Ownership claims</h2>
         @forelse($claims as $claim)
             <article class="admin-review-card form-stack"><div><h3>{{ $claim->name }}</h3>
-                @if($history)
+                @if($claim->status !== 'pending')
                     <p class="field-note">{{ ucfirst($claim->status) }} · Claim #{{ $claim->id }}</p></div>
                 @else
                 <p class="field-note">Claim #{{ $claim->id }}</p><p>Account email · {{ $claim->email }}</p><p>Business contact · {{ $claim->contact_email }}</p></div>
@@ -71,7 +71,7 @@
             <article class="admin-review-card form-stack"><div><h3>{{ $update->title }}</h3><p class="field-note">Update #{{ $update->id }}</p><p>{{ $update->branch->business->name }} · {{ $update->branch->location->name }} · {{ ucfirst($update->type) }}</p></div>
                 <p class="prose-text">{{ $update->body }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business-update&amp;target_reference={{ $update->id }}">Related reports</a>@endif
-                @if($history)
+                @if($update->status !== 'pending')
                     <p class="field-note">{{ ucfirst($update->status) }}</p>
                     @if($update->status === 'approved')
                         <form method="post" action="/admin/business-updates/{{ $update->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><input type="hidden" name="simple_review" value="1"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
