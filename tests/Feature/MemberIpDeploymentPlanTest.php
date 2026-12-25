@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Support\StagedActivationPlan;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -11,6 +12,15 @@ use Tests\TestCase;
 class MemberIpDeploymentPlanTest extends TestCase
 {
     use DatabaseMigrations;
+
+    public function runDatabaseMigrations(): void
+    {
+        // This test exercises a missing table. Start from a disposable fresh
+        // schema, and let the next RefreshDatabase test rebuild its own schema.
+        // Legacy SQLite migration down methods cannot roll back all indexes.
+        $this->artisan('migrate:fresh', $this->migrateFreshUsing())->assertSuccessful();
+        RefreshDatabaseState::$migrated = false;
+    }
 
     public function test_single_exact_ip_schema_is_only_allowed_in_reviewed_private_preflight(): void
     {
