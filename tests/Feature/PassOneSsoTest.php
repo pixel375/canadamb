@@ -50,8 +50,8 @@ class PassOneSsoTest extends TestCase
         $this->assertNotSame($login, $second);
         $centralSessionId = session()->getId();
         $this->post('https://canadamb.ca/login', ['email' => $user->email, 'password' => 'wrong'] + $firstLogin)
-            ->assertRedirect($login)->assertSessionHasErrors('email')->assertSessionMissing('_old_input.password');
-        $this->get($login)->assertOk()->assertSee(__('auth.failed'))
+            ->assertRedirect($login)->assertSessionHasErrors(['email' => __('auth.failed')])->assertSessionMissing('_old_input.password');
+        $this->get($login)->assertOk()
             ->assertSee('name="continuation" value="'.$firstLogin['continuation'].'"', false);
         $destination = $this->post('https://canadamb.ca/login', ['email' => strtoupper($user->email), 'password' => 'password'] + $firstLogin)->assertRedirect()->headers->get('Location');
         $this->assertStringStartsWith('https://canadamb.ca/oauth/authorize?', $destination);

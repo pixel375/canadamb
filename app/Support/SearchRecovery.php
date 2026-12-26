@@ -24,7 +24,8 @@ final class SearchRecovery
             return redirect(LocationScope::detailUrl('/'.$request->path()))->withErrors($error->errors())->withInput($old)
                 ->header('Cache-Control', 'private, no-store');
         }
-        if (! $request->isMethodSafe() && ! $request->expectsJson() && $request->hasSession() && $error->redirectTo === null) {
+        if (! $request->isMethodSafe() && ! $request->expectsJson() && $request->hasSession()
+            && ($error->redirectTo === null || $error->redirectTo === url()->previous())) {
             self::keepEditor($error, $request);
         }
 

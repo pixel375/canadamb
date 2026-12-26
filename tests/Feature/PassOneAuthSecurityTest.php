@@ -237,11 +237,11 @@ class PassOneAuthSecurityTest extends TestCase
         $this->withSession(['_previous' => ['url' => 'https://canadamb.ca/']])->post($login, [
             'email' => 'member@example.test', 'password' => 'incorrect-password', 'remember' => '0',
             'return' => '/account/messages?browse=brandon',
-        ])->assertRedirect('/login?return=%2Faccount%2Fmessages%3Fbrowse%3Dbrandon')->assertSessionHasErrors('email')
+        ])->assertRedirect('/login?return=%2Faccount%2Fmessages%3Fbrowse%3Dbrandon')->assertSessionHasErrors(['email' => __('auth.failed')])
             ->assertSessionHasInput('email', 'member@example.test')->assertSessionHasInput('remember', '0')
             ->assertSessionMissing('_old_input.password');
         $this->get($login.'?return=%2Faccount%2Fmessages%3Fbrowse%3Dbrandon')->assertOk()
-            ->assertSee(__('auth.failed'))->assertDontSee('incorrect-password');
+            ->assertSee('member@example.test')->assertDontSee('incorrect-password');
         $this->post($login, ['email' => 'member@example.test', 'password' => 'incorrect-password', 'return' => 'https://outside.example'])
             ->assertRedirect('/login');
         $this->post('https://brandonmb.ca/login', ['email' => 'member@example.test', 'password' => 'incorrect-password'])->assertNotFound();

@@ -23,9 +23,9 @@ class PrivateOperationalMonitorTest extends TestCase
             Log::spy();
             $monitor->checkFreshness();
             $monitor->checkFreshness();
-            Log::shouldHaveReceived('warning')->once()->with('External gate monitoring needs review.', [
+            Log::shouldHaveReceived('warning', ['External gate monitoring needs review.', [
                 'observations' => ['canadamb.ca' => 'missing', 'brandonmb.ca' => 'missing'],
-            ]);
+            ]])->once();
             $monitor->recordGates(['canadamb.ca' => 'security_review', 'brandonmb.ca' => 'availability_review'], true);
             $state = $monitor->read();
             $this->assertSame('security_review', $state['gates']['canadamb.ca']['open']);
@@ -44,9 +44,9 @@ class PrivateOperationalMonitorTest extends TestCase
             $this->travel(46)->minutes();
             $monitor->checkFreshness();
             $monitor->checkFreshness();
-            Log::shouldHaveReceived('warning')->once()->with('External gate monitoring needs review.', [
+            Log::shouldHaveReceived('warning', ['External gate monitoring needs review.', [
                 'observations' => ['canadamb.ca' => 'stale', 'brandonmb.ca' => 'stale'],
-            ]);
+            ]])->once();
             $this->assertSame('security_review', $monitor->read()['gates']['canadamb.ca']['open']);
             $monitor->recordGates(['canadamb.ca' => 'healthy', 'brandonmb.ca' => 'healthy'], false);
             $monitor->checkFreshness();
