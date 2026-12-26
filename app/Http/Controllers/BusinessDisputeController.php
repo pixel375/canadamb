@@ -47,7 +47,7 @@ class BusinessDisputeController extends Controller
                 'business_id' => $item->id, 'claimant_id' => $id, 'site_id' => $request->attributes->get('site')->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            ReportNotices::send('admin-ownership-report', $dispute);
+            ReportNotices::send(ReportNotices::OWNERSHIP_KIND, $dispute);
             Audit::record('business.dispute-submitted', $id, context: ['business' => $item->id, 'dispute' => $dispute]);
         }, attempts: 3);
 

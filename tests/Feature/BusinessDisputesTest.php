@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Business;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\ReportNotices;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -55,10 +56,13 @@ class BusinessDisputesTest extends TestCase
         $this->post($queue.'/'.$id, [])->assertForbidden();
         $this->post($queue.'/'.$id, $decision)->assertForbidden();
         $this->actingAs($reviewer)->get($queue)->assertSee($data['contact_email']);
-        $alert = DB::table('owner_notifications')->where('kind', 'admin-ownership-report')->where('user_id', $reviewer->id)->sole();
+        $alert = DB::table('owner_notifications')->where('kind', ReportNotices::OWNERSHIP_KIND)->where('user_id', $reviewer->id)->sole();
         $this->get('https://canadamb.ca/account/notifications')->assertOk()
             ->assertSee($claimant->name.' reported '.$business->name)->assertSee('Incorrect ownership')
             ->assertSee('href="/admin/business-disputes?reference='.$id.'"', false)->assertSee('Review ownership report');
+        $legacyAlert = clone $alert;
+        $legacyAlert->kind = 'admin-ownership-report';
+        $this->assertSame(ReportNotices::details($alert), ReportNotices::details($legacyAlert));
         $this->post('https://canadamb.ca/account/notifications/updates/'.$alert->id.'/open')
             ->assertStatus(303)->assertRedirect('/businesses/dispute-test');
         $this->get('https://canadamb.ca/admin?review_type=ownership-disputes')->assertOk()

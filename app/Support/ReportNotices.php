@@ -10,7 +10,11 @@ use Illuminate\Support\Facades\DB;
 
 final class ReportNotices
 {
-    public const KINDS = ['admin-report', 'admin-listing-report', 'admin-ownership-report'];
+    public const OWNERSHIP_KIND = 'admin-ownership';
+
+    private const LEGACY_OWNERSHIP_KIND = 'admin-ownership-report';
+
+    public const KINDS = ['admin-report', 'admin-listing-report', self::OWNERSHIP_KIND, self::LEGACY_OWNERSHIP_KIND];
 
     public static function eligible(User $user, string $kind): ?Builder
     {
@@ -22,7 +26,7 @@ final class ReportNotices
             'admin-report' => ContentReports::enabled() ? ContentReports::reviewQueue($user->id) : null,
             'admin-listing-report' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')
                 ->where('listing_reports.reporter_id', '!=', $user->id)->where('listings.user_id', '!=', $user->id)->select('listing_reports.*'),
-            'admin-ownership-report' => BusinessDisputes::enabled() ? DB::table('business_disputes')->where('claimant_id', '!=', $user->id)
+            self::OWNERSHIP_KIND, self::LEGACY_OWNERSHIP_KIND => BusinessDisputes::enabled() ? DB::table('business_disputes')->where('claimant_id', '!=', $user->id)
                 ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_id', 'business_disputes.business_id')->where('user_id', $user->id)) : null,
             default => null,
         };
@@ -52,7 +56,7 @@ final class ReportNotices
         return match ($kind) {
             'admin-report' => 'content_reports.id',
             'admin-listing-report' => 'listing_reports.id',
-            'admin-ownership-report' => 'business_disputes.id',
+            self::OWNERSHIP_KIND, self::LEGACY_OWNERSHIP_KIND => 'business_disputes.id',
         };
     }
 
@@ -69,7 +73,8 @@ final class ReportNotices
         $reporter = User::whereKey($report->reporter_id ?? $report->claimant_id ?? null)->value('name') ?? 'Former member';
         $management = null;
         $live = null;
-        if ($alert->kind === 'admin-ownership-report') {
+        $ownership = in_array($alert->kind, [self::OWNERSHIP_KIND, self::LEGACY_OWNERSHIP_KIND], true);
+        if ($ownership) {
             $business = Business::find($report->business_id);
             $title = $business?->name ?? 'Business';
             $reason = 'Incorrect ownership';
@@ -101,6 +106,6 @@ final class ReportNotices
         }
 
         return ['text' => $reporter.' reported '.$title.' — '.$reason, 'target' => $live ?? $management, 'management' => $management,
-            'ownership' => $alert->kind === 'admin-ownership-report'];
+            'ownership' => $ownership];
     }
 }
