@@ -16,7 +16,7 @@
             @endforeach
         </nav>
         <div class="browse-workspace">
-            <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleCount) open @endif>
+            <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
                 <summary><x-icon name="search" size="18"/> <span>Filter updates @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
                 <form class="panel filter-bar" action="/business-updates" method="get">
                     <label>Search updates<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Offers, news and announcements"></label>

@@ -113,18 +113,19 @@ const http = require('node:http');
         const weatherPage = await weatherContext.newPage();
         let calls = 0;
         let stale = false;
+        let observedAt = Date.now();
         await weatherPage.clock.install({time: new Date()});
         await weatherPage.route('**/local-weather/*', route => {
             calls++;
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({weather: {
-                temperature_c: -12, condition: 'Cloudy', observed_at: Math.floor(Date.now() / 1000) - (stale ? 3 * 3600 : 0)
+                temperature_c: -12, condition: 'Cloudy', observed_at: Math.floor(observedAt / 1000) - (stale ? 3 * 3600 : 0)
             }}) });
         });
         await weatherPage.goto(liveLocal);
         await weatherPage.locator('[data-manitoba-clock]').first().waitFor({ state: 'attached' });
         check(calls === 0, 'Hidden mobile drawer fetched weather');
         await weatherPage.locator('#site-menu-open').click();
-        await weatherPage.locator('.drawer-local-context [data-weather-value]').waitFor({ state: 'visible' });
+        await weatherPage.waitForFunction(() => document.querySelector('.drawer-local-context [data-weather-value]')?.textContent.includes('-12°C'));
         check(calls === 1, 'Mobile drawer did not deduplicate weather fetch');
         check((await weatherPage.locator('.drawer-local-context [data-weather-value]').innerText()).includes('-12°C · Cloudy'), 'Weather missing');
         check(await weatherPage.evaluate(() => {
@@ -154,12 +155,30 @@ const http = require('node:http');
         stale = true;
         await weatherPage.clock.fastForward(46 * 60 * 1000);
         check(calls === 1, 'Suspended page requested weather');
+        const weatherResponse = response => /\/local-weather\/\d+$/.test(response.url());
+        const resumedWeather = weatherPage.waitForResponse(weatherResponse);
         await weatherPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-        await weatherPage.locator('.drawer-local-context [data-local-weather]').waitFor({state:'hidden'});
+        await resumedWeather;
         check(calls === 2, 'Restored page did not refresh overdue weather exactly once');
+        check((await weatherPage.locator('.drawer-local-context [data-weather-value]').innerText()).includes('-12°C'), 'Temporary failure discarded a usable observation');
         await weatherPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
         await weatherPage.clock.runFor(100);
-        check(calls === 2, 'Restored weather refresh was duplicated');
+        await weatherPage.clock.fastForward(9 * 60 * 1000);
+        check(calls === 2, 'Temporary weather failure retried inside the cache backoff');
+        stale = false;
+        observedAt = await weatherPage.evaluate(() => Date.now());
+        const recoveredWeather = weatherPage.waitForResponse(weatherResponse);
+        await weatherPage.clock.fastForward(2 * 60 * 1000);
+        await recoveredWeather;
+        check(calls === 3, 'Visible weather did not recover after its first backoff');
+
+        stale = true;
+        await weatherPage.setViewportSize({ width: 1440, height: 900 });
+        await weatherPage.reload();
+        await weatherPage.waitForFunction(() => document.querySelector('.local-context-bar [data-weather-value]')?.textContent === 'Weather unavailable');
+        const forecastLink = weatherPage.locator('.local-context-bar .weather-forecast-link');
+        check(await forecastLink.isVisible() && /\/local-weather\/\d+\/forecast$/.test(await forecastLink.getAttribute('href')), 'Forecast navigation disappeared without current weather');
+        check(calls === 4, 'Unavailable page made more than one initial weather request');
         await weatherContext.close();
 
         // Isolated DOM fixture using the real site module. All push APIs and

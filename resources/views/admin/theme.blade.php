@@ -68,7 +68,7 @@
             <p class="field-note" x-show="contrast('{{ $mode }}')" style="display:none">{{ ucfirst($mode) }} preview has text contrast below 4.5:1.</p>
         @endforeach
         @if($warnings)<ul class="notice notice-error">@foreach($warnings as $warning)<li>{{ $warning }}</li>@endforeach</ul>@endif
-        <div class="inline-actions"><button class="button button-primary" name="action" value="draft">Save theme</button><button class="button button-outline" type="button" x-on:click="selected = 'blue'; preset()">Reset to defaults</button></div>
+        <div class="inline-actions"><button class="button button-primary">Save theme</button><button class="button button-outline" type="button" x-on:click="selected = 'blue'; preset()">Reset to defaults</button></div>
     </form>
-    <p class="field-note">Changes apply across the network when saved. <a class="text-link" href="/admin/settings">Configuration history and restoration</a></p>
+    <p class="field-note">Changes apply across the network when saved.</p>
 </x-layouts.admin>

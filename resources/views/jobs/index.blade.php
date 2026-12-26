@@ -20,7 +20,7 @@
             $resettableFilterCount = collect($filters)->filter(fn ($value, $field) => filled($value) && !in_array($field, ['location', 'page'], true) && ($field !== 'sort' || $value !== 'newest'))->count();
             $visibleFilterCount = $resettableFilterCount + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
         @endphp
-        <details class="search-disclosure browse-sidebar" @if($errors->any() || $visibleFilterCount) open @endif>
+        <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search jobs @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
@@ -31,7 +31,7 @@
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/jobs?'.http_build_query(['location' => \App\Support\LocationScope::jobValue(request()->attributes->get('site')->location), 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <x-more-filters :expand-active="true" :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">
+            <x-more-filters :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay', 'sort']">
             <label>Employer<input type="search" name="employer" maxlength="140" value="{{ $filters['employer'] ?? '' }}" placeholder="Business name"></label>
             <label>Workplace<select name="workplace"><option value="">Any workplace</option>@foreach(\App\Support\JobBoard::WORKPLACES as $id => $label)<option value="{{ $id }}" @selected(($filters['workplace'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <label>Pay period<select name="pay_unit"><option value="">Any pay period</option><option value="hour" @selected(($filters['pay_unit'] ?? null) === 'hour')>Hourly</option><option value="year" @selected(($filters['pay_unit'] ?? null) === 'year')>Annual</option></select></label>

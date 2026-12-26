@@ -35,7 +35,7 @@
                 @if($places->isNotEmpty())<x-community-id-filter :places="$places" :selected="$filters['location'] ?? null" field="location" label="Community" empty-label="All my communities"/>@endif
                 <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $key => $name)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $name }}</option>@endforeach</select></label>
                 <label>Sort by<select name="sort">@foreach(['newest' => 'Newest first', 'oldest' => 'Oldest first', 'price-low' => 'Lowest price', 'price-high' => 'Highest price', 'expiry' => 'Earliest expiry'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
-                <x-more-filters :expand-active="true" :filters="$filters" :fields="['expiry', 'reference']">
+                <x-more-filters :fields="['expiry', 'reference']">
                     <label>Publication period<select name="expiry"><option value="">Any publication period</option><option value="soon" @selected(($filters['expiry'] ?? '') === 'soon')>Expires within 7 days</option><option value="ended" @selected(($filters['expiry'] ?? '') === 'ended')>Publication ended</option></select></label>
                 <label>Listing reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
                 </x-more-filters>

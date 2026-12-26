@@ -195,7 +195,7 @@ class AdvertisingController extends Controller
 
     private function owned(Request $request, int $business): Business
     {
-        abort_unless(CommercialRecords::enabled(), 404);
+        abort_unless(CommercialRecords::internalWorkspace($request->user()), 404);
 
         return Business::where('status', 'active')->managedBy($request->user()->id, ['owner'])->findOrFail($business);
     }

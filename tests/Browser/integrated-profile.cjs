@@ -122,6 +122,7 @@ async function pwaAcceptance(browser, storageState, check) {
         for (const host of [main, city]) {
             for (const width of [390, 1440]) {
                 await page.setViewportSize({ width, height: 900 });
+                await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' });
                 await visit(host, '/account/saved');
                 // Use a real first Tab, not programmatic focus: the shortcut must be
                 // both reachable and actually painted above the masthead.
@@ -159,6 +160,7 @@ async function pwaAcceptance(browser, storageState, check) {
                     await page.setViewportSize({ width: 1440, height: 900 });
                     await drawer.waitFor({ state: 'hidden' });
                     await page.waitForFunction(() => document.activeElement?.matches('.masthead .brand'));
+                    await page.setViewportSize({ width, height: 900 });
                 }
                 await page.getByRole('heading', { name: 'Saved listings', exact: true }).waitFor();
                 check(await page.getByRole('link', { name: 'Browser QA oak bookshelf', exact: true }).count() > 0, 'Existing ordinary bookmark missing');
@@ -195,6 +197,7 @@ async function pwaAcceptance(browser, storageState, check) {
                 await card.getByRole('link', { name: 'Browser discovery weekend Brandon', exact: true }).click();
                 await page.waitForURL(url => url.origin === host && /^\/events\/\d+$/.test(url.pathname));
                 check(await page.getByRole('link', { name: 'Join event discussion' }).isVisible(), 'Linked discussion missing');
+                check(await page.locator('a[href="#event-details"]').count() === 0, 'Event detail repeats its section link');
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Event detail layout overflows');
                 const back = page.getByRole('link', { name: 'Back to results', exact: true });
                 await back.focus();
@@ -205,6 +208,16 @@ async function pwaAcceptance(browser, storageState, check) {
                 check(await card.count() === 1 && await period.inputValue() === 'week', 'Return lost selected result or date');
                 await visit(host, '/events?period=weekend&q=No+matching+discovery+fixture' + scope);
                 check(await page.getByText('No upcoming events match these filters.', { exact: true }).isVisible(), 'Events empty state missing');
+
+                await visit(host, '/events?month=2026-12&category=community' + scope);
+                check(await page.locator('main select[name="category"]').count() === 1, 'Events has duplicate category controls');
+                check(await page.locator('main select[name="period"]').count() === 1, 'Events has duplicate period controls');
+                await page.locator('#event-category').selectOption('sports');
+                await page.waitForURL(url => url.searchParams.get('category') === 'sports' && url.searchParams.get('month') === '2026-12');
+                await page.getByLabel('Calendar month').fill('2027-01');
+                await page.waitForURL(url => url.searchParams.get('month') === '2027-01' && url.searchParams.get('category') === 'sports');
+                check(await page.locator('details.browse-sidebar').evaluate(el => !el.open), 'Calendar navigation opened advanced filters');
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Calendar layout overflows');
                 await visit(host, '/account/notifications');
                 check(await page.locator('details.notification-settings').count() === 1, 'Integrated notification preferences missing');
                 check(await page.locator('[data-push-register]').count() === 0, 'Push registration exposed without valid key');

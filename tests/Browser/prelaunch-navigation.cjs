@@ -365,11 +365,9 @@ const fs = require('node:fs');
                     await categoryForm.getByRole('button', { name: 'Search', exact: true }).click();
                     await page.waitForURL(url => url.searchParams.get('platform') === 'PlayStation' && url.searchParams.get('condition') === 'good');
                     await checkActiveFilters();
-                    check(await advanced.evaluate(el => el.open), 'Active advanced filter should remain expanded');
+                    check(!(await advanced.evaluate(el => el.open)), 'Advanced filters opened after applying a filter');
+                    await advanced.locator('summary').click();
                     check(await categoryForm.locator('select[name="condition"]').inputValue() === 'good', 'Applied condition was not retained');
-                    await advanced.locator('summary').click();
-                    check(!(await advanced.evaluate(el => el.open)), 'Active advanced filter cannot be collapsed manually');
-                    await advanced.locator('summary').click();
                     check(await categoryForm.locator('select[name="condition"]').isVisible(), 'Applied advanced filter cannot be reopened');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Gaming filters overflow mobile');
                 }

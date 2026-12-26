@@ -74,6 +74,19 @@ class CommentReplyTest extends TestCase
         $this->get($url)->assertOk()->assertSee($child->body)->assertSee('Comment removed')->assertDontSee($parent->body)->assertDontSee('Replying to '.$author->name);
         $this->get($url.'/replies/'.$parent->id)->assertNotFound();
         $this->actingAs($author)->get('https://canadamb.ca/account/community-notifications')->assertOk()->assertDontSee('replied to your comment.');
+
+        $withdrawn = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Private withdrawn parent fixture.']);
+        $withdrawn->forceFill(['status' => 'approved'])->save();
+        $surviving = $thread->replies()->create(['author_id' => $member->id, 'body' => 'Visible reply after owner removal.']);
+        $surviving->forceFill(['status' => 'approved'])->save();
+        DB::table('community_reply_links')->insert(['reply_id' => $surviving->id, 'parent_reply_id' => $withdrawn->id]);
+        $this->post('https://brandonmb.ca/account/replies/'.$withdrawn->id.'/withdraw', [
+            'version' => $withdrawn->contentVersion(), 'from' => 'discussion',
+        ])->assertRedirect('/community/'.$thread->id.'#discussion-replies');
+        foreach ([$url, $local] as $portal) {
+            $this->get($portal)->assertOk()->assertSee($surviving->body)->assertSee('Comment removed')->assertDontSee($withdrawn->body);
+            $this->get($portal.'?reply_to='.$withdrawn->id)->assertNotFound();
+        }
     }
 
     public function test_unfollowed_parent_author_is_notified_only_when_preferences_allow_it(): void

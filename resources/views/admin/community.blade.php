@@ -8,10 +8,10 @@
     <section class="panel" id="threads" tabindex="-1" data-section-link-target><h2>Discussions</h2>
         @forelse($threads as $item)
             <article class="admin-review-card form-stack">
-                <div><h3>{{ $item->title }}</h3><p class="field-note">Discussion #{{ $item->id }}</p>@if($live = \App\Support\ContentReports::livePath('discussion', $item))<a class="text-link" href="{{ $live }}" target="_blank" rel="noopener noreferrer">View live content</a>@endif<p>{{ $item->author?->name ?? 'Former member' }} · {{ $item->location?->name ?? 'Manitoba' }} · {{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
+                <div><h3>@if($live = \App\Support\ContentReports::livePath('discussion', $item))<a class="text-link" href="{{ $live }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p class="field-note">Discussion #{{ $item->id }}</p><p>{{ $item->author?->name ?? 'Former member' }} · {{ $item->location?->name ?? 'Manitoba' }} · {{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
                 <p class="prose-text">{{ $item->body }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=discussion&amp;target_reference={{ $item->id }}">Related reports</a>@endif
-                @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/threads/'.$item->id" :approved="$item->status === 'approved'" :thread-controls="true" :pinned="$item->pinned" :locked="$item->locked" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record · no moderation actions available.</p>@endif
+                @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/threads/'.$item->id" :approved="$item->status === 'approved'" :thread-controls="true" :pinned="$item->pinned" :locked="$item->locked" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
             </article>
         @empty<p>No discussions to moderate.</p>@endforelse
         {{ $threads->links() }}
@@ -20,8 +20,8 @@
     @if(empty($filters['kind']) || $filters['kind'] === 'replies')
     <section class="panel" id="replies" tabindex="-1" data-section-link-target><h2>Replies</h2>
         @forelse($replies as $item)
-            <article class="admin-review-card form-stack"><h3>{{ $item->thread->title }}</h3><p class="field-note">Reply #{{ $item->id }}</p>@if($live = \App\Support\ContentReports::livePath('reply', $item))<a class="text-link" href="{{ $live }}" target="_blank" rel="noopener noreferrer">View live content</a>@endif<p>{{ $item->author?->name ?? 'Former member' }}</p><p class="prose-text">{{ $item->body }}</p>
-                <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>@if($reportLinks)<a class="text-link" href="/admin/content-reports?type=reply&amp;target_reference={{ $item->id }}">Related reports</a>@endif @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/replies/'.$item->id" :approved="$item->status === 'approved'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record · no moderation actions available.</p>@endif
+            <article class="admin-review-card form-stack"><h3>@if($live = \App\Support\ContentReports::livePath('reply', $item))<a class="text-link" href="{{ $live }}">{{ $item->thread->title }}</a>@else{{ $item->thread->title }}@endif</h3><p class="field-note">Reply #{{ $item->id }}</p><p>{{ $item->author?->name ?? 'Former member' }}</p><p class="prose-text">{{ $item->body }}</p>
+                <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>@if($reportLinks)<a class="text-link" href="/admin/content-reports?type=reply&amp;target_reference={{ $item->id }}">Related reports</a>@endif @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/replies/'.$item->id" :approved="$item->status === 'approved'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
             </article>
         @empty<p>No replies awaiting review.</p>@endforelse
         {{ $replies->links() }}
@@ -30,14 +30,14 @@
     @if(empty($filters['kind']) || $filters['kind'] === 'events')
     <section class="panel" id="events" tabindex="-1" data-section-link-target><h2>Events</h2>
         @forelse($events as $item)
-            <article class="admin-review-card form-stack"><h3>{{ $item->title }}</h3><p class="field-note">Event #{{ $item->id }}</p>@if($live = \App\Support\ContentReports::livePath('event', $item))<a class="text-link" href="{{ $live }}" target="_blank" rel="noopener noreferrer">View live content</a>@endif<p>{{ $item->location->name }} · {{ $item->venue }} · {{ $item->organizer }} · {{ $item->startLabel('M j, Y · g:i a T') }}</p>
+            <article class="admin-review-card form-stack"><h3>@if($live = \App\Support\ContentReports::livePath('event', $item))<a class="text-link" href="{{ $live }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p class="field-note">Event #{{ $item->id }}</p><p>{{ $item->location->name }} · {{ $item->venue }} · {{ $item->organizer }} · {{ $item->startLabel('M j, Y · g:i a T') }}</p>
                 <p class="prose-text">{{ $item->body }}</p>
                 @if($item->endLabel())<p>Ends {{ $item->endLabel('M j, Y · g:i a T') }}</p>@endif
                 @if($item->event_url)<a class="text-link" rel="noreferrer" href="{{ $item->event_url }}">{{ $item->event_url }}</a>@endif
                 <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=event&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if($item->cancellation_note && $localScope === null)<p>Private cancellation note · {{ $item->cancellation_note }}</p>@endif
-                @if(in_array($item->status, ['pending', 'approved', 'cancelled'], true))<x-community-moderation-form :path="'/admin/community/events/'.$item->id" :approved="$item->status !== 'pending'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record · no moderation actions available.</p>@endif
+                @if(in_array($item->status, ['pending', 'approved', 'cancelled'], true))<x-community-moderation-form :path="'/admin/community/events/'.$item->id" :approved="$item->status !== 'pending'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
             </article>
         @empty<p>No events awaiting review.</p>@endforelse
         {{ $events->links() }}

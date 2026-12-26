@@ -42,8 +42,8 @@ class CommercialRecordsTest extends TestCase
     public function test_pending_campaign_edit_is_private_versioned_and_owner_scoped(): void
     {
         config(['network.commercial_planning_records' => true]);
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'network_admin']);
+        $other = User::factory()->create(['role' => 'network_admin']);
         $admin = User::factory()->create(['role' => 'super_admin']);
         $business = Business::create(['slug' => 'campaign-revision', 'name' => 'Campaign Revision', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
@@ -87,7 +87,7 @@ class CommercialRecordsTest extends TestCase
 
     public function test_private_campaign_and_trial_workflows_do_not_publish_ads(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'network_admin']);
         $stranger = User::factory()->create();
         $admin = User::factory()->create(['role' => 'super_admin']);
         $business = Business::create(['slug' => 'campaign-test', 'name' => 'Campaign Test', 'category' => 'services', 'status' => 'active']);
@@ -108,12 +108,31 @@ class CommercialRecordsTest extends TestCase
         $campaign = AdvertisingCampaign::sole();
         $this->assertSame('pending', $campaign->status);
         $this->assertNull($campaign->estimated_cents);
+        $ordinaryRole = $stranger->fresh()->role;
+        $owner->forceFill(['role' => $ordinaryRole])->save();
+        $this->actingAs($owner);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $profile = $host.'/account/businesses/'.$business->id;
+            $advertising = $profile.'/advertising';
+            $this->get($profile)->assertOk()->assertDontSee('href="'.$advertising.'"', false)
+                ->assertDontSee('href="/account/businesses/'.$business->id.'/advertising"', false);
+            $this->get($advertising)->assertNotFound();
+            $this->get($advertising.'/export')->assertNotFound();
+            $this->post($advertising, $data)->assertNotFound();
+            $this->get($advertising.'/'.$campaign->id.'/edit')->assertNotFound();
+            $this->put($advertising.'/'.$campaign->id, $data)->assertNotFound();
+            $this->post($advertising.'/'.$campaign->id.'/withdraw')->assertNotFound();
+        }
+        $this->assertSame('pending', $campaign->fresh()->status);
+        $this->assertDatabaseCount('advertising_campaigns', 1);
+
         $export = 'https://canadamb.ca/account/data-export';
         $this->get($export)->assertOk()->assertSee('Advertising requests (1)');
         $input = ['current_password' => 'password', 'section' => 'advertising-requests'];
         $this->post($export, $input)->assertOk()->assertJsonCount(1, 'records')->assertJsonPath('records.0.title', $data['title'])
             ->assertJsonMissingPath('records.0.reviewer_id')->assertJsonMissingPath('records.0.review_note')->assertJsonMissingPath('records.0.rate_revision_id');
         $this->actingAs($stranger)->post($export, $input)->assertOk()->assertJsonCount(0, 'records');
+        $owner->forceFill(['role' => 'network_admin'])->save();
         $this->actingAs($owner);
         $this->get($path)->assertOk()->assertSee($data['title']);
         $this->get($path.'?placement=home-banner&site_id='.$site->id)->assertOk()->assertSee($data['title']);

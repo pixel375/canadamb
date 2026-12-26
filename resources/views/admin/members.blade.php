@@ -1,5 +1,5 @@
 <x-layouts.admin title="Members">
-    <div class="page-intro"><div><h1>Members</h1></div><a class="button button-outline" href="/admin">Moderation inbox</a></div>
+    <div class="page-intro"><div><h1>Members</h1></div></div>
     <x-saved-search-disclosure :filters="$filters" default-sort="newest">
     <form method="get" action="/admin/members" class="panel form-stack">
         <div class="form-grid">

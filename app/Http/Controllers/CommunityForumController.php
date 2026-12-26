@@ -289,7 +289,9 @@ class CommunityForumController extends Controller
         }
         $returnPath = $this->replyReturnPath($item, $origin);
 
-        return view('community.edit-reply', compact('item', 'origin', 'returnPath', 'returnFilters'));
+        $needsReview = ! $this->keepsReplyApproval($request, $item->thread, $item);
+
+        return view('community.edit-reply', compact('item', 'origin', 'returnPath', 'returnFilters', 'needsReview'));
     }
 
     public function updateReply(Request $request, int $reply)
@@ -304,7 +306,7 @@ class CommunityForumController extends Controller
             $data['return_filters'] = $this->workspaceReturnFilters($request, replies: true);
             $changed = $item->body !== $data['body'];
             if ($changed) {
-                $approvedEdit = $item->status === 'approved' && PublicationPolicy::allows('replies', $request->user(), $thread->location_id);
+                $approvedEdit = $this->keepsReplyApproval($request, $thread, $item);
                 $item->forceFill(['body' => $data['body'], 'status' => $approvedEdit ? 'approved' : 'pending'])->save();
                 Audit::record('community.reply.edited', $request->user()->id, context: ['reply' => $reply]);
             }
@@ -313,6 +315,11 @@ class CommunityForumController extends Controller
         }, attempts: 3);
 
         return redirect($returnPath)->with('status', $changed ? ($approved ? 'Reply updated.' : 'Reply submitted for review.') : 'No changes. Your reply status is unchanged.');
+    }
+
+    private function keepsReplyApproval(Request $request, CommunityThread $thread, CommunityReply $reply): bool
+    {
+        return $reply->status === 'approved' && PublicationPolicy::allows('replies', $request->user(), $thread->location_id);
     }
 
     private function replyReturnPath(CommunityReply $item, array $origin): string

@@ -9,8 +9,6 @@
         unset($wideFilters['sort']);
     }
     $wideUrl = '/events?'.http_build_query($wideFilters + ['location' => '']);
-    $categories = array_diff_key($returnFilters, ['category' => true, 'page' => true]);
-    $categoryUrl = fn (?string $category) => '/events'.(($query = http_build_query($categories + ($category ? ['category' => $category] : []))) ? '?'.$query : '');
     $createEventUrl = app(\App\Support\Community::class)->enabled($eventSite, 'community') ? '/community/new?type=event' : '/events/new';
     if ($eventSite->isNetwork() && ($place || \App\Support\LocationScope::explicitAll($eventSite))) {
         $createEventUrl .= (str_contains($createEventUrl, '?') ? '&' : '?').'location='.rawurlencode($place?->slug ?? '');
@@ -23,12 +21,8 @@
             @if(app(\App\Support\Community::class)->enabled($eventSite, 'community'))<a class="button button-outline" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community', $place) }}"><x-icon name="discussions" size="17"/> Discussions</a>@endif
             @auth<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events') }}">My events</a>@endauth
         </div>
-        @php
-            $periodParams = array_diff_key($returnFilters, ['period' => true, 'month' => true, 'day' => true, 'page' => true]);
-            $periodUrl = fn (?string $period) => '/events'.(($query = http_build_query($periodParams + ($period ? ['period' => $period] : []))) ? '?'.$query : '');
-        @endphp
         <form class="browse-compact-selector mb-4" method="get" action="/events">
-            @foreach(array_diff_key($periodParams, ['category' => true]) as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+            @foreach(array_diff_key($returnFilters, array_flip(['category', 'period', 'page'])) as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
             <label class="sr-only" for="event-period">Period</label><select id="event-period" name="period" data-quick-filter>
                 @foreach(['' => 'All upcoming', 'weekend' => 'This weekend', 'week' => 'Next 7 days', 'today' => 'Today', 'month' => 'Next 30 days'] as $key => $label)<option value="{{ $key }}" @selected(($filters['period'] ?? '') === $key)>{{ $label }}</option>@endforeach
             </select>
@@ -42,19 +36,16 @@
             <summary><x-icon name="search" size="18"/> <span>Event filters @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/events" class="panel filter-bar">
             <label>Search events<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
-            <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\Community::EVENTS as $id => $label)<option value="{{ $id }}" @selected(($filters['category'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <label>Period<select name="period"><option value="">All upcoming</option>@foreach(['today' => 'Today', 'week' => 'Next 7 days', 'weekend' => 'This weekend', 'month' => 'Next 30 days'] as $key => $label)<option value="{{ $key }}" @selected(($filters['period'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-            <label>Calendar month<input type="month" name="month" value="{{ $filters['month'] ?? '' }}"></label>
-            <label>Specific date<input type="date" name="day" value="{{ $filters['day'] ?? '' }}"></label>
+            @foreach(array_intersect_key($returnFilters, array_flip(['category', 'period', 'month', 'day'])) as $key => $value)
+                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+            @endforeach
             @if($places->isNotEmpty())
                 <x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>
                 <x-marketplace-radius :selected="$filters['radius'] ?? null"/>
             @elseif(\App\Support\CommunityRadius::point($eventSite->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/events?'.http_build_query(['location' => $eventSite->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
-            @if($eventSite->isNetwork())
-                <label>Sort by<select name="sort"><option value="upcoming">Upcoming first</option><option value="nearest" @selected(($filters['sort'] ?? null) === 'nearest')>Nearest community</option></select></label>
-            @endif
+            @if(($filters['sort'] ?? null) === 'nearest')<input type="hidden" name="sort" value="nearest">@endif
             <button class="button button-primary">Filter events</button>
             @if($activeCount)<a class="text-link" href="{{ $clearUrl }}">Clear filters</a>@endif
         </form>
@@ -69,7 +60,16 @@
                 $calendarUrl = fn (array $values) => '/events?'.http_build_query(\App\Support\LocationScope::preserveAll($calendarFilters + $values));
             @endphp
             <section class="panel mb-4" aria-label="Monthly event calendar">
-                <div class="item-row"><a class="text-link" href="{{ $calendarUrl(['month' => $month->subMonth()->format('Y-m')]) }}">Previous</a><h2>{{ $month->format('F Y') }}</h2><a class="text-link" href="{{ $calendarUrl(['month' => $month->addMonth()->format('Y-m')]) }}">Next</a></div>
+                <div class="event-calendar-navigation">
+                    <a class="text-link" href="{{ $calendarUrl(['month' => $month->subMonth()->format('Y-m')]) }}" aria-label="Previous month">Previous</a>
+                    <form method="get" action="/events">
+                        @foreach($calendarFilters as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
+                        <label class="sr-only" for="event-calendar-month">Calendar month</label>
+                        <input type="month" id="event-calendar-month" name="month" value="{{ $currentMonth }}" pattern="[0-9]{4}-[0-9]{2}" required data-quick-filter>
+                        <noscript><button class="button button-outline" type="submit">Go</button></noscript>
+                    </form>
+                    <a class="text-link" href="{{ $calendarUrl(['month' => $month->addMonth()->format('Y-m')]) }}" aria-label="Next month">Next</a>
+                </div>
                 <div class="calendar-grid">
                     @foreach(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday)<span class="calendar-label">{{ $weekday }}</span>@endforeach
                     @for($i = 1; $i < $month->dayOfWeekIso; $i++)<span aria-hidden="true"></span>@endfor
@@ -90,7 +90,7 @@
                             <div class="form-stack mt-2">@foreach($entries as $entry)
                                 <div><a class="text-link" href="{{ $eventDetailUrl($entry->id) }}">{{ $entry->title }}</a><p class="field-note">{{ $entry->venue }}</p></div>
                             @endforeach
-                            <a class="text-link" href="{{ $calendarUrl(['month' => $currentMonth, 'day' => $date]) }}">View all events this day</a></div>
+                            @if(!isset($filters['day']) && $calendar[$date] > count($entries))<a class="text-link" href="{{ $calendarUrl(['month' => $currentMonth, 'day' => $date]) }}">View all events this day</a>@endif</div>
                         </details>
                     @endforeach
                     @if(!$agenda || (isset($filters['day']) && !isset($agenda[$filters['day']])))<p class="field-note">No upcoming events in this selection.</p>@endif
@@ -98,7 +98,7 @@
             </section>
         @else<a class="button button-outline mb-4" href="/events?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['month' => isset($filters['day']) ? substr($filters['day'], 0, 7) : now('America/Winnipeg')->format('Y-m')])) }}">{{ isset($filters['day']) ? 'Open selected month’s calendar' : 'Open this month’s calendar' }}</a>@endif
         @if($items->total())
-            <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">Calendar snapshot · {{ min($items->total(), 50) }} of {{ $items->total() }} events, earliest first. Future updates are not synchronized.</span></div>
+            <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">{{ min($items->total(), 50) }} of {{ $items->total() }} events · Downloaded events won’t update automatically.</span></div>
         @endif
         <div class="section-heading"><h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2><x-distance-sort path="/events" :filters="$returnFilters" default-label="Upcoming first"/></div>
         <div class="browse-feed">

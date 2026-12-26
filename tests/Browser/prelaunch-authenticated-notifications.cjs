@@ -385,7 +385,7 @@ const fs = require('node:fs');
                 const response = await page.goto(host + route);
                 check(response && response.ok(), 'Filtered browse request failed: ' + route);
                 const sidebar = page.locator('.browse-workspace > details.browse-sidebar');
-                check(await sidebar.evaluate(el => el.open) === (route.startsWith('/jobs') || route.startsWith('/real-estate')), 'Unexpected filter disclosure state: ' + route);
+                check(!(await sidebar.evaluate(el => el.open)), 'Applied search opened the filter panel: ' + route);
                 check(await sidebar.locator('summary').first().textContent().then(value => value.includes('active filter')), 'Active filter count missing: ' + route);
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Filtered browse overflow: ' + route + ' at ' + width);
             }
@@ -968,7 +968,7 @@ const fs = require('node:fs');
                 if (path === '/admin') {
                     check(await adminPage.locator('.section-links a').count() === 0, 'Redundant admin overview shortcuts');
                     check(await adminPage.locator('#admin-queues').isVisible(), 'Moderation dashboard missing');
-                    check(await adminPage.locator('.admin-inbox-history').count() === 1 && !(await adminPage.locator('.admin-inbox-history').evaluate(el => el.parentElement.open)), 'Historical queues should be collapsed');
+                    check(await adminPage.locator('.admin-inbox-history, .admin-dashboard-shortcuts').count() === 0, 'Management navigation is duplicated');
                     check(await adminPage.locator('.admin-inbox-row').count() > 0, 'Unified review records missing');
                     if (width === 1440) {
                         const navSearch = adminPage.locator('#admin-section-search');
@@ -1012,7 +1012,7 @@ const fs = require('node:fs');
         check((await adminFilters.locator(':scope > summary').innerText()).includes('1 active filter'), 'Admin portal search filter count missing');
         await adminFilters.locator(':scope > summary').click();
         check(await adminFilters.locator('input[name="q"]').inputValue() === 'Brandon', 'Admin portal search did not retain the query');
-        await adminPage.locator('[data-admin-portal]').getByRole('link', { name: 'Manage portal' }).click();
+        await adminPage.locator('[data-admin-portal] h2').getByRole('link').click();
         check(await adminPage.getByRole('heading', { name: 'Community appearance and utilities' }).isVisible(), 'Local experience settings missing');
         const experienceForm = adminPage.locator('form[action$="/experience"]');
         await experienceForm.locator('select[name="clock_format"]').selectOption('24');
@@ -1051,7 +1051,9 @@ const fs = require('node:fs');
         check(await adminPage.locator('.commercial-sponsored-label').count() === 3, 'Sponsored previews missing');
         await adminPage.setViewportSize({ width: 390, height: 900 });
         await adminPage.goto(host + '/admin/settings');
-        check(await adminPage.getByRole('heading', { name: 'Configuration revision history' }).isVisible(), 'Configuration history missing');
+        const revisions = adminPage.locator('#configuration-revision-history');
+        check(!(await revisions.evaluate(el => el.open)), 'Configuration history should start collapsed');
+        await revisions.locator(':scope > summary').click();
         check(await adminPage.locator('form[action="/admin/settings/publish"]').count() === 0, 'Settings should not require a separate publish');
         check(await adminPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Configuration history overflows mobile');
         check(await adminPage.locator('#configuration-revision-history').getByText('Currently published', { exact: true }).count() === 1, 'Published configuration history must identify exactly one current revision');

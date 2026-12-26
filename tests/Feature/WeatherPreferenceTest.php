@@ -151,6 +151,27 @@ class WeatherPreferenceTest extends TestCase
         $this->assertSame('neutral', WeatherPresentation::icon('Unknown'));
     }
 
+    public function test_forecast_recovers_after_the_provider_cache_backoff(): void
+    {
+        $this->travelTo(now('America/Winnipeg')->setTime(12, 0));
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $path = 'https://brandonmb.ca/local-weather/'.$brandon->id.'/forecast';
+        $date = now('America/Winnipeg')->toDateString();
+        Http::fake(['https://api.weatherapi.com/v1/forecast.json*' => Http::sequence()
+            ->push([], 503)
+            ->push(['forecast' => ['forecastday' => [[
+                'date' => $date, 'day' => ['maxtemp_c' => -3, 'mintemp_c' => -15, 'condition' => ['text' => 'Clear']],
+            ]]]])]);
+        $this->get('https://brandonmb.ca/')->assertOk()
+            ->assertSee('href="/local-weather/'.$brandon->id.'/forecast"', false);
+        $this->get($path)->assertOk()->assertSee('Forecast unavailable')->assertSee('Try again');
+        $this->get($path)->assertOk()->assertSee('Forecast unavailable');
+        Http::assertSentCount(1);
+        $this->travel(11)->minutes();
+        $this->get($path)->assertOk()->assertSee('Daily outlook')->assertSee('Clear');
+        Http::assertSentCount(2);
+    }
+
     public function test_custom_lookup_saves_only_a_member_selected_verified_manitoba_match_and_can_reset(): void
     {
         $member = User::factory()->create();

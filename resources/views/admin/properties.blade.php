@@ -1,5 +1,5 @@
 <x-layouts.admin title="Private property review">
-    <div class="page-intro"><div><h1>Private property review</h1><p>Verify advertising authority, seller role, property information and photo privacy before recording a private review. Review does not publish a property.</p></div></div>
+    <div class="page-intro"><div><h1>Private property review</h1><p>Review advertising authority, listing details and photo privacy. Listings stay private.</p></div></div>
     <x-admin-queue-filters path="/admin/properties" :filters="$filters" :counts="$counts" :statuses="$statuses" :places="$places" search-label="Search property title or description" reference-label="Property reference"/>
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ($items->currentPage() > 1 ? ['page' => $items->currentPage()] : []))
     @php($returnQuery = $returnFilters ? '?'.http_build_query(['return_filters' => $returnFilters], '', '&', PHP_QUERY_RFC3986) : '')

@@ -89,13 +89,21 @@ class PublicationPolicyTest extends TestCase
         $this->assertSame('approved', CommunityReply::sole()->status);
         $this->assertDatabaseHas('community_notifications', ['user_id' => $member->id, 'reply_id' => CommunityReply::sole()->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'community.reply.auto-approved', 'actor_id' => null]);
+        $reply = CommunityReply::sole();
+        $editor = 'https://brandonmb.ca/account/replies/'.$reply->id;
+        $this->get($editor.'/edit')->assertOk()->assertDontSee('approval before');
+        $this->put($editor, ['body' => 'I can help with planting on Saturday.', 'version' => $reply->contentVersion()])
+            ->assertRedirect('/account/replies')->assertSessionHas('status', 'Reply updated.');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/community/'.$thread->id)->assertOk()->assertSee('I can help with planting on Saturday.');
+        }
         $this->actingAs($member)->put('https://brandonmb.ca/account/listings/'.$active->id, array_replace($listing, ['title' => 'Edited established desk', 'version' => $active->reviewVersion()]))->assertRedirect();
         $this->assertSame('pending', $active->fresh()->status);
         $this->actingAs($admin)->post($url, ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
             'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual']])->assertRedirect();
         $this->actingAs($fresh)->post('https://brandonmb.ca/community/'.$thread->id.'/replies', ['body' => 'This later reply requires review.'])->assertRedirect();
         $this->assertDatabaseHas('community_replies', ['body' => 'This later reply requires review.', 'status' => 'pending']);
-        $this->assertDatabaseHas('community_replies', ['body' => 'I can help with planting.', 'status' => 'approved']);
+        $this->assertDatabaseHas('community_replies', ['body' => 'I can help with planting on Saturday.', 'status' => 'approved']);
     }
 
     public function test_community_restrictions_cannot_be_bypassed_by_the_provincial_portal_or_ordinary_site_edits(): void

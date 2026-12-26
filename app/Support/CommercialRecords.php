@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Business;
 use App\Models\Site;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,6 +14,11 @@ final class CommercialRecords
     {
         return (bool) config('network.commercial_planning_records')
             && Schema::hasTable('advertising_campaigns') && Schema::hasTable('business_entitlements');
+    }
+
+    public static function internalWorkspace(?User $user): bool
+    {
+        return ($user?->can('manage-network') ?? false) && self::enabled();
     }
 
     public static function eligible(Business $business, Site $site, string $placement): bool

@@ -1480,32 +1480,32 @@ if (weatherWidgets.length) {
     const drawer = document.getElementById('site-drawer');
     let suspended = false;
     const visible = () => !suspended && !document.hidden && (desktop.matches || drawer?.open);
-    let lastAttempt = 0, observedAt = 0, pending = false, timer;
-    const hideWeather = () => {
+    const observationLimit = 2 * 60 * 60 * 1000;
+    let nextAttempt = 0, observedAt = 0, failedAttempts = 0, pending = false, timer;
+    const displayWeather = value => {
         for (const widget of weatherWidgets) {
-            widget.hidden = true;
+            widget.querySelector('[data-weather-value]').textContent = value;
         }
     };
     const schedule = () => {
         clearTimeout(timer);
         if (!visible()) return;
         const now = Date.now();
-        const next = Math.min(lastAttempt + 45 * 60 * 1000, observedAt ? observedAt + 2 * 60 * 60 * 1000 : Infinity);
+        const next = Math.min(nextAttempt, observedAt ? observedAt + observationLimit : Infinity);
         timer = setTimeout(loadWeather, Math.max(1000, next - now));
     };
     const loadWeather = async () => {
         clearTimeout(timer);
         const now = Date.now();
-        if (observedAt && now >= observedAt + 2 * 60 * 60 * 1000) {
+        if (observedAt && now >= observedAt + observationLimit) {
             observedAt = 0;
-            hideWeather();
+            displayWeather('Weather unavailable');
         }
         // Weather is optional; leave initial navigation and its images/assets
         // uncontended. A visible drawer still fetches immediately after load.
         if (document.readyState !== 'complete' || !visible() || pending) return;
-        if (lastAttempt && now - lastAttempt < 45 * 60 * 1000) { schedule(); return; }
+        if (now < nextAttempt) { schedule(); return; }
         pending = true;
-        lastAttempt = now;
         const controller = new AbortController();
         const deadline = setTimeout(() => controller.abort(), 10000);
         try {
@@ -1514,16 +1514,20 @@ if (weatherWidgets.length) {
             const { weather, place } = await response.json();
             if (!weather || !Number.isFinite(weather.temperature_c) || Math.abs(weather.temperature_c) > 80 ||
                 !Number.isFinite(weather.observed_at) || typeof weather.condition !== 'string' || !weather.condition.trim() ||
-                weather.condition.length > 80 || weather.observed_at * 1000 <= Date.now() - 7200000 ||
+                weather.condition.length > 80 || weather.observed_at * 1000 <= Date.now() - observationLimit ||
                 weather.observed_at * 1000 > Date.now() + 300000) throw new Error('Weather unavailable');
             observedAt = weather.observed_at * 1000;
-            for (const widget of weatherWidgets) {
-                widget.querySelector('[data-weather-value]').textContent = (typeof place === 'string' && place ? place + ' · ' : '') + weather.temperature_c + '°C · ' + weather.condition;
-                widget.hidden = false;
-            }
+            displayWeather((typeof place === 'string' && place ? place + ' · ' : '') + weather.temperature_c + '°C · ' + weather.condition);
+            failedAttempts = 0;
+            nextAttempt = Date.now() + 45 * 60 * 1000;
         } catch {
-            observedAt = 0;
-            hideWeather();
+            // Match the provider cache's ten-minute negative TTL on the first retry.
+            failedAttempts = Math.min(failedAttempts + 1, 3);
+            nextAttempt = Date.now() + [10, 20, 45][failedAttempts - 1] * 60 * 1000;
+            if (!observedAt || observedAt + observationLimit <= Date.now()) {
+                observedAt = 0;
+                displayWeather('Weather unavailable');
+            }
         } finally { clearTimeout(deadline); pending = false; schedule(); }
     };
     desktop.addEventListener('change', loadWeather);
@@ -2250,8 +2254,8 @@ for (const root of document.querySelectorAll('[data-content-share]')) {
 }
 
 // Native topic/category selects avoid duplicate navigation; the submit remains usable without JS.
-for (const select of document.querySelectorAll('[data-quick-filter]')) {
-    select.addEventListener('change', () => select.form?.requestSubmit());
+for (const control of document.querySelectorAll('[data-quick-filter]')) {
+    control.addEventListener('change', () => control.form?.requestSubmit());
 }
 for (const avatar of document.querySelectorAll('[data-member-avatar-image]')) {
     const fallback = () => { avatar.hidden = true; };

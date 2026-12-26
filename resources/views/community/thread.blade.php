@@ -111,7 +111,7 @@
                             </div>
                             @if($parent = $parents[$reply->id] ?? null)
                                 @if($parent->status !== 'approved')
-                                    <div class="discussion-parent-reference"><small>Replying to</small><em>Comment removed</em></div>
+                                    <div class="discussion-parent-reference"><small>Replying to</small><em>{{ in_array($parent->status, ['withdrawn', 'rejected'], true) ? 'Comment removed' : 'Comment unavailable' }}</em></div>
                                 @else
                                 <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id, $browseContext) }}">
                                     <small>Replying to {{ $parent->author_name ?? 'Former member' }}</small>

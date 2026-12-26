@@ -148,13 +148,6 @@
 
                     </a>
                 @endif
-                @if($newsEnabled)
-                    <a href="{{ $homeBrowseLink('/news') }}" class="home-explore-link">
-                        <span class="home-explore-icon"><x-icon name="news" size="23"/></span>
-                        <span><strong>News</strong><small>What's happening nearby</small></span>
-
-                    </a>
-                @endif
                     <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="map" size="23"/></span>
                         <span><strong>Communities</strong><small>Explore cities and towns</small></span>
@@ -171,7 +164,7 @@
                     @forelse($articles as $article)
                                                 <article class="panel home-news-card"><p class="section-label">{{ \App\Support\News::CATEGORIES[$article->category] }} · {{ $article->location?->name ?? 'Manitoba' }}</p><h3>@if($preview ?? false){{ $article->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a>@endif</h3><p>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($article->body), 150) }}</p><p class="field-note">{{ $article->source->name }} · {{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}</p></article>
                     @empty
-                        <div class="panel home-news-empty"><x-icon name="news" size="26"/><div><h3>No published news here yet</h3><p>Check the local news section for source-attributed reports and public notices.</p>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">Browse news</a>@endunless</div></div>
+                        <div class="panel home-news-empty"><x-icon name="news" size="26"/><div><h3>No published news here yet</h3></div></div>
                     @endforelse
                 </div>
             </section>

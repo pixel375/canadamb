@@ -11,10 +11,6 @@
     <div class="container page-shell">
         <?php $site = request()->attributes->get('site'); ?>
         <nav class="discussion-breadcrumb" aria-label="Event navigation">
-            @if(app(\App\Support\Community::class)->enabled($site, 'community'))
-                <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/community', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Discussions</a>
-                <x-icon name="chevron" size="14"/>
-            @endif
             <a class="button button-outline event-return-link" href="{{ $browseReturn ?? \App\Support\LocationScope::browseUrl($site, '/events', \App\Support\LocationScope::currentBrowsing($site)) }}" data-event-return>{{ $browseReturn ? 'Back to results' : 'Events calendar' }}</a>
         </nav>
         <header class="panel public-business-hero">
@@ -24,7 +20,7 @@
                     <p class="event-date-only">Date only · Time not specified</p>
                 @endif
                 <p>{{ $item->venue }} · {{ $item->location->name }}</p>
-                <div class="detail-quick-actions inline-actions"><a class="button button-outline" href="#event-details">Event details</a><x-content-share :url="$canonical"/></div>
+                <div class="detail-quick-actions inline-actions"><x-content-share :url="$canonical"/></div>
             </div>
         </header>
         @if($item->status === 'cancelled')<p class="notice notice-error"><strong>Cancelled</strong> · This event is no longer scheduled.</p>@endif
@@ -38,7 +34,7 @@
                 @endif
             </div>
             <aside class="public-profile-aside"><section class="panel form-stack">
-                <h2 id="event-details" tabindex="-1" data-section-link-target>Event details</h2><x-content-report-link type="event" :target="$item->id"/>
+                <h2 id="event-details">Event details</h2><x-content-report-link type="event" :target="$item->id"/>
                 <div class="business-contact-row"><x-icon name="calendar" size="20"/><div><h3>When</h3><p><time datetime="{{ $item->startDateValue() }}">{{ $item->startLabel('l, F j, Y · g:i a T') }}</time>@if($item->endLabel()) to <time datetime="{{ $item->endDateValue() }}">{{ $item->endLabel('M j · g:i a T') }}</time>@endif</p></div></div>
                 <div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>Venue</h3><p>{{ $item->venue }} · {{ $item->location->name }}</p></div></div>
                 <div class="business-contact-row"><x-icon name="person" size="20"/><div><h3>Organizer</h3><p>{{ $item->organizer }}</p></div></div>
@@ -58,7 +54,6 @@
                 @if($seriesAvailable)<a class="button button-outline" href="/events/{{ $item->id }}/series-calendar">Download upcoming published series (.ics)</a><p class="field-note">Calendar snapshot; future changes are not synchronized.</p>@endif
                 @if($item->event_url && $item->status === 'approved')<a class="button button-primary" rel="nofollow ugc" href="{{ $item->event_url }}">Event or ticket information</a>@endif
                 @if(auth()->id() === $item->author_id)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events', $ownerSeries ? ['series' => $ownerSeries->series_key, 'sort' => 'upcoming'] : []) }}">{{ $ownerSeries ? 'Manage this series' : 'Manage my events' }}</a>@endif
-                <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/events', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Find more local events</a>
             </section></aside>
         </div>
     </div>

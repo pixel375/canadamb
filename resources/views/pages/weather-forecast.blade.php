@@ -85,7 +85,7 @@
                 @endforeach
             </section>
         @else
-            <section class="panel weather-unavailable"><x-weather-symbol condition="Unavailable"/><h2>Forecast unavailable</h2><p>Weather forecast is temporarily unavailable for this community. Please try again later.</p></section>
+            <section class="panel weather-unavailable"><x-weather-symbol condition="Unavailable"/><h2>Forecast unavailable</h2><p>Weather data is temporarily unavailable.</p><a class="text-link" href="{{ request()->url() }}">Try again</a></section>
         @endif
         <p class="weather-disclaimer">Weather data by <a href="https://www.weatherapi.com/" rel="noreferrer">WeatherAPI.com</a>. Forecasts may be inaccurate or incomplete. Consult <a href="https://weather.gc.ca/" rel="noreferrer">official weather forecasts and warnings</a> for safety-critical decisions.</p>
     </div>

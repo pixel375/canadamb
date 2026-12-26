@@ -35,10 +35,10 @@
             {{ $reports->fragment('reports')->links() }}
     </section>
     <h2 id="listing-review-results" tabindex="-1" data-section-link-target>Listings for review ({{ $items->total() }})</h2>
+    <section class="panel" aria-labelledby="listing-review-results">
     @forelse($items as $item)
-        <article class="panel form-stack admin-review-card">
-            <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2>{{ $item->title }}</h2><p>{{ $item->seller?->name ?? 'Former member' }} · {{ $item->location->name }} · {{ $item->categoryRecord->name }} · {{ $item->priceLabel() }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
-                        @if($item->status === 'active' && $item->expires_at?->isFuture())<a class="text-link" href="/marketplace/{{ $item->id }}">Open public listing</a>@endif
+        <article class="form-stack admin-review-card">
+            <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h3>@if($item->status === 'active' && $item->expires_at?->isFuture())<a class="text-link" href="/marketplace/{{ $item->id }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p>{{ $item->seller?->name ?? 'Former member' }} · {{ $item->location->name }} · {{ $item->categoryRecord->name }} · {{ $item->priceLabel() }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
             @if($item->media->isNotEmpty())
                 <div class="listing-photo-preview">@foreach($item->media as $photo)<figure><a href="/marketplace/{{ $item->id }}/photo/{{ $photo->id }}" aria-label="Open photo {{ $loop->iteration }} for review"><img src="/marketplace/{{ $item->id }}/thumbnail/{{ $photo->id }}" alt="Listing photo {{ $loop->iteration }}" loading="lazy"></a><figcaption>{{ $loop->first ? 'Cover photo' : 'Photo '.$loop->iteration }}</figcaption></figure>@endforeach</div>
             @endif
@@ -60,6 +60,7 @@
                 <p class="field-note">Historical record · no moderation actions available.</p>
             @endif
         </article>
-    @empty<div class="panel"><p>There are no listings awaiting review.</p><a class="text-link" href="{{ '/admin/moderation'.($reportFilters ? '?'.http_build_query($reportFilters) : '').'#listing-review-results' }}">Reset listing filters</a></div>@endforelse
+    @empty<div><p>No listings match these filters.</p><a class="text-link" href="{{ '/admin/moderation'.($reportFilters ? '?'.http_build_query($reportFilters) : '').'#listing-review-results' }}">Reset listing filters</a></div>@endforelse
     {{ $items->fragment('listing-review-results')->links() }}
+    </section>
 </x-layouts.admin>

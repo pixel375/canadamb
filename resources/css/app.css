@@ -75,6 +75,13 @@ p { color: var(--muted); }
 .navigation nav a { flex-shrink: 0; }
 .community-activity { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 0 22px; }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.event-calendar-navigation { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.event-calendar-navigation form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.event-calendar-navigation input { width: auto; min-width: 0; max-width: 100%; }
+.event-calendar-navigation > a { display: inline-flex; min-height: 44px; align-items: center; }
+@media (max-width: 479px) {
+    .event-calendar-navigation form { order: -1; flex-basis: 100%; }
+}
 .calendar-label, .calendar-day { text-align: center; font-variant-numeric: tabular-nums; }
 .calendar-label { color: var(--muted); font-size: .75rem; padding-block: .35rem; }
 .calendar-day { padding-block: .45rem; border: 1px solid var(--border); border-radius: 5px; }
@@ -1762,7 +1769,13 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .admin-queue-filters { display:grid; gap:10px; margin-bottom:16px; }
 .admin-queue-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr)); gap:8px; }
 .admin-jump-links { margin:12px 0 16px; }
-.admin-review-card { min-width:0; overflow-wrap:anywhere; padding-block:16px; border-bottom:1px solid var(--border); }
+.admin-review-card { min-width:0; overflow-wrap:anywhere; gap:8px; padding-block:12px; border-bottom:1px solid var(--border); }
+.admin-review-card h3 { margin-block:0 4px; }
+.admin-workspace .item-row > div { min-width:0; overflow-wrap:anywhere; }
+:is(.admin-workspace, .browse-workspace, .public-profile-layout, .public-business-hero, .weather-page) .button {
+    min-width:0; max-width:100%; overflow-wrap:anywhere; text-align:center;
+}
+:is(.admin-workspace, .browse-workspace, .public-profile-layout, .public-business-hero, .weather-page) .button > svg { flex:none; }
 .admin-review-card:last-of-type { border-bottom:0; }
 .admin-review-card .text-link { white-space:normal; }
 .admin-audit-filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; align-items:end; }
@@ -2583,6 +2596,7 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 .weather-hour-day[open] > summary { border-bottom:1px solid var(--border); }
 .weather-hour-list { display:grid; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:124px; gap:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain; scroll-snap-type:x proximity; scrollbar-width:thin; padding:12px 6px; max-width:100%; }
 .weather-hour { display:grid; justify-items:center; gap:5px; align-content:start; text-align:center; border:0; border-radius:0; padding:6px 8px; scroll-snap-align:start; }
+.weather-hour-list:focus-visible { outline:2px solid var(--link); outline-offset:-3px; }
 .weather-hour + .weather-hour { border-left:1px solid var(--border); }
 .weather-hour time { font-size:.8rem; font-weight:650; color:var(--muted); }
 .weather-hour .weather-symbol { font-size:15px; }

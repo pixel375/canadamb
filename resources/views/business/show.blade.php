@@ -10,9 +10,10 @@
 <x-layouts.site :seo-title-override="$business->name.' in '.($multiCommunity ? 'Manitoba' : $branches->first()->location->name.' MB').' | CanadaMB Businesses'" :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured">
     <div class="container page-shell">
         @if($searchReturn)
-            <a class="button button-outline mb-4" href="{{ $searchReturn }}">Back to search results</a>
+            <a class="text-link mb-4" href="{{ $searchReturn }}">Back to search results</a>
+        @else
+            <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>
         @endif
-        <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>
         @php($profileMedia = \App\Support\BusinessMedia::approved($business->id))
         @if($cover = $profileMedia->firstWhere('kind', 'cover'))<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif
         <header class="panel public-business-hero">
@@ -22,7 +23,6 @@
                 <h1 class="verified-business-name">{{ $business->name }} @if($verifiedOwner)<span class="business-verified" role="img" aria-label="Verified business ownership" title="Verified business ownership"><x-icon name="check" size="20"/></span>@endif</h1>
                 <p>{{ $branches->pluck('location.name')->unique()->implode(' · ') }}</p>
                 <div class="detail-quick-actions inline-actions">
-                    @if($inquiryRecipient !== null)<a class="button button-primary" href="#business-message">Message business</a>@endif
                     <x-content-share :url="$canonical"/>
                 </div>
             </div>
@@ -74,7 +74,7 @@
                 @endif
                 @if(!$claimed)
                     <section class="panel form-stack">
-                        <h2>Own this business?</h2><p class="field-note">Claim your business for free during our introductory offer.</p>
+                        <h2>Own this business?</h2><p class="field-note">Claim this profile to manage your business information.</p>
                         @auth
                             <details @if($errors->any()) open @endif><summary>Claim business</summary>
                                 <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/claim') }}">

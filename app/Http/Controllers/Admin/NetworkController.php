@@ -62,7 +62,7 @@ use Illuminate\Validation\ValidationException;
 
 class NetworkController extends Controller
 {
-    public function index(Request $request, NetworkSettings $settings)
+    public function index(Request $request)
     {
         BoundedPages::validate($request);
         $filters = $request->validate(['queue' => 'nullable|in:all,attention', 'review_type' => 'nullable|string|max:80']);
@@ -83,7 +83,6 @@ class NetworkController extends Controller
             ['label' => 'Ownership claims', 'query' => DB::table('business_claims')->where('status', 'pending')->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_claims.business_id')->where('user_id', $reviewer)), 'url' => '/admin/business-review#claims', 'icon' => 'person'],
             ['label' => 'Business updates', 'query' => BusinessUpdate::where('status', 'pending')->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer)))->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer)))), 'url' => '/admin/business-review#updates', 'icon' => 'news'],
         ];
-        $listingCount = (clone $listingQuery)->count();
         if (config('network.property_drafts')) {
             $queues[] = ['label' => 'Private property reviews', 'query' => PropertyListing::where('status', 'submitted')->where('owner_id', '!=', $reviewer), 'url' => '/admin/properties', 'icon' => 'house'];
         }
@@ -248,19 +247,11 @@ class NetworkController extends Controller
         unset($queue);
         $inbox = new LengthAwarePaginator($rows, $reviewCount, 20, $page, ['path' => '/admin', 'query' => $selected !== '' ? ['review_type' => $selected] : []]);
         $queueTotal = array_sum(array_column($queues, 'total'));
-        $attentionCount = count(array_filter($queues, fn ($queue) => $queue['total'] > 0));
-        $attentionOnly = ($filters['queue'] ?? null) === 'attention';
-        $visibleQueues = $queues;
-
         return response()->view('admin.index', [
-            'queues' => $visibleQueues, 'queueTotal' => $queueTotal, 'attentionCount' => $attentionCount, 'attentionOnly' => $attentionOnly,
+            'queues' => $queues, 'queueTotal' => $queueTotal,
             'inbox' => $inbox, 'selected' => $selected,
-            'prelaunch' => (bool) config('network.prelaunch'),
             'recentAudit' => DB::table('audit_logs')->select('audit_logs.action', 'audit_logs.created_at', 'users.name')
                 ->leftJoin('users', 'users.id', '=', 'audit_logs.actor_id')->latest('audit_logs.id')->limit(6)->get(),
-            'sites' => Site::count(), 'active' => Site::where('status', 'active')->count(),
-            'locations' => Location::selectable()->count(), 'accounts' => User::count(),
-            'pending' => $listingCount, 'version' => $settings->state()->version,
         ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

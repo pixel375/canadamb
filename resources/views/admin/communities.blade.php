@@ -1,5 +1,5 @@
 <x-layouts.admin title="Community websites">
-    <div class="page-intro"><div><h1>Community websites</h1><p>Review portal settings, appearance, moderation and deployment readiness.</p></div><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div>
+    <div class="page-intro"><div><h1>Community websites</h1></div><a href="/admin/communities/new" class="button button-primary"><x-icon name="plus" size="16"/> Add a community</a></div>
     @if(\App\Support\CommunitySuggestions::enabled())<p><a class="text-link" href="/admin/community-suggestions">Requested communities</a></p>@endif
     <section class="panel form-stack">
         <x-saved-search-disclosure :filters="$filters">
@@ -12,7 +12,7 @@
             <div class="inline-actions"><button class="button button-primary">Filter portals</button><a href="/admin/communities" class="text-link">Clear filters</a></div>
         </form>
         </x-saved-search-disclosure>
-        <p class="field-note">{{ $sites->total() }} matching portal{{ $sites->total() === 1 ? '' : 's' }}. Readiness is based on saved operator confirmations, not a live DNS or TLS probe.</p>
+        <p class="field-note">{{ $sites->total() }} matching portal{{ $sites->total() === 1 ? '' : 's' }} · DNS and TLS reflect saved confirmations.</p>
     </section>
     <div class="admin-portal-grid">
         @forelse($sites as $community)
@@ -28,16 +28,15 @@
                     <div><h2><a class="text-link" href="/admin/communities/{{ $community->id }}">{{ $community->name }}</a></h2><p>{{ $community->domain?->host ?? 'Domain missing' }} · {{ $community->location?->name ?? 'All Manitoba' }}</p></div>
                     <span class="member-listing-status" data-status="{{ $community->status }}">{{ str($community->status)->replace('_', ' ')->title() }}</span>
                 </div>
-                <dl class="admin-portal-facts">
+                <details><summary>Configuration</summary><dl class="admin-portal-facts mt-2">
                     <div><dt>DNS / TLS</dt><dd>{{ $community->domain?->dns_confirmed_at ? 'Confirmed' : 'Unchecked' }} / {{ $community->domain?->tls_confirmed_at ? 'Confirmed' : 'Unchecked' }}</dd></div>
                     <div><dt>Theme</dt><dd>{{ $localTheme === 'inherit' ? 'Network · ' : 'Local · ' }}{{ \App\Support\Themes::LABELS[$effective['preset']] ?? 'Custom' }}</dd></div>
                     <div><dt>Clock</dt><dd>{{ ($effective['local_clock_enabled'] ?? true) ? (($effective['clock_format'] ?? '12').' hour') : 'Hidden' }}</dd></div>
                     <div><dt>Weather</dt><dd>{{ \App\Support\LocalWeather::configured($effective) ? 'Configured' : 'Off' }}</dd></div>
                     <div><dt>Modules</dt><dd>{{ $modules ?: 'None' }}</dd></div>
                     <div><dt>Local manual review</dt><dd>{{ $localRules->join(', ') ?: 'Inherits network policy' }}</dd></div>
-                </dl>
-                <div class="inline-actions"><a class="button button-outline" href="/admin/communities/{{ $community->id }}">Manage portal</a><a class="text-link" href="/admin/communities/{{ $community->id }}/preview">Preview portal</a></div>
-                <p class="field-note">Updated {{ $community->updated_at->format('Y-m-d') }}</p>
+                </dl></details>
+                <div><a class="text-link" href="/admin/communities/{{ $community->id }}/preview">Preview portal</a></div>
             </article>
         @empty
             <section class="panel"><p>No communities match these filters.</p></section>

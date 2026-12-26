@@ -1,7 +1,7 @@
 <x-layouts.admin title="News editorial">
     <div class="page-intro"><div><h1>News editorial</h1><p>Review source rights, dates and claims before publishing.</p></div></div>
     <section class="panel" id="news-sources">
-        <div class="section-heading"><h2>Sources</h2><a class="button button-outline" href="/admin/news/feed-health">Feed health history</a></div>
+        <h2>Sources</h2>
         @foreach($sources as $source)
             <div class="item-row"><div><h3>{{ $source->name }}</h3><p>{{ $source->url }} · {{ $source->reuse }}</p>
                 @if($source->feed_url)<p>Feed configured · {{ $source->poll_failures }} consecutive poll failures</p>@endif

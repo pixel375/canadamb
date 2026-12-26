@@ -32,7 +32,7 @@ final class AdminNavigation
             ];
         }
         if ($settings) {
-            $groups['Experience & configuration'] = [
+            $groups['Settings'] = [
                 ['/admin/settings', 'Global settings', 'settings'],
                 ['/admin/theme', 'Theme & appearance', 'moon'],
                 ['/admin/seo', 'SEO & search visibility', 'search'],
@@ -54,11 +54,12 @@ final class AdminNavigation
                 ['/admin/readiness', 'Launch readiness', 'shield'],
                 ['/admin/audit', 'Audit log', 'news'],
                 $settings ? ['/admin/media-inventory', 'Media inventory', 'photo'] : null,
+                $settings && PrivacyRequests::enabled() ? ['/admin/privacy-requests', 'Privacy requests', 'shield'] : null,
             ]));
         }
 
         if ($network && config('network.prelaunch')) {
-            $groups['Deferred work'] = [['/admin/newcomers', 'Newcomer source review (standby)', 'globe']];
+            $groups['Operations & privacy'][] = ['/admin/newcomers', 'Newcomer source review', 'globe'];
         }
 
         return $groups;
@@ -72,6 +73,7 @@ final class AdminNavigation
             ['/admin/business-review?history=all', 'Businesses & updates', 'building'],
             ['/admin/jobs', 'Job listings', 'briefcase'],
             config('network.property_drafts') ? ['/admin/properties', 'Real estate listings', 'house'] : null,
+            AgentProfiles::enabled() ? ['/admin/agent-profiles', 'Agent profiles', 'person'] : null,
             ['/admin/business-ownership', 'Business ownership', 'person'],
             ContentReports::enabled() ? ['/admin/content-reports', 'Content reports', 'shield'] : null,
         ]));
@@ -91,8 +93,14 @@ final class AdminNavigation
             }
         }
 
-        if ($best === null && isset($groups['Workspace']) && preg_match('~^/admin/(moderation|community|jobs|properties|agent-profiles|content-reports|business-review|business-verifications|business-media|business-changes|business-disputes|business-transfers|privacy-requests|community-suggestions|test-accounts)(?:/|$)~', $path)) {
-            return '/admin';
+        if ($best === null && isset($groups['Workspace'])) {
+            return match (true) {
+                preg_match('~^/admin/business-(?:verifications|media)(?:/|$)~', $path) === 1 => '/admin/business-review?history=all',
+                preg_match('~^/admin/business-(?:changes|disputes|transfers)(?:/|$)~', $path) === 1 => '/admin/business-ownership',
+                preg_match('~^/admin/community-suggestions(?:/|$)~', $path) === 1 => '/admin/communities',
+                preg_match('~^/admin/(?:public-opening|test-accounts|retention)(?:/|$)~', $path) === 1 => '/admin/readiness',
+                default => null,
+            };
         }
 
         return $best;

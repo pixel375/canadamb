@@ -8,9 +8,9 @@
     <section class="panel">
         @forelse($items as $item)
             <article class="admin-review-card form-stack">
-                <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h3>{{ $item->title }}</h3><p class="field-note">Job #{{ $item->id }} · Submitted {{ $item->created_at->diffForHumans() }}</p><p>{{ $item->branch->business->name }} · {{ $item->branch->location->name }} · {{ ucfirst($item->status) }}</p>
+                <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h3>@if($live = \App\Support\ContentReports::livePath('job', $item))<a class="text-link" href="{{ $live }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p class="field-note">Job #{{ $item->id }} · Submitted {{ $item->created_at->diffForHumans() }}</p><p>{{ $item->branch->business->name }} · {{ $item->branch->location->name }}</p>
                     <p>{{ \App\Support\JobBoard::TYPES[$item->employment_type] }} · {{ \App\Support\JobBoard::WORKPLACES[$item->workplace] }} · Closes {{ $item->closing_on->format('M j, Y') }}@if($item->payLabel()) · {{ $item->payLabel() }} CAD @endif</p>
-                    <a class="text-link" rel="noreferrer" href="{{ $item->apply_url }}">{{ $item->apply_url }}</a>
+                    <a class="text-link" rel="noreferrer" href="{{ $item->apply_url }}">Application website</a>
                 </div>
                 <p class="prose-text">{{ $item->description }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=job&amp;target_reference={{ $item->id }}">Related reports</a>@endif
@@ -24,7 +24,7 @@
                         <button class="button button-outline" name="action" value="reject">{{ $item->status === 'approved' ? 'Remove from public view' : 'Reject' }}</button>
                     </div>
                 </form>
-                @else<p class="field-note">Historical record · no moderation actions available.</p>@endif
+                @endif
             </article>
         @empty<p>No job postings match these filters.</p><a class="text-link" href="/admin/jobs">Reset job filters</a>@endforelse
         {{ $items->links() }}
