@@ -40,6 +40,28 @@ class MemberIpManagementTest extends TestCase
             ->assertDontSee('Shared IP');
     }
 
+    public function test_member_ip_uses_the_connection_address_and_own_export_and_follows_account_deletion(): void
+    {
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        MemberIps::registered($member->id, '2001:0db8::0020');
+        MemberIps::registered($other->id, '192.0.2.31');
+
+        $this->actingAs($member)->withServerVariables(['REMOTE_ADDR' => '2001:db8::21'])
+            ->withHeader('X-Forwarded-For', '192.0.2.99')->get('https://brandonmb.ca/')->assertOk();
+        $this->assertDatabaseHas('member_ip_records', [
+            'user_id' => $member->id, 'registered_ip' => '2001:db8::20', 'last_ip' => '2001:db8::21',
+        ]);
+        $this->post('https://brandonmb.ca/account/data-export', [
+            'current_password' => 'password', 'section' => 'account-ip-metadata', 'user_id' => $other->id,
+        ])->assertOk()->assertJsonCount(1, 'records')->assertJsonPath('records.0.registered_ip', '2001:db8::20')
+            ->assertJsonPath('records.0.last_ip', '2001:db8::21')->assertDontSee('192.0.2.31');
+
+        $member->delete();
+        $this->assertDatabaseMissing('member_ip_records', ['user_id' => $member->id]);
+        $this->assertDatabaseHas('member_ip_records', ['user_id' => $other->id]);
+    }
+
     public function test_content_management_menu_includes_active_and_pending_businesses(): void
     {
         $admin = User::factory()->create(['role' => 'super_admin']);

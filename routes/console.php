@@ -252,6 +252,9 @@ Artisan::command('messages:prune-orphan-documents', function () {
 });
 Schedule::command('messages:prune-orphan-documents')->daily()->withoutOverlapping(10);
 Schedule::command('passport:purge --hours=24')->daily()->withoutOverlapping(10);
+if (app()->isProduction() && ! config('network.staging') && config('app.url') === 'https://canadamb.ca') {
+    Schedule::command('network:record-monitoring freshness')->everyFiveMinutes()->withoutOverlapping(5);
+}
 if (config('network.news_polling') && ! config('network.prelaunch')) {
     Schedule::command('news:poll')->everyFiveMinutes()->withoutOverlapping(2);
 }

@@ -231,6 +231,33 @@ class PassOneAuthSecurityTest extends TestCase
         $this->assertSame(0, $user->fresh()->session_version);
     }
 
+    public function test_failed_sign_in_returns_to_the_same_form_without_previous_navigation(): void
+    {
+        $login = 'https://canadamb.ca/login';
+        $this->withSession(['_previous' => ['url' => 'https://canadamb.ca/']])->post($login, [
+            'email' => 'member@example.test', 'password' => 'incorrect-password', 'remember' => '0',
+            'return' => '/account/messages?browse=brandon',
+        ])->assertRedirect('/login?return=%2Faccount%2Fmessages%3Fbrowse%3Dbrandon')->assertSessionHasErrors('email')
+            ->assertSessionHasInput('email', 'member@example.test')->assertSessionHasInput('remember', '0')
+            ->assertSessionMissing('_old_input.password');
+        $this->get($login.'?return=%2Faccount%2Fmessages%3Fbrowse%3Dbrandon')->assertOk()
+            ->assertSee(__('auth.failed'))->assertDontSee('incorrect-password');
+        $this->post($login, ['email' => 'member@example.test', 'password' => 'incorrect-password', 'return' => 'https://outside.example'])
+            ->assertRedirect('/login');
+        $this->post('https://brandonmb.ca/login', ['email' => 'member@example.test', 'password' => 'incorrect-password'])->assertNotFound();
+    }
+
+    public function test_member_form_errors_return_to_the_editor_when_another_tab_was_used(): void
+    {
+        $member = User::factory()->withLaunchTerms()->create();
+        $this->actingAs($member)->withSession(['_previous' => ['url' => 'https://canadamb.ca/jobs']])
+            ->post('https://canadamb.ca/marketplace', ['title' => 'Keep this draft'])
+            ->assertRedirect('/marketplace/new')->assertSessionHasErrors()->assertSessionHasInput('title', 'Keep this draft');
+        $this->post('https://canadamb.ca/account/settings', ['name' => 'Keep this name'])
+            ->assertRedirect('/account/settings')->assertSessionHasErrors('version')->assertSessionHasInput('name', 'Keep this name');
+        $this->post('https://canadamb.ca/forgot-password', ['email' => 'invalid-email'])->assertRedirect('/forgot-password')->assertSessionHasErrors('email');
+    }
+
     public function test_malformed_credentials_render_validation_and_login_is_throttled(): void
     {
         $url = 'https://canadamb.ca/login';

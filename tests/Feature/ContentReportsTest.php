@@ -78,6 +78,8 @@ class ContentReportsTest extends TestCase
         $pending = CommunityThread::create(['author_id' => $author->id, 'location_id' => $location->id,
             'category' => 'general', 'title' => 'Pending unified inbox fixture', 'body' => 'A pending submission.']);
         $pending->forceFill(['status' => 'pending'])->save();
+        $waiting = $pending->replies()->create(['author_id' => $author->id, 'body' => 'Waiting for the parent discussion.']);
+        $waiting->forceFill(['status' => 'pending'])->save();
         $payload = ['reason' => 'spam', 'explanation' => 'Please inspect this specific public content.'];
         $this->actingAs($reporter)->post('https://canadamb.ca/account/report/discussion/'.$thread->id, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->post('https://canadamb.ca/account/report/reply/'.$reply->id, $payload)->assertRedirect()->assertSessionHasNoErrors();
@@ -90,10 +92,18 @@ class ContentReportsTest extends TestCase
             ->assertSee('action="/admin/community/threads/'.$pending->id.'"', false);
         $this->get($base.'?review_type=discussions')->assertOk()
             ->assertSee('Pending unified inbox fixture')->assertDontSee('Reported reply fixture.');
+        $this->get($base.'?review_type=replies')->assertOk()
+            ->assertViewHas('queues', function (array $queues) {
+                $replies = collect($queues)->firstWhere('key', 'replies');
+
+                return $replies['count'] === 0 && $replies['total'] === 0 && $replies['restricted'] === 0;
+            });
         $this->post($base.'/community/threads/'.$pending->id, [
             'action' => 'approve', 'version' => $pending->contentVersion(), 'return_to_inbox' => '1',
         ])->assertRedirect('/admin')->assertSessionHasNoErrors();
         $this->assertSame('approved', $pending->fresh()->status);
+        $this->get($base.'?review_type=replies')->assertOk()
+            ->assertSee('action="/admin/community/replies/'.$waiting->id.'"', false);
         $report = DB::table('content_reports')->where('target_type', 'discussion')->sole();
         $this->post($base.'/content-reports/'.$report->id, ['note' => 'Reviewed public discussion.', 'return_to_inbox' => '1'])->assertRedirect('/admin');
         $this->assertSame('approved', $thread->fresh()->status);

@@ -424,6 +424,23 @@ const password = 'New-browser-qa-42';
             await recovery.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
             check(await composer.getAttribute('aria-busy') === null, 'History restoration left composer locked');
             check(await draft.inputValue() === 'Unsent recovery fixture' && await token.inputValue() === originalToken, 'History restoration modified draft or token');
+            const file = composer.locator('input[name="photo"]');
+            await file.setInputFiles({name: 'unsent-recovery.png', mimeType: 'image/png', buffer: Buffer.from(photoBytes, 'base64')});
+            let attempts = 0;
+            await recovery.route(url => url.pathname === new URL(host + conversation).pathname, route => {
+                if (route.request().method() !== 'POST') return route.continue();
+                attempts++;
+                return route.fulfill({status: 422, contentType: 'application/json', body: JSON.stringify({
+                    errors: { submission: ['Check the conversation before sending again.'] },
+                    submission: 'replacement-token-from-server',
+                })});
+            });
+            await composer.locator('[data-chat-send]').click();
+            await composer.locator('[data-chat-submission-status]').filter({hasText: 'Check the conversation before sending again.'}).waitFor();
+            check(await draft.inputValue() === 'Unsent recovery fixture', 'Token renewal lost the draft');
+            check(await token.inputValue() === 'replacement-token-from-server', 'The renewed token was not installed');
+            check(await file.evaluate(input => input.files[0]?.name) === 'unsent-recovery.png', 'Token renewal lost the selected file');
+            check(attempts === 1, 'Expired submission was automatically replayed');
         } finally {
             await recoveryContext.close();
         }

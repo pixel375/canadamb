@@ -10,7 +10,7 @@ use Throwable;
 
 final class RecordOperationalMonitoring extends Command
 {
-    protected $signature = 'network:record-monitoring {mode : gates or daily} {--release-active}';
+    protected $signature = 'network:record-monitoring {mode : gates, daily or freshness} {--release-active}';
 
     protected $description = 'Store bounded operational observations privately; no external notification';
 
@@ -57,6 +57,12 @@ final class RecordOperationalMonitoring extends Command
                     return self::FAILURE;
                 }
                 $monitor->collectDaily();
+            } elseif ($this->argument('mode') === 'freshness') {
+                if (! app()->isDownForMaintenance()) {
+                    $monitor->checkFreshness();
+                }
+
+                return self::SUCCESS;
             } else {
                 return self::FAILURE;
             }

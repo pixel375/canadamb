@@ -29,6 +29,6 @@
             @endif
             <p>Never include passwords, verification codes, payment information or unnecessary identity documents.</p>
         </section>
-        <section class="panel form-stack mt-4"><h2>Other ways to get help</h2><p>For a Marketplace concern, report the listing directly. For unwanted private messages, block the member from the conversation options.</p><div class="inline-actions"><a class="text-link" href="/safety">Safety guidance</a><a class="text-link" href="/privacy-overview">Account privacy</a>@auth<a class="text-link" href="/account/listing-reports">My listing reports</a>@endauth</div></section>
+        <section class="panel form-stack mt-4"><h2>Other ways to get help</h2><p>For a Marketplace concern, report the listing directly. For unwanted private messages, block the member from the conversation options.</p><div class="inline-actions"><a class="text-link" href="/safety">Safety guidance</a><a class="text-link" href="/privacy-overview">Account privacy</a></div></section>
     </div>
 </x-layouts.site>

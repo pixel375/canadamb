@@ -972,7 +972,8 @@ const updateActivityCounts = counts => {
     for (const [name, path] of [['messages', '/account/messages'], ['notifications', '/account/notifications']]) {
         const count = Math.max(0, Number(counts[name]) || 0);
         for (const link of document.querySelectorAll('.site-header a, .site-drawer a, .mobile-tab-bar a, .account-shortcut')) {
-            if (link.getAttribute('href') !== path) continue;
+            const destination = new URL(link.href);
+            if (destination.origin !== window.location.origin || destination.pathname !== path) continue;
             let badge = link.querySelector('.nav-count');
             if (!count) { badge?.remove(); continue; }
             if (!badge) {
@@ -1199,7 +1200,8 @@ if (chatPanel) {
             const documentLink = document.createElement('a');
             documentLink.className = 'chat-document';
             documentLink.href = '/account/messages/' + conversation + '/documents/' + item.id;
-            documentLink.setAttribute('aria-label', 'Download document');
+            documentLink.setAttribute('aria-label', 'Download document. Open only files you trust.');
+            documentLink.title = 'Open only files you trust.';
             documentLink.textContent = '📎 Document attachment';
             article.append(documentLink);
         }
@@ -2037,6 +2039,10 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
             });
             const result = await response.json().catch(() => null);
             if (!response.ok || !result?.sent || typeof result.submission !== 'string') {
+                if (response.status === 422 && result?.errors?.submission && typeof result.submission === 'string') {
+                    const token = composer.querySelector('input[name="submission"]');
+                    if (token) token.value = token.defaultValue = result.submission;
+                }
                 const error = Object.values(result?.errors || {}).flat()[0];
                 clearSubmission(typeof error === 'string' ? error : 'Message could not be sent. Check the conversation before trying again.');
                 return;

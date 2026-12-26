@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Throwable;
@@ -12,6 +14,49 @@ final class PrivateOperationalMonitor
     public const HOSTS = ['canadamb.ca', 'brandonmb.ca'];
 
     public const STATES = ['healthy', 'security_review', 'availability_review', 'gate_review', 'inconclusive', 'defer_availability'];
+
+    public static function gateFreshness(array $gate): string
+    {
+        $observedAt = $gate['observed_at'] ?? null;
+        $observation = is_string($observedAt) ? DateTimeImmutable::createFromFormat(DATE_ATOM, $observedAt) : false;
+        if (! $observation || $observation->getTimestamp() > now()->timestamp) {
+            return 'missing';
+        }
+
+        return $observation->getTimestamp() < now()->subMinutes(45)->timestamp ? 'stale' : 'fresh';
+    }
+
+    private static function observationGaps(array $state): array
+    {
+        $gaps = [];
+        foreach (self::HOSTS as $host) {
+            $freshness = self::gateFreshness($state['gates'][$host] ?? []);
+            if ($freshness !== 'fresh') {
+                $gaps[$host] = $freshness;
+            }
+        }
+
+        return $gaps;
+    }
+
+    public function checkFreshness(): void
+    {
+        $current = $this->read();
+        if (self::observationGaps($current) === ($current['observation_gaps'] ?? [])) {
+            return;
+        }
+        $new = [];
+        $this->update(function (array $state) use (&$new): array {
+            $gaps = self::observationGaps($state);
+            $new = array_diff_key($gaps, $state['observation_gaps'] ?? []);
+            $state['observation_gaps'] = $gaps;
+
+            return $state;
+        });
+        if ($new !== []) {
+            Log::warning('External gate monitoring needs review.', ['observations' => $new]);
+        }
+    }
 
     private function path(): string
     {

@@ -43,6 +43,11 @@ const fs = require('node:fs');
         const loginPassword = page.locator('input[name="password"]');
         check(await loginPassword.evaluate(input => [...input.labels].some(label => label.textContent.trim().startsWith('Password'))), 'Password field lacks its associated label');
         check(await page.getByRole('button', { name: 'Show password', exact: true }).isVisible(), 'Password reveal action lacks accessible name');
+        await loginPassword.fill('incorrect-browser-password');
+        await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Sign in' }).click()]);
+        check(new URL(page.url()).pathname === '/login', 'Incorrect credentials left the sign-in form');
+        check(await page.locator('.notice-error').isVisible(), 'Incorrect credentials did not show a sign-in error');
+        check(await loginPassword.inputValue() === '', 'The rejected password remained in the form');
         await loginPassword.fill('browser-qa-password-only');
         await page.getByRole('button', { name: 'Sign in' }).click();
         await page.waitForURL(url => !url.pathname.startsWith('/login'));
@@ -893,6 +898,23 @@ const fs = require('node:fs');
             await third;
             check(activityRequests === 3, 'Cleared preference did not restore default activity polling');
             check(await pollingPage.locator('#activity-refresh-setting').isChecked(), 'Cleared preference left checkbox stale');
+            await pollingContext.clearCookies({ name: 'canadamb_community' });
+            await pollingPage.unroute('**/account/activity-counts');
+            await pollingPage.route('**/account/activity-counts', route => route.fulfill({
+                status: 200, contentType: 'application/json', body: JSON.stringify({ messages: 41, notifications: 42 }),
+            }));
+            await pollingPage.goto(host + '/account/settings?browse=brandon');
+            const sidebarBadge = '#site-drawer a[href="/account/messages?browse=brandon"] .nav-count';
+            const activityRefresh = pollingPage.waitForResponse(response => response.url().endsWith('/account/activity-counts'));
+            await pollingPage.clock.fastForward(45000);
+            await activityRefresh;
+            await pollingPage.waitForFunction(selector => document.querySelector(selector)?.textContent === '41', sidebarBadge);
+            for (const navigation of ['.site-header', '#site-drawer', '.mobile-tab-bar']) {
+                for (const [section, count] of [['messages', '41'], ['notifications', '42']]) {
+                    check(await pollingPage.locator(navigation + ' a[href="/account/' + section + '?browse=brandon"] .nav-count').textContent() === count,
+                        'Scoped activity badge did not refresh in ' + navigation);
+                }
+            }
         } finally {
             await pollingContext.close();
         }

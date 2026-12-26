@@ -87,7 +87,7 @@
                         </span>
                         @if(!$notice->read_at)<span class="notification-unread-dot" aria-label="Unread"></span>@endif
                     @if($notice->read_at)</a>@else</button></form>@endif
-                    @if($reportNotice)<a class="text-link" href="{{ $reportNotice['management'] }}">Manage reported content</a>@endif
+                    @if($reportNotice && $reportNotice['target'] !== $reportNotice['management'])<a class="text-link" href="{{ $reportNotice['management'] }}">{{ $reportNotice['ownership'] ? 'Review ownership report' : 'Manage reported content' }}</a>@endif
                     @if(!$notice->read_at)
                         <form class="notification-mark-read" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/notifications/read-selected') }}">
                             @csrf

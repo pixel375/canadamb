@@ -39,7 +39,7 @@ class BusinessDisputesTest extends TestCase
         $queue = 'https://canadamb.ca/admin/business-disputes';
         $data = ['contact_email' => 'claimant@example.test', 'explanation' => 'I can supply independent evidence of a contested ownership claim.'];
         $this->actingAs($claimant)->get($url)->assertNotFound();
-        config(['network.business_disputes' => true]);
+        config(['network.business_disputes' => true, 'network.owner_notifications' => true]);
         $this->get($url)->assertOk();
         $this->withCookie('canadamb_community', 'brandon')->get('https://canadamb.ca/businesses/dispute-test/dispute?browse=')
             ->assertOk()->assertSee('href="/businesses/dispute-test?browse="', false)
@@ -55,6 +55,14 @@ class BusinessDisputesTest extends TestCase
         $this->post($queue.'/'.$id, [])->assertForbidden();
         $this->post($queue.'/'.$id, $decision)->assertForbidden();
         $this->actingAs($reviewer)->get($queue)->assertSee($data['contact_email']);
+        $alert = DB::table('owner_notifications')->where('kind', 'admin-ownership-report')->where('user_id', $reviewer->id)->sole();
+        $this->get('https://canadamb.ca/account/notifications')->assertOk()
+            ->assertSee($claimant->name.' reported '.$business->name)->assertSee('Incorrect ownership')
+            ->assertSee('href="/admin/business-disputes?reference='.$id.'"', false)->assertSee('Review ownership report');
+        $this->post('https://canadamb.ca/account/notifications/updates/'.$alert->id.'/open')
+            ->assertStatus(303)->assertRedirect('/businesses/dispute-test');
+        $this->get('https://canadamb.ca/admin?review_type=ownership-disputes')->assertOk()
+            ->assertSee('href="/businesses/dispute-test"', false)->assertSee('href="/admin/business-disputes?reference='.$id.'"', false);
         $this->post($queue.'/'.$id, ['decision' => 'escalated', 'note' => $decision['note']])->assertSessionHasErrors('expected_status');
         $this->get($queue.'?status=pending&reference='.$id)->assertOk()->assertSee('name="return_filters[status]" value="pending"', false);
         $this->postJson($queue.'/'.$id, $decision + ['return_filters' => ['reference' => ['invalid']]])->assertUnprocessable();

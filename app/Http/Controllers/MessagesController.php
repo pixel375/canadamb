@@ -549,7 +549,7 @@ class MessagesController extends Controller
             'submission' => 'nullable|string|max:160']);
         abort_if($this->isBlocked($id, $thread->other($id)) || ! MessagingExtensions::canReply($thread), 403);
         $document = $request->hasFile('document') ? MessageDocuments::inspect($request->file('document')) : null;
-        $receipt = MessageSubmission::receipt($id, $conversation, $data['submission'] ?? null);
+        $receipt = MessageSubmission::receipt($id, $conversation, $data['submission'] ?? null, allowExpired: true);
         $photoHash = $request->hasFile('photo') ? hash_file('sha256', $request->file('photo')->getPathname()) : null;
         if ($photoHash === false) {
             throw ValidationException::withMessages(['photo' => 'Unable to read the uploaded photo. Select it again.']);
@@ -578,7 +578,7 @@ class MessagesController extends Controller
                     throw ValidationException::withMessages(['photo' => $exception->validator->errors()->first()]);
                 }
             }
-            $sent = DB::transaction(function () use ($id, $conversation, $data, $media, $document, $receipt, $fingerprint) {
+            $result = DB::transaction(function () use ($id, $conversation, $data, $media, $document, $receipt, $fingerprint) {
                 $thread = Conversation::forMember($id)->findOrFail($conversation);
                 if ($thread->inquiry_business_id) {
                     Business::lockForUpdate()->findOrFail($thread->inquiry_business_id);
@@ -586,7 +586,12 @@ class MessagesController extends Controller
                 $this->lockParticipants($id, $thread->other($id));
                 abort_if($this->isBlocked($id, $thread->other($id), lock: true) || ! MessagingExtensions::canReply($thread, lock: true), 403, 'Messaging is blocked for this conversation.');
                 if (MessageSubmission::alreadySent($receipt, $fingerprint, lock: true)) {
-                    return false;
+                    return 'duplicate';
+                }
+                // Check under the same participant locks as the write. A timed-out
+                // request cannot send later with the token we are about to replace.
+                if (MessageSubmission::expired($receipt)) {
+                    return 'expired';
                 }
                 if ($media && (! MessageAttachments::enabled() || MessageAttachments::quotaExceeded($id, $conversation, lock: true))) {
                     throw ValidationException::withMessages(['photo' => 'Photo attachments are unavailable or the limit has been reached.']);
@@ -603,23 +608,33 @@ class MessagesController extends Controller
                         'image_path' => $media[0]['image_path'], 'thumbnail_path' => $media[0]['thumbnail_path'],
                     ]);
                 }
-                MessageSubmission::record($receipt, $fingerprint, $id);
+                MessageSubmission::record($receipt, $fingerprint, $id, retainAfterExpiry: true);
 
-                return true;
+                return 'sent';
             }, attempts: 3);
         } catch (Throwable $exception) {
             MessageDocuments::discard($documentPath);
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
             throw $exception;
         }
-        if (! $sent) {
+        if ($result !== 'sent') {
             MessageDocuments::discard($documentPath);
             $photos->delete($media, MessageAttachments::DISK, 'attachments');
+        }
+        if ($result === 'expired') {
+            $message = 'Check the conversation before sending again.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['submission' => [$message]],
+                    'submission' => MessageSubmission::issue($id, $conversation),
+                ], 422)->header('Cache-Control', 'private, no-store');
+            }
 
-            return $this->replyResponse($request, $destination, $conversation, true);
+            return redirect($destination)->withErrors(['submission' => $message])->withInput($request->only('body'));
         }
 
-        return $this->replyResponse($request, $destination, $conversation);
+        return $this->replyResponse($request, $destination, $conversation, $result === 'duplicate');
     }
 
     private function replyResponse(Request $request, string $destination, int $conversation, bool $duplicate = false)

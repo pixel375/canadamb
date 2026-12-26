@@ -100,6 +100,7 @@ final class ReportNotices
             $management = NetworkUrl::to(NetworkUrl::main(), $management);
         }
 
-        return ['text' => $reporter.' reported '.$title.' — '.$reason, 'target' => $alert->kind === 'admin-ownership-report' ? $management : ($live ?? $management), 'management' => $management];
+        return ['text' => $reporter.' reported '.$title.' — '.$reason, 'target' => $live ?? $management, 'management' => $management,
+            'ownership' => $alert->kind === 'admin-ownership-report'];
     }
 }

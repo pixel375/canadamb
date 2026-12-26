@@ -47,7 +47,7 @@
                             <time datetime="{{ $message->created_at->toIso8601String() }}" title="{{ $message->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a') }}">{{ $message->created_at->diffForHumans() }}</time>
                         </div>
                         @if($message->body !== '')<p class="chat-bubble">{{ $message->body }}</p>@endif
-                        @if($message->document_exists)<a class="chat-document" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}" aria-label="Download document"><x-icon name="paperclip" size="19"/> Document attachment</a>@endif
+                        @if($message->document_exists)<a class="chat-document" href="/account/messages/{{ $thread->id }}/documents/{{ $message->id }}" aria-label="Download document. Open only files you trust." title="Open only files you trust."><x-icon name="paperclip" size="19"/> Document attachment</a>@endif
                         @if($message->attachment_exists)<a class="chat-photo" href="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?inline=1" aria-label="View photo attachment"><img src="/account/messages/{{ $thread->id }}/attachments/{{ $message->id }}?preview=1" alt="Photo attachment" width="240" height="180" loading="lazy" decoding="async"></a>@endif
                         @if($messageReports && $message->sender_id !== auth()->id())<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message/'.$message->id) }}">Report message</a>@if($message->attachment_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-photo/'.$message->id) }}">Report photo</a>@endif @if($message->document_exists)<a class="text-link field-note" href="{{ \App\Support\LocationScope::detailUrl('/account/report/message-document/'.$message->id) }}">Report document</a>@endif
                         @endif
@@ -60,6 +60,7 @@
                     <input type="hidden" name="submission" autocomplete="off" value="{{ \App\Support\MessageSubmission::issue(auth()->id(), $thread->id) }}">
                     <div class="chat-composer-fields">
                         <label><span class="sr-only" id="chat-reply-label">Message</span><textarea data-character-count name="body" autocomplete="off" maxlength="2000" rows="2" @if(!$attachmentsEnabled && !$documentsEnabled) required @endif aria-labelledby="chat-reply-label" placeholder="Write a message…">{{ old('body') }}</textarea><small id="chat-reply-count" class="sr-only" data-character-feedback></small></label>
+                        @error('submission')<p class="field-note" role="alert">{{ $message }}</p>@enderror
                         <p class="field-note" data-chat-submission-status role="status" hidden></p>
                         <div class="chat-selected-file" data-chat-selected-file hidden><span data-chat-file-name></span><button type="button" class="compact-icon" data-chat-clear-file aria-label="Remove attachment" title="Remove attachment"><x-icon name="close" size="18"/></button></div>
                     </div>

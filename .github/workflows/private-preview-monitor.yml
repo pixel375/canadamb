@@ -154,8 +154,17 @@ jobs:
           expected=${EXPECTED_SHA:-none}
           [[ "$expected" == none || "$expected" =~ ^[a-f0-9]{40}$ ]]
           printf -v command 'bash -c %q -- %q %q' "$remote" "$mode" "$expected"
-          if ! ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$command" < "$input" >/dev/null 2>&1; then
-            echo '::error::Authorized-phase monitoring receipt unavailable.'
-            exit 1
-          fi
-          echo 'Authorized-phase monitoring receipt recorded. Details remain in the protected administration panel.'
+          for attempt in 1 2; do
+            if ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known" -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "$command" < "$input" >/dev/null 2>"$dir/transport"; then
+              echo 'Authorized-phase monitoring receipt recorded. Details remain in the protected administration panel.'
+              exit 0
+            fi
+            # Retry only failures establishing the connection. An uncertain
+            # remote outcome may have already recorded the observation.
+            if [[ "$attempt" == 2 ]] || ! grep -Eq '^ssh: connect to host .*: (Connection timed out|Connection refused|Network is unreachable|No route to host)$' "$dir/transport"; then
+              break
+            fi
+            sleep 5
+          done
+          echo '::error::Authorized-phase monitoring receipt unavailable.'
+          exit 1

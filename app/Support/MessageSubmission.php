@@ -17,14 +17,14 @@ final class MessageSubmission
         return $value.'.'.self::sign($sender, $conversation, $value);
     }
 
-    public static function receipt(int $sender, int|string $conversation, ?string $token): ?array
+    public static function receipt(int $sender, int|string $conversation, ?string $token, bool $allowExpired = false): ?array
     {
         // Compatibility with earlier clients that do not supply a form token.
         if ($token === null) {
             return null;
         }
         if (! preg_match('/^([0-9]{1,12})\.([a-zA-Z0-9]{40})\.([a-f0-9]{64})$/D', $token, $parts)
-            || (int) $parts[1] <= now()->timestamp
+            || (! $allowExpired && (int) $parts[1] <= now()->timestamp)
             || ! hash_equals(self::sign($sender, $conversation, $parts[1].'.'.$parts[2]), $parts[3])) {
             throw ValidationException::withMessages(['submission' => 'This message form has expired. Review your message and try again.']);
         }
@@ -59,14 +59,23 @@ final class MessageSubmission
         return true;
     }
 
+    public static function expired(?array $receipt): bool
+    {
+        return $receipt !== null && $receipt['expiration'] <= now()->timestamp;
+    }
+
     // Written in the same database transaction as the message.
-    public static function record(?array $receipt, string $fingerprint, int $sender): void
+    public static function record(?array $receipt, string $fingerprint, int $sender, bool $retainAfterExpiry = false): void
     {
         if ($receipt === null) {
             return;
         }
         DB::table('cache')->where('key', 'like', self::PREFIX.$sender.':%')
             ->where('expiration', '<=', now()->timestamp)->delete();
+        if ($retainAfterExpiry) {
+            // A late retry can still acknowledge a previously committed reply.
+            $receipt['expiration'] += 7 * 86400;
+        }
         DB::table('cache')->insert($receipt + ['value' => $fingerprint]);
     }
 

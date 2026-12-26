@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 use ZipArchive;
 
 final class MessageDocuments
@@ -90,7 +91,7 @@ final class MessageDocuments
             return false;
         }
         $archive = new ZipArchive;
-        if ($archive->open($file->getPathname(), ZipArchive::RDONLY) !== true) {
+        if ($archive->open($file->getPathname(), ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
             return false;
         }
         try {
@@ -98,23 +99,31 @@ final class MessageDocuments
                 return false;
             }
             $total = 0;
+            $entries = [];
             for ($index = 0; $index < $archive->numFiles; $index++) {
                 $entry = $archive->statIndex($index);
                 if (! $entry || ($entry['encryption_method'] ?? 0) !== 0
                     || preg_match('~(?:^|/)\.\.(?:/|$)|^/|\\\\|vbaProject\.bin|activeX/|embeddings/|Scripts/~i', $entry['name'])) {
                     return false;
                 }
+                $name = strtolower($entry['name']);
+                if (isset($entries[$name]) || preg_match('/[\x00-\x1f\x7f]|^[a-z]:/i', $name)) {
+                    return false;
+                }
+                $entries[$name] = $entry['size'];
                 $total += $entry['size'];
                 if ($total > 40 * 1024 * 1024) {
                     return false;
                 }
             }
 
+            $hasPart = fn (string $name): bool => $archive->locateName($name) !== false && ($entries[strtolower($name)] ?? 0) > 0;
+
             return match ($extension) {
-                'docx' => $archive->locateName('[Content_Types].xml') !== false && $archive->locateName('word/document.xml') !== false,
-                'xlsx' => $archive->locateName('[Content_Types].xml') !== false && $archive->locateName('xl/workbook.xml') !== false,
-                'pptx' => $archive->locateName('[Content_Types].xml') !== false && $archive->locateName('ppt/presentation.xml') !== false,
-                default => $archive->getFromName('mimetype', 128) === self::TYPES[$extension] && $archive->locateName('content.xml') !== false,
+                'docx' => $hasPart('[Content_Types].xml') && $hasPart('word/document.xml'),
+                'xlsx' => $hasPart('[Content_Types].xml') && $hasPart('xl/workbook.xml'),
+                'pptx' => $hasPart('[Content_Types].xml') && $hasPart('ppt/presentation.xml'),
+                default => $archive->getFromName('mimetype', 128) === self::TYPES[$extension] && $hasPart('content.xml'),
             };
         } finally {
             $archive->close();
@@ -153,9 +162,21 @@ final class MessageDocuments
         }
         $path = self::metadata($document['content'])['path'];
         $disk = Storage::disk(MessageAttachments::DISK);
-        if (! self::safeDirectory() || ! $disk->put($path, $document['payload'])) {
-            self::discard($path);
+        if (! self::safeDirectory()) {
             self::invalid();
+        }
+        try {
+            $stored = $disk->put($path, $document['payload']);
+        } catch (FilesystemException) {
+            $stored = false;
+        }
+        if (! $stored) {
+            try {
+                self::discard($path);
+            } catch (FilesystemException) {
+                // The existing orphan cleanup can retry this private file later.
+            }
+            throw ValidationException::withMessages(['document' => 'Could not store the document. Try again.']);
         }
         unset($document['payload']);
 

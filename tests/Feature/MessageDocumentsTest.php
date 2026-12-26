@@ -50,6 +50,9 @@ class MessageDocumentsTest extends TestCase
         $url = 'https://canadamb.ca'.$path;
         $this->actingAs($buyer)->post($url, ['body' => 'Preserve draft', 'document' => UploadedFile::fake()->createWithContent('fake.pdf', 'not a PDF')])
             ->assertRedirect($path)->assertSessionHasErrors('document')->assertSessionHasInput('body', 'Preserve draft');
+        $interrupted = new UploadedFile(sys_get_temp_dir().'/interrupted-document-fixture', 'incomplete.docx', null, UPLOAD_ERR_PARTIAL, true);
+        $this->postJson($url, ['body' => 'Keep my draft', 'document' => $interrupted])
+            ->assertUnprocessable()->assertJsonValidationErrors('document');
         $this->assertDatabaseCount('messages', 0);
         $pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n";
         $this->post($url, ['document' => UploadedFile::fake()->createWithContent('invoice.pdf', $pdf)])
@@ -200,9 +203,23 @@ class MessageDocumentsTest extends TestCase
         $this->assertCount(2, Storage::disk(MessageAttachments::DISK)->allFiles('attachments'));
         $this->assertDatabaseCount('messages', 4);
         $this->actingAs($seller)->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $expiredUnsent = MessageSubmission::issue($buyer->id, $thread->id);
         $this->actingAs($buyer)->travel(25)->hours();
-        $this->postJson($url, $input)->assertUnprocessable()->assertJsonValidationErrors('submission');
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('sent', true);
+        $draft = [
+            'body' => 'Draft left open',
+            'document' => UploadedFile::fake()->createWithContent('notes.txt', 'Benign draft attachment'),
+            'submission' => $expiredUnsent,
+        ];
+        $fresh = $this->postJson($url, $draft)->assertUnprocessable()->assertJsonValidationErrors('submission')->json('submission');
+        $this->assertNotSame($expiredUnsent, $fresh);
         $this->assertDatabaseCount('messages', 4);
+        $this->postJson($url, $draft)->assertUnprocessable();
+        $draft['submission'] = $fresh;
+        $this->postJson($url, $draft)->assertOk()->assertJsonPath('sent', true);
+        $this->postJson($url, $draft)->assertOk()->assertJsonPath('sent', true);
+        $this->assertDatabaseCount('messages', 5);
+        $this->assertDatabaseCount('message_documents', 2);
     }
 
     public function test_plain_text_documents_are_bounded_private_and_individually_reportable(): void

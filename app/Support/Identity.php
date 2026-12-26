@@ -29,15 +29,26 @@ final class Identity
         return $ticket;
     }
 
-    public static function takeCentralAuthorization(Request $request): ?string
+    public static function centralAuthorizationTicket(Request $request): ?string
     {
         $ticket = $request->input('continuation');
         if (! is_string($ticket) || ! preg_match('/^[a-zA-Z0-9]{40}$/D', $ticket)) {
             return null;
         }
+        $attempt = $request->session()->get('central_oauth.'.$ticket);
+
+        return $attempt && $attempt['expires'] >= now()->timestamp ? $ticket : null;
+    }
+
+    public static function takeCentralAuthorization(Request $request): ?string
+    {
+        $ticket = self::centralAuthorizationTicket($request);
+        if ($ticket === null) {
+            return null;
+        }
         $attempt = $request->session()->pull('central_oauth.'.$ticket);
 
-        return $attempt && $attempt['expires'] >= now()->timestamp ? NetworkUrl::to(NetworkUrl::main(), $attempt['path']) : null;
+        return NetworkUrl::to(NetworkUrl::main(), $attempt['path']);
     }
 
     public static function displayNameRules(): array
