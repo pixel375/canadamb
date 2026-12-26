@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\NetworkSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class SiteAnnouncementsTest extends TestCase
@@ -68,7 +69,7 @@ class SiteAnnouncementsTest extends TestCase
     public function test_timed_notices_expire_after_the_selected_manitoba_day(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-26 23:59', 'America/Winnipeg'));
+        $this->travelTo(Carbon::parse('2026-12-26 23:59', 'America/Winnipeg'));
         $admin = User::factory()->create(['role' => 'network_admin']);
         $settings = app(NetworkSettings::class);
         $url = 'https://canadamb.ca/admin/announcements';
