@@ -11,7 +11,7 @@
                 <div><h3>@if($live = \App\Support\ContentReports::livePath('discussion', $item))<a class="text-link" href="{{ $live }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p class="field-note">Discussion #{{ $item->id }}</p><p>{{ $item->author?->name ?? 'Former member' }} · {{ $item->location?->name ?? 'Manitoba' }} · {{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
                 <p class="prose-text">{{ $item->body }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=discussion&amp;target_reference={{ $item->id }}">Related reports</a>@endif
-                @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/threads/'.$item->id" :approved="$item->status === 'approved'" :thread-controls="true" :pinned="$item->pinned" :locked="$item->locked" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
+                @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/threads/'.$item->id" :approved="$item->status === 'approved'" :thread-controls="true" :pinned="$item->pinned" :locked="$item->locked" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record</p>@endif
             </article>
         @empty<p>No discussions to moderate.</p>@endforelse
         {{ $threads->links() }}
@@ -21,7 +21,7 @@
     <section class="panel" id="replies" tabindex="-1" data-section-link-target><h2>Replies</h2>
         @forelse($replies as $item)
             <article class="admin-review-card form-stack"><h3>@if($live = \App\Support\ContentReports::livePath('reply', $item))<a class="text-link" href="{{ $live }}">{{ $item->thread->title }}</a>@else{{ $item->thread->title }}@endif</h3><p class="field-note">Reply #{{ $item->id }}</p><p>{{ $item->author?->name ?? 'Former member' }}</p><p class="prose-text">{{ $item->body }}</p>
-                <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>@if($reportLinks)<a class="text-link" href="/admin/content-reports?type=reply&amp;target_reference={{ $item->id }}">Related reports</a>@endif @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/replies/'.$item->id" :approved="$item->status === 'approved'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
+                <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>@if($reportLinks)<a class="text-link" href="/admin/content-reports?type=reply&amp;target_reference={{ $item->id }}">Related reports</a>@endif @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/replies/'.$item->id" :approved="$item->status === 'approved'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record</p>@endif
             </article>
         @empty<p>No replies awaiting review.</p>@endforelse
         {{ $replies->links() }}
@@ -37,7 +37,7 @@
                 <p>{{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=event&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if($item->cancellation_note && $localScope === null)<p>Private cancellation note · {{ $item->cancellation_note }}</p>@endif
-                @if(in_array($item->status, ['pending', 'approved', 'cancelled'], true))<x-community-moderation-form :path="'/admin/community/events/'.$item->id" :approved="$item->status !== 'pending'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@endif
+                @if(in_array($item->status, ['pending', 'approved', 'cancelled'], true))<x-community-moderation-form :path="'/admin/community/events/'.$item->id" :approved="$item->status !== 'pending'" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record</p>@endif
             </article>
         @empty<p>No events awaiting review.</p>@endforelse
         {{ $events->links() }}

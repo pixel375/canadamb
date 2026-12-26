@@ -54,7 +54,7 @@
                         @if(request()->attributes->get('site')->isNetwork())
                             <x-community-filter :places="$places" :selected="$filters['location'] ?? null"/>
                         @endif
-                        <x-more-filters :fields="['topics', 'activity']">
+                        <x-more-filters :filters="$filters" :fields="['topics', 'activity']">
                         <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
                         </x-more-filters>

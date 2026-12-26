@@ -4,10 +4,7 @@
         <div class="inline-actions">
             <a class="button button-outline" href="/admin/business-ownership">Ownership lookup</a>
             @if(\Illuminate\Support\Facades\Schema::hasColumns('business_verifications', ['invalidated_at', 'profile_version']))
-                <a class="button button-outline" href="/admin/business-verifications">Business verification</a>
-            @endif
-            @if(\App\Support\BusinessMedia::enabled())
-                <a class="button button-outline" href="/admin/business-media">Media review</a>
+                <a class="button button-outline" href="/admin/business-verifications">Existing business verification</a>
             @endif
         </div>
     </div>

@@ -20,7 +20,7 @@ final class AdminNavigation
                 ['/admin/members', 'Members', 'person'],
                 ['/admin/announcements', 'Site announcements', 'news'],
             ];
-            $groups['Content management'] = self::contentLinks();
+            $groups['Manage content'] = self::contentLinks();
         }
         if (! $network && Gate::forUser($user)->allows('moderate-community')) {
             $groups['Local moderation'] = [['/admin/community', 'Discussions & events', 'discussions']];
@@ -32,7 +32,7 @@ final class AdminNavigation
             ];
         }
         if ($settings) {
-            $groups['Settings'] = [
+            $groups['Settings & experience'] = [
                 ['/admin/settings', 'Global settings', 'settings'],
                 ['/admin/theme', 'Theme & appearance', 'moon'],
                 ['/admin/seo', 'SEO & search visibility', 'search'],
@@ -70,7 +70,9 @@ final class AdminNavigation
         return array_values(array_filter([
             ['/admin/community', 'Discussions, replies & events', 'discussions'],
             ['/admin/moderation', 'Marketplace listings', 'shopping-bag'],
+            ['/admin/moderation#reports', 'Open listing reports', 'shield'],
             ['/admin/business-review?history=all', 'Businesses & updates', 'building'],
+            BusinessMedia::enabled() ? ['/admin/business-media', 'Business media', 'photo'] : null,
             ['/admin/jobs', 'Job listings', 'briefcase'],
             config('network.property_drafts') ? ['/admin/properties', 'Real estate listings', 'house'] : null,
             AgentProfiles::enabled() ? ['/admin/agent-profiles', 'Agent profiles', 'person'] : null,

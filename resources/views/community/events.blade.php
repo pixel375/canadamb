@@ -60,6 +60,7 @@
                 $calendarUrl = fn (array $values) => '/events?'.http_build_query(\App\Support\LocationScope::preserveAll($calendarFilters + $values));
             @endphp
             <section class="panel mb-4" aria-label="Monthly event calendar">
+                <h2 class="sr-only">{{ $month->format('F Y') }}</h2>
                 <div class="event-calendar-navigation">
                     <a class="text-link" href="{{ $calendarUrl(['month' => $month->subMonth()->format('Y-m')]) }}" aria-label="Previous month">Previous</a>
                     <form method="get" action="/events">
@@ -98,7 +99,7 @@
             </section>
         @else<a class="button button-outline mb-4" href="/events?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['month' => isset($filters['day']) ? substr($filters['day'], 0, 7) : now('America/Winnipeg')->format('Y-m')])) }}">{{ isset($filters['day']) ? 'Open selected month’s calendar' : 'Open this month’s calendar' }}</a>@endif
         @if($items->total())
-            <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">{{ min($items->total(), 50) }} of {{ $items->total() }} events · Downloaded events won’t update automatically.</span></div>
+            <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">{{ min($items->total(), 50) }} of {{ $items->total() }} events, earliest first. Downloaded events won’t update automatically.</span></div>
         @endif
         <div class="section-heading"><h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2><x-distance-sort path="/events" :filters="$returnFilters" default-label="Upcoming first"/></div>
         <div class="browse-feed">

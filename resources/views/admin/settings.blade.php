@@ -29,7 +29,7 @@
     </form>
     @if($state->previous_id)
         <details class="panel form-stack" @if($errors->has('confirm_restore')) open @endif>
-            <summary>Restore previous configuration</summary>
+            <summary>Review what restoration would change</summary>
             <x-configuration-changes :changes="$restoreChanges" target="Previous published"/>
             <p class="field-note">Restores network settings, including branding and weather credentials. Local overrides are kept. Revoke old credentials with the provider if needed.</p>
             <form method="post" action="/admin/settings/rollback" class="form-stack">@csrf

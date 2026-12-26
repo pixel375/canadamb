@@ -214,7 +214,7 @@ async function pwaAcceptance(browser, storageState, check) {
                 check(await page.locator('main select[name="period"]').count() === 1, 'Events has duplicate period controls');
                 await page.locator('#event-category').selectOption('sports');
                 await page.waitForURL(url => url.searchParams.get('category') === 'sports' && url.searchParams.get('month') === '2026-12');
-                await page.getByLabel('Calendar month').fill('2027-01');
+                await page.getByLabel('Calendar month', { exact: true }).fill('2027-01');
                 await page.waitForURL(url => url.searchParams.get('month') === '2027-01' && url.searchParams.get('category') === 'sports');
                 check(await page.locator('details.browse-sidebar').evaluate(el => !el.open), 'Calendar navigation opened advanced filters');
                 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Calendar layout overflows');

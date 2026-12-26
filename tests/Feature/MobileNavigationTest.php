@@ -60,15 +60,9 @@ class MobileNavigationTest extends TestCase
                 $response = $this->get($base.'?q=test')->assertOk()->getContent();
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $page);
-                if (in_array($page, ['marketplace', 'businesses', 'jobs', 'real-estate', 'community', 'events'], true)) {
-                    if (in_array($page, ['jobs', 'real-estate'], true)) {
-                        $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $page);
-                    } else {
-                        $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
-                    }
+                $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
+                if ($page !== 'news') {
                     $this->assertStringContainsString('1 active filter', $response, $page);
-                } else {
-                    $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $page);
                 }
                 $this->assertStringContainsString('value="test"', $response, $page.' must retain the submitted query');
             }
@@ -77,13 +71,9 @@ class MobileNavigationTest extends TestCase
                 $response = $this->get("https://$host/$route")->assertOk()->getContent();
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $route);
-                if (str_starts_with($route, 'marketplace') || str_starts_with($route, 'businesses')) {
-                    $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $route);
-                } else {
-                    $this->assertMatchesRegularExpression('/\\bopen\\b/', $filtered[1], $route);
-                }
+                $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $route);
                 $this->assertStringContainsString('1 active filter', $response, $route);
-                $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"[^>]*\\bopen\\b/', $response, $route);
+                $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\\s*>/', $response, $route);
             }
         }
     }

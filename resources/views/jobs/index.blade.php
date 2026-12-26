@@ -31,7 +31,7 @@
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/jobs?'.http_build_query(['location' => \App\Support\LocationScope::jobValue(request()->attributes->get('site')->location), 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <x-more-filters :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay', 'sort']">
+            <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">
             <label>Employer<input type="search" name="employer" maxlength="140" value="{{ $filters['employer'] ?? '' }}" placeholder="Business name"></label>
             <label>Workplace<select name="workplace"><option value="">Any workplace</option>@foreach(\App\Support\JobBoard::WORKPLACES as $id => $label)<option value="{{ $id }}" @selected(($filters['workplace'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <label>Pay period<select name="pay_unit"><option value="">Any pay period</option><option value="hour" @selected(($filters['pay_unit'] ?? null) === 'hour')>Hourly</option><option value="year" @selected(($filters['pay_unit'] ?? null) === 'year')>Annual</option></select></label>

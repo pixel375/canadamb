@@ -9,7 +9,7 @@
         <div class="admin-shell">
             <nav class="admin-nav panel" aria-label="Network administration">
                 <details class="admin-nav-disclosure" open>
-                    <summary>Sections <x-icon name="chevron-down" size="18"/></summary>
+                    <summary>Administration sections <x-icon name="chevron-down" size="18"/></summary>
                     <div class="admin-nav-search" data-admin-search hidden>
                         <label for="admin-section-search" class="sr-only">Find a section</label>
                         <div class="admin-nav-search-field"><x-icon name="search" size="17"/><input id="admin-section-search" type="search" maxlength="80" placeholder="Find a section" autocomplete="off"></div>
@@ -17,7 +17,7 @@
                     </div>
                     <div class="admin-nav-links">
                         @foreach($groups as $group => $links)
-                            <details class="admin-nav-group" @if(in_array($group, ['Workspace', 'Content management'], true) || in_array($active, array_column($links, 0), true)) open @endif>
+                            <details class="admin-nav-group" @if(in_array($group, ['Workspace', 'Manage content'], true) || in_array($active, array_column($links, 0), true)) open @endif>
                                 <summary><span>{{ $group }}</span><x-icon name="chevron-down" size="16"/></summary>
                                 <div class="admin-nav-group-items">
                                     @foreach($links as [$href, $label, $icon])

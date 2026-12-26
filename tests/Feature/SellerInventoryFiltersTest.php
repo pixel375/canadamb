@@ -68,7 +68,7 @@ class SellerInventoryFiltersTest extends TestCase
             ->assertSee('Remove Community: Elkhorn filter')
             ->assertSee('Remove Maximum price: $0 filter')
             ->assertSee('href="/users/'.$seller->id.'?condition=good&amp;inventory_location=elkhorn&amp;browse=brandon#member-listings"', false);
-        $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\s+open\s*>/', $filteredPage->getContent());
+        $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\s*>/', $filteredPage->getContent());
         $this->get($url.'?browse=brandon&inventory_location=elkhorn&condition=good')
             ->assertOk()->assertSee('Elkhorn free table')->assertSee('Elkhorn priced table')
             ->assertDontSee('Elkhorn worn table')->assertDontSee('Brandon free table');

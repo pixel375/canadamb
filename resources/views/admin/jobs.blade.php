@@ -24,7 +24,7 @@
                         <button class="button button-outline" name="action" value="reject">{{ $item->status === 'approved' ? 'Remove from public view' : 'Reject' }}</button>
                     </div>
                 </form>
-                @endif
+                @else<p class="field-note">Historical record</p>@endif
             </article>
         @empty<p>No job postings match these filters.</p><a class="text-link" href="/admin/jobs">Reset job filters</a>@endforelse
         {{ $items->links() }}

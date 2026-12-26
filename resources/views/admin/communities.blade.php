@@ -12,7 +12,7 @@
             <div class="inline-actions"><button class="button button-primary">Filter portals</button><a href="/admin/communities" class="text-link">Clear filters</a></div>
         </form>
         </x-saved-search-disclosure>
-        <p class="field-note">{{ $sites->total() }} matching portal{{ $sites->total() === 1 ? '' : 's' }} · DNS and TLS reflect saved confirmations.</p>
+        <p class="field-note">{{ $sites->total() }} matching portal{{ $sites->total() === 1 ? '' : 's' }}. DNS and TLS reflect saved confirmations.</p>
     </section>
     <div class="admin-portal-grid">
         @forelse($sites as $community)

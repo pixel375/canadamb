@@ -157,7 +157,7 @@
                 <x-marketplace-detail-filters :filters="$filters"/>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
-                <x-more-filters :fields="['condition', 'negotiable', 'sort']">
+                <x-more-filters :filters="$filters" :fields="['condition', 'negotiable', 'sort']">
                 <label x-show="detailCategory !== 'food'" style="{{ ($filters['category'] ?? null) === 'food' || $selectedGroup === 'food' ? 'display:none' : '' }}">Condition<select name="condition" x-bind:disabled="detailCategory === 'food'"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label class="checkbox-line"><input type="checkbox" name="negotiable" value="yes" @checked(($filters['negotiable'] ?? null) === 'yes')> Negotiable price only</label>
                 <label>Sort by
