@@ -393,7 +393,10 @@ const fs = require('node:fs');
         // Filter chips work without resetting unrelated search criteria, and
         // dependent criteria cannot accidentally submit an invalid combination.
         await page.goto(host + '/jobs?location=Brandon&radius=50&sort=nearest&q=fixture');
-        const jobFilters = page.locator('.browse-sidebar form');
+        const jobSidebar = page.locator('details.browse-sidebar');
+        await jobSidebar.locator(':scope > summary').click();
+        const jobFilters = jobSidebar.locator('form');
+        await jobFilters.locator('.more-filters > summary').click();
         const jobLocation = jobFilters.locator('select[name="location"]');
         const jobRadius = jobFilters.locator('select[name="radius"]');
         const jobSort = jobFilters.locator('select[name="sort"]');
