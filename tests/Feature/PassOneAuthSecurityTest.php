@@ -97,6 +97,9 @@ class PassOneAuthSecurityTest extends TestCase
         $this->get($origin.'/login')->assertOk()->assertSee('href="/forgot-password"', false);
         $this->get($origin.'/forgot-password')->assertOk()
             ->assertSee('action="/forgot-password"', false)->assertSee('name="email"', false)->assertSee('Send reset link');
+        $this->withSession(['_previous' => ['url' => $origin.'/']])->post($origin.'/forgot-password', ['email' => 'invalid-email'])
+            ->assertRedirect('/forgot-password')->assertSessionHasErrors('email')->assertSessionHasInput('email', 'invalid-email');
+        Notification::assertNothingSent();
         $this->post($origin.'/forgot-password', ['email' => $member->email])->assertRedirect('/forgot-password')->assertSessionHasNoErrors();
         Notification::assertSentTo($member, ResetPassword::class, function (ResetPassword $notice) use ($member, $origin) {
             $link = $notice->toMail($member)->actionUrl;
@@ -255,7 +258,6 @@ class PassOneAuthSecurityTest extends TestCase
             ->assertRedirect('/marketplace/new')->assertSessionHasErrors()->assertSessionHasInput('title', 'Keep this draft');
         $this->post('https://canadamb.ca/account/settings', ['name' => 'Keep this name'])
             ->assertRedirect('/account/settings')->assertSessionHasErrors('version')->assertSessionHasInput('name', 'Keep this name');
-        $this->post('https://canadamb.ca/forgot-password', ['email' => 'invalid-email'])->assertRedirect('/forgot-password')->assertSessionHasErrors('email');
     }
 
     public function test_malformed_credentials_render_validation_and_login_is_throttled(): void
