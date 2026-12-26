@@ -243,6 +243,9 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         }
         await visit(admin, '/admin/notifications');
         await admin.getByRole('heading', { name: 'Preview a member announcement', exact: true }).waitFor({ state: 'visible' });
+        const diagnostics = admin.locator('details').filter({ has: admin.locator('summary', { hasText: 'Delivery diagnostics' }) });
+        check(!(await diagnostics.evaluate(el => el.open)), 'Delivery diagnostics should start collapsed');
+        await diagnostics.locator(':scope > summary').click();
         await admin.getByText('In-site delivery: Disabled', { exact: true }).waitFor({ state: 'visible' });
         await admin.getByRole('link', { name: 'Site announcements', exact: true }).last().click();
         await admin.waitForURL(url => url.pathname === '/admin/announcements');

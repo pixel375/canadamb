@@ -247,6 +247,7 @@ class NetworkController extends Controller
         unset($queue);
         $inbox = new LengthAwarePaginator($rows, $reviewCount, 20, $page, ['path' => '/admin', 'query' => $selected !== '' ? ['review_type' => $selected] : []]);
         $queueTotal = array_sum(array_column($queues, 'total'));
+
         return response()->view('admin.index', [
             'queues' => $queues, 'queueTotal' => $queueTotal,
             'inbox' => $inbox, 'selected' => $selected,

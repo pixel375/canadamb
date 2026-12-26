@@ -405,8 +405,13 @@ const fs = require('node:fs');
                     }
                     await page.goto(host + '/jobs?sort=deadline');
                     const activeJobs = page.locator('form.filter-bar[action="/jobs"]');
-                    check(await activeJobs.locator('.more-filters').evaluate(el => el.open), 'Active job sort should start expanded');
-                    check(await activeJobs.locator('select[name="sort"]').isVisible(), 'Active job sort is hidden');
+                    const activeJobSidebar = page.locator('details.browse-sidebar');
+                    check(!(await activeJobSidebar.evaluate(el => el.open)), 'Active job sort opened the filter panel');
+                    await activeJobSidebar.locator(':scope > summary').click();
+                    const activeJobAdvanced = activeJobs.locator('.more-filters');
+                    check(!(await activeJobAdvanced.evaluate(el => el.open)), 'Active job sort opened advanced filters');
+                    await activeJobAdvanced.locator(':scope > summary').click();
+                    check(await activeJobs.locator('select[name="sort"]').isVisible(), 'Active job sort could not be reopened');
                     check(await activeJobs.locator('select[name="sort"]').inputValue() === 'deadline', 'Active job sort was not retained');
                     await page.goto(host + '/news?period=7');
                     check(!(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open)), 'Active advanced filters should start closed');
