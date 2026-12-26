@@ -78,9 +78,7 @@ class BusinessController extends Controller
             $matching->whereNotNull($column)->where($column, '!=', '');
         }
         $category = $filters['category'] ?? null;
-        $categoryCounts = $category === null
-            ? (clone $matching)->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category')
-            : collect();
+        $categoryCounts = (clone $matching)->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category');
         $query = $matching->when($category !== null, fn ($query) => $query->where('category', $category));
         if ($radiusIds !== null) {
             $query->with([
@@ -101,8 +99,8 @@ class BusinessController extends Controller
             'newest' => $query->latest('created_at')->latest('id'),
             default => $query->orderBy('name')->orderBy('id'),
         };
-        // The category counts already give the total when no category is selected.
-        $total = $category === null ? (int) $categoryCounts->sum() : null;
+        // The category breakdown already counts the same filtered directory.
+        $total = $category === null ? (int) $categoryCounts->sum() : (int) ($categoryCounts[$category] ?? 0);
         $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
         $searchContext = BrowseReturn::capture($request, 'from_businesses', $filters, $businesses->currentPage())['from_businesses'] ?? [];

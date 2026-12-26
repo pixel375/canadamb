@@ -7,8 +7,11 @@ use App\Models\Location;
 use App\Models\NewsSource;
 use App\Models\Site;
 use App\Models\User;
+use App\Support\ListingPhotos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SeoSettingsTest extends TestCase
@@ -119,13 +122,17 @@ class SeoSettingsTest extends TestCase
         $listing = Listing::create([
             'user_id' => $seller->id, 'location_id' => $location->id, 'title' => 'Sharing fixture',
             'description' => 'A public marketplace fixture.', 'category' => 'furniture',
-            'price_cents' => 2500, 'status' => 'active', 'published_at' => now(), 'expires_at' => now()->addDay(),
+            'price_cents' => 2500, 'condition' => 'good', 'status' => 'active',
         ]);
+        $listing->forceFill(['published_at' => now(), 'expires_at' => now()->addDay()])->save();
         $path = '/marketplace/'.$listing->id;
         $this->get('https://brandonmb.ca'.$path)->assertOk()
             ->assertSee('property="og:image" content="https://brandonmb.ca/pwa/icon/512.png?', false);
-        $photo = $listing->media()->create(['image_path' => 'listings/share-fixture.webp', 'thumbnail_path' => 'listings/share-fixture-thumb.webp']);
+        Storage::fake(config('network.media_disk'));
+        $media = app(ListingPhotos::class)->store([UploadedFile::fake()->image('sharing.png', 64, 64)]);
+        $photo = $listing->media()->create($media[0]);
         $shareImage = 'https://brandonmb.ca'.$path.'/photo/'.$photo->id;
+        $this->get($shareImage)->assertOk()->assertHeader('Content-Type', 'image/webp');
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->get($host.$path)->assertOk()
                 ->assertSee('property="og:image" content="'.$shareImage.'"', false)
@@ -135,6 +142,7 @@ class SeoSettingsTest extends TestCase
         $this->get('https://brandonmb.ca'.$path)->assertOk()->assertDontSee('property="og:image" content="'.$shareImage.'"', false);
         $listing->forceFill(['expires_at' => now()->subSecond()])->save();
         $this->get('https://brandonmb.ca'.$path)->assertNotFound();
+        $this->get($shareImage)->assertNotFound();
     }
 
     public function test_filtered_discovery_pages_do_not_create_indexable_variants(): void

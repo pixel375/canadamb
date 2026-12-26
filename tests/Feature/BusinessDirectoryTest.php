@@ -112,8 +112,8 @@ class BusinessDirectoryTest extends TestCase
         $this->assertSame(600, $local->viewData('businesses')->total());
         $this->assertFalse($local->viewData('businesses')->first()->relationLoaded('openLocations'));
         $local->assertDontSee('name="radius"', false);
-        $this->assertStringContainsString('select count(*) as aggregate', $localSql[0]);
-        $this->assertStringNotContainsString('group by', $localSql[0]);
+        $this->assertStringContainsString('group by category', $localSql[0]);
+        $this->assertStringNotContainsString('select count(*) as aggregate', $localSql[0]);
 
         [$exact, $exactSql] = $this->profileDirectoryPage('canonical-community', $network.'?'.http_build_query(
             $filters + ['location' => 'virden', 'category' => 'services']
@@ -139,12 +139,14 @@ class BusinessDirectoryTest extends TestCase
     {
         $this->addDenseRadiusCommunities(5001);
 
-        $community = '/businesses?location=elkhorn';
+        $community = '/businesses?q=Workshop&category=services&location=elkhorn';
         $url = 'https://canadamb.ca'.$community.'&radius=25&sort=nearest';
         $message = 'This radius covers too many communities. Choose a smaller radius or the selected community only.';
         $this->getJson($url)->assertUnprocessable()->assertJsonPath('errors.radius.0', $message);
-        $this->get($url)->assertRedirect($community)->assertSessionHasErrors('radius');
-        $this->get('https://canadamb.ca'.$community)->assertOk()->assertSee($message)
+        $response = $this->get($url)->assertRedirect($community)->assertSessionHasErrors('radius');
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get($response->headers->get('Location'))->assertOk()
+            ->assertSee('<p class="field-note radius-help" role="alert">'.$message.'</p>', false)
             ->assertViewHas('selectedPlace', fn (Location $place) => $place->slug === 'elkhorn');
     }
 

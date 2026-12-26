@@ -156,8 +156,8 @@ class OneSignalActivityTest extends TestCase
         $directory = sys_get_temp_dir().'/cmb-push-burst-'.bin2hex(random_bytes(12));
         mkdir($directory.'/app/private', 0700, true);
         app()->useStoragePath($directory);
-        $start = Carbon::parse('2026-12-01 12:00:00', 'UTC');
-        $this->travelTo($start);
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:00', 'UTC'));
+        $start = now();
         try {
             config([
                 'network.prelaunch' => true,

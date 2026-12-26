@@ -84,7 +84,7 @@ class NewsTest extends TestCase
         }
         [$notice, $evergreen] = $articles;
         $url = 'https://canadamb.ca/admin/news/'.$notice->id.'/withdraw';
-        $data = ['version' => $notice->reviewVersion(), 'verification' => 'The original event is over.'];
+        $data = ['version' => $notice->fresh()->reviewVersion(), 'verification' => 'The original event is over.'];
         $this->actingAs($member)->post($url, $data)->assertForbidden();
         $this->actingAs($editor)->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
 
