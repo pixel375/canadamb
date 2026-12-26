@@ -1473,29 +1473,14 @@ const fs = require('node:fs');
         await page.setViewportSize({ width: 390, height: 900 });
         await page.goto(host + '/account/businesses');
         await page.getByRole('link', { name: 'Manage profile' }).click();
-        await page.getByRole('link', { name: 'Advertising requests' }).click();
-        const campaignForm = page.locator('form[method="post"][action$="/advertising"]');
-        await campaignForm.locator('select[name="site_id"]').selectOption({ index: 1 });
-        await campaignForm.locator('select[name="placement"]').selectOption('home-banner');
-        await page.locator('input[name="title"]').fill('Private browser campaign');
-        await page.locator('textarea[name="body"]').fill('A private advertisement proposal.');
-        const start = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
-        await page.locator('input[name="starts_on"]').fill(start);
-        const submitted = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/advertising'));
-        await page.getByRole('button', { name: 'Submit private request' }).click();
-        const submittedResponse = await submitted;
-        check(submittedResponse.status() === 302, 'Campaign POST returned ' + submittedResponse.status());
-
-        await page.getByRole('heading', { name: 'Private browser campaign', exact: true }).waitFor({ timeout: 10000 }).catch(async () => {
-            throw new Error('Campaign was not persisted: ' + page.url() + ' ' + (await page.locator('body').innerText({ timeout: 3000 })).slice(0, 2500));
-        });
-        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Advertising dashboard overflow');
-        await page.locator('summary').filter({ hasText: 'Withdraw request' }).click();
-        await page.getByRole('button', { name: 'Confirm withdrawal' }).click();
-        await page.locator('article.admin-review-card').filter({ hasText: 'Private browser campaign' }).getByText(/Withdrawn/).waitFor();
-        await page.goto(host);
-        check(await page.getByText('Private browser campaign', { exact: true }).count() === 0, 'Private campaign leaked onto homepage');
-        console.log('PASS: private persistent campaign submission and withdrawal, no public delivery');
+        check(await page.getByRole('link', { name: 'Advertising requests' }).count() === 0, 'Deferred advertising link appears for an ordinary owner');
+        const deferredWorkspace = new URL(page.url());
+        deferredWorkspace.pathname += '/advertising';
+        deferredWorkspace.search = '';
+        check((await page.request.get(deferredWorkspace.toString(), { maxRedirects: 0 })).status() === 404, 'Deferred workspace accepts direct access');
+        const token = await page.locator('input[name="_token"]').first().inputValue();
+        check((await page.request.post(deferredWorkspace.toString(), { maxRedirects: 0, form: { _token: token } })).status() === 404, 'Ordinary owner can submit a deferred campaign');
+        console.log('PASS: ordinary business owner has no advertising link and cannot open or submit a private campaign');
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             await page.goto(host + '/account/data-export');
