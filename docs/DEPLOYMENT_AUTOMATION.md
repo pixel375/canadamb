@@ -14,6 +14,8 @@ Historical logs measured private release maintenance from Laravel's down confirm
 
 New `CANADAMB_TIMING` rows contain a phase, a fixed command label, elapsed whole seconds and exit status. Inner command output stays in the private release log. The private upgrade now chooses the reviewed plan options from immutable Git objects before pausing traffic. The live migration fingerprint, staged plan, reviewed mutations and readiness checks still run inside the guarded window.
 
+The first timed live release, v0.9.323, spent 12m18s in maintenance. The reviewed member-profile activation command took 10m05s within that window. Its blocker inspection now shares one read-only schema snapshot among the approved batches. Each batch still checks the exact complete plan before applying or verifying migrations, and repeats that plan after any migration it runs. Activation markers, reviewed migration-file hashes, ordered migration history and post-activation checks still require validation. [v0.9.323 activation](https://github.com/pixel375/canadamb/actions/runs/52022790957/job/160854097838)
+
 ## 2026-11-21 — Routine deployment now automated after green CI
 
 The trusted default-branch `.github/workflows/hostinger-autodeploy.yml` listens for

@@ -9,6 +9,7 @@ use App\Models\Site;
 use App\Models\User;
 use App\Support\AgentProfiles;
 use App\Support\ContentReports;
+use App\Support\MemberProfileRelease;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyPropertyEvidence;
 use App\Support\ProfessionalProfileReadiness;
@@ -126,6 +127,31 @@ class ProfessionalProfileMigrationRehearsalTest extends TestCase
         $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
         $this->assertTrue(ProfessionalProfileReadiness::inspect()['schema_ready']);
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'target_generation' => '', 'property_evidence' => null]);
+    }
+
+    public function test_reviewed_member_batch_replays_without_changing_migration_history_and_refuses_drift(): void
+    {
+        $plan = StagedActivationPlan::inspect();
+        $paths = array_map(fn ($name) => 'database/proposed-migrations/'.$name.'.php', array_keys($plan['migrations']));
+        $this->artisan('migrate', ['--path' => $paths])->assertSuccessful();
+
+        $this->app->instance('env', 'production');
+        try {
+            MemberProfileRelease::applyReviewed();
+            $history = DB::table('migrations')->orderBy('id')->get()->all();
+            $this->assertSame([], MemberProfileRelease::blockers());
+
+            MemberProfileRelease::applyReviewed();
+            $this->assertEquals($history, DB::table('migrations')->orderBy('id')->get()->all());
+
+            DB::table('migrations')->where('migration', MemberProfileRelease::names()[0])->delete();
+            $this->assertContains('Professional activation schema incomplete or inconsistent.', MemberProfileRelease::blockers());
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('Professional activation scope or schema differs.');
+            MemberProfileRelease::applyReviewed();
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
     }
 
     public function test_report_index_transition_rejects_partial_ddl_and_preserves_legacy_uniqueness(): void

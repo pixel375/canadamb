@@ -78,15 +78,19 @@ final class MemberProfileRelease
     // Called by the staged guard. No dependency on the staged guard itself.
     public static function blockers(): array
     {
-        return array_merge(
-            self::approved() ? self::batchBlockers(self::MEMBER) : [],
-            self::approved(self::VERIFICATION) ? self::batchBlockers(self::VERIFICATION) : [],
-            self::approved(self::PROPERTY_FOUNDATION) ? self::batchBlockers(self::PROPERTY_FOUNDATION) : [],
-            self::approved(self::PROPERTY_PREVIEW) ? self::batchBlockers(self::PROPERTY_PREVIEW) : [],
-        );
+        $review = null;
+        $blockers = [];
+        foreach ([self::MEMBER, self::VERIFICATION, self::PROPERTY_FOUNDATION, self::PROPERTY_PREVIEW] as $batch) {
+            if (self::approved($batch)) {
+                $review ??= ProfessionalProfileReadiness::inspect();
+                array_push($blockers, ...self::batchBlockers($batch, $review));
+            }
+        }
+
+        return $blockers;
     }
 
-    private static function batchBlockers(string $batch): array
+    private static function batchBlockers(string $batch, array $review): array
     {
         [$paths] = self::batch($batch);
         foreach ($paths as $path => $blob) {
@@ -96,7 +100,6 @@ final class MemberProfileRelease
                 return ['Reviewed professional migration bytes differ.'];
             }
         }
-        $review = ProfessionalProfileReadiness::inspect();
         $rows = array_intersect_key($review['migrations'], array_flip(self::names($batch)));
         $recorded = array_filter($rows, fn ($row) => $row['recorded']);
         $expected = count($paths);
@@ -158,7 +161,10 @@ final class MemberProfileRelease
         if (self::blockers() !== [] || ! collect(ProfessionalProfileReadiness::inspect()['migrations'])->only($names)->every(fn ($row) => $row['schema_ready'])) {
             throw new RuntimeException('Professional schema incomplete; retain maintenance.');
         }
-        PrelaunchFeatureRelease::checkedPlan(PrelaunchFeatureRelease::MANIFEST, complete: true);
+        // Repeat the complete plan after this batch has changed migration state.
+        if ($existing === []) {
+            PrelaunchFeatureRelease::checkedPlan(PrelaunchFeatureRelease::MANIFEST, complete: true);
+        }
     }
 
     public static function enableReviewed(string $batch = self::MEMBER): void
