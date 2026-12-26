@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Business;
+use App\Models\BusinessLocation;
 use App\Models\BusinessUpdate;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,18 @@ final class BusinessDirectory
     {
         return Business::where('status', 'active')->whereHas('openLocations', fn ($branch) => $branch
             ->when($site->location_id, fn ($local, $id) => $local->where('location_id', $id)));
+    }
+
+    /** @param  list<int>|null  $locationIds */
+    public function browse(Site $site, ?array $locationIds): Builder
+    {
+        // Use a set of branch owners for directory counts and page queries.
+        // SQLite has no standalone business_id index on branches.
+        $openBusinesses = BusinessLocation::open()->select('business_id')
+            ->when($site->location_id, fn ($branch, $id) => $branch->where('location_id', $id))
+            ->when($locationIds !== null, fn ($branch) => $branch->whereIntegerInRaw('location_id', $locationIds));
+
+        return Business::where('status', 'active')->whereIn('id', $openBusinesses);
     }
 
     public function updates(?int $location): Builder

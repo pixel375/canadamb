@@ -4,6 +4,16 @@
 
 **Current policy (2026-11-26):** All development and production-prelaunch deployments use `main` only. Exact backend and browser push CI automatically dispatch a guarded SHA-pinned deploy, followed by independent live audits and two-release retention. Earlier branch-specific/manual-only instructions below are historical, not current operating instructions. No unapproved schema/flag or public-access changes.
 
+## Current deployment evidence and maintenance timings
+
+The automatic dispatch summary shows the exact target commit. **Waiting** covers unfinished exact-SHA checks or a request submitted to the guarded workflow. When GitHub accepts the request, the summary links the run ID returned by the dispatch API. **Superseded** means main advanced before dispatch. **Failed** at this stage means the coordinator had no confirmed downstream receipt.
+
+The guarded run reports **Migration approval needed** only for a commit-bound refusal before pausing the live release. **Failed** means the run stopped without a confirmed activation receipt. **Deployed** records the exact Hostinger receipt and shows the outcome of each check. **Independently live-verified** requires the guarded deployment, independent exact-SHA database and access audit, and independent PWA and access audit to succeed. The summary links the actual activation and audit jobs when GitHub returns their job IDs. A read-only database audit retry can update the audit outcome for the same guarded run.
+
+Historical logs measured private release maintenance from Laravel's down confirmation to its up confirmation. For v0.9.310, maintenance lasted 12m44s, with 11m29s between entry to the activation helper and the first outer database check. For v0.9.319, those intervals were 12m38s and 11m21s. The existing private logs prevented attribution to one command from GitHub Actions. [v0.9.310 activation](https://github.com/pixel375/canadamb/actions/runs/51773067085/job/160055014642) · [v0.9.319 activation](https://github.com/pixel375/canadamb/actions/runs/51921027499/job/160528168275)
+
+New `CANADAMB_TIMING` rows contain a phase, a fixed command label, elapsed whole seconds and exit status. Inner command output stays in the private release log. The private upgrade now chooses the reviewed plan options from immutable Git objects before pausing traffic. The live migration fingerprint, staged plan, reviewed mutations and readiness checks still run inside the guarded window.
+
 ## 2026-11-21 — Routine deployment now automated after green CI
 
 The trusted default-branch `.github/workflows/hostinger-autodeploy.yml` listens for

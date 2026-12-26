@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -68,20 +69,27 @@ final class OneSignalActivity
     {
         $credentials = OneSignalCredentials::status();
         $schema = Schema::hasColumns('push_devices', ['id', 'site_id', 'endpoint_hash'])
-            && Schema::hasColumns('push_delivery_states', ['device_id', 'last_result', 'accepted_count']);
+            && Schema::hasColumns('push_delivery_states', ['device_id', 'last_result', 'accepted_count', 'next_check_at']);
+        $observedAt = now();
         $portals = [];
         $sites = Site::with('domain')->get();
         foreach (PrivateOperationalMonitor::HOSTS as $host) {
             $site = $sites->first(fn (Site $candidate) => $candidate->domain?->host === $host);
             $configured = ($credentials['configured'][$host] ?? false) === true;
-            $counts = ['devices' => null, 'accepted' => null, 'failed' => null];
+            $counts = ['devices' => null, 'accepted' => null, 'failed' => null, 'oldest_due_seconds' => null];
             if ($schema && $site) {
-                $rows = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
-                    ->where('device.site_id', $site->id)->where('device.endpoint_hash', 'like', self::PREFIX.'%');
+                $row = DB::table('push_devices as device')->leftJoin('push_delivery_states as state', 'state.device_id', '=', 'device.id')
+                    ->where('device.site_id', $site->id)->where('device.endpoint_hash', 'like', self::PREFIX.'%')
+                    ->selectRaw('COUNT(*) as devices, SUM(state.accepted_count) as accepted')
+                    ->selectRaw('COUNT(CASE WHEN state.last_result IN (?, ?) THEN 1 END) as failed', ['failed', 'retry'])
+                    ->selectRaw('MIN(CASE WHEN state.next_check_at <= ? THEN state.next_check_at END) as oldest_due_at', [$observedAt])
+                    ->first();
                 $counts = [
-                    'devices' => (clone $rows)->count(),
-                    'accepted' => (int) (clone $rows)->sum('state.accepted_count'),
-                    'failed' => (clone $rows)->whereIn('state.last_result', ['failed', 'retry'])->count(),
+                    'devices' => (int) $row->devices,
+                    'accepted' => (int) $row->accepted,
+                    'failed' => (int) $row->failed,
+                    'oldest_due_seconds' => $row->oldest_due_at === null ? null
+                        : $observedAt->timestamp - Carbon::parse($row->oldest_due_at, $observedAt->timezone)->timestamp,
                 ];
             }
             $portals[$host] = [

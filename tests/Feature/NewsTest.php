@@ -64,6 +64,41 @@ class NewsTest extends TestCase
         $this->get('https://canadamb.ca/news/'.$sensitive->id)->assertOk();
     }
 
+    public function test_withdrawing_a_notice_removes_only_that_article_from_both_portals(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $editor = User::factory()->create(['role' => 'news_editor']);
+        $member = User::factory()->create();
+        $source = NewsSource::create(['name' => 'Lifecycle fixture source', 'url' => 'https://lifecycle.example.test/', 'reuse' => 'summary-permitted', 'enabled' => true]);
+        $location = Location::where('slug', 'brandon')->sole();
+        $articles = [];
+        foreach (['Timed notice fixture', 'Evergreen article fixture'] as $title) {
+            $key = str($title)->slug()->toString();
+            $url = 'https://lifecycle.example.test/'.$key;
+            $articles[] = NewsArticle::create([
+                'source_id' => $source->id, 'location_id' => $location->id, 'external_key' => $key,
+                'source_url' => $url, 'source_hash' => hash('sha256', $url), 'input_hash' => hash('sha256', $url),
+                'source_date' => today()->toDateString(), 'title' => $title, 'body' => 'Independently reviewed fixture.',
+                'category' => 'municipal', 'status' => 'published', 'published_at' => now(),
+            ]);
+        }
+        [$notice, $evergreen] = $articles;
+        $url = 'https://canadamb.ca/admin/news/'.$notice->id.'/withdraw';
+        $data = ['version' => $notice->reviewVersion(), 'verification' => 'The original event is over.'];
+        $this->actingAs($member)->post($url, $data)->assertForbidden();
+        $this->actingAs($editor)->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
+
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/news')->assertOk()->assertDontSee($notice->title)->assertSee($evergreen->title);
+            $this->get($host.'/news/'.$notice->id)->assertNotFound();
+            $this->get($host.'/news/'.$evergreen->id)->assertOk()->assertSee($source->name);
+        }
+        $this->get('https://brandonmb.ca/sitemap.xml')->assertOk()
+            ->assertDontSee('/news/'.$notice->id.'</loc>', false)->assertSee('/news/'.$evergreen->id.'</loc>', false);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'news.withdrawn', 'actor_id' => $editor->id]);
+        $this->assertSame('withdrawn', $notice->fresh()->status);
+    }
+
     public function test_news_pagination_keeps_explicit_province_scope_and_validated_filters(): void
     {
         $source = NewsSource::create(['name' => 'Pagination source', 'url' => 'https://source.example.test/', 'reuse' => 'summary-permitted', 'enabled' => true]);

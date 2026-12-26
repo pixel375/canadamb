@@ -13,10 +13,10 @@ use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
-use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
 use App\Support\News;
 use App\Support\PublicProperties;
+use App\Support\PublicSitemap;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -161,113 +161,46 @@ class PublicController extends Controller
         abort(404);
     }
 
-    public function sitemap(Request $request, Marketplace $marketplace, BusinessDirectory $businesses, News $news)
+    public function sitemap(Request $request, PublicSitemap $sitemap)
     {
-        // Public browsing and verified signup do not authorize publishing a
-        // crawler inventory. Even an unlocked preview cannot bypass this.
-        if (config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled')) {
-            return response('Sitemap is not available.', 404, [
-                'Content-Type' => 'text/plain; charset=UTF-8',
-                'Cache-Control' => 'private, no-store',
-                'X-Robots-Tag' => 'noindex, nofollow',
-            ]);
+        if (! PublicSitemap::available()) {
+            return $this->sitemapUnavailable();
         }
 
-        $site = $request->attributes->get('site');
-        $urls = [NetworkUrl::to($site)];
-        $urls[] = NetworkUrl::to($site, '/communities');
-        foreach (['/faq', '/about', '/contact', '/safety', '/privacy-overview', '/photo-credits'] as $path) {
-            $urls[] = NetworkUrl::to($site, $path);
-        }
-        // Seven record modules; 7,000 each stays below 50,000 URLs even with landing pages.
-        // Add segmented sitemaps before raising this conservative bound.
-        $moduleLimit = 7000;
-        if ($marketplace->enabled($site)) {
-            $overridable = in_array('marketplace', app(NetworkSettings::class)->published()['permitted_module_overrides'], true);
-            $listings = $marketplace->visible($site);
-            if ((clone $listings)->exists()) {
-                $urls[] = NetworkUrl::to($site, '/marketplace');
-            }
-            $listings->where(function ($query) use ($site, $overridable) {
-                if ($site->isNetwork()) {
-                    $query->whereDoesntHave('location.site', fn ($local) => $local->where('status', 'active')->when(
-                        $overridable, fn ($community) => $community->where(fn ($settings) => $settings
-                            ->whereNull('overrides->modules->marketplace')->orWhere('overrides->modules->marketplace', true)),
-                    ));
-                }
-            })->orderBy('id')->limit($moduleLimit);
-            foreach ($listings->cursor() as $listing) {
-                $urls[] = NetworkUrl::to($site, '/marketplace/'.$listing->id);
-            }
-        }
-        if (PublicProperties::moduleEnabled($site) && config('network.real_estate_public_listings')) {
-            $properties = PublicProperties::visible($site)->with('location.site.domain')->orderBy('id');
-            if ($properties->exists()) {
-                $urls[] = NetworkUrl::to($site, '/real-estate');
-            }
-            foreach ($properties->lazy(250)->take($moduleLimit) as $property) {
-                if (PublicProperties::canonicalSite($property)->id === $site->id) {
-                    $urls[] = NetworkUrl::to($site, '/real-estate/'.$property->id);
-                }
-            }
-        }
-        if ($businesses->enabled($site)) {
-            $profiles = $businesses->visible($site)->with('openLocations.location.site.domain')->orderBy('id')->limit($moduleLimit);
-            if ($profiles->exists()) {
-                $urls[] = NetworkUrl::to($site, '/businesses');
-            }
-            foreach ($profiles->lazy(250)->take($moduleLimit) as $business) {
-                if ($businesses->canonicalSite($business)->id === $site->id) {
-                    $urls[] = NetworkUrl::to($site, '/businesses/'.$business->slug);
-                }
-            }
-        }
-        if ($news->enabled($site)) {
-            $articles = $news->visible($site->location_id)->with('location.site.domain')->reorder('id')->limit($moduleLimit);
-            if ($articles->exists()) {
-                $urls[] = NetworkUrl::to($site, '/news');
-            }
-            foreach ($articles->lazy(250)->take($moduleLimit) as $article) {
-                if ($news->canonicalSite($article)->id === $site->id) {
-                    $urls[] = NetworkUrl::to($site, '/news/'.$article->id);
-                }
-            }
-        }
-        $community = app(Community::class);
-        foreach (['community' => $community->threads($site->location_id), 'events' => $community->upcoming($community->events($site->location_id))] as $module => $query) {
-            if (! $community->enabled($site, $module) || ! $query->exists()) {
-                continue;
-            }
-            $urls[] = NetworkUrl::to($site, '/'.$module);
-            foreach ($query->with('location.site.domain')->orderBy('id')->lazy(250)->take($moduleLimit) as $item) {
-                if ($community->canonicalSite($item, $module)->id === $site->id) {
-                    $urls[] = NetworkUrl::to($site, '/'.$module.'/'.$item->id);
-                }
-            }
-        }
-        $jobs = app(JobBoard::class);
-        if ($jobs->enabled($site)) {
-            $postings = $jobs->visible($site->location_id);
-            if ($postings->exists()) {
-                $urls[] = NetworkUrl::to($site, '/jobs');
-            }
-            foreach ($postings->with('branch.location.site.domain')->orderBy('id')->lazy(250)->take($moduleLimit) as $job) {
-                if ($jobs->canonicalSite($job)->id === $site->id) {
-                    $urls[] = NetworkUrl::to($site, '/jobs/'.$job->id);
-                }
-            }
+        $result = $sitemap->inventory($request->attributes->get('site'));
+
+        return response()->view($result['index'] ? 'sitemap-index' : 'sitemap', ['urls' => $result['urls']])
+            ->header('Content-Type', 'application/xml; charset=UTF-8');
+    }
+
+    public function sitemapSegment(Request $request, string $section, int $page, PublicSitemap $sitemap)
+    {
+        if (! PublicSitemap::available()) {
+            return $this->sitemapUnavailable();
         }
 
-        $urls = array_values(array_unique($urls));
+        $urls = $sitemap->segment($request->attributes->get('site'), $section, $page);
+        if ($urls === []) {
+            return $this->sitemapUnavailable();
+        }
 
         return response()->view('sitemap', compact('urls'))->header('Content-Type', 'application/xml; charset=UTF-8');
+    }
+
+    private function sitemapUnavailable()
+    {
+        return response('Sitemap is not available.', 404, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
     }
 
     public function robots(Request $request)
     {
         $site = $request->attributes->get('site');
 
-        if (config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled')) {
+        if (! PublicSitemap::available()) {
             return response("User-agent: *\nDisallow: /\n")->header('Content-Type', 'text/plain; charset=UTF-8')
                 ->header('X-Robots-Tag', 'noindex, nofollow');
         }

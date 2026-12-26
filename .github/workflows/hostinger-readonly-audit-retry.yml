@@ -82,7 +82,13 @@ jobs:
           fi
           jobs=$(gh api "$prefix/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100")
           audit_job=$(jq -er '
-            if (.jobs | type) == "array" and (.jobs | length) == 5
+            if (.jobs | type) == "array"
+              and ([.jobs[] | select(.name == "Report exact deployment and independent receipts")] | length) <= 1
+              and all(.jobs[] | select(.name == "Report exact deployment and independent receipts");
+                      .status == "completed" and .conclusion == "success")
+            then .jobs |= map(select(.name != "Report exact deployment and independent receipts"))
+            else empty end
+            | if (.jobs | length) == 5
               and all(.jobs[]; .status == "completed")
               and ([.jobs[] | select(.conclusion == "success") | .name] | sort) ==
                   (["Verify SHA, CI and build exact assets without production secrets",

@@ -210,7 +210,20 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     export CANADAMB_PHP_BIN="$(command -v php)"
     export CANADAMB_COMPOSER_BIN="$(command -v composer)"
     unset CANADAMB_STAGING_DB
-    bash "$repo/deploy/hostinger-upgrade.sh" "$site" "$next" "$site/.builds/$next" false
+    timings="$site/update-timings.log"
+    if ! bash "$repo/deploy/hostinger-upgrade.sh" "$site" "$next" "$site/.builds/$next" false 2>"$timings"; then
+        cat "$timings" >&2
+        exit 1
+    fi
+    for step in 'prepare composer_install' 'preflight migration_state' 'activate migration_state' \
+        'activate migrate' 'activate seed' 'activate sync_sso' 'activate deployment_check' \
+        'activate switch_current_release' 'update verify_staged_plan' 'update maintenance'; do
+        grep -Eq "^CANADAMB_TIMING $step seconds=[0-9]+ status=0$" "$timings"
+    done
+    if grep '^CANADAMB_TIMING ' "$timings" | grep -qvE '^CANADAMB_TIMING [a-z_]+ [a-z_]+ seconds=[0-9]+ status=[0-9]+$'; then
+        echo 'Timing output must contain only fixed labels, duration and status.' >&2
+        exit 1
+    fi
     test "$(readlink -f "$app/current")" = "$app/releases/$next"
     test "$(stat -c '%i' "$site/public_html")" = "$old_inode"
     test "$(sha256sum "$app/shared/storage/oauth-private.key" | cut -d' ' -f1)" = "$old_key_hash"
@@ -250,4 +263,21 @@ if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     cmp "$app/shared/storage/app/public/listings/ci-existing-media.webp" <(printf 'public media fixture\n')
     cmp "$app/shared/storage/app/private/property-drafts/ci-existing-media.webp" <(printf 'private media fixture\n')
     echo 'Production-update rehearsal preserved user data, private keys and the public_html inode.'
+
+    printf '\n// Synthetic database-change approval fixture.\n' >> "$app/source/database/seeders/DatabaseSeeder.php"
+    git -C "$app/source" add database/seeders/DatabaseSeeder.php
+    git -C "$app/source" commit -qm 'require database change approval'
+    blocked_sha=$(git -C "$app/source" rev-parse HEAD)
+    install -d "$site/.builds/$blocked_sha"
+    cp -a "$repo/public/build/." "$site/.builds/$blocked_sha/"
+    printf '%s\n' "$blocked_sha" > "$site/.builds/$blocked_sha/source-commit"
+    blocked_status=0
+    bash "$repo/deploy/hostinger-upgrade.sh" "$site" "$blocked_sha" "$site/.builds/$blocked_sha" false \
+        > "$site/migration-review.log" 2>&1 || blocked_status=$?
+    test "$blocked_status" -eq 78
+    grep -Fxq "CANADAMB_MIGRATION_APPROVAL_REQUIRED $blocked_sha" "$site/migration-review.log"
+    test "$(readlink -f "$app/current")" = "$app/releases/$next"
+    test ! -e "$app/releases/$blocked_sha"
+    test ! -e "$app/update.pause"
+    test ! -e "$app/releases/$next/storage/framework/down"
 fi

@@ -1,4 +1,4 @@
-@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false, 'seoTitleOverride' => null])
+@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false, 'seoTitleOverride' => null, 'shareImage' => null])
 <!doctype html>
 <html lang="en-CA">
 <head>
@@ -14,6 +14,8 @@
         // should not create an unlimited set of indexable discovery pages.
         $seoFiltered = $seoLanding && (request()->query->count() > 0 || request()->attributes->get('ignored_public_location_filter', false));
         $seoCanonical = $canonical ?? (request()->is('/') ? \App\Support\NetworkUrl::to($site) : ($seoLanding && !$seoFiltered ? \App\Support\NetworkUrl::to($site, '/'.request()->path()) : null));
+        $seoNoindex = $preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*');
+        $publicShareImage = !$seoNoindex && $canonical && $shareImage && str_starts_with($shareImage, $canonical.'/') ? $shareImage : null;
     @endphp
     @php($iconVersion = \App\Support\NetworkBranding::iconVersion($networkSettings))
     @if(!$preview && $iconVersion !== '2')
@@ -21,7 +23,7 @@
     @endif
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
-    @if($preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*'))
+    @if($seoNoindex)
         <meta name="robots" content="noindex, nofollow">
     @endif
     @if(!$preview && $seoCanonical)
@@ -31,10 +33,11 @@
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
     <meta property="og:site_name" content="{{ $site->name }}">
-    @if(!$preview && ($networkSettings['pwa_install_enabled'] ?? true))
-        <meta property="og:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion) }}">
-        <meta property="og:image:alt" content="{{ $site->name }} community logo">
-        <meta name="twitter:image" content="{{ \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion) }}">
+    @if(!$preview && ($publicShareImage || ($networkSettings['pwa_install_enabled'] ?? true)))
+        @php($socialImage = $publicShareImage ?? \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion))
+        <meta property="og:image" content="{{ $socialImage }}">
+        <meta property="og:image:alt" content="{{ $publicShareImage ? $title : $site->name.' community logo' }}">
+        <meta name="twitter:image" content="{{ $socialImage }}">
     @endif
     <meta property="og:locale" content="en_CA">
     <meta property="og:type" content="website">

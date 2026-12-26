@@ -153,6 +153,7 @@ jobs:
     timeout-minutes: 45
     environment: hostinger-prelaunch
     outputs:
+      migration_approval: ${{ steps.activation.outputs.migration_approval }}
       phase: ${{ steps.activation.outputs.phase }}
       property: ${{ steps.activation.outputs.property }}
       activity: ${{ steps.activation.outputs.activity }}
@@ -279,10 +280,11 @@ jobs:
             manifest_arg="$REVIEWED_FEATURE_MANIFEST"
           fi
           # OpenSSH may retry establishing the connection; never replay activation.
+          activation_status=0
           ssh -T -o BatchMode=yes -o ConnectTimeout=45 -o ConnectionAttempts=3 -o StrictHostKeyChecking=yes \
               -o "UserKnownHostsFile=$RUNNER_TEMP/canadamb-ssh/known_hosts" -o IdentitiesOnly=yes \
               -i "$RUNNER_TEMP/canadamb-ssh/key" -p "$SSH_PORT" \
-              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE' | tee "$RUNNER_TEMP/canadamb-scope-receipt"
+              "$SSH_USER@$SSH_HOST" bash -se -- "$DEPLOY_SHA" "$ALLOW_DATABASE_CHANGES" "$manifest_arg" <<'REMOTE' | tee "$RUNNER_TEMP/canadamb-scope-receipt" || activation_status=$?
           set -Eeuo pipefail
           umask 077
           [[ $# -eq 3 ]] || { echo "Invalid deployment argument count." >&2; exit 1; }
@@ -378,6 +380,14 @@ jobs:
           echo "Deployment receipt verified for $sha."
           scope_receipt
           REMOTE
+          if (( activation_status != 0 )); then
+            if (( activation_status == 78 )) && [[ "$ALLOW_DATABASE_CHANGES" == false ]] &&
+                grep -Fxq "CANADAMB_MIGRATION_APPROVAL_REQUIRED $DEPLOY_SHA" "$RUNNER_TEMP/canadamb-scope-receipt"; then
+              echo 'migration_approval=required' >> "$GITHUB_OUTPUT"
+              echo '::error::Migration approval is required for this exact commit.'
+            fi
+            exit "$activation_status"
+          fi
           receipt=$(grep -E "^DEPLOYMENT_SCOPE $DEPLOY_SHA (private|browse|signup|indexing) (true|false) (true|false)$" "$RUNNER_TEMP/canadamb-scope-receipt")
           [[ $(grep -c '^DEPLOYMENT_SCOPE ' "$RUNNER_TEMP/canadamb-scope-receipt") == 1 ]] || exit 1
           read -r _ _ phase property activity <<<"$receipt"
@@ -449,6 +459,67 @@ jobs:
       commit_sha: ${{ inputs.commit_sha }}
       phase: ${{ needs.deploy.outputs.phase }}
       property: ${{ needs.deploy.outputs.property }}
+
+  report:
+    name: Report exact deployment and independent receipts
+    needs: [build, deploy, verify_private, verify_public]
+    if: always() && github.repository == 'pixel375/canadamb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    steps:
+      - name: Publish exact deployment status and evidence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
+          MIGRATION_APPROVAL: ${{ needs.deploy.outputs.migration_approval }}
+          PHASE: ${{ needs.deploy.outputs.phase }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          PRIVATE_RESULT: ${{ needs.verify_private.result }}
+          PWA_RESULT: ${{ needs.verify_public.result }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$GITHUB_REPOSITORY" == pixel375/canadamb && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ &&
+             "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$PHASE" =~ ^(private|browse|signup|indexing)$ ]]; then
+            if [[ "$DEPLOY_RESULT" == success && "$PRIVATE_RESULT" == success && "$PWA_RESULT" == success ]]; then
+              state='Independently live-verified'
+            else
+              state=Deployed
+            fi
+            printf -v detail 'The exact Hostinger activation receipt recorded phase `%s`.' "$PHASE"
+          elif [[ "$MIGRATION_APPROVAL" == required ]]; then
+            state='Migration approval needed'
+            detail='The guarded workflow stopped before pausing the live release. Review migration and seeder changes against the live baseline.'
+          else
+            state=Failed
+            printf -v detail 'The build result was `%s`. Inspect the guarded run for the stopping point.' "$BUILD_RESULT"
+          fi
+          printf '### %s\n\nCommit `%s` · [guarded run %s](%s)\n\n%s\n\n' \
+            "$state" "$TARGET_SHA" "$GITHUB_RUN_ID" "$run_url" "$detail" >> "$GITHUB_STEP_SUMMARY"
+
+          jobs=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100") || jobs='{"jobs":[]}'
+          report_job() {
+            local name=$1 label=$2 result=$3 id
+            id=$(jq -er --arg name "$name" --argjson run "$GITHUB_RUN_ID" '
+              [.jobs[] | select(.name == $name and .run_id == $run)] | max_by(.id)
+              | .id | select(type == "number") | tostring | select(test("^[1-9][0-9]*$"))
+            ' <<<"$jobs") || id=
+            if [[ -n "$id" ]]; then
+              printf -- '- [%s](%s/job/%s) · %s\n' "$label" "$run_url" "$id" "$result"
+            else
+              printf -- '- %s · %s\n' "$label" "$result"
+            fi
+          }
+          {
+            report_job 'Approved private Hostinger production-prelaunch update' 'Guarded activation and both-domain access check' "$DEPLOY_RESULT"
+            report_job 'Independent exact-SHA database and prelaunch audit / verify' 'Independent database and access receipt' "$PRIVATE_RESULT"
+            report_job 'Independent PWA metadata and private-access audit / inspect' 'Independent PWA and access receipt' "$PWA_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   request_readonly_recovery:
     name: Request bounded read-only audit recovery

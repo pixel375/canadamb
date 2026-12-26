@@ -58,6 +58,142 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://brandonmb.ca/businesses?location=elkhorn&radius=50')->assertOk()->assertSee('Radius Closed')->assertDontSee('name="radius"', false);
     }
 
+    public function test_large_directory_profiles_substring_category_and_branch_scope(): void
+    {
+        $locations = Location::whereIn('slug', ['brandon', 'virden', 'winnipeg'])->pluck('id', 'slug');
+        for ($start = 0; $start < 4800; $start += 100) {
+            $profiles = [];
+            $branches = [];
+            foreach (range($start, $start + 99) as $index) {
+                $slot = $index % 8;
+                $slug = 'scale-business-'.$index;
+                $profiles[] = [
+                    'slug' => $slug,
+                    'name' => sprintf('Large %sworkshop %05d', $slot < 4 ? '%_' : 'AB', $index),
+                    'description' => 'Exact synthetic repair service',
+                    'category' => $slot % 2 === 0 ? 'services' : 'retail',
+                    'status' => $slot === 3 ? 'pending' : 'active',
+                ];
+                $branches[$slug] = [
+                    'location_id' => $locations[match ($slot) {
+                        0, 2 => 'brandon',
+                        1, 3 => 'virden',
+                        default => 'winnipeg',
+                    }],
+                    'address' => 'Synthetic branch '.$index,
+                    'location_status' => $slot === 2 ? 'closed' : 'user_selected',
+                ];
+            }
+            DB::table('businesses')->insert($profiles);
+            $ids = Business::whereIn('slug', array_keys($branches))->pluck('id', 'slug');
+            foreach ($branches as $slug => &$branch) {
+                $branch['business_id'] = $ids[$slug];
+            }
+            unset($branch);
+            DB::table('business_locations')->insert(array_values($branches));
+        }
+        Business::where('slug', 'scale-business-0')->sole()->locations()->create([
+            'location_id' => $locations['virden'], 'address' => 'Second matching branch',
+        ]);
+
+        $network = 'https://canadamb.ca/businesses';
+        $filters = ['q' => '%_work exact'];
+        [$province, $provinceSql] = $this->profileDirectoryPage('province-substring', $network.'?'.http_build_query($filters + ['location' => '', 'page' => 2]));
+        $this->assertSame(1200, $province->viewData('businesses')->total());
+        $this->assertCount(18, $province->viewData('businesses')->items());
+        $this->assertSame(600, (int) $province->viewData('categoryCounts')['services']);
+        $this->assertSame(600, (int) $province->viewData('categoryCounts')['retail']);
+        $this->assertStringContainsString('group by category', $provinceSql[0]);
+        $this->assertStringContainsString('in (select business_id from business_locations', $provinceSql[0]);
+
+        [$local, $localSql] = $this->profileDirectoryPage('brandon-category', 'https://brandonmb.ca/businesses?'.http_build_query(
+            $filters + ['location' => 'virden', 'radius' => 100, 'category' => 'services']
+        ));
+        $this->assertSame(600, $local->viewData('businesses')->total());
+        $this->assertFalse($local->viewData('businesses')->first()->relationLoaded('openLocations'));
+        $local->assertDontSee('name="radius"', false);
+        $this->assertStringContainsString('select count(*) as aggregate', $localSql[0]);
+        $this->assertStringNotContainsString('group by', $localSql[0]);
+
+        [$exact, $exactSql] = $this->profileDirectoryPage('canonical-community', $network.'?'.http_build_query(
+            $filters + ['location' => 'virden', 'category' => 'services']
+        ));
+        $this->assertSame(1, $exact->viewData('businesses')->total());
+        $this->assertSame('scale-business-0', $exact->viewData('businesses')->first()->slug);
+        $this->assertFalse($exact->viewData('businesses')->first()->relationLoaded('openLocations'));
+        $this->assertStringNotContainsString('from locations', $exactSql[0]);
+        $this->assertSame(1, substr_count($exactSql[0], 'from business_locations'));
+
+        $this->addDenseRadiusCommunities(1200);
+        [$radius] = $this->profileDirectoryPage('radius-nearest', $network.'?'.http_build_query(
+            $filters + ['location' => 'elkhorn', 'radius' => 100, 'sort' => 'nearest']
+        ));
+        $this->assertSame(1200, $radius->viewData('businesses')->total());
+        $first = $radius->viewData('businesses')->first();
+        $this->assertSame('scale-business-0', $first->slug);
+        $this->assertEqualsCanonicalizing(['Virden', 'Brandon'], $first->openLocations->pluck('location.name')->all());
+        $radius->assertSee('Nearest first')->assertDontSee('Large ABworkshop');
+    }
+
+    public function test_over_limit_directory_radius_reports_a_filter_error(): void
+    {
+        $this->addDenseRadiusCommunities(5001);
+
+        $community = '/businesses?location=elkhorn';
+        $url = 'https://canadamb.ca'.$community.'&radius=25&sort=nearest';
+        $message = 'This radius covers too many communities. Choose a smaller radius or the selected community only.';
+        $this->getJson($url)->assertUnprocessable()->assertJsonPath('errors.radius.0', $message);
+        $this->get($url)->assertRedirect($community)->assertSessionHasErrors('radius');
+        $this->get('https://canadamb.ca'.$community)->assertOk()->assertSee($message)
+            ->assertViewHas('selectedPlace', fn (Location $place) => $place->slug === 'elkhorn');
+    }
+
+    private function addDenseRadiusCommunities(int $count): void
+    {
+        $source = Location::where('slug', 'elkhorn')->sole()->source_id;
+        for ($start = 0; $start < $count; $start += 100) {
+            $places = [];
+            foreach (range($start, min($count - 1, $start + 99)) as $index) {
+                $places[] = ['source_id' => $source, 'slug' => 'dense-radius-'.$index, 'name' => 'Dense Radius '.$index,
+                    'type' => 'town', 'latitude' => 49.975556, 'longitude' => -101.239440];
+            }
+            DB::table('locations')->insert($places);
+        }
+    }
+
+    private function profileDirectoryPage(string $scenario, string $url): array
+    {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $page = $this->get($url)->assertOk();
+            $queries = collect(DB::getQueryLog())->filter(function (array $query) {
+                $sql = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                return str_contains($sql, ' from businesses where ') && str_contains($sql, 'from business_locations');
+            })->values();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertCount(2, $queries);
+        $driver = DB::getDriverName();
+        $prefix = $driver === 'sqlite' ? 'EXPLAIN QUERY PLAN ' : 'EXPLAIN ';
+        $evidence = $queries->map(function (array $query) use ($prefix) {
+            $plan = DB::select($prefix.$query['query'], $query['bindings']);
+
+            return [
+                'ms' => $query['time'],
+                'plan' => array_map(fn ($step) => $step->detail ?? [
+                    'table' => $step->table, 'access' => $step->type, 'index' => $step->key, 'rows' => $step->rows,
+                ], $plan),
+            ];
+        });
+        fwrite(STDERR, "\nCatalog scale $driver $scenario ".json_encode($evidence, JSON_THROW_ON_ERROR)."\n");
+
+        return [$page, $queries->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])))->all()];
+    }
+
     public function test_business_update_retries_do_not_duplicate_posts_or_consume_daily_limit(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();

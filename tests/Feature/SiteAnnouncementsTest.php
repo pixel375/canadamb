@@ -64,4 +64,42 @@ class SiteAnnouncementsTest extends TestCase
             }
         }
     }
+
+    public function test_timed_notices_expire_after_the_selected_manitoba_day(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-26 23:59', 'America/Winnipeg'));
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $settings = app(NetworkSettings::class);
+        $url = 'https://canadamb.ca/admin/announcements';
+        $this->actingAs($admin)->postJson($url, [
+            'configuration_version' => NetworkSettings::stateVersion($settings->state()),
+            'label' => 'Notice', 'body' => 'Expired date fixture', 'audience' => 'all', 'expires_on' => '2026-12-25',
+        ])->assertUnprocessable()->assertJsonValidationErrors('expires_on');
+        foreach ([
+            ['body' => 'Evergreen fixture', 'expires_on' => null],
+            ['body' => 'Manitoba timed notice fixture', 'expires_on' => '2026-12-26'],
+        ] as $notice) {
+            $this->post($url, $notice + [
+                'configuration_version' => NetworkSettings::stateVersion($settings->state()),
+                'label' => 'Notice', 'audience' => 'all',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $prior = $settings->state()->published_id;
+        $hosts = ['https://canadamb.ca', 'https://brandonmb.ca'];
+        foreach ($hosts as $host) {
+            $this->get($host.'/')->assertOk()->assertSee('Manitoba timed notice fixture')->assertSee('Evergreen fixture');
+        }
+        $this->travel(2)->minutes();
+        foreach ($hosts as $host) {
+            $this->get($host.'/')->assertOk()->assertDontSee('Manitoba timed notice fixture')->assertSee('Evergreen fixture');
+        }
+        $this->get($url)->assertOk()->assertSee('Expired 2026-12-26');
+        $this->post($url, [
+            'configuration_version' => NetworkSettings::stateVersion($settings->state()),
+            'label' => 'Update', 'body' => 'New notice fixture', 'audience' => 'all',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertCount(2, $settings->published()['site_announcements']);
+        $this->assertSame('Manitoba timed notice fixture', $settings->revision($prior)['site_announcements'][0]['body']);
+    }
 }

@@ -125,6 +125,8 @@ Route::prefix('move-to-manitoba')->group(function () {
 });
 Route::post('/communities/preference', [PublicController::class, 'rememberCommunity'])->middleware('throttle:12,1');
 Route::get('/sitemap.xml', [PublicController::class, 'sitemap']);
+Route::get('/sitemap-{section}-{page}.xml', [PublicController::class, 'sitemapSegment'])
+    ->where(['section' => 'pages|marketplace|real-estate|businesses|news|community|events|jobs', 'page' => '[1-9][0-9]{0,4}']);
 Route::get('/robots.txt', [PublicController::class, 'robots']);
 Route::get('/real-estate', [RealEstateController::class, 'index']);
 Route::get('/real-estate/{property}', [RealEstateController::class, 'show'])->whereNumber('property');

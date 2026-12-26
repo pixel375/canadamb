@@ -14,6 +14,9 @@ RETRY = (ROOT / ".github/workflows/hostinger-readonly-audit-retry.yml").read_tex
 DEPLOY = (ROOT / ".github/workflows/hostinger-deploy.yml").read_text()
 DISPATCH_SCRIPT = textwrap.dedent(DEPLOY.split("  request_readonly_recovery:\n", 1)[1]
                                   .split("        run: |\n", 1)[1])
+REPORT_SCRIPT = textwrap.dedent(DEPLOY.split("  report:\n", 1)[1]
+                                 .split("  request_readonly_recovery:\n", 1)[0]
+                                 .split("        run: |\n", 1)[1])
 LOOP = textwrap.dedent("          all_connect_timeouts=1\n" +
                        AUDIT.split("          all_connect_timeouts=1\n", 1)[1]
                        .split("          for host in canadamb.ca brandonmb.ca;", 1)[0])
@@ -167,6 +170,15 @@ class DispatchPolicyTest(unittest.TestCase):
     def test_only_readonly_audit_job_is_retried_once(self):
         self.exercise(self.fixture(), True)
 
+    def test_report_job_preserves_narrow_recovery(self):
+        report = dict(id=86, name="Report exact deployment and independent receipts",
+                      status="completed", conclusion="success")
+        fixture = self.fixture()
+        fixture["jobs"]["jobs"].append(report)
+        self.exercise(fixture, True)
+        report["conclusion"] = "failure"
+        self.exercise(fixture, False)
+
     def test_colored_log_is_read_without_emitting_terminal_sequences(self):
         fixture = self.fixture()
         fixture["log"] = "\u001b[36mprivate synthetic log\u001b[0m\n" + RECEIPT
@@ -252,6 +264,43 @@ class DispatchPolicyTest(unittest.TestCase):
             result, calls = self.exercise(self.fixture(), False, **env)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(calls, [])
+
+
+class ReportStatusTest(unittest.TestCase):
+    def exercise(self, **overrides):
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = Path(tmp) / "summary"
+            jobs = [dict(job, run_id=73) for job in JOBS["jobs"]]
+            env = dict(os.environ, GITHUB_REPOSITORY=REPO, GITHUB_RUN_ID="73", TARGET_SHA=SHA,
+                       GITHUB_STEP_SUMMARY=str(summary), MIGRATION_APPROVAL="", PHASE="private",
+                       BUILD_RESULT="success", DEPLOY_RESULT="success", PRIVATE_RESULT="success",
+                       PWA_RESULT="success", FIXTURE=json.dumps({"jobs": jobs}))
+            env.update(overrides)
+            result = subprocess.run(["bash", "-c", 'gh() { printf "%s\\n" "$FIXTURE"; }\n' + REPORT_SCRIPT],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return summary.read_text()
+
+    def test_only_two_successful_independent_audits_verify_live(self):
+        summary = self.exercise()
+        self.assertIn("### Independently live-verified", summary)
+        self.assertIn(SHA, summary)
+        self.assertIn("https://github.com/pixel375/canadamb/actions/runs/73/job/84", summary)
+        self.assertIn("https://github.com/pixel375/canadamb/actions/runs/73/job/83", summary)
+
+        for overrides in ({"PRIVATE_RESULT": "failure"}, {"PWA_RESULT": "skipped"},
+                          {"DEPLOY_RESULT": "failure"}):
+            with self.subTest(overrides=overrides):
+                summary = self.exercise(**overrides)
+                self.assertIn("### Deployed", summary)
+                self.assertNotIn("Independently live-verified", summary)
+
+    def test_missing_activation_receipt_is_failed_or_awaiting_approval(self):
+        overrides = dict(PHASE="", DEPLOY_RESULT="failure", PRIVATE_RESULT="skipped",
+                         PWA_RESULT="skipped")
+        self.assertIn("### Failed", self.exercise(**overrides))
+        self.assertIn("### Migration approval needed",
+                      self.exercise(**overrides, MIGRATION_APPROVAL="required"))
 
 
 class DispatchRequestTest(unittest.TestCase):

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Location;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 final class CommunitySuggestions
 {
+    private const NAME_SCAN_BATCH = 250;
+
     public static function enabled(): bool
     {
         return (bool) config('network.community_suggestions') && Schema::hasTable('community_suggestions') && Schema::hasTable('community_suggestion_members');
@@ -36,14 +39,26 @@ final class CommunitySuggestions
         return hash('sha256', Str::lower(Str::squish($name)));
     }
 
-    public static function matches(string $name): Collection
+    public static function matches(string $name, ?int $limit = null): Collection
     {
-        $key = self::key($name);
+        $places = Location::selectable();
+        $ids = self::matchingIds(clone $places, self::key($name), $limit);
 
-        // Match exact normalized names, not substring or accent-folded
-        // database collation. Never silently select one of two places.
-        return Location::selectable()->orderBy('id')->get(['id', 'name'])
-            ->filter(fn (Location $location) => self::key($location->name) === $key)->values();
+        return $places->whereKey($ids)->orderBy('id')->get(['id', 'name']);
+    }
+
+    /** @return list<int> */
+    public static function matchingIds(Builder $places, string $key, ?int $limit = null): array
+    {
+        // Match normalized names in PHP to preserve Unicode and whitespace
+        // behavior across engines. Advance by ID and fetch only ID and name.
+        $matches = $places->toBase()->select(['id', 'name'])->lazyById(self::NAME_SCAN_BATCH)
+            ->filter(fn ($place) => self::key($place->name) === $key);
+        if ($limit !== null) {
+            $matches = $matches->take($limit);
+        }
+
+        return $matches->pluck('id')->all();
     }
 
     public static function submit(User $member, mixed $value): array
@@ -69,7 +84,7 @@ final class CommunitySuggestions
             $locked = User::lockForUpdate()->findOrFail($member->id);
             abort_unless(($registration ? ! $locked->hasVerifiedEmail() : $locked->hasVerifiedEmail()) && ! AccountRestrictions::blocked($locked->id, true), 403);
             Location::where('slug', 'manitoba')->lockForUpdate()->firstOrFail();
-            $matches = self::matches($name);
+            $matches = self::matches($name, 2);
             if ($matches->count() > 1) {
                 throw ValidationException::withMessages(['custom_community' => 'More than one community has this name. Select the correct community from the list.']);
             }
@@ -129,7 +144,7 @@ final class CommunitySuggestions
             } elseif ($data['action'] === 'add') {
                 $name = self::name($suggestion->name);
                 $key = self::key($name);
-                if (Location::where('province', 'MB')->get(['name'])->contains(fn (Location $place) => self::key($place->name) === $key)) {
+                if (self::matchingIds(Location::where('province', 'MB'), $key, 1) !== []) {
                     throw ValidationException::withMessages(['action' => 'A Manitoba location already uses this name. Review it and link instead.']);
                 }
                 $source = DB::table('location_sources')->where('name', 'CanadaMB editorial community review')->first();

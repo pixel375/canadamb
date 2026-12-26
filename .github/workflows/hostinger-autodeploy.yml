@@ -40,10 +40,16 @@ jobs:
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -Eeuo pipefail
-          [[ "$GITHUB_REPOSITORY" == 'pixel375/canadamb' && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          latest=$(gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$GITHUB_REPOSITORY" == 'pixel375/canadamb' && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ &&
+             "$TRIGGER_RUN_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
+          report_state() {
+            printf '### %s\n\nCommit `%s`\n\n%s\n' "$1" "$TARGET_SHA" "$2" >> "$GITHUB_STEP_SUMMARY"
+          }
+          trap 'if (( $? != 0 )); then report_state Failed "The coordinator stopped without a confirmed downstream run ID."; fi' EXIT
+          current_main() { gh api "/repos/$GITHUB_REPOSITORY/git/ref/heads/main" | jq -er '.object.sha'; }
+          latest=$(current_main)
           if [[ "$latest" != "$TARGET_SHA" ]]; then
-            echo "A newer main commit superseded $TARGET_SHA; skipping old CI result."
+            report_state Superseded 'A newer main commit is current.'
             exit 0
           fi
 
@@ -75,11 +81,11 @@ jobs:
               then (max_by([.updated_at,.id]) | .id) else "" end
           ' <<<"$runs")
           if [[ -z "$ready" ]]; then
-            echo "Waiting for all four exact-SHA verification and browser QA workflows to pass."
+            report_state Waiting 'All four exact-SHA verification and browser QA workflows must pass.'
             exit 0
           fi
           if [[ "$ready" != "$TRIGGER_RUN_ID" ]]; then
-            echo "The later successful check owns the deployment dispatch."
+            report_state Waiting 'The final successful check owns the deployment dispatch.'
             exit 0
           fi
 
@@ -98,10 +104,16 @@ jobs:
             [[ "$manifest" == '5fad1141392973d841f36c9278641c03cf94c8c0c2ecc7d7cc4676378bc16e4d' ]] || { echo 'Unreviewed feature manifest request.'; exit 1; }
             allow=true
           fi
-          gh workflow run hostinger-deploy.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref main \
-            -f commit_sha="$TARGET_SHA" \
-            -f allow_reviewed_database_changes="$allow" \
-            -f reviewed_feature_manifest="$manifest"
-          echo "Guarded production-prelaunch deployment dispatched for $TARGET_SHA."
+          latest=$(current_main)
+          if [[ "$latest" != "$TARGET_SHA" ]]; then
+            report_state Superseded 'A newer main commit arrived before dispatch.'
+            exit 0
+          fi
+          dispatch=$(jq -nc --arg sha "$TARGET_SHA" --arg allow "$allow" --arg manifest "$manifest" '
+            {ref:"main", inputs:{commit_sha:$sha, allow_reviewed_database_changes:$allow, reviewed_feature_manifest:$manifest}}
+          ' | gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "/repos/$GITHUB_REPOSITORY/actions/workflows/hostinger-deploy.yml/dispatches" --input -)
+          run_id=$(jq -er '.workflow_run_id | select(type == "number") | tostring | select(test("^[1-9][0-9]*$"))' <<<"$dispatch")
+          run_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          jq -e --arg url "$run_url" '.html_url == $url' <<<"$dispatch" >/dev/null
+          report_state Waiting "Follow [guarded deployment run $run_id]($run_url) for activation and the independent live audits."

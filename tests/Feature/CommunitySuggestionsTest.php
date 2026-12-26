@@ -51,6 +51,51 @@ class CommunitySuggestionsTest extends TestCase
         $this->assertSame(1, (int) CommunitySuggestions::ranked()->first()->request_count);
     }
 
+    public function test_large_catalog_lookup_batches_exact_names_and_checks_ambiguity(): void
+    {
+        $source = Location::where('slug', 'brandon')->sole()->source_id;
+        for ($start = 0; $start < 1200; $start += 100) {
+            $places = [];
+            foreach (range($start, $start + 99) as $index) {
+                $places[] = ['source_id' => $source, 'slug' => 'scale-community-'.$index,
+                    'name' => 'Synthetic Community '.$index, 'type' => 'town'];
+            }
+            DB::table('locations')->insert($places);
+        }
+        $fixture = ['source_id' => $source, 'type' => 'town'];
+        Location::create($fixture + ['name' => 'Lac Etoile', 'slug' => 'scale-unaccented']);
+        Location::create($fixture + ['name' => 'Lac Étoile', 'slug' => 'scale-other-province', 'province' => 'SK']);
+        Location::create($fixture + ['name' => 'Lac Étoile', 'slug' => 'scale-hidden', 'selectable' => false]);
+        $canonical = Location::create($fixture + ['name' => 'Lac  Étoile', 'slug' => 'scale-canonical']);
+        $member = User::factory()->withLaunchTerms()->create();
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $this->assertSame($canonical->id, CustomCommunities::useName($member, '  LAC étoile  ')->id);
+            $scans = collect(DB::getQueryLog())->map(function (array $query) {
+                $query['sql'] = strtolower(str_replace(['"', chr(96)], '', $query['query']));
+
+                return $query;
+            })->filter(fn (array $query) => str_starts_with($query['sql'], 'select id, name from locations where '))->values();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertGreaterThanOrEqual(5, $scans->count());
+        $this->assertTrue($scans->every(fn (array $scan) => str_ends_with($scan['sql'], 'limit 250')));
+        $this->assertTrue($scans->skip(1)->every(fn (array $scan) => str_contains($scan['sql'], 'id > ?')));
+        fwrite(STDERR, sprintf("\nCatalog scale %s canonical-name %d batches %.2f ms SQL\n",
+            DB::getDriverName(), $scans->count(), $scans->sum('time')));
+        $this->assertSame(['location_id' => $canonical->id, 'suggestion_id' => null], CommunitySuggestions::submit($member, 'Lac Étoile'));
+
+        Location::create($fixture + ['name' => 'lac étoile', 'slug' => 'scale-duplicate']);
+        $this->assertCount(2, CommunitySuggestions::matches('Lac Étoile'));
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('More than one community has this name.');
+        CustomCommunities::useName($member, 'Lac Étoile');
+    }
+
     public function test_ambiguous_names_and_invalid_input_do_not_create_suggestions(): void
     {
         $member = User::factory()->withLaunchTerms()->create();

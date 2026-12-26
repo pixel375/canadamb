@@ -14,12 +14,13 @@ final class CustomCommunities
     {
         $name = CommunitySuggestions::name($value);
         $key = CommunitySuggestions::key($name);
-        $matches = Location::usable()->orderBy('id')->get()->filter(fn (Location $place) => CommunitySuggestions::key($place->name) === $key)->values();
-        if ($matches->count() > 1) {
+        $places = Location::usable();
+        $ids = CommunitySuggestions::matchingIds(clone $places, $key, 2);
+        if (count($ids) > 1) {
             throw ValidationException::withMessages(['custom_community' => 'More than one community has this name. Select the correct entry.']);
         }
 
-        return $matches->first();
+        return $ids === [] ? null : $places->find($ids[0]);
     }
 
     public static function useName(?User $member, mixed $value): Location

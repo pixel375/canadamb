@@ -45,15 +45,30 @@ class BusinessController extends Controller
                 throw ValidationException::withMessages(['radius' => 'Choose a community with known coordinates to search by distance.']);
             }
             $filters['radius'] = (int) $filters['radius'];
-            $radiusDistances = CommunityRadius::distances($origin, $filters['radius']);
+            try {
+                $radiusDistances = CommunityRadius::distances($origin, $filters['radius'], rejectOverflow: true);
+            } catch (ValidationException $exception) {
+                if ($request->expectsJson()) {
+                    throw $exception;
+                }
+                unset($filters['radius']);
+                if (($filters['sort'] ?? null) === 'nearest') {
+                    unset($filters['sort']);
+                }
+
+                return redirect('/businesses?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986))
+                    ->withErrors($exception->errors())->header('Cache-Control', 'private, no-store');
+            }
             $radiusIds = array_keys($radiusDistances);
         } elseif (($filters['sort'] ?? null) === 'nearest') {
             unset($filters['sort']);
         }
-        $matching = $this->directory->visible($site)
-            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']))
-            ->when($radiusIds !== null, fn ($query) => $query->whereHas('openLocations', fn ($branch) => $branch->whereIntegerInRaw('location_id', $radiusIds)))
-            ->when($radiusIds === null && $site->isNetwork() && filled($filters['location'] ?? null), fn ($query) => $query->whereHas('openLocations.location', fn ($location) => $location->where('slug', $filters['location'])));
+        $locationIds = $radiusIds;
+        if ($radiusIds === null && $site->isNetwork() && filled($filters['location'] ?? null)) {
+            $locationIds = $selectedPlace ? [$selectedPlace->id] : [];
+        }
+        $matching = $this->directory->browse($site, $locationIds)
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['name', 'description']));
         if (isset($filters['contact'])) {
             $column = match ($filters['contact']) {
                 'email' => 'public_email',
@@ -62,9 +77,19 @@ class BusinessController extends Controller
             };
             $matching->whereNotNull($column)->where($column, '!=', '');
         }
-        $categoryCounts = (clone $matching)->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category');
-        $query = $matching->with(['openLocations' => fn ($branch) => $branch->when($radiusIds !== null, fn ($local) => $local->whereIntegerInRaw('location_id', $radiusIds)), 'openLocations.location'])
-            ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
+        $category = $filters['category'] ?? null;
+        $categoryCounts = $category === null
+            ? (clone $matching)->selectRaw('category, COUNT(*) as total')->groupBy('category')->pluck('total', 'category')
+            : collect();
+        $query = $matching->when($category !== null, fn ($query) => $query->where('category', $category));
+        if ($radiusIds !== null) {
+            $query->with([
+                'openLocations' => fn ($branch) => $branch->select(['id', 'business_id', 'location_id'])->whereIntegerInRaw('location_id', $radiusIds),
+                'openLocations.location:id,name,slug,type,province,selectable,latitude,longitude',
+            ]);
+        } elseif (! $selectedPlace && ! $site->location_id) {
+            $query->with(['openLocations:id,business_id,location_id', 'openLocations.location:id,name']);
+        }
         if (($filters['sort'] ?? null) === 'nearest' && ($order = CommunityRadius::nearestOrder($radiusDistances, 'business_locations.location_id')) !== null) {
             // Aggregate only matching open branches, not the headquarters or closed branches.
             $query->orderBy(BusinessLocation::query()->open()->selectRaw('MIN('.$order.')')
@@ -76,8 +101,8 @@ class BusinessController extends Controller
             'newest' => $query->latest('created_at')->latest('id'),
             default => $query->orderBy('name')->orderBy('id'),
         };
-        // The category breakdown already counts the same filtered directory.
-        $total = isset($filters['category']) ? (int) ($categoryCounts[$filters['category']] ?? 0) : (int) $categoryCounts->sum();
+        // The category counts already give the total when no category is selected.
+        $total = $category === null ? (int) $categoryCounts->sum() : null;
         $businesses = $query->paginate(18, total: $total)->appends(LocationScope::preserveAll($filters));
 
         $searchContext = BrowseReturn::capture($request, 'from_businesses', $filters, $businesses->currentPage())['from_businesses'] ?? [];
@@ -86,7 +111,9 @@ class BusinessController extends Controller
 
         return view('business.index', compact('businesses', 'filters', 'categoryCounts', 'searchContext', 'radiusDistances', 'selectedPlace', 'businessLogos') + [
             'categories' => BusinessDirectory::CATEGORIES,
-            'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
+            'places' => $site->isNetwork()
+                ? Location::selectable()->orderBy('name')->orderBy('id')->get(['id', 'slug', 'name', 'type', 'province', 'selectable', 'latitude', 'longitude'])
+                : collect(),
         ]);
     }
 

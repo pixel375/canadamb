@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Listing;
+use App\Models\Location;
+use App\Models\NewsSource;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SeoSettingsTest extends TestCase
@@ -37,6 +41,100 @@ class SeoSettingsTest extends TestCase
             $this->assertLessThanOrEqual(50 * 1024 * 1024, strlen($response->getContent()));
             $this->get($host.'/robots.txt')->assertOk()->assertSee('Sitemap: '.$host.'/sitemap.xml');
         }
+    }
+
+    public function test_large_sitemap_inventories_segment_after_publication_and_canonical_filtering(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $source = NewsSource::create(['name' => 'Sitemap synthetic source', 'url' => 'https://sitemap.example.test', 'enabled' => true, 'reuse' => 'summary-permitted']);
+        $locations = Location::whereIn('slug', ['brandon', 'winnipeg'])->pluck('id', 'slug');
+        $now = now();
+        $date = $now->toDateString();
+        $rows = [];
+        foreach ($locations as $name => $location) {
+            foreach (range(1, 7005) as $number) {
+                $key = $name.'-'.$number;
+                $url = 'https://sitemap.example.test/'.$key;
+                $rows[] = [
+                    'source_id' => $source->id, 'location_id' => $location, 'external_key' => $key,
+                    'source_url' => $url, 'source_hash' => hash('sha256', $url), 'input_hash' => hash('sha256', $url),
+                    'source_date' => $date, 'title' => 'Sitemap inventory fixture', 'body' => 'Reviewed synthetic fixture.',
+                    'category' => 'municipal', 'status' => $number === 7003 ? 'withdrawn' : ($number === 7004 ? 'draft' : 'published'),
+                    'published_at' => $number === 7005 ? $now->copy()->addDay() : $now,
+                ];
+                if (count($rows) === 50) {
+                    DB::table('news_articles')->insert($rows);
+                    $rows = [];
+                }
+            }
+        }
+        if ($rows !== []) {
+            DB::table('news_articles')->insert($rows);
+        }
+
+        foreach (['https://canadamb.ca' => 'winnipeg', 'https://brandonmb.ca' => 'brandon'] as $host => $name) {
+            $index = simplexml_load_string($this->get($host.'/sitemap.xml')->assertOk()->getContent(), options: LIBXML_NONET);
+            $this->assertNotFalse($index);
+            $this->assertSame('sitemapindex', $index->getName());
+            $indexUrls = [];
+            foreach ($index->sitemap as $segment) {
+                $indexUrls[] = (string) $segment->loc;
+                $this->assertStringStartsWith($host.'/', (string) $segment->loc);
+            }
+            $this->assertContains($host.'/sitemap-pages-1.xml', $indexUrls);
+            $this->assertContains($host.'/sitemap-news-1.xml', $indexUrls);
+            $this->assertContains($host.'/sitemap-news-2.xml', $indexUrls);
+            $this->get($host.'/sitemap-pages-1.xml')->assertOk()->assertSee('<loc>'.$host.'/news</loc>', false);
+            $published = DB::table('news_articles')->where('location_id', $locations[$name])
+                ->where('source_id', $source->id)->orderBy('id')->limit(7002)->pluck('id')
+                ->map(fn ($id) => $host.'/news/'.$id)->all();
+            $actual = [];
+            foreach ([1 => 7000, 2 => 2] as $page => $size) {
+                $xml = simplexml_load_string($this->get($host.'/sitemap-news-'.$page.'.xml')->assertOk()
+                    ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->getContent(), options: LIBXML_NONET);
+                $this->assertNotFalse($xml);
+                $this->assertSame('urlset', $xml->getName());
+                $this->assertCount($size, $xml->url);
+                foreach ($xml->url as $entry) {
+                    $actual[] = (string) $entry->loc;
+                }
+            }
+            $this->assertSame($published, $actual);
+            $this->get($host.'/sitemap-news-3.xml')->assertNotFound();
+        }
+
+        config(['network.public_indexing_enabled' => false]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/sitemap-news-1.xml')->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($host.'/sitemap.xml')->assertNotFound();
+            $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        }
+    }
+
+    public function test_share_images_are_public_canonical_media_with_the_site_logo_as_fallback(): void
+    {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $location = Location::where('slug', 'brandon')->sole();
+        $seller = User::factory()->create();
+        $listing = Listing::create([
+            'user_id' => $seller->id, 'location_id' => $location->id, 'title' => 'Sharing fixture',
+            'description' => 'A public marketplace fixture.', 'category' => 'furniture',
+            'price_cents' => 2500, 'status' => 'active', 'published_at' => now(), 'expires_at' => now()->addDay(),
+        ]);
+        $path = '/marketplace/'.$listing->id;
+        $this->get('https://brandonmb.ca'.$path)->assertOk()
+            ->assertSee('property="og:image" content="https://brandonmb.ca/pwa/icon/512.png?', false);
+        $photo = $listing->media()->create(['image_path' => 'listings/share-fixture.webp', 'thumbnail_path' => 'listings/share-fixture-thumb.webp']);
+        $shareImage = 'https://brandonmb.ca'.$path.'/photo/'.$photo->id;
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.$path)->assertOk()
+                ->assertSee('property="og:image" content="'.$shareImage.'"', false)
+                ->assertSee('name="twitter:image" content="'.$shareImage.'"', false);
+        }
+        config(['network.public_indexing_enabled' => false]);
+        $this->get('https://brandonmb.ca'.$path)->assertOk()->assertDontSee('property="og:image" content="'.$shareImage.'"', false);
+        $listing->forceFill(['expires_at' => now()->subSecond()])->save();
+        $this->get('https://brandonmb.ca'.$path)->assertNotFound();
     }
 
     public function test_filtered_discovery_pages_do_not_create_indexable_variants(): void

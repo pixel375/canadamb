@@ -3,10 +3,13 @@
 namespace App\Support;
 
 use App\Models\Location;
+use Illuminate\Validation\ValidationException;
 
 final class CommunityRadius
 {
     public const OPTIONS = [25, 50, 100, 250];
+
+    private const MAX_CANDIDATES = 5000;
 
     // Exact CGNDB starter mapping and public point receipt: Actions 48712748191.
     // Archive SHA-256: 702474db0b71bd1e4b025f292aede77acced3f9b8f282af87093cac3cf0ce70f.
@@ -51,7 +54,7 @@ final class CommunityRadius
     }
 
     /** @return array<int, float> Community IDs and straight-line kilometres. */
-    public static function distances(?Location $origin, int $radius): array
+    public static function distances(?Location $origin, int $radius, bool $rejectOverflow = false): array
     {
         if (! in_array($radius, self::OPTIONS, true) || ($point = self::point($origin)) === null) {
             return [];
@@ -65,13 +68,17 @@ final class CommunityRadius
                 ->whereBetween('longitude', [$lon - $radius / 50, $lon + $radius / 50]))
                 ->orWhereIn('slug', array_keys(self::STARTER_POINTS));
         })->select(['id', 'name', 'slug', 'type', 'province', 'selectable', 'latitude', 'longitude'])
-            ->orderBy('id')->limit(5001)->get();
-        if ($places->count() > 5000) {
-            return [];
-        }
+            ->orderBy('id')->limit(self::MAX_CANDIDATES + 1)->cursor();
 
         $distances = [];
-        foreach ($places as $place) {
+        foreach ($places as $index => $place) {
+            if ($index >= self::MAX_CANDIDATES) {
+                if ($rejectOverflow) {
+                    throw ValidationException::withMessages(['radius' => 'This radius covers too many communities. Choose a smaller radius or the selected community only.']);
+                }
+
+                return [];
+            }
             $candidate = self::point($place);
             if ($candidate !== null && ($km = self::distance($point, $candidate)) <= $radius) {
                 $distances[(int) $place->id] = $km;

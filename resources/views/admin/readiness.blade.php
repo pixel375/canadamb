@@ -28,7 +28,7 @@
             <h3>OneSignal managed Web Push</h3>
             <p class="field-note">Managed activity: {{ $delivery['onesignal']['general_member_delivery_enabled'] ? 'Enabled for opted-in members' : ($delivery['onesignal']['owner_activity_enabled'] ? 'Owner test only' : 'Off') }}. Credential presence and provider acceptance counters do not verify identity enforcement or physical receipt.</p>
             @foreach($delivery['onesignal']['portals'] as $host => $portal)
-                <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Credentials: {{ $portal['credentials_configured'] ? 'Configured' : 'Unavailable or missing' }} · Device enrollment: {{ $portal['owner_activity_available'] ? 'Available' : 'Unavailable' }}</p><p class="field-note">Devices: {{ $portal['devices'] ?? 'Unavailable' }} · Accepted: {{ $portal['accepted'] ?? 'Unavailable' }} · Failed/retry: {{ $portal['failed'] ?? 'Unavailable' }}</p></div></article>
+                <article class="item-row readiness-row"><div><h3>{{ $host }}</h3><p class="field-note">Credentials: {{ $portal['credentials_configured'] ? 'Configured' : 'Unavailable or missing' }} · Device enrollment: {{ $portal['owner_activity_available'] ? 'Available' : 'Unavailable' }}</p><p class="field-note">Devices: {{ $portal['devices'] ?? 'Unavailable' }} · Accepted: {{ $portal['accepted'] ?? 'Unavailable' }} · Failed/retry: {{ $portal['failed'] ?? 'Unavailable' }}@if(isset($portal['devices']) && array_key_exists('oldest_due_seconds', $portal)) · Oldest due check: {{ $portal['oldest_due_seconds'] === null ? 'None due' : $portal['oldest_due_seconds'].' s' }}@endif</p></div></article>
             @endforeach
             <p class="field-note">Removing a device also removes its counters. These are not lifetime totals or proof of delivery. <a href="/admin/onesignal" class="text-link">OneSignal settings</a>.</p>
         @endcan
@@ -85,7 +85,7 @@
                 <article class="item-row readiness-row"><h3>{{ $label }}</h3><strong>{{ $monitoring['daily'][$key] ?? 'Unavailable' }}</strong></article>
             @endforeach
             @foreach(($monitoring['daily']['onesignal_portals'] ?? []) as $host => $portal)
-                <article class="item-row readiness-row"><div><h3>{{ $host }} managed push snapshot</h3><p class="field-note">Devices: {{ $portal['devices'] ?? 'Unavailable' }} · Accepted: {{ $portal['accepted'] ?? 'Unavailable' }} · Failed/retry: {{ $portal['failed'] ?? 'Unavailable' }}</p></div></article>
+                <article class="item-row readiness-row"><div><h3>{{ $host }} managed push snapshot</h3><p class="field-note">Devices: {{ $portal['devices'] ?? 'Unavailable' }} · Accepted: {{ $portal['accepted'] ?? 'Unavailable' }} · Failed/retry: {{ $portal['failed'] ?? 'Unavailable' }}@if(isset($portal['devices']) && array_key_exists('oldest_due_seconds', $portal)) · Oldest due check: {{ $portal['oldest_due_seconds'] === null ? 'None due' : $portal['oldest_due_seconds'].' s' }}@endif</p></div></article>
             @endforeach
             <p class="field-note">News polling: {{ isset($monitoring['daily']['news_polling_active']) ? ($monitoring['daily']['news_polling_active'] ? 'Active' : 'Off') : 'Unavailable' }}. A zero count does not prove delivery or polling.</p>
             @forelse(($monitoring['mail'] ?? []) as $day => $counts)

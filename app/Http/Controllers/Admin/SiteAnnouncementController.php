@@ -33,6 +33,7 @@ final class SiteAnnouncementController extends Controller
             'label' => 'required|string|max:24',
             'title' => 'nullable|string|max:100',
             'body' => 'required|string|max:500',
+            'expires_on' => 'nullable|date_format:Y-m-d|after_or_equal:'.today('America/Winnipeg')->toDateString(),
             'audience' => 'required|in:all,selected',
             'site_ids' => 'required_if:audience,selected|nullable|array|max:100',
             'site_ids.*' => 'integer|distinct',
@@ -46,10 +47,13 @@ final class SiteAnnouncementController extends Controller
             'label' => $data['label'],
             'title' => $data['title'] ?? '',
             'body' => $data['body'],
+            'expires_on' => $data['expires_on'] ?? null,
             'all_sites' => $data['audience'] === 'all',
             'site_ids' => $data['audience'] === 'all' ? [] : $ids,
         ];
         $settings->updateSiteAnnouncements($request->user()->id, $data['configuration_version'], function (array $current) use ($announcement) {
+            // Expired notices remain in existing revisions and no longer take an active slot.
+            $current = array_values(array_filter($current, SiteAnnouncements::current(...)));
             if (count($current) >= SiteAnnouncements::MAX_ACTIVE) {
                 throw ValidationException::withMessages(['body' => 'Remove an announcement before posting another.']);
             }

@@ -6,18 +6,21 @@
     if (!$multiCommunity) {
         $structured['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $branches->first()->address, 'addressLocality' => $branches->first()->location->name, 'addressRegion' => 'MB', 'addressCountry' => 'CA'];
     }
+    $profileMedia = \App\Support\BusinessMedia::approved($business->id);
+    $cover = $profileMedia->firstWhere('kind', 'cover');
+    $logo = $profileMedia->firstWhere('kind', 'logo');
+    $sharePhoto = $cover ?? $logo;
 @endphp
-<x-layouts.site :seo-title-override="$business->name.' in '.($multiCommunity ? 'Manitoba' : $branches->first()->location->name.' MB').' | CanadaMB Businesses'" :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured">
+<x-layouts.site :seo-title-override="$business->name.' in '.($multiCommunity ? 'Manitoba' : $branches->first()->location->name.' MB').' | CanadaMB Businesses'" :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="\Illuminate\Support\Str::limit($business->description ?? ($business->name.' business profile and contact information.'), 155)" :canonical="$canonical" :structured-data="$structured" :share-image="$sharePhoto ? $canonical.'/media/'.$sharePhoto->id.'?size=full' : null">
     <div class="container page-shell">
         @if($searchReturn)
             <a class="text-link mb-4" href="{{ $searchReturn }}">Back to search results</a>
         @else
             <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/businesses', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}"><x-icon name="building" size="16"/> Business directory</a>
         @endif
-        @php($profileMedia = \App\Support\BusinessMedia::approved($business->id))
-        @if($cover = $profileMedia->firstWhere('kind', 'cover'))<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif
+        @if($cover)<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif
         <header class="panel public-business-hero">
-            <span class="public-business-avatar">@if($logo = $profileMedia->firstWhere('kind', 'logo'))<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="">@else<x-icon name="building" size="40"/>@endif</span>
+            <span class="public-business-avatar">@if($logo)<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="">@else<x-icon name="building" size="40"/>@endif</span>
             <div class="public-business-heading">
                 <p class="section-label">{{ \App\Support\BusinessDirectory::CATEGORIES[$business->category] }}</p>
                 <h1 class="verified-business-name">{{ $business->name }} @if($verifiedOwner)<span class="business-verified" role="img" aria-label="Verified business ownership" title="Verified business ownership"><x-icon name="check" size="20"/></span>@endif</h1>
