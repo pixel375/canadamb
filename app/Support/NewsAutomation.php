@@ -320,7 +320,7 @@ final class NewsAutomation
         }
 
         NewsPublication::publish($item->id, $editorId, [
-            'version' => $item->reviewVersion(),
+            'version' => $item->refresh()->reviewVersion(),
             'verification' => $evidence['verification'],
             'corroboration_url' => $url,
         ]);

@@ -186,6 +186,7 @@ final class NewsAutomationTest extends TestCase
 
     public function test_automatic_mode_requires_approval_and_keeps_uncertain_or_sensitive_items_in_review(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-27 12:00:00', 'America/Winnipeg'));
         $this->activate(['mode' => 'automatic']);
         $primary = $this->source('confirmed.example.test');
         $independent = $this->source('independent.example.test');
