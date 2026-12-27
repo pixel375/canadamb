@@ -1,4 +1,23 @@
-# Move to Manitoba — research and implementation foundation
+# Move to Manitoba
+
+## Current private guide
+
+Move to Manitoba has four pages on CanadaMB and BrandonMB. The existing private preview gate applies to guides and legacy redirects. Navigation stays on the current host, and guide metadata identifies the CanadaMB canonical URL. The existing newcomer discussion destination stays private and follows the community module and moderation rules.
+
+| Guide page | Route |
+| --- | --- |
+| Overview | `/move-to-manitoba` |
+| Communities and housing | `/move-to-manitoba/communities-and-housing` |
+| Work and transportation | `/move-to-manitoba/work-and-transportation` |
+| Daily life and newcomer resources | `/move-to-manitoba/daily-life` |
+
+The former country directory, known country and pathway guides, pathway index, preparation page and preparation checklist redirect to the overview. The contacts page, settlement page and settlement checklist redirect to daily life. Redirects use fixed same-host destinations and discard the old query string.
+
+Verified network administrators edit the introduction and topic text in **Administration → Move to Manitoba guide**. Saving applies plain text immediately on both hosts, records the editor and retains the copy through configuration drafts and rollback. Official links and credited images are versioned in the guide definition. The recurring source-review workflow and the claim-review workspace have been retired.
+
+## Historical research
+
+The remaining sections document the earlier country, pathway and review preview.
 
 Status: internal research only, not an approved public immigration guide. Initial official source discovery: 2026-11-28. Re-open and verify individual pages before publishing any claim; search-index retrieval alone is not sufficient for full country instructions. Master workstream O01–O13 in TODO.md. The following is a research map, not legal advice or an eligibility decision.
 

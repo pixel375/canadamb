@@ -9,58 +9,39 @@ use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\Marketplace;
+use App\Support\NetworkSettings;
 use App\Support\NetworkUrl;
-use App\Support\NewcomerContactReview;
-use App\Support\NewcomerEditorialState;
-use App\Support\NewcomerResearchNotes;
+use App\Support\NewcomerGuide;
 use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class MoveToManitobaController extends Controller
 {
-    public function index(Request $request)
+    public function guide(Request $request, NetworkSettings $settings, string $section = 'overview')
     {
         $this->ensurePreview();
-        $query = $request->query('q');
-        abort_if($query !== null && (! is_string($query) || mb_strlen($query) > 100), 400);
-        $term = trim($query ?? '');
-        $all = collect(NewcomerEditorialState::previewRecords('countries'));
-        $exact = $all->filter(fn ($country) => strcasecmp($country['code'], $term) === 0);
-        $countries = $exact->isNotEmpty() ? $exact : $all->filter(fn ($country) => $term === '' || Str::contains(
-            Str::lower(Str::ascii($country['name'].' '.$country['aliases'])), Str::lower(Str::ascii($term)),
-        ));
+        $site = $request->attributes->get('site');
+        $page = NewcomerGuide::page($section, $settings->published());
 
-        return $this->page('newcomers.index', '/move-to-manitoba', [
-            'countries' => $countries, 'term' => $term, 'pathways' => NewcomerEditorialState::previewRecords('pathways'), 'sections' => config('newcomers.sections'),
-            'localResources' => $this->localResources($request),
+        return $this->page('newcomers.index', $page['path'], [
+            'page' => $page,
+            'section' => $section,
+            'pages' => config('newcomer_guide'),
+            'localResources' => $section === 'daily-life' ? $this->localResources($request) : [],
+            'discussionsEnabled' => app(Community::class)->enabled($site, 'community'),
         ]);
     }
 
-    public function directory(Request $request)
+    public function legacy(Request $request): Response
     {
         $this->ensurePreview();
-        $names = config('newcomer_countries');
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'country' => ['nullable', 'string', Rule::in(array_keys($names))]]);
-        $guides = collect(NewcomerEditorialState::previewRecords('countries'))->mapWithKeys(fn ($record, $slug) => [$record['code'] => $record + ['slug' => $slug]]);
-        $term = Str::lower(Str::ascii(trim($filters['q'] ?? '')));
-        $aliases = ['TR' => 'Turkey Turkiye', 'CZ' => 'Czech Republic', 'MM' => 'Burma', 'CI' => 'Ivory Coast', 'GB' => 'UK Britain', 'VA' => 'Vatican City', 'KP' => 'DPRK', 'KR' => 'Republic of Korea ROK', 'US' => 'USA America', 'PS' => 'Palestinian territories'];
-        $exactCode = array_key_exists(strtoupper($term), $names) ? strtoupper($term) : null;
-        $matches = collect($names)->map(fn ($name, $code) => ['name' => $name, 'code' => $code, 'guide' => $guides->get($code)])
-            ->filter(fn ($entry) => $exactCode !== null ? $entry['code'] === $exactCode : ($term === '' || Str::contains(Str::lower(Str::ascii($entry['name'].' '.($aliases[$entry['code']] ?? '').' '.($entry['guide']['aliases'] ?? ''))), $term)))
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
-        $selected = $filters['country'] ?? null;
-        if ($selected && $guides->has($selected)) {
-            return redirect('/move-to-manitoba/countries/'.$guides->get($selected)['slug']);
-        }
+        $section = in_array($request->route('legacy'), ['contacts', 'settle'], true) ? 'daily-life' : 'overview';
 
-        return $this->page('newcomers.directory', '/move-to-manitoba/country-directory', [
-            'matches' => $matches, 'filters' => $filters, 'selected' => $selected ? $names[$selected] : null,
-            'sources' => $this->sources(['worldwide', 'office', 'vac', 'police', 'programs']),
-        ]);
+        return $this->privateResponse(redirect(config('newcomer_guide.'.$section.'.path'), 301));
     }
 
     public function discussions(Request $request, Community $community)
@@ -139,82 +120,6 @@ class MoveToManitobaController extends Controller
         });
     }
 
-    public function country(string $country)
-    {
-        $this->ensurePreview();
-        $record = NewcomerEditorialState::previewRecords('countries')[$country] ?? null;
-        abort_unless($record, 404);
-
-        $review = NewcomerContactReview::inspect($record);
-
-        return $this->page('newcomers.country', '/move-to-manitoba/countries/'.$country, [
-            'country' => $record, 'officeCurrent' => $review['status'] === 'current',
-            'contactCheckedOn' => $review['checked_on'],
-            'sources' => $this->sources(['programs', 'mpnp', 'office', 'vac', 'police', 'documents', 'contact', 'missions', 'pre-arrival']),
-            'researchGroups' => $this->journey(config('newcomer_country_research')),
-            'researchNotes' => NewcomerResearchNotes::inspect('countries', $country),
-        ]);
-    }
-
-    public function pathway(string $pathway)
-    {
-        $this->ensurePreview();
-        $record = NewcomerEditorialState::previewRecords('pathways')[$pathway] ?? null;
-        abort_unless($record, 404);
-
-        return $this->page('newcomers.resources', '/move-to-manitoba/pathways/'.$pathway, [
-            'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
-            'discussionTerm' => $record['title'],
-            'journey' => $this->journey(config('newcomer_pathway_steps.'.$pathway, [])),
-            'pathwayGuide' => true,
-            'researchNotes' => NewcomerResearchNotes::inspect('pathways', $pathway),
-        ]);
-    }
-
-    public function checklist(string $stage)
-    {
-        $this->ensurePreview();
-        $record = config('newcomer_checklists')[$stage] ?? null;
-        abort_unless($record, 404);
-
-        return $this->page('newcomers.checklist', '/move-to-manitoba/checklists/'.$stage, [
-            'stage' => $stage, 'record' => $record, 'groups' => collect($record['groups'])->map(fn ($group) => [
-                'title' => $group['title'], 'items' => collect($group['items'])->map(fn ($item) => [
-                    'text' => $item[0], 'source' => config('newcomers.sources')[$item[1]],
-                ]),
-            ]),
-        ]);
-    }
-
-    public function section(string $section)
-    {
-        $this->ensurePreview();
-        if ($section === 'pathways') {
-            return $this->page('newcomers.resources', '/move-to-manitoba/pathways', [
-                'heading' => 'Immigration pathways', 'summary' => 'Compare official program resources. Country of citizenship alone does not determine eligibility.',
-                'sources' => $this->sources(['programs', 'mpnp', 'nominee']), 'pathways' => NewcomerEditorialState::previewRecords('pathways'),
-            ]);
-        }
-        $record = config('newcomers.sections')[$section] ?? null;
-        abort_unless($record, 404);
-
-        return $this->page('newcomers.resources', '/move-to-manitoba/'.$section, [
-            'heading' => $record['title'], 'summary' => $record['summary'], 'sources' => $this->sources($record['sources']), 'pathways' => [],
-            'localResources' => $section === 'settle' ? $this->localResources(request()) : [],
-            'contactGroups' => $section === 'contacts' ? $this->journey(config('newcomer_contact_groups')) : collect(),
-            'checklistStage' => in_array($section, ['prepare', 'settle'], true) ? $section : null,
-            'journey' => $this->journey(config('newcomers.journeys.'.$section, [])),
-            'researchNotes' => NewcomerResearchNotes::inspect('sections', $section),
-        ]);
-    }
-
-    private function journey(array $steps)
-    {
-        return collect($steps)->map(fn ($step) => [
-            'title' => $step['title'], 'summary' => $step['summary'], 'sources' => $this->sources($step['sources']),
-        ]);
-    }
-
     private function localResources(Request $request): array
     {
         $site = $request->attributes->get('site');
@@ -239,21 +144,25 @@ class MoveToManitobaController extends Controller
         return $resources;
     }
 
-    private function sources(array $ids): array
-    {
-        return array_intersect_key(config('newcomers.sources'), array_flip($ids));
-    }
-
     private function ensurePreview(): void
     {
         // Existing network password protection applies to all preview pages.
         abort_unless(config('network.prelaunch'), 404);
     }
 
-    private function page(string $view, string $path, array $data)
+    private function page(string $view, string $path, array $data): Response
     {
-        return response()->view($view, $data + [
-            'canonical' => NetworkUrl::to(NetworkUrl::main(), $path), 'checkedOn' => config('newcomers.checked_on'),
-        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+        return $this->privateResponse(response()->view($view, $data + ['canonical' => NetworkUrl::to(NetworkUrl::main(), $path)]));
+    }
+
+    private function privateResponse(Response $response): Response
+    {
+        $response->headers->add([
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
+
+        return $response;
     }
 }

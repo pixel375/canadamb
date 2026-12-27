@@ -58,18 +58,26 @@ const fs = require('node:fs');
                     await tap(footerLink, 'Newcomer footer link');
                     check(await page.getByRole('heading', { name: 'Move to Manitoba', exact: true }).isVisible(), 'Missing newcomer hub');
                     await assertLayout('Newcomer hub');
-                    const search = page.locator('form[action="/move-to-manitoba"]');
-                    const searchDisclosure = page.locator('details').filter({ has: search }).last();
-                    if (await searchDisclosure.count() && !(await searchDisclosure.evaluate(el => el.open))) await searchDisclosure.locator(':scope > summary').click();
-                    await search.locator('input[name="q"]').fill('India');
-                    await tap(search.getByRole('button', { name: 'Search countries' }), 'Country search');
-                    check(await page.locator('a[href="/move-to-manitoba/countries/india"]').isVisible(), 'Country search did not return India');
-                    check(await page.locator('a[href="/move-to-manitoba/countries/germany"]').count() === 0, 'Country search failed to filter results');
-                    await tap(page.locator('a[href="/move-to-manitoba/countries/india"]'), 'Country link');
-                    check(await page.getByRole('heading', { name: 'Moving from India', exact: true }).isVisible(), 'Country page missing');
-                    check(await page.getByRole('heading', { name: 'Canadian mission directory' }).isVisible(), 'Missing official contacts');
-                    await assertLayout('Country guide');
-                    check(await page.getByRole('heading', { name: 'Source-linked research notes' }).isVisible(), 'Missing independently dated research notes');
+                    const navigation = page.getByRole('navigation', { name: 'Move to Manitoba guide' });
+                    check(await navigation.getByRole('link').count() === 4, 'Expected four guide pages');
+                    check(await page.locator('img[src="/images/manitoba.webp"]').evaluate(el => el.naturalWidth > 0), 'Manitoba photo did not load');
+                    for (const [label, title, slug, officialResource] of [
+                        ['Communities and housing', 'Communities and housing', 'communities-and-housing', 'Manitoba Residential Tenancies Branch'],
+                        ['Work and transportation', 'Work and transportation', 'work-and-transportation', 'Manitoba Public Insurance for new residents'],
+                        ['Daily life', 'Daily life and newcomer resources', 'daily-life', 'Manitoba forecasts (Environment Canada)'],
+                    ]) {
+                        const link = navigation.getByRole('link', { name: label, exact: true });
+                        await tap(link, label);
+                        check(new URL(page.url()).pathname === '/move-to-manitoba/' + slug, 'Guide page path is wrong: ' + label);
+                        check(await page.getByRole('heading', { name: title, exact: true }).isVisible(), 'Guide page missing: ' + label);
+                        check(await link.getAttribute('aria-current') === 'page', 'Guide navigation did not identify current page: ' + label);
+                        check(await page.getByRole('link', { name: officialResource, exact: true }).isVisible(), 'Missing official resource: ' + label);
+                        if (slug === 'communities-and-housing') {
+                            check(await page.locator('img[src="/images/brandon.webp"]').evaluate(el => el.naturalWidth > 0), 'Brandon photo did not load');
+                        }
+                        await assertLayout(label);
+                    }
+                    await tap(navigation.getByRole('link', { name: 'Overview', exact: true }), 'Guide overview');
                     await tap(page.getByRole('link', { name: 'Browse newcomer discussions' }), 'Discussion link');
                     check(await page.getByRole('heading', { name: 'Newcomer discussions', exact: true }).isVisible(), 'Dedicated discussions missing');
                     check(await page.getByText('Community experiences, not official immigration advice.').isVisible(), 'Community safety notice missing');
@@ -89,42 +97,14 @@ const fs = require('node:fs');
                     check(await page.getByRole('heading', { name: 'No matching newcomer discussions yet' }).isVisible(), 'Missing filtered empty state');
                     await assertLayout('Newcomer discussions');
                     await page.screenshot({ path: 'test-results/newcomers-' + (host.includes('brandon') ? 'brandon' : 'province') + '-' + width + '.png', fullPage: true, animations: 'disabled' });
-                    await page.goto(host + '/move-to-manitoba/pathways/skilled-worker-overseas');
-                    check(await page.getByRole('heading', { name: 'Research this pathway' }).isVisible(), 'Structured pathway guide missing');
-                    check(await page.getByRole('heading', { name: '1. Check the provincial pathway' }).isVisible(), 'Ordered research stage missing');
-                    await assertLayout('Pathway guide');
-                    await page.goto(host + '/move-to-manitoba/country-directory?q=Thailand');
-                    check(await page.locator('[data-country-code="TH"]').isVisible(), 'Worldwide directory search missing result');
-                    await assertLayout('Worldwide country results');
-                    await tap(page.locator('[data-country-code="TH"] a'), 'Worldwide directory result');
-                    check(await page.getByText('No country-specific guide has been reviewed', { exact: false }).isVisible(), 'Unresearched country warning missing');
-                    await assertLayout('Worldwide directory fallback');
-                    await page.goto(host + '/move-to-manitoba/countries/colombia');
-                    check(await page.getByRole('heading', { name: 'Moving from Colombia' }).isVisible(), 'Expanded country page missing');
-                    await assertLayout('Expanded country guide');
-                    await page.goto(host + '/move-to-manitoba/prepare');
-                    await tap(page.getByRole('link', { name: 'Open planning checklist' }), 'Preparation checklist');
-                    await assertLayout('Preparation checklist');
-                    const boxes = page.locator('.newcomer-checklist input[type="checkbox"]');
-                    check(await boxes.count() >= 10, 'Planning checklist missing tasks');
-                    await tap(boxes.first(), 'Planning checkbox');
-                    check(await boxes.first().isChecked(), 'Native planning checkbox did not toggle');
-                    await page.emulateMedia({ media: 'print' });
-                    check(!await page.locator('.site-header').isVisible() && !await page.locator('.site-footer').isVisible(), 'Print layout includes portal chrome');
-                    check(await page.locator('.checklist-print-url').first().isVisible(), 'Printed checklist missing official URL');
-                    await page.emulateMedia({ media: 'screen' });
-                    await page.goto(host + '/move-to-manitoba/settle');
-                    await assertLayout('Settlement guide');
-                    const researchDetails = page.locator('[data-newcomer-research-details]');
-                    check(await researchDetails.count() === 1, 'Long research section not grouped');
-                    check(!await researchDetails.evaluate(el => el.open), 'Long research section should start collapsed');
-                    await tap(researchDetails.locator('summary'), 'Research disclosure');
-                    check(await researchDetails.evaluate(el => el.open), 'Research disclosure did not open without JavaScript');
-                    check(await researchDetails.locator('a[href="https://www.edu.gov.mb.ca/k12/finance/temprespolicy.html"]').isVisible(), 'Official school source inaccessible');
-                    await assertLayout('Expanded settlement research');
+                    const response = await page.goto(host + '/move-to-manitoba/countries/india');
+                    check(response.request().redirectedFrom() !== null, 'Retired country guide did not redirect');
+                    check(new URL(page.url()).pathname === '/move-to-manitoba', 'Retired country guide did not reach overview');
+                    await assertLayout('Redirected guide overview');
                     await page.goto(host + '/move-to-manitoba/checklists/settle');
-                    await assertLayout('Settlement checklist');
-                    console.log('PASS: private newcomer navigation, filters, checklists and no-JS layout: ' + host + ' ' + width);
+                    check(new URL(page.url()).pathname === '/move-to-manitoba/daily-life', 'Retired settlement checklist did not reach daily life');
+                    await assertLayout('Redirected daily life guide');
+                    console.log('PASS: private guide pages, legacy links, discussions and no-JS layout: ' + host + ' ' + width);
                 } finally {
                     await context.close();
                 }

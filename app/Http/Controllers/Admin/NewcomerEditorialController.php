@@ -3,38 +3,52 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\NewcomerContactReview;
-use App\Support\NewcomerEditorialState;
-use App\Support\NewcomerResearchNotes;
+use App\Support\NetworkSettings;
+use App\Support\NewcomerGuide;
+use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class NewcomerEditorialController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, NetworkSettings $settings)
     {
-        $filters = $request->validate([
-            'q' => 'nullable|string|max:100',
-            'status' => 'nullable|in:current,expired,invalid',
-            'note_q' => 'nullable|string|max:100',
-            'note_status' => 'nullable|in:current,expired,invalid',
+        $pages = config('newcomer_guide');
+        $filters = $request->validate(['page' => ['nullable', 'string', Rule::in(array_keys($pages))]]);
+        $section = $filters['page'] ?? 'overview';
+        $state = $settings->state();
+
+        return response()->view('admin.newcomers', [
+            'pages' => $pages,
+            'section' => $section,
+            'page' => NewcomerGuide::page($section, $settings->revision($state->published_id)),
+            'version' => NetworkSettings::stateVersion($state),
+        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function update(Request $request, NetworkSettings $settings, string $section)
+    {
+        $topics = array_keys(config('newcomer_guide.'.$section.'.sections'));
+        $plainText = function (string $attribute, string $value, Closure $fail): void {
+            if (strip_tags($value) !== $value || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value)) {
+                $fail('Use plain text for '.$attribute.'.');
+            }
+        };
+        $rules = [
+            'configuration_version' => 'required|string|size:64',
+            'intro' => ['bail', 'required', 'string', 'max:600', $plainText],
+            'sections' => ['required', 'array:'.implode(',', $topics)],
+        ];
+        foreach ($topics as $topic) {
+            $rules['sections.'.$topic] = ['bail', 'required', 'string', 'max:1500', $plainText];
+        }
+        $data = $request->validate($rules);
+        $normalize = fn (string $text): string => trim(str_replace(["\r\n", "\r"], "\n", $text));
+        $settings->updateNewcomerPage($request->user()->id, $data['configuration_version'], $section, [
+            'intro' => $normalize($data['intro']),
+            'sections' => array_map($normalize, $data['sections']),
         ]);
-        $countries = collect(config('newcomers.countries'))->map(fn ($record, $slug) => $record + ['review' => NewcomerContactReview::inspect($record), 'editorial' => NewcomerEditorialState::inspect('countries', $slug)]);
-        $counts = $countries->countBy('review.status');
-        $term = Str::lower(trim($filters['q'] ?? ''));
-        $countries = $countries->filter(fn ($country) => ($term === '' || Str::contains(Str::lower($country['name'].' '.$country['code'].' '.$country['aliases']), $term))
-            && (! isset($filters['status']) || $filters['status'] === $country['review']['status']));
-        $sources = config('newcomers.sources');
-        $pathways = collect(config('newcomers.pathways'))->map(fn ($record, $slug) => $record + ['editorial' => NewcomerEditorialState::inspect('pathways', $slug)]);
 
-        $notes = collect(config('newcomer_research_notes'))->flatMap(fn ($records, $type) => collect($records)->flatMap(fn ($record, $slug) => collect(NewcomerResearchNotes::inspect($type, $slug, includeStoredText: true))->map(fn ($note) => $note + ['guide' => $type.'/'.$slug])));
-        $noteCounts = $notes->countBy('review');
-        $noteTerm = Str::lower(trim($filters['note_q'] ?? ''));
-        $notes = $notes->filter(fn ($note) => ($noteTerm === '' || Str::contains(Str::lower($note['title'].' '.$note['guide'].' '.($note['source_record']['title'] ?? '')), $noteTerm))
-            && (! isset($filters['note_status']) || $filters['note_status'] === $note['review']))
-            ->sortBy(fn ($note) => (['invalid' => '0', 'expired' => '1', 'current' => '2'][$note['review']]).'|'.($note['review_due'] ?? '').'|'.$note['guide'].'|'.$note['title'])->values();
-
-        return response()->view('admin.newcomers', compact('countries', 'counts', 'filters', 'sources', 'pathways', 'notes', 'noteCounts'))
-            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+        return redirect('/admin/newcomers?page='.$section)->with('status', 'Guide saved.');
     }
 }

@@ -59,7 +59,7 @@ final class AdminNavigation
         }
 
         if ($network && config('network.prelaunch')) {
-            $groups['Operations & privacy'][] = ['/admin/newcomers', 'Newcomer source review', 'globe'];
+            $groups['Operations & privacy'][] = ['/admin/newcomers', 'Move to Manitoba guide', 'globe'];
         }
 
         return $groups;

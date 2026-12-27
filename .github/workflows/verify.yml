@@ -61,10 +61,6 @@ jobs:
         run: bash -n tools/pwa-http.sh && bash -n tests/Tools/test-pwa-http.sh && bash tests/Tools/test-pwa-http.sh
       - name: Verify default and customized PWA manifest audit fixtures
         run: python3 tests/Tools/test_pwa_manifest.py
-      - name: Verify newcomer source monitor without network access
-        run: |
-          python3 tests/Tools/test_newcomer_sources.py
-          python3 tools/check-newcomer-sources.py --inventory-only
       - run: vendor/bin/pint --test -v
       - run: vendor/bin/phpunit
       - run: vendor/bin/phpunit

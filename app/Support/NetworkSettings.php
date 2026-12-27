@@ -215,6 +215,12 @@ final class NetworkSettings
             fn () => [$state, ['enabled' => $state['enabled']]]);
     }
 
+    public function updateNewcomerPage(int $actor, string $expected, string $section, array $copy): void
+    {
+        $this->updateIndependentContent($actor, $expected, 'newcomer_pages', 'newcomer-guide.updated',
+            fn (array $current) => [[$section => $copy] + $current, ['page' => $section]]);
+    }
+
     private function updateIndependentContent(int $actor, string $expected, string $key, string $action, Closure $change): void
     {
         DB::transaction(function () use ($actor, $expected, $key, $action, $change) {

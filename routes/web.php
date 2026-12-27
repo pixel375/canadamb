@@ -119,13 +119,13 @@ Route::middleware('auth')->group(function () {
 });
 Route::get('/communities', [PublicController::class, 'communities']);
 Route::prefix('move-to-manitoba')->group(function () {
-    Route::get('/', [MoveToManitobaController::class, 'index']);
+    Route::get('/', [MoveToManitobaController::class, 'guide']);
     Route::get('/discussions', [MoveToManitobaController::class, 'discussions']);
-    Route::get('/country-directory', [MoveToManitobaController::class, 'directory']);
-    Route::get('/checklists/{stage}', [MoveToManitobaController::class, 'checklist'])->whereIn('stage', ['prepare', 'settle']);
-    Route::get('/countries/{country}', [MoveToManitobaController::class, 'country'])->where('country', '[a-z-]+');
-    Route::get('/pathways/{pathway}', [MoveToManitobaController::class, 'pathway'])->where('pathway', '[a-z-]+');
-    Route::get('/{section}', [MoveToManitobaController::class, 'section'])->whereIn('section', ['pathways', 'contacts', 'prepare', 'settle']);
+    Route::get('/{section}', [MoveToManitobaController::class, 'guide'])->whereIn('section', ['communities-and-housing', 'work-and-transportation', 'daily-life']);
+    Route::get('/checklists/{legacy}', [MoveToManitobaController::class, 'legacy'])->whereIn('legacy', ['prepare', 'settle']);
+    Route::get('/countries/{country}', [MoveToManitobaController::class, 'legacy'])->whereIn('country', array_keys(config('newcomers.countries', [])));
+    Route::get('/pathways/{pathway}', [MoveToManitobaController::class, 'legacy'])->whereIn('pathway', array_keys(config('newcomers.pathways', [])));
+    Route::get('/{legacy}', [MoveToManitobaController::class, 'legacy'])->whereIn('legacy', ['country-directory', 'pathways', 'contacts', 'prepare', 'settle']);
 });
 Route::post('/communities/preference', [PublicController::class, 'rememberCommunity'])->middleware('throttle:12,1');
 Route::get('/sitemap.xml', [PublicController::class, 'sitemap']);
@@ -377,6 +377,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:moderate-community'
 
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->group(function () {
     Route::get('/newcomers', [NewcomerEditorialController::class, 'index']);
+    Route::put('/newcomers/{section}', [NewcomerEditorialController::class, 'update'])
+        ->whereIn('section', array_keys(config('newcomer_guide', [])))->middleware('throttle:12,1,newcomer-guide-save');
     Route::get('/privacy-requests', [AccountPrivacyController::class, 'queue'])->middleware('can:manage-theme');
     Route::post('/privacy-requests/{privacy}/inspect', [AccountPrivacyController::class, 'inspect'])->whereNumber('privacy')->middleware(['can:manage-theme', 'throttle:6,1,privacy-inspect']);
     Route::post('/privacy-requests/{privacy}', [AccountPrivacyController::class, 'review'])->whereNumber('privacy')->middleware(['can:manage-theme', 'throttle:6,1,privacy-review']);
