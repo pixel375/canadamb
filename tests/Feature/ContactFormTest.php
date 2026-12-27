@@ -19,6 +19,8 @@ class ContactFormTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected $seed = true;
+
     public function test_contact_email_links_remain_available_while_delivery_defaults_off(): void
     {
         Mail::fake();
