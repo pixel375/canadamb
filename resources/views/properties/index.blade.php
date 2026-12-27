@@ -42,12 +42,13 @@
             </details>
         @endif
         @if($items->contains(fn ($item) => in_array($item->status, ['draft', 'changes_requested'], true)))
-            <details class="panel form-stack mb-4"><summary>Submit selected properties for review</summary>
+            <details class="panel form-stack mb-4" @if($errors->has('turnstile')) open @endif><summary>Submit selected properties for review</summary>
                 <form id="property-batch-submit" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/properties/submit-selected') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                     <p class="field-note">Choose up to ten prepared drafts below. Only select properties for which you have the same advertising authority. Review remains private and does not authorize publication.</p>
-                    <label>Your capacity for every selected property<select name="authorization_capacity" required><option value="">Select your authority</option><option value="owner">I own every selected property</option><option value="authorized-agent">I have each owner's authorization</option></select></label>
-                    <label class="checkbox-line"><input type="checkbox" name="advertising_consent" value="1" required> I confirm I have authority to submit every selected property for private review, and understand that public advertising requires separate consent verification and approval.</label>
+                    <label>Your capacity for every selected property<select name="authorization_capacity" required><option value="">Select your authority</option><option value="owner" @selected(old('authorization_capacity') === 'owner')>I own every selected property</option><option value="authorized-agent" @selected(old('authorization_capacity') === 'authorized-agent')>I have each owner's authorization</option></select></label>
+                    <label class="checkbox-line"><input type="checkbox" name="advertising_consent" value="1" @checked(old('advertising_consent') === '1') required> I confirm I have authority to submit every selected property for private review, and understand that public advertising requires separate consent verification and approval.</label>
+                    <x-turnstile action="property-submit" />
                     <button class="button button-primary">Submit selected for private review</button>
                 </form>
             </details>
@@ -65,7 +66,7 @@
                         <input form="property-batch-withdraw" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
                     @if(in_array($item->status, ['draft', 'changes_requested'], true))
-                        <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}" aria-describedby="property-title-{{ $item->id }}"> Select for private review</label>
+                        <label class="checkbox-line"><input form="property-batch-submit" type="checkbox" name="properties[]" value="{{ $item->id }}" @checked(in_array((string) $item->id, (array) old('properties', []), true)) aria-describedby="property-title-{{ $item->id }}"> Select for private review</label>
                         <input form="property-batch-submit" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->contentVersion() }}">
                     @endif
                     <div class="inline-actions seller-listing-actions"><a class="button button-primary" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id, $returnParams) }}">Open draft</a><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/duplicate', $returnParams) }}">Create similar draft</a>@if(in_array($item->status, ['draft','changes_requested'], true))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/properties/'.$item->id.'/edit', $returnParams) }}">Edit draft</a>@endif</div>

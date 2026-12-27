@@ -15,7 +15,8 @@
                     </select></label>
                     <x-job-fields/>
                     <x-posting-terms/>
-            <div><button class="button button-primary">Submit for review</button></div>
+                    <x-turnstile action="job-create" />
+                    <div><button class="button button-primary">Submit for review</button></div>
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif

@@ -105,7 +105,7 @@ class CommunityForumController extends Controller
 
         $browseContext = BrowseReturn::read($request, 'from_discussions');
         $browseReturn = BrowseReturn::url($browseContext);
-        $replies = ReplyLinks::displayReplies($item)->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
+        $replies = ReplyLinks::displayReplies($item)->selectMemberContent(publishedOnly: true)->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
         $replyLinksEnabled = ReplyLinks::enabled();
         $parents = ReplyLinks::publicParents($item, $replies->pluck('id')->all());
         $replyTo = null;
@@ -229,7 +229,7 @@ class CommunityForumController extends Controller
     private function workspaceFilterRules(bool $replies = false): array
     {
         $rules = [
-            'status' => 'nullable|in:pending,approved,rejected,withdrawn',
+            'status' => ['nullable', Rule::in($replies ? CommunityReply::WORKSPACE_STATUSES : ['pending', 'approved', 'rejected', 'withdrawn'])],
             'q' => 'nullable|string|max:100',
         ];
 
@@ -261,16 +261,16 @@ class CommunityForumController extends Controller
 
     public function ownedReplies(Request $request)
     {
-        $statuses = ['pending', 'approved', 'rejected', 'withdrawn'];
+        $statuses = CommunityReply::WORKSPACE_STATUSES;
         $filters = $request->validate($this->workspaceFilterRules(replies: true));
         $owned = $this->ownedReplyQuery($request);
         BoundedPages::validate($request);
         $owned->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
-            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']))
+            ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query->whereNotIn('status', CommunityReply::BODY_HIDDEN_STATUSES), $filters['q'], ['body']))
             ->when($filters['thread'] ?? null, fn ($query, $thread) => $query->where('thread_id', $thread)->whereHas('thread', fn ($parent) => $parent->where('status', 'approved')));
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
-        $items = $owned->with('thread:id,title,status,locked')
+        $items = $owned->selectMemberContent()->with('thread:id,title,status,locked')
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->orderBy('id', ($filters['sort'] ?? 'newest') === 'oldest' ? 'asc' : 'desc')->paginate(20, total: $total)->appends($filters + LocationScope::detailParams());
 
@@ -334,7 +334,7 @@ class CommunityForumController extends Controller
 
     public function withdrawReply(Request $request, int $reply)
     {
-        $returnPath = DB::transaction(function () use ($request, $reply) {
+        [$returnPath, $removed] = DB::transaction(function () use ($request, $reply) {
             $initial = $this->ownedReplyQuery($request)->findOrFail($reply);
             $thread = CommunityThread::lockForUpdate()->findOrFail($initial->thread_id);
             $item = $this->ownedReplyQuery($request)->lockForUpdate()->findOrFail($reply);
@@ -342,13 +342,14 @@ class CommunityForumController extends Controller
             $data = $request->validate(['version' => 'required|string|size:64', 'from' => 'nullable|in:discussion', 'page' => 'nullable|integer|min:1|max:100000']);
             $this->checkReplyVersion($item, $data['version']);
             $data['return_filters'] = $this->workspaceReturnFilters($request, replies: true);
-            $item->forceFill(['status' => 'withdrawn'])->save();
-            Audit::record('community.reply.withdrawn', $request->user()->id, context: ['reply' => $reply]);
+            $removed = $item->status === 'approved';
+            $item->forceFill(['status' => $removed ? CommunityReply::STATUS_REMOVED : 'withdrawn'])->save();
+            Audit::record($removed ? 'community.reply.removed' : 'community.reply.withdrawn', $request->user()->id, context: ['reply' => $reply]);
 
-            return $this->replyReturnPath($item, $data);
+            return [$this->replyReturnPath($item, $data), $removed];
         }, attempts: 3);
 
-        return redirect($returnPath)->with('status', 'Reply withdrawn from public view.');
+        return redirect($returnPath)->with('status', $removed ? 'Comment removed.' : 'Reply withdrawn from public view.');
     }
 
     private function ownedReplyQuery(Request $request)
@@ -394,10 +395,10 @@ class CommunityForumController extends Controller
     public function replyPermalink(Request $request, int $thread, int $reply)
     {
         $item = $this->visible($request)->findOrFail($thread);
-        $approved = $item->replies()->where('status', 'approved')->findOrFail($reply);
-        $position = ReplyLinks::displayReplies($item)->where('id', '<=', $approved->id)->count();
+        $target = $item->replies()->whereIn('status', CommunityReply::DISCUSSION_STATUSES)->findOrFail($reply, ['id']);
+        $position = ReplyLinks::displayReplies($item)->where('id', '<=', $target->id)->count();
         $page = (int) ceil($position / 25);
-        $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, ($page > 1 ? ['page' => $page] : []) + BrowseReturn::read($request, 'from_discussions'), '#reply-'.$approved->id));
+        $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, ($page > 1 ? ['page' => $page] : []) + BrowseReturn::read($request, 'from_discussions'), '#reply-'.$target->id));
 
         return redirect()->away($destination,
             302, ['Cache-Control' => 'no-store']);

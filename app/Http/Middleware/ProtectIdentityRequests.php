@@ -70,7 +70,9 @@ class ProtectIdentityRequests
                 $request->validate(['token' => 'required|string|max:255']);
             }
 
-            $response = $next($request);
+            $response = $request->is('reset-password')
+                ? $next($request)
+                : app(VerifyTurnstile::class)->handle($request, $next, $request->path());
             if ($request->is('register') && IdentityMail::verificationUnavailable($request) && ! $request->wantsJson()) {
                 $request->session()->flash('status', IdentityMail::VERIFICATION_UNAVAILABLE);
             }

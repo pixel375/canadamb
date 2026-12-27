@@ -10,6 +10,7 @@
                 <label>Type<select name="type">@foreach(['update' => 'Update', 'announcement' => 'Announcement', 'promotion' => 'Promotion'] as $type => $label)<option value="{{ $type }}" @selected(old('type') === $type)>{{ $label }}</option>@endforeach</select></label>
                 <label>Title<input name="title" required maxlength="140" value="{{ old('title') }}"></label>
                 <label>Update<textarea name="body" required maxlength="3000" rows="4">{{ old('body') }}</textarea></label>
+                <x-turnstile action="business-update" />
                 <x-posting-terms/><button class="button button-primary">Post update</button>
             </form>
         @endif

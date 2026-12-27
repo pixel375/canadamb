@@ -83,6 +83,7 @@
                 <p class="field-note" id="listing-photo-feedback" data-photo-feedback role="status" aria-live="polite"></p><button type="button" class="button button-outline photo-reset" data-reset-photo-changes hidden>{{ $item->exists && $item->photos->isNotEmpty() ? 'Undo photo changes' : 'Clear selected photos' }}</button>
                 <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
+                    @unless($item->exists)<x-turnstile action="property-create" />@endunless
             <div class="inline-actions" id="property-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save private draft</button><a class="text-link" href="{{ $workspacePath }}">Back to private drafts</a></div>
         </form>
     </div>

@@ -10,6 +10,7 @@
                 @endif
                 <label>Reason<select name="reason" required><option value="">Choose a reason</option>@foreach(\App\Support\ContentReports::REASONS as $key => $label)<option value="{{ $key }}" @selected(old('reason') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label>Details (optional)<textarea name="explanation" minlength="10" maxlength="1000" data-character-count>{{ old('explanation') }}</textarea><small class="field-note" data-character-feedback></small></label>
+                <x-turnstile action="content-report" />
                 <button class="button button-primary">Submit report</button>
             </form>@endif
         </section>

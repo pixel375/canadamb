@@ -85,6 +85,7 @@
                                     @if(\App\Support\BusinessVerification::enabled())<x-business-verification-fields/>@endif
                                     <label>Business contact email<input type="email" name="contact_email" required maxlength="254" value="{{ old('contact_email') }}"></label>
                                     <label>How can we verify ownership?<textarea data-character-count name="evidence" required minlength="30" maxlength="2400" rows="4">{{ old('evidence') }}</textarea><small class="field-note" data-character-feedback></small><small class="field-note">Describe evidence you can share with reviewers. Keep private documents and passwords out of this form.</small></label>
+                                    <x-turnstile action="business-claim" />
                                     <button class="button button-primary">Claim business</button>
                                 </form>
                             </details>

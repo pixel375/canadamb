@@ -135,7 +135,7 @@ final class ContentReports
         $id = (int) $target->id;
         $section = match ($type) {
             'discussion' => 'threads',
-            'reply' => $target->thread?->status === 'approved' || in_array($target->status, ['rejected', 'withdrawn'], true) ? 'replies' : null,
+            'reply' => $target->thread?->status === 'approved' || in_array($target->status, ['rejected', 'withdrawn', CommunityReply::STATUS_REMOVED], true) ? 'replies' : null,
             'event' => 'events',
             default => null,
         };

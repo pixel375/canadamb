@@ -17,3 +17,9 @@ Independent closeout: member profiles remain browsable but explicitly noindex vi
 DEV-12: public JSON discovery API responses remain available to clients when authorized but explicitly use noindex, nofollow, private/no-store and no-referrer headers on both domains. Public HTML landing pages retain their existing independent indexing gate. No API authentication or access restrictions changed; these response directives are not authorization controls.
 
 Authentication form validation excludes reset tokens and preview passwords from flashed old input, in addition to the existing password, weather credential and honeypot exclusions. The normal reset token route and OAuth continuation flow are unchanged. This is targeted session-data minimization, not a change to credential lifetime or mail delivery.
+
+### General contact form
+
+The Contact page retains its email link on both portals. Online delivery requires an active, verified Turnstile Contact action and the existing Hostinger SMTP configuration. The receiving address comes from the portal's configured contact email with the network address as a fallback.
+
+The deployment default for `CANADAMB_CONTACT_FORM_MAIL_ENABLED` is false. After approving the receiving inbox and verifying Turnstile on both portals, the owner can enable the flag in the protected Hostinger environment, refresh Laravel's configuration cache, and test one authorized message per portal. Use a monitored inbox. The form validates a reply address, accepts plain text only, and uses that address as Reply-To while keeping the configured sender. It does not reply automatically or retain a database copy of the message. The visitor can recover non-secret input after a failed submission.

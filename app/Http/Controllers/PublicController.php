@@ -88,13 +88,15 @@ class PublicController extends Controller
             $updateCards->loadMissing(['branch.business', 'branch.location']);
         }
         $news = app(News::class);
+        $newsEnabled = $news->enabled($site);
         $community = app(Community::class);
         $jobs = app(JobBoard::class);
 
         return [
             'location' => $location, 'latest' => $cards,
             'businessUpdates' => $updateCards,
-            'articles' => $news->enabled($site) ? $news->visible($location?->id)->limit(4)->get() : collect(),
+            'newsEnabled' => $newsEnabled,
+            'articles' => $newsEnabled ? $news->visible($location?->id)->limit(4)->get() : collect(),
             'recentDiscussions' => $community->enabled($site, 'community')
                 ? $community->threads($location?->id)->latest('last_activity_at')->latest('id')->limit(4)->get() : collect(),
             'upcomingEvents' => $community->enabled($site, 'events')

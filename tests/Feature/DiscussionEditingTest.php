@@ -97,17 +97,37 @@ class DiscussionEditingTest extends TestCase
         $this->actingAs($owner)->get($base.'/edit')->assertConflict();
         $thread->forceFill(['locked' => false])->save();
         $this->post($base.'/withdraw', ['version' => $reply->fresh()->contentVersion(), 'from' => 'discussion', 'page' => 1])->assertRedirect('/community/'.$thread->id.'#discussion-replies')->assertSessionHasNoErrors();
-        $this->get($public)->assertDontSee('Edited reply text.');
-        $this->get($public.'/replies/'.$reply->id)->assertNotFound();
-        $this->get('https://brandonmb.ca/account/replies?status=withdrawn')->assertSee('Edited reply text.');
-        $this->actingAs($admin)->post($review, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion()])->assertConflict();
-        $this->assertDatabaseHas('audit_logs', ['action' => 'community.reply.withdrawn', 'actor_id' => $owner->id]);
+        $this->assertSame('removed', $reply->fresh()->status);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $discussion = $host.'/community/'.$thread->id;
+            $page = $this->get($discussion)->assertOk()->assertDontSee('Edited reply text.')
+                ->assertSee('id="reply-'.$reply->id.'"', false)->assertSee('<em>Comment removed.</em>', false)
+                ->assertDontSee('/account/replies/'.$reply->id.'/edit', false);
+            $this->assertNull($page->viewData('replies')->firstWhere('id', $reply->id)->body);
+            $this->get($discussion.'/replies/'.$reply->id)->assertRedirect($discussion.'#reply-'.$reply->id);
+            $workspace = $this->get($host.'/account/replies?status=removed')->assertOk()
+                ->assertSee('Reference #'.$reply->id)->assertSee('<em>Comment removed.</em>', false)->assertDontSee('Edited reply text.');
+            $this->assertNull($workspace->viewData('items')->firstWhere('id', $reply->id)->body);
+            $this->get($host.'/account/replies?status=removed&q=Edited')->assertOk()
+                ->assertViewHas('items', fn ($items) => $items->total() === 0);
+        }
+        $this->get($base.'/edit')->assertConflict();
+        $this->put($base, ['body' => 'Attempt to restore a removed reply.', 'version' => $reply->fresh()->contentVersion()])->assertConflict();
+        $this->post($base.'/withdraw', ['version' => $reply->fresh()->contentVersion()])->assertConflict();
+        $this->get('https://canadamb.ca/admin/community?status=removed&kind=replies&reference='.$reply->id)->assertForbidden();
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/community?status=removed&kind=replies&reference='.$reply->id)
+            ->assertOk()->assertSee('Edited reply text.')->assertSee('Historical record');
+        $this->post($review, ['action' => 'approve', 'version' => $reply->fresh()->contentVersion()])->assertConflict();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'community.reply.removed', 'actor_id' => $owner->id]);
 
         $second = $thread->replies()->create(['author_id' => $owner->id, 'body' => 'Another member reply.']);
         $this->actingAs($owner)->post('https://brandonmb.ca/account/replies/'.$second->id.'/withdraw', [
             'version' => $second->contentVersion(), 'return_filters' => ['reference' => $second->id, 'redirect' => 'https://example.test'],
         ])->assertRedirect('/account/replies?reference='.$second->id);
         $this->assertSame('withdrawn', $second->fresh()->status);
+        $this->get($public)->assertOk()->assertDontSee('id="reply-'.$second->id.'"', false);
+        $this->get($public.'/replies/'.$second->id)->assertNotFound();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'community.reply.withdrawn', 'actor_id' => $owner->id]);
     }
 
     public function test_owner_changes_return_to_moderation_and_withdrawal_hides_replies(): void

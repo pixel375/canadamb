@@ -42,6 +42,15 @@ final class ConfigurationReview
             $rows[] = ['label' => 'Weather credential', 'before' => empty($from['weather_key_encrypted']) ? 'Not configured' : 'Configured (hidden)',
                 'after' => empty($to['weather_key_encrypted']) ? 'Removed' : 'Different credential (hidden)'];
         }
+        $fromTurnstile = $from['turnstile'] ?? [];
+        $toTurnstile = $to['turnstile'] ?? [];
+        $add('Turnstile verification', $enabled($fromTurnstile['enabled'] ?? false), $enabled($toTurnstile['enabled'] ?? false));
+        if (($fromTurnstile['site_key'] ?? '') !== ($toTurnstile['site_key'] ?? '')) {
+            $rows[] = ['label' => 'Turnstile site key', 'before' => 'Current site key', 'after' => 'Different site key'];
+        }
+        foreach (Turnstile::GROUPS as $group => $label) {
+            $add('Turnstile · '.$label, $enabled($fromTurnstile['groups'][$group] ?? false), $enabled($toTurnstile['groups'][$group] ?? false));
+        }
         foreach (PublicationPolicy::TYPES as $key => $label) {
             $add($label, PublicationPolicy::MODES[PublicationPolicy::mode($from, $key)],
                 PublicationPolicy::MODES[PublicationPolicy::mode($to, $key)]);
@@ -53,7 +62,7 @@ final class ConfigurationReview
             $add($product['name'].' rate', $price($fromCatalog[$key]['price_cents']), $price($toCatalog[$key]['price_cents']));
         }
         $known = ['preset', 'palette', 'modules', 'permitted_module_overrides', 'pwa_install_enabled', 'prelaunch_test_registration_enabled',
-            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog', 'header_logo', 'icon_master', 'icon_background'];
+            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog', 'header_logo', 'icon_master', 'icon_background', 'turnstile'];
         if (array_diff_key($from, array_flip($known)) !== array_diff_key($to, array_flip($known))) {
             $rows[] = ['label' => 'Other configuration', 'before' => 'Current values', 'after' => 'Other values changed (not displayed)'];
         }

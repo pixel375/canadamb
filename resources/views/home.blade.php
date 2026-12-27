@@ -7,7 +7,6 @@
     $place = $location->name ?? 'Manitoba';
     $scope = $site->isNetwork() && ($location || \App\Support\LocationScope::explicitAll($site)) ? '?location='.rawurlencode($location?->slug ?? '') : '';
     $homeBrowseLink = fn (string $path) => \App\Support\LocationScope::browseUrl($site, $path, $location);
-    $newsEnabled = $homeModules['news'] ?? false;
     $eventsEnabled = $homeModules['events'] ?? false;
     $eventPostUrl = ($homeModules['community'] ?? false) ? '/community/new?type=event' : '/events/new';
     if ($site->isNetwork() && $location) {
@@ -159,12 +158,30 @@
 
         @if($newsEnabled)
             <section class="homepage-section" aria-labelledby="news-title">
-                <div class="section-heading"><h2 id="news-title">Latest news</h2>@unless($preview ?? false)<a class="text-link" href="{{ $homeBrowseLink('/news') }}">All news</a>@endunless</div>
+                <div class="section-heading">
+                    <h2 id="news-title">Latest news</h2>
+                    @unless($preview ?? false)
+                        <a class="text-link" href="{{ $homeBrowseLink('/news') }}">All news</a>
+                    @endunless
+                </div>
                 <div class="home-news-grid">
                     @forelse($articles as $article)
-                                                <article class="panel home-news-card"><p class="section-label">{{ \App\Support\News::CATEGORIES[$article->category] }} · {{ $article->location?->name ?? 'Manitoba' }}</p><h3>@if($preview ?? false){{ $article->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a>@endif</h3><p>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($article->body), 150) }}</p><p class="field-note">{{ $article->source->name }} · {{ $article->published_at->timezone('America/Winnipeg')->format('M j, Y') }}</p></article>
+                        <article class="panel home-news-card">
+                            <p class="section-label">{{ $article->location?->name ?? 'Manitoba' }}</p>
+                            <h3>
+                                @if($preview ?? false)
+                                    {{ $article->title }}
+                                @else
+                                    <a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/news/'.$article->id) }}">{{ $article->title }}</a>
+                                @endif
+                            </h3>
+                            <p class="field-note">{{ $article->source->name }} · <time datetime="{{ $article->source_date->toDateString() }}">{{ $article->source_date->format('M j, Y') }}</time></p>
+                        </article>
                     @empty
-                        <div class="panel home-news-empty"><x-icon name="news" size="26"/><div><h3>No published news here yet</h3></div></div>
+                        <div class="panel home-news-empty">
+                            <x-icon name="news" size="20"/>
+                            <p>No published news here yet</p>
+                        </div>
                     @endforelse
                 </div>
             </section>

@@ -95,14 +95,15 @@
                             @else
                                 <p class="field-note">Only advertise a property you have the right to sell. Do not include your private contact or address details in the ad.</p>
                             @endif
-                            <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner">I own this property</option><option value="authorized-agent">I have the owner's authorization</option></select></label>
+                            <label>Your authority<select name="authorization_capacity" required><option value="">Choose authority</option><option value="owner" @selected(old('authorization_capacity') === 'owner')>I own this property</option><option value="authorized-agent" @selected(old('authorization_capacity') === 'authorized-agent')>I have the owner's authorization</option></select></label>
                             @foreach(['advertising_consent' => 'I have current authority to advertise this property and consent to publication.', 'public_copy_confirmed' => 'I confirm that the public description and photos contain no private or unauthorized information.', 'advertiser_eligibility' => 'I am eligible to advertise in this capacity and the advertisement is accurate and lawful.'] as $key => $label)
-                                <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" required> {{ $label }}</label>
+                                <label class="checkbox-line"><input type="checkbox" name="{{ $key }}" value="1" @checked(old($key) === '1') required> {{ $label }}</label>
                             @endforeach
                             @if(\App\Support\DirectMessaging::enabled())
                                 <p class="field-note">To let verified members contact you about this listing, allow member messages in <a class="text-link" href="/account/settings#direct-messaging-preferences">Messaging preferences</a>.</p>
                             @endif
                             <x-posting-terms />
+                            <x-turnstile action="property-submit" />
                             <button class="button button-primary">Submit advertisement</button>
                         </form>
                     @else
@@ -119,7 +120,8 @@
                                 <option value="authorized-agent" @selected(old('authorization_capacity') === 'authorized-agent')>I am acting with the owner's authorization</option>
                             </select>
                         </label>
-                        <label class="property-consent-check"><input type="checkbox" name="advertising_consent" value="1" required> I confirm I have the owner's authority to submit this information for private review, and understand that public advertising requires separate consent verification and approval.</label>
+                        <label class="property-consent-check"><input type="checkbox" name="advertising_consent" value="1" @checked(old('advertising_consent') === '1') required> I confirm I have the owner's authority to submit this information for private review, and understand that public advertising requires separate consent verification and approval.</label>
+                        <x-turnstile action="property-submit" />
                         <button class="button button-primary" type="submit">Submit for private review</button>
                     </form>
                     @endif

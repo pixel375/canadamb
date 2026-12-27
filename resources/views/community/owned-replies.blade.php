@@ -27,13 +27,28 @@
             @forelse($items as $item)
                 <article class="panel seller-listing-card" aria-labelledby="owned-reply-{{ $item->id }}">
                     <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2 id="owned-reply-{{ $item->id }}">{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }} · Reference #{{ $item->id }}</p></div>
-                    <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
+                    @if(in_array($item->status, \App\Models\CommunityReply::BODY_HIDDEN_STATUSES, true))
+                        <p class="field-note"><em>{{ $item->status === \App\Models\CommunityReply::STATUS_REMOVED ? 'Comment removed.' : 'Reply withdrawn.' }}</em></p>
+                    @else
+                        <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
+                    @endif
                     @if($item->thread->status === 'approved')
                         
-                        @if($item->status === 'approved')<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->thread_id.'/replies/'.$item->id) }}">View published reply</a>@endif
+                        @if(in_array($item->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
+                            <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->thread_id.'/replies/'.$item->id) }}">{{ $item->status === 'approved' ? 'View published reply' : 'View in discussion' }}</a>
+                        @endif
                         @if(!$item->thread->locked && in_array($item->status, ['pending','approved','rejected'], true))
                             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Edit reply</a>
-                            <details><summary>Withdraw reply</summary><form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This permanently hides this reply from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>
+                            <details>
+                                <summary>{{ $item->status === 'approved' ? 'Remove reply' : 'Withdraw reply' }}</summary>
+                                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}">
+                                    @csrf
+                                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
+                                    <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                                    @if($item->status === 'approved')<p class="field-note">The discussion will show “Comment removed.” in place of your reply.</p>@endif
+                                    <button class="button button-outline">{{ $item->status === 'approved' ? 'Confirm removal' : 'Confirm withdrawal' }}</button>
+                                </form>
+                            </details>
                         @endif
                     @endif
                 </article>

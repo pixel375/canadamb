@@ -22,7 +22,7 @@ class CommunityModerationController extends Controller
 {
     public function index(Request $request)
     {
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn', 'q' => 'nullable|string|max:100',
+        $filters = $request->validate(['status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn,removed', 'q' => 'nullable|string|max:100',
             'location' => 'nullable|integer|exists:locations,id', 'kind' => 'required_with:reference|nullable|in:threads,replies,events',
             'reference' => 'nullable|integer|min:1']);
         $location = $filters['location'] ?? null;
@@ -38,8 +38,8 @@ class CommunityModerationController extends Controller
         $threads = CommunityThread::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']));
-        $replies = CommunityReply::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
-            ->where(fn ($query) => $query->whereIn('status', ['rejected', 'withdrawn'])
+        $replies = CommunityReply::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', CommunityReply::WORKSPACE_STATUSES)
+            ->where(fn ($query) => $query->whereIn('status', ['rejected', 'withdrawn', CommunityReply::STATUS_REMOVED])
                 ->orWhereHas('thread', fn ($thread) => $thread->where('status', 'approved')))
             ->when($location, fn ($query, $id) => $query->whereHas('thread', fn ($thread) => $thread->where('location_id', $id)))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']));
@@ -194,7 +194,7 @@ class CommunityModerationController extends Controller
     {
         $data = $request->validate([
             'return_filters' => 'sometimes|array:status,q,location,kind,reference,threads,replies,events',
-            'return_filters.status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn',
+            'return_filters.status' => 'nullable|in:pending,approved,cancelled,rejected,withdrawn,removed',
             'return_filters.q' => 'nullable|string|max:100',
             'return_filters.location' => 'nullable|integer|exists:locations,id',
             'return_filters.kind' => 'required_with:return_filters.reference|nullable|in:threads,replies,events',

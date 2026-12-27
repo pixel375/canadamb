@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import './onesignal-test';
 import './member-push';
+import './turnstile';
 
 // Immediate feedback for ordinary same-origin navigation; never intercept links,
 // prefetch private pages, or delay the browser's default navigation.
@@ -947,7 +948,7 @@ for (const form of document.querySelectorAll('form[data-listing-review]')) {
 
     let confirmed = false;
     form.addEventListener('submit', event => {
-        if (confirmed) return;
+        if (confirmed || form.dataset.turnstileReplay === 'true') return;
         event.preventDefault();
         if (dialog.open) return;
         render();
@@ -2095,7 +2096,7 @@ for (const composer of document.querySelectorAll('.chat-composer')) {
 }
 document.addEventListener('submit', event => {
     const prompt = event.target.dataset.confirmAction;
-    if (prompt && !window.confirm(prompt)) event.preventDefault();
+    if (prompt && event.target.dataset.turnstileReplay !== 'true' && !window.confirm(prompt)) event.preventDefault();
 });
 
 // Delegation covers existing messages as well as newly fetched chat history.

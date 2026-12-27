@@ -93,6 +93,9 @@
             @if($mode === 'reset')
                 <a class="text-link" href="/forgot-password">Request a new reset link</a>
             @endif
+            @if(in_array($mode, ['login', 'register', 'forgot'], true))
+                <x-turnstile :action="$mode === 'forgot' ? 'forgot-password' : $mode" />
+            @endif
             <div><button class="button button-primary">{{ match($mode) { 'forgot' => 'Send reset link', 'verify' => 'Resend verification link', default => $title } }}</button></div>
         </form>
         @endif

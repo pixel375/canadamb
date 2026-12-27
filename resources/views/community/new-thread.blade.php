@@ -41,6 +41,7 @@
                 <label>Event or tickets link (optional, HTTPS)<input type="url" name="event_url" pattern="[Hh][Tt][Tt][Pp][Ss]://.+" title="Use an HTTPS address" maxlength="1024" value="{{ old('event_url', $source?->event_url) }}"></label>
                 <label>Event details<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body', $source?->body) }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <x-posting-terms/>
+            <x-turnstile action="event-create" />
             <div class="discussion-form-footer" id="event-submit" tabindex="-1" data-section-link-target>@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
@@ -58,6 +59,7 @@
                 <h2 id="discussion-body-heading" tabindex="-1" class="section-link-target">Write your post</h2>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <x-posting-terms/>
+            <x-turnstile action="discussion-create" />
             <div class="discussion-form-footer" id="discussion-submit" tabindex="-1" data-section-link-target><button class="button button-primary" type="submit">Submit</button></div>
             </form>
         @endif

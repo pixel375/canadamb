@@ -93,10 +93,10 @@
                 </header>
                 @forelse($replies as $reply)
                     <article class="discussion-reply" id="reply-{{ $reply->id }}">
-                        @if($reply->status !== 'approved')
+                        @if(! in_array($reply->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
                             <p class="field-note"><em>Comment removed</em></p>
                         @else
-                        @if((int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" :reports-enabled="$reportsEnabled" compact/></span>@endif
+                        @if($reply->status === 'approved' && (int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" :reports-enabled="$reportsEnabled" compact/></span>@endif
                         <x-member-avatar :member="$reply->author" class="discussion-avatar discussion-reply-avatar"/>
                         <div class="discussion-reply-content">
                             <div class="discussion-reply-byline" data-reply-byline>
@@ -110,22 +110,30 @@
                                 <time datetime="{{ $reply->created_at->toIso8601String() }}">{{ $reply->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</time>
                             </div>
                             @if($parent = $parents[$reply->id] ?? null)
-                                @if($parent->status !== 'approved')
+                                @if(! in_array($parent->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
                                     <div class="discussion-parent-reference"><small>Replying to</small><em>{{ in_array($parent->status, ['withdrawn', 'rejected'], true) ? 'Comment removed' : 'Comment unavailable' }}</em></div>
                                 @else
                                 <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id, $browseContext) }}">
                                     <small>Replying to {{ $parent->author_name ?? 'Former member' }}</small>
-                                    <span>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($parent->body), 140) }}</span>
+                                    @if($parent->status === \App\Models\CommunityReply::STATUS_REMOVED)
+                                        <em>Comment removed.</em>
+                                    @else
+                                        <span>{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($parent->body), 140) }}</span>
+                                    @endif
                                 </a>
                                 @endif
                             @endif
-                            <p class="prose-text" data-reply-text>{{ $reply->body }}</p>
-                            <div class="discussion-comment-actions">
-                            @if($replyLinksEnabled && $canParticipate && !$item->locked)
-                                <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id] + $browseContext, '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
+                            @if($reply->status === \App\Models\CommunityReply::STATUS_REMOVED)
+                                <p class="field-note"><em>Comment removed.</em></p>
+                            @else
+                                <p class="prose-text" data-reply-text>{{ $reply->body }}</p>
+                                <div class="discussion-comment-actions">
+                                @if($replyLinksEnabled && $canParticipate && !$item->locked)
+                                    <a class="text-link discussion-comment-action" data-reply-to="{{ $reply->id }}" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage(), 'reply_to' => $reply->id] + $browseContext, '#reply-composer') }}" aria-label="Reply to comment" title="Reply"><x-icon name="messages" size="19"/></a>
+                                @endif
+                                @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
+                                </div>
                             @endif
-                            @if($canParticipate && !$item->locked && (int) $reply->author_id === auth()->id())<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$reply->id.'/edit', ['from' => 'discussion', 'page' => $replies->currentPage()]) }}" aria-label="Edit my reply" title="Edit"><x-icon name="edit" size="19"/></a>@endif
-                            </div>
                         </div>
                         @endif
                     </article>
@@ -165,6 +173,7 @@
                     <div class="discussion-reply-submit">
 
                         <x-posting-terms/>
+            <x-turnstile action="discussion-reply" />
             <button class="button button-primary" type="submit"> Post reply</button>
                     </div>
                 </form>

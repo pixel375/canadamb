@@ -12,6 +12,8 @@ $profile = PublicIdentityMailProfile::resolve(
 );
 
 return [
+    'contact_form_enabled' => (bool) env('CANADAMB_CONTACT_FORM_MAIL_ENABLED', false),
+
 
     /*
     |--------------------------------------------------------------------------

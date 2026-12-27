@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SiteAnnouncementController;
 use App\Http\Controllers\Admin\TestAccountController;
 use App\Http\Controllers\Admin\ThemeController;
+use App\Http\Controllers\Admin\TurnstileController;
 use App\Http\Controllers\AdvertisingController;
 use App\Http\Controllers\AgentProfileController;
 use App\Http\Controllers\BrandingController;
@@ -42,6 +43,7 @@ use App\Http\Controllers\BusinessTeamController;
 use App\Http\Controllers\BusinessVerificationController;
 use App\Http\Controllers\CommunityEventController;
 use App\Http\Controllers\CommunityForumController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ContentReportController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\JobController;
@@ -67,6 +69,7 @@ use App\Http\Controllers\RealEstateController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\WeatherPreferencesController;
 use App\Http\Middleware\RequireLaunchTerms;
+use App\Http\Middleware\VerifyTurnstile;
 use App\Support\ContentReports;
 use Illuminate\Support\Facades\Route;
 
@@ -82,7 +85,8 @@ Route::get('/pwa/icon/{size}.png', [PwaController::class, 'icon'])->whereIn('siz
 Route::view('/photo-credits', 'photo-credits');
 Route::view('/about', 'pages.about');
 Route::view('/faq', 'pages.faq');
-Route::view('/contact', 'pages.contact');
+Route::get('/contact', [ContactController::class, 'show']);
+Route::post('/contact', [ContactController::class, 'store'])->middleware(['throttle:4,1,contact-form', VerifyTurnstile::class.':contact']);
 Route::view('/safety', 'pages.safety');
 Route::view('/privacy-overview', 'pages.privacy-overview');
 Route::view('/policies', 'pages.policies');
@@ -191,19 +195,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/agent-profile', [AgentProfileController::class, 'store'])->middleware('throttle:5,1,agent-profile');
     Route::post('/account/agent-profile/withdraw', [AgentProfileController::class, 'withdraw'])->middleware('throttle:5,1,agent-profile');
     Route::get('/account/properties', [PropertyDraftController::class, 'index']);
-    Route::post('/account/properties/submit-selected', [PropertyDraftController::class, 'submitSelected'])->middleware('throttle:5,1,property-batch-submit');
+    Route::post('/account/properties/submit-selected', [PropertyDraftController::class, 'submitSelected'])->middleware('throttle:5,1,property-batch-submit')->middleware(VerifyTurnstile::class.':property-submit');
     Route::post('/account/properties/withdraw-selected', [PropertyDraftController::class, 'withdrawSelected'])->middleware('throttle:5,1,property-batch');
     Route::get('/account/properties/history', [PropertyDraftController::class, 'history']);
     Route::get('/account/properties/new', [PropertyDraftController::class, 'create']);
-    Route::post('/account/properties', [PropertyDraftController::class, 'store'])->middleware('throttle:6,1');
+    Route::post('/account/properties', [PropertyDraftController::class, 'store'])->middleware('throttle:6,1')->middleware(VerifyTurnstile::class.':property-create');
     Route::get('/account/properties/{property}', [PropertyDraftController::class, 'show'])->whereNumber('property');
     Route::get('/account/properties/{property}/duplicate', [PropertyDraftController::class, 'duplicate'])->whereNumber('property');
     Route::get('/account/properties/{property}/edit', [PropertyDraftController::class, 'edit'])->whereNumber('property');
     Route::put('/account/properties/{property}', [PropertyDraftController::class, 'update'])->whereNumber('property')->middleware('throttle:12,1');
     Route::delete('/account/properties/{property}', [PropertyDraftController::class, 'archive'])->whereNumber('property');
     Route::post('/account/properties/{property}/withdraw-review', [PropertyDraftController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-review');
-    Route::post('/account/properties/{property}/submit', [PropertyDraftController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1');
-    Route::post('/account/properties/{property}/publish', [PropertyPublicationController::class, 'submit'])->whereNumber('property')->middleware(['throttle:6,1,property-publish', RequireLaunchTerms::class.':property-publishing']);
+    Route::post('/account/properties/{property}/submit', [PropertyDraftController::class, 'submit'])->whereNumber('property')->middleware('throttle:6,1')->middleware(VerifyTurnstile::class.':property-submit');
+    Route::post('/account/properties/{property}/publish', [PropertyPublicationController::class, 'submit'])->whereNumber('property')->middleware(['throttle:6,1,property-publish', RequireLaunchTerms::class.':property-publishing'])->middleware(VerifyTurnstile::class.':property-submit');
     Route::post('/account/properties/{property}/renew', [PropertyPublicationController::class, 'renew'])->whereNumber('property')->middleware(['throttle:6,1,property-renew', RequireLaunchTerms::class.':property-renewal']);
     Route::post('/account/properties/{property}/reopen', [PropertyPublicationController::class, 'reopen'])->whereNumber('property')->middleware('throttle:6,1,property-reopen');
     Route::post('/account/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-publication');
@@ -213,7 +217,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
     Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/jobs/withdraw-selected', [JobController::class, 'withdrawSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch');
-    Route::post('/account/businesses/{business}/jobs', [JobController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,job-submit')->middleware(RequireLaunchTerms::class);
+    Route::post('/account/businesses/{business}/jobs', [JobController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,job-submit')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':job-create');
     Route::get('/account/businesses/{business}/jobs/{job}/duplicate', [JobController::class, 'duplicate'])->whereNumber(['business', 'job']);
     Route::get('/account/businesses/{business}/jobs/{job}/edit', [JobController::class, 'edit'])->whereNumber(['business', 'job']);
     Route::put('/account/businesses/{business}/jobs/{job}', [JobController::class, 'update'])->whereNumber(['business', 'job'])->middleware('throttle:12,1,job-edit')->middleware(RequireLaunchTerms::class);
@@ -234,13 +238,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/followed-discussions', [CommunityForumController::class, 'followed']);
     Route::post('/account/followed-discussions/clear-unavailable', [CommunityForumController::class, 'clearUnavailableFollows'])->middleware('throttle:5,1,clear-follows');
     Route::get('/community/new', [CommunityForumController::class, 'create']);
-    Route::post('/community', [CommunityForumController::class, 'store'])->middleware('throttle:6,1')->middleware(RequireLaunchTerms::class);
-    Route::post('/community/{thread}/replies', [CommunityForumController::class, 'reply'])->whereNumber('thread')->middleware('throttle:12,1')->middleware(RequireLaunchTerms::class);
+    Route::post('/community', [CommunityForumController::class, 'store'])->middleware('throttle:6,1')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':discussion-create');
+    Route::post('/community/{thread}/replies', [CommunityForumController::class, 'reply'])->whereNumber('thread')->middleware('throttle:12,1')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':discussion-reply');
     Route::post('/community/{thread}/follow', [CommunityForumController::class, 'follow'])->whereNumber('thread')->middleware('throttle:30,1');
     Route::delete('/community/{thread}/follow', [CommunityForumController::class, 'unfollow'])->whereNumber('thread')->middleware('throttle:30,1');
     Route::get('/account/content-reports', [ContentReportController::class, 'index']);
     Route::get('/account/report/{type}/{target}', [ContentReportController::class, 'create'])->whereIn('type', array_keys(ContentReports::TYPES))->whereNumber('target');
-    Route::post('/account/report/{type}/{target}', [ContentReportController::class, 'store'])->whereIn('type', array_keys(ContentReports::TYPES))->whereNumber('target')->middleware('throttle:6,1,content-report');
+    Route::post('/account/report/{type}/{target}', [ContentReportController::class, 'store'])->whereIn('type', array_keys(ContentReports::TYPES))->whereNumber('target')->middleware('throttle:6,1,content-report')->middleware(VerifyTurnstile::class.':content-report');
     Route::get('/account/discussions', [CommunityForumController::class, 'owned']);
     Route::get('/account/replies', [CommunityForumController::class, 'ownedReplies']);
     Route::get('/account/replies/{reply}/edit', [CommunityForumController::class, 'editReply'])->whereNumber('reply');
@@ -255,7 +259,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/community-notifications/{notification}/read', [CommunityForumController::class, 'readNotification'])->whereNumber('notification');
     Route::post('/account/community-notifications/{notification}/open', [CommunityForumController::class, 'openNotification'])->whereNumber('notification')->middleware('throttle:30,1,notification-open');
     Route::get('/events/new', [CommunityEventController::class, 'create']);
-    Route::post('/events', [CommunityEventController::class, 'store'])->middleware('throttle:6,1,event-submission')->middleware(RequireLaunchTerms::class);
+    Route::post('/events', [CommunityEventController::class, 'store'])->middleware('throttle:6,1,event-submission')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':event-create');
     Route::get('/account/events', [CommunityEventController::class, 'owned']);
     Route::get('/account/events/{event}/edit', [CommunityEventController::class, 'edit'])->whereNumber('event');
     Route::put('/account/events/{event}', [CommunityEventController::class, 'update'])->whereNumber('event')->middleware('throttle:8,1,event-edit')->middleware(RequireLaunchTerms::class);
@@ -264,7 +268,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/events/cancel-selected', [CommunityEventController::class, 'cancelSelected'])->middleware('throttle:5,1,event-batch-cancel');
     Route::post('/account/events/{event}/cancel', [CommunityEventController::class, 'cancel'])->whereNumber('event');
     Route::get('/marketplace/new', [MarketplaceController::class, 'create']);
-    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:12,1')->block(30, 10)->middleware(RequireLaunchTerms::class);
+    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:12,1')->block(30, 10)->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':marketplace-create');
     Route::get('/account/listings', [MarketplaceController::class, 'mine']);
     Route::post('/account/listings/batch-status', [MarketplaceController::class, 'batchStatus'])->middleware('throttle:5,1,listing-batch');
     Route::get('/account/listings/{listing}/history', [MarketplaceController::class, 'history'])->whereNumber('listing');
@@ -285,7 +289,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/listing-reports', [ListingEngagementController::class, 'reports']);
     Route::post('/marketplace/{listing}/save', [ListingEngagementController::class, 'save'])->whereNumber('listing')->middleware('throttle:24,1');
     Route::delete('/marketplace/{listing}/save', [ListingEngagementController::class, 'remove'])->whereNumber('listing')->middleware('throttle:24,1');
-    Route::post('/marketplace/{listing}/report', [ListingEngagementController::class, 'report'])->whereNumber('listing')->middleware('throttle:8,1');
+    Route::post('/marketplace/{listing}/report', [ListingEngagementController::class, 'report'])->whereNumber('listing')->middleware('throttle:8,1')->middleware(VerifyTurnstile::class.':marketplace-report');
     Route::post('/account/businesses/{business}/inquiry-settings', [BusinessInquirySettingsController::class, 'update'])->whereNumber('business')->middleware('throttle:8,1,inquiry-settings');
     Route::get('/account/messages/{conversation}/documents/{message}', [MessagesController::class, 'document'])->whereNumber(['conversation', 'message'])->middleware('throttle:60,1,message-document');
     Route::get('/account/messages/{conversation}/attachments/{message}', [MessagesController::class, 'attachment'])->whereNumber(['conversation', 'message'])->middleware('throttle:60,1,message-attachment');
@@ -311,11 +315,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/business-disputes', [BusinessDisputeController::class, 'index']);
     Route::get('/businesses/{slug}/dispute', [BusinessDisputeController::class, 'create']);
     Route::post('/businesses/{slug}/dispute', [BusinessDisputeController::class, 'store'])->middleware('throttle:5,1,business-dispute');
-    Route::post('/businesses/{slug}/claim', [BusinessController::class, 'claim'])->middleware('throttle:8,1,business-claim');
+    Route::post('/businesses/{slug}/claim', [BusinessController::class, 'claim'])->middleware('throttle:8,1,business-claim')->middleware(VerifyTurnstile::class.':business-claim');
     Route::post('/account/business-claims/{claim}/withdraw', [BusinessController::class, 'withdrawClaim'])->whereNumber('claim')->middleware('throttle:8,1,business-claim-withdraw');
     Route::get('/account/businesses', [BusinessController::class, 'mine']);
     Route::get('/account/businesses/new', [BusinessController::class, 'create']);
-    Route::post('/account/businesses', [BusinessController::class, 'store'])->middleware('throttle:5,1')->middleware(RequireLaunchTerms::class);
+    Route::post('/account/businesses', [BusinessController::class, 'store'])->middleware('throttle:5,1')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':business-create');
     Route::get('/account/businesses/{business}/advertising', [AdvertisingController::class, 'index'])->whereNumber('business');
     Route::get('/account/businesses/{business}/advertising/export', [AdvertisingController::class, 'export'])->whereNumber('business')->middleware('throttle:6,1,campaign-export');
     Route::post('/account/businesses/{business}/advertising', [AdvertisingController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,campaign-submit');
@@ -344,7 +348,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/businesses/{business}/verification/withdraw', [BusinessVerificationController::class, 'withdraw'])->whereNumber('business')->middleware('throttle:6,1,business-verification-withdraw');
     Route::put('/account/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->middleware('throttle:20,1');
     Route::get('/account/businesses/{business}/updates', [BusinessController::class, 'manageUpdates'])->whereNumber('business');
-    Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit')->middleware(RequireLaunchTerms::class);
+    Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':business-update');
     Route::post('/account/businesses/{business}/updates/withdraw-selected', [BusinessController::class, 'withdrawSelectedUpdates'])->whereNumber('business')->middleware('throttle:5,1,business-update-batch');
     Route::put('/account/businesses/{business}/updates/{update}', [BusinessController::class, 'reviseUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/updates/{update}/withdraw', [BusinessController::class, 'withdrawUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-withdraw');
@@ -354,7 +358,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::prefix('api/v1')->middleware('throttle:api-network')->group(function () {
     Route::get('/locations', [PublicController::class, 'communities']);
     Route::get('/marketplace', [MarketplaceController::class, 'index']);
-    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware(['auth', 'verified', 'throttle:12,1'])->middleware(RequireLaunchTerms::class);
+    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware(['auth', 'verified', 'throttle:12,1'])->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':marketplace-create');
+});
+
+Route::middleware(['auth', 'verified', 'can:manage-theme'])->group(function () {
+    Route::get('/admin/settings/turnstile/test', [TurnstileController::class, 'showTest'])
+        ->name('admin.turnstile.test.show')->middleware('throttle:10,1,turnstile-test-view');
+    Route::post('/admin/settings/turnstile/test', [TurnstileController::class, 'test'])
+        ->name('admin.turnstile.test')->middleware('throttle:5,1,turnstile-test');
 });
 
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:moderate-community'])->group(function () {
@@ -448,6 +459,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::post('/communities/{site}/experience', [CommunityController::class, 'experience'])->whereNumber('site')->middleware('throttle:8,1,community-experience');
         Route::get('/settings', [SettingsController::class, 'edit']);
         Route::post('/settings', [SettingsController::class, 'save']);
+        Route::put('/settings/turnstile', [TurnstileController::class, 'update'])->name('admin.turnstile.update')->middleware('throttle:5,1,turnstile-settings');
         Route::post('/settings/publish', [SettingsController::class, 'publish']);
         Route::post('/settings/discard', [SettingsController::class, 'discard'])->middleware('throttle:8,1,configuration-discard');
         Route::post('/settings/rollback', [SettingsController::class, 'rollback'])->middleware('throttle:8,1,configuration-rollback');

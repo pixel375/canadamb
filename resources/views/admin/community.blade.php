@@ -2,7 +2,7 @@
     <div class="page-intro"><div><h1>Community moderation</h1></div></div>
     <x-admin-moderation-navigation/>
     @if($localScope !== null)<p class="notice">Local moderation is limited to {{ $places->first()?->name ?? 'your assigned community' }}. Your own submissions are excluded.</p>@endif
-    <x-admin-queue-filters path="/admin/community" :filters="$filters" :counts="$counts" :statuses="['pending','approved','cancelled','rejected','withdrawn']" :places="$places" search-label="Search discussion, reply or event" reference-label="Content reference" :reference-types="['threads' => 'Discussions', 'replies' => 'Replies', 'events' => 'Events']" :locked-filters="$localScope !== null ? ['location'] : []"/>
+    <x-admin-queue-filters path="/admin/community" :filters="$filters" :counts="$counts" :statuses="['pending','approved','cancelled','rejected','withdrawn','removed']" :places="$places" search-label="Search discussion, reply or event" reference-label="Content reference" :reference-types="['threads' => 'Discussions', 'replies' => 'Replies', 'events' => 'Events']" :locked-filters="$localScope !== null ? ['location'] : []"/>
     @php($reportLinks = $localScope === null && \App\Support\ContentReports::enabled())
     @if(empty($filters['kind']) || $filters['kind'] === 'threads')
     <section class="panel" id="threads" tabindex="-1" data-section-link-target><h2>Discussions</h2>

@@ -67,6 +67,7 @@
             <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
             @unless($business->exists)<x-posting-terms/>@endunless
+            @unless($business->exists)<x-turnstile action="business-create" />@endunless
             <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>
         </form>
         @if($business->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
@@ -78,6 +79,7 @@
                 <label>Title<input name="title" value="{{ old('title') }}" maxlength="140" required></label>
                 <label>Update<textarea data-character-count name="body" rows="5" maxlength="3000" required>{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
                 <x-posting-terms/>
+                <x-turnstile action="business-update" />
                 <div><button class="button button-primary">Post update</button></div>
             </form>
         @endif

@@ -75,17 +75,42 @@ class CommentReplyTest extends TestCase
         $this->get($url.'/replies/'.$parent->id)->assertNotFound();
         $this->actingAs($author)->get('https://canadamb.ca/account/community-notifications')->assertOk()->assertDontSee('replied to your comment.');
 
-        $withdrawn = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Private withdrawn parent fixture.']);
-        $withdrawn->forceFill(['status' => 'approved'])->save();
+        config(['network.content_reports' => true]);
+        $removedAuthor = User::factory()->withLaunchTerms()->create(['name' => 'Delia North']);
+        $removed = $thread->replies()->create(['author_id' => $removedAuthor->id, 'body' => 'Private removed parent fixture.']);
+        $removed->forceFill(['status' => 'approved'])->save();
         $surviving = $thread->replies()->create(['author_id' => $member->id, 'body' => 'Visible reply after owner removal.']);
         $surviving->forceFill(['status' => 'approved'])->save();
-        DB::table('community_reply_links')->insert(['reply_id' => $surviving->id, 'parent_reply_id' => $withdrawn->id]);
-        $this->post('https://brandonmb.ca/account/replies/'.$withdrawn->id.'/withdraw', [
-            'version' => $withdrawn->contentVersion(), 'from' => 'discussion',
+        DB::table('community_reply_links')->insert(['reply_id' => $surviving->id, 'parent_reply_id' => $removed->id]);
+        $report = '/account/report/reply/'.$removed->id;
+        $this->actingAs($member)->get('https://canadamb.ca'.$report)->assertOk();
+        $this->actingAs($removedAuthor)->post('https://brandonmb.ca/account/replies/'.$removed->id.'/withdraw', [
+            'version' => $removed->contentVersion(), 'from' => 'discussion',
         ])->assertRedirect('/community/'.$thread->id.'#discussion-replies');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $portal = $host.'/community/'.$thread->id;
+            $this->actingAs($member)->get($portal)->assertOk()->assertSeeInOrder([
+                'id="reply-'.$removed->id.'"', 'discussion-reply-avatar', 'Delia North',
+                'datetime="'.$removed->created_at->toIso8601String().'"', '<em>Comment removed.</em>',
+                'id="reply-'.$surviving->id.'"', 'Replying to Delia North', '<em>Comment removed.</em>', $surviving->body,
+            ], false)->assertDontSee($removed->body)
+                ->assertDontSee('data-reply-to="'.$removed->id.'"', false)
+                ->assertDontSee($report, false);
+            $this->get($portal.'?reply_to='.$removed->id)->assertNotFound();
+            $this->post($portal.'/replies', ['parent_reply_id' => $removed->id, 'body' => 'Reply to a removed comment.'])->assertNotFound();
+            $this->get($host.$report)->assertNotFound();
+            $this->post($host.$report, ['reason' => 'spam'])->assertNotFound();
+        }
+
+        $removedAuthor->delete();
+        $this->assertNull($removed->fresh()->author_id);
         foreach ([$url, $local] as $portal) {
-            $this->get($portal)->assertOk()->assertSee($surviving->body)->assertSee('Comment removed')->assertDontSee($withdrawn->body);
-            $this->get($portal.'?reply_to='.$withdrawn->id)->assertNotFound();
+            $this->get($portal)->assertOk()->assertSeeInOrder([
+                'id="reply-'.$removed->id.'"', 'Former member', '<em>Comment removed.</em>',
+                'id="reply-'.$surviving->id.'"', 'Replying to Former member', '<em>Comment removed.</em>', $surviving->body,
+            ], false)->assertDontSee('Delia North')->assertDontSee($removed->body)
+                ->assertDontSee('href="/users/'.$removedAuthor->id.'"', false)
+                ->assertDontSee('src="/users/'.$removedAuthor->id.'/avatar"', false);
         }
     }
 

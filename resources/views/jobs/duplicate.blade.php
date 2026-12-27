@@ -10,6 +10,7 @@
             <label>Business branch<select name="business_location_id" required>@foreach($branches as $branch)<option value="{{ $branch->id }}" @selected((int) old('business_location_id', $item->business_location_id) === $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach</select></label>
             <x-job-fields :item="$item"/>
             <x-posting-terms/>
+            <x-turnstile action="job-create" />
             <div class="inline-actions" id="job-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Submit new posting for review</button><a class="text-link" href="{{ $returnUrl }}">Back to manage jobs</a></div>
         </form>@endif
     </div>

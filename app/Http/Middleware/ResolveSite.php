@@ -18,7 +18,9 @@ class ResolveSite
         abort_if($site->status === 'maintenance', 503, 'This community is temporarily offline.');
         abort_unless($site->status === 'active', 404);
 
-        if ($request->is('admin', 'admin/*', 'oauth/*', 'forgot-password', 'reset-password', 'reset-password/*', 'email/verify', 'email/verify/*', 'email/verification-notification', 'user/*', 'two-factor-challenge') || ($request->is('login') && $request->isMethod('POST'))) {
+        $localOwnerTurnstileTest = $request->is('admin/settings/turnstile/test')
+            && in_array($request->method(), ['GET', 'HEAD', 'POST'], true);
+        if (! $localOwnerTurnstileTest && ($request->is('admin', 'admin/*', 'oauth/*', 'forgot-password', 'reset-password', 'reset-password/*', 'email/verify', 'email/verify/*', 'email/verification-notification', 'user/*', 'two-factor-challenge') || ($request->is('login') && $request->isMethod('POST')))) {
             abort_unless($site->isNetwork(), 404);
         }
 

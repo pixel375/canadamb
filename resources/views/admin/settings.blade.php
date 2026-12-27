@@ -27,6 +27,43 @@
         </fieldset>
         <div><button class="button button-primary">Save settings</button></div>
     </form>
+    @php
+        $turnstile = app(\App\Support\Turnstile::class);
+        $verification = $settings['turnstile'] ?? [];
+        $verificationSiteKey = $verification['site_key'] ?? '';
+        $verificationHosts = $turnstile->verifiedHosts($verificationSiteKey);
+    @endphp
+    <form id="turnstile" method="post" action="{{ route('admin.turnstile.update', absolute: false) }}" class="panel form-stack">
+        @csrf
+        @method('PUT')
+        <input type="hidden" name="configuration_version" value="{{ \App\Support\NetworkSettings::stateVersion($state) }}">
+        <h2>Turnstile verification</h2>
+        <p class="field-note">Save the site key with verification off, then test both websites. A successful test is valid for 24 hours.</p>
+        <label>Public site key
+            <input name="turnstile_site_key" type="text" value="{{ $verificationSiteKey }}" maxlength="128" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="field-note">{{ $turnstile->credentialProfile($verificationSiteKey) !== null ? 'Hosting credentials are ready to test.' : 'A site key and protected hosting secret are required.' }}</p>
+        @if($turnstile->forcedOff())
+            <p class="notice">The hosting emergency override has paused visitor verification.</p>
+        @endif
+        <ul class="form-stack" aria-label="Verification tests">
+            @foreach(\App\Support\Turnstile::TEST_HOSTS as $host => $label)
+                <li>
+                    <a href="https://{{ $host }}{{ route('admin.turnstile.test.show', absolute: false) }}" target="_blank" rel="noopener">Test {{ $label }} (opens in new tab)</a>
+                    <span class="field-note"> · {{ $verificationHosts[$host] ? 'Verified' : 'Test required' }}</span>
+                </li>
+            @endforeach
+        </ul>
+        <input type="hidden" name="turnstile_enabled" value="0">
+        <label class="checkbox"><input type="checkbox" name="turnstile_enabled" value="1" @checked($verification['enabled'] ?? false)> Enable verification</label>
+        <fieldset class="form-stack">
+            <legend class="font-bold">Protected forms</legend>
+            @foreach(\App\Support\Turnstile::GROUPS as $key => $label)
+                <label class="checkbox"><input type="checkbox" name="turnstile_groups[{{ $key }}]" value="1" @checked($verification['groups'][$key] ?? false)> {{ $label }}</label>
+            @endforeach
+        </fieldset>
+        <div><button type="submit" class="button button-primary">Save verification settings</button></div>
+    </form>
     @if($state->previous_id)
         <details class="panel form-stack" @if($errors->has('confirm_restore')) open @endif>
             <summary>Review what restoration would change</summary>

@@ -51,14 +51,14 @@ final class ReplyLinks
     public static function displayReplies(CommunityThread $thread)
     {
         return $thread->replies()->where(function ($query) {
-            $query->where('status', 'approved');
+            $query->whereIn('status', CommunityReply::DISCUSSION_STATUSES);
             if (self::enabled()) {
                 $query->orWhere(fn ($removed) => $removed->whereIn('status', ['withdrawn', 'rejected'])
                     ->whereExists(fn ($links) => $links->selectRaw('1')->from('community_reply_links as edges')
                         ->join('community_replies as child', 'child.id', '=', 'edges.reply_id')
                         ->whereColumn('edges.parent_reply_id', 'community_replies.id')
                         ->whereColumn('child.thread_id', 'community_replies.thread_id')
-                        ->whereIn('child.status', ['approved', 'withdrawn', 'rejected'])));
+                        ->whereIn('child.status', [...CommunityReply::DISCUSSION_STATUSES, 'withdrawn', 'rejected'])));
             }
         });
     }
@@ -69,11 +69,11 @@ final class ReplyLinks
             return [];
         }
 
-        return self::visibleLinks(false)->where('child.thread_id', $thread->id)->where('child.status', 'approved')
+        return self::visibleLinks(false)->where('child.thread_id', $thread->id)->whereIn('child.status', CommunityReply::DISCUSSION_STATUSES)
             ->whereIn('child.id', $ids)->leftJoin('users as authors', 'authors.id', '=', 'parent.author_id')
             ->select(['child.id as child_id', 'parent.id', 'parent.status'])
             ->selectRaw("CASE WHEN parent.status = 'approved' THEN parent.body ELSE NULL END AS body")
-            ->selectRaw("CASE WHEN parent.status = 'approved' THEN authors.name ELSE NULL END AS author_name")
+            ->selectRaw("CASE WHEN parent.status IN ('approved', ?) THEN authors.name END AS author_name", [CommunityReply::STATUS_REMOVED])
             ->get()->keyBy('child_id')->all();
     }
 
