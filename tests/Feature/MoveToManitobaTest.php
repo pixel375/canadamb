@@ -39,8 +39,8 @@ class MoveToManitobaTest extends TestCase
                     ->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertHeader('Referrer-Policy', 'no-referrer')
                     ->assertSee('<h1>'.$heading.'</h1>', false)->assertSee($resource)->assertSee($asset, false)
                     ->assertSee('rel="canonical" href="https://canadamb.ca'.$path.'"', false)
-                    ->assertSee('href="'.$path.'" aria-current="page"', false)
                     ->assertDontSee('Source-linked research notes')->assertDontSee('Next review');
+                $this->assertMatchesRegularExpression('~<a\b[^>]*\bhref="'.preg_quote($path, '~').'"\s+aria-current="page"~', $page->getContent());
                 $this->assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
 
                 foreach (array_keys($pages) as $other) {
