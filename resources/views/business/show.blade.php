@@ -103,7 +103,20 @@
                 <section class="panel form-stack">
                     <h2 id="business-contact" tabindex="-1" data-section-link-target>Contact and locations</h2>
                     @if($multiCommunity && !request()->attributes->get('site')->isNetwork())<p class="field-note">Showing only branches in this community.</p>@endif
-                    @foreach($branches as $branch)<div class="business-contact-row"><x-icon name="pin" size="20"/><div><h3>{{ $branch->location->name }}</h3>@if(filled($branch->address))<p>{{ $branch->address }}</p>@endif@if($source = $sources->get($branch->source_id))<p class="field-note">Source: <a rel="nofollow ugc" href="{{ $source->url }}">{{ $source->name }}</a> · {{ $source->license }}. Imported {{ $branch->imported_at ? \Illuminate\Support\Carbon::parse($branch->imported_at)->format('M Y') : 'previously' }}; confirm current details with the business.</p>@endif</div></div>@endforeach
+                    @foreach($branches as $branch)
+                        <div class="business-contact-row">
+                            <x-icon name="pin" size="20"/>
+                            <div>
+                                <h3>{{ $branch->location->name }}</h3>
+                                @if(filled($branch->address))
+                                    <p>{{ $branch->address }}</p>
+                                @endif
+                                @if($source = $sources->get($branch->source_id))
+                                    <p class="field-note">Source: <a rel="nofollow ugc" href="{{ $source->url }}">{{ $source->name }}</a> · {{ $source->license }}. Imported {{ $branch->imported_at ? \Illuminate\Support\Carbon::parse($branch->imported_at)->format('M Y') : 'previously' }}; confirm current details with the business.</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                     @if($business->hours)<div class="business-contact-row"><x-icon name="clock" size="20"/><div><h3>Business-wide hours and service area</h3><p class="whitespace-pre-line">{{ $business->hours }}</p></div></div>@endif
                     @if(filled($business->website))<a class="button button-primary" href="{{ $business->website }}" rel="nofollow ugc">Visit website</a>@endif
                     @if($dialable)
