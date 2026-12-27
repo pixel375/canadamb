@@ -98,7 +98,8 @@ final class PublicSitemap
             'marketplace' => app(Marketplace::class)->visible($site),
             'real-estate' => config('network.real_estate_public_listings') ? PublicProperties::visible($site) : null,
             'businesses' => app(BusinessDirectory::class)->visible($site),
-            'news' => app(News::class)->visible($site->location_id),
+            'news' => app(News::class)->visible($site->location_id)
+                ->when(! $site->isNetwork(), fn ($query) => $query->where('location_id', $site->location_id)),
             'community' => app(Community::class)->threads($site->location_id),
             'events' => app(Community::class)->upcoming(app(Community::class)->events($site->location_id)),
             'jobs' => app(JobBoard::class)->visible($site->location_id),

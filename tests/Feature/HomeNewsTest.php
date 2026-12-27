@@ -44,7 +44,7 @@ class HomeNewsTest extends TestCase
         foreach ([
             ['https://canadamb.ca', '/', '/news', '/news/'.$province->id, 'Manitoba', $provinceIds],
             ['https://canadamb.ca', '/?location=brandon', '/news?location=brandon', $firstLocalPath.'?browse=brandon', 'Brandon', $localIds],
-            ['https://brandonmb.ca', '/?location=winnipeg', '/news', $firstLocalPath, 'Brandon', $localIds],
+            ['https://brandonmb.ca', '/?location=winnipeg', '/news', $firstLocalPath, 'Brandon', [$local[4]->id, $local[3]->id, $local[2]->id, $province->id]],
         ] as [$host, $home, $index, $headline, $geography, $ids]) {
             $page = $this->get($host.$home)->assertOk()
                 ->assertViewHas('articles', fn ($articles) => $articles->modelKeys() === $ids)

@@ -10,7 +10,7 @@
         <article class="public-profile-layout news-article-layout">
             <div class="public-profile-main">
                 <section class="panel news-article-main">
-                    <p class="section-label">{{ \App\Support\News::CATEGORIES[$item->category] }} · {{ $item->location?->name ?? 'Manitoba' }}</p>
+                    <p class="section-label">{{ \App\Support\News::CATEGORIES[$item->category] }} · {{ $item->coverageLabel() }}</p>
                     <h1>{{ $item->title }}</h1>
                     <div class="news-article-byline"><span><x-icon name="news" size="16"/> {{ $item->source->name }}</span><time datetime="{{ $item->published_at->toAtomString() }}">Published {{ $item->published_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }}</time></div>
                     <p class="prose-text news-article-body">{{ $item->body }}</p>

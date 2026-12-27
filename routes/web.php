@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\LocalContextController;
 use App\Http\Controllers\Admin\LocalModeratorController;
 use App\Http\Controllers\Admin\NetworkController;
 use App\Http\Controllers\Admin\NewcomerEditorialController;
+use App\Http\Controllers\Admin\NewsAutomationController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OneSignalController;
 use App\Http\Controllers\Admin\PropertyReviewController;
@@ -490,6 +491,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
 Route::prefix('admin/news')->middleware(['auth', 'verified', 'can:manage-news'])->group(function () {
     Route::get('/', [EditorialController::class, 'index']);
     Route::get('/feed-health', [EditorialController::class, 'feedHealth']);
+    Route::get('/automation', [NewsAutomationController::class, 'edit'])->middleware('can:manage-theme');
+    Route::put('/automation', [NewsAutomationController::class, 'save'])->middleware(['can:manage-theme', 'throttle:8,1,news-automation-settings']);
     Route::post('/source', [EditorialController::class, 'source'])->middleware('can:manage-network');
     Route::post('/source/{source}', [EditorialController::class, 'sourceStatus'])->whereNumber('source')->middleware('can:manage-network');
     Route::post('/source/{source}/rights', [EditorialController::class, 'sourceRights'])->whereNumber('source')->middleware(['can:manage-network', 'throttle:8,1,news-rights']);

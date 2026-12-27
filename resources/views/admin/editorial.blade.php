@@ -1,5 +1,8 @@
 <x-layouts.admin title="News editorial">
     <div class="page-intro"><div><h1>News editorial</h1><p>Review source rights, dates and claims before publishing.</p></div></div>
+    @can('manage-theme')
+        <p class="mb-3"><a class="text-link" href="/admin/news/automation">News automation settings</a></p>
+    @endcan
     <section class="panel" id="news-sources">
         <h2>Sources</h2>
         @foreach($sources as $source)
@@ -50,6 +53,9 @@
                 <label>Original source link<input name="source_url" type="url" maxlength="1024" required></label>
                 @endif
                 <label>Location<select name="location_id"><option value="">Use source coverage</option>@foreach($places as $place)<option value="{{ $place->id }}">{{ $place->name }}</option>@endforeach</select></label>
+                @if(\App\Support\News::additionalLocationsAvailable())
+                    <label>Other relevant communities<select name="location_ids[]" multiple size="4">@foreach($places as $place)<option value="{{ $place->id }}" @selected(in_array((string) $place->id, (array) old('location_ids', []), true))>{{ $place->name }}</option>@endforeach</select></label>
+                @endif
                 <label>Category<select name="category" required>@foreach(\App\Support\News::CATEGORIES as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
                 <label>Headline<input name="title" maxlength="140" required></label>
                 <label>Original summary<textarea name="body" maxlength="2500" rows="5" required></textarea></label>

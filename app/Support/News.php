@@ -8,8 +8,10 @@ use App\Models\NewsSource;
 use App\Models\Site;
 use App\Support\NewsFeeds\FeedUrl;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -19,6 +21,9 @@ class News
         'roads' => 'Roads & Traffic', 'business' => 'Business & Economy', 'education' => 'Education',
         'community' => 'Community', 'events' => 'Events', 'weather' => 'Weather Alerts', 'regional' => 'Regional News'];
 
+    // A conservative Southwest Manitoba scope for the Brandon portal.
+    private const WESTMAN = ['brandon', 'elkhorn', 'virden', 'souris', 'shilo', 'carberry', 'killarney', 'boissevain', 'minnedosa', 'neepawa'];
+
     public function enabled(Site $site): bool
     {
         return app(NetworkSettings::class)->forSite($site)['modules']['news'] ?? false;
@@ -26,11 +31,74 @@ class News
 
     public function visible(?int $location): Builder
     {
-        return NewsArticle::where('status', 'published')->where('published_at', '<=', now())
+        $query = NewsArticle::where('status', 'published')->where('published_at', '<=', now())
             ->whereHas('source', fn ($query) => $query->where('enabled', true)->where('reuse', 'summary-permitted'))
             ->where(fn ($query) => $query->whereNull('location_id')->orWhereHas('location', fn ($place) => $place->selectable()))
-            ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->with(['source', 'location'])->latest('published_at')->orderByDesc('id');
+
+        if (self::additionalLocationsAvailable()) {
+            $query->with('additionalLocations');
+        }
+
+        if ($location !== null) {
+            $this->within($query, [$location]);
+        }
+
+        return $query;
+    }
+
+    public function forPortal(Site $site, ?int $location = null): Builder
+    {
+        if ($site->code !== 'brandon') {
+            return $this->visible($site->isNetwork() ? $location : $site->location_id);
+        }
+
+        $places = Location::selectable()->whereIn('slug', self::WESTMAN)->pluck('id')
+            ->push($site->location_id)->filter()->unique()->values()->all();
+
+        return $this->visible(null)->where(fn ($query) => $query->whereNull('location_id')
+            ->orWhere(fn ($regional) => $this->within($regional, $places)))
+            ->reorder()->orderByRaw('CASE WHEN location_id = ? THEN 0 WHEN location_id IS NULL THEN 2 ELSE 1 END', [$site->location_id])
+            ->latest('published_at')->orderByDesc('id');
+    }
+
+    public function homepageArticles(Site $site, ?int $location): Collection
+    {
+        $query = $this->forPortal($site, $location);
+        if ($site->code !== 'brandon') {
+            return $query->limit(4)->get();
+        }
+
+        $province = (clone $query)->whereNull('location_id')->limit(4)->get();
+        $local = $query->whereNotNull('location_id')->limit($province->isEmpty() ? 4 : 3)->get();
+
+        return $local->merge($province)->take(4);
+    }
+
+    private function within(Builder $query, array $places): void
+    {
+        $query->where(function ($query) use ($places) {
+            $query->whereIntegerInRaw('location_id', $places);
+            if (self::additionalLocationsAvailable()) {
+                $query->orWhereHas('additionalLocations', fn ($secondary) => $secondary->whereIntegerInRaw('locations.id', $places));
+            }
+        });
+    }
+
+    public static function additionalLocationsAvailable(): bool
+    {
+        return Schema::hasTable('news_article_locations');
+    }
+
+    public static function publicationLocationsValid(NewsArticle $article): bool
+    {
+        if ($article->location_id !== null && ! Location::selectable()->whereKey($article->location_id)->exists()) {
+            return false;
+        }
+
+        return ! self::additionalLocationsAvailable()
+            || ! DB::table('news_article_locations')->where('news_article_id', $article->id)
+                ->whereNotIn('location_id', Location::selectable()->select('id'))->exists();
     }
 
     public function canonicalSite(NewsArticle $article): Site
@@ -46,7 +114,8 @@ class News
         return [
             'source_id' => 'required|integer', 'external_key' => 'required|string|max:100',
             'source_url' => 'required|url:https|max:1024', 'source_date' => 'required|date_format:Y-m-d|before_or_equal:today',
-            'location_id' => 'nullable|integer', 'title' => 'required|string|max:140', 'body' => 'required|string|min:20|max:2500',
+            'location_id' => 'nullable|integer', 'location_ids' => 'sometimes|list|max:8',
+            'location_ids.*' => 'integer|min:1|distinct', 'title' => 'required|string|max:140', 'body' => 'required|string|min:20|max:2500',
             'category' => ['required', Rule::in(array_keys(self::CATEGORIES))], 'sensitive' => 'nullable|boolean',
         ];
     }
@@ -67,15 +136,24 @@ class News
             || ($location && ! Location::selectable()->whereKey($location)->exists())) {
             throw ValidationException::withMessages(['location_id' => 'The location is outside the source coverage.']);
         }
+        $additional = array_values(array_diff(array_unique(array_map('intval', $data['location_ids'] ?? [])), [$location]));
+        unset($data['location_ids']);
+        sort($additional, SORT_NUMERIC);
+        if ($additional !== [] && (! self::additionalLocationsAvailable() || ! $location
+            || $source->coverage_location_id !== null || count($additional) > 8
+            || Location::selectable()->whereIntegerInRaw('id', $additional)->count() !== count($additional))) {
+            throw ValidationException::withMessages(['location_ids' => 'Choose verified communities within the source coverage and supply a primary community.']);
+        }
         $data['source_url'] = $sourceUrl;
         $data['source_hash'] = hash('sha256', $sourceUrl);
         $data['sensitive'] = (bool) ($data['sensitive'] ?? false) || in_array($data['category'], ['safety', 'weather'], true);
         $data['location_id'] = $location;
-        ksort($data);
-        $data['input_hash'] = hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
+        $input = $additional === [] ? $data : $data + ['location_ids' => $additional];
+        ksort($input);
+        $data['input_hash'] = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
         $sourceVersion = $source->configurationVersion();
         try {
-            return DB::transaction(function () use ($source, $sourceVersion, $data) {
+            return DB::transaction(function () use ($source, $sourceVersion, $data, $additional) {
                 $locked = NewsSource::lockForUpdate()->findOrFail($source->id);
                 if (! $locked->enabled || $locked->reuse !== 'summary-permitted'
                     || ! hash_equals($sourceVersion, $locked->configurationVersion())) {
@@ -99,7 +177,12 @@ class News
                     return $existing;
                 }
 
-                return NewsArticle::create($data + ['status' => 'draft']);
+                $article = NewsArticle::create($data + ['status' => 'draft']);
+                if ($additional !== []) {
+                    $article->additionalLocations()->attach($additional);
+                }
+
+                return $article;
             }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'That source item already exists.');

@@ -167,7 +167,7 @@
                 <div class="home-news-grid">
                     @forelse($articles as $article)
                         <article class="panel home-news-card">
-                            <p class="section-label">{{ $article->location?->name ?? 'Manitoba' }}</p>
+                            <p class="section-label">{{ $article->coverageLabel() }}</p>
                             <h3>
                                 @if($preview ?? false)
                                     {{ $article->title }}

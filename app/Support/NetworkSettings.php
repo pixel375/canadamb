@@ -221,6 +221,12 @@ final class NetworkSettings
             fn (array $current) => [[$section => $copy] + $current, ['page' => $section]]);
     }
 
+    public function updateNewsAutomation(int $actor, string $expected, Closure $change): void
+    {
+        $this->updateIndependentContent($actor, $expected, NewsAutomationSettings::KEY, 'news-automation.settings-updated',
+            fn () => [$change(), []]);
+    }
+
     private function updateIndependentContent(int $actor, string $expected, string $key, string $action, Closure $change): void
     {
         DB::transaction(function () use ($actor, $expected, $key, $action, $change) {

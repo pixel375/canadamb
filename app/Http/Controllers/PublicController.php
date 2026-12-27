@@ -96,7 +96,7 @@ class PublicController extends Controller
             'location' => $location, 'latest' => $cards,
             'businessUpdates' => $updateCards,
             'newsEnabled' => $newsEnabled,
-            'articles' => $newsEnabled ? $news->visible($location?->id)->limit(4)->get() : collect(),
+            'articles' => $newsEnabled ? $news->homepageArticles($site, $location?->id) : collect(),
             'recentDiscussions' => $community->enabled($site, 'community')
                 ? $community->threads($location?->id)->latest('last_activity_at')->latest('id')->limit(4)->get() : collect(),
             'upcomingEvents' => $community->enabled($site, 'events')

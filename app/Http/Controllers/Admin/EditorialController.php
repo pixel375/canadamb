@@ -6,17 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use App\Models\NewsArticle;
 use App\Models\NewsSource;
-use App\Models\User;
-use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\News;
 use App\Support\NewsFeeds\FeedUrl;
+use App\Support\NewsPublication;
 use App\Support\NewsReview;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -237,7 +235,11 @@ class EditorialController extends Controller
 
     public function editDraft(int $article)
     {
-        $item = NewsArticle::with(['source', 'location'])->where('status', 'draft')->findOrFail($article);
+        $relations = ['source', 'location'];
+        if (News::additionalLocationsAvailable()) {
+            $relations[] = 'additionalLocations';
+        }
+        $item = NewsArticle::with($relations)->where('status', 'draft')->findOrFail($article);
 
         return response()->view('admin.news-draft', compact('item'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
@@ -253,7 +255,7 @@ class EditorialController extends Controller
             $initial = NewsArticle::findOrFail($article);
             NewsSource::lockForUpdate()->findOrFail($initial->source_id);
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
-            $this->editorialActor($request->user()->id);
+            NewsPublication::editorialActor($request->user()->id);
             abort_unless($item->status === 'draft', 409);
             if (! hash_equals($item->reviewVersion(), $data['version'])) {
                 throw ValidationException::withMessages(['version' => 'Article changed. Reload the draft before saving.']);
@@ -262,7 +264,7 @@ class EditorialController extends Controller
                 'sensitive' => $item->sensitive || (bool) $data['sensitive'] || in_array($data['category'], ['safety', 'weather'], true)];
             $item->fill($changes);
             if ($item->isDirty()) {
-                $this->revision($item, $request->user()->id);
+                NewsPublication::revision($item, $request->user()->id);
                 $item->save();
                 Audit::record('news.draft-revised', $request->user()->id, context: ['article' => $article]);
             }
@@ -288,12 +290,6 @@ class EditorialController extends Controller
         return response()->view('admin.news-history', compact('item', 'revisions'))->header('Cache-Control', 'private, no-store');
     }
 
-    private function editorialActor(int $id): void
-    {
-        $user = User::lockForUpdate()->find($id);
-        abort_unless($user && $user->hasVerifiedEmail() && $user->can('manage-news') && ! AccountRestrictions::blocked($id, lock: true), 403);
-    }
-
     public function sensitiveReview(Request $request, int $article)
     {
         $data = $request->validate(['version' => 'required|string|size:64', 'verification' => 'required|string|min:20|max:3000', 'corroboration_url' => 'required|url:https|max:1024']);
@@ -302,26 +298,16 @@ class EditorialController extends Controller
             $source = NewsSource::lockForUpdate()->findOrFail($initial->source_id);
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
             $actor = $request->user()->id;
-            $this->editorialActor($actor);
+            NewsPublication::editorialActor($actor);
             abort_unless($item->sensitive && in_array($item->status, ['draft', 'published'], true) && hash_equals($item->reviewVersion(), $data['version']), 409);
             abort_unless($source->enabled && $source->reuse === 'summary-permitted', 409);
             $lastAuthor = DB::table('audit_logs')->whereIn('action', ['news.draft-created', 'news.draft-revised', 'news.published'])->where('context->article', $article)->latest('id')->value('actor_id');
             abort_if((int) $lastAuthor === $actor, 403, 'A different editor must independently review this revision.');
-            $url = $this->corroboration($item, $data['corroboration_url']);
+            $url = NewsPublication::corroboration($item, $data['corroboration_url']);
             Audit::record('news.sensitive-reviewed', $actor, context: ['article' => $article, 'version' => $item->reviewVersion(), 'source_version' => $source->configurationVersion(), 'corroboration_url' => $url, 'verification' => $data['verification']]);
         }, attempts: 3);
 
         return redirect('/admin/news')->with('status', 'Independent sensitive review recorded. Another authorized editor must publish this exact revision.');
-    }
-
-    private function corroboration(NewsArticle $item, ?string $value): string
-    {
-        $url = is_string($value) ? FeedUrl::normalize($value) : null;
-        if ($url === null || strcasecmp(parse_url($url, PHP_URL_HOST), parse_url($item->source_url, PHP_URL_HOST)) === 0) {
-            throw ValidationException::withMessages(['corroboration_url' => 'Sensitive coverage needs an HTTPS corroborating source on another hostname.']);
-        }
-
-        return $url;
     }
 
     public function publish(Request $request, int $article)
@@ -332,49 +318,7 @@ class EditorialController extends Controller
             'title' => 'nullable|string|max:140', 'body' => 'nullable|string|min:20|max:2500',
             'publish_at' => 'nullable|date_format:Y-m-d\\TH:i',
         ]);
-        DB::transaction(function () use ($article, $request, $data) {
-            $initial = NewsArticle::findOrFail($article);
-            $source = NewsSource::lockForUpdate()->findOrFail($initial->source_id);
-            $item = NewsArticle::lockForUpdate()->findOrFail($article);
-            $this->editorialActor($request->user()->id);
-            abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Article changed. Reload before reviewing.');
-            abort_unless(in_array($item->status, ['draft', 'published'], true), 409);
-            if (! $source->enabled || $source->reuse !== 'summary-permitted') {
-                throw ValidationException::withMessages(['verification' => 'Publication requires an enabled source approved for summary reuse.']);
-            }
-            if ($item->location_id && ! Location::selectable()->whereKey($item->location_id)->exists()) {
-                throw ValidationException::withMessages(['verification' => 'The article must belong to a selectable Manitoba community.']);
-            }
-            if ($item->sensitive) {
-                $url = $this->corroboration($item, $data['corroboration_url'] ?? null);
-                if (($data['title'] ?? $item->title) !== $item->title || ($data['body'] ?? $item->body) !== $item->body) {
-                    throw ValidationException::withMessages(['verification' => 'Revise sensitive drafts before independent review; reviewed wording cannot change at publication.']);
-                }
-                $approval = DB::table('audit_logs')->where('action', 'news.sensitive-reviewed')->where('context->article', $article)
-                    ->where('context->version', $item->reviewVersion())->where('context->source_version', $source->configurationVersion())->latest('id')->first();
-                $context = $approval ? json_decode($approval->context, true) : [];
-                if (! $approval || ! $approval->actor_id || (int) $approval->actor_id === $request->user()->id || ($context['corroboration_url'] ?? null) !== $url) {
-                    throw ValidationException::withMessages(['verification' => 'A different authorized editor must review this exact revision and corroborating link first.']);
-                }
-                $this->editorialActor((int) $approval->actor_id);
-                $data['corroboration_url'] = $url;
-            } elseif (! empty($data['corroboration_url'])) {
-                $data['corroboration_url'] = $this->corroboration($item, $data['corroboration_url']);
-            }
-            $publishedAt = $item->published_at ?? now();
-            if (! empty($data['publish_at'])) {
-                $scheduled = Carbon::createFromFormat('!Y-m-d\\TH:i', $data['publish_at'], 'America/Winnipeg');
-                if ($item->sensitive || $item->status !== 'draft' || ! $scheduled || $scheduled->format('Y-m-d\\TH:i') !== $data['publish_at'] || $scheduled->lte(now()) || $scheduled->gt(now()->addDays(30))) {
-                    throw ValidationException::withMessages(['publish_at' => 'Only non-sensitive drafts may be scheduled, up to 30 days ahead in Manitoba time.']);
-                }
-                $publishedAt = $scheduled->timezone(config('app.timezone'));
-            }
-            $this->revision($item, $request->user()->id);
-            $item->update(array_filter(collect($data)->except(['version', 'publish_at'])->all(), fn ($value) => $value !== null) + [
-                'status' => 'published', 'editor_id' => $request->user()->id, 'published_at' => $publishedAt,
-            ]);
-            Audit::record('news.published', $request->user()->id, context: ['article' => $item->id]);
-        }, attempts: 3);
+        NewsPublication::publish($article, $request->user()->id, $data);
 
         return redirect('/admin/news')->with('status', 'Article publication recorded. Scheduled articles remain hidden until their release time.');
     }
@@ -384,22 +328,14 @@ class EditorialController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'verification' => 'required|string|min:10|max:3000']);
         DB::transaction(function () use ($article, $request, $data) {
             $item = NewsArticle::lockForUpdate()->findOrFail($article);
-            $this->editorialActor($request->user()->id);
+            NewsPublication::editorialActor($request->user()->id);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Article changed. Reload before reviewing.');
             abort_unless(in_array($item->status, ['draft', 'published'], true), 409);
-            $this->revision($item, $request->user()->id);
+            NewsPublication::revision($item, $request->user()->id);
             $item->update(['status' => 'withdrawn', 'editor_id' => $request->user()->id, 'verification' => $data['verification']]);
             Audit::record('news.withdrawn', $request->user()->id, context: ['article' => $item->id]);
         });
 
         return redirect('/admin/news')->with('status', 'Article withdrawn.');
-    }
-
-    private function revision(NewsArticle $article, int $editor): void
-    {
-        DB::table('news_revisions')->insert([
-            'article_id' => $article->id, 'editor_id' => $editor,
-            'snapshot' => json_encode($article->getRawOriginal(), JSON_THROW_ON_ERROR), 'created_at' => now(),
-        ]);
     }
 }

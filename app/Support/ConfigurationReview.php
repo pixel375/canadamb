@@ -51,6 +51,18 @@ final class ConfigurationReview
         foreach (Turnstile::GROUPS as $group => $label) {
             $add('Turnstile · '.$label, $enabled($fromTurnstile['groups'][$group] ?? false), $enabled($toTurnstile['groups'][$group] ?? false));
         }
+        $fromAutomation = NewsAutomationSettings::from($from);
+        $toAutomation = NewsAutomationSettings::from($to);
+        $add('News automation', $enabled($fromAutomation['enabled']), $enabled($toAutomation['enabled']));
+        $add('News publication mode', NewsAutomationSettings::MODES[$fromAutomation['mode']], NewsAutomationSettings::MODES[$toAutomation['mode']]);
+        $add('News search breadth', NewsAutomationSettings::BREADTH[$fromAutomation['breadth']], NewsAutomationSettings::BREADTH[$toAutomation['breadth']]);
+        if ($fromAutomation['source_ids'] !== $toAutomation['source_ids']) {
+            $rows[] = ['label' => 'Sources for news automation', 'before' => count($fromAutomation['source_ids']).' selected', 'after' => count($toAutomation['source_ids']).' selected'];
+        }
+        foreach (['interval_hours' => 'Hours between news runs', 'lookback_hours' => 'News lookback hours',
+            'per_run_limit' => 'Articles per news run', 'daily_limit' => 'Articles per Manitoba day'] as $field => $label) {
+            $add($label, (string) $fromAutomation[$field], (string) $toAutomation[$field]);
+        }
         foreach (PublicationPolicy::TYPES as $key => $label) {
             $add($label, PublicationPolicy::MODES[PublicationPolicy::mode($from, $key)],
                 PublicationPolicy::MODES[PublicationPolicy::mode($to, $key)]);
@@ -62,7 +74,7 @@ final class ConfigurationReview
             $add($product['name'].' rate', $price($fromCatalog[$key]['price_cents']), $price($toCatalog[$key]['price_cents']));
         }
         $known = ['preset', 'palette', 'modules', 'permitted_module_overrides', 'pwa_install_enabled', 'prelaunch_test_registration_enabled',
-            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog', 'header_logo', 'icon_master', 'icon_background', 'turnstile'];
+            'local_clock_enabled', 'clock_format', 'weather_enabled', 'weather_key_encrypted', 'publication_policy', 'commercial_catalog', 'header_logo', 'icon_master', 'icon_background', 'turnstile', NewsAutomationSettings::KEY];
         if (array_diff_key($from, array_flip($known)) !== array_diff_key($to, array_flip($known))) {
             $rows[] = ['label' => 'Other configuration', 'before' => 'Current values', 'after' => 'Other values changed (not displayed)'];
         }

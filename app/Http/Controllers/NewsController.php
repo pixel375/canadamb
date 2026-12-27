@@ -26,7 +26,7 @@ class NewsController extends Controller
         ]);
         $place = LocationScope::forBrowsing($site, $filter['location'] ?? null);
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
-        $visible = $news->visible($place?->id);
+        $visible = $news->forPortal($site, $place?->id);
         $sources = NewsSource::whereIn('id', (clone $visible)->reorder()->select('source_id'))
             ->orderBy('name')->get(['id', 'name']);
         $matching = $visible
@@ -47,11 +47,11 @@ class NewsController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($news->enabled($site), 404);
-        $item = $news->visible($site->location_id)->findOrFail($article);
+        $item = $news->forPortal($site)->findOrFail($article);
         $owner = $news->canonicalSite($item);
         $canonical = NetworkUrl::to($owner, '/news/'.$item->id);
 
-        $related = $news->visible($item->location_id)->where('location_id', $item->location_id)
+        $related = $news->forPortal($site)->where('location_id', $item->location_id)
             ->where('category', $item->category)->whereKeyNot($item->id)->limit(4)->get();
 
         return view('news.show', compact('item', 'canonical', 'related'));

@@ -12,6 +12,26 @@ This is a candidate register, not approval to activate a source or copy its mate
 | Brandon Sun / Winnipeg Free Press | [Licensing](https://www.winnipegfreepress.com/licensing), [Brandon Sun terms](https://www.brandonsun.com/terms-conditions) | Private/noncommercial content licence is not platform republication permission. No automated copying. |
 | DiscoverWestman | [Local news](https://discoverwestman.com/local-news), [editorial standards](https://www.discoverwestman.com/journalistic-standards) | Potential Westman coverage, no confirmed automated reuse licence. Permission review first. |
 
+## Feature Pass 3 candidate sources · December 27, 2026
+
+These are discovery leads. Keep the new automation disabled and each source outside its approved input set until the owner confirms rights, access, geography, and publishing mode. A publicly readable article or RSS feed does not establish reuse permission. Use only the specific approved access method and keep all publisher imagery excluded unless separately licensed.
+
+| Source | Discovery or feed | Coverage | Access and usage condition | Automation |
+| --- | --- | --- | --- | --- |
+| Government of Manitoba newsroom | [News releases and provincial archive](https://news.gov.mb.ca/news/) · [RSS endpoint](https://news.gov.mb.ca/news/index.rss) | Province-wide and specific affected communities | Existing Hostinger feed probe verified the RSS parser. Check [OpenMB terms](https://manitoba.ca/legal/copyright.html) for each item's government-owned text, attribution and exclusions. Official publication does not turn an incidental community mention into local scope. | Off, priority for owner review |
+| City of Winnipeg releases | [City RSS directory](https://www.winnipeg.ca/connect/rss-feeds) | Winnipeg | City RSS is intended for discovery. The [Winnipeg Open Data Licence](https://data.winnipeg.ca/stories/s/Open-Data-Licence/rwzh-4ijx/) applies to covered datasets. Confirm it or obtain separate rights for the newsroom feed before automated reuse. | Off |
+| City of Brandon newsroom | [Official news page](https://www.brandon.ca/news) | Brandon | Public municipal notices. Confirm the exact municipal reuse authorization and whether a stable feed is available. | Off |
+| CBC Manitoba | [Manitoba news](https://www.cbc.ca/news/canada/manitoba) · [RSS discovery endpoint](https://www.cbc.ca/webfeed/rss/rss-canada-manitoba) | Winnipeg and province-wide reporting, with regional coverage | Check current access and newsroom terms for reuse. Treat the feed as discovery only while approval is pending. | Off |
+| Brandon Sun | [Publisher](https://www.brandonsun.com/) | Brandon and Westman | Publisher pages for discovery where allowed. Ask for an approved access and reuse route. Leave subscriber-only content outside processing. | Off |
+| DiscoverWestman | [Publisher RSS](https://discoverwestman.com/rss) | Southwestern Manitoba and rural Westman | Golden West local-news feeds aid discovery. The publisher's terms require separate consent for reuse outside their permitted uses. | Off |
+| SteinbachOnline | [Publisher RSS](https://www.steinbachonline.com/rss) | Steinbach and southeastern Manitoba | Golden West local-news feed. Check the [publisher's terms](https://steinbachonline.com/terms) and secure authorization for summaries before enabling. | Off |
+| PortageOnline | [Publisher RSS](https://portageonline.com/rss) | Portage la Prairie and surrounding communities | Golden West local-news feed. Apply the same rights review and confirm the exact permitted feed. | Off |
+| Thompson Citizen | [Publisher](https://www.thompsoncitizen.net/) | Thompson and northern Manitoba | Source prospect. Confirm current newsroom coverage, accessible discovery interface and specific reuse terms. | Off |
+| The Pas Online and Opasquia Times | [The Pas local news](https://thepasonline.com/news) · [Opasquia Times](https://wcmbnews.com/opasquia-times) | The Pas, Opaskwayak and nearby communities | Public publisher discovery pages. Check separate rights for each publisher and use original reporting attribution. | Off |
+| ECCC and emergency/public notices | [Weather Atom feeds](https://www.canada.ca/en/environment-climate-change/services/weather-general-tools-resources/weatheroffice-online-services/atom-feeds.html) · [Manitoba EMO](https://www.gov.mb.ca/emo/) · [RCMP news](https://rcmp.ca/en/manitoba/news) | Actual Manitoba advisory, weather or service area | Confirm exact product rights and expiration. Route emergencies, weather, sensitive or unresolved items to editorial review. Link to the current official notice and avoid presenting articles as a live alert service. | Off, review required |
+
+Add more regional or Indigenous-led sources through the same rights and actual-geography review. Ask approval with an inventory of exactly which sources, access levels, and mode would be used.
+
 ## Initial source-attributed draft packet
 
 Verified original government releases on 2026-11-30. These are AI-assisted editorial drafts, not public records, and must be rechecked for timeliness and rights before intake. All three use Brandon coverage; the proposed source is the Province of Manitoba, hostname news.gov.mb.ca. Attribution: Contains information from the Manitoba government, licensed under the [OpenMB Information and Data Use Licence](https://www.manitoba.ca/legal/copyright.html).

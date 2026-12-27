@@ -3,7 +3,7 @@
     <form class="panel form-stack" method="post" action="/admin/news/{{ $item->id }}/draft">@csrf @method('PUT')
         <input type="hidden" name="version" value="{{ old('version', $item->reviewVersion()) }}">
         @if(old('version') && old('version') !== $item->reviewVersion())<p class="notice">This draft changed. <a href="/admin/news/{{ $item->id }}/edit">Reload editor</a> before saving.</p>@endif
-        <p><a class="text-link" href="{{ $item->source_url }}" rel="noreferrer">{{ $item->source->name }}</a> · {{ $item->location?->name ?? 'Manitoba' }} · {{ $item->source_date->format('M j, Y') }}</p>
+        <p><a class="text-link" href="{{ $item->source_url }}" rel="noreferrer">{{ $item->source->name }}</a> · {{ $item->coverageLabel() }} · {{ $item->source_date->format('M j, Y') }}</p>
         <label>Headline<input name="title" maxlength="140" required value="{{ old('title', $item->title) }}"></label>
         <label>Summary<textarea name="body" minlength="20" maxlength="2500" rows="8" required>{{ old('body', $item->body) }}</textarea></label>
         <label>Category<select name="category">@foreach(\App\Support\News::CATEGORIES as $key => $label)<option value="{{ $key }}" @selected(old('category', $item->category) === $key)>{{ $label }}</option>@endforeach</select></label>
