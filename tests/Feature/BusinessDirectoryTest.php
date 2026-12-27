@@ -7,6 +7,7 @@ use App\Models\BusinessUpdate;
 use App\Models\JobPosting;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\BusinessDirectory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -607,7 +608,7 @@ class BusinessDirectoryTest extends TestCase
         $claimed->members()->attach($owner->id, ['role' => 'owner']);
         $branch = $claimed->locations()->create([
             'location_id' => $brandon->id, 'address' => '100 Fixture Road',
-            'address_key' => \App\Support\BusinessDirectory::addressKey($claimed->name, '100 Fixture Road'),
+            'address_key' => BusinessDirectory::addressKey($claimed->name, '100 Fixture Road'),
         ]);
         $file = tempnam(sys_get_temp_dir(), 'canadamb-coverage-');
         $options = ['file' => $file, '--source' => 'Synthetic Manitoba import coverage', '--license' => 'Test fixture',
