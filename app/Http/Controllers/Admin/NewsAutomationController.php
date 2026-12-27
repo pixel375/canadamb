@@ -51,6 +51,7 @@ final class NewsAutomationController extends Controller
                 if ($eligible->count() !== count($settings['source_ids'])) {
                     throw ValidationException::withMessages(['source_ids' => 'Choose only enabled sources approved for summary reuse.']);
                 }
+
                 return $settings;
             });
         } catch (ValidationException $error) {
