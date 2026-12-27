@@ -202,11 +202,27 @@ final class NetworkSettings
 
     public function updateSiteAnnouncements(int $actor, string $expected, Closure $change): void
     {
-        DB::transaction(function () use ($actor, $expected, $change) {
+        $this->updateIndependentContent($actor, $expected, 'site_announcements', 'site-announcements.updated', function (array $current) use ($change) {
+            $announcements = $change($current);
+
+            return [$announcements, ['active_count' => count($announcements)]];
+        });
+    }
+
+    public function updateTurnstile(int $actor, string $expected, array $state): void
+    {
+        $this->updateIndependentContent($actor, $expected, 'turnstile', 'turnstile.settings-updated',
+            fn () => [$state, ['enabled' => $state['enabled']]]);
+    }
+
+    private function updateIndependentContent(int $actor, string $expected, string $key, string $action, Closure $change): void
+    {
+        DB::transaction(function () use ($actor, $expected, $key, $action, $change) {
             $state = $this->lockedState();
             $this->checkState($state, $expected);
             $published = $this->revision($state->published_id);
-            $announcements = $change($published['site_announcements'] ?? []);
+            [$content, $audit] = $change($published[$key] ?? []);
+            // Keep immediately saved content in pending and rollback configurations.
             $pointers = [];
             $replacements = [];
             foreach (['published_id', 'draft_id', 'previous_id'] as $pointer) {
@@ -216,7 +232,7 @@ final class NetworkSettings
                 }
                 if (! isset($replacements[$id])) {
                     $settings = $this->revision($id);
-                    $settings['site_announcements'] = $announcements;
+                    $settings[$key] = $content;
                     $replacements[$id] = DB::table('configuration_revisions')->insertGetId([
                         'actor_id' => $actor,
                         'settings' => json_encode($settings, JSON_THROW_ON_ERROR),
@@ -227,7 +243,7 @@ final class NetworkSettings
                 $pointers[$pointer] = $replacements[$id];
             }
             DB::table('network_configuration')->where('id', 1)->update($pointers + ['version' => $state->version + 1]);
-            Audit::record('site-announcements.updated', $actor, context: ['active_count' => count($announcements)]);
+            Audit::record($action, $actor, context: $audit);
         }, attempts: 3);
         request()->attributes->remove('published_network_settings');
     }

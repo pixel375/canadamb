@@ -76,7 +76,11 @@ final class TurnstileTest extends TestCase
         $this->post(self::MAIN.self::TEST)->assertForbidden();
         $this->put(self::MAIN.self::SETTINGS)->assertForbidden();
 
-        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+        $owner = User::factory()->create(['role' => 'super_admin']);
+        $this->actingAs($owner);
+        $settings = app(NetworkSettings::class);
+        $settings->savePublished($owner->id, fn ($current) => array_replace($current, ['pwa_install_enabled' => false]));
+        $settings->saveDraft($owner->id, fn ($current) => array_replace($current, ['pwa_install_enabled' => true]));
         $this->get(self::MAIN.self::TEST)->assertOk()->assertDontSee('data-turnstile-sitekey', false);
         $this->put(self::MAIN.self::SETTINGS, $this->settingsInput())->assertRedirect()->assertSessionHasNoErrors();
         $this->get(self::MAIN.self::TEST)->assertOk()->assertSee(self::SITE_KEY)->assertDontSee(self::SECRET_KEY);
@@ -92,8 +96,12 @@ final class TurnstileTest extends TestCase
         $this->put(self::MAIN.self::SETTINGS, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->put(self::MAIN.self::SETTINGS, $input)->assertRedirect()->assertSessionHasErrors('configuration_version');
 
-        $settings = app(NetworkSettings::class);
-        $published = $settings->revision($settings->state()->published_id)['turnstile'];
+        $state = $settings->state();
+        $published = $settings->revision($state->published_id)['turnstile'];
+        $draft = $settings->revision($state->draft_id);
+        $this->assertTrue($draft['pwa_install_enabled']);
+        $this->assertSame($published, $draft['turnstile']);
+        $this->assertSame($published, $settings->revision($state->previous_id)['turnstile']);
         $this->assertTrue($published['enabled']);
         $this->assertTrue($published['groups']['identity']);
         $this->assertFalse($published['groups']['community']);

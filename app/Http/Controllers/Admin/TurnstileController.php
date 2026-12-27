@@ -43,16 +43,12 @@ final class TurnstileController extends Controller
                 ]);
             }
 
-            $settings->savePublished($request->user()->id, function (array $current) use ($siteKey, $enabled, $groups, $profile) {
-                $current['turnstile'] = [
-                    'site_key' => $siteKey,
-                    'enabled' => $enabled,
-                    'groups' => $groups,
-                    'profile' => $enabled ? $profile : null,
-                ];
-
-                return $current;
-            }, $data['configuration_version']);
+            $settings->updateTurnstile($request->user()->id, $data['configuration_version'], [
+                'site_key' => $siteKey,
+                'enabled' => $enabled,
+                'groups' => $groups,
+                'profile' => $enabled ? $profile : null,
+            ]);
         } catch (ValidationException $error) {
             throw $error->redirectTo('/admin/settings#turnstile');
         }
