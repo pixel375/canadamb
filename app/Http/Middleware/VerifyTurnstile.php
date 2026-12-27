@@ -69,6 +69,7 @@ final class VerifyTurnstile
             'business-update' => $path === $business,
             default => false,
         };
+
         return $allowed ? $path : $fallback;
     }
 
