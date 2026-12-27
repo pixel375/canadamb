@@ -57,7 +57,7 @@ final class BusinessDirectory
         $primary = $business->openLocations->sortBy('id')->first();
         $site = $primary?->location?->site;
 
-        return $site?->status === 'active' && $this->enabled($site) ? $site : NetworkUrl::main();
+        return $site?->status === 'active' && $site->domain && $this->enabled($site) ? $site : NetworkUrl::main();
     }
 
     public static function addressKey(string $name, string $address): string

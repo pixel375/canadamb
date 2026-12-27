@@ -590,6 +590,60 @@ class BusinessDirectoryTest extends TestCase
         }
     }
 
+    public function test_business_import_rehearses_all_requested_communities_without_editing_claimed_profiles(): void
+    {
+        $places = [
+            'winnipeg' => 'Winnipeg', 'brandon' => 'Brandon', 'steinbach' => 'Steinbach',
+            'thompson' => 'Thompson', 'portage-la-prairie' => 'Portage la Prairie', 'selkirk' => 'Selkirk',
+            'winkler' => 'Winkler', 'morden' => 'Morden', 'dauphin' => 'Dauphin', 'the-pas' => 'The Pas',
+            'flin-flon' => 'Flin Flon', 'virden' => 'Virden', 'elkhorn' => 'Elkhorn',
+        ];
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $owner = User::factory()->create();
+        $claimed = Business::create([
+            'slug' => 'claimed-brandon-import-fixture', 'name' => 'Brandon Import Fixture', 'category' => 'services',
+            'description' => 'Independently managed public profile.', 'website' => 'https://owner.example.test', 'status' => 'active',
+        ]);
+        $claimed->members()->attach($owner->id, ['role' => 'owner']);
+        $branch = $claimed->locations()->create([
+            'location_id' => $brandon->id, 'address' => '100 Fixture Road',
+            'address_key' => \App\Support\BusinessDirectory::addressKey($claimed->name, '100 Fixture Road'),
+        ]);
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-coverage-');
+        $options = ['file' => $file, '--source' => 'Synthetic Manitoba import coverage', '--license' => 'Test fixture',
+            '--url' => 'https://import.example.test', '--pending' => true];
+        $csv = "external_key,name,category,location,address,website\n";
+        try {
+            foreach ($places as $slug => $name) {
+                Location::firstOrCreate(['slug' => $slug], [
+                    'name' => $name, 'type' => 'locality', 'province' => 'MB',
+                    'source_id' => $brandon->source_id, 'selectable' => true,
+                ]);
+                $website = $slug === 'brandon' ? 'https://other.example.test' : '';
+                $csv .= "fixture-$slug,$name Import Fixture,services,$slug,100 Fixture Road,$website\n";
+            }
+            file_put_contents($file, $csv);
+            $this->artisan('businesses:import', $options + ['--dry-run' => true])
+                ->expectsOutput('Created 12 branches. Skipped 1 duplicates.')
+                ->expectsOutput('Dry run: no records retained.')->assertSuccessful();
+            $this->assertDatabaseCount('businesses', 1);
+            $this->assertDatabaseCount('business_sources', 0);
+            $this->assertDatabaseCount('business_import_runs', 0);
+
+            $this->artisan('businesses:import', $options)->assertSuccessful();
+            $this->artisan('businesses:import', $options)->expectsOutput('Created 0 branches. Skipped 13 duplicates.')->assertSuccessful();
+            $this->assertSame(12, Business::where('status', 'pending')->whereDoesntHave('members')->count());
+            $this->assertSame('https://owner.example.test', $claimed->fresh()->website);
+            $this->assertNull($branch->fresh()->source_id);
+            $this->get('https://canadamb.ca/businesses')->assertOk()
+                ->assertSee('Brandon Import Fixture')->assertDontSee('Winnipeg Import Fixture');
+            $this->get('https://brandonmb.ca/businesses/claimed-brandon-import-fixture')->assertOk()
+                ->assertDontSee('Claim your business listing for free');
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_import_is_idempotent_and_directory_respects_physical_branch_location(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-business-');
@@ -613,8 +667,21 @@ class BusinessDirectoryTest extends TestCase
         $this->get('https://canadamb.ca/businesses?q=Repair&category=retail')->assertOk()
             ->assertDontSee('Browse by category')->assertSee('0 results')->assertSee('No matching businesses.');
         $business = Business::where('name', 'Brandon Bicycle Repair')->sole();
-        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertSee('Own this business?');
-        $this->get('https://canadamb.ca/businesses/'.$business->slug)->assertOk()->assertSee($business->name)->assertSee('Own this business?');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $page = $this->get($host.'/businesses/'.$business->slug)->assertOk()
+                ->assertSee('<title>Brandon Bicycle Repair in Brandon MB | CanadaMB Businesses</title>', false)
+                ->assertSee('<link rel="canonical" href="https://brandonmb.ca/businesses/'.$business->slug.'">', false)
+                ->assertSee('Claim your business listing for free — available for a limited time.')
+                ->assertSee('Sign in to claim this listing')->assertSee('Own this business?')->assertSee('Visit website')
+                ->assertSee('123 Test Street')->assertSee('QA licensed input')
+                ->assertDontSee('Email business')->assertDontSee('Message business')->assertDontSee('Verified business ownership');
+            $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $page->getContent(), $matches));
+            $schema = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('LocalBusiness', $schema['@type']);
+            $this->assertSame('Brandon', $schema['address']['addressLocality']);
+            $this->assertArrayNotHasKey('email', $schema);
+            $this->assertArrayNotHasKey('aggregateRating', $schema);
+        }
         $this->get('https://brandonmb.ca/sitemap.xml')->assertSee('https://brandonmb.ca/businesses/'.$business->slug);
         $this->get('https://canadamb.ca/sitemap.xml')->assertDontSee('businesses/'.$business->slug);
     }
@@ -639,6 +706,8 @@ class BusinessDirectoryTest extends TestCase
             $this->assertSame('Organization', $schema['@type']);
             $this->assertSame('https://canadamb.ca/businesses/multi-repair', $schema['url']);
             $this->assertArrayNotHasKey('address', $schema);
+            $this->assertSame('204-555-0123', $schema['telephone']);
+            $this->assertSame($host === 'https://brandonmb.ca' ? ['Brandon'] : ['Brandon', 'Elkhorn'], array_column($schema['location'], 'addressLocality'));
         }
         $this->get('https://canadamb.ca/sitemap.xml')->assertSee('https://canadamb.ca/businesses/multi-repair');
         $this->get('https://brandonmb.ca/sitemap.xml')->assertDontSee('businesses/multi-repair');

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Business;
 use App\Models\BusinessUpdate;
+use App\Models\JobPosting;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\BusinessVerification;
@@ -140,15 +141,25 @@ class BusinessVerificationTest extends TestCase
     public function test_claim_requires_confirmation_even_if_intake_is_disabled_after_submission(): void
     {
         config(['network.business_verification' => true]);
-        $member = User::factory()->create();
+        $member = User::factory()->withLaunchTerms()->create();
+        $stranger = User::factory()->withLaunchTerms()->create();
         $admin = User::factory()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'verification-claim', 'name' => 'Verification Claim', 'category' => 'services', 'status' => 'active']);
-        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '25 Fixture Road']);
-        $this->actingAs($member)->post('https://brandonmb.ca/businesses/verification-claim/claim', $this->details() + [
+        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '25 Fixture Road']);
+        $publicPath = '/businesses/verification-claim';
+        $this->actingAs($member)->get('https://brandonmb.ca'.$publicPath)->assertOk()
+            ->assertSee('Claim your business listing for free — available for a limited time.')
+            ->assertSee('action="'.$publicPath.'/claim"', false)
+            ->assertDontSee('Manage profile')->assertDontSee('Verified business ownership');
+        $this->post('https://brandonmb.ca'.$publicPath.'/claim', $this->details() + [
             'contact_email' => 'claim@example.test', 'evidence' => 'I can demonstrate my authority through the business office.',
         ])->assertRedirect()->assertSessionHasNoErrors();
         $claim = DB::table('business_claims')->where('business_id', $business->id)->value('id');
         $application = BusinessVerification::application($business->id, $claim);
+        $this->get('https://canadamb.ca'.$publicPath)->assertOk()
+            ->assertSee('Your claim is awaiting review.')->assertDontSee('action="'.$publicPath.'/claim"', false);
+        $this->actingAs($stranger)->get('https://canadamb.ca'.$publicPath)->assertOk()
+            ->assertSee('action="'.$publicPath.'/claim"', false)->assertDontSee('Your claim is awaiting review.');
         config(['network.business_verification' => false]);
         $url = 'https://canadamb.ca/admin/business-claims/'.$claim;
         $decision = ['decision' => 'approved', 'notes' => 'Independent business verification.'];
@@ -156,6 +167,30 @@ class BusinessVerificationTest extends TestCase
         $this->post($url, $decision + $this->confirmation($application))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $member->id, 'role' => 'owner']);
         $this->assertSame($member->email, $member->fresh()->email);
+
+        $accountPath = '/account/businesses/'.$business->id;
+        $this->actingAs($stranger)->get('https://canadamb.ca'.$accountPath)->assertNotFound();
+        $this->post('https://canadamb.ca'.$accountPath.'/jobs')->assertNotFound();
+        $this->post('https://canadamb.ca'.$accountPath.'/updates')->assertNotFound();
+        $this->get('https://canadamb.ca'.$publicPath)->assertOk()
+            ->assertSee('Verified business ownership')->assertDontSee('Manage profile')->assertDontSee('Claim your business listing for free');
+        $this->actingAs($member)->get('https://brandonmb.ca'.$accountPath)->assertOk();
+        $this->post('https://brandonmb.ca'.$accountPath.'/jobs', [
+            'business_location_id' => $branch->id, 'title' => 'Verified business store assistant', 'description' => 'Help customers and support the local store team.',
+            'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/careers',
+            'closing_on' => today('America/Winnipeg')->addWeek()->toDateString(),
+        ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'Job published.');
+        $this->post('https://canadamb.ca'.$accountPath.'/updates', [
+            'business_location_id' => $branch->id, 'type' => 'update', 'title' => 'New store hours',
+            'body' => 'Our store is now open on Saturday mornings.',
+        ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'Business update published.');
+        $this->assertSame('approved', JobPosting::sole()->status);
+        $this->assertSame('approved', BusinessUpdate::sole()->status);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.$publicPath)->assertOk()->assertSee('Verified business ownership')->assertSee('Manage profile')
+                ->assertSee('Verified business store assistant')->assertSee('New store hours')->assertDontSee('claim@example.test')
+                ->assertDontSee('Claim your business listing for free');
+        }
     }
 
     public function test_private_owner_can_review_pending_test_businesses_without_self_verification(): void

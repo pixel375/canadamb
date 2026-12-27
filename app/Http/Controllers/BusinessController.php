@@ -124,23 +124,28 @@ class BusinessController extends Controller
         $owner = $this->directory->canonicalSite($business);
         $canonical = NetworkUrl::to($owner, '/businesses/'.$business->slug);
         $multiCommunity = $business->openLocations->pluck('location_id')->unique()->count() > 1;
-        $branches = $business->openLocations->when($site->location_id, fn ($locations, $id) => $locations->where('location_id', $id));
+        $branches = $business->openLocations->sortBy('id')->when($site->location_id, fn ($locations, $id) => $locations->where('location_id', $id));
         $browseContext = BrowseReturn::read($request, 'from_businesses') ?: BrowseReturn::read($request, 'from_business_updates');
         $searchReturn = BrowseReturn::url($browseContext);
         $updates = $this->directory->updates($site->location_id)->whereIn('business_location_id', $branches->pluck('id'))->paginate(12)->appends($browseContext + LocationScope::detailParams());
         $claimed = $business->members()->wherePivot('role', 'owner')->exists();
         $verifiedOwner = $claimed && BusinessVerification::verifiedOwner($business);
+        $member = $request->user();
+        $canClaim = ! $claimed && $member?->hasVerifiedEmail();
+        $pendingClaim = $canClaim && DB::table('business_claims')->where([
+            'business_id' => $business->id, 'user_id' => $member->id, 'status' => 'pending',
+        ])->exists();
 
         $jobs = app(JobBoard::class);
         $openJobs = $jobs->enabled($site)
             ? $jobs->visible($site->location_id)->whereIn('business_location_id', $branches->pluck('id'))->latest('published_at')->limit(6)->get()
             : collect();
-        $managesProfile = $request->user() && $business->members()->whereKey($request->user()->id)
+        $managesProfile = $member?->hasVerifiedEmail() && $business->members()->whereKey($member->id)
             ->wherePivotIn('role', ['owner', 'manager', 'editor'])->exists();
 
         $sources = DB::table('business_sources')->whereIn('id', $branches->pluck('source_id')->filter()->unique())->get(['id', 'name', 'license', 'url'])->keyBy('id');
 
-        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'verifiedOwner', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
+        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canClaim', 'pendingClaim', 'verifiedOwner', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
     }
 
     public function updates(Request $request)
