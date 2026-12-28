@@ -60,7 +60,7 @@ async function verifyEditor(page) {
     await picker.setInputFiles([portrait, landscape]);
     const previews = page.locator('[data-photo-preview]');
     await previews.getByRole('img', { name: 'Selected photo 2' }).waitFor();
-    assert.equal(await previews.getByRole('button', { name: /Move|cover/i }).count(), 0);
+    assert.equal(await previews.getByRole('button', { name: /^(Move|Make)/i }).count(), 0);
     await previews.getByRole('button', { name: 'Remove photo 1' }).click();
     assert.equal(await picker.evaluate(input => input.files.length), 1);
     assert.equal(await body.inputValue(), 'Keep this text when changing photo selections.');

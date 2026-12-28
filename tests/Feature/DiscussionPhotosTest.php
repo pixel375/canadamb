@@ -126,9 +126,9 @@ class DiscussionPhotosTest extends TestCase
 
     public function test_invalid_uploads_preserve_text_and_leave_no_media_on_both_portals(): void
     {
-        $author = User::factory()->withLaunchTerms()->create();
         $body = 'This draft must still be available after a failed upload.';
         foreach ([self::NETWORK, self::BRANDON] as $host) {
+            $author = User::factory()->withLaunchTerms()->create();
             $fields = ['title' => 'Draft after invalid photo', 'body' => $body, 'category' => 'help'];
             $this->actingAs($author)->from($host.'/community/new')->post($host.'/community', $fields + [
                 'photos' => [UploadedFile::fake()->create('blocked.svg', 4, 'image/svg+xml')],
