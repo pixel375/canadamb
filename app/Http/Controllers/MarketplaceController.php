@@ -99,8 +99,10 @@ class MarketplaceController extends Controller
 
         $browseContext = BrowseReturn::read($request, 'from_marketplace');
         $browseReturn = BrowseReturn::url($browseContext);
+        $details = Marketplace::details($item);
+        $structuredData = Marketplace::structuredData($item, $canonical, $details);
 
-        return view('marketplace.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'related', 'recent', 'saved', 'conversation', 'sellerListingCount', 'reported', 'messagingBlocked'));
+        return view('marketplace.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'details', 'structuredData', 'related', 'recent', 'saved', 'conversation', 'sellerListingCount', 'reported', 'messagingBlocked'));
     }
 
     public function create(Request $request)

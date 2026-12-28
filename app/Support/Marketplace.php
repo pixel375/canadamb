@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class Marketplace
 {
@@ -34,33 +35,90 @@ final class Marketplace
         'farm' => ['make' => 'Make', 'model' => 'Model', 'year' => 'Year', 'hours' => 'Operating hours', 'attachments' => 'Attachments'],
     ];
 
-    public static function cardDetails(Listing $item): array
+    public static function details(Listing $item): array
     {
         $attributes = $item->getAttribute('attributes') ?? [];
-        $fields = match ($item->category) {
-            'cars' => ['year', 'make', 'model', 'mileage'],
-            'rvs' => ['year', 'make', 'model', 'length'],
-            'farm' => ['year', 'make', 'model', 'hours'],
-            'electronics', 'computers', 'phones', 'gaming', 'appliances', 'tools' => ['brand', 'model'],
-            'powersports' => ['year', 'make', 'model', 'mileage'],
-            'trailers' => ['year', 'make', 'model', 'length'],
-            default => [],
-        };
         $details = [];
-        foreach ($fields as $field) {
-            $value = $attributes[$field] ?? null;
-            if (! is_scalar($value) || trim((string) $value) === '') {
+        foreach (self::FIELDS[$item->category] ?? [] as $field => $label) {
+            $raw = $attributes[$field] ?? null;
+            if (! is_string($raw) && ! is_int($raw) && ! is_float($raw)) {
                 continue;
             }
-            $details[] = match ($field) {
-                'mileage' => is_numeric($value) ? number_format((float) $value).' km' : (string) $value,
-                'hours' => is_numeric($value) ? number_format((float) $value).' hrs' : (string) $value,
-                'length' => is_numeric($value) ? (string) (float) $value.' ft' : (string) $value,
-                default => (string) $value,
-            };
+            $value = Str::trim((string) $raw);
+            if (in_array(strtolower($value), ['', 'n/a', 'not applicable', 'not specified', 'unknown'], true)
+                || preg_match('/\A[-–—]+\z/u', $value)) {
+                continue;
+            }
+
+            $details[$field] = [
+                'label' => match ($field) {
+                    'mileage' => 'Mileage',
+                    'length' => 'Length',
+                    'fuel' => 'Fuel type',
+                    default => $label,
+                },
+                'value' => is_numeric($value) ? match ($field) {
+                    'mileage' => number_format((float) $value).' km',
+                    'hours' => number_format((float) $value).' h',
+                    'length' => (float) $value.' ft',
+                    default => $value,
+                } : $value,
+            ];
+        }
+
+        if ($item->category !== 'food' && isset(self::CONDITIONS[$item->condition])) {
+            $details['condition'] = ['label' => 'Condition', 'value' => self::CONDITIONS[$item->condition]];
         }
 
         return $details;
+    }
+
+    public static function structuredData(Listing $item, string $canonical, array $details): array
+    {
+        $product = [
+            '@context' => 'https://schema.org',
+            '@type' => 'Product',
+            'name' => $item->title,
+            'description' => Str::squish(strip_tags($item->description)),
+            'url' => $canonical,
+            'category' => $item->categoryRecord->name,
+            'offers' => [
+                '@type' => 'Offer',
+                'url' => $canonical,
+                'price' => number_format($item->price_cents / 100, 2, '.', ''),
+                'priceCurrency' => 'CAD',
+                'availability' => 'https://schema.org/InStock',
+            ],
+        ];
+
+        if ($photo = $item->media->first()) {
+            $product['image'] = $canonical.'/photo/'.$photo->id;
+        }
+        $brand = $details['brand']['value'] ?? $details['make']['value'] ?? null;
+        if ($brand !== null) {
+            $product['brand'] = ['@type' => 'Brand', 'name' => $brand];
+        }
+        if (isset($details['model'])) {
+            $product['model'] = $details['model']['value'];
+        }
+        $condition = isset($details['condition']) ? match ($item->condition) {
+            'new' => 'https://schema.org/NewCondition',
+            'like-new', 'good', 'fair' => 'https://schema.org/UsedCondition',
+            default => null,
+        } : null;
+        if ($condition !== null) {
+            $product['offers']['itemCondition'] = $condition;
+            unset($details['condition']);
+        }
+        unset($details['brand'], $details['make'], $details['model']);
+        if ($details !== []) {
+            $product['additionalProperty'] = array_values(array_map(
+                fn (array $detail) => ['@type' => 'PropertyValue', 'name' => $detail['label'], 'value' => $detail['value']],
+                $details,
+            ));
+        }
+
+        return $product;
     }
 
     public function enabled(Site $site): bool

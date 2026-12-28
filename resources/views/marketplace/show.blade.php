@@ -1,6 +1,6 @@
 @php($currentSite = request()->attributes->get('site'))
 @php($sharePhoto = $item->media->first())
-<x-layouts.site :seo-title-override="$item->title.' for sale in '.$item->location->name.' MB | CanadaMB Marketplace'" :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :share-image="$sharePhoto ? $canonical.'/photo/'.$sharePhoto->id : null">
+<x-layouts.site :seo-title-override="$item->title.' for sale in '.$item->location->name.' MB | CanadaMB Marketplace'" :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$structuredData" :share-image="$sharePhoto ? $canonical.'/photo/'.$sharePhoto->id : null">
     <div class="container page-shell">
         <x-browse-return :url="$browseReturn"/>
         <nav class="listing-breadcrumb" aria-label="Breadcrumb">
@@ -13,7 +13,6 @@
                 <h1>{{ $item->title }}</h1>
                 <p class="listing-price">{{ $item->priceLabel() }} <small>{{ $item->negotiable ? 'Negotiable' : '' }}</small></p>
                 <p class="listing-meta"><x-icon name="pin" size="14"/> {{ $item->location->name }} <span aria-hidden="true">·</span> Listed {{ $item->published_at->diffForHumans() }}</p>
-                <div class="listing-key-facts">@if($item->category !== 'food' && isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<span><x-icon name="tag" size="16"/> {{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</span>@endif</div>
                 <div class="detail-quick-actions inline-actions">
                     <a class="button button-primary" href="#listing-seller">{{ auth()->id() === $item->user_id ? 'Manage listing' : 'Seller and contact' }}</a>
                     <x-content-share :url="$canonical"/>
@@ -46,17 +45,18 @@
                 @else
                     <div class="listing-detail-no-photo" id="listing-photos" tabindex="-1" data-section-link-target><x-icon name="photo" size="32"/><span>No photos provided</span></div>
                 @endif
+                @if($details !== [])
+                    <section class="listing-specifications" aria-labelledby="listing-details">
+                        <h2 id="listing-details">Details</h2>
+                        <dl class="attributes-list">
+                            @foreach($details as $detail)
+                                <div><dt>{{ $detail['label'] }}</dt><dd>{{ $detail['value'] }}</dd></div>
+                            @endforeach
+                        </dl>
+                    </section>
+                @endif
                 <h2 class="listing-detail-subhead" id="listing-description" tabindex="-1" data-section-link-target>Description</h2>
                 <p class="prose-text">{{ $item->description }}</p>
-                @if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]) || collect(\App\Support\Marketplace::FIELDS[$item->category] ?? [])->keys()->contains(fn ($field) => is_scalar(($item->getAttribute('attributes') ?? [])[$field] ?? null) && trim((string) ($item->getAttribute('attributes') ?? [])[$field]) !== ''))
-                <dl class="attributes-list">
-                    @if(isset(\App\Support\Marketplace::CONDITIONS[$item->condition]))<div><dt>Condition</dt><dd>{{ \App\Support\Marketplace::CONDITIONS[$item->condition] }}</dd></div>@endif
-                    @foreach(\App\Support\Marketplace::FIELDS[$item->category] ?? [] as $field => $label)
-                        @php($value = ($item->getAttribute('attributes') ?? [])[$field] ?? null)
-                        @if(is_scalar($value) && trim((string) $value) !== '')<div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>@endif
-                    @endforeach
-                </dl>
-                @endif
             </article>
             <aside class="listing-detail-aside" aria-label="Seller and other listings">
                 <section class="panel seller-panel">

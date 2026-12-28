@@ -27,11 +27,12 @@ if (Listing::whereIn('category', $categories)->exists()) {
 }
 $owner = User::factory()->withLaunchTerms()->create();
 $brandon = Location::where('slug', 'brandon')->sole();
-$make = function (string $title, string $category, bool $photo = false) use ($owner, $brandon): Listing {
+$make = function (string $title, string $category, bool $photo = false, array $attributes = [], string $condition = 'good') use ($owner, $brandon): Listing {
     $item = Listing::create([
         'user_id' => $owner->id, 'location_id' => $brandon->id,
         'title' => $title, 'description' => 'Disposable recommendation layout fixture.',
-        'category' => $category, 'condition' => 'good', 'price_cents' => 1000, 'status' => 'pending',
+        'category' => $category, 'condition' => $condition, 'price_cents' => 1000, 'status' => 'pending',
+        'attributes' => $attributes,
     ]);
     if ($photo) {
         $item->media()->createMany(app(ListingPhotos::class)->store([
@@ -43,13 +44,14 @@ $make = function (string $title, string $category, bool $photo = false) use ($ow
 
     return $item;
 };
-$single = $make('QA sparse recommendation anchor', 'gaming', true);
-$make('QA sparse recommendation no photo', 'gaming');
+$single = $make('QA sparse recommendation anchor', 'gaming', true, ['brand' => 'QA console maker', 'platform' => 'QA portable platform']);
+$make('QA sparse recommendation no photo', 'gaming', false, ['brand' => 'QA hidden card brand']);
 $multiple = $make('QA populated recommendation anchor', 'collectibles');
 for ($i = 1; $i <= 4; $i++) {
-    $make('QA populated recommendation '.$i, 'collectibles', $i === 1);
+    $title = 'QA populated recommendation '.$i;
+    $make($i === 2 ? $title.' '.str_repeat('W', 80) : $title, 'collectibles', $i === 1);
 }
-$nearby = $make('QA nearby recommendation anchor', 'pets');
+$nearby = $make('QA nearby recommendation anchor', 'pets', condition: '');
 file_put_contents(base_path('test-results/recommendation-fixtures.json'), json_encode([
     'single' => $single->id, 'multiple' => $multiple->id, 'nearby' => $nearby->id,
 ], JSON_THROW_ON_ERROR));

@@ -155,7 +155,7 @@ class MarketplaceTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Matching car');
         $this->get(self::MAIN.'/marketplace?category=cars&make=Honda&year_min=2018&mileage_max=50000')
             ->assertOk()->assertSee('Matching car')->assertSee('Rural car')->assertDontSee('Private car')->assertDontSee('High mileage car')
-            ->assertSee('2020 · Honda · Civic · 45,000 km')->assertSee('href="/marketplace/new?category=cars"', false);
+            ->assertDontSee('listing-card-details', false)->assertSee('href="/marketplace/new?category=cars"', false);
         $this->actingAs($seller)->get(self::MAIN.'/marketplace/new?category=cars&location=brandon')->assertOk()
             ->assertSee('value="cars" selected', false)->assertSee('name="details[mileage]"', false);
         $this->getJson(self::CITY.'/api/v1/marketplace?category=furniture&year_min=2018')->assertUnprocessable()->assertJsonValidationErrors('year_min');

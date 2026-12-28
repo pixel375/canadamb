@@ -72,8 +72,12 @@ class Listing extends Model
         return $query->where('status', 'active')->where('expires_at', '>', now());
     }
 
-    public function priceLabel(): string
+    public function priceLabel(bool $compact = false): string
     {
-        return $this->price_cents === 0 ? 'Free' : '$'.number_format($this->price_cents / 100, 2);
+        $decimals = $compact && $this->price_cents % 100 === 0 ? 0 : 2;
+
+        return $this->price_cents === 0 ? 'Free' : '
+}
+.number_format($this->price_cents / 100, $decimals);
     }
 }

@@ -12,7 +12,6 @@
         };
         $browseCommunity = isset($filters['location']) ? \App\Support\LocationScope::forBrowsing(request()->attributes->get('site'), $filters['location']) : null;
         $marketPlace = $browseCommunity?->name;
-        $distanceOrigin = isset($filters['radius']) ? $browseCommunity : null;
         $postParams = \App\Support\LocationScope::preserveAll(array_intersect_key($filters, ['category' => true, 'location' => true]));
         $removableFilters = array_values(array_filter($removableFilters, fn ($filter) => !str_starts_with($filter['label'], 'Category:') && !str_starts_with($filter['label'], 'Category group:')));
         $visibleFilterCount = count($removableFilters) + (request()->filled('location') && filled($filters['location'] ?? null) ? 1 : 0);
@@ -227,7 +226,7 @@
                 @else
                     <div class="listing-grid">
                         @foreach($items as $item)
-                            <x-listing-card :item="$item" :distance-origin="$distanceOrigin" :browse-context="$browseContext"/>
+                            <x-listing-card :item="$item" :browse-context="$browseContext"/>
                         @endforeach
                     </div>
                     {{ $items->links() }}

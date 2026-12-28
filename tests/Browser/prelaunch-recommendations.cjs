@@ -29,6 +29,11 @@ const fs = require('node:fs');
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow at ' + host + ' ' + width);
                 };
                 await go(ids.single);
+                const details = page.getByRole('region', { name: 'Details', exact: true });
+                check(await details.isVisible(), 'Details card is missing');
+                check(await details.getByText('QA console maker', { exact: true }).isVisible()
+                    && await details.getByText('QA portable platform', { exact: true }).isVisible(), 'Category specifications are missing');
+                check(await details.getByText('Good', { exact: true }).isVisible(), 'The condition is missing from Details');
                 const gallery = page.locator('[data-listing-gallery]');
                 const photos = gallery.locator('[data-gallery-item]');
                 check(await photos.count() === 2, 'Expected two real gallery images');
@@ -45,6 +50,15 @@ const fs = require('node:fs');
                 const sparse = section('Similar listings');
                 check(await sparse.locator('.listing-card').count() === 1, 'Expected a real single similar listing');
                 check(await sparse.locator('.listing-image img').count() === 0, 'Expected no-photo placeholder');
+                const summary = await sparse.locator('.listing-content').evaluate(content => ({
+                    tags: [...content.children].map(element => element.tagName),
+                    title: content.querySelector('h3').textContent.trim(),
+                    price: content.querySelector('.listing-price').textContent.trim(),
+                    meta: content.querySelector('.listing-meta').textContent.replace(/\s+/g, ' ').trim(),
+                }));
+                check(summary.tags.join() === 'H3,P,P' && summary.title === 'QA sparse recommendation no photo'
+                    && summary.price === '$10' && /^Brandon · .+ ago$/.test(summary.meta), 'Card does not show title, price and location with age in order');
+                check(!(await sparse.textContent()).includes('QA hidden card brand'), 'Card leaked a category specification');
                 const one = await geometry(sparse);
                 check(one.columns === columns && one.width <= one.grid / columns + 1, 'Sparse card stretched at ' + host + ' ' + width);
                 check(one.height <= one.width * .76 + 2, 'Sparse placeholder grew too tall');
@@ -55,10 +69,20 @@ const fs = require('node:fs');
                 const full = section('Similar listings');
                 check(await full.locator('.listing-card').count() === 4, 'Expected four similar listings');
                 check(await full.locator('.listing-image img').count() >= 1, 'Expected a real photo card');
+                const longTitle = full.locator('.listing-card-title').filter({ hasText: 'WWWW' });
+                check(await longTitle.evaluate(title => {
+                    const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+                    return title.getBoundingClientRect().height <= lineHeight * 2 + 1
+                        && title.scrollHeight > title.clientHeight;
+                }), 'Long card name was not clamped to two lines');
+                check(await full.locator('.listing-meta').evaluateAll(lines => lines.every(line =>
+                    [...line.children].every(element => Math.abs(element.getBoundingClientRect().top - line.firstElementChild.getBoundingClientRect().top) < 1),
+                )), 'Location and age wrapped on a card');
                 const many = await geometry(full);
                 check(many.columns === columns && Math.abs(one.width - many.width) <= 1
                     && many.widths.every(w => Math.abs(w - one.width) <= 1), 'Recommendation dimensions changed with item count at ' + host + ' ' + width);
                 await go(ids.nearby);
+                check(await page.getByRole('region', { name: 'Details', exact: true }).count() === 0, 'Empty Details card should remain hidden');
                 check(await section('Similar listings').count() === 0, 'Empty similar section should remain hidden');
                 const nearby = section('Recently listed nearby');
                 check(await nearby.locator('.listing-card').count() >= 2, 'Expected populated nearby section');
@@ -69,7 +93,7 @@ const fs = require('node:fs');
                     && Math.abs(one.width - after.width) <= 1, 'Single nearby recommendation stretched at ' + host + ' ' + width);
             }
         }
-        console.log('PASS: real single and populated recommendations, photo and no-photo cards, empty sections, sparse nearby grid at six widths on both portals');
+        console.log('PASS: listing Details, compact cards, photos and recommendation layouts at six widths on both portals');
     } catch (error) {
         await page.screenshot({ path: 'test-results/recommendations-failure.png', fullPage: true }).catch(() => {});
         throw error;
