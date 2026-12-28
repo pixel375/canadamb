@@ -622,7 +622,7 @@ class MarketplaceTest extends TestCase
         $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good')->assertOk()
             ->assertSee('100 km of Virden')->assertSee('Radius fixture brandon')->assertSee('Radius fixture elkhorn')
             ->assertSee('Radius fixture virden')->assertDontSee('Radius fixture winnipeg')->assertDontSee('Radius fixture dauphin')
-            ->assertSee('name="radius"', false)->assertSee('Same community')->assertSee('Approx.')->assertSee('Nearest first');
+            ->assertSee('name="radius"', false)->assertSee('Nearest first')->assertDontSee('Same community')->assertDontSee('Approx.');
         $nearest = $this->get(self::MAIN.'/marketplace?location=virden&radius=100&condition=good&sort=nearest')->assertOk()
             ->assertSee('Newest first')->viewData('items');
         $this->assertSame(['Radius fixture virden', 'Radius fixture elkhorn', 'Radius fixture brandon'], $nearest->pluck('title')->all());
