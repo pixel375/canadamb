@@ -76,8 +76,6 @@ class Listing extends Model
     {
         $decimals = $compact && $this->price_cents % 100 === 0 ? 0 : 2;
 
-        return $this->price_cents === 0 ? 'Free' : '
-}
-.number_format($this->price_cents / 100, $decimals);
+        return $this->price_cents === 0 ? 'Free' : '$'.number_format($this->price_cents / 100, $decimals);
     }
 }
