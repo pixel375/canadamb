@@ -10,8 +10,8 @@
 @if($ready)
     <div data-turnstile data-turnstile-sitekey="{{ $siteKey }}" data-turnstile-action="{{ $action }}">
         <input data-turnstile-response type="hidden" name="{{ \App\Support\Turnstile::FIELD }}" autocomplete="off">
-        <p data-turnstile-status class="field-note" role="status" aria-live="polite"></p>
         <div data-turnstile-widget></div>
+        <p data-turnstile-status class="field-note" role="status" aria-live="polite"></p>
         <noscript><p class="field-note">Enable JavaScript to complete verification and submit this form.</p></noscript>
     </div>
 @elseif($siteKey !== null)

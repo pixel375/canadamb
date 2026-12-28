@@ -9,7 +9,9 @@ Turnstile starts off. The network owner can manage both portals from [Global set
 
 To pause, clear **Enable verification** and save. If sign-in is unavailable, set `CANADAMB_TURNSTILE_FORCE_OFF=true` in protected hosting and refresh the Laravel configuration cache. The override pauses verification on both portals and temporarily pauses contact form delivery. The owner test pages remain available. To rotate the credentials, pause first, replace the secret and public key, test both sites, then re-enable verification and clear the hosting override.
 
-GitHub Actions uses controlled browser callbacks, synthetic Siteverify responses and an in-memory mail transport. The live owner tests use the real Cloudflare key pair. Cloudflare dummy validation omits the action and returns a placeholder hostname. [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+Protected forms render the Cloudflare widget on load. If a visitor submits while a check is still running, the form waits for the result. Cloudflare refreshes expired challenges automatically.
+
+GitHub Actions uses controlled browser callbacks, the visible Cloudflare dummy widget, synthetic Siteverify responses and an in-memory mail transport. The live owner tests use the real Cloudflare key pair. Cloudflare dummy validation omits the action and returns a placeholder hostname. [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 
 ## Contact form delivery
 

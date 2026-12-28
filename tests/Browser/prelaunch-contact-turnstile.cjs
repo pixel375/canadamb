@@ -1,106 +1,182 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-const scriptURL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const providerOrigin = 'https://challenges.cloudflare.com';
+const scriptURL = providerOrigin + '/turnstile/v0/api.js?render=explicit';
+const input = '[name="cf-turnstile-response"]';
 const providerFixture = String.raw`
     (() => {
-        let mount;
         window.turnstile = {
             ready(callback) { callback(); },
             render(element, options) {
                 if (!element.matches('[data-turnstile-widget]') || options.action !== 'contact' ||
-                    options.sitekey !== '1x00000000000000000000AA' || options.execution !== 'execute') {
+                    options.sitekey !== '1x00000000000000000000AA' || options.execution !== 'render' ||
+                    options.appearance !== 'always' || options.retry !== 'auto' ||
+                    options['refresh-expired'] !== 'auto' || options['refresh-timeout'] !== 'auto' ||
+                    options['response-field'] !== false) {
                     throw new Error('Incorrect Turnstile render options');
                 }
-                mount = element;
-                window.contactChallenge = options;
+                const iframe = document.createElement('iframe');
+                iframe.title = 'Cloudflare Turnstile test fixture';
+                iframe.width = '150';
+                iframe.height = '65';
+                element.append(iframe);
+                window.challenge = { options, resets: 0 };
                 return 'contact-fixture';
             },
-            execute(element) {
-                if (element !== mount) throw new Error('Cannot execute an unmounted widget');
-                window.contactChallenge['before-interactive-callback']();
-            },
-            remove(id) {
-                if (id !== 'contact-fixture') throw new Error('Cannot remove an unknown widget');
-                mount = undefined;
-                delete window.contactChallenge;
+            reset(id) {
+                if (id !== 'contact-fixture') throw new Error('Cannot reset an unknown widget');
+                window.challenge.resets++;
             },
         };
     })();
 `;
 
-async function checkPortal(browser, host, viewport) {
-    const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
-    try {
-        const page = await context.newPage();
-        const url = 'http://' + host + ':8003/contact';
-        await page.goto(url + '?topic=privacy', { waitUntil: 'networkidle' });
-        const form = page.locator('[data-contact-form]');
-        const topic = form.getByLabel('Topic');
-        const email = form.getByLabel('Reply email');
-        const message = form.getByRole('textbox', { name: 'Message', exact: true });
-        const status = form.locator('[data-turnstile-status]');
-        const send = form.getByRole('button', { name: 'Send message' });
+const deliverFixture = route => route.fulfill({ contentType: 'application/javascript', body: providerFixture });
 
-        assert.equal(await page.locator('.page-shell form').count(), 1);
-        assert.equal(await topic.inputValue(), 'privacy');
-        await topic.selectOption('appeal');
-        await form.getByText('Include the decision or page reference and why it should be reconsidered.').waitFor();
-        assert.equal(await page.locator('[data-contact-email]').getAttribute('href'),
-            'mailto:browser-support@example.test?subject=' + encodeURIComponent(
-                (host.startsWith('brandon') ? 'BrandonMB' : 'CanadaMB') + ' — Moderation appeal',
-            ));
-        await email.fill('browser-sender@example.test');
-        await message.fill('The draft must survive a verification problem.');
+async function draft(page, url) {
+    await page.goto(url + '?topic=privacy', { waitUntil: 'domcontentloaded' });
+    const form = page.locator('[data-contact-form]');
+    const topic = form.getByLabel('Topic');
+    const email = form.getByLabel('Reply email');
+    const message = form.getByRole('textbox', { name: 'Message', exact: true });
 
-        let loads = 0;
-        let submissions = 0;
-        await page.route(url => url.href === scriptURL, route => ++loads === 1 ? route.abort() : route.fulfill({
-            contentType: 'application/javascript',
-            body: providerFixture,
-        }));
-        await page.route(url, route => {
-            assert.equal(route.request().method(), 'POST');
-            const data = new URLSearchParams(route.request().postData());
-            assert.equal(data.get('topic'), 'appeal');
-            assert.equal(data.get('email'), 'browser-sender@example.test');
-            assert.equal(data.get('message'), 'The draft must survive a verification problem.');
-            assert.equal(data.get('cf-turnstile-response'), 'fresh-browser-fixture');
-            assert.ok(data.get('_token'));
-            submissions++;
+    assert.equal(await page.locator('.page-shell form').count(), 1);
+    assert.equal(await topic.inputValue(), 'privacy');
+    await topic.selectOption('appeal');
+    await form.getByText('Include the decision or page reference and why it should be reconsidered.').waitFor();
+    assert.equal(await page.locator('[data-contact-email]').getAttribute('href'),
+        'mailto:browser-support@example.test?subject=' + encodeURIComponent(
+            (new URL(url).hostname.startsWith('brandon') ? 'BrandonMB' : 'CanadaMB') + ' — Moderation appeal',
+        ));
+    await email.fill('browser-sender@example.test');
+    await message.fill('This draft must survive verification.');
+    return { form, topic, email, message, send: form.getByRole('button', { name: 'Send message' }),
+        status: form.locator('[data-turnstile-status]'), iframe: form.locator('[data-turnstile-widget] iframe') };
+}
 
-            return route.fulfill({ status: 204 });
-        });
+async function capturePosts(page, url) {
+    const posts = [];
+    await page.route(request => request.href === url, route => {
+        assert.equal(route.request().method(), 'POST');
+        const body = new URLSearchParams(route.request().postData());
+        assert.equal(body.get('topic'), 'appeal');
+        assert.equal(body.get('email'), 'browser-sender@example.test');
+        assert.equal(body.get('message'), 'This draft must survive verification.');
+        assert.ok(body.get('_token'));
+        assert.equal(body.getAll('cf-turnstile-response').length, 1);
+        posts.push(body.get('cf-turnstile-response'));
+        return route.fulfill({ status: 204 });
+    });
+    return posts;
+}
 
-        await send.click();
-        await status.filter({ hasText: 'Verification could not be completed' }).waitFor();
-        await send.click();
-        await status.filter({ hasText: 'Complete the verification check' }).waitFor();
-        await page.evaluate(() => window.contactChallenge['expired-callback']());
-        await status.filter({ hasText: 'Verification expired' }).waitFor();
-        assert.equal(submissions, 0);
-        assert.equal(await topic.inputValue(), 'appeal');
-        assert.equal(await email.inputValue(), 'browser-sender@example.test');
-        assert.equal(await message.inputValue(), 'The draft must survive a verification problem.');
+async function passChallenge(page, url, token) {
+    const submitted = page.waitForResponse(response => response.url() === url && response.request().method() === 'POST');
+    await page.evaluate(token => window.challenge.options.callback(token), token);
+    assert.equal((await submitted).status(), 204);
+}
 
-        await send.click();
-        await status.filter({ hasText: 'Complete the verification check' }).waitFor();
-        const submitted = page.waitForResponse(response => response.url() === url && response.request().method() === 'POST');
-        await page.evaluate(() => window.contactChallenge.callback('fresh-browser-fixture'));
-        assert.equal((await submitted).status(), 204);
-        assert.equal(submissions, 1);
-        assert.equal(await form.locator('[name="cf-turnstile-response"]').inputValue(), '');
-    } finally {
-        await context.close();
-    }
+async function checkSlowFirstSubmit(page, url) {
+    let finishDownload;
+    const download = new Promise(resolve => { finishDownload = resolve; });
+    let loads = 0;
+    await page.route(url => url.href === scriptURL, async route => {
+        if (++loads === 1) return route.abort();
+        await download;
+        return deliverFixture(route);
+    });
+    const posts = await capturePosts(page, url);
+    const { send, status, iframe } = await draft(page, url);
+    await send.click();
+    await status.filter({ hasText: 'Waiting for verification…' }).waitFor();
+    await send.click();
+    assert.deepEqual(posts, []);
+
+    finishDownload();
+    await iframe.waitFor({ state: 'visible' });
+    await passChallenge(page, url, 'first-browser-token');
+    await send.click();
+    assert.deepEqual(posts, ['first-browser-token']);
+    assert.equal(await iframe.isVisible(), true);
+    assert.equal(loads, 2);
+}
+
+async function checkExpiration(page, url) {
+    await page.route(url => url.href === scriptURL, deliverFixture);
+    const posts = await capturePosts(page, url);
+    const { form, send, status, iframe } = await draft(page, url);
+    await iframe.waitFor({ state: 'visible' });
+    await page.evaluate(() => window.challenge.options.callback('expired-browser-token'));
+    assert.equal(await form.locator(input).inputValue(), 'expired-browser-token');
+    await page.evaluate(() => window.challenge.options['expired-callback']());
+    assert.equal(await form.locator(input).inputValue(), '');
+
+    await send.click();
+    await page.evaluate(() => window.challenge.options['error-callback']('200500'));
+    await status.filter({ hasText: 'Refreshing verification…' }).waitFor();
+    assert.deepEqual(posts, []);
+    await passChallenge(page, url, 'fresh-browser-token');
+    assert.deepEqual(posts, ['fresh-browser-token']);
+}
+
+async function checkFailureRecovery(page, url) {
+    await page.route(url => url.href === scriptURL, deliverFixture);
+    const posts = await capturePosts(page, url);
+    const { topic, email, message, send, status, iframe } = await draft(page, url);
+    await iframe.waitFor({ state: 'visible' });
+    await send.click();
+    await page.evaluate(() => window.challenge.options['unsupported-callback']());
+    await status.filter({ hasText: 'Verification could not be completed' }).waitFor();
+    assert.equal(await topic.inputValue(), 'appeal');
+    assert.equal(await email.inputValue(), 'browser-sender@example.test');
+    assert.equal(await message.inputValue(), 'This draft must survive verification.');
+    assert.deepEqual(posts, []);
+
+    await send.click();
+    assert.equal(await page.evaluate(() => window.challenge.resets), 1);
+    await passChallenge(page, url, 'retried-browser-token');
+    assert.deepEqual(posts, ['retried-browser-token']);
+}
+
+async function checkRealWidget(page, url) {
+    // Use Cloudflare's public dummy key with its actual script and iframe.
+    // The POST is intercepted locally, so no Siteverify or mail request is made.
+    const posts = await capturePosts(page, url);
+    const { form, send } = await draft(page, url);
+    await page.waitForFunction(() => {
+        const widget = document.querySelector('[data-turnstile-widget]');
+        return widget?.offsetHeight >= 55 && document.querySelector('[data-turnstile-response]')?.value;
+    }, null, { timeout: 40000 });
+    assert.ok(page.frames().some(frame => frame.url().startsWith(providerOrigin + '/')));
+    const token = await form.locator(input).inputValue();
+    const submitted = page.waitForResponse(response => response.url() === url && response.request().method() === 'POST');
+    await send.click();
+    assert.equal((await submitted).status(), 204);
+    assert.deepEqual(posts, [token]);
+    console.log('Visible Cloudflare dummy widget verified automatically on ' + new URL(url).hostname);
 }
 
 (async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-        await checkPortal(browser, 'canadamb.localhost', { width: 1280, height: 900 });
-        await checkPortal(browser, 'brandonmb.localhost', { width: 390, height: 780 });
-        console.log('Contact guidance and Turnstile stop, recover and submit correctly on both portals.');
+        for (const [host, width] of [['canadamb.localhost', 1280], ['brandonmb.localhost', 390]]) {
+            const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+            try {
+                const url = 'http://' + host + ':8003/contact';
+                for (const check of [checkSlowFirstSubmit, checkExpiration, checkFailureRecovery, checkRealWidget]) {
+                    const page = await context.newPage();
+                    try {
+                        await check(page, url);
+                    } finally {
+                        await page.close();
+                    }
+                }
+                console.log('Turnstile first submit, recovery and duplicate prevention passed on ' + host);
+            } finally {
+                await context.close();
+            }
+        }
     } finally {
         await browser.close();
     }
