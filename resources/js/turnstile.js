@@ -1,4 +1,4 @@
-const apiUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const apiUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=canadambTurnstileReady';
 const retryMessage = 'Verification could not be completed. Please submit again to retry.';
 const configurationErrors = new Set(['110100', '110110', '110200', '200100', '400020', '400021', '400070']);
 const forms = new Map();
@@ -9,24 +9,25 @@ function loadScript() {
         const script = document.createElement('script');
         const fail = () => {
             clearTimeout(timeout);
+            delete window.canadambTurnstileReady;
             script.remove();
             reject(new Error('Turnstile could not load'));
         };
         const timeout = setTimeout(fail, 15000);
-        script.src = apiUrl;
-        script.async = true;
-        script.addEventListener('error', fail, { once: true });
-        script.addEventListener('load', () => {
+        // The script's load event can fire before Cloudflare is ready to render.
+        window.canadambTurnstileReady = () => {
             const api = window.turnstile;
-            if (!api?.ready) {
+            if (!api?.render) {
                 fail();
                 return;
             }
-            api.ready(() => {
-                clearTimeout(timeout);
-                resolve(api);
-            });
-        }, { once: true });
+            clearTimeout(timeout);
+            delete window.canadambTurnstileReady;
+            resolve(api);
+        };
+        script.src = apiUrl;
+        script.async = true;
+        script.addEventListener('error', fail, { once: true });
         document.head.append(script);
     });
 }

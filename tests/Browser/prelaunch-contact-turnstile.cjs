@@ -2,12 +2,11 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const providerOrigin = 'https://challenges.cloudflare.com';
-const scriptURL = providerOrigin + '/turnstile/v0/api.js?render=explicit';
+const scriptURL = providerOrigin + '/turnstile/v0/api.js?render=explicit&onload=canadambTurnstileReady';
 const input = '[name="cf-turnstile-response"]';
 const providerFixture = String.raw`
     (() => {
         window.turnstile = {
-            ready(callback) { callback(); },
             render(element, options) {
                 if (!element.matches('[data-turnstile-widget]') || options.action !== 'contact' ||
                     options.sitekey !== '1x00000000000000000000AA' || options.execution !== 'render' ||
@@ -29,6 +28,8 @@ const providerFixture = String.raw`
                 window.challenge.resets++;
             },
         };
+        const onload = new URL(document.currentScript.src).searchParams.get('onload');
+        setTimeout(() => window[onload](), 50);
     })();
 `;
 
