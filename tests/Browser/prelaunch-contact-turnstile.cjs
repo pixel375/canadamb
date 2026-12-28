@@ -38,7 +38,7 @@ async function checkPortal(browser, host, viewport) {
         const form = page.locator('[data-contact-form]');
         const topic = form.getByLabel('Topic');
         const email = form.getByLabel('Reply email');
-        const message = form.getByLabel('Message', { exact: true });
+        const message = form.getByRole('textbox', { name: 'Message', exact: true });
         const status = form.locator('[data-turnstile-status]');
         const send = form.getByRole('button', { name: 'Send message' });
 

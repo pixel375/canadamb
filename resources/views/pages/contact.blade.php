@@ -15,7 +15,7 @@
                 <label>Topic
                     <select name="topic" required aria-describedby="contact-topic-guidance{{ $topicError }}" @error('topic') aria-invalid="true" @enderror>
                         @foreach($topics as $key => [$label, $guidance])
-                            <option value="{{ $key }}" data-guidance="{{ $guidance }}" @selected($key === $selected)>{{ $label }}</option>
+                            <option value="{{ $key }}" @selected($key === $selected) data-guidance="{{ $guidance }}">{{ $label }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -26,8 +26,8 @@
                         value="{{ is_string($replyEmail) ? $replyEmail : '' }}" @error('email') aria-invalid="true" aria-describedby="contact-email-error" @enderror>
                 </label>
                 @error('email')<p class="field-error" id="contact-email-error">{{ $message }}</p>@enderror
-                <label>Message
-                    <textarea name="message" rows="6" maxlength="3000" required aria-describedby="contact-message-help @error('message') contact-message-error @enderror" @error('message') aria-invalid="true" @enderror>{{ is_string($note) ? $note : '' }}</textarea>
+                <label><span id="contact-message-label">Message</span>
+                    <textarea name="message" aria-labelledby="contact-message-label" rows="6" maxlength="3000" required aria-describedby="contact-message-help @error('message') contact-message-error @enderror" @error('message') aria-invalid="true" @enderror>{{ is_string($note) ? $note : '' }}</textarea>
                 </label>
                 @error('message')<p class="field-error" id="contact-message-error">{{ $message }}</p>@enderror
                 <p class="field-note" id="contact-message-help">Keep passwords, verification codes, payment information and sensitive documents out of your message.</p>
