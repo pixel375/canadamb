@@ -52,7 +52,27 @@ const fs = require('node:fs');
                     };
                     const newsScope = host.includes('brandon') ? '' : '?location=winnipeg';
                     await page.goto(host + '/' + newsScope);
-                    const newsShortcut = page.locator('.home-explore-links').getByRole('link', { name: /^News/ });
+                    const explore = page.locator('.home-explore-links');
+                    const order = ['Marketplace', 'Real Estate', 'Discussions', 'Events', 'Businesses', 'Jobs', 'News', 'Communities'];
+                    for (const columns of width === 320 ? [2, 1] : [2]) {
+                        const shortcuts = await explore.evaluate((grid, columns) => {
+                            const previousColumns = grid.style.gridTemplateColumns;
+                            // Check the same DOM order when the grid has a single column.
+                            if (columns === 1) grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
+                            const positions = [...grid.querySelectorAll('.home-explore-link')].map(link => {
+                                const { left, top } = link.getBoundingClientRect();
+                                return { name: link.querySelector('strong').textContent.trim(), left, top };
+                            });
+                            grid.style.gridTemplateColumns = previousColumns;
+                            return positions;
+                        }, columns);
+                        check(shortcuts.map(link => link.name).join('|') === order.join('|'), 'Explore shortcut order is wrong');
+                        check(shortcuts.slice(1).every((link, offset) => {
+                            const previous = shortcuts[offset];
+                            return (offset + 1) % columns === 0 ? link.top > previous.top : link.top === previous.top && link.left > previous.left;
+                        }), 'Explore shortcuts are out of visual order in the ' + columns + '-column grid');
+                    }
+                    const newsShortcut = explore.getByRole('link', { name: /^News/ });
                     check(await newsShortcut.getAttribute('href') === '/news' + newsScope, 'Homepage News shortcut lost its scope');
                     await assertLayout('Homepage with the News shortcut');
                     await tap(newsShortcut, 'Explore News shortcut');

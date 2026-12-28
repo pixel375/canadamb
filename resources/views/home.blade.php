@@ -119,12 +119,6 @@
 
                     </a>
                 @endif
-                @if($newsEnabled)
-                    <a href="{{ $homeBrowseLink('/news') }}" class="home-explore-link">
-                        <span class="home-explore-icon"><x-icon name="news" size="23"/></span>
-                        <span><strong>News</strong><small>Local headlines and notices</small></span>
-                    </a>
-                @endif
                 @if($homeModules['community'] ?? false)
                     <a href="{{ $homeBrowseLink('/community') }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="discussions" size="23"/></span>
@@ -151,6 +145,12 @@
                         <span class="home-explore-icon"><x-icon name="briefcase" size="23"/></span>
                         <span><strong>Jobs</strong><small>Find opportunities in your area</small></span>
 
+                    </a>
+                @endif
+                @if($newsEnabled)
+                    <a href="{{ $homeBrowseLink('/news') }}" class="home-explore-link">
+                        <span class="home-explore-icon"><x-icon name="news" size="23"/></span>
+                        <span><strong>News</strong><small>Local headlines and notices</small></span>
                     </a>
                 @endif
                     <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" class="home-explore-link">
