@@ -28,19 +28,7 @@
                                     @if(!$loop->first) loading="lazy" decoding="async" @endif>
                             </a>
                         @endforeach
-                        <dialog class="listing-lightbox" data-gallery-dialog aria-label="Listing photo viewer">
-                            <div class="listing-lightbox-inner">
-                                <div class="listing-lightbox-header">
-                                    <span data-gallery-counter aria-live="polite"></span>
-                                    <button type="button" class="button button-outline" data-gallery-close aria-label="Close photo viewer">Close</button>
-                                </div>
-                                <div class="listing-lightbox-stage">
-                                    <button type="button" class="listing-gallery-arrow" data-gallery-prev aria-label="Previous photo">‹</button>
-                                    <img data-gallery-preview alt="">
-                                    <button type="button" class="listing-gallery-arrow" data-gallery-next aria-label="Next photo">›</button>
-                                </div>
-                            </div>
-                        </dialog>
+                        <x-photo-lightbox label="Listing photo viewer"/>
                     </div>
                 @else
                     <div class="listing-detail-no-photo" id="listing-photos" tabindex="-1" data-section-link-target><x-icon name="photo" size="32"/><span>No photos provided</span></div>

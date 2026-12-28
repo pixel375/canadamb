@@ -17,6 +17,7 @@ final class PropertyMediaInventory
             'marketplace' => $this->scan('listing_media', 'listings', config('network.media_disk'), $limit),
             'private_properties' => $this->scan('property_photos', 'property-drafts', 'local', $limit),
             'business_media' => $this->scan('business_profile_media', 'business-media', 'local', $limit),
+            'discussion_photos' => $this->scan('community_thread_photos', DiscussionPhotos::DIRECTORY, DiscussionPhotos::DISK, $limit),
             'member_avatars' => $this->scan('member_avatars', 'member-avatars', 'local', $limit, 'user_id'),
         ];
     }

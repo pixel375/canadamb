@@ -32,6 +32,9 @@
             @if($kind === 'replies' && $item->thread?->status === 'approved')<a class="text-link" href="/community/{{ $item->thread_id }}" target="_blank" rel="noopener noreferrer">View discussion</a>@endif
         @endif
         <p class="prose-text">{{ $item->body ?? $item->description ?? '' }}</p>
+        @if($kind === 'discussions')
+            <x-discussion-photo-thumbnails :photos="$item->photos" :base="'/admin/community/threads/'.$item->id.'/photos'" :viewer="false"/>
+        @endif
         @if($kind === 'business-profiles')
             @php
                 $ownPreview = \App\Support\ModerationAccess::previewOwner(auth()->user()) && $item->members()->whereKey(auth()->id())->exists();

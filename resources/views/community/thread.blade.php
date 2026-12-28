@@ -55,6 +55,9 @@
                     </section>
                 @endif
                 <div class="discussion-original-copy prose-text">{{ $item->body }}</div>
+                @if($item->author_id !== null)
+                    <x-discussion-photo-thumbnails :photos="$item->photos" :base="'/community/'.$item->id.'/photos'"/>
+                @endif
                 <div class="discussion-original-footer">
                     <a class="discussion-reply-total" href="#discussion-replies">{{ $item->replies_count }} {{ \Illuminate\Support\Str::plural('reply', $item->replies_count) }}</a>
                     <div class="discussion-post-actions">

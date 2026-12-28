@@ -45,7 +45,7 @@
             <div class="discussion-form-footer" id="event-submit" tabindex="-1" data-section-link-target>@if(\App\Support\EventDiscussions::enabled())<p>Events and their discussions may be reviewed separately.</p>@endif<button class="button button-primary" type="submit">Submit event</button></div>
             </form>
         @else
-                        <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" class="panel form-stack">
+                        <form method="post" action="{{ \App\Support\LocationScope::browseUrl($composerSite, '/community', $browsePlace) }}" enctype="multipart/form-data" class="panel form-stack">
                 @csrf
                 <x-shared-publication-note/>
                 @if($newcomerComposer)
@@ -58,6 +58,7 @@
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :allow-custom="true" :allow-network="true"/>
                 <h2 id="discussion-body-heading" tabindex="-1" class="section-link-target">Write your post</h2>
                 <label>Your post<textarea data-character-count name="body" required minlength="10" maxlength="5000" rows="7">{{ old('body') }}</textarea><small class="field-note" data-character-feedback></small></label>
+                <x-discussion-photo-picker/>
                 <x-posting-terms/>
             <x-turnstile action="discussion-create" />
             <div class="discussion-form-footer" id="discussion-submit" tabindex="-1" data-section-link-target><button class="button button-primary" type="submit">Submit</button></div>

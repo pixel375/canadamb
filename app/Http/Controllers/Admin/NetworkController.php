@@ -261,7 +261,7 @@ class NetworkController extends Controller
         $kind = $queue['key'];
         $item = match ($kind) {
             'marketplace-listings' => Listing::with(['location', 'seller', 'categoryRecord', 'media'])->find($id),
-            'discussions' => CommunityThread::with(['author', 'location'])->find($id),
+            'discussions' => CommunityThread::with(['author', 'location', 'photos'])->find($id),
             'replies' => CommunityReply::with(['thread', 'author'])->find($id),
             'events' => CommunityEvent::with('location')->find($id),
             'job-postings' => JobPosting::with('branch.business', 'branch.location')->find($id),

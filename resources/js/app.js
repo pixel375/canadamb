@@ -644,13 +644,14 @@ for (const input of document.querySelectorAll('[data-avatar-photo]')) {
     render();
 }
 
-// Preview only locally selected listing photos; never upload before submission.
+// Preview locally selected photos; never upload before submission.
 for (const input of document.querySelectorAll('[data-listing-photos]')) {
     const form = input.closest('form');
     const preview = form.querySelector('[data-photo-preview]');
     const feedback = form.querySelector('[data-photo-feedback]');
     const limit = Number(input.dataset.photoLimit) || 5;
     const megabytes = Number(input.dataset.photoMb) || 4;
+    const simple = input.hasAttribute('data-photo-simple');
     const existing = form.querySelector('[data-existing-photo-grid]');
     const existingFeedback = form.querySelector('[data-existing-feedback]');
     const resetPhotos = form.querySelector('[data-reset-photo-changes]');
@@ -668,7 +669,8 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             const index = retained.indexOf(checkbox);
             figure.classList.toggle('photo-will-remove', index < 0);
             const caption = figure.querySelector('[data-existing-caption]');
-            caption.textContent = index < 0 ? 'Will be removed' : index === 0 ? 'Cover photo' : 'Photo ' + (index + 1);
+            caption.textContent = index < 0 ? 'Will be removed' : !simple && index === 0 ? 'Cover photo' : 'Photo ' + (index + 1);
+            if (simple) continue;
             const cover = figure.querySelector('[data-existing-cover]');
             const move = figure.querySelector('[data-existing-move]');
             const later = figure.querySelector('[data-existing-later]');
@@ -681,7 +683,7 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             cover.setAttribute('aria-label', index > 0 ? 'Make existing photo ' + (index + 1) + ' the cover' : 'Make cover');
             move.setAttribute('aria-label', index > 0 ? 'Move existing photo ' + (index + 1) + ' earlier' : 'Move earlier');
         }
-        existingFeedback.textContent = retained.length + ' existing photo(s) kept.';
+        if (existingFeedback) existingFeedback.textContent = retained.length + ' existing photo(s) kept.';
     };
     let selectedFiles = [...input.files];
     const editable = typeof DataTransfer === 'function';
@@ -721,7 +723,8 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                 invalid ? 'Use JPEG, PNG or WebP photos no larger than ' + megabytes + ' MB each.' :
                 oversized.size ? 'Remove photos larger than 16 megapixels.' : '';
             input.setCustomValidity(error);
-            feedback.textContent = [error, count + ' of ' + limit + ' photos · ' + slots + ' slot(s) left.', notice].filter(Boolean).join(' ');
+            const countLabel = simple ? count + ' of ' + limit + ' photos' : count + ' of ' + limit + ' photos · ' + slots + ' slot(s) left.';
+            feedback.textContent = [error, countLabel, notice].filter(Boolean).join(' ');
             // Reconcile previous native feedback after programmatic removal or reordering.
             input.dispatchEvent(new Event('input', { bubbles: true }));
         };
@@ -738,7 +741,8 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
         // Keep keyboard users at the affected photo, or return to the picker.
         const apply = (updated, focusIndex) => {
             if (!setFiles(updated)) {
-                feedback.textContent = 'This browser cannot reorder selected files. Choose them again using the file picker.';
+                feedback.textContent = simple ? 'Choose your photos again to change the selection.'
+                    : 'This browser cannot reorder selected files. Choose them again using the file picker.';
                 return;
             }
             render();
@@ -752,7 +756,7 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             const image = document.createElement('img');
             image.alt = 'Selected photo ' + (index + 1);
             const caption = document.createElement('figcaption');
-            caption.textContent = index === 0 && kept().length === 0 ? 'Cover photo' : 'Photo ' + (kept().length + index + 1);
+            caption.textContent = !simple && index === 0 && kept().length === 0 ? 'Cover photo' : 'Photo ' + (kept().length + index + 1);
             if (url) {
                 // A decoded preview catches oversized image dimensions before
                 // a normal submission. Server validation remains authoritative.
@@ -781,7 +785,7 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                     actions.append(control);
                     return control;
                 };
-                if (index > 0) button(kept().length ? 'Move first among new photos' : 'Make cover', kept().length ? 'Move new photo ' + (index + 1) + ' first among new photos' : 'Make photo ' + (index + 1) + ' the cover', () => {
+                if (!simple && index > 0) button(kept().length ? 'Move first among new photos' : 'Make cover', kept().length ? 'Move new photo ' + (index + 1) + ' first among new photos' : 'Make photo ' + (index + 1) + ' the cover', () => {
                     const updated = [...files];
                     updated.unshift(updated.splice(index, 1)[0]);
                     apply(updated, 0);
@@ -791,8 +795,8 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
                     [updated[index], updated[index + offset]] = [updated[index + offset], updated[index]];
                     apply(updated, index + offset);
                 };
-                if (index > 0) button('Move earlier', 'Move new photo ' + (index + 1) + ' earlier', () => move(-1));
-                if (index < files.length - 1) button('Move later', 'Move new photo ' + (index + 1) + ' later', () => move(1));
+                if (!simple && index > 0) button('Move earlier', 'Move new photo ' + (index + 1) + ' earlier', () => move(-1));
+                if (!simple && index < files.length - 1) button('Move later', 'Move new photo ' + (index + 1) + ' later', () => move(1));
                 const remove = button('Remove', 'Remove photo ' + (index + 1), () => {
                     apply(files.filter((_, position) => position !== index), Math.min(index, files.length - 2));
                 });
@@ -817,8 +821,9 @@ for (const input of document.querySelectorAll('[data-listing-photos]')) {
             }, 0);
         });
         for (const figure of initialOrder) {
-            figure.querySelector('[data-existing-controls]').hidden = false;
             figure.querySelector('input').addEventListener('change', () => { updateExisting(); render(); });
+            if (simple) continue;
+            figure.querySelector('[data-existing-controls]').hidden = false;
             figure.querySelector('[data-existing-cover]').addEventListener('click', () => {
                 existing.prepend(figure);
                 updateExisting(); render();

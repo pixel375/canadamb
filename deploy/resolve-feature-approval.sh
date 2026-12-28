@@ -85,6 +85,20 @@ if [[ -e "$news_receipt" || -L "$news_receipt" ]]; then
     fi
 fi
 
+discussion_receipt=deploy/approved-discussion-photo-schema
+if [[ -e "$discussion_receipt" || -L "$discussion_receipt" ]]; then
+    [[ -f "$discussion_receipt" && ! -L "$discussion_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$discussion_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(sed -n 's/^baseline=//p' "$discussion_receipt")
+        if ! bash deploy/check-discussion-photo-approval.sh . "$sha" "$baseline"; then
+            echo 'Discussion photo approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

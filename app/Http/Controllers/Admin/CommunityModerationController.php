@@ -72,7 +72,7 @@ class CommunityModerationController extends Controller
 
         return view('admin.community', [
             'filters' => $filters, 'counts' => $counts, 'localScope' => $scope, 'pages' => $pages, 'places' => Location::selectable()->when($scope !== null, fn ($query) => $query->whereKey($scope))->orderBy('name')->get(['id', 'name']),
-            'threads' => $threads->when($status, fn ($query) => $query->where('status', $status))->with(['location', 'author'])
+            'threads' => $threads->when($status, fn ($query) => $query->where('status', $status))->with(['location', 'author', 'photos'])
                 ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'threads', total: $totals['threads'])->appends($filters + array_diff_key($pages, ['threads' => true]))->fragment('threads'),
             'replies' => $replies->when($status, fn ($query) => $query->where('status', $status))->with(['thread', 'author'])->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'approved' THEN 1 ELSE 2 END")->latest('id')->paginate(15, pageName: 'replies', total: $totals['replies'])->appends($filters + array_diff_key($pages, ['replies' => true]))->fragment('replies'),
             'events' => $events->when($status, fn ($query) => $query->where('status', $status))->with('location')

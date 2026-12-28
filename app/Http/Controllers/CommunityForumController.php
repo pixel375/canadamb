@@ -11,6 +11,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BrowseReturn;
 use App\Support\Community;
+use App\Support\DiscussionPhotos;
 use App\Support\EventDiscussions;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -24,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class CommunityForumController extends Controller
 {
@@ -98,7 +100,7 @@ class CommunityForumController extends Controller
 
     public function thread(Request $request, int $thread)
     {
-        $item = $this->visible($request)->findOrFail($thread);
+        $item = $this->visible($request)->with('photos')->findOrFail($thread);
         BoundedPages::validate($request);
         $site = $request->attributes->get('site');
         $canonical = NetworkUrl::to($this->community->canonicalSite($item, 'community'), '/community/'.$item->id);
@@ -145,7 +147,7 @@ class CommunityForumController extends Controller
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category));
         $counts = (clone $owned)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
-        $items = $owned->with('location')->withCount(['replies' => fn ($query) => $query->where('status', 'approved')])
+        $items = $owned->with(['location', 'photos:id,thread_id,position'])->withCount(['replies' => fn ($query) => $query->where('status', 'approved')])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status));
         match ($filters['sort'] ?? 'newest') {
             'oldest' => $items->oldest('id'),
@@ -164,43 +166,68 @@ class CommunityForumController extends Controller
 
     public function edit(Request $request, int $thread)
     {
-        $item = $this->ownedThread($request)->findOrFail($thread);
-        abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
-
-        abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
-
+        $item = $this->editableThread($request, $thread);
+        $item->load('photos');
         $returnFilters = $this->workspaceReturnFilters($request);
         $returnPath = LocationScope::detailUrl('/account/discussions', $returnFilters ?: ['reference' => $item->id]);
 
         return view('community.edit-thread', compact('item', 'returnFilters', 'returnPath'));
     }
 
-    public function update(Request $request, int $thread)
+    public function update(Request $request, int $thread, DiscussionPhotos $photos)
     {
-        [$changed, $returnFilters] = DB::transaction(function () use ($request, $thread) {
-            $item = $this->ownedThread($request)->lockForUpdate()->findOrFail($thread);
-            abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
-            abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
-            $data = $request->validate([
-                'title' => 'required|string|max:140', 'body' => 'required|string|min:10|max:5000',
-                'category' => ['required', Rule::in(array_keys(Community::FORUMS))],
-                'version' => 'required|string|size:64',
-            ]);
-            if (! hash_equals($item->contentVersion(), $data['version'])) {
-                throw ValidationException::withMessages(['version' => 'This discussion changed. Reload the editor before saving.']);
-            }
-            $returnFilters = $this->workspaceReturnFilters($request);
-            $item->fill(collect($data)->except('version')->all());
-            if (! $item->isDirty()) {
-                return [false, $returnFilters];
-            }
-            $item->forceFill(['status' => 'pending', 'pinned' => false])->save();
-            Audit::record('community.thread.edited', $request->user()->id, context: ['thread' => $thread]);
+        $editable = $this->editableThread($request, $thread);
+        $data = $request->validate([
+            'title' => 'required|string|max:140', 'body' => 'required|string|min:10|max:5000',
+            'category' => ['required', Rule::in(array_keys(Community::FORUMS))],
+            'version' => 'required|string|size:64',
+            'manage_photos' => ['sometimes', 'accepted'],
+            'keep_photos' => ['sometimes', 'array', 'list', 'max:'.DiscussionPhotos::LIMIT],
+            'keep_photos.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ] + DiscussionPhotos::rules());
+        $this->checkThreadVersion($editable, $data['version']);
+        $returnFilters = $this->workspaceReturnFilters($request);
+        $keep = isset($data['manage_photos']) ? ($data['keep_photos'] ?? []) : null;
+        $uploads = $photos->store($data['photos'] ?? []);
 
-            return [true, $returnFilters];
-        }, attempts: 3);
+        try {
+            [$changed, $removed] = DB::transaction(function () use ($request, $thread, $data, $photos, $keep, $uploads) {
+                $item = $this->editableThread($request, $thread, lock: true);
+                $this->checkThreadVersion($item, $data['version']);
+                $removed = $photos->update($item, $keep, $uploads);
+                $item->fill(collect($data)->only(['title', 'body', 'category'])->all());
+                if (! $item->isDirty() && $removed === [] && $uploads === []) {
+                    return [false, []];
+                }
+
+                $item->forceFill(['status' => 'pending', 'pinned' => false])->save();
+                Audit::record('community.thread.edited', $request->user()->id, context: ['thread' => $thread]);
+
+                return [true, $removed];
+            }, attempts: 3);
+        } catch (Throwable $error) {
+            $photos->delete($uploads);
+            throw $error;
+        }
+        $photos->delete($removed);
 
         return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', $changed ? 'Discussion submitted for review.' : 'No changes. Your discussion status is unchanged.');
+    }
+
+    private function editableThread(Request $request, int $thread, bool $lock = false): CommunityThread
+    {
+        $item = $this->ownedThread($request)->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($thread);
+        abort_if($item->locked || ! in_array($item->status, ['pending', 'approved', 'rejected'], true), 409);
+        abort_if(EventDiscussions::eventIdsForThreads([$item->id]) !== [], 409, 'Edit official event details through My events.');
+
+        return $item;
+    }
+
+    private function checkThreadVersion(CommunityThread $item, string $version): void
+    {
+        if (! hash_equals($item->contentVersion(), $version)) {
+            throw ValidationException::withMessages(['version' => 'This discussion changed. Reload the editor before saving.']);
+        }
     }
 
     public function withdraw(Request $request, int $thread)
@@ -431,34 +458,45 @@ class CommunityForumController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, DiscussionPhotos $photos)
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
         $data = $request->validate([
             'title' => 'required|string|max:140', 'body' => 'required|string|min:10|max:5000',
             'category' => ['required', Rule::in(array_keys(Community::FORUMS))], 'location_id' => PublicationCommunity::rules($request),
-        ]);
+        ] + DiscussionPhotos::rules());
         $requested = PublicationCommunity::resolve($request, $data['location_id'] ?? null);
         $data['location_id'] = $site->isNetwork() && $requested === null ? null : LocationScope::forPublication($site, $requested);
-        $item = DB::transaction(function () use ($request, $data) {
-            $author = $request->user()->id;
-            // Serialize submissions by the same member across network portals.
-            User::lockForUpdate()->findOrFail($author);
-            $duplicate = CommunityThread::where('author_id', $author)->where('location_id', $data['location_id'])
-                ->where('category', $data['category'])->where('title', $data['title'])->where('body', $data['body'])
-                ->whereIn('status', ['pending', 'approved'])->where('created_at', '>=', now()->subMinute())->exists();
-            if ($duplicate) {
-                throw ValidationException::withMessages(['title' => 'You recently submitted this same discussion. Check My discussions before trying again.']);
-            }
-            $item = CommunityThread::create($data + ['author_id' => $author]);
-            if (PublicationPolicy::allows('discussions', $request->user(), $item->location_id)) {
-                $item->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
-                Audit::record('community.thread.auto-approved', null, context: ['thread' => $item->id]);
-            }
+        $uploads = $photos->store($data['photos'] ?? []);
+        unset($data['photos']);
 
-            return $item;
-        }, attempts: 3);
+        try {
+            $item = DB::transaction(function () use ($request, $data, $uploads) {
+                $author = $request->user()->id;
+                // Serialize submissions by the same member across network portals.
+                User::lockForUpdate()->findOrFail($author);
+                $duplicate = CommunityThread::where('author_id', $author)->where('location_id', $data['location_id'])
+                    ->where('category', $data['category'])->where('title', $data['title'])->where('body', $data['body'])
+                    ->whereIn('status', ['pending', 'approved'])->where('created_at', '>=', now()->subMinute())->exists();
+                if ($duplicate) {
+                    throw ValidationException::withMessages(['title' => 'You recently submitted this same discussion. Check My discussions before trying again.']);
+                }
+                $item = CommunityThread::create($data + ['author_id' => $author]);
+                if ($uploads !== []) {
+                    $item->photos()->createMany($uploads);
+                }
+                if (PublicationPolicy::allows('discussions', $request->user(), $item->location_id)) {
+                    $item->forceFill(['status' => 'approved', 'last_activity_at' => now()])->save();
+                    Audit::record('community.thread.auto-approved', null, context: ['thread' => $item->id]);
+                }
+
+                return $item;
+            }, attempts: 3);
+        } catch (Throwable $error) {
+            $photos->delete($uploads);
+            throw $error;
+        }
 
         $destination = $item->category === Community::NEWCOMER_CATEGORY
             ? '/move-to-manitoba/discussions' : LocationScope::browseUrl($site, '/community', LocationScope::currentBrowsing($site));

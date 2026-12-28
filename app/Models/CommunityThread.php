@@ -19,7 +19,13 @@ class CommunityThread extends Model
 
     public function contentVersion(): string
     {
-        return hash('sha256', json_encode([$this->title, $this->body, $this->category, $this->status, $this->pinned, $this->locked, $this->updated_at?->toIso8601String()], JSON_THROW_ON_ERROR));
+        $content = [$this->title, $this->body, $this->category, $this->status, $this->pinned, $this->locked, $this->updated_at?->toIso8601String()];
+        $photos = $this->photos->modelKeys();
+        if ($photos !== []) {
+            $content[] = $photos;
+        }
+
+        return hash('sha256', json_encode($content, JSON_THROW_ON_ERROR));
     }
 
     public function location(): BelongsTo
@@ -30,6 +36,11 @@ class CommunityThread extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(CommunityThreadPhoto::class, 'thread_id')->orderBy('position');
     }
 
     public function replies(): HasMany

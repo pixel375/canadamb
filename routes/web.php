@@ -46,6 +46,7 @@ use App\Http\Controllers\CommunityEventController;
 use App\Http\Controllers\CommunityForumController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ContentReportController;
+use App\Http\Controllers\DiscussionPhotoController;
 use App\Http\Controllers\IdentityController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\JobSearchController;
@@ -145,6 +146,8 @@ Route::get('/news/{article}', [NewsController::class, 'show'])->whereNumber('art
 Route::get('/community', [CommunityForumController::class, 'index']);
 Route::get('/community/{thread}/replies/{reply}', [CommunityForumController::class, 'replyPermalink'])->whereNumber(['thread', 'reply']);
 Route::get('/community/{thread}', [CommunityForumController::class, 'thread'])->whereNumber('thread');
+Route::get('/community/{thread}/photos/{photo}/{size}', [DiscussionPhotoController::class, 'view'])
+    ->whereNumber(['thread', 'photo'])->whereIn('size', ['thumbnail', 'full']);
 Route::get('/events', [CommunityEventController::class, 'index']);
 Route::get('/events/calendar', [CommunityEventController::class, 'calendarSelection'])->middleware('throttle:10,1,event-calendar-selection');
 Route::get('/events/{event}/series-calendar', [CommunityEventController::class, 'seriesCalendar'])->whereNumber('event')->middleware('throttle:10,1,event-series-calendar');
@@ -252,6 +255,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/account/replies/{reply}', [CommunityForumController::class, 'updateReply'])->whereNumber('reply')->middleware('throttle:8,1,reply-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/replies/{reply}/withdraw', [CommunityForumController::class, 'withdrawReply'])->whereNumber('reply')->middleware('throttle:8,1,reply-withdraw');
     Route::get('/account/discussions/{thread}/edit', [CommunityForumController::class, 'edit'])->whereNumber('thread');
+    Route::get('/account/discussions/{thread}/photos/{photo}/thumbnail', [DiscussionPhotoController::class, 'editPreview'])
+        ->whereNumber(['thread', 'photo']);
     Route::put('/account/discussions/{thread}', [CommunityForumController::class, 'update'])->whereNumber('thread')->middleware('throttle:8,1,discussion-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/discussions/{thread}/withdraw', [CommunityForumController::class, 'withdraw'])->whereNumber('thread')->middleware('throttle:8,1,discussion-withdraw');
     Route::get('/account/community-notifications', [CommunityForumController::class, 'notifications']);
@@ -372,6 +377,8 @@ Route::middleware(['auth', 'verified', 'can:manage-theme'])->group(function () {
 Route::prefix('admin')->middleware(['auth', 'verified', 'can:moderate-community'])->group(function () {
     Route::get('/community', [CommunityModerationController::class, 'index']);
     Route::post('/community/threads/{thread}', [CommunityModerationController::class, 'threads'])->whereNumber('thread');
+    Route::get('/community/threads/{thread}/photos/{photo}/{size}', [DiscussionPhotoController::class, 'review'])
+        ->whereNumber(['thread', 'photo'])->whereIn('size', ['thumbnail', 'full']);
     Route::post('/community/replies/{reply}', [CommunityModerationController::class, 'replies'])->whereNumber('reply');
     Route::post('/community/events/{event}', [CommunityModerationController::class, 'events'])->whereNumber('event');
 });

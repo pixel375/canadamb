@@ -110,6 +110,8 @@ final class PrivacyImpact
                 ->where('messages.sender_id', '!=', $member)->where(fn ($query) => $query->where('conversations.buyer_id', $member)->orWhere('conversations.seller_id', $member))->count() : null;
 
         $counts['Listing photos'] = DB::table('listing_media')->join('listings', 'listings.id', '=', 'listing_media.listing_id')->where('listings.user_id', $member)->count();
+        $counts['Discussion photos'] = Schema::hasTable('community_thread_photos')
+            ? DB::table('community_thread_photos')->join('community_threads', 'community_threads.id', '=', 'community_thread_photos.thread_id')->where('community_threads.author_id', $member)->count() : 0;
         $counts['Private property photos'] = DB::table('property_photos')->join('property_listings', 'property_listings.id', '=', 'property_photos.property_listing_id')->where('property_listings.owner_id', $member)->count();
 
         return $counts;
@@ -128,7 +130,7 @@ final class PrivacyImpact
                 'Member profile preferences', 'Member profile pictures',
             ],
             'Public authorship and media — review removal or anonymized attribution' => [
-                'Marketplace listings', 'Listing photos', 'Property records', 'Private property photos', 'Business profile media', 'Business updates', 'Jobs authored', 'Discussions authored', 'Replies authored', 'Events authored',
+                'Marketplace listings', 'Listing photos', 'Property records', 'Private property photos', 'Business profile media', 'Business updates', 'Jobs authored', 'Discussions authored', 'Discussion photos', 'Replies authored', 'Events authored',
             ],
             'Professional identity and ownership evidence — preserve pending review' => [
                 'Real estate agent application', 'Agent applications reviewed', 'Business verification applications', 'Business verifications reviewed',

@@ -10,6 +10,9 @@
             <article class="admin-review-card form-stack">
                 <div><h3>@if($live = \App\Support\ContentReports::livePath('discussion', $item))<a class="text-link" href="{{ $live }}">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3><p class="field-note">Discussion #{{ $item->id }}</p><p>{{ $item->author?->name ?? 'Former member' }} · {{ $item->location?->name ?? 'Manitoba' }} · {{ ucfirst($item->status) }} · Submitted {{ $item->created_at->diffForHumans() }}</p></div>
                 <p class="prose-text">{{ $item->body }}</p>
+                @if(in_array($item->status, ['pending', 'approved'], true))
+                    <x-discussion-photo-thumbnails :photos="$item->photos" :base="'/admin/community/threads/'.$item->id.'/photos'" :viewer="false"/>
+                @endif
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=discussion&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if(in_array($item->status, ['pending', 'approved'], true))<x-community-moderation-form :path="'/admin/community/threads/'.$item->id" :approved="$item->status === 'approved'" :thread-controls="true" :pinned="$item->pinned" :locked="$item->locked" :version="$item->contentVersion()" :return-filters="$filters + $pages"/>@else<p class="field-note">Historical record</p>@endif
             </article>

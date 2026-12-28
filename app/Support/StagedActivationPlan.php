@@ -27,7 +27,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_MEMBER_IP_BLOB = '6efe76ad6261f6460e3effc09902a73390901ad6';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false): array
+    private const REVIEWED_DISCUSSION_PHOTO_MIGRATION = '2026_12_28_230000_create_community_thread_photos_table';
+
+    private const REVIEWED_DISCUSSION_PHOTO_BLOB = 'b2f658a833842efd3ea422b92b05263d54635ad4';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -87,6 +91,7 @@ final class StagedActivationPlan
         if ($newsSchema['state'] === 'blocked') {
             $blockers[] = 'News automation schema or exact reviewed migration files differ';
         }
+        $discussionPhotosRecorded = false;
         if (! Schema::hasTable($table)) {
             $blockers[] = 'Missing migration history';
         } else {
@@ -100,12 +105,20 @@ final class StagedActivationPlan
                 && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory && ! $reviewedMemberIp)
                 && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedMemberIp)
                 && ! self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
-                && ! ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))) {
+                && ! ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))
+                && ! self::allowedPendingDiscussionPhotos($missingStandard, $reviewedDiscussionPhotos && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp && ! $reviewedNewsSchema)) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (in_array(self::REVIEWED_MEMBER_IP_MIGRATION, $history, true)
                 && ! Schema::hasColumns('member_ip_records', ['user_id', 'registered_ip', 'last_ip'])) {
                 $blockers[] = 'Recorded member IP schema is incomplete';
+            }
+            $discussionPhotosRecorded = in_array(self::REVIEWED_DISCUSSION_PHOTO_MIGRATION, $history, true);
+            if ($discussionPhotosRecorded && (! Schema::hasColumns('community_thread_photos', ['id', 'thread_id', 'image_path', 'thumbnail_path', 'position'])
+                || ! Schema::hasIndex('community_thread_photos', ['thread_id', 'position'], 'unique')
+                || ! Schema::hasIndex('community_thread_photos', ['image_path'], 'unique')
+                || ! Schema::hasIndex('community_thread_photos', ['thumbnail_path'], 'unique'))) {
+                $blockers[] = 'Recorded discussion photo schema is incomplete';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
@@ -131,6 +144,7 @@ final class StagedActivationPlan
             'migrations' => $migrations,
             'other_rural_review' => $review,
             'news_automation_schema' => $newsSchema,
+            'discussion_photos_recorded' => $discussionPhotosRecorded,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }
@@ -188,6 +202,22 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals(self::REVIEWED_MEMBER_IP_BLOB, sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingDiscussionPhotos(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_DISCUSSION_PHOTO_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumns('community_threads', ['id', 'author_id', 'status']) || Schema::hasTable('community_thread_photos')) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_DISCUSSION_PHOTO_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_DISCUSSION_PHOTO_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 
     private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool

@@ -136,6 +136,10 @@ jobs:
         run: |
           php tests/Browser/seed-recommendation-fixtures.php
           node tests/Browser/prelaunch-recommendations.cjs
+      - name: Verify discussion photo authoring and viewing on both portals
+        run: |
+          php tests/Browser/seed-discussion-photo-fixtures.php
+          node tests/Browser/prelaunch-discussion-photos.cjs
       - name: Verify Contact and Turnstile recovery in Chromium
         env:
           APP_URL: http://canadamb.localhost:8003
