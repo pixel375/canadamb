@@ -143,11 +143,31 @@ async function checkRealWidget(page, url) {
     // Use Cloudflare's public dummy key with its actual script and iframe.
     // The POST is intercepted locally, so no Siteverify or mail request is made.
     const posts = await capturePosts(page, url);
+    const diagnostics = [];
+    page.on('requestfailed', request => {
+        if (request.url().startsWith(providerOrigin + '/')) diagnostics.push(request.failure()?.errorText);
+    });
+    page.on('response', response => {
+        if (response.url().startsWith(providerOrigin + '/') && response.status() >= 400) diagnostics.push('HTTP ' + response.status());
+    });
+    page.on('console', message => {
+        if (message.text().startsWith('[Cloudflare Turnstile]')) diagnostics.push(message.text());
+    });
     const { form, send } = await draft(page, url);
-    await page.waitForFunction(() => {
-        const widget = document.querySelector('[data-turnstile-widget]');
-        return widget?.offsetHeight >= 55 && document.querySelector('[data-turnstile-response]')?.value;
-    }, null, { timeout: 40000 });
+    try {
+        await page.waitForFunction(() => {
+            const widget = document.querySelector('[data-turnstile-widget]');
+            return widget?.offsetHeight >= 55 && document.querySelector('[data-turnstile-response]')?.value;
+        }, null, { timeout: 40000 });
+    } catch (error) {
+        const widget = await page.evaluate(() => ({
+            apiReady: typeof window.turnstile?.render === 'function',
+            height: document.querySelector('[data-turnstile-widget]')?.offsetHeight,
+            hasToken: Boolean(document.querySelector('[data-turnstile-response]')?.value),
+            status: document.querySelector('[data-turnstile-status]')?.textContent,
+        }));
+        throw new Error('Cloudflare dummy widget failed on ' + new URL(url).hostname + ' ' + JSON.stringify({ widget, diagnostics }), { cause: error });
+    }
     assert.ok(page.frames().some(frame => frame.url().startsWith(providerOrigin + '/')));
     const token = await form.locator(input).inputValue();
     const submitted = page.waitForResponse(response => response.url() === url && response.request().method() === 'POST');
