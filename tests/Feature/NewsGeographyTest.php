@@ -55,8 +55,10 @@ class NewsGeographyTest extends TestCase
 
     public function test_secondary_communities_are_transactional_and_preserve_the_primary_canonical(): void
     {
-        $this->artisan('migrate', ['--path' => 'database/news-automation/2026_12_26_000003_create_news_article_locations.php'])
-            ->assertSuccessful();
+        if (! News::additionalLocationsAvailable()) {
+            $this->artisan('migrate', ['--path' => 'database/news-automation/2026_12_26_000003_create_news_article_locations.php'])
+                ->assertSuccessful();
+        }
         $source = $this->source();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();

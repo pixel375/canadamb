@@ -1,5 +1,6 @@
 const apiUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const retryMessage = 'Verification could not be completed. Please submit again to retry.';
+const expiredMessage = 'Verification expired. Please submit again for a fresh check.';
 const attempts = new Map();
 let loading;
 
@@ -45,6 +46,7 @@ function clearAttempt(container, attempt, message = '') {
     attempts.delete(container);
     clearTimeout(attempt.timeout);
     container.querySelector('[data-turnstile-status]').textContent = message;
+    container.querySelector('[data-turnstile-response]').value = '';
     if (attempt.id != null) attempt.api.remove(attempt.id);
 }
 
@@ -81,12 +83,12 @@ async function checkForm(form, container, submitter) {
                 retry();
                 return true;
             },
-            'expired-callback': retry,
-            'timeout-callback': retry,
+            'expired-callback': () => clearAttempt(container, attempt, expiredMessage),
+            'timeout-callback': () => clearAttempt(container, attempt, expiredMessage),
             'unsupported-callback': retry,
             callback: token => {
                 if (attempts.get(container) !== attempt) return;
-                if (submitter && (submitter.form !== form || submitter.disabled)) {
+                if (typeof token !== 'string' || !token || (submitter && (submitter.form !== form || submitter.disabled))) {
                     retry();
                     return;
                 }
@@ -98,7 +100,6 @@ async function checkForm(form, container, submitter) {
                     else form.requestSubmit();
                 } finally {
                     delete form.dataset.turnstileReplay;
-                    response.value = '';
                     clearAttempt(container, attempt);
                 }
             },
@@ -123,7 +124,8 @@ window.addEventListener('submit', event => {
 });
 
 window.addEventListener('pageshow', event => {
-    if (event.persisted) {
-        for (const [container, attempt] of attempts) clearAttempt(container, attempt);
-    }
+    if (!event.persisted) return;
+
+    for (const [container, attempt] of attempts) clearAttempt(container, attempt);
+    for (const response of document.querySelectorAll('[data-turnstile-response]')) response.value = '';
 });

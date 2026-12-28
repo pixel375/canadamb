@@ -27,21 +27,27 @@ final class NewsAutomation
         $published = $this->network->published();
         $settings = NewsAutomationSettings::from($published);
 
-        $sources = $this->sources($settings)->get(['id', 'name', 'url', 'feed_url', 'coverage_location_id']);
-        $settings['source_ids'] = $sources->pluck('id')->all();
+        $sources = $this->sourceConfiguration($settings);
+        $settings['source_ids'] = array_column($sources, 'id');
+        $settings['article_page_source_ids'] = array_values(array_intersect($settings['article_page_source_ids'], $settings['source_ids']));
+        $available = $this->configured($published, $settings) && NewsAutomationSettings::intakeApproved()
+            && NewsAutomationSettings::schemaAvailable();
+        $now = now('UTC')->toImmutable();
+        $remainingToday = $available ? max(0, $settings['daily_limit'] - $this->todayCount($now)) : 0;
+        $status = ['status' => 'unavailable'];
+        if ($available) {
+            $last = DB::table('news_automation_runs')->latest('id')->first();
+            $status = $this->hold($last, $settings, $now, $remainingToday)
+                ?? ['status' => $sources === [] ? 'no_sources' : 'due'];
+        }
 
         return [
             'settings' => $settings,
-            'available' => $this->configured($published, $settings) && $sources->isNotEmpty()
-                && NewsAutomationSettings::intakeApproved() && NewsAutomationSettings::schemaAvailable(),
+            'available' => $available && $sources !== [],
+            'run' => $status + ['remaining_today' => $remainingToday],
+            'candidate_limit' => NewsAutomationSettings::BREADTH[$settings['breadth']],
             'automatic_publication_approved' => NewsAutomationSettings::publicationApproved(),
-            'sources' => $sources->map(fn (NewsSource $source) => [
-                'id' => $source->id,
-                'name' => $source->name,
-                'url' => $source->url,
-                'feed_url' => $source->feed_url,
-                'coverage_location_id' => $source->coverage_location_id,
-            ])->all(),
+            'sources' => $sources,
         ];
     }
 
@@ -54,31 +60,22 @@ final class NewsAutomation
             }
 
             $last = DB::table('news_automation_runs')->latest('id')->first();
-            if ($last && $last->status === 'running') {
-                $expires = $this->storedTime($last->lease_expires_at);
-                if ($expires->gt($now)) {
-                    return [['status' => 'busy', 'retry_at' => $expires->toIso8601String()], 200];
-                }
+            if ($last && $last->status === 'running' && $this->storedTime($last->lease_expires_at)->lte($now)) {
                 DB::table('news_automation_runs')->where('id', $last->id)->update([
                     'status' => 'expired', 'finished_at' => $last->lease_expires_at,
                 ]);
             }
-            if ($last) {
-                $due = $this->storedTime($last->started_at)->addHours($settings['interval_hours']);
-                if ($due->gt($now)) {
-                    return [['status' => 'not_due', 'retry_at' => $due->toIso8601String()], 200];
-                }
-            }
-            if ($this->todayCount($now) >= $settings['daily_limit']) {
-                $tomorrow = $now->setTimezone(self::TIMEZONE)->addDay()->startOfDay()->utc();
-
-                return [['status' => 'daily_limit', 'retry_at' => $tomorrow->toIso8601String()], 200];
+            $remainingToday = max(0, $settings['daily_limit'] - $this->todayCount($now));
+            if ($hold = $this->hold($last, $settings, $now, $remainingToday)) {
+                return [$hold, 200];
             }
 
-            $settings['source_ids'] = $this->sources($settings)->pluck('id')->map(fn ($id) => (int) $id)->all();
-            if ($settings['source_ids'] === []) {
+            $sources = $this->sourceConfiguration($settings);
+            if ($sources === []) {
                 return [['status' => 'no_sources'], 200];
             }
+            $settings['source_ids'] = array_column($sources, 'id');
+            $settings['article_page_source_ids'] = array_values(array_intersect($settings['article_page_source_ids'], $settings['source_ids']));
 
             $runId = (string) Str::uuid();
             $run = DB::table('news_automation_runs')->insertGetId([
@@ -86,6 +83,9 @@ final class NewsAutomation
                 'request_id' => $requestId,
                 'status' => 'running',
                 'scope' => json_encode($settings + [
+                    'sources' => $sources,
+                    'candidate_limit' => NewsAutomationSettings::BREADTH[$settings['breadth']],
+                    'remaining_today_at_claim' => $remainingToday,
                     'lookback_since' => $now->subHours($settings['lookback_hours'])->toIso8601String(),
                 ], JSON_THROW_ON_ERROR),
                 'started_at' => $now->toDateTimeString(),
@@ -99,7 +99,7 @@ final class NewsAutomation
     public function locations(array $names): array
     {
         $settings = $this->readSettings();
-        abort_unless($this->sources($settings)->exists(), 503, 'News automation has no eligible sources.');
+        abort_unless($this->sourceConfiguration($settings) !== [], 503, 'News automation has no eligible sources.');
 
         return array_map(function (string $name) {
             // Preserve index use and require the same exact spelling under both database collations.
@@ -116,32 +116,39 @@ final class NewsAutomation
 
     public function duplicates(string $runId, array $items): array
     {
-        $settings = $this->readSettings();
-        $run = $this->run($runId);
-        $this->requireLease($run, now('UTC')->toImmutable());
-        $scope = $this->scope($run);
-        $requested = array_unique(array_column($items, 'source_id'));
-        $sources = $this->sources($settings)->whereIn('id', array_intersect($scope['source_ids'], $requested))->get()->keyBy('id');
-        $reviewSchema = NewsReview::schemaAvailable();
+        return $this->mutate(function (array $settings, CarbonImmutable $now) use ($runId, $items) {
+            $run = $this->run($runId);
+            $this->requireLease($run, $now);
+            $scope = $this->scope($run);
+            $limit = min(NewsAutomationSettings::BREADTH[$settings['breadth']], $scope['candidate_limit'] ?? NewsAutomationSettings::BREADTH[$scope['breadth']]);
+            $checked = ($scope['candidate_checks_used'] ?? 0) + count($items);
+            abort_if($checked > $limit, 429, 'The run has reached its candidate-check limit.');
+            $scope['candidate_checks_used'] = $checked;
+            DB::table('news_automation_runs')->where('id', $run->id)->update(['scope' => json_encode($scope, JSON_THROW_ON_ERROR)]);
 
-        return array_map(function (array $item) use ($sources, $reviewSchema) {
-            $source = $sources->get($item['source_id']);
-            if (! $source || ! ($url = FeedUrl::normalize($item['source_url'], (string) parse_url($source->url, PHP_URL_HOST)))) {
-                return ['status' => 'out_of_scope'];
-            }
-            $hash = hash('sha256', $url);
-            $exists = NewsArticle::where('source_hash', $hash)
-                ->orWhere(fn ($query) => $query->where('source_id', $source->id)->where('external_key', $item['external_key']))
-                ->exists();
-            if ($exists) {
-                return ['status' => 'duplicate'];
-            }
-            $dismissed = $reviewSchema
-                && DB::table('news_feed_candidates')->join('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id')
-                    ->where('news_feed_candidates.source_hash', $hash)->where('news_candidate_reviews.dismissed', true)->exists();
+            $requested = array_intersect($scope['source_ids'], array_column($items, 'source_id'));
+            $sources = collect($this->sourceConfiguration($settings, $requested))->keyBy('id');
+            $reviewSchema = NewsReview::schemaAvailable();
 
-            return ['status' => $dismissed ? 'dismissed' : 'available'];
-        }, $items);
+            return array_map(function (array $item) use ($sources, $reviewSchema) {
+                $source = $sources->get($item['source_id']);
+                if (! $source || ! ($url = FeedUrl::normalize($item['source_url'], (string) parse_url($source['url'], PHP_URL_HOST)))) {
+                    return ['status' => 'out_of_scope'];
+                }
+                $hash = hash('sha256', $url);
+                $exists = NewsArticle::where('source_hash', $hash)
+                    ->orWhere(fn ($query) => $query->where('source_id', $source['id'])->where('external_key', $item['external_key']))
+                    ->exists();
+                if ($exists) {
+                    return ['status' => 'duplicate'];
+                }
+                $dismissed = $reviewSchema
+                    && DB::table('news_feed_candidates')->join('news_candidate_reviews', 'news_candidate_reviews.candidate_id', '=', 'news_feed_candidates.id')
+                        ->where('news_feed_candidates.source_hash', $hash)->where('news_candidate_reviews.dismissed', true)->exists();
+
+                return ['status' => $dismissed ? 'dismissed' : 'available'];
+            }, $items);
+        });
     }
 
     public function submit(string $runId, string $requestId, array $article, array $evidence): array
@@ -165,6 +172,7 @@ final class NewsAutomation
             if (! in_array((int) $article['source_id'], array_intersect($scope['source_ids'], $settings['source_ids']), true)) {
                 throw ValidationException::withMessages(['article.source_id' => 'Choose one of the approved sources for this run.']);
             }
+            $this->requireReadingPermission($article['source_id'], $evidence['reading_method'], $settings, $scope);
             $exactDate = $this->validateWindow($article['source_date'], $evidence['source_published_at'] ?? null, $scope, $run);
             $item = $this->news->intake($article);
             $outcome = 'duplicate';
@@ -223,6 +231,57 @@ final class NewsAutomation
     private function sources(array $settings): Builder
     {
         return NewsAutomationSettings::eligibleSources()->whereIn('id', $settings['source_ids'])->orderBy('id');
+    }
+
+    private function sourceConfiguration(array $settings, ?array $ids = null): array
+    {
+        $query = $this->sources($settings);
+        if ($ids !== null) {
+            $query->whereIn('id', $ids);
+        }
+
+        return $query->get(['id', 'name', 'url', 'feed_url', 'coverage_location_id'])->map(function (NewsSource $source) use ($settings) {
+            return [
+                'id' => (int) $source->id,
+                'name' => $source->name,
+                'url' => $source->url,
+                'feed_url' => NewsAutomationSettings::discoveryFeed($source),
+                'article_pages_allowed' => in_array((int) $source->id, $settings['article_page_source_ids'], true),
+                'coverage_location_id' => $source->coverage_location_id,
+            ];
+        })->filter(fn (array $source) => $source['feed_url'] !== null || $source['article_pages_allowed'])->values()->all();
+    }
+
+    private function requireReadingPermission(int $id, string $method, array $settings, array $scope): void
+    {
+        if ($settings['reading_depth'] === 'headlines' || ($scope['reading_depth'] ?? 'standard') === 'headlines') {
+            abort(409, 'This run is limited to headlines and snippets.');
+        }
+        $claimed = collect($scope['sources'] ?? [])->firstWhere('id', $id);
+        $current = $this->sourceConfiguration($settings, [$id])[0] ?? null;
+        $allowed = $method === 'feed'
+            ? ($claimed['feed_url'] ?? null) !== null && $claimed['feed_url'] === ($current['feed_url'] ?? null)
+            : ($claimed['article_pages_allowed'] ?? false) && ($current['article_pages_allowed'] ?? false);
+        if (! $allowed) {
+            throw ValidationException::withMessages(['evidence.reading_method' => 'Choose a reading method approved for this source and run.']);
+        }
+    }
+
+    private function hold(?stdClass $last, array $settings, CarbonImmutable $now, int $remainingToday): ?array
+    {
+        if ($last && $last->status === 'running' && ($expires = $this->storedTime($last->lease_expires_at))->gt($now)) {
+            return ['status' => 'busy', 'retry_at' => $expires->toIso8601String()];
+        }
+        if ($last && ($due = $this->storedTime($last->started_at)->addHours($settings['interval_hours']))->gt($now)) {
+            return ['status' => 'not_due', 'retry_at' => $due->toIso8601String()];
+        }
+        if ($remainingToday === 0) {
+            $tomorrow = $now->setTimezone(self::TIMEZONE)->addDay()->startOfDay()->utc();
+
+            return ['status' => 'daily_limit', 'retry_at' => $tomorrow->toIso8601String()];
+        }
+
+        return null;
     }
 
     private function configured(array $published, array $settings): bool
@@ -332,6 +391,9 @@ final class NewsAutomation
     {
         $expired = $run->status === 'running' && $this->storedTime($run->lease_expires_at)->lte($now);
         $finished = $run->finished_at ?? ($expired ? $run->lease_expires_at : null);
+        $scope = $this->scope($run);
+        $candidateChecks = $scope['candidate_checks_used'] ?? 0;
+        unset($scope['candidate_checks_used']);
 
         return [
             'sequence' => (int) $run->id,
@@ -342,8 +404,13 @@ final class NewsAutomation
             'started_at' => $this->storedTime($run->started_at)->toIso8601String(),
             'lease_expires_at' => $this->storedTime($run->lease_expires_at)->toIso8601String(),
             'finished_at' => $finished === null ? null : $this->storedTime($finished)->toIso8601String(),
-            'scope' => $this->scope($run),
-            'counts' => ['items' => (int) $run->item_count, 'drafts' => (int) $run->draft_count, 'published' => (int) $run->published_count],
+            'scope' => $scope,
+            'counts' => [
+                'candidates_checked' => $candidateChecks,
+                'items' => (int) $run->item_count,
+                'drafts' => (int) $run->draft_count,
+                'published' => (int) $run->published_count,
+            ],
         ];
     }
 }

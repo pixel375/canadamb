@@ -1,2 +1,2 @@
-<p>Contact form message from {{ $portal }}. Reply to respond to the sender.</p>
+<p>Portal: {{ $portal }}<br>Topic: {{ $topic }}<br>Reply email: {{ $replyAddress }}</p>
 <p style="white-space: pre-wrap">{{ $note }}</p>

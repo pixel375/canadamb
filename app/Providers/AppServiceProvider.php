@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateUser;
 use App\Actions\Fortify\ResetPassword;
 use App\Auth\MemberUserProvider;
+use App\Http\Controllers\ContactController;
 use App\Http\Responses\LoginResponse as CentralLoginResponse;
 use App\Http\Responses\PasswordResetFailed;
 use App\Http\Responses\PasswordResetRequested;
@@ -121,6 +122,8 @@ class AppServiceProvider extends ServiceProvider
         });
         RateLimiter::for('identity-requests', fn (Request $request) => Limit::perMinute($request->is('login') ? 20 : 6)
             ->by($request->route()->getName().'|'.$request->ip()));
+        RateLimiter::for('contact-form', fn (Request $request) => Limit::perMinute(4)->by($request->user()?->id ?? $request->ip())
+            ->response(fn (Request $request, array $headers) => ContactController::recover($request, ['contact' => 'Too many attempts. Try again in a minute.'])->withHeaders($headers)));
         RateLimiter::for('api-network', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?? $request->ip()));
         Passport::tokensCan(['community-sign-in' => 'Sign in to an active CanadaMB community portal']);
         Passport::tokensExpireIn(now()->addMinutes(5));

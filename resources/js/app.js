@@ -2280,3 +2280,20 @@ for (const form of document.querySelectorAll('[data-moderation-action]')) {
     window.addEventListener('pageshow', update);
     update();
 }
+
+for (const form of document.querySelectorAll('[data-contact-form]')) {
+    const topic = form.querySelector('[name="topic"]');
+    const guidance = form.querySelector('[data-contact-guidance]');
+    const email = form.parentElement.querySelector('[data-contact-email]');
+
+    topic.addEventListener('change', () => {
+        const option = topic.selectedOptions[0];
+        if (!option) return;
+
+        guidance.textContent = option.dataset.guidance;
+        if (email) {
+            const subject = encodeURIComponent(email.dataset.portal + ' — ' + option.textContent);
+            email.href = 'mailto:' + email.dataset.address + '?subject=' + subject;
+        }
+    });
+}

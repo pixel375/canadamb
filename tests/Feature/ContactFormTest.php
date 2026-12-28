@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\VerifyTurnstile;
-use App\Mail\ContactSubmission;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\NetworkSettings;
@@ -29,8 +28,8 @@ class ContactFormTest extends TestCase
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $origin) {
             $this->get($origin.'/contact')->assertOk()->assertSee('mailto:support@canadamb.ca')
                 ->assertViewHas('formAvailable', false);
-            $this->post($origin.'/contact', ['email' => 'member@example.test', 'message' => 'Keep this note.'])
-                ->assertRedirect('/contact#send-message')->assertSessionHasErrors('message')
+            $this->post($origin.'/contact', ['topic' => 'general', 'email' => 'member@example.test', 'message' => 'Keep this note.'])
+                ->assertRedirect('/contact#send-message')->assertSessionHasErrors('contact')
                 ->assertSessionHasInput('message', 'Keep this note.');
         }
 
@@ -39,25 +38,72 @@ class ContactFormTest extends TestCase
 
     public function test_contact_requires_turnstile_and_sends_to_the_portal_inbox(): void
     {
-        Mail::fake();
         $this->enableFixtures();
-        Http::fake([Turnstile::VERIFY_URL => Http::response(['success' => true, 'hostname' => 'brandonmb.ca', 'action' => 'contact'])]);
+        Http::fake([Turnstile::VERIFY_URL => Http::sequence()
+            ->push(['success' => false, 'error-codes' => ['timeout-or-duplicate']])
+            ->push(['success' => true, 'hostname' => 'brandonmb.ca', 'action' => 'contact'])
+            ->push(['success' => true, 'hostname' => 'brandonmb.ca', 'action' => 'contact'])]);
         Site::where('code', 'network')->update(['contact_email' => 'support@canadamb.ca']);
         Site::where('code', 'brandon')->update(['contact_email' => 'westman@brandonmb.ca']);
-        $payload = ['email' => 'member@example.test', 'message' => 'A BrandonMB fixture.', 'to' => 'unrelated@example.test'];
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        $payload = ['topic' => 'news', 'email' => 'member@example.test', 'message' => 'A BrandonMB fixture.', 'to' => 'unrelated@example.test'];
 
-        $this->get('https://brandonmb.ca/contact')->assertOk()->assertViewHas('formAvailable', true);
-        $this->post('https://brandonmb.ca/contact', $payload)
-            ->assertRedirect('/contact#send-message')->assertSessionHasErrors(Turnstile::ERROR)
-            ->assertSessionHasInput('message', $payload['message']);
-        Mail::assertNothingSent();
+        $this->get('https://brandonmb.ca/contact?topic=privacy')->assertOk()->assertViewHas('formAvailable', true)
+            ->assertViewHas('selected', 'privacy')->assertSee('value="'.$member->email.'"', false)
+            ->assertSee('data-turnstile-action="contact"', false);
+        $this->post('https://brandonmb.ca/contact', $payload)->assertRedirect('/contact#send-message')
+            ->assertSessionHasErrors(Turnstile::ERROR);
         Http::assertNothingSent();
 
-        $this->post('https://brandonmb.ca/contact', $payload + [Turnstile::FIELD => 'valid-contact-token'])
+        $this->post('https://brandonmb.ca/contact', $payload + [Turnstile::FIELD => 'expired-contact-token'])
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors(Turnstile::ERROR)
+            ->assertSessionHasInput('topic', 'news')->assertSessionHasInput('email', $payload['email'])
+            ->assertSessionHasInput('message', $payload['message'])->assertSessionMissing('_old_input.'.Turnstile::FIELD);
+        $this->get('https://brandonmb.ca/contact')->assertOk()->assertViewHas('selected', 'news')
+            ->assertSee($payload['email'])->assertSee($payload['message']);
+        $transport = Mail::mailer('array')->getSymfonyTransport();
+        $this->assertCount(0, $transport->messages());
+
+        $this->post('https://brandonmb.ca/contact', $payload + [Turnstile::FIELD => 'fresh-contact-token'])
             ->assertRedirect('/contact#send-message')->assertSessionHas('contact_status', 'Your message was sent.');
-        Mail::assertSent(ContactSubmission::class, fn ($mail) => $mail->hasTo('westman@brandonmb.ca')
-            && ! $mail->hasTo('unrelated@example.test') && $mail->replyAddress === $payload['email']
-            && $mail->note === $payload['message']);
+        $this->post('https://brandonmb.ca/contact', $payload + [Turnstile::FIELD => 'second-contact-token'])
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors('contact')->assertSessionMissing('contact_status');
+        $this->assertCount(1, $transport->messages());
+        $message = $transport->messages()->sole()->getOriginalMessage();
+        $this->assertSame(['westman@brandonmb.ca'], array_map(fn ($address) => $address->getAddress(), $message->getTo()));
+        $this->assertSame($payload['email'], $message->getReplyTo()[0]->getAddress());
+        $this->assertSame('BrandonMB contact form — News correction', $message->getSubject());
+        $this->assertStringContainsString('Portal: BrandonMB', $message->getHtmlBody());
+        $this->assertStringContainsString('Topic: News correction', $message->getHtmlBody());
+        $this->assertStringContainsString($payload['message'], $message->getHtmlBody());
+    }
+
+    public function test_contact_stays_paused_with_captcha_off_and_keeps_validation_and_rate_limits(): void
+    {
+        $this->enableFixtures(protect: false);
+        Http::fake();
+        Mail::fake();
+        Site::where('code', 'network')->update(['contact_email' => 'support@canadamb.ca']);
+        $url = 'https://canadamb.ca/contact';
+        $draft = ['topic' => 'appeal', 'email' => 'member@example.test', 'message' => 'A correction with page details.'];
+
+        $this->get($url)->assertOk()->assertViewHas('formAvailable', false)->assertDontSee('data-turnstile-sitekey', false);
+        $this->post($url, array_replace($draft, ['email' => 'invalid', 'topic' => 'unknown']))
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors(['topic', 'email'])
+            ->assertSessionHasInput('message', $draft['message']);
+        $this->post($url, $draft + ['contact_confirmation' => 'filled'])
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors('contact_confirmation');
+        $this->post($url, array_replace($draft, ['message' => []]))
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors('message');
+        $this->post($url, array_replace($draft, ['topic' => []]))
+            ->assertRedirect('/contact#send-message')->assertSessionHasErrors('topic');
+        $this->post($url, $draft)->assertRedirect('/contact#send-message')->assertSessionHasErrors('contact')
+            ->assertSessionHasInput('topic', 'appeal')->assertSessionHasInput('email', $draft['email'])
+            ->assertSessionHasInput('message', $draft['message'])->assertHeader('Retry-After');
+        $this->get($url)->assertOk()->assertViewHas('selected', 'appeal')->assertSee($draft['message']);
+        Mail::assertNothingSent();
+        Http::assertNothingSent();
     }
 
     public function test_contact_transport_failure_recovers_safe_input_without_flashing_the_token(): void
@@ -68,8 +114,8 @@ class ContactFormTest extends TestCase
         Mail::shouldReceive('mailer')->once()->with('array')->andThrow(new TransportException('Synthetic transport failure'));
 
         $this->post('https://canadamb.ca/contact', [
-            'email' => 'member@example.test', 'message' => 'A retained draft.', Turnstile::FIELD => 'valid-contact-recovery-token',
-        ])->assertRedirect('/contact#send-message')->assertSessionHasErrors('message')
+            'topic' => 'general', 'email' => 'member@example.test', 'message' => 'A retained draft.', Turnstile::FIELD => 'valid-contact-recovery-token',
+        ])->assertRedirect('/contact#send-message')->assertSessionHasErrors('contact')
             ->assertSessionHasInput('message', 'A retained draft.')->assertSessionMissing('_old_input.'.Turnstile::FIELD);
     }
 
@@ -105,7 +151,7 @@ class ContactFormTest extends TestCase
         }
     }
 
-    private function enableFixtures(): void
+    private function enableFixtures(bool $protect = true): void
     {
         config([
             'mail.contact_form_enabled' => true,
@@ -122,7 +168,7 @@ class ContactFormTest extends TestCase
         $siteKey = 'test-site-key';
         $profile = app(Turnstile::class)->credentialProfile($siteKey);
         app(NetworkSettings::class)->savePublished($owner->id, fn ($current) => array_replace($current, [
-            'turnstile' => ['site_key' => $siteKey, 'enabled' => true, 'groups' => ['contact' => true], 'profile' => $profile],
+            'turnstile' => ['site_key' => $siteKey, 'enabled' => true, 'groups' => ['contact' => $protect], 'profile' => $profile],
         ]));
     }
 }

@@ -105,7 +105,9 @@ class CommunityForumController extends Controller
 
         $browseContext = BrowseReturn::read($request, 'from_discussions');
         $browseReturn = BrowseReturn::url($browseContext);
-        $replies = ReplyLinks::displayReplies($item)->selectMemberContent(publishedOnly: true)->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
+        $replies = ReplyLinks::displayReplies($item)->selectMemberContent(publishedOnly: true)
+            ->addSelect(['legacy_removed' => ReplyLinks::publishedWithdrawal()->limit(1)])
+            ->with('author')->oldest('id')->paginate(25)->appends($browseContext + LocationScope::detailParams());
         $replyLinksEnabled = ReplyLinks::enabled();
         $parents = ReplyLinks::publicParents($item, $replies->pluck('id')->all());
         $replyTo = null;
@@ -395,7 +397,7 @@ class CommunityForumController extends Controller
     public function replyPermalink(Request $request, int $thread, int $reply)
     {
         $item = $this->visible($request)->findOrFail($thread);
-        $target = $item->replies()->whereIn('status', CommunityReply::DISCUSSION_STATUSES)->findOrFail($reply, ['id']);
+        $target = ReplyLinks::displayReplies($item, includeUnattributed: false)->findOrFail($reply, ['id']);
         $position = ReplyLinks::displayReplies($item)->where('id', '<=', $target->id)->count();
         $page = (int) ceil($position / 25);
         $destination = NetworkUrl::to($request->attributes->get('site'), LocationScope::detailUrl('/community/'.$item->id, ($page > 1 ? ['page' => $page] : []) + BrowseReturn::read($request, 'from_discussions'), '#reply-'.$target->id));
@@ -458,7 +460,7 @@ class CommunityForumController extends Controller
             return $item;
         }, attempts: 3);
 
-        $destination = config('network.prelaunch') && $item->category === Community::NEWCOMER_CATEGORY
+        $destination = $item->category === Community::NEWCOMER_CATEGORY
             ? '/move-to-manitoba/discussions' : LocationScope::browseUrl($site, '/community', LocationScope::currentBrowsing($site));
 
         return redirect($destination)->with('status', $item->status === 'approved' ? 'Discussion published.' : 'Discussion submitted for review.');

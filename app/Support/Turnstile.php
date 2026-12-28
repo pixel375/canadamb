@@ -3,9 +3,12 @@
 namespace App\Support;
 
 use App\Models\Site;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use LogicException;
 use SensitiveParameter;
 use Throwable;
@@ -39,6 +42,7 @@ final class Turnstile
         'register' => 'identity',
         'login' => 'identity',
         'forgot-password' => 'identity',
+        'reset-password' => 'identity',
         'marketplace-create' => 'listings',
         'property-create' => 'listings',
         'property-submit' => 'listings',
@@ -142,14 +146,19 @@ final class Turnstile
         }
 
         try {
-            $response = Http::asForm()->acceptJson()->withoutRedirecting()
-                ->connectTimeout(2)->timeout(4)
-                ->post(self::VERIFY_URL, [
-                    'secret' => $this->secretKey(),
-                    'response' => $token,
-                ]);
+            $payload = [
+                'secret' => $this->secretKey(),
+                'response' => $token,
+                'idempotency_key' => (string) Str::uuid(),
+            ];
+            // Siteverify can redeem a token before a connection fails. Reuse
+            // the same key when retrying that verification once.
+            $response = $this->requestVerification($payload);
+            if ($response === null || $response->serverError() || in_array('internal-error', (array) $response->json('error-codes'), true)) {
+                $response = $this->requestVerification($payload);
+            }
 
-            if (! $response->ok() || $response->json('success') !== true
+            if ($response === null || ! $response->ok() || $response->json('success') !== true
                 || $response->json('hostname') !== $host || $response->json('action') !== $action) {
                 return false;
             }
@@ -160,6 +169,16 @@ final class Turnstile
         } catch (Throwable) {
             // Transport and cache failures must stop enforcement without exposing request data.
             return false;
+        }
+    }
+
+    private function requestVerification(#[SensitiveParameter] array $payload): ?Response
+    {
+        try {
+            return Http::asForm()->acceptJson()->withoutRedirecting()
+                ->connectTimeout(2)->timeout(4)->post(self::VERIFY_URL, $payload);
+        } catch (ConnectionException) {
+            return null;
         }
     }
 

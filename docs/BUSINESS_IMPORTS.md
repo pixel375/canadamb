@@ -6,13 +6,32 @@ Use a private UTF-8 CSV from a source that permits the intended reuse. Review ri
 
 The location value is a selectable CanadaMB location slug. The category uses a directory category key. Supply an HTTPS source reference and explicit license label.
 
+Keep the first six headers in that order. Append any of these optional columns in any order. Leave unavailable fields blank and use standard CSV quoting for commas or line breaks in descriptions and hours.
+
+| Column | Content |
+| --- | --- |
+| `business_key` | Reviewed grouping identifier shared by the branches of a single business. |
+| `phone`, `public_email` | Published business telephone and email that the source permits you to reuse. |
+| `description`, `hours` | A permitted plain-text description and business-wide operating hours. |
+| `logo`, `cover`, `image` | Reviewed local filenames for a logo, cover and gallery photo, respectively. |
+
+Website, contact details, description, hours and media apply to the entire profile. For a new group, provide them on the first row. Repeat the same website on each branch row. The other text fields on later rows can be blank or repeat the first row's values. Leave media fields blank on later rows.
+
     php artisan businesses:import /private/path/businesses.csv --source="Source name" --license="License or permission reference" --url="https://source.example/data"
 
 A batch supports up to 1,000 entries, adds unclaimed active profiles, and rolls back its business changes if a row fails. Source identifiers and normalized name/address keys within a location deduplicate repeat rows. Existing profile data is preserved on reimport. Admin → Business review shows import status and counts. Multi-branch grouping across imported records requires a reviewed source identifier mapping.
 
+### Import independently reviewed media
+
+Keep JPEG, PNG or WebP files in a dedicated private directory. The CSV accepts the filenames directly inside that directory. The importer re-encodes each image and thumbnail into private storage and records the source, submitting administrator and approving administrator. The media flag and existing business media tables must be available. Keep a dated independent approval for the exact files and their reuse rights, and cite that approval in `--media-review-note`. The author and reviewer must be separate eligible network administrators.
+
+    php artisan businesses:import /private/path/businesses.csv --source="Source name" --license="License or permission reference" --url="https://source.example/data" --media-directory=/private/path/approved-media --media-author=12 --media-reviewer=34 --media-review-note="Media clearance register, entry M-42" --dry-run --pending
+
+Each image can be up to 8 MiB and 16 megapixels. A batch can contain up to 100 images. Supplied references must identify readable images and pass the same processing used for business profile uploads. Dry-runs and failed imports remove the generated media. Blank media columns require no media options, and profiles without a logo use the directory's business icon.
+
 ## Section H: reviewed input and rehearsal
 
-Run with `--dry-run --pending` first. The preview rolls back the source, run and all profile/branch rows; `--pending` leaves newly created profiles out of public results until independent approval. A seventh optional column `business_key` explicitly groups branches within a reviewed source batch. Include an existing exact source branch as the first anchor on incremental imports; never infer a group from name, website, or address similarity. Claimed, closed, conflicting, mixed-source or changed profiles require manual reconciliation. The existing six-column format is preserved. Do not apply a real import until source licensing, current business activity, exact public commercial address, category and branch mapping have been reviewed. Never collect personal or home addresses, licence identifiers or proprietor data just because a dataset is public.
+Run with `--dry-run --pending` first. The preview rolls back the source, run and all profile/branch rows; `--pending` leaves newly created profiles out of public results until independent approval in [Business review](https://canadamb.ca/admin/business-review?kind=profiles). A reviewer can approve the directory profile before its owner submits a claim. The ownership badge follows verification of that claim. A seventh optional column `business_key` explicitly groups branches within a reviewed source batch. Include an existing exact source branch as the first anchor on incremental imports; never infer a group from name, website, or address similarity. Claimed, closed, conflicting, mixed-source or changed profiles require manual reconciliation. The existing six-column format is preserved. Do not apply a real import until source licensing, current business activity, exact public commercial address, category and branch mapping have been reviewed. Never collect personal or home addresses, licence identifiers or proprietor data just because a dataset is public.
 
 ## Manitoba source assessment (2026-11-30)
 

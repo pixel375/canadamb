@@ -38,11 +38,11 @@
         @method('PUT')
         <input type="hidden" name="configuration_version" value="{{ \App\Support\NetworkSettings::stateVersion($state) }}">
         <h2>Turnstile verification</h2>
-        <p class="field-note">Save the site key with verification off, then test both websites. A successful test is valid for 24 hours.</p>
+        <p class="field-note">Add both domains to one Managed widget in Cloudflare. Save the public key with verification off, then test both websites. Each successful test is valid for 24 hours.</p>
         <label>Public site key
             <input name="turnstile_site_key" type="text" value="{{ $verificationSiteKey }}" maxlength="128" autocomplete="off" spellcheck="false">
         </label>
-        <p class="field-note">{{ $turnstile->credentialProfile($verificationSiteKey) !== null ? 'Hosting credentials are ready to test.' : 'A site key and protected hosting secret are required.' }}</p>
+        <p class="field-note">{{ $turnstile->credentialProfile($verificationSiteKey) !== null ? 'Hosting credentials are ready to test.' : 'A public site key and CANADAMB_TURNSTILE_SECRET_KEY in the hosting environment are required.' }}</p>
         @if($turnstile->forcedOff())
             <p class="notice">The hosting emergency override has paused visitor verification.</p>
         @endif
@@ -62,6 +62,7 @@
                 <label class="checkbox"><input type="checkbox" name="turnstile_groups[{{ $key }}]" value="1" @checked($verification['groups'][$key] ?? false)> {{ $label }}</label>
             @endforeach
         </fieldset>
+        <p class="field-note">If sign-in becomes unavailable, set CANADAMB_TURNSTILE_FORCE_OFF=true in hosting and refresh the Laravel configuration cache.</p>
         <div><button type="submit" class="button button-primary">Save verification settings</button></div>
     </form>
     @if($state->previous_id)

@@ -34,8 +34,10 @@
                 @else
                     @php($ownPreview = $previewOwner && $item->members()->whereKey(auth()->id())->exists())
                     @php($verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null))
+                    @php($unclaimedImport = $verification === null && $item->isUnclaimedImport())
+                    @if($unclaimedImport)<p class="field-note">Approve the imported directory profile. Owners can verify their ownership by submitting a claim.</p>@endif
                     @if($ownPreview)<p class="field-note">Private preview: approving your own test profile does not verify its ownership.</p>@endif
-                    <x-review-decision :simple="true" :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
+                    <x-review-decision :simple="true" :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :return-filters="$returnFilters" :business-verification="$verification" :requires-verification="! $ownPreview && ! $unclaimedImport && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
                 @endif
             </article>
         @empty<p>No profiles match the current review filters.</p>@endforelse

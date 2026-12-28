@@ -41,7 +41,7 @@
     </section>
 
     @if($sources->contains(fn ($source) => $source->enabled && $source->reuse === 'summary-permitted'))
-        <details class="panel" @if($candidate) open @endif><summary>Write a draft</summary>
+        <details class="panel" id="news-draft" @if($candidate) open @endif><summary>Write a draft</summary>
             <form class="form-stack mt-3" method="post" action="/admin/news/draft">@csrf
                 @if($candidate)
                 <input type="hidden" name="candidate_id" value="{{ $candidate->id }}">

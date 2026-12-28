@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CommunityReply;
 use App\Models\CommunityThread;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -48,11 +49,12 @@ final class ReplyLinks
             ->when($approvedOnly, fn ($query) => $query->where('parent.status', 'approved'));
     }
 
-    public static function displayReplies(CommunityThread $thread)
+    public static function displayReplies(CommunityThread $thread, bool $includeUnattributed = true)
     {
-        return $thread->replies()->where(function ($query) {
-            $query->whereIn('status', CommunityReply::DISCUSSION_STATUSES);
-            if (self::enabled()) {
+        return $thread->replies()->where(function ($query) use ($includeUnattributed) {
+            $query->whereIn('status', CommunityReply::DISCUSSION_STATUSES)
+                ->orWhereExists(self::publishedWithdrawal());
+            if ($includeUnattributed && self::enabled()) {
                 $query->orWhere(fn ($removed) => $removed->whereIn('status', ['withdrawn', 'rejected'])
                     ->whereExists(fn ($links) => $links->selectRaw('1')->from('community_reply_links as edges')
                         ->join('community_replies as child', 'child.id', '=', 'edges.reply_id')
@@ -61,6 +63,34 @@ final class ReplyLinks
                         ->whereIn('child.status', [...CommunityReply::DISCUSSION_STATUSES, 'withdrawn', 'rejected'])));
             }
         });
+    }
+
+    public static function publishedWithdrawal(): Builder
+    {
+        // A legacy withdrawal alone could refer to a pending or rejected reply.
+        $approval = DB::table('audit_logs as approvals')->selectRaw('1')
+            ->whereIn('approvals.action', ['community.reply.approve', 'community.reply.auto-approved'])
+            ->whereColumn('approvals.context->reply', 'community_replies.id')
+            ->whereColumn('approvals.id', '<', 'withdrawals.id');
+
+        return DB::table('audit_logs as withdrawals')->selectRaw('1')
+            ->where('community_replies.status', 'withdrawn')
+            ->where('withdrawals.action', 'community.reply.withdrawn')
+            ->whereColumn('withdrawals.context->reply', 'community_replies.id')
+            ->where(fn (Builder $query) => $query->whereNull('community_replies.author_id')
+                ->orWhereColumn('withdrawals.actor_id', 'community_replies.author_id'))
+            ->where(function (Builder $query) use ($approval) {
+                $query->whereExists($approval);
+                if (Schema::hasTable('community_reply_links')) {
+                    // The immutable link could only be created to an already approved comment.
+                    $query->orWhereExists(DB::table('community_reply_links as edges')->selectRaw('1')
+                        ->join('community_replies as child', 'child.id', '=', 'edges.reply_id')
+                        ->whereColumn('edges.parent_reply_id', 'community_replies.id')
+                        ->whereColumn('child.thread_id', 'community_replies.thread_id')
+                        ->whereColumn('child.id', '>', 'community_replies.id')
+                        ->whereColumn('child.created_at', '<=', 'withdrawals.created_at'));
+                }
+            });
     }
 
     public static function publicParents(CommunityThread $thread, array $ids): array

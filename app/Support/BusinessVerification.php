@@ -79,7 +79,7 @@ final class BusinessVerification
     public static function confirm(Request $request, Business $business, ?int $claim): void
     {
         $application = self::application($business->id, $claim, true);
-        if (! self::enabled() && ! $application) {
+        if (! $application && (! self::enabled() || ($claim === null && $business->isUnclaimedImport()))) {
             return;
         }
         if (! $application || $application->confirmed_at !== null || $application->invalidated_at !== null) {

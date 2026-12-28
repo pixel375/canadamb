@@ -75,7 +75,7 @@
             @if($mode === 'register')
                 <input type="hidden" name="terms_version" value="{{ \App\Support\LaunchTerms::VERSION }}">
                 <div>
-                    <label class="checkbox-line"><input type="checkbox" name="terms_accepted" value="1" required> <span>I am 18 or older and agree to the Terms of Service.</span></label>
+                    <label class="checkbox-line"><input type="checkbox" name="terms_accepted" value="1" required @checked(old('terms_accepted') === '1')> <span>I am 18 or older and agree to the Terms of Service.</span></label>
                     <p class="field-note"><a class="text-link" href="{{ \App\Support\LaunchTerms::PATH }}">Read the Terms of Service</a> · <a class="text-link" href="/privacy-overview">Account privacy</a></p>
                 </div>
             @endif
@@ -93,8 +93,8 @@
             @if($mode === 'reset')
                 <a class="text-link" href="/forgot-password">Request a new reset link</a>
             @endif
-            @if(in_array($mode, ['login', 'register', 'forgot'], true))
-                <x-turnstile :action="$mode === 'forgot' ? 'forgot-password' : $mode" />
+            @if(in_array($mode, ['login', 'register', 'forgot', 'reset'], true))
+                <x-turnstile :action="match($mode) { 'forgot' => 'forgot-password', 'reset' => 'reset-password', default => $mode }" />
             @endif
             <div><button class="button button-primary">{{ match($mode) { 'forgot' => 'Send reset link', 'verify' => 'Resend verification link', default => $title } }}</button></div>
         </form>

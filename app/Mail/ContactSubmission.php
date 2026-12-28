@@ -9,11 +9,11 @@ use Illuminate\Mail\Mailables\Envelope;
 
 class ContactSubmission extends Mailable
 {
-    public function __construct(public string $portal, public string $replyAddress, public string $note) {}
+    public function __construct(public string $portal, public string $topic, public string $replyAddress, public string $note) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(replyTo: [new Address($this->replyAddress)], subject: 'CanadaMB contact form');
+        return new Envelope(replyTo: [new Address($this->replyAddress)], subject: $this->portal.' contact form — '.$this->topic);
     }
 
     public function content(): Content

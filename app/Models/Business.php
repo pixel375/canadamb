@@ -24,6 +24,14 @@ class Business extends Model
         return $this->hasMany(BusinessLocation::class);
     }
 
+    public function isUnclaimedImport(): bool
+    {
+        return $this->locations->isNotEmpty() && $this->locations->every(
+            fn (BusinessLocation $branch) => $branch->source_id !== null && $branch->external_key !== null
+                && $branch->location_status === 'imported_address',
+        ) && $this->members()->doesntExist();
+    }
+
     public function openLocations(): HasMany
     {
         return $this->locations()->open();

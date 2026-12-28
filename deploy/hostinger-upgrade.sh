@@ -131,6 +131,20 @@ if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$ip_receipt") == "$sha" ]
     reviewed_ip=true
 fi
 
+# A News activation is a separate schema-only release. Recheck against the
+# actual live baseline even if a dispatcher supplied general database approval.
+news_receipt=deploy/approved-news-schema-base
+reviewed_news=false
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$news_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$news_receipt" 2>/dev/null; then
+    if ! [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" ]] ||
+        ! git -C "$source" show "$sha:deploy/check-news-schema-approval.sh" | bash -s -- "$source" "$sha" "$old_sha"; then
+        echo 'News schema approval does not match the live baseline or exact migration batch.' >&2
+        exit 1
+    fi
+    reviewed_news=true
+fi
+
 # Determine the permitted plan options from the pinned Git objects before
 # pausing. The plan itself and its live database checks still run after drain.
 plan_args=()
@@ -163,6 +177,9 @@ if [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other
 fi
 if [[ "$reviewed_ip" == true ]]; then
     plan_args+=(--reviewed-member-ip-schema)
+fi
+if [[ "$reviewed_news" == true ]]; then
+    plan_args+=(--reviewed-news-schema)
 fi
 
 export CANADAMB_DEPLOYMENT_MODE=production-update

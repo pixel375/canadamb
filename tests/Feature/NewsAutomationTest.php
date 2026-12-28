@@ -7,11 +7,13 @@ use App\Models\NewsArticle;
 use App\Models\NewsSource;
 use App\Models\User;
 use App\Support\NetworkSettings;
+use App\Support\NewsAutomationSchema;
 use App\Support\NewsAutomationSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -32,6 +34,14 @@ final class NewsAutomationTest extends TestCase
     {
         $this->assertTrue(app()->environment('testing'));
         $this->artisan('migrate:fresh', ['--seed' => true, '--seeder' => DatabaseSeeder::class])->assertSuccessful();
+        // Schema-absent behavior remains covered after the optional batch is promoted.
+        if (NewsAutomationSchema::ready()) {
+            $names = array_keys(NewsAutomationSchema::MIGRATIONS);
+            foreach (array_reverse($names) as $name) {
+                (require database_path('migrations/'.$name.'.php'))->down();
+            }
+            DB::table('migrations')->whereIn('migration', $names)->delete();
+        }
         $this->beforeApplicationDestroyed(function () {
             $this->artisan('migrate:fresh')->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
@@ -61,9 +71,12 @@ final class NewsAutomationTest extends TestCase
         $ineligible = $this->source('unapproved.example.test', reuse: 'unreviewed');
         $this->put(self::ADMIN, array_replace($versions, ['source_ids' => [$ineligible->id]]))->assertSessionHasErrors('source_ids');
         $this->put(self::ADMIN, array_replace($versions, ['daily_limit' => 5]))->assertSessionHasErrors('daily_limit');
-        $this->put(self::ADMIN, array_replace($versions, ['mode' => 'automatic']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->put(self::ADMIN, array_replace($versions, ['reading_depth' => 'all-pages']))->assertSessionHasErrors('reading_depth');
+        $this->put(self::ADMIN, array_replace($versions, ['mode' => 'automatic', 'reading_depth' => 'deep', 'breadth' => 'wide']))
+            ->assertRedirect()->assertSessionHasNoErrors();
         $this->put(self::ADMIN, $versions)->assertSessionHasErrors('configuration_version');
         $this->getJson(self::API.'/configuration')->assertOk()->assertJsonPath('settings.mode', 'automatic')
+            ->assertJsonPath('settings.reading_depth', 'deep')->assertJsonPath('candidate_limit', 80)
             ->assertJsonPath('available', false);
         $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertServiceUnavailable();
 
@@ -115,9 +128,11 @@ final class NewsAutomationTest extends TestCase
         $this->activate();
         $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('status', 'no_sources');
         $this->allowSources($this->source('schedule.example.test'));
+        $this->getJson(self::API.'/configuration')->assertOk()->assertJsonPath('run.status', 'due');
         $requestId = (string) Str::uuid();
         $first = $this->postJson(self::API.'/runs', ['request_id' => $requestId])->assertCreated()
             ->assertJsonPath('sequence', 1)->assertJsonPath('status', 'running')->json();
+        $this->getJson(self::API.'/configuration')->assertOk()->assertJsonPath('run.status', 'busy');
         $this->postJson(self::API.'/runs', ['request_id' => $requestId])->assertOk()->assertExactJson($first);
         $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('status', 'busy');
 
@@ -129,6 +144,7 @@ final class NewsAutomationTest extends TestCase
         $this->putJson($path, array_replace($receiptInput, ['status' => 'completed']))->assertConflict();
         $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('status', 'not_due');
 
+        $this->getJson(self::API.'/configuration')->assertOk()->assertJsonPath('run.status', 'not_due');
         $this->travel(6)->hours();
         $nextId = (string) Str::uuid();
         $next = $this->postJson(self::API.'/runs', ['request_id' => $nextId])->assertCreated()->assertJsonPath('sequence', 2)->json();
@@ -161,9 +177,10 @@ final class NewsAutomationTest extends TestCase
         $this->postJson($run.'/duplicates', ['items' => array_fill(0, 26, $duplicates)])->assertUnprocessable();
         $this->postJson($run.'/articles', [
             'request_id' => (string) Str::uuid(), 'article' => array_replace($article, ['source_date' => '2025-01-01']),
+            'evidence' => ['reading_method' => 'feed'],
         ])->assertUnprocessable()->assertJsonValidationErrors('article.source_date');
 
-        $request = ['request_id' => (string) Str::uuid(), 'article' => $article];
+        $request = ['request_id' => (string) Str::uuid(), 'article' => $article, 'evidence' => ['reading_method' => 'feed']];
         $response = $this->postJson($run.'/articles', $request)->assertCreated()->assertJsonPath('outcome', 'draft')->json();
         $this->postJson($run.'/articles', $request)->assertOk()->assertExactJson($response);
         $changed = $request;
@@ -171,7 +188,7 @@ final class NewsAutomationTest extends TestCase
         $this->postJson($run.'/articles', $changed)->assertConflict();
         $this->postJson($run.'/duplicates', ['items' => [array_replace($duplicates, ['source_url' => $article['source_url'].'#details'])]])
             ->assertOk()->assertJsonPath('items.0.status', 'duplicate');
-        $this->postJson($run.'/articles', ['request_id' => (string) Str::uuid(), 'article' => $this->article($allowed, 'over-cap')])
+        $this->postJson($run.'/articles', ['request_id' => (string) Str::uuid(), 'article' => $this->article($allowed, 'over-cap'), 'evidence' => ['reading_method' => 'feed']])
             ->assertTooManyRequests();
         $this->putJson($run.'/receipt', ['request_id' => (string) Str::uuid(), 'status' => 'completed'])
             ->assertOk()->assertJsonPath('counts.drafts', 1)->assertJsonPath('counts.published', 0);
@@ -180,14 +197,15 @@ final class NewsAutomationTest extends TestCase
         $this->assertDatabaseHas('news_articles', ['id' => $response['id'], 'status' => 'draft']);
         $this->travel(6)->hours();
         $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertOk()->assertJsonPath('status', 'daily_limit');
+        $this->getJson(self::API.'/configuration')->assertOk()->assertJsonPath('run.status', 'daily_limit')->assertJsonPath('run.remaining_today', 0);
         $this->travel(24)->hours();
         $this->claim();
     }
 
     public function test_automatic_mode_requires_approval_and_keeps_uncertain_or_sensitive_items_in_review(): void
     {
-        $this->travelTo(Carbon::parse('2026-12-27 12:00:00', 'America/Winnipeg'));
         $this->activate(['mode' => 'automatic']);
+        $this->travelTo(Carbon::parse('2026-12-27 12:00:00', 'America/Winnipeg'));
         $primary = $this->source('confirmed.example.test');
         $independent = $this->source('independent.example.test');
         $this->allowSources($primary, $independent);
@@ -241,11 +259,67 @@ final class NewsAutomationTest extends TestCase
         $this->assertDatabaseCount('news_articles', 0);
     }
 
+    public function test_discovery_budget_and_reading_permissions_are_independent(): void
+    {
+        $this->activate(['breadth' => 'narrow', 'reading_depth' => 'headlines']);
+        $feed = $this->source('feed.example.test');
+        $page = $this->source('pages.example.test');
+        $page->update(['feed_url' => null]);
+        $blocked = $this->source('unapproved-access.example.test');
+        $blocked->update(['feed_url' => 'https://cross-host.example.test/feed']);
+        $owner = User::factory()->create(['role' => 'super_admin']);
+        $input = array_replace($this->settingsInput(), [
+            'breadth' => 'narrow', 'reading_depth' => 'headlines',
+            'source_ids' => [$feed->id, $page->id, $blocked->id], 'article_page_source_ids' => [$page->id],
+        ]);
+        $this->actingAs($owner)->put(self::ADMIN, $input)->assertSessionHasErrors('source_ids');
+        $input['source_ids'] = [$feed->id, $page->id];
+        $this->put(self::ADMIN, $input)->assertSessionHasNoErrors();
+
+        $this->getJson(self::API.'/configuration')->assertOk()->assertJsonCount(2, 'sources')
+            ->assertJsonPath('sources.0.feed_url', $feed->feed_url)->assertJsonPath('sources.0.article_pages_allowed', false)
+            ->assertJsonPath('sources.1.feed_url', null)->assertJsonPath('sources.1.article_pages_allowed', true)
+            ->assertJsonPath('settings.reading_depth', 'headlines')->assertJsonPath('candidate_limit', 15);
+        $claimed = $this->postJson(self::API.'/runs', ['request_id' => (string) Str::uuid()])->assertCreated()
+            ->assertJsonPath('scope.reading_depth', 'headlines')->assertJsonPath('scope.candidate_limit', 15)
+            ->assertJsonPath('scope.sources.1.id', $page->id)->json();
+        $run = self::API.'/runs/'.$claimed['run_id'];
+        $candidates = array_map(fn (int $id) => [
+            'source_id' => $feed->id, 'external_key' => "candidate-$id", 'source_url' => $feed->url."candidate-$id",
+        ], range(1, 15));
+        $this->postJson($run.'/duplicates', ['items' => $candidates])->assertOk()->assertJsonCount(15, 'items');
+        $this->postJson($run.'/duplicates', ['items' => [$candidates[0]]])->assertTooManyRequests();
+        $this->submit($run, $this->article($feed, 'headlines'))->assertConflict();
+        $this->putJson($run.'/receipt', ['request_id' => (string) Str::uuid(), 'status' => 'completed'])
+            ->assertOk()->assertJsonPath('counts.candidates_checked', 15)->assertJsonPath('counts.drafts', 0);
+
+        $input['configuration_version'] = $this->settingsInput()['configuration_version'];
+        $input['reading_depth'] = 'deep';
+        $this->put(self::ADMIN, $input)->assertSessionHasNoErrors();
+        $this->travel(6)->hours();
+        $run = $this->claim();
+        $this->submit($run, $this->article($feed, 'blocked-page'), ['reading_method' => 'article_page'])
+            ->assertUnprocessable()->assertJsonValidationErrors('evidence.reading_method');
+        $this->submit($run, $this->article($page, 'blocked-feed'))
+            ->assertUnprocessable()->assertJsonValidationErrors('evidence.reading_method');
+
+        $places = $this->postJson(self::API.'/locations', ['names' => ['Brandon', 'Winnipeg']])->assertOk()->json('items');
+        $article = $this->article($page, 'verified-places') + ['location_id' => $places[0]['id'], 'location_ids' => [$places[1]['id']]];
+        $id = $this->submit($run, $article, ['reading_method' => 'article_page'])->assertCreated()->assertJsonPath('outcome', 'draft')->json('id');
+        $this->assertDatabaseHas('news_articles', ['id' => $id, 'status' => 'draft', 'location_id' => $places[0]['id']]);
+        $this->assertDatabaseHas('news_article_locations', ['news_article_id' => $id, 'location_id' => $places[1]['id']]);
+        $this->putJson($run.'/receipt', ['request_id' => (string) Str::uuid(), 'status' => 'completed'])
+            ->assertOk()->assertJsonPath('counts.drafts', 1)->assertJsonPath('counts.published', 0);
+        $this->actingAs(User::factory()->create(['role' => 'news_editor']))->get('https://canadamb.ca/admin/news')
+            ->assertOk()->assertSee($article['title']);
+    }
+
     private function activate(array $settings = []): void
     {
         $this->travelTo(Carbon::parse('2026-12-26T17:00:00Z'));
-        $this->artisan('migrate', ['--path' => 'database/news-automation'])->assertSuccessful();
-        $this->artisan('migrate', ['--path' => 'database/news-automation'])->assertSuccessful();
+        $path = is_dir(database_path('news-automation')) ? 'database/news-automation' : 'database/migrations';
+        $this->artisan('migrate', ['--path' => $path])->assertSuccessful();
+        $this->artisan('migrate', ['--path' => $path])->assertSuccessful();
         $this->withToken(self::TOKEN);
         config(['news-automation.token' => self::TOKEN, 'news-automation.intake_approved' => true]);
         $settings = array_replace(NewsAutomationSettings::DEFAULTS, ['enabled' => true], $settings);
@@ -274,7 +348,10 @@ final class NewsAutomationTest extends TestCase
 
     private function source(string $host, bool $enabled = true, string $reuse = 'summary-permitted'): NewsSource
     {
-        return NewsSource::create(['name' => $host, 'url' => 'https://'.$host.'/', 'enabled' => $enabled, 'reuse' => $reuse]);
+        return NewsSource::create([
+            'name' => $host, 'url' => 'https://'.$host.'/', 'feed_url' => 'https://'.$host.'/rss',
+            'enabled' => $enabled, 'reuse' => $reuse,
+        ]);
     }
 
     private function claim(): string
@@ -299,6 +376,6 @@ final class NewsAutomationTest extends TestCase
 
     private function submit(string $run, array $article, array $evidence = []): TestResponse
     {
-        return $this->postJson($run.'/articles', ['request_id' => (string) Str::uuid(), 'article' => $article, 'evidence' => $evidence]);
+        return $this->postJson($run.'/articles', ['request_id' => (string) Str::uuid(), 'article' => $article, 'evidence' => $evidence + ['reading_method' => 'feed']]);
     }
 }

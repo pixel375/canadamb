@@ -87,7 +87,7 @@ Route::view('/photo-credits', 'photo-credits');
 Route::view('/about', 'pages.about');
 Route::view('/faq', 'pages.faq');
 Route::get('/contact', [ContactController::class, 'show']);
-Route::post('/contact', [ContactController::class, 'store'])->middleware(['throttle:4,1,contact-form', VerifyTurnstile::class.':contact']);
+Route::post('/contact', [ContactController::class, 'store'])->middleware(['throttle:contact-form', VerifyTurnstile::class.':contact']);
 Route::view('/safety', 'pages.safety');
 Route::view('/privacy-overview', 'pages.privacy-overview');
 Route::view('/policies', 'pages.policies');

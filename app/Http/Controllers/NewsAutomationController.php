@@ -53,7 +53,8 @@ final class NewsAutomationController extends Controller
         $rules = [
             'request_id' => 'required|uuid',
             'article' => 'required|array:'.implode(',', $articleKeys),
-            'evidence' => 'sometimes|array:source_published_at,confidence,verification,corroboration_url',
+            'evidence' => 'required|array:reading_method,source_published_at,confidence,verification,corroboration_url',
+            'evidence.reading_method' => 'required|in:feed,article_page',
             'evidence.source_published_at' => ['nullable', 'date_format:Y-m-d\TH:i:sP,Y-m-d\TH:i:s\Z'],
             'evidence.confidence' => 'nullable|in:confirmed,uncertain',
             'evidence.verification' => 'nullable|string|min:20|max:3000',

@@ -3,8 +3,8 @@
 namespace App\Support;
 
 use App\Models\NewsSource;
+use App\Support\NewsFeeds\FeedUrl;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 final class NewsAutomationSettings
@@ -20,6 +20,8 @@ final class NewsAutomationSettings
         'per_run_limit' => 10,
         'daily_limit' => 30,
         'breadth' => 'moderate',
+        'reading_depth' => 'standard',
+        'article_page_source_ids' => [],
         'mode' => 'review',
         'source_ids' => [],
     ];
@@ -31,7 +33,13 @@ final class NewsAutomationSettings
         'daily_limit' => [1, 100],
     ];
 
-    public const BREADTH = ['narrow' => 'Narrow', 'moderate' => 'Moderate', 'wide' => 'Wide'];
+    public const BREADTH = ['narrow' => 15, 'moderate' => 40, 'wide' => 80];
+
+    public const READING_DEPTHS = [
+        'headlines' => 'Headlines and snippets only',
+        'standard' => 'Standard summary research',
+        'deep' => 'Deeper permitted article reading',
+    ];
 
     public const MODES = ['review' => 'Editorial review', 'automatic' => 'Automatic for eligible articles'];
 
@@ -50,16 +58,38 @@ final class NewsAutomationSettings
         if (isset(self::BREADTH[$configured['breadth'] ?? ''])) {
             $settings['breadth'] = $configured['breadth'];
         }
+        if (isset(self::READING_DEPTHS[$configured['reading_depth'] ?? ''])) {
+            $settings['reading_depth'] = $configured['reading_depth'];
+        }
         if (isset(self::MODES[$configured['mode'] ?? ''])) {
             $settings['mode'] = $configured['mode'];
         }
 
-        $sourceIds = $configured['source_ids'] ?? [];
-        if (is_array($sourceIds)) {
-            $settings['source_ids'] = array_slice(array_values(array_unique(array_filter($sourceIds, fn ($id) => is_int($id) && $id > 0))), 0, self::MAX_SOURCES);
-        }
+        $settings['source_ids'] = self::sourceIds($configured['source_ids'] ?? []);
+        $settings['article_page_source_ids'] = array_values(array_intersect(
+            self::sourceIds($configured['article_page_source_ids'] ?? []),
+            $settings['source_ids'],
+        ));
 
         return $settings;
+    }
+
+    private static function sourceIds(mixed $ids): array
+    {
+        if (! is_array($ids)) {
+            return [];
+        }
+
+        return array_slice(array_values(array_unique(array_filter($ids, fn ($id) => is_int($id) && $id > 0))), 0, self::MAX_SOURCES);
+    }
+
+    public static function discoveryFeed(NewsSource $source): ?string
+    {
+        if ($source->feed_url === null || ! ($host = parse_url($source->url, PHP_URL_HOST))) {
+            return null;
+        }
+
+        return FeedUrl::normalize($source->feed_url, $host);
     }
 
     public static function eligibleSources(): Builder
@@ -73,6 +103,9 @@ final class NewsAutomationSettings
             'configuration_version' => 'required|string|size:64',
             'enabled' => 'required|boolean',
             'breadth' => ['required', Rule::in(array_keys(self::BREADTH))],
+            'reading_depth' => ['required', Rule::in(array_keys(self::READING_DEPTHS))],
+            'article_page_source_ids' => 'sometimes|array|list|max:'.self::MAX_SOURCES,
+            'article_page_source_ids.*' => 'required|integer|min:1|distinct',
             'mode' => ['required', Rule::in(array_keys(self::MODES))],
             'source_ids' => 'sometimes|array|list|max:'.self::MAX_SOURCES,
             'source_ids.*' => 'required|integer|min:1|distinct',
@@ -87,8 +120,7 @@ final class NewsAutomationSettings
 
     public static function schemaAvailable(): bool
     {
-        return Schema::hasColumns('news_automation_runs', ['run_id', 'request_id', 'status', 'scope', 'receipt_id'])
-            && Schema::hasColumns('news_automation_submissions', ['run_id', 'request_id', 'article_id', 'input_hash', 'outcome']);
+        return NewsAutomationSchema::ready();
     }
 
     public static function token(): ?string

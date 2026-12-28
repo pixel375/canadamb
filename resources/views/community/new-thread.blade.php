@@ -1,6 +1,6 @@
 <?php
     $composerSite = request()->attributes->get('site');
-    $newcomerComposer = config('network.prelaunch') && $postType === 'discussion' && $suggestedCategory === \App\Support\Community::NEWCOMER_CATEGORY;
+    $newcomerComposer = $postType === 'discussion' && $suggestedCategory === \App\Support\Community::NEWCOMER_CATEGORY;
     $browsePlace = \App\Support\LocationScope::currentBrowsing($composerSite);
     $locationParams = $composerSite->isNetwork() && $browsePlace ? ['location' => $browsePlace->slug] : \App\Support\LocationScope::preserveAll([]);
 ?>

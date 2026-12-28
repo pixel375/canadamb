@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\ContactController;
 use App\Models\CommunityReply;
 use App\Models\Site;
 use App\Support\BrowseReturn;
@@ -28,6 +29,10 @@ final class VerifyTurnstile
 
         $message = $this->turnstile->ready() ? Turnstile::RETRY_MESSAGE : Turnstile::UNAVAILABLE_MESSAGE;
 
+        if ($action === 'contact' && ! $request->expectsJson()) {
+            return ContactController::recover($request, [Turnstile::ERROR => $message]);
+        }
+
         throw ValidationException::withMessages([Turnstile::ERROR => $message])->redirectTo($this->returnPath($request, $action));
     }
 
@@ -38,6 +43,18 @@ final class VerifyTurnstile
         $property = $parameter('property');
         $site = $request->attributes->get('site');
 
+        if ($action === 'reset-password') {
+            $token = $request->input('token');
+            if (! is_string($token) || ! ctype_alnum($token) || strlen($token) > 255) {
+                return '/forgot-password';
+            }
+
+            $email = $request->input('email');
+            $query = is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+                ? '?'.http_build_query(['email' => $email], '', '&', PHP_QUERY_RFC3986) : '';
+
+            return '/reset-password/'.$token.$query;
+        }
         $fallback = match ($action) {
             'register', 'login', 'forgot-password' => '/'.$action,
             'marketplace-create' => '/marketplace/new',
@@ -56,12 +73,22 @@ final class VerifyTurnstile
             'contact' => '/contact#send-message',
         };
 
-        if (! $site instanceof Site || in_array($action, ['contact', 'discussion-reply', 'event-create'], true)) {
+        if (! $site instanceof Site || in_array($action, ['contact', 'discussion-reply'], true)) {
             return $fallback;
         }
         $candidate = $request->headers->get('referer') ?? $request->session()->previousUrl();
         $previous = NetworkUrl::pathOn($site, $candidate);
         $path = parse_url($previous ?? '', PHP_URL_PATH);
+        if ($action === 'event-create' && $path === '/community/new') {
+            parse_str(parse_url($previous, PHP_URL_QUERY) ?? '', $query);
+
+            return ($query['type'] ?? null) === 'event' ? $previous : $fallback;
+        }
+        if ($action === 'discussion-create' && $path === '/community/new') {
+            parse_str(parse_url($previous, PHP_URL_QUERY) ?? '', $query);
+
+            return ($query['type'] ?? null) === 'event' ? $fallback : $previous;
+        }
         $allowed = $path === $fallback || match ($action) {
             'property-create' => preg_match('~\A/account/properties/[0-9]+/duplicate\z~', $path ?: '') === 1,
             'property-submit' => $property !== '' && $path === $fallback.'/edit',
@@ -70,7 +97,7 @@ final class VerifyTurnstile
             default => false,
         };
 
-        return $allowed ? $path : $fallback;
+        return $allowed ? $previous : $fallback;
     }
 
     private function replyPath(Request $request, string $thread): string

@@ -136,6 +136,31 @@ jobs:
         run: |
           php tests/Browser/seed-recommendation-fixtures.php
           node tests/Browser/prelaunch-recommendations.cjs
+      - name: Verify Contact and Turnstile recovery in Chromium
+        env:
+          APP_URL: http://canadamb.localhost:8003
+          CANADAMB_CONTACT_FORM_MAIL_ENABLED: 'true'
+          CANADAMB_TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA'
+          MAIL_HOST: smtp.hostinger.com
+          MAIL_PORT: '465'
+          MAIL_SCHEME: smtps
+          MAIL_USERNAME: browser-qa@canadamb.ca
+          MAIL_PASSWORD: browser-fixture-only
+          MAIL_FROM_ADDRESS: browser-qa@canadamb.ca
+        run: |
+          php tests/Browser/seed-contact-turnstile.php
+          php artisan serve --host=127.0.0.1 --port=8003 --no-reload > contact-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8003/contact >/dev/null; then
+              node tests/Browser/prelaunch-contact-turnstile.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat contact-server.log
+          exit 1
       - name: Preserve screenshots and local logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -146,6 +171,7 @@ jobs:
             navigation-server.log
             staged-server.log
             newcomer-server.log
+            contact-server.log
             storage/logs/laravel.log
           if-no-files-found: ignore
       - name: Stop disposable server

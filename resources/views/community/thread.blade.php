@@ -12,7 +12,7 @@
 
         @if($item->category === \App\Support\Community::NEWCOMER_CATEGORY)
             @include('newcomers.discussion-safety')
-            @if(config('network.prelaunch'))<p><a class="text-link" href="/move-to-manitoba/discussions">Back to newcomer discussions</a> · <a class="text-link" href="/move-to-manitoba">Official newcomer resources</a></p>@endif
+            <p><a class="text-link" href="/move-to-manitoba/discussions">Back to newcomer discussions</a> · <a class="text-link" href="/move-to-manitoba">Official newcomer resources</a></p>
         @endif
 
         <div class="discussion-thread-layout">
@@ -93,8 +93,8 @@
                 </header>
                 @forelse($replies as $reply)
                     <article class="discussion-reply" id="reply-{{ $reply->id }}">
-                        @if(! in_array($reply->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
-                            <p class="field-note"><em>Comment removed</em></p>
+                        @if(! $reply->legacy_removed && ! in_array($reply->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
+                            <p class="field-note"><em>Comment removed.</em></p>
                         @else
                         @if($reply->status === 'approved' && (int) $reply->author_id !== auth()->id())<span class="discussion-report"><x-content-report-link type="reply" :target="$reply->id" :reports-enabled="$reportsEnabled" compact/></span>@endif
                         <x-member-avatar :member="$reply->author" class="discussion-avatar discussion-reply-avatar"/>
@@ -111,7 +111,7 @@
                             </div>
                             @if($parent = $parents[$reply->id] ?? null)
                                 @if(! in_array($parent->status, \App\Models\CommunityReply::DISCUSSION_STATUSES, true))
-                                    <div class="discussion-parent-reference"><small>Replying to</small><em>{{ in_array($parent->status, ['withdrawn', 'rejected'], true) ? 'Comment removed' : 'Comment unavailable' }}</em></div>
+                                    <div class="discussion-parent-reference"><small>Replying to</small><em>{{ in_array($parent->status, ['withdrawn', 'rejected'], true) ? 'Comment removed.' : 'Comment unavailable' }}</em></div>
                                 @else
                                 <a class="discussion-parent-reference" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/replies/'.$parent->id, $browseContext) }}">
                                     <small>Replying to {{ $parent->author_name ?? 'Former member' }}</small>
@@ -123,7 +123,7 @@
                                 </a>
                                 @endif
                             @endif
-                            @if($reply->status === \App\Models\CommunityReply::STATUS_REMOVED)
+                            @if($reply->status !== 'approved')
                                 <p class="field-note"><em>Comment removed.</em></p>
                             @else
                                 <p class="prose-text" data-reply-text>{{ $reply->body }}</p>

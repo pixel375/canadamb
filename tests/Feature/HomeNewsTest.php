@@ -48,6 +48,7 @@ class HomeNewsTest extends TestCase
         ] as [$host, $home, $index, $headline, $geography, $ids]) {
             $page = $this->get($host.$home)->assertOk()
                 ->assertViewHas('articles', fn ($articles) => $articles->modelKeys() === $ids)
+                ->assertSee('href="'.$index.'" class="home-explore-link"', false)
                 ->assertSee('href="'.$index.'">All news</a>', false)
                 ->assertSee('href="'.$headline.'"', false)
                 ->assertSee('<p class="section-label">'.$geography.'</p>', false)
@@ -71,6 +72,7 @@ class HomeNewsTest extends TestCase
         foreach (['https://canadamb.ca/' => '/news', 'https://brandonmb.ca/' => '/news', 'https://canadamb.ca/?location=virden' => '/news?location=virden'] as $home => $index) {
             $page = $this->get($home)->assertOk()
                 ->assertSee('No published news here yet')
+                ->assertSee('href="'.$index.'" class="home-explore-link"', false)
                 ->assertSee('href="'.$index.'">All news</a>', false)
                 ->assertDontSee('class="panel home-news-card"', false);
             $this->assertSame(1, substr_count($page->getContent(), '>All news</a>'));
@@ -89,6 +91,7 @@ class HomeNewsTest extends TestCase
         $this->get('https://brandonmb.ca/')->assertOk()
             ->assertViewHas('articles', fn ($articles) => $articles->isEmpty())
             ->assertDontSee('id="news-title"', false)
+            ->assertDontSee('href="/news" class="home-explore-link"', false)
             ->assertDontSee('>All news</a>', false)
             ->assertDontSee($article->title);
         $this->get('https://brandonmb.ca/news')->assertNotFound();

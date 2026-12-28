@@ -14,7 +14,7 @@
         // should not create an unlimited set of indexable discovery pages.
         $seoFiltered = $seoLanding && (request()->query->count() > 0 || request()->attributes->get('ignored_public_location_filter', false));
         $seoCanonical = $canonical ?? (request()->is('/') ? \App\Support\NetworkUrl::to($site) : ($seoLanding && !$seoFiltered ? \App\Support\NetworkUrl::to($site, '/'.request()->path()) : null));
-        $seoNoindex = $preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*');
+        $seoNoindex = $preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies', 'move-to-manitoba/discussions') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*');
         $publicShareImage = !$seoNoindex && $canonical && $shareImage && str_starts_with($shareImage, $canonical.'/') ? $shareImage : null;
     @endphp
     @php($iconVersion = \App\Support\NetworkBranding::iconVersion($networkSettings))
@@ -223,6 +223,7 @@
                 @endif
                 @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="17"/> Events</a>@endif
                 <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}" @if(request()->is('communities')) aria-current="page" @endif><x-icon name="map" size="17"/> <span>Communities</span></a>
+                <a href="/move-to-manitoba" @if(request()->is('move-to-manitoba', 'move-to-manitoba/*')) aria-current="page" @endif><span>Move to Manitoba</span></a>
             </nav>
             @unless($isPreview)
                 <a class="scope-link" href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="pin" size="17"/> <span>{{ $site->location?->name ?? $browsePlace?->name ?? 'All Manitoba' }}</span></a>
@@ -295,6 +296,7 @@
         @if(!($networkSettings['modules']['community'] ?? false) && ($networkSettings['modules']['events'] ?? false))<a href="{{ $browseLink('/events') }}"><x-icon name="calendar" size="20"/> Events</a>@endif
         <hr>
         <a href="{{ \App\Support\LocationScope::detailUrl('/communities') }}"><x-icon name="map" size="20"/> Communities</a>
+        <a href="/move-to-manitoba" aria-current="{{ request()->is('move-to-manitoba', 'move-to-manitoba/*') ? 'page' : 'false' }}"><x-icon name="map" size="20"/> Move to Manitoba</a>
 
         @auth
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}"><x-icon name="person" size="20"/> My Profile</a>
@@ -426,7 +428,7 @@
             @else<a href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">Communities</a>@endif
             <a href="/about">About us</a>
         <a href="/faq">FAQ</a>
-        @if(config('network.prelaunch'))<a href="/move-to-manitoba">Move to Manitoba</a>@endif
+        <a href="/move-to-manitoba">Move to Manitoba</a>
             <a href="/contact">Contact us</a>
             <a href="/safety">Safety</a>
             <a href="/privacy-overview">Privacy</a>

@@ -23,7 +23,6 @@ class MoveToManitobaController extends Controller
 {
     public function guide(Request $request, NetworkSettings $settings, string $section = 'overview')
     {
-        $this->ensurePreview();
         $site = $request->attributes->get('site');
         $page = NewcomerGuide::page($section, $settings->published());
 
@@ -38,15 +37,15 @@ class MoveToManitobaController extends Controller
 
     public function legacy(Request $request): Response
     {
-        $this->ensurePreview();
         $section = in_array($request->route('legacy'), ['contacts', 'settle'], true) ? 'daily-life' : 'overview';
 
-        return $this->privateResponse(redirect(config('newcomer_guide.'.$section.'.path'), 301));
+        $response = redirect(config('newcomer_guide.'.$section.'.path'), 301);
+
+        return config('network.prelaunch') ? $this->privateResponse($response) : $response;
     }
 
     public function discussions(Request $request, Community $community)
     {
-        $this->ensurePreview();
         $site = $request->attributes->get('site');
         abort_unless($community->enabled($site, 'community'), 404);
 
@@ -144,15 +143,11 @@ class MoveToManitobaController extends Controller
         return $resources;
     }
 
-    private function ensurePreview(): void
-    {
-        // Existing network password protection applies to all preview pages.
-        abort_unless(config('network.prelaunch'), 404);
-    }
-
     private function page(string $view, string $path, array $data): Response
     {
-        return $this->privateResponse(response()->view($view, $data + ['canonical' => NetworkUrl::to(NetworkUrl::main(), $path)]));
+        $response = response()->view($view, $data + ['canonical' => NetworkUrl::to(NetworkUrl::main(), $path)]);
+
+        return config('network.prelaunch') ? $this->privateResponse($response) : $response;
     }
 
     private function privateResponse(Response $response): Response

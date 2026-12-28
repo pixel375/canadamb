@@ -31,7 +31,7 @@ class SecurityHeaders
         // Filtered discovery variants receive an HTTP directive as well as HTML metadata.
         $filteredDiscovery = $request->is('/', 'marketplace', 'businesses', 'business-updates', 'community', 'jobs', 'events', 'news', 'real-estate', 'communities', 'faq', 'about', 'contact', 'safety', 'privacy-overview', 'photo-credits')
             && ($request->query->count() > 0 || $request->attributes->get('ignored_public_location_filter', false));
-        if ($filteredDiscovery || $request->is('users/*')) {
+        if ($filteredDiscovery || $request->is('users/*', 'move-to-manitoba/discussions')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
         if (config('network.staging') || ! config('network.public_indexing_enabled') || $request->is('admin', 'admin/*', 'api', 'api/*', 'auth', 'auth/*', 'oauth', 'oauth/*', 'account', 'account/*', 'policies', 'login', 'logout', 'register', 'forgot-password', 'reset-password', 'reset-password/*', 'email/*') || $request->user()) {

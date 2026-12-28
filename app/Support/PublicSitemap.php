@@ -83,8 +83,13 @@ final class PublicSitemap
 
     private static function fixedPages(Site $site): array
     {
-        return array_map(fn (string $path) => NetworkUrl::to($site, $path),
-            ['/', '/communities', '/faq', '/about', '/contact', '/safety', '/privacy-overview', '/photo-credits']);
+        $paths = ['/', '/communities', '/faq', '/about', '/contact', '/safety', '/privacy-overview', '/photo-credits'];
+        // The shared guides use the network canonical on both portals.
+        if ($site->isNetwork()) {
+            $paths = array_merge($paths, array_column(config('newcomer_guide'), 'path'));
+        }
+
+        return array_map(fn (string $path) => NetworkUrl::to($site, $path), $paths);
     }
 
     private function visible(Site $site, string $module): ?Builder

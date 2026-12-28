@@ -1,19 +1,18 @@
 # Turnstile on CanadaMB and BrandonMB
 
-Turnstile starts off. The network owner sets the public key, master switch and protected form groups in **Global settings**. Changes publish immediately across both websites. Existing access, validation, moderation and rate limits still apply.
+Turnstile starts off. The network owner can manage both portals from [Global settings](https://canadamb.ca/admin/settings#turnstile).
 
-## Prepare and test
+1. Create one Managed widget in Cloudflare. Add `canadamb.ca` and `brandonmb.ca` to its allowed hostnames. Keep the secret in the protected Hostinger environment as `CANADAMB_TURNSTILE_SECRET_KEY` and refresh the Laravel configuration cache. [Cloudflare hostname setup](https://developers.cloudflare.com/turnstile/additional-configuration/hostname-management/)
+2. Enter the public site key in [Global settings](https://canadamb.ca/admin/settings#turnstile) and save with **Enable verification** unchecked.
+3. Sign in as the owner on both portals. Complete the [CanadaMB test](https://canadamb.ca/admin/settings/turnstile/test) and the [BrandonMB test](https://brandonmb.ca/admin/settings/turnstile/test), then reload Global settings. Each proof is valid for 24 hours for that key pair.
+4. Select the form groups, check **Enable verification** and save. Confirm that a protected form on each portal submits after a fresh challenge. The identity group covers registration, sign-in, requesting a password reset and setting a new password from the reset link. BrandonMB sign-in and recovery continue through CanadaMB.
 
-1. In the owner's Cloudflare account, create a Managed Turnstile widget for the exact hostnames canadamb.ca and brandonmb.ca.
-2. Set CANADAMB_TURNSTILE_SECRET_KEY in the protected Hostinger Laravel environment. Refresh the deployment's Laravel configuration cache after changing an environment value.
-3. In Global settings, enter the widget's public site key and save with **Enable verification** unchecked.
-4. Use the owner-only test links in the settings panel. Sign in as the network owner on both websites, submit both tests, then reload Global settings. Each result is valid for 24 hours for that key pair.
-5. Select the groups to protect, check **Enable verification** and save. Visit a protected form on each host and verify that it submits with a fresh challenge. Contact also requires its independent mail settings and send limits.
+To pause, clear **Enable verification** and save. If sign-in is unavailable, set `CANADAMB_TURNSTILE_FORCE_OFF=true` in protected hosting and refresh the Laravel configuration cache. The override pauses verification on both portals and temporarily pauses contact form delivery. The owner test pages remain available. To rotate the credentials, pause first, replace the secret and public key, test both sites, then re-enable verification and clear the hosting override.
 
-The real owner tests require the trusted hostname and assigned action in the Siteverify response. Cloudflare dummy keys return a placeholder hostname and omit the action. Automated tests use official dummy keys with fake Siteverify responses. [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+GitHub Actions uses controlled browser callbacks, synthetic Siteverify responses and an in-memory mail transport. The live owner tests use the real Cloudflare key pair. Cloudflare dummy validation omits the action and returns a placeholder hostname. [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 
-## Pause protection or rotate credentials
+## Contact form delivery
 
-Use the master switch in Global settings for a network-wide pause. If administration is unavailable, set CANADAMB_TURNSTILE_FORCE_OFF=true in the protected hosting environment and refresh the Laravel configuration cache. The hosting override pauses enforcement on both sites, including the send form for contact. Owner test pages remain available to verify credentials during the pause.
+Contact Us uses the portal support address, falling back to CanadaMB’s configured support inbox, with the visitor’s email in Reply-To. The application reuses the existing authenticated Hostinger profile at `smtp.hostinger.com:465` over SMTPS. [Hostinger SMTP settings](https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/)
 
-For rotation, pause enforcement, install the replacement secret in the protected environment, and save the public site key with verification off. Complete both owner tests with the replacement pair before re-enabling the selected groups. Remove any hosting override and refresh the Laravel configuration cache when the sites are ready to enforce.
+After the two Turnstile tests pass, enable the Contact form group. After approval for delivery, set `CANADAMB_CONTACT_FORM_MAIL_ENABLED=true` in the protected hosting environment and refresh Laravel's configuration cache. Delivery requires a valid challenge. Leave production delivery off until authorized to perform a controlled acceptance send to the configured support inbox. The direct support email is available while online delivery is off.

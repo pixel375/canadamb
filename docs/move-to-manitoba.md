@@ -1,8 +1,8 @@
 # Move to Manitoba
 
-## Current private guide
+## Current guide
 
-Move to Manitoba has four pages on CanadaMB and BrandonMB. The existing private preview gate applies to guides and legacy redirects. Navigation stays on the current host, and guide metadata identifies the CanadaMB canonical URL. The existing newcomer discussion destination stays private and follows the community module and moderation rules.
+Move to Manitoba has four pages on CanadaMB and BrandonMB. Find them in primary navigation, the mobile menu, and the footer. The existing preview gate protects the guides and legacy redirects during prelaunch. Once public opening is authorized, the same URLs serve the guides. CanadaMB provides the canonical URLs and lists them in its sitemap once indexing is authorized. The newcomer discussion destination follows the existing community module and moderation rules and stays outside indexing.
 
 | Guide page | Route |
 | --- | --- |

@@ -36,9 +36,10 @@
             @php
                 $ownPreview = \App\Support\ModerationAccess::previewOwner(auth()->user()) && $item->members()->whereKey(auth()->id())->exists();
                 $verification = $ownPreview ? null : \App\Support\BusinessVerification::application($item->id, null);
+                $unclaimedImport = $verification === null && $item->isUnclaimedImport();
             @endphp
             @if($ownPreview)<p class="field-note">Approving your own test profile does not verify ownership.</p>@endif
-            <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :inbox-record="$recordKey" :business-verification="$verification" :requires-verification="! $ownPreview && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
+            <x-review-decision :action="'/admin/business-review/'.$item->id" :version="$item->profileVersion()" :inbox-record="$recordKey" :business-verification="$verification" :requires-verification="! $ownPreview && ! $unclaimedImport && (\App\Support\BusinessVerification::enabled() || $verification !== null)"/>
         @elseif($kind === 'business-updates')
             <x-review-decision :action="'/admin/business-updates/'.$item->id" :version="$item->reviewVersion()" :inbox-record="$recordKey"/>
         @else

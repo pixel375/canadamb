@@ -18,7 +18,7 @@ class MoveToManitobaTest extends TestCase
 
     protected $seed = true;
 
-    public function test_four_evergreen_guides_are_private_and_available_on_both_hosts(): void
+    public function test_four_evergreen_guides_respect_preview_and_public_indexing_on_both_hosts(): void
     {
         $this->enablePrivatePreview();
         $base = '/move-to-manitoba';
@@ -51,13 +51,34 @@ class MoveToManitobaTest extends TestCase
             $this->get($host.$base.'/communities-and-housing')->assertSee('Brandon skyline by JPark99')->assertSee('href="/photo-credits"', false);
         }
 
-        config(['network.prelaunch' => false]);
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => false]);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             foreach (array_keys($pages) as $path) {
-                $this->get($host.$path)->assertNotFound();
+                $this->get($host.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             }
-            $this->get($host.'/')->assertOk()->assertDontSee('href="/move-to-manitoba"', false);
-            $this->get($host.'/sitemap.xml')->assertOk()->assertDontSee('/move-to-manitoba');
+            $this->get($host.'/sitemap.xml')->assertNotFound()->assertDontSee('/move-to-manitoba');
+        }
+
+        config(['network.public_indexing_enabled' => true]);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $home = $this->get($host.'/')->assertOk();
+            $this->assertMatchesRegularExpression('~<nav aria-label="Primary navigation">.*?href="/move-to-manitoba"~s', $home->getContent());
+            $this->assertMatchesRegularExpression('~<nav class="site-drawer-nav"[^>]*>.*?href="/move-to-manitoba"~s', $home->getContent());
+            $sitemap = $this->get($host.'/sitemap.xml')->assertOk()->assertDontSee('/move-to-manitoba/discussions');
+            foreach (array_keys($pages) as $path) {
+                $this->get($host.$path)->assertOk()->assertHeaderMissing('X-Robots-Tag')
+                    ->assertDontSee('<meta name="robots" content="noindex, nofollow">', false)
+                    ->assertSee('rel="canonical" href="https://canadamb.ca'.$path.'"', false);
+                if ($host === 'https://canadamb.ca') {
+                    $sitemap->assertSee('<loc>'.$host.$path.'</loc>', false);
+                } else {
+                    $sitemap->assertDontSee('/move-to-manitoba');
+                }
+            }
+        }
+        $segments = $this->get('https://canadamb.ca/sitemap-pages-1.xml')->assertOk();
+        foreach (array_keys($pages) as $path) {
+            $segments->assertSee('<loc>https://canadamb.ca'.$path.'</loc>', false);
         }
     }
 
@@ -90,8 +111,8 @@ class MoveToManitobaTest extends TestCase
         }
 
         config(['network.prelaunch' => false]);
-        $this->get('https://canadamb.ca'.$base.'/countries/india')->assertNotFound();
-        $this->get('https://brandonmb.ca'.$base.'/contacts')->assertNotFound();
+        $this->get('https://canadamb.ca'.$base.'/countries/india')->assertStatus(301)->assertRedirect('https://canadamb.ca'.$base);
+        $this->get('https://brandonmb.ca'.$base.'/contacts')->assertStatus(301)->assertRedirect('https://brandonmb.ca'.$base.'/daily-life');
     }
 
     public function test_guide_links_keep_local_module_and_real_estate_gates(): void
@@ -230,7 +251,7 @@ class MoveToManitobaTest extends TestCase
         $this->actingAs($reader)->get($main.'/community/'.$thread->id)->assertSee('An independent newcomer reply for review.');
         $this->get($main.$path.'?topics=following')->assertOk()->assertSee($input['title']);
         config(['network.prelaunch' => false]);
-        $this->get($main.$path)->assertNotFound();
+        $this->get($main.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
     public function test_newcomer_search_shortcuts_never_expand_public_or_portal_scope(): void

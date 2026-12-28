@@ -71,6 +71,20 @@ if [[ -e "$ip_receipt" || -L "$ip_receipt" ]]; then
     fi
 fi
 
+news_receipt=deploy/approved-news-schema-base
+if [[ -e "$news_receipt" || -L "$news_receipt" ]]; then
+    [[ -f "$news_receipt" && ! -L "$news_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$news_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(cat "$news_receipt")
+        if ! bash deploy/check-news-schema-approval.sh . "$sha" "$baseline"; then
+            echo 'News schema approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

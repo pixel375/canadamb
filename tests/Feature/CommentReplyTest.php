@@ -6,6 +6,7 @@ use App\Models\CommunityReply;
 use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\Audit;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -111,6 +112,56 @@ class CommentReplyTest extends TestCase
             ], false)->assertDontSee('Delia North')->assertDontSee($removed->body)
                 ->assertDontSee('href="/users/'.$removedAuthor->id.'"', false)
                 ->assertDontSee('src="/users/'.$removedAuthor->id.'/avatar"', false);
+        }
+    }
+
+    public function test_legacy_author_withdrawals_preserve_only_proven_public_comment_tombstones(): void
+    {
+        config(['network.reply_links' => true]);
+        $threadAuthor = User::factory()->create();
+        $owner = User::factory()->create(['name' => 'Legacy Manitoba Author']);
+        $hiddenAuthor = User::factory()->create(['name' => 'Never Public Author']);
+        $formerAuthor = User::factory()->create(['name' => 'Anonymized Legacy Author']);
+        $thread = $this->thread($threadAuthor, 'brandon');
+
+        $legacy = $thread->replies()->create(['author_id' => $owner->id, 'body' => 'Formerly published reply text.']);
+        $legacy->forceFill(['status' => 'withdrawn'])->save();
+        Audit::record('community.reply.auto-approved', null, context: ['reply' => $legacy->id]);
+        Audit::record('community.reply.withdrawn', $owner->id, context: ['reply' => $legacy->id]);
+
+        $parent = $thread->replies()->create(['author_id' => $owner->id, 'body' => 'Formerly visible parent text.']);
+        $parent->forceFill(['status' => 'withdrawn'])->save();
+        $child = $thread->replies()->create(['author_id' => $threadAuthor->id, 'body' => 'Still published child reply.']);
+        $child->forceFill(['status' => 'approved'])->save();
+        DB::table('community_reply_links')->insert(['reply_id' => $child->id, 'parent_reply_id' => $parent->id]);
+        Audit::record('community.reply.withdrawn', $owner->id, context: ['reply' => $parent->id]);
+
+        $hidden = $thread->replies()->create(['author_id' => $hiddenAuthor->id, 'body' => 'Never published reply text.']);
+        $hidden->forceFill(['status' => 'withdrawn'])->save();
+        Audit::record('community.reply.withdrawn', $hiddenAuthor->id, context: ['reply' => $hidden->id]);
+        Audit::record('community.reply.approve', null, context: ['reply' => $hidden->id]);
+
+        $former = $thread->replies()->create(['author_id' => $formerAuthor->id, 'body' => 'Anonymized formerly visible text.']);
+        $former->forceFill(['status' => 'withdrawn'])->save();
+        Audit::record('community.reply.auto-approved', null, context: ['reply' => $former->id]);
+        Audit::record('community.reply.withdrawn', $formerAuthor->id, context: ['reply' => $former->id]);
+        $formerAuthor->delete();
+
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $url = $host.'/community/'.$thread->id;
+            $this->get($url)->assertOk()->assertSeeInOrder([
+                'id="reply-'.$legacy->id.'"', 'discussion-reply-avatar', $owner->name,
+                'datetime="'.$legacy->created_at->toIso8601String().'"', '<em>Comment removed.</em>',
+                'id="reply-'.$parent->id.'"', $owner->name, '<em>Comment removed.</em>',
+                'id="reply-'.$child->id.'"', '<em>Comment removed.</em>', $child->body,
+                'id="reply-'.$former->id.'"', 'Former member', '<em>Comment removed.</em>',
+            ], false)
+                ->assertDontSee('id="reply-'.$hidden->id.'"', false)
+                ->assertDontSee($hiddenAuthor->name)->assertDontSee($formerAuthor->name)
+                ->assertDontSee($legacy->body)->assertDontSee($parent->body)->assertDontSee($hidden->body)->assertDontSee($former->body)
+                ->assertDontSee('data-reply-to="'.$legacy->id.'"', false);
+            $this->get($url.'/replies/'.$legacy->id)->assertRedirect($url.'#reply-'.$legacy->id);
+            $this->get($url.'/replies/'.$hidden->id)->assertNotFound();
         }
     }
 

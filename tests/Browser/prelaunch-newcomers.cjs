@@ -6,7 +6,7 @@ const fs = require('node:fs');
     const check = (ok, message) => { if (!ok) throw new Error(message); };
     fs.mkdirSync('test-results', { recursive: true });
     try {
-        for (const width of [320, 390, 1440]) {
+        for (const width of [320, 390, 1024, 1440]) {
             for (const host of ['http://canadamb.localhost:8002', 'http://brandonmb.localhost:8002']) {
                 const context = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: false });
                 try {
@@ -50,12 +50,26 @@ const fs = require('node:fs');
                             label + ' overflows at ' + width + ' on ' + host + ': ' + JSON.stringify(layout));
                         check(new URL(page.url()).origin === host, label + ' unexpectedly switched domains');
                     };
+                    const newsScope = host.includes('brandon') ? '' : '?location=winnipeg';
+                    await page.goto(host + '/' + newsScope);
+                    const newsShortcut = page.locator('.home-explore-links').getByRole('link', { name: /^News/ });
+                    check(await newsShortcut.getAttribute('href') === '/news' + newsScope, 'Homepage News shortcut lost its scope');
+                    await assertLayout('Homepage with the News shortcut');
+                    await tap(newsShortcut, 'Explore News shortcut');
+                    check(new URL(page.url()).pathname === '/news' && new URL(page.url()).search === newsScope, 'News shortcut did not open scoped News');
+                    await assertLayout('News shortcut destination');
                     await page.goto(host);
                     check(await page.locator('.home-explore-link[href="/move-to-manitoba"]').count() === 0, 'Newcomer card should not occupy the homepage feature grid');
                     const footerLink = page.locator('footer.site-footer').getByRole('link', { name: 'Move to Manitoba', exact: true });
                     check(await footerLink.count() === 1 && await footerLink.isVisible(), 'Missing newcomer footer link');
                     await assertLayout('Homepage');
-                    await tap(footerLink, 'Newcomer footer link');
+                    if (width >= 1024) {
+                        const primaryLink = page.getByRole('navigation', { name: 'Primary navigation' })
+                            .getByRole('link', { name: 'Move to Manitoba', exact: true });
+                        await tap(primaryLink, 'Newcomer primary navigation link');
+                    } else {
+                        await tap(footerLink, 'Newcomer footer link');
+                    }
                     check(await page.getByRole('heading', { name: 'Move to Manitoba', exact: true }).isVisible(), 'Missing newcomer hub');
                     await assertLayout('Newcomer hub');
                     const navigation = page.getByRole('navigation', { name: 'Move to Manitoba guide' });

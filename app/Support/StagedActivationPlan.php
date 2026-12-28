@@ -27,7 +27,7 @@ final class StagedActivationPlan
 
     private const REVIEWED_MEMBER_IP_BLOB = '6efe76ad6261f6460e3effc09902a73390901ad6';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false): array
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -80,6 +80,13 @@ final class StagedActivationPlan
             $blockers[] = 'Missing proposal file: '.$missing;
         }
         $table = config('database.migrations.table', 'migrations');
+        $newsSchema = NewsAutomationSchema::inspect(
+            Schema::hasTable($table) ? DB::table($table)->pluck('migration')->all() : [],
+            $reviewedNewsSchema && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp,
+        );
+        if ($newsSchema['state'] === 'blocked') {
+            $blockers[] = 'News automation schema or exact reviewed migration files differ';
+        }
         if (! Schema::hasTable($table)) {
             $blockers[] = 'Missing migration history';
         } else {
@@ -92,7 +99,8 @@ final class StagedActivationPlan
             if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp)
                 && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory && ! $reviewedMemberIp)
                 && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedMemberIp)
-                && ! self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)) {
+                && ! self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
+                && ! ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (in_array(self::REVIEWED_MEMBER_IP_MIGRATION, $history, true)
@@ -122,6 +130,7 @@ final class StagedActivationPlan
             'manifest_sha256' => hash('sha256', json_encode($files, JSON_THROW_ON_ERROR)),
             'migrations' => $migrations,
             'other_rural_review' => $review,
+            'news_automation_schema' => $newsSchema,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }
