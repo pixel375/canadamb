@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
 
 const providerOrigin = 'https://challenges.cloudflare.com';
@@ -8,7 +9,8 @@ const providerFixture = String.raw`
     (() => {
         window.turnstile = {
             render(element, options) {
-                if (!element.matches('[data-turnstile-widget]') || options.action !== 'contact' ||
+                if (!element.matches('[data-turnstile-widget]') ||
+                    !['contact', 'discussion-reply', 'marketplace-report'].includes(options.action) ||
                     options.sitekey !== '1x00000000000000000000AA' || options.execution !== 'render' ||
                     options.appearance !== 'always' || options.retry !== 'auto' ||
                     options['refresh-expired'] !== 'auto' || options['refresh-timeout'] !== 'auto' ||
@@ -17,8 +19,12 @@ const providerFixture = String.raw`
                 }
                 const iframe = document.createElement('iframe');
                 iframe.title = 'Cloudflare Turnstile test fixture';
-                iframe.width = '150';
-                iframe.height = '65';
+                iframe.dataset.size = options.size;
+                iframe.style.display = 'block';
+                iframe.style.border = '0';
+                iframe.style.width = options.size === 'compact' ? '150px' : '100%';
+                iframe.style.minWidth = options.size === 'compact' ? '150px' : '300px';
+                iframe.height = options.size === 'compact' ? '140' : '65';
                 element.append(iframe);
                 window.challenge = { options, resets: 0 };
                 return 'contact-fixture';
@@ -178,6 +184,62 @@ async function checkRealWidget(page, url) {
     console.log('Visible Cloudflare dummy widget verified automatically on ' + new URL(url).hostname);
 }
 
+async function checkWidgetWidth(row, expectedSize) {
+    const iframe = row.locator('[data-turnstile-widget] iframe');
+    await iframe.waitFor({ state: 'visible' });
+    const { width, widgetWidth, size } = await row.evaluate(element => {
+        const frame = element.querySelector('iframe');
+        return { width: element.clientWidth, widgetWidth: frame.getBoundingClientRect().width, size: frame.dataset.size };
+    });
+    assert.equal(size, expectedSize ?? (width < 300 ? 'compact' : 'flexible'));
+    assert.ok(widgetWidth <= width + 1, 'Turnstile exceeds the space available to the form');
+}
+
+async function checkFormLayouts(page, origin) {
+    const { thread } = JSON.parse(readFileSync('test-results/discussion-photos.json', 'utf8'));
+    const { single } = JSON.parse(readFileSync('test-results/recommendation-fixtures.json', 'utf8'));
+    await page.route(url => url.href === scriptURL, deliverFixture);
+    await page.goto(origin + '/login');
+    await page.getByLabel('Email').fill('browser-notifications@example.test');
+    await page.locator('input[name="password"]').fill('browser-qa-password-only');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL(url => url.pathname !== '/login');
+
+    for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(origin + '/community/' + thread);
+        const composer = page.locator('#reply-composer');
+        const row = composer.locator('[data-turnstile-action="discussion-reply"]');
+        await checkWidgetWidth(row, width === 320 ? 'compact' : 'flexible');
+        assert.ok(await row.evaluate(element =>
+            element.previousElementSibling?.querySelector('textarea[name="body"]') &&
+            element.nextElementSibling?.matches('.discussion-reply-submit')));
+        const [widget, terms, submit] = await Promise.all([
+            row.boundingBox(),
+            composer.getByRole('link', { name: 'Terms of Service' }).boundingBox(),
+            composer.getByRole('button', { name: 'Post reply', exact: true }).boundingBox(),
+        ]);
+        assert.ok(terms.y >= widget.y + widget.height && submit.y >= widget.y + widget.height);
+        if (width !== 320) {
+            await composer.screenshot({
+                path: 'test-results/reply-turnstile-' + new URL(origin).hostname.split('.')[0] + '-' + width + '.png',
+                animations: 'disabled',
+            });
+        }
+
+        await page.goto(origin + '/contact');
+        await checkWidgetWidth(page.locator('[data-turnstile-action="contact"]'));
+        await page.goto(origin + '/marketplace/' + single);
+        const report = page.locator('details.seller-report');
+        const reportWidget = report.locator('[data-turnstile-action="marketplace-report"]');
+        assert.equal(await report.getAttribute('open'), null);
+        await reportWidget.locator('iframe').waitFor({ state: 'attached' });
+        await report.locator('summary').click();
+        await checkWidgetWidth(reportWidget);
+    }
+    console.log('Turnstile reply, contact and listing report layouts passed at three widths on ' + new URL(origin).hostname);
+}
+
 (async () => {
     const browser = await chromium.launch({ headless: true });
     try {
@@ -194,6 +256,12 @@ async function checkRealWidget(page, url) {
                     }
                 }
                 console.log('Turnstile first submit, recovery and duplicate prevention passed on ' + host);
+                const layoutPage = await context.newPage();
+                try {
+                    await checkFormLayouts(layoutPage, new URL(url).origin);
+                } finally {
+                    await layoutPage.close();
+                }
             } finally {
                 await context.close();
             }

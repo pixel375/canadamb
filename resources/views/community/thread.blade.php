@@ -173,11 +173,10 @@
                     <label for="discussion-reply-body"><span id="discussion-reply-label">Your reply</span>
                         <textarea id="discussion-reply-body" data-character-count name="body" required minlength="5" maxlength="3000" rows="5" aria-labelledby="discussion-reply-label" aria-describedby="discussion-reply-count" placeholder="Share your thoughts with the community...">{{ old('body') }}</textarea><small id="discussion-reply-count" class="field-note" data-character-feedback>Up to 3,000 characters</small>
                     </label>
+                    <x-turnstile action="discussion-reply" />
                     <div class="discussion-reply-submit">
-
                         <x-posting-terms/>
-            <x-turnstile action="discussion-reply" />
-            <button class="button button-primary" type="submit"> Post reply</button>
+                        <button class="button button-primary" type="submit">Post reply</button>
                     </div>
                 </form>
             @elseif(auth()->check())

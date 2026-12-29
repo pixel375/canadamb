@@ -22,5 +22,5 @@ $profile = app(Turnstile::class)->credentialProfile($key);
 Site::where('code', 'network')->update(['contact_email' => 'browser-support@example.test']);
 $owner = User::factory()->create(['role' => 'super_admin']);
 app(NetworkSettings::class)->savePublished($owner->id, fn (array $current) => array_replace($current, [
-    'turnstile' => ['site_key' => $key, 'enabled' => true, 'groups' => ['contact' => true], 'profile' => $profile],
+    'turnstile' => ['site_key' => $key, 'enabled' => true, 'groups' => ['contact' => true, 'community' => true, 'reports' => true], 'profile' => $profile],
 ]));

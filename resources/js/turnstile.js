@@ -41,6 +41,17 @@ function loadTurnstile() {
     return loading;
 }
 
+function widgetSize(container) {
+    let width = container.clientWidth;
+    const disclosure = width === 0 ? container.closest('details:not([open])') : null;
+    if (disclosure) {
+        const style = getComputedStyle(disclosure);
+        width = disclosure.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    }
+
+    return width < 300 ? 'compact' : 'flexible';
+}
+
 function prepare(form, container) {
     const mount = container.querySelector('[data-turnstile-widget]');
     const status = container.querySelector('[data-turnstile-status]');
@@ -99,7 +110,7 @@ function prepare(form, container) {
                 appearance: 'always',
                 execution: 'render',
                 theme: 'auto',
-                size: container.clientWidth < 300 ? 'compact' : 'flexible',
+                size: widgetSize(container),
                 retry: 'auto',
                 'refresh-expired': 'auto',
                 'refresh-timeout': 'auto',

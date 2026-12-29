@@ -56,8 +56,16 @@ const fs = require('node:fs');
                     price: content.querySelector('.listing-price').textContent.trim(),
                     meta: content.querySelector('.listing-meta').textContent.replace(/\s+/g, ' ').trim(),
                 }));
-                check(summary.tags.join() === 'H3,P,P' && summary.title === 'QA sparse recommendation no photo'
+                check(summary.tags.join() === 'H3,P,P' && summary.title === 'QA Console'
                     && summary.price === '$10' && /^Brandon · .+ ago$/.test(summary.meta), 'Card does not show title, price and location with age in order');
+                check(await sparse.locator('.listing-content').evaluate(content => {
+                    const title = content.querySelector('h3');
+                    const titleBox = title.getBoundingClientRect();
+                    const price = content.querySelector('.listing-price').getBoundingClientRect();
+                    const gap = price.top - titleBox.bottom;
+                    return titleBox.height <= parseFloat(getComputedStyle(title).lineHeight) + 1
+                        && gap >= 0 && gap <= 2;
+                }), 'Short card title reserves space above the price at ' + host + ' ' + width);
                 check(!(await sparse.textContent()).includes('QA hidden card brand'), 'Card leaked a category specification');
                 const one = await geometry(sparse);
                 check(one.columns === columns && one.width <= one.grid / columns + 1, 'Sparse card stretched at ' + host + ' ' + width);
@@ -72,12 +80,19 @@ const fs = require('node:fs');
                 const longTitle = full.locator('.listing-card-title').filter({ hasText: 'WWWW' });
                 check(await longTitle.evaluate(title => {
                     const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
-                    return title.getBoundingClientRect().height <= lineHeight * 2 + 1
+                    return Math.abs(title.getBoundingClientRect().height - lineHeight * 2) <= 1
                         && title.scrollHeight > title.clientHeight;
                 }), 'Long card name was not clamped to two lines');
                 check(await full.locator('.listing-meta').evaluateAll(lines => lines.every(line =>
                     [...line.children].every(element => Math.abs(element.getBoundingClientRect().top - line.firstElementChild.getBoundingClientRect().top) < 1),
                 )), 'Location and age wrapped on a card');
+                check(await full.locator('.listing-card').evaluateAll(cards => cards.every(card => {
+                    const row = card.getBoundingClientRect();
+                    return cards.every(other => {
+                        const box = other.getBoundingClientRect();
+                        return Math.abs(row.top - box.top) > 1 || Math.abs(row.height - box.height) <= 1;
+                    });
+                })), 'Cards in the same row have different heights');
                 const many = await geometry(full);
                 check(many.columns === columns && Math.abs(one.width - many.width) <= 1
                     && many.widths.every(w => Math.abs(w - one.width) <= 1), 'Recommendation dimensions changed with item count at ' + host + ' ' + width);

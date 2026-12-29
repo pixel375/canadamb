@@ -45,7 +45,7 @@ $make = function (string $title, string $category, bool $photo = false, array $a
     return $item;
 };
 $single = $make('QA sparse recommendation anchor', 'gaming', true, ['brand' => 'QA console maker', 'platform' => 'QA portable platform']);
-$make('QA sparse recommendation no photo', 'gaming', false, ['brand' => 'QA hidden card brand']);
+$make('QA Console', 'gaming', false, ['brand' => 'QA hidden card brand']);
 $multiple = $make('QA populated recommendation anchor', 'collectibles');
 for ($i = 1; $i <= 4; $i++) {
     $title = 'QA populated recommendation '.$i;

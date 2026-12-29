@@ -215,7 +215,7 @@ html.listing-lightbox-open { overflow: hidden; }
 @media (max-width: 580px) { .listing-detail-aside { grid-template-columns: 1fr; } .listing-lightbox-inner { padding: 8px; } .listing-lightbox-stage { gap: 4px; } .listing-gallery-arrow { width: 34px; } }
 .listing-content { padding: 13px 14px 15px; }
 .listing-content h3 { overflow-wrap: anywhere; }
-.listing-card h3 { line-height: 1.25; min-block-size: 2.5em; }
+.listing-card h3 { line-height: 1.25; }
 .listing-card h3 a { display: block; }
 .listing-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .listing-price { color: var(--link); font-size: 1.08rem; font-weight: 800; }
