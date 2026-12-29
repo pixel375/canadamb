@@ -1,4 +1,4 @@
-@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false, 'seoTitleOverride' => null, 'shareImage' => null])
+@props(['title' => null, 'description' => null, 'canonical' => null, 'preview' => false, 'location' => null, 'mainClass' => null, 'structuredData' => null, 'chat' => false, 'seoTitleOverride' => null, 'shareKind' => null, 'shareId' => null, 'shareAlt' => null])
 <!doctype html>
 <html lang="en-CA">
 <head>
@@ -15,7 +15,9 @@
         $seoFiltered = $seoLanding && (request()->query->count() > 0 || request()->attributes->get('ignored_public_location_filter', false));
         $seoCanonical = $canonical ?? (request()->is('/') ? \App\Support\NetworkUrl::to($site) : ($seoLanding && !$seoFiltered ? \App\Support\NetworkUrl::to($site, '/'.request()->path()) : null));
         $seoNoindex = $preview || config('network.prelaunch') || config('network.staging') || ! config('network.public_indexing_enabled') || auth()->check() || request()->is('policies', 'move-to-manitoba/discussions') || $seoFiltered || request()->filled('q') || request()->is('users/*', 'account*', 'admin*', 'auth*', 'login', 'register', 'forgot-password', 'reset-password*', 'email/*');
-        $publicShareImage = !$seoNoindex && $canonical && $shareImage && str_starts_with($shareImage, $canonical.'/') ? $shareImage : null;
+        $socialImage = $preview ? null : app(\App\Support\OgImages::class)->metadata(
+            $site, $networkSettings, request()->path(), $shareKind, $shareId, $shareAlt ?? $title ?? $site->name
+        );
     @endphp
     @php($iconVersion = \App\Support\NetworkBranding::iconVersion($networkSettings))
     @if(!$preview && $iconVersion !== '2')
@@ -33,15 +35,21 @@
     <meta property="og:title" content="{{ $seoTitle }}">
     <meta property="og:description" content="{{ $seoDescription }}">
     <meta property="og:site_name" content="{{ $site->name }}">
-    @if(!$preview && ($publicShareImage || ($networkSettings['pwa_install_enabled'] ?? true)))
-        @php($socialImage = $publicShareImage ?? \App\Support\NetworkUrl::to($site, '/pwa/icon/512.png?v='.$iconVersion))
-        <meta property="og:image" content="{{ $socialImage }}">
-        <meta property="og:image:alt" content="{{ $publicShareImage ? $title : $site->name.' community logo' }}">
-        <meta name="twitter:image" content="{{ $socialImage }}">
+    @if($socialImage)
+        <meta property="og:image" content="{{ $socialImage['url'] }}">
+        @if(str_starts_with($socialImage['url'], 'https://'))
+            <meta property="og:image:secure_url" content="{{ $socialImage['url'] }}">
+        @endif
+        <meta property="og:image:type" content="{{ $socialImage['type'] }}">
+        <meta property="og:image:width" content="{{ $socialImage['width'] }}">
+        <meta property="og:image:height" content="{{ $socialImage['height'] }}">
+        <meta property="og:image:alt" content="{{ $socialImage['alt'] }}">
+        <meta name="twitter:image" content="{{ $socialImage['url'] }}">
+        <meta name="twitter:image:alt" content="{{ $socialImage['alt'] }}">
     @endif
     <meta property="og:locale" content="en_CA">
     <meta property="og:type" content="website">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="{{ $socialImage['card'] ?? 'summary' }}">
     <meta name="twitter:title" content="{{ $seoTitle }}">
     <meta name="twitter:description" content="{{ $seoDescription }}">
     @if($structuredData && ! $preview)

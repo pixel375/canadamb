@@ -1,5 +1,4 @@
-@php($sharePhoto = $item->photos->first())
-<x-layouts.site :seo-title-override="$item->title.($item->transaction === 'rent' ? ' for rent in ' : ' for sale in ').$item->location->name.' MB | CanadaMB Real Estate'" :title="$item->title.' | Real Estate in '.$item->location->name" :description="\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->description), 155)" :canonical="$canonical" :share-image="$sharePhoto && config('network.real_estate_public_listings') ? $canonical.'/photo/'.$sharePhoto->id.'?size=full' : null">
+<x-layouts.site :seo-title-override="$item->title.($item->transaction === 'rent' ? ' for rent in ' : ' for sale in ').$item->location->name.' MB | CanadaMB Real Estate'" :title="$item->title.' | Real Estate in '.$item->location->name" :description="\Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($item->description), 155)" :canonical="$canonical" share-kind="real-estate" :share-id="$item->id" :share-alt="$item->title">
     <div class="container page-shell property-private-detail">
         <x-browse-return :url="$browseReturn"/>
         <a class="text-link mb-4" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/real-estate', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Real Estate listings</a>

@@ -12,6 +12,7 @@ use App\Support\Marketplace;
 use App\Support\MemberProfileRelease;
 use App\Support\MessageDocuments;
 use App\Support\MessageFileInventory;
+use App\Support\OgImageRenderer;
 use App\Support\OneSignalActivity;
 use App\Support\OneSignalPilot;
 use App\Support\OtherRuralRelease;
@@ -254,6 +255,12 @@ Artisan::command('messages:prune-orphan-documents', function () {
     $this->info('Removed '.MessageDocuments::pruneOrphans().' unreferenced documents.');
 });
 Schedule::command('messages:prune-orphan-documents')->daily()->withoutOverlapping(10);
+
+Artisan::command('og-images:prune', function (OgImageRenderer $images) {
+    $this->info($images->prune().' expired sharing image files removed.');
+})->purpose('Prune a bounded shard of expired sharing image derivatives');
+
+Schedule::command('og-images:prune')->hourly()->withoutOverlapping(10);
 Schedule::command('passport:purge --hours=24')->daily()->withoutOverlapping(10);
 if (app()->isProduction() && ! config('network.staging') && config('app.url') === 'https://canadamb.ca') {
     Schedule::command('network:record-monitoring freshness')->everyFiveMinutes()->withoutOverlapping(5);

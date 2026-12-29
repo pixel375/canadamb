@@ -1,6 +1,5 @@
 @php($currentSite = request()->attributes->get('site'))
-@php($sharePhoto = $item->media->first())
-<x-layouts.site :seo-title-override="$item->title.' for sale in '.$item->location->name.' MB | CanadaMB Marketplace'" :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$structuredData" :share-image="$sharePhoto ? $canonical.'/photo/'.$sharePhoto->id : null">
+<x-layouts.site :seo-title-override="$item->title.' for sale in '.$item->location->name.' MB | CanadaMB Marketplace'" :title="$item->title.' in '.$item->location->name.' | Marketplace'" :description="\Illuminate\Support\Str::limit($item->description, 155)" :canonical="$canonical" :structured-data="$structuredData" share-kind="marketplace" :share-id="$item->id" :share-alt="$item->title">
     <div class="container page-shell">
         <x-browse-return :url="$browseReturn"/>
         <nav class="listing-breadcrumb" aria-label="Breadcrumb">

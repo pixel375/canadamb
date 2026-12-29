@@ -7,7 +7,7 @@
         'organizer' => ['@type' => 'Organization', 'name' => $item->organizer],
     ];
 @endphp
-<x-layouts.site :seo-title-override="$item->title.' in '.$item->location->name.' MB | CanadaMB Events'" :title="$item->title.' | Events in '.$item->location->name" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical" :structured-data="array_filter($eventData)">
+<x-layouts.site :seo-title-override="$item->title.' in '.$item->location->name.' MB | CanadaMB Events'" :title="$item->title.' | Events in '.$item->location->name" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical" :structured-data="array_filter($eventData)" share-kind="events" :share-id="$item->id" :share-alt="$item->title">
     <div class="container page-shell">
         <?php $site = request()->attributes->get('site'); ?>
         <nav class="discussion-breadcrumb" aria-label="Event navigation">

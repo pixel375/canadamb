@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\NetworkController;
 use App\Http\Controllers\Admin\NewcomerEditorialController;
 use App\Http\Controllers\Admin\NewsAutomationController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\OgImageController as AdminOgImageController;
 use App\Http\Controllers\Admin\OneSignalController;
 use App\Http\Controllers\Admin\PropertyReviewController;
 use App\Http\Controllers\Admin\PublicationPolicyController;
@@ -58,6 +59,7 @@ use App\Http\Controllers\MarketplaceSearchController;
 use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\MoveToManitobaController;
 use App\Http\Controllers\NewsController;
+use App\Http\Controllers\OgImageController;
 use App\Http\Controllers\OneSignalPilotController;
 use App\Http\Controllers\OneSignalSubscriptionController;
 use App\Http\Controllers\OneSignalWorkerController;
@@ -73,6 +75,8 @@ use App\Http\Controllers\WeatherPreferencesController;
 use App\Http\Middleware\RequireLaunchTerms;
 use App\Http\Middleware\VerifyTurnstile;
 use App\Support\ContentReports;
+use App\Support\OgFallbackImages;
+use App\Support\OgImages;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
@@ -80,6 +84,11 @@ Route::get('/local-weather/{location}', [LocalWeatherController::class, 'show'])
 Route::get('/local-weather/{location}/forecast', [LocalWeatherController::class, 'show'])->whereNumber('location')->middleware('throttle:20,1,local-weather');
 Route::get('/branding/header.png', [BrandingController::class, 'header']);
 Route::get('/branding/favicon.png', [BrandingController::class, 'favicon']);
+Route::get('/branding/share-logo.png', [PwaController::class, 'socialLogo']);
+Route::get('/share-images/content/{kind}/{id}/{version}.jpg', [OgImageController::class, 'content'])
+    ->whereIn('kind', OgImages::CONTENT_KINDS)->where(['id' => '[1-9][0-9]{0,17}', 'version' => '[a-f0-9]{64}']);
+Route::get('/share-images/fallback/{section}/{version}.jpg', [OgImageController::class, 'fallback'])
+    ->whereIn('section', array_keys(OgFallbackImages::SECTIONS))->where('version', '[a-f0-9]{64}');
 Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->withoutMiddleware('web')->name('pwa.manifest');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->withoutMiddleware('web')->name('pwa.worker');
 Route::get('/push/onesignal/OneSignalSDKWorker.js', OneSignalWorkerController::class)->withoutMiddleware('web')->name('onesignal.worker');
@@ -463,6 +472,12 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
         Route::post('/notifications/send', [NotificationController::class, 'send'])->middleware('throttle:3,1,broadcast-send');
         Route::get('/seo', [SeoController::class, 'index']);
         Route::post('/seo/{site}', [SeoController::class, 'update'])->whereNumber('site')->middleware('throttle:8,1,seo-settings');
+        Route::get('/og-images', [AdminOgImageController::class, 'index'])->name('admin.og-images.index');
+        Route::get('/og-images/{site}', [AdminOgImageController::class, 'edit'])->whereNumber('site')->name('admin.og-images.site');
+        Route::post('/og-images/{site}', [AdminOgImageController::class, 'update'])->whereNumber('site')
+            ->middleware('throttle:8,1,og-images')->name('admin.og-images.update');
+        Route::get('/og-images/{site}/preview/{section}', [AdminOgImageController::class, 'preview'])->whereNumber('site')
+            ->whereIn('section', array_keys(OgFallbackImages::SECTIONS))->name('admin.og-images.preview');
         Route::get('/publication-policy', [PublicationPolicyController::class, 'edit']);
         Route::post('/publication-policy', [PublicationPolicyController::class, 'save'])->middleware('throttle:8,1,publication-policy');
         Route::post('/communities/{site}/publication-policy', [CommunityController::class, 'publicationPolicy'])->whereNumber('site')->middleware('throttle:8,1,community-publication-policy');

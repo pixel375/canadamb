@@ -1,7 +1,7 @@
 @php($currentSite = request()->attributes->get('site'))
 @php($canParticipate = auth()->check() && auth()->user()->hasVerifiedEmail())
 @php($reportsEnabled = $canParticipate && \App\Support\ContentReports::enabled())
-<x-layouts.site :seo-title-override="$item->title.' in '.($item->location ? $item->location->name.' MB' : 'Manitoba').' | CanadaMB Discussions'" :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical">
+<x-layouts.site :seo-title-override="$item->title.' in '.($item->location ? $item->location->name.' MB' : 'Manitoba').' | CanadaMB Discussions'" :title="$item->title.' | Discussions in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical" share-kind="discussions" :share-id="$item->id" :share-alt="$item->title">
     <div class="container page-shell discussion-thread-shell">
         <x-browse-return :url="$browseReturn"/>
         <nav class="discussion-breadcrumb" aria-label="Discussion navigation">

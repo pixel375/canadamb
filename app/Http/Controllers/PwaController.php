@@ -129,7 +129,23 @@ JS;
     {
         abort_unless(in_array($size, [180, 192, 512], true), 404);
         $site = $this->enabledSite($request, $settings);
-        $custom = NetworkBranding::iconBytes($settings->forSite($site), $size, $request->query('maskable') === '1');
+
+        return $this->renderIcon($site, $settings, $size, $request->query('maskable') === '1');
+    }
+
+    public function socialLogo(Request $request, NetworkSettings $settings): Response
+    {
+        return $this->socialLogoForSite($request->attributes->get('site'), $settings);
+    }
+
+    public function socialLogoForSite(Site $site, NetworkSettings $settings): Response
+    {
+        return $this->renderIcon($site, $settings, 512, false);
+    }
+
+    private function renderIcon(Site $site, NetworkSettings $settings, int $size, bool $maskable): Response
+    {
+        $custom = NetworkBranding::iconBytes($settings->forSite($site), $size, $maskable);
         if ($custom !== null) {
             return response($custom, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
         }

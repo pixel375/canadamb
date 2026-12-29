@@ -36,6 +36,7 @@ final class AdminNavigation
                 ['/admin/settings', 'Global settings', 'settings'],
                 ['/admin/theme', 'Theme & appearance', 'moon'],
                 ['/admin/seo', 'SEO & search visibility', 'search'],
+                ['/admin/og-images', 'OG Images', 'photo'],
                 ['/admin/local-context', 'Local time & weather', 'clock'],
                 ['/admin/notifications', 'Notifications', 'bell'],
                 ['/admin/publication-policy', 'Moderation policy', 'shield'],

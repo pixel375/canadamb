@@ -1,5 +1,5 @@
 @php($structured = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $item->title, 'url' => $canonical, 'datePublished' => $item->published_at->toAtomString(), 'dateModified' => $item->updated_at->toAtomString(), 'citation' => $item->source_url])
-<x-layouts.site :seo-title-override="$item->title.' | '.($item->location ? $item->location->name.' MB' : 'Manitoba').' | CanadaMB News'" :title="$item->title.' | News in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical" :structured-data="$structured">
+<x-layouts.site :seo-title-override="$item->title.' | '.($item->location ? $item->location->name.' MB' : 'Manitoba').' | CanadaMB News'" :title="$item->title.' | News in '.($item->location?->name ?? 'Manitoba')" :description="\Illuminate\Support\Str::limit($item->body, 155)" :canonical="$canonical" :structured-data="$structured" share-kind="news" :share-id="$item->id" :share-alt="$item->title">
     <div class="container page-shell">
         <?php
             $site = request()->attributes->get('site');

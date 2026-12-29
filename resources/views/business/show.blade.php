@@ -32,7 +32,7 @@
         'location' => !$singleStorefront && $addresses->isNotEmpty() ? $addresses->all() : null,
     ]);
 @endphp
-<x-layouts.site :seo-title-override="$business->name.' in '.$seoPlace.' | CanadaMB Businesses'" :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="$seoDescription" :canonical="$canonical" :structured-data="$structured" :share-image="$shareImage">
+<x-layouts.site :seo-title-override="$business->name.' in '.$seoPlace.' | CanadaMB Businesses'" :title="$business->name.' | '.($branches->pluck('location.name')->unique()->count() === 1 ? $branches->first()->location->name : 'Manitoba').' business directory'" :description="$seoDescription" :canonical="$canonical" :structured-data="$structured" share-kind="businesses" :share-id="$business->id" :share-alt="$business->name">
     <div class="container page-shell">
         @if($searchReturn)
             <a class="text-link mb-4" href="{{ $searchReturn }}">Back to search results</a>

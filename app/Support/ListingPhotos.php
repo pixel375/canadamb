@@ -12,6 +12,10 @@ use Throwable;
 
 class ListingPhotos
 {
+    private const PRIVATE_DIRECTORIES = [
+        'property-drafts', 'business-media', 'member-avatars', 'discussion-photos', OgFallbackImages::DIRECTORY,
+    ];
+
     private static function safeDirectory(string $diskName, string $directory): bool
     {
         if (config('filesystems.disks.'.$diskName.'.driver') !== 'local') {
@@ -20,7 +24,7 @@ class ListingPhotos
         if ($directory === 'attachments') {
             return $diskName === MessageAttachments::DISK && MessageAttachments::safeDirectory();
         }
-        if (! in_array($directory, ['listings', 'property-drafts', 'business-media', 'member-avatars', 'discussion-photos'], true) || (in_array($directory, ['property-drafts', 'business-media', 'member-avatars', 'discussion-photos'], true) && $diskName !== 'local')) {
+        if ($directory !== 'listings' && ($diskName !== 'local' || ! in_array($directory, self::PRIVATE_DIRECTORIES, true))) {
             return false;
         }
         $disk = Storage::disk($diskName);
@@ -58,7 +62,7 @@ class ListingPhotos
             return [];
         }
         $disk ??= config('network.media_disk');
-        $field = in_array($directory, ['attachments', 'business-media', 'member-avatars'], true) ? 'photo' : 'photos';
+        $field = in_array($directory, ['attachments', 'business-media', 'member-avatars', OgFallbackImages::DIRECTORY], true) ? 'photo' : 'photos';
         if (! self::safeDirectory($disk, $directory)) {
             throw ValidationException::withMessages([$field => 'Photo storage is temporarily unavailable.']);
         }
@@ -68,12 +72,14 @@ class ListingPhotos
                 $id = Str::uuid()->toString();
                 $paths[] = [
                     'image_path' => "$directory/$id.webp",
-                    'thumbnail_path' => "$directory/$id-preview.webp",
+                    ...($directory === OgFallbackImages::DIRECTORY ? [] : ['thumbnail_path' => "$directory/$id-preview.webp"]),
                     'position' => $index,
                 ];
                 $image = $this->decode($file);
                 $this->write($image, $paths[$index]['image_path'], $directory === 'member-avatars' ? 480 : 1600, $disk);
-                $this->write($image, $paths[$index]['thumbnail_path'], $directory === 'member-avatars' ? 192 : 480, $disk);
+                if (isset($paths[$index]['thumbnail_path'])) {
+                    $this->write($image, $paths[$index]['thumbnail_path'], $directory === 'member-avatars' ? 192 : 480, $disk);
+                }
             }
         } catch (Throwable $exception) {
             $this->delete($paths, $disk, $directory);

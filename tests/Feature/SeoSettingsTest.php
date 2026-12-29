@@ -114,7 +114,7 @@ class SeoSettingsTest extends TestCase
         }
     }
 
-    public function test_share_images_are_public_canonical_media_with_the_site_logo_as_fallback(): void
+    public function test_marketplace_shares_a_versioned_image_and_keeps_its_canonical_url(): void
     {
         config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
         $location = Location::where('slug', 'brandon')->sole();
@@ -131,18 +131,29 @@ class SeoSettingsTest extends TestCase
         Storage::fake(config('network.media_disk'));
         $media = app(ListingPhotos::class)->store([UploadedFile::fake()->image('sharing.png', 64, 64)]);
         $photo = $listing->media()->create($media[0]);
-        $shareImage = 'https://brandonmb.ca'.$path.'/photo/'.$photo->id;
-        $this->get($shareImage)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $source = Storage::disk(config('network.media_disk'))->path($photo->image_path);
+        $version = app(\App\Support\OgImageRenderer::class)->version($source);
+        $this->assertNotNull($version);
+        $imagePath = '/share-images/content/marketplace/'.$listing->id.'/'.$version.'.jpg';
+        $this->get('https://brandonmb.ca'.$path.'/photo/'.$photo->id)->assertOk()->assertHeader('Content-Type', 'image/webp');
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $shareImage = $host.$imagePath;
             $this->get($host.$path)->assertOk()
+                ->assertSee('<link rel="canonical" href="https://brandonmb.ca'.$path.'">', false)
+                ->assertSee('property="og:url" content="https://brandonmb.ca'.$path.'"', false)
                 ->assertSee('property="og:image" content="'.$shareImage.'"', false)
+                ->assertSee('property="og:image:width" content="1200"', false)
+                ->assertSee('property="og:image:height" content="630"', false)
                 ->assertSee('name="twitter:image" content="'.$shareImage.'"', false);
+            $this->get($shareImage)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         }
         config(['network.public_indexing_enabled' => false]);
-        $this->get('https://brandonmb.ca'.$path)->assertOk()->assertDontSee('property="og:image" content="'.$shareImage.'"', false);
+        $this->get('https://brandonmb.ca'.$path)->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+            ->assertSee('property="og:image" content="https://brandonmb.ca'.$imagePath.'"', false);
         $listing->forceFill(['expires_at' => now()->subSecond()])->save();
         $this->get('https://brandonmb.ca'.$path)->assertNotFound();
-        $this->get($shareImage)->assertNotFound();
+        $this->get('https://brandonmb.ca'.$imagePath)->assertNotFound();
     }
 
     public function test_filtered_discovery_pages_do_not_create_indexable_variants(): void
