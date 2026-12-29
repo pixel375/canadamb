@@ -196,12 +196,12 @@ async function checkWidgetWidth(row, expectedSize) {
 }
 
 async function checkFormLayouts(page, origin) {
-    const { thread } = JSON.parse(readFileSync('test-results/discussion-photos.json', 'utf8'));
+    const thread = JSON.parse(readFileSync('test-results/turnstile-layout-thread.json', 'utf8'));
     const { single } = JSON.parse(readFileSync('test-results/recommendation-fixtures.json', 'utf8'));
     await page.route(url => url.href === scriptURL, deliverFixture);
     await page.goto(origin + '/login');
-    await page.getByLabel('Email').fill('discussion-photos@example.test');
-    await page.locator('input[name="password"]').fill('browser-discussion-photos-only');
+    await page.getByLabel('Email').fill('turnstile-layout@example.test');
+    await page.locator('input[name="password"]').fill('browser-turnstile-layout-only');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(url => url.pathname !== '/login');
 
