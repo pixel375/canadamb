@@ -259,6 +259,7 @@ class MoveToManitobaTest extends TestCase
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.prelaunch_password_hash' => null]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         $member = User::factory()->withLaunchTerms()->create();
+        $author = User::factory()->withLaunchTerms()->create();
         $brandon = Location::where('slug', 'brandon')->sole();
         $winnipeg = Location::where('slug', 'winnipeg')->sole();
         foreach ([
@@ -270,7 +271,7 @@ class MoveToManitobaTest extends TestCase
             [$brandon->id, 'Brandon India employment', 'newcomers', 'approved'],
             [$brandon->id, 'Brandon Japan rent', 'newcomers', 'approved'],
         ] as [$location, $title, $category, $status]) {
-            CommunityThread::create(['author_id' => $member->id, 'location_id' => $location, 'title' => $title, 'body' => 'Question for other members about moving.', 'category' => $category])->forceFill(['status' => $status])->save();
+            CommunityThread::create(['author_id' => $author->id, 'location_id' => $location, 'title' => $title, 'body' => 'Question for other members about moving.', 'category' => $category])->forceFill(['status' => $status])->save();
         }
         $path = '/move-to-manitoba/discussions?country=IN&subject=housing';
         $this->get('https://canadamb.ca'.$path)->assertOk()->assertSee('Province India housing')->assertSee('Brandon India rent')->assertSee('Winnipeg India apartment')

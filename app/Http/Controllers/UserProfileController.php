@@ -127,11 +127,6 @@ class UserProfileController extends Controller
             'condition' => isset($filters['condition']) ? 'Condition: '.Marketplace::CONDITIONS[$filters['condition']] : null,
             'min_price' => isset($filters['min_price']) ? 'Minimum price: $'.$filters['min_price'] : null,
             'max_price' => isset($filters['max_price']) ? 'Maximum price: $'.$filters['max_price'] : null,
-            'sort' => match ($filters['sort'] ?? 'recent') {
-                'price-low' => 'Sort: Price low to high',
-                'price-high' => 'Sort: Price high to low',
-                default => null,
-            },
         ];
 
         return view('account.profile', [

@@ -142,9 +142,10 @@ jobs:
           node tests/Browser/prelaunch-discussion-photos.cjs
       - name: Verify sharing-image administration on both portals
         run: node tests/Browser/prelaunch-og-images.cjs
-      - name: Verify Contact and Turnstile recovery in Chromium
+      - name: Verify Contact, Turnstile and result sorting in Chromium
         env:
           APP_URL: http://canadamb.localhost:8003
+          CANADAMB_REAL_ESTATE_PUBLIC_LISTINGS: 'true'
           CANADAMB_SSO_ENABLED: 'true'
           CANADAMB_CONTACT_FORM_MAIL_ENABLED: 'true'
           CANADAMB_TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA'
@@ -164,6 +165,7 @@ jobs:
           for i in $(seq 1 40); do
             if curl -fsS -H 'Host: canadamb.localhost' http://127.0.0.1:8003/contact >/dev/null; then
               node tests/Browser/prelaunch-contact-turnstile.cjs
+              node tests/Browser/prelaunch-result-sorting.cjs
               exit $?
             fi
             sleep 1

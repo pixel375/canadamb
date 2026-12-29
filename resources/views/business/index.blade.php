@@ -19,6 +19,7 @@
         <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Find businesses @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form action="/businesses" method="get" class="panel filter-bar">
+            @if(isset($filters['sort']))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
             <label>Business or service<input type="search" name="q" placeholder="Search names and services" value="{{ $filters['q'] ?? '' }}" maxlength="100"></label>
             <label>Category<select name="category"><option value="">All categories</option>@foreach($categories as $key => $category)<option value="{{ $key }}" @selected(($filters['category'] ?? '') === $key)>{{ $category }}</option>@endforeach</select></label>
             @if($places->isNotEmpty())
@@ -27,10 +28,9 @@
             @elseif(\App\Support\CommunityRadius::point(request()->attributes->get('site')->location) !== null)
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/businesses?'.http_build_query(['location' => request()->attributes->get('site')->location->slug, 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
-            <x-more-filters :filters="$filters" :fields="['contact']" :force-open="($filters['sort'] ?? 'name') !== 'name' || $errors->has('sort')">
-<label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-                        <label>Sort by<select name="sort">@foreach(['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added'] + (isset($filters['radius']) ? ['nearest' => 'Nearest community'] : []) as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>@endforeach</select></label>
-                        </x-more-filters>
+            <x-more-filters :filters="$filters" :fields="['contact']">
+                <label>Contact method<select name="contact"><option value="">Any contact method</option>@foreach(['website' => 'Website available', 'phone' => 'Phone available', 'email' => 'Public email available'] as $key => $label)<option value="{{ $key }}" @selected(($filters['contact'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
+            </x-more-filters>
             <div class="inline-actions">
                 <button class="button button-primary"><x-icon name="search" size="16"/> Find businesses</button>
                 @if($resettableFilterCount)<a class="text-link" href="{{ $clearUrl }}">Reset filters</a>@endif
@@ -60,13 +60,15 @@
             <a class="text-link mb-3" href="{{ $clearUrl }}">All business categories</a>
         @endif
         <section class="market-results" aria-labelledby="business-results-title">
-            <div class="market-results-heading">
+            <div class="market-results-heading browse-results-heading">
                 <div>
                     <h2 id="business-results-title">{{ $categories[$activeFilters['category'] ?? ''] ?? 'Businesses' }} @if(isset($filters['radius'])) within {{ $filters['radius'] }} km of {{ $selectedPlace?->name }} @else in {{ $selectedPlace?->name ?? request()->attributes->get('site')->location?->name ?? 'Manitoba' }} @endif</h2>
                     @if(isset($filters['radius']))<a class="text-link radius-network-link" href="{{ $wideUrl }}">Search all Manitoba</a>@endif
-                    @if($businesses->total() > 1)<x-distance-sort path="/businesses" :filters="$activeFilters" default-label="Name A–Z"/>@endif
                 </div>
-                <span class="discussion-count">{{ $businesses->total() }} {{ \Illuminate\Support\Str::plural('result', $businesses->total()) }}</span>
+                <div class="browse-results-tools">
+                    <span class="discussion-count">{{ $businesses->total() }} {{ \Illuminate\Support\Str::plural('result', $businesses->total()) }}</span>
+                    <x-browse-results-sort path="/businesses" :filters="$filters" :options="['name' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'newest' => 'Recently added', 'nearest' => 'Nearest first']"/>
+                </div>
             </div>
             @if($businesses->isEmpty())
                 <div class="market-results-empty">

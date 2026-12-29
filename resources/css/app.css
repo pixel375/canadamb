@@ -2458,6 +2458,12 @@ select:disabled { opacity:.5; cursor:not-allowed; }
 .browse-compact-selector { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .browse-compact-selector select { flex:1 1 145px; width:auto; min-width:0; }
 .browse-compact-selector .button { flex:0 0 auto; }
+.browse-results-heading { flex-wrap: wrap; align-items: center; }
+.browse-results-heading > :first-child { min-width: 0; max-width: 100%; }
+.browse-results-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.browse-compact-selector.browse-results-sort { margin: 0; min-width: 0; max-width: 100%; }
+.browse-results-sort label { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; font-size: .83rem; font-weight: 750; }
+.browse-results-sort select { flex: 0 1 auto; max-width: 100%; min-height: 38px; padding-block: 5px; font-size: .88rem; }
 .compact-forum-actions { gap:8px; align-items:center; }
 .compact-forum-actions .button { min-height:42px; padding:8px 12px; }
 .discussion-topic { padding-block:13px; }

@@ -62,7 +62,7 @@
         <section class="homepage-section" id="member-listings" aria-labelledby="member-listings-heading">
             <div class="section-heading"><h2 id="member-listings-heading" tabindex="-1" data-section-link-target>Public Marketplace listings</h2><span class="field-note">{{ $listingCount }} active {{ \Illuminate\Support\Str::plural('listing', $listingCount) }} {{ $networkInventory ? 'across Manitoba' : 'in this community' }}</span></div>
             @if($listingCount || array_filter($filters, fn ($value) => $value !== null && $value !== ''))
-                <x-saved-search-disclosure :filters="$filters" default-sort="recent">
+                <x-saved-search-disclosure :filters="array_diff_key($filters, ['sort' => true])">
                 <form method="get" action="{{ $isOwn ? '/account/profile' : '/users/'.$member->id }}#member-listings" class="panel filter-bar mb-3">
                     @foreach(\App\Support\LocationScope::detailParams() as $key => $value)
                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
@@ -76,7 +76,7 @@
                             @if(isset($filters['inventory_location']) && !$inventoryLocations->has($filters['inventory_location']))<option value="{{ $filters['inventory_location'] }}" selected>Selected community (no active listings)</option>@endif
                         </select></label>
                     @endif
-                    <label>Sort<select name="sort"><option value="recent" @selected(($filters['sort'] ?? 'recent') === 'recent')>Newest</option><option value="price-low" @selected(($filters['sort'] ?? '') === 'price-low')>Price: low to high</option><option value="price-high" @selected(($filters['sort'] ?? '') === 'price-high')>Price: high to low</option></select></label>
+                    @if($filters['sort'] ?? null)<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
                 <x-more-filters :filters="$filters" :fields="['condition', 'min_price', 'max_price']">
                     <label>Condition<select name="condition"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                     <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="9999999.99" step="0.01" value="{{ $filters['min_price'] ?? '' }}"></label>
@@ -86,7 +86,10 @@
                 </form>
                 </x-saved-search-disclosure>
                 <x-query-filter-chips :path="$isOwn ? '/account/profile' : '/users/'.$member->id" :filters="$filters" :labels="$filterLabels" fragment="#member-listings"/>
-                <p class="field-note">{{ $listings->total() }} matching {{ \Illuminate\Support\Str::plural('listing', $listings->total()) }}</p>
+                <div class="browse-results-tools">
+                    <p class="field-note">{{ $listings->total() }} matching {{ \Illuminate\Support\Str::plural('listing', $listings->total()) }}</p>
+                    <x-browse-results-sort :path="($isOwn ? '/account/profile' : '/users/'.$member->id).'#member-listings'" :filters="$filters + \App\Support\LocationScope::detailParams()" :options="['recent' => 'Newest', 'price-low' => 'Price: low to high', 'price-high' => 'Price: high to low']"/>
+                </div>
             @endif
             @if($listings->isNotEmpty())
                 <div class="listing-grid">

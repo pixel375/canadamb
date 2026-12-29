@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
+use App\Support\Community;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -82,6 +83,47 @@ class DiscussionNotificationWorkflowTest extends TestCase
         $this->delete('https://brandonmb.ca/community/'.$visible->id.'/follow', ['return_to' => 'following', 'q' => '0', 'category' => 'general'])->assertRedirect('/account/followed-discussions?q=0&category=general');
         $this->assertDatabaseMissing('community_thread_follows', ['user_id' => $member->id, 'thread_id' => $visible->id]);
         $this->assertDatabaseHas('community_thread_follows', ['user_id' => $other->id, 'thread_id' => $visible->id]);
+    }
+
+    public function test_legacy_self_follows_are_excluded_from_following_filters_counts_and_removal(): void
+    {
+        $author = User::factory()->withLaunchTerms()->create();
+        $neighbour = User::factory()->withLaunchTerms()->create();
+        $own = $this->thread($author, 'My public orientation discussion', 'brandon');
+        $pending = $this->thread($author, 'My own pending discussion', 'brandon', 'pending');
+        $followed = $this->thread($neighbour, 'Other orientation discussion', 'brandon');
+        foreach ([$own, $followed] as $thread) {
+            $thread->update(['category' => Community::NEWCOMER_CATEGORY]);
+        }
+        foreach ([$own, $pending, $followed] as $thread) {
+            DB::table('community_thread_follows')->insert(['user_id' => $author->id, 'thread_id' => $thread->id]);
+        }
+
+        $this->actingAs($author);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/community/'.$own->id)->assertOk()->assertViewHas('following', true)
+                ->assertDontSee('discussion-follow-toggle', false);
+            $paths = [
+                '/account/followed-discussions?q=orientation&category=newcomers',
+                '/community?topics=following&category=newcomers',
+                '/move-to-manitoba/discussions?topics=following',
+            ];
+            foreach ($paths as $path) {
+                $page = $this->get($host.$path)->assertOk()->assertSee($followed->title)->assertDontSee($own->title);
+                $this->assertSame(1, $page->viewData('threads')->total());
+            }
+            $this->get($host.'/account/followed-discussions')->assertOk()->assertViewHas('hidden', 0);
+            $this->get($host.'/community?topics=following')->assertOk()
+                ->assertViewHas('categoryCounts', fn ($counts) => (int) $counts->get(Community::NEWCOMER_CATEGORY) === 1);
+        }
+
+        $brandon = 'https://brandonmb.ca';
+        $this->delete($brandon.'/community/'.$own->id.'/follow')->assertNotFound();
+        $this->delete($brandon.'/community/'.$pending->id.'/follow', ['return_to' => 'following'])->assertNotFound();
+        $this->post($brandon.'/account/followed-discussions/clear-unavailable', ['confirm_remove' => '1'])
+            ->assertRedirect('/account/followed-discussions')->assertSessionHas('status', '0 unavailable discussion follows removed.');
+        $this->assertDatabaseHas('community_thread_follows', ['user_id' => $author->id, 'thread_id' => $own->id]);
+        $this->assertDatabaseHas('community_thread_follows', ['user_id' => $author->id, 'thread_id' => $pending->id]);
     }
 
     public function test_unread_filter_and_mark_all_read_respect_approval_user_and_city_scope(): void

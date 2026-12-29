@@ -7,6 +7,16 @@ const fs = require('node:fs');
     const context = await browser.newContext({ serviceWorkers: 'block' });
     const page = await context.newPage();
     const check = (ok, message) => { if (!ok) throw new Error(message); };
+    const checkShortTitleSpacing = async (card, pageLabel) => {
+        check(await card.locator('.listing-content').evaluate(content => {
+            const title = content.querySelector('h3');
+            const titleBox = title.getBoundingClientRect();
+            const price = content.querySelector('.listing-price').getBoundingClientRect();
+            const gap = price.top - titleBox.bottom;
+            return titleBox.height <= parseFloat(getComputedStyle(title).lineHeight) + 1
+                && gap >= 0 && gap <= 2;
+        }), 'Short card title reserves space above the price on ' + pageLabel);
+    };
     const section = (heading) => page.locator('.listing-detail-recommendations .listing-suggestions').filter({
         has: page.getByRole('heading', { name: heading, exact: true }),
     });
@@ -28,9 +38,24 @@ const fs = require('node:fs');
                     check(response?.ok(), 'Listing failed at ' + host + ' ' + width);
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Horizontal overflow at ' + host + ' ' + width);
                 };
+                if (width === 390 || width === 1440) {
+                    for (const path of ['/', '/marketplace?q=QA+Console']) {
+                        const response = await page.goto(host + path);
+                        check(response?.ok(), 'Card fixture page failed at ' + host + path);
+                        const card = page.locator('.listing-card').filter({
+                            has: page.getByRole('heading', { name: 'QA Console', exact: true }),
+                        });
+                        check(await card.isVisible(), 'Short card fixture missing at ' + host + path);
+                        await checkShortTitleSpacing(card, host + path + ' at ' + width);
+                    }
+                }
                 await go(ids.single);
                 const details = page.getByRole('region', { name: 'Details', exact: true });
                 check(await details.isVisible(), 'Details card is missing');
+                check(await details.evaluate(section =>
+                    section.previousElementSibling?.matches('p.prose-text')
+                        && section.previousElementSibling.previousElementSibling?.id === 'listing-description',
+                ), 'Listing specifications must follow the description');
                 check(await details.getByText('QA console maker', { exact: true }).isVisible()
                     && await details.getByText('QA portable platform', { exact: true }).isVisible(), 'Category specifications are missing');
                 check(await details.getByText('Good', { exact: true }).isVisible(), 'The condition is missing from Details');
@@ -58,14 +83,7 @@ const fs = require('node:fs');
                 }));
                 check(summary.tags.join() === 'H3,P,P' && summary.title === 'QA Console'
                     && summary.price === '$10' && /^Brandon · .+ ago$/.test(summary.meta), 'Card does not show title, price and location with age in order');
-                check(await sparse.locator('.listing-content').evaluate(content => {
-                    const title = content.querySelector('h3');
-                    const titleBox = title.getBoundingClientRect();
-                    const price = content.querySelector('.listing-price').getBoundingClientRect();
-                    const gap = price.top - titleBox.bottom;
-                    return titleBox.height <= parseFloat(getComputedStyle(title).lineHeight) + 1
-                        && gap >= 0 && gap <= 2;
-                }), 'Short card title reserves space above the price at ' + host + ' ' + width);
+                await checkShortTitleSpacing(sparse.locator('.listing-card'), host + '/marketplace/' + ids.single + ' at ' + width);
                 check(!(await sparse.textContent()).includes('QA hidden card brand'), 'Card leaked a category specification');
                 const one = await geometry(sparse);
                 check(one.columns === columns && one.width <= one.grid / columns + 1, 'Sparse card stretched at ' + host + ' ' + width);

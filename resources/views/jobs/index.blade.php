@@ -23,6 +23,7 @@
         <details class="search-disclosure browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search jobs @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form method="get" action="/jobs" class="panel filter-bar">
+            @if(isset($filters['sort']))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
             <label>Search jobs<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}"></label>
             @if(request()->attributes->get('site')->isNetwork())
                 <x-community-filter :places="$places" :selected="$filters['location'] ?? null" :jobs="true" :radius-eligible="$radiusEligible"/>
@@ -31,13 +32,11 @@
                 <a class="text-link radius-network-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/jobs?'.http_build_query(['location' => \App\Support\LocationScope::jobValue(request()->attributes->get('site')->location), 'radius' => 50])) }}">Browse within 50 km on CanadaMB</a>
             @endif
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $id => $label)<option value="{{ $id }}" @selected(($filters['type'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
-            <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']" :force-open="($filters['sort'] ?? 'newest') !== 'newest' || $errors->has('pay_unit') || $errors->has('sort')">
+            <x-more-filters :filters="$filters" :fields="['employer', 'workplace', 'pay_unit', 'minimum_pay']">
             <label>Employer<input type="search" name="employer" maxlength="140" value="{{ $filters['employer'] ?? '' }}" placeholder="Business name"></label>
             <label>Workplace<select name="workplace"><option value="">Any workplace</option>@foreach(\App\Support\JobBoard::WORKPLACES as $id => $label)<option value="{{ $id }}" @selected(($filters['workplace'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
             <label>Pay period<select name="pay_unit"><option value="">Any pay period</option><option value="hour" @selected(($filters['pay_unit'] ?? null) === 'hour')>Hourly</option><option value="year" @selected(($filters['pay_unit'] ?? null) === 'year')>Annual</option></select></label>
             <label>Minimum pay (CAD)<input name="minimum_pay" type="number" min="0" step="0.01" value="{{ $filters['minimum_pay'] ?? '' }}"></label>
-            <label>Sort<select name="sort" aria-describedby="job-pay-sort-help">@foreach(['newest' => 'Newest postings', 'deadline' => 'Closing soonest', 'pay-high' => 'Highest advertised pay'] + (isset($filters['radius']) ? ['nearest' => 'Nearest community'] : []) as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endforeach</select></label>
-            <small id="job-pay-sort-help" class="field-note">Select a pay period before sorting by compensation.</small>
             </x-more-filters>
             <div class="inline-actions">
                 <button type="submit" class="button button-primary">Filter jobs</button>
@@ -61,13 +60,15 @@
             @endif
         @endauth
         <section class="market-results" aria-labelledby="jobs-results-title">
-            <div class="market-results-heading">
+            <div class="market-results-heading browse-results-heading">
                 <div>
                     <h2 id="jobs-results-title">@if(isset($filters['radius'])) Jobs within {{ $filters['radius'] }} km of {{ \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name }} @else Jobs in {{ $localSite?->name ?? (\App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))?->name ?? (($scope['location'] ?? '') ?: 'Manitoba')) }} @endif</h2>
                     @if(isset($filters['radius']))<p class="field-note">Straight-line distance; communities without known coordinates are excluded. <a class="text-link" href="{{ $wideUrl }}">Search all Manitoba</a></p>@endif
-                    @if($items->total() > 1)<x-distance-sort path="/jobs" :filters="$activeFilters"/>@endif
                 </div>
-                <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                <div class="browse-results-tools">
+                    <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                    <x-browse-results-sort path="/jobs" :filters="$filters" :options="['newest' => 'Newest first', 'deadline' => 'Closing soonest'] + (isset($filters['pay_unit']) ? ['pay-high' => 'Highest advertised pay'] : []) + ['nearest' => 'Nearest first']"/>
+                </div>
             </div>
             @if($items->isEmpty())
                 <div class="market-results-empty">

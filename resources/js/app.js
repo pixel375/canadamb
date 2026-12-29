@@ -38,22 +38,13 @@ for (const radius of document.querySelectorAll('[data-radius-select]')) {
     const form = radius.form;
     const location = form?.querySelector('select[name="location"]');
     if (!location || !['/marketplace', '/jobs', '/real-estate', '/businesses', '/events'].includes(form.getAttribute('action'))) continue;
-    const sort = form.querySelector('select[name="sort"]');
-    
-    let nearest = sort?.querySelector('option[value="nearest"]');
-    if (sort && !nearest) {
-        nearest = new Option('Nearest community', 'nearest');
-        sort.add(nearest);
-    }
+    const distanceSort = form.querySelector('input[type="hidden"][name="sort"][value="nearest"]');
 
     const sync = () => {
         const eligible = !!location.value && location.value !== 'other-rural' && location.selectedOptions[0]?.dataset.radiusEligible !== 'false';
         if (!eligible) radius.value = '';
         radius.disabled = !eligible;
-        if (nearest) {
-            nearest.disabled = !eligible || !radius.value;
-            if (nearest.disabled && sort.value === 'nearest') sort.value = sort.options[0].value;
-        }
+        if (distanceSort) distanceSort.disabled = !eligible || !radius.value;
     };
     location.addEventListener('change', sync);
     radius.addEventListener('change', sync);
@@ -65,18 +56,13 @@ for (const unit of document.querySelectorAll('select[name="pay_unit"]')) {
     const form = unit.form;
     const minimum = form?.querySelector('input[name="minimum_pay"]');
     if (!minimum || form.getAttribute('action') !== '/jobs') continue;
-    const sort = form.querySelector('select[name="sort"]');
-    const highest = sort?.querySelector('option[value="pay-high"]');
+    const paySort = form.querySelector('input[type="hidden"][name="sort"][value="pay-high"]');
     const sync = () => {
-        if (highest) {
-            highest.disabled = !unit.value;
-            if (highest.disabled && sort.value === 'pay-high') sort.value = sort.options[0].value;
-        }
-        unit.required = minimum.value.trim() !== '' || sort?.value === 'pay-high';
+        if (paySort) paySort.disabled = !unit.value;
+        unit.required = minimum.value.trim() !== '';
     };
     unit.addEventListener('change', sync);
     minimum.addEventListener('input', sync);
-    sort?.addEventListener('change', sync);
     syncRestoredForm(form, sync);
     sync();
 }

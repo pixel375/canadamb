@@ -45,13 +45,13 @@ $make = function (string $title, string $category, bool $photo = false, array $a
     return $item;
 };
 $single = $make('QA sparse recommendation anchor', 'gaming', true, ['brand' => 'QA console maker', 'platform' => 'QA portable platform']);
-$make('QA Console', 'gaming', false, ['brand' => 'QA hidden card brand']);
 $multiple = $make('QA populated recommendation anchor', 'collectibles');
 for ($i = 1; $i <= 4; $i++) {
     $title = 'QA populated recommendation '.$i;
     $make($i === 2 ? $title.' '.str_repeat('W', 80) : $title, 'collectibles', $i === 1);
 }
 $nearby = $make('QA nearby recommendation anchor', 'pets', condition: '');
+$make('QA Console', 'gaming', false, ['brand' => 'QA hidden card brand']);
 file_put_contents(base_path('test-results/recommendation-fixtures.json'), json_encode([
     'single' => $single->id, 'multiple' => $multiple->id, 'nearby' => $nearby->id,
 ], JSON_THROW_ON_ERROR));

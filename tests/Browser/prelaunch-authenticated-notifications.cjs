@@ -399,22 +399,21 @@ const fs = require('node:fs');
         await jobFilters.locator('.more-filters > summary').click();
         const jobLocation = jobFilters.locator('select[name="location"]');
         const jobRadius = jobFilters.locator('select[name="radius"]');
-        const jobSort = jobFilters.locator('select[name="sort"]');
+        const jobSort = page.locator('form.browse-results-sort select[name="sort"]');
+        check(await jobSort.isVisible() && await jobSort.inputValue() === 'nearest', 'Applied distance ordering is unavailable');
         await page.waitForFunction(() => !document.querySelector('.browse-sidebar select[name="radius"]').disabled);
         await jobLocation.selectOption('');
         check(await jobRadius.isDisabled() && await jobRadius.inputValue() === '', 'All Manitoba retained an invalid distance');
-        check(await jobSort.inputValue() !== 'nearest', 'All Manitoba retained nearest ordering');
+        check(await jobFilters.locator('input[type="hidden"][name="sort"]').isDisabled(),
+            'Changing to All Manitoba retained distance sorting in the search form');
         await jobLocation.selectOption('Brandon');
         await jobRadius.selectOption('50');
-        await jobSort.selectOption('nearest');
-        check(await jobSort.inputValue() === 'nearest', 'Nearest ordering unavailable before submitting radius');
         const payUnit = jobFilters.locator('select[name="pay_unit"]');
         const minPay = jobFilters.locator('input[name="minimum_pay"]');
         await payUnit.selectOption('hour');
         await minPay.fill('0');
-        await jobSort.selectOption('pay-high');
         await payUnit.selectOption('');
-        check(await jobSort.inputValue() !== 'pay-high' && await minPay.inputValue() === '0', 'Pay filter dependency was not preserved');
+        check(await minPay.inputValue() === '0', 'Changing the pay period discarded the minimum pay filter');
         check(await payUnit.evaluate(el => el.required && !el.checkValidity()), 'Minimum pay does not require a pay period');
 
         await page.getByRole('navigation', {name: 'Remove search filters'}).getByRole('link', {name: 'Remove Distance: 50 km'}).click();
@@ -505,15 +504,21 @@ const fs = require('node:fs');
             check(await discussionStatuses.locator('[aria-current="page"]').count() === 1, 'Discussion status selection not marked');
             check(await page.locator('.owner-search-disclosure').evaluate(el => !el.open), 'Status alone should not expand discussion search');
             await page.goto(host + '/account/discussions?q=zzmissingdiscussion');
-            check(await page.locator('.owner-search-disclosure').evaluate(el => el.open), 'Applied discussion filters hidden');
+            check(await page.locator('.owner-search-disclosure').evaluate(el => !el.open), 'Applied discussion filters should stay collapsed');
+            const ownDiscussionSort = page.locator('form.browse-results-sort select[name="sort"]');
+            await Promise.all([
+                page.waitForURL(url => url.searchParams.get('sort') === 'oldest'),
+                ownDiscussionSort.selectOption('oldest'),
+            ]);
+            check(new URL(page.url()).searchParams.get('q') === 'zzmissingdiscussion', 'Sorting discarded the discussion search');
             check(await page.getByRole('heading', { name: 'No discussions match these filters.' }).isVisible(), 'Discussion search empty state missing');
             response = await page.goto(host + '/account/events');
             check(response.ok(), 'Private event dashboard failed');
             check(await page.locator('.seller-status-tile').count() === 6, 'Event statuses missing');
             check(await page.locator('.owner-status-navigation').isVisible(), 'Event status navigation hidden');
             await page.goto(host + '/account/events?sort=upcoming');
-            check(await page.locator('.owner-search-disclosure').evaluate(el => el.open), 'Applied event date filter hidden');
-            check(await page.locator('.owner-search-disclosure select[name="sort"]').inputValue() === 'upcoming', 'Event date filter lost');
+            check(await page.locator('.owner-search-disclosure').evaluate(el => !el.open), 'Event sorting should stay outside collapsed filters');
+            check(await page.locator('form.browse-results-sort select[name="sort"]').inputValue() === 'upcoming', 'Event date sort lost');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Event dashboard overflow at ' + width);
         }
         await page.goto(host + '/events/new?location=brandon');
@@ -1128,16 +1133,20 @@ const fs = require('node:fs');
             check(await page.locator('.saved-listing-card').count() === 1, 'Saved listing not found');
             const savedFilters = page.locator('.saved-search-disclosure');
             check(await savedFilters.evaluate(el => !el.open), 'Saved listing filters should stay collapsed');
-            check(await savedFilters.locator('summary').textContent().then(value => value.includes('2 active filters')), 'Saved listing filter count incorrect');
+            check(await savedFilters.locator('summary').textContent().then(value => value.includes('1 active filter')), 'Saved listing filter count incorrect');
+            check(await page.locator('form.browse-results-sort select[name="sort"]').inputValue() === 'price-low', 'Saved listing sort lost');
             check(await page.locator('.saved-navigation [aria-current="page"]').count() === 1, 'Saved navigation state missing');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Saved listings overflow');
             check((await page.goto(host + '/account/saved-jobs')).ok(), 'Saved jobs failed');
             check(await savedFilters.evaluate(el => !el.open), 'Unfiltered saved jobs should be collapsed');
-            await savedFilters.locator('summary').click();
-            check(await page.locator('select[name="sort"]').isVisible(), 'Job sort missing');
-            await page.goto(host + '/account/saved-jobs?sort=closing');
+            const savedJobSort = page.locator('form.browse-results-sort select[name="sort"]');
+            check(await savedJobSort.isVisible(), 'Job sort missing with filters collapsed');
+            await Promise.all([
+                page.waitForURL(url => url.searchParams.get('sort') === 'closing'),
+                savedJobSort.selectOption('closing'),
+            ]);
             check(await savedFilters.evaluate(el => !el.open), 'Applied saved jobs filters should stay collapsed');
-            check(await page.locator('select[name="sort"]').inputValue() === 'closing', 'Saved jobs sort lost');
+            check(await savedJobSort.inputValue() === 'closing', 'Saved jobs sort lost');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Saved jobs overflow');
             check((await page.goto(host + '/account/messages?q=BOOKSHELF+OAK')).ok(), 'Conversation search failed');
             check(await page.locator('.message-thread').count() === 1, 'Multiword conversation search failed');
@@ -1343,7 +1352,7 @@ const fs = require('node:fs');
         check(await page.locator('#listing-batch-status, input[form="listing-batch-status"]').count() === 0, 'Redundant seller bulk controls');
         check(await page.getByRole('button', { name: 'Renew for 7 days', exact: true }).count() === 1, 'Individual renewal control is missing');
         await page.goto(host + '/account/listings?q=private+photo+editor');
-        const sellerFilters = page.locator('form[action="/account/listings"][method="get"]');
+        const sellerFilters = page.locator('.owner-search-disclosure form[action="/account/listings"][method="get"]');
         check(await sellerFilters.locator('xpath=..').evaluate(el => !el.open), 'Seller filters should be collapsed');
         await sellerFilters.locator('xpath=..').locator(':scope > summary').click();
         const sellerAdvanced = sellerFilters.locator('.more-filters');
@@ -1353,9 +1362,14 @@ const fs = require('node:fs');
         await sellerAdvanced.locator(':scope > summary').click();
         check(!(await sellerAdvanced.locator('input[name="reference"]').isVisible()), 'Seller reference filter did not collapse');
         await sellerFilters.locator('select[name="category"]').selectOption('furniture');
-        await sellerFilters.locator('select[name="sort"]').selectOption('price-high');
         await sellerFilters.getByRole('button', { name: 'Search', exact: true }).click();
-        await page.waitForURL(url => url.searchParams.get('category') === 'furniture' && url.searchParams.get('sort') === 'price-high');
+        await page.waitForURL(url => url.searchParams.get('category') === 'furniture');
+        const sellerSort = page.locator('form.browse-results-sort select[name="sort"]');
+        await Promise.all([
+            page.waitForURL(url => url.searchParams.get('category') === 'furniture' && url.searchParams.get('sort') === 'price-high'),
+            sellerSort.selectOption('price-high'),
+        ]);
+        check(new URL(page.url()).searchParams.get('q') === 'private photo editor', 'Seller sorting lost the search terms');
         check(await sellerFilters.locator('xpath=..').evaluate(el => !el.open), 'Applied seller filters should stay collapsed');
         check(await page.locator('.seller-listing-card').count() === 1, 'Seller category search did not isolate the owned listing');
         const sellerCard = page.locator('.seller-listing-card');

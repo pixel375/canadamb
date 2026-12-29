@@ -15,7 +15,6 @@ use App\Support\NewcomerGuide;
 use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -85,8 +84,7 @@ class MoveToManitobaController extends Controller
             $threads->where('locked', false)->whereDoesntHave('replies', fn ($query) => $query->where('status', 'approved'));
         } elseif (($filters['topics'] ?? null) === 'following') {
             abort_unless($request->user()?->hasVerifiedEmail(), 403);
-            $threads->whereExists(DB::table('community_thread_follows')->selectRaw('1')
-                ->whereColumn('thread_id', 'community_threads.id')->where('user_id', $request->user()->id));
+            $threads->manuallyFollowedBy($request->user()->id);
         }
         $threads->orderByDesc('pinned');
         match ($filters['sort'] ?? 'recent') {

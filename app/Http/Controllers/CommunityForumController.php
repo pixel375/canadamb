@@ -47,8 +47,7 @@ class CommunityForumController extends Controller
             $matching->where('locked', false)->whereDoesntHave('replies', fn ($query) => $query->where('status', 'approved'));
         } elseif (($filters['topics'] ?? null) === 'following') {
             abort_unless($request->user()?->hasVerifiedEmail(), 403);
-            $matching->whereExists(fn (Builder $query) => $query->selectRaw('1')->from('community_thread_follows')
-                ->whereColumn('thread_id', 'community_threads.id')->where('user_id', $request->user()->id));
+            $matching->manuallyFollowedBy($request->user()->id);
         }
         if (isset($filters['activity'])) {
             $since = now()->subDays((int) $filters['activity']);
@@ -117,8 +116,10 @@ class CommunityForumController extends Controller
             $selection = $request->validate(['reply_to' => 'required|integer|min:1']);
             $replyTo = $item->replies()->where('status', 'approved')->with('author')->findOrFail($selection['reply_to']);
         }
-        $following = $request->user() && DB::table('community_thread_follows')
-            ->where(['thread_id' => $thread, 'user_id' => $request->user()->id])->exists();
+        $member = $request->user();
+        $isAuthor = $member && (int) $item->author_id === $member->id;
+        $following = $member && ($isAuthor || DB::table('community_thread_follows')
+            ->where(['thread_id' => $thread, 'user_id' => $member->id])->exists());
 
         $related = $this->community->threads($site->location_id)->whereKeyNot($item->id)
             ->where('category', $item->category)
@@ -127,7 +128,7 @@ class CommunityForumController extends Controller
 
         $event = EventDiscussions::publicEvent($site, $item);
         $eventReviewPending = ! $event && EventDiscussions::pendingReview($site, $item);
-        $ownsDiscussion = $request->user()?->hasVerifiedEmail() && (int) $item->author_id === $request->user()->id;
+        $ownsDiscussion = $isAuthor && $member->hasVerifiedEmail();
         $hasManagedEventLink = $ownsDiscussion && EventDiscussions::eventIdsForThreads([$item->id]) !== [];
         $canManageEvents = $hasManagedEventLink && $this->community->enabled($site, 'events');
 
@@ -409,14 +410,14 @@ class CommunityForumController extends Controller
         BoundedPages::validate($request);
 
         $filters = $this->followFilters($request);
-        $follows = DB::table('community_thread_follows')->where('user_id', $request->user()->id);
-        $threads = $this->community->threads($site->location_id)
-            ->whereIn('community_threads.id', (clone $follows)->select('thread_id'))
+        $member = $request->user()->id;
+        $threads = $this->community->threads($site->location_id)->manuallyFollowedBy($member)
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']))
             ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->orderByDesc('last_activity_at')->orderByDesc('id')
             ->paginate(18)->appends($filters + LocationScope::detailParams());
-        $hidden = $follows->whereIn('thread_id', $this->unavailableFollowIds($request))->count();
+        $hidden = DB::table('community_thread_follows')->where('user_id', $member)
+            ->whereIn('thread_id', $this->unavailableFollowIds($request))->count();
 
         return view('community.followed', compact('threads', 'filters', 'hidden'));
     }
@@ -554,7 +555,10 @@ class CommunityForumController extends Controller
     {
         DB::transaction(function () use ($request, $thread) {
             $item = $this->visible($request)->lockForUpdate()->findOrFail($thread);
-            DB::table('community_thread_follows')->insertOrIgnore(['thread_id' => $item->id, 'user_id' => $request->user()->id]);
+            $member = $request->user()->id;
+            if ((int) $item->author_id !== $member) {
+                DB::table('community_thread_follows')->insertOrIgnore(['thread_id' => $item->id, 'user_id' => $member]);
+            }
         }, attempts: 3);
 
         return redirect(LocationScope::detailUrl('/community/'.$thread, BrowseReturn::read($request, 'from_discussions')))->with('status', 'You are following this discussion.');
@@ -564,9 +568,8 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'community'), 404);
-        CommunityThread::when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))
-            ->whereIn('id', DB::table('community_thread_follows')->where('user_id', $request->user()->id)->select('thread_id'))
-            ->findOrFail($thread);
+        CommunityThread::manuallyFollowedBy($request->user()->id)
+            ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->findOrFail($thread);
         $returnToFollowing = $request->input('return_to') === 'following';
         $filters = $returnToFollowing ? $this->followFilters($request) : [];
         DB::table('community_thread_follows')->where(['thread_id' => $thread, 'user_id' => $request->user()->id])->delete();
@@ -601,7 +604,7 @@ class CommunityForumController extends Controller
     {
         $site = $request->attributes->get('site');
 
-        return CommunityThread::where('status', '!=', 'approved')
+        return CommunityThread::notAuthoredBy($request->user()->id)->where('status', '!=', 'approved')
             ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))->select('id');
     }
 

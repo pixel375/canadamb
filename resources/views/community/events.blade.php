@@ -101,7 +101,10 @@
         @if($items->total())
             <div class="inline-actions mb-4"><a class="button button-outline" href="/events/calendar?{{ http_build_query(\App\Support\LocationScope::preserveAll(array_filter($filters, fn ($value) => $value !== null && $value !== ''))) }}">Download matching events (.ics)</a><span class="field-note">{{ min($items->total(), 50) }} of {{ $items->total() }} events, earliest first. Downloaded events won’t update automatically.</span></div>
         @endif
-        <div class="section-heading"><h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2><x-distance-sort path="/events" :filters="$returnFilters" default-label="Upcoming first"/></div>
+        <div class="section-heading browse-results-heading">
+            <h2>{{ $items->total() }} matching {{ \Illuminate\Support\Str::plural('event', $items->total()) }}</h2>
+            <x-browse-results-sort path="/events" :filters="$returnFilters" :options="['upcoming' => 'Upcoming first', 'nearest' => 'Nearest first']"/>
+        </div>
         <div class="browse-feed">
             @forelse($items as $item)
                 <article class="panel event-discovery-card"><div class="event-date-tile"><strong>{{ $item->localStart()->format('j') }}</strong><span>{{ $item->localStart()->format('M') }}</span></div><div>

@@ -70,7 +70,7 @@
                     @if(! $item->locked && $canParticipate)
                         <a class="button button-primary" @if($replyLinksEnabled) data-reply-root href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id, ['page' => $replies->currentPage()] + $browseContext, '#reply-composer') }}" @else href="#reply-composer" @endif><x-icon name="messages" size="18"/> Reply</a>
                     @endif
-                    @if($canParticipate)
+                    @if($canParticipate && !$ownsDiscussion)
                         <form class="discussion-follow-form" method="post" action="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id.'/follow', $browseContext) }}">@csrf
                             @if($following)@method('DELETE')@endif
                             <button type="submit" class="compact-icon discussion-follow-toggle" title="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-label="{{ $following ? 'Stop following' : 'Follow discussion' }}" aria-pressed="{{ $following ? 'true' : 'false' }}"><x-icon name="bell" size="21"/></button>

@@ -257,8 +257,15 @@ class MarketplaceTest extends TestCase
         }
         $base = self::MAIN.'/account/listings';
         $this->actingAs($seller)->get($base)->assertOk()->assertSee('class="more-filters" data-expanded="false"', false);
-        $this->get($base.'?location='.$city->id.'&category=furniture&sort=price-high')->assertOk()
+        $sorted = $this->get($base.'?location='.$city->id.'&category=furniture&status=active&q=desk&sort=price-high&browse=brandon&page=1')->assertOk()
             ->assertSee('class="more-filters" data-expanded="false"', false)->assertSee('2 listings found')->assertSeeInOrder(['Later desk', 'Soon desk'])->assertDontSee('Other private desk')->assertDontSee('Ended computer');
+        $this->assertSame(1, preg_match('/<form\b[^>]*class="[^"]*\bbrowse-results-sort\b[^"]*"[^>]*>.*?<\/form>/s', $sorted->getContent(), $sortForm));
+        foreach (['location' => $city->id, 'category' => 'furniture', 'q' => 'desk', 'status' => 'active', 'browse' => 'brandon'] as $key => $value) {
+            $this->assertStringContainsString('name="'.$key.'" value="'.$value.'"', $sortForm[0]);
+        }
+        $this->assertStringNotContainsString('name="page"', $sortForm[0]);
+        $this->assertStringContainsString('data-quick-filter', $sortForm[0]);
+        $sorted->assertSee('type="hidden" name="sort" value="price-high"', false);
         $filtered = $this->get($base.'?expiry=soon&extra=discard')->assertOk()->assertSee('class="more-filters" data-expanded="true"', false)->assertSee('1 listing found')->assertSee('Soon desk')->assertDontSee('Later desk');
         $this->assertStringContainsString('expiry=soon', $filtered->viewData('items')->url(2));
         $this->assertStringNotContainsString('extra=', $filtered->viewData('items')->url(2));
@@ -401,7 +408,9 @@ class MarketplaceTest extends TestCase
         $url = self::CITY.'/users/'.$seller->id;
         $this->get($url.'?sort=price-low')->assertOk()->assertSee('13 active listings')->assertSee('Local item 01')->assertDontSee('Local item 13')
             ->assertDontSee('Hidden pending listing')->assertDontSee('Rural public listing')->assertDontSee('Different seller listing')->assertDontSee($seller->email);
-        $this->get($url.'?sort=price-low&listing_page=2')->assertOk()->assertSee('Local item 13')->assertDontSee('Local item 01');
+        $this->get($url.'?sort=price-low&listing_page=2')->assertOk()->assertSee('Local item 13')->assertDontSee('Local item 01')
+            ->assertSee('action="/users/'.$seller->id.'#member-listings"', false)->assertDontSee('type="hidden" name="listing_page"', false)
+            ->assertDontSee('Remove Sort:');
         $this->get($url.'?q=Local%2003')->assertOk()->assertSee('Local item 03')->assertDontSee('Local item 04');
         $this->get(self::MAIN.'/users/'.$seller->id.'?q=Rural')->assertOk()->assertSee('Rural public listing');
     }

@@ -68,7 +68,11 @@ class DiscussionThreadExperienceTest extends TestCase
             ->assertSee('Follow discussion')
             ->assertSee('minlength="5" maxlength="3000"', false);
 
-        $this->actingAs($author)->get($url)->assertOk()->assertSee('Edit my discussion')->assertDontSee('Manage linked event');
+        $this->actingAs($author)->get($url)->assertOk()->assertSee('Edit my discussion')->assertDontSee('Manage linked event')
+            ->assertViewHas('following', true)->assertDontSee('discussion-follow-toggle', false);
+        $this->post($url.'/follow')->assertRedirect('/community/'.$thread->id);
+        $this->assertDatabaseMissing('community_thread_follows', ['user_id' => $author->id, 'thread_id' => $thread->id]);
+        $this->delete($url.'/follow')->assertNotFound();
         $this->actingAs($member)->post($url.'/follow')->assertRedirect('/community/'.$thread->id);
         $this->assertTrue(DB::table('community_thread_follows')->where([
             'user_id' => $member->id,

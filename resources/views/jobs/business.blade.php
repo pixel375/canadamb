@@ -20,7 +20,7 @@
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif
-        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => $field !== 'status' && ($field !== 'sort' || $value !== 'recent'))->count(); ?>
+        <?php $ownerFilterCount = collect($returnFilters)->filter(fn ($value, $field) => ! in_array($field, ['sort', 'status'], true))->count(); ?>
         <nav class="seller-status-grid owner-status-navigation" aria-label="Filter jobs by status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
@@ -29,7 +29,7 @@
                 </a>
             @endforeach
         </nav>
-        <details class="search-disclosure owner-search-disclosure" @if($errors->any() || $ownerFilterCount) open @endif>
+        <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($ownerFilterCount)<small>({{ $ownerFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $ownerFilterCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <form class="panel saved-search" method="get" action="/account/businesses/{{ $employer->id }}/jobs">
             @foreach(\App\Support\LocationScope::detailParams() as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
@@ -39,12 +39,15 @@
             <label>Employment type<select name="type"><option value="">All types</option>@foreach(\App\Support\JobBoard::TYPES as $key => $label)<option value="{{ $key }}" @selected(($filters['type'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <label>Workplace<select name="workplace"><option value="">All workplaces</option>@foreach(\App\Support\JobBoard::WORKPLACES as $key => $label)<option value="{{ $key }}" @selected(($filters['workplace'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
             <label>Closing date<select name="closing"><option value="">All deadlines</option>@foreach(['week' => 'Next 7 days','month' => 'Next 30 days','past' => 'Past deadline'] as $key => $label)<option value="{{ $key }}" @selected(($filters['closing'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-            <label>Sort<select name="sort">@foreach(['recent' => 'Newest posting','deadline' => 'Earliest closing date','oldest' => 'Oldest posting'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
+            @if($filters['sort'] ?? null)<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
             <label>Reference<input type="number" name="reference" min="1" value="{{ $filters['reference'] ?? '' }}"></label>
             <button class="button button-primary"><x-icon name="search" size="16"/> Search</button><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs') }}">Reset</a>
         </form>
         </details>
-        <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
+        <div class="browse-results-tools">
+            <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
+            <x-browse-results-sort :path="'/account/businesses/'.$employer->id.'/jobs'" :filters="$filters + \App\Support\LocationScope::detailParams()" :options="['recent' => 'Newest posting', 'deadline' => 'Earliest closing date', 'oldest' => 'Oldest posting']"/>
+        </div>
         @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
             <details class="panel form-stack mb-4"><summary>Withdraw selected postings</summary>
                 <form id="job-batch-withdraw" data-review-selection data-selection-limit="10" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/withdraw-selected') }}" class="form-stack mt-3">@csrf

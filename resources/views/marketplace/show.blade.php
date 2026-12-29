@@ -32,6 +32,8 @@
                 @else
                     <div class="listing-detail-no-photo" id="listing-photos" tabindex="-1" data-section-link-target><x-icon name="photo" size="32"/><span>No photos provided</span></div>
                 @endif
+                <h2 class="listing-detail-subhead" id="listing-description" tabindex="-1" data-section-link-target>Description</h2>
+                <p class="prose-text">{{ $item->description }}</p>
                 @if($details !== [])
                     <section class="listing-specifications" aria-labelledby="listing-details">
                         <h2 id="listing-details">Details</h2>
@@ -42,8 +44,6 @@
                         </dl>
                     </section>
                 @endif
-                <h2 class="listing-detail-subhead" id="listing-description" tabindex="-1" data-section-link-target>Description</h2>
-                <p class="prose-text">{{ $item->description }}</p>
             </article>
             <aside class="listing-detail-aside" aria-label="Seller and other listings">
                 <section class="panel seller-panel">

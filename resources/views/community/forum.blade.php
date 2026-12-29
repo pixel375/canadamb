@@ -32,9 +32,12 @@
 
         <div class="discussion-hub">
             <section class="discussion-feed" aria-labelledby="discussion-feed-title">
-                <div class="discussion-section-heading">
+                <div class="discussion-section-heading browse-results-heading">
                     <h2 id="discussion-feed-title">Browse discussions</h2>
-                    <span class="discussion-count">{{ $threads->total() }} {{ \Illuminate\Support\Str::plural('topic', $threads->total()) }}</span>
+                    <div class="browse-results-tools">
+                        <span class="discussion-count">{{ $threads->total() }} {{ \Illuminate\Support\Str::plural('topic', $threads->total()) }}</span>
+                        <x-browse-results-sort path="/community" :filters="$filters" :options="['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week']"/>
+                    </div>
                 </div>
                 <form class="browse-compact-selector" method="get" action="/community">
                     @foreach($categoryParams as $key => $value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
@@ -49,6 +52,7 @@
                 <details class="search-disclosure" @if($errors->any()) open @endif>
                     <summary><x-icon name="search" size="18"/> <span>Search discussions @if($visibleCount)<small>({{ $visibleCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleCount) }})</small>@endif</span> <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
                     <form method="get" action="/community" class="panel filter-bar">
+                        @if(isset($filters['sort']))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
                         <label>Search discussions<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search conversations"></label>
                         <label>Category<select name="category"><option value="">All categories</option>@foreach(\App\Support\Community::FORUMS as $key => $label)<option value="{{ $key }}" @selected(($filters['category'] ?? null) === $key)>{{ $label }}</option>@endforeach</select></label>
                         @if(request()->attributes->get('site')->isNetwork())
@@ -58,7 +62,6 @@
                         <label>Topic status<select name="topics"><option value="">All public topics</option><option value="open" @selected(($filters['topics'] ?? '') === 'open')>Open for replies</option><option value="unanswered" @selected(($filters['topics'] ?? '') === 'unanswered')>Unanswered and open</option>@if(auth()->user()?->hasVerifiedEmail())<option value="following" @selected(($filters['topics'] ?? '') === 'following')>Topics I follow</option>@endif</select></label>
                         <label>Recent activity<select name="activity"><option value="">Any time</option><option value="7" @selected(($filters['activity'] ?? '') === '7')>Past 7 days</option><option value="30" @selected(($filters['activity'] ?? '') === '30')>Past 30 days</option></select></label>
                         </x-more-filters>
-                        <label>Sort by<select name="sort">@foreach(['recent' => 'Recent activity', 'newest' => 'Newest topics', 'replies' => 'Most replies', 'trending' => 'Trending this week'] as $key => $label)<option value="{{ $key }}" @selected(($filters['sort'] ?? 'recent') === $key)>{{ $label }}</option>@endforeach</select></label>
                         <button class="button button-primary" type="submit">Search</button>
                         @if($activeCount && $threads->isNotEmpty())
                             <a class="text-link" href="{{ $clearUrl }}">Clear search filters</a>

@@ -109,10 +109,13 @@ class CommunityPublishingTest extends TestCase
         $this->get('https://canadamb.ca/community')->assertSee($input['title']);
         $this->get('https://canadamb.ca/')->assertSee($input['title']);
 
-        $this->actingAs($author)->post("$city/follow")->assertRedirect();
+        $this->actingAs($author)->get($city)->assertOk()->assertViewHas('following', true)
+            ->assertDontSee('discussion-follow-toggle', false);
+        $this->assertDatabaseMissing('community_thread_follows', ['thread_id' => $thread->id, 'user_id' => $author->id]);
         $this->actingAs($reader)->post("$city/replies", ['body' => 'I can donate some vegetable seeds.'])->assertSessionHasNoErrors();
         $this->get($city)->assertDontSee('I can donate some vegetable seeds.');
         $reply = CommunityReply::sole();
+        $this->assertDatabaseMissing('community_notifications', ['user_id' => $author->id, 'reply_id' => $reply->id]);
         $this->actingAs($moderator)->post("https://canadamb.ca/admin/community/replies/$reply->id", ['action' => 'approve', 'version' => $reply->contentVersion()])->assertRedirect();
         $this->get($city)->assertSee('I can donate some vegetable seeds.');
         $this->get($main)->assertOk()->assertSee('I can donate some vegetable seeds.');

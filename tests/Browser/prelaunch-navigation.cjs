@@ -373,7 +373,7 @@ const fs = require('node:fs');
                 }
                 if (width === 320 || width === 390 || width === 1440) {
                     for (const [path, primary, advancedField] of [
-                        ['/jobs', 'q', 'sort'], ['/businesses', 'q', 'sort'], ['/news', 'q', 'period']
+                        ['/jobs', 'q', 'employer'], ['/businesses', 'q', 'contact'], ['/news', 'q', 'period']
                     ]) {
                         await page.goto(host + path);
                         const form = page.locator('form.filter-bar[action="' + path + '"]');
@@ -404,15 +404,12 @@ const fs = require('node:fs');
                         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Expanded filters overflow: ' + host + path + ' ' + width);
                     }
                     await page.goto(host + '/jobs?sort=deadline');
-                    const activeJobs = page.locator('form.filter-bar[action="/jobs"]');
                     const activeJobSidebar = page.locator('details.browse-sidebar');
                     check(!(await activeJobSidebar.evaluate(el => el.open)), 'Active job sort opened the filter panel');
-                    await activeJobSidebar.locator(':scope > summary').click();
-                    const activeJobAdvanced = activeJobs.locator('.more-filters');
-                    check(!(await activeJobAdvanced.evaluate(el => el.open)), 'Active job sort opened advanced filters');
-                    await activeJobAdvanced.locator(':scope > summary').click();
-                    check(await activeJobs.locator('select[name="sort"]').isVisible(), 'Active job sort could not be reopened');
-                    check(await activeJobs.locator('select[name="sort"]').inputValue() === 'deadline', 'Active job sort was not retained');
+                    const jobSort = page.locator('form.browse-results-sort select[name="sort"]');
+                    check(await jobSort.isVisible(), 'Active job sort requires opening the filters');
+                    check(await jobSort.inputValue() === 'deadline', 'Active job sort was not retained');
+                    check(await jobSort.locator('option[value="pay-high"]').count() === 0, 'Pay sorting requires an applied pay period');
                     await page.goto(host + '/news?period=7');
                     check(!(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open)), 'Active advanced filters should start closed');
                     if (width === 390) {

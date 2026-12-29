@@ -41,6 +41,38 @@ class NotificationPreferencesTest extends TestCase
         $this->assertSame(['discussion_replies' => true, 'job_summary' => false], NotificationPreferences::forMember($member->id));
     }
 
+    public function test_implicit_author_follow_respects_preferences_and_ignores_self_replies(): void
+    {
+        config(['network.notification_preferences' => true]);
+        $author = User::factory()->withLaunchTerms()->create();
+        $neighbour = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $thread = CommunityThread::create([
+            'author_id' => $author->id, 'location_id' => Location::where('slug', 'brandon')->sole()->id,
+            'title' => 'Long-running neighbourhood discussion', 'body' => 'Community information.', 'category' => 'general',
+        ]);
+        $thread->forceFill(['status' => 'approved', 'created_at' => now()->subYear()])->save();
+
+        foreach ([
+            [$neighbour, 'Reply while the author has notifications paused.', false, false],
+            [$author, 'New information from the discussion author.', true, false],
+            [$neighbour, 'Reply after the author has resumed notifications.', true, true],
+        ] as [$actor, $body, $enabled, $expectedNotification]) {
+            DB::table('notification_preferences')->updateOrInsert(
+                ['user_id' => $author->id],
+                ['discussion_replies' => $enabled, 'job_summary' => true, 'updated_at' => now()],
+            );
+            $reply = $thread->replies()->create(['author_id' => $actor->id, 'body' => $body]);
+            $this->actingAs($admin)->post('https://canadamb.ca/admin/community/replies/'.$reply->id, [
+                'action' => 'approve', 'version' => $reply->contentVersion(),
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($expectedNotification, DB::table('community_notifications')
+                ->where(['user_id' => $author->id, 'reply_id' => $reply->id])->exists());
+        }
+
+        $this->assertDatabaseCount('community_thread_follows', 0);
+    }
+
     public function test_account_preferences_preserve_follows_and_apply_across_portals(): void
     {
         $member = User::factory()->withLaunchTerms()->create();

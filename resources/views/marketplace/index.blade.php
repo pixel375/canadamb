@@ -135,6 +135,7 @@
             </summary>
             <form class="panel filter-bar" method="get" action="/marketplace" x-data="{ detailCategory: @js($filters['category'] ?? '') }">
                 <input type="hidden" name="view" value="all">
+                @if(isset($filters['sort']))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
                 @if($selectedGroup)<input type="hidden" name="group" value="{{ $selectedGroup }}">@endif
                 <label>Search<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search listings"></label>
                 <label>Category<select name="category" x-model="detailCategory"><option value="">{{ $selectedGroup ? 'All in '.$categoryGroups[$selectedGroup]['name'] : 'All categories' }}</option>
@@ -156,16 +157,9 @@
                 <x-marketplace-detail-filters :filters="$filters"/>
                 <label>Min price (CAD)<input type="number" name="min_price" value="{{ $filters['min_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No minimum"></label>
                 <label>Max price (CAD)<input type="number" name="max_price" value="{{ $filters['max_price'] ?? '' }}" min="0" max="9999999.99" step="0.01" placeholder="No maximum"></label>
-                <x-more-filters :filters="$filters" :fields="['condition', 'negotiable', 'sort']">
+                <x-more-filters :filters="$filters" :fields="['condition', 'negotiable']">
                 <label x-show="detailCategory !== 'food'" style="{{ ($filters['category'] ?? null) === 'food' || $selectedGroup === 'food' ? 'display:none' : '' }}">Condition<select name="condition" x-bind:disabled="detailCategory === 'food'"><option value="">Any condition</option>@foreach(\App\Support\Marketplace::CONDITIONS as $key => $label)<option value="{{ $key }}" @selected(($filters['condition'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
                 <label class="checkbox-line"><input type="checkbox" name="negotiable" value="yes" @checked(($filters['negotiable'] ?? null) === 'yes')> Negotiable price only</label>
-                <label>Sort by
-                    <select name="sort">
-                        @foreach($sortOptions as $key => $label)
-                            @if($key !== 'nearest' || isset($filters['radius']))<option value="{{ $key }}" @selected(($filters['sort'] ?? 'newest') === $key)>{{ $label }}</option>@endif
-                        @endforeach
-                    </select>
-                </label>
                 </x-more-filters>
                 <div class="inline-actions">
                     <button class="button button-primary" type="submit"><x-icon name="search" size="16"/> Search</button>
@@ -188,14 +182,16 @@
                 @endif
             @endauth
             <section class="market-results" aria-labelledby="market-results-title">
-                <div class="market-results-heading">
+                <div class="market-results-heading browse-results-heading">
                     <div>
                         <h2 id="market-results-title">
                             {{ isset($filters['category']) ? $categories[$filters['category']] : ($selectedGroup ? $categoryGroups[$selectedGroup]['name'] : 'All current listings') }}
                         </h2>
-                        @if($items->total() > 1)<x-distance-sort path="/marketplace" :filters="$filters"/>@endif
                     </div>
-                    <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                    <div class="browse-results-tools">
+                        <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                        <x-browse-results-sort path="/marketplace" :filters="$filters + ['view' => 'all']" :options="array_replace($sortOptions, ['newest' => 'Newest first', 'nearest' => 'Nearest first'])"/>
+                    </div>
                 </div>
                 @if($removableFilters)
                     <nav class="inline-actions mb-3" aria-label="Remove search filters">

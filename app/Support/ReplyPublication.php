@@ -24,13 +24,16 @@ final class ReplyPublication
                     ->whereColumn('community_notifications.user_id', 'community_thread_follows.user_id')->where('reply_id', $item->id))
                 ->select('user_id')->selectRaw('?, ?', [$item->id, now()]),
         );
-        $parent = ReplyLinks::approvedParentAuthor($thread, $item);
-        if ($parent && $parent !== $item->author_id && NotificationPreferences::forMember($parent)['discussion_replies']) {
-            DB::table('community_notifications')->insertOrIgnore(['user_id' => $parent, 'reply_id' => $item->id, 'created_at' => now()]);
-        }
-        $organizer = EventDiscussions::approvedEventAuthor($thread);
-        if ($organizer && $organizer !== $item->author_id && NotificationPreferences::forMember($organizer)['discussion_replies']) {
-            DB::table('community_notifications')->insertOrIgnore(['user_id' => $organizer, 'reply_id' => $item->id, 'created_at' => now()]);
+        // Discussion authors follow implicitly, including threads created before this rule.
+        $recipients = array_unique(array_filter([
+            $thread->author_id,
+            ReplyLinks::approvedParentAuthor($thread, $item),
+            EventDiscussions::approvedEventAuthor($thread),
+        ]));
+        foreach ($recipients as $recipient) {
+            if ((int) $recipient !== (int) $item->author_id && NotificationPreferences::forMember($recipient)['discussion_replies']) {
+                DB::table('community_notifications')->insertOrIgnore(['user_id' => $recipient, 'reply_id' => $item->id, 'created_at' => now()]);
+            }
         }
         $item->forceFill(['status' => 'approved'])->save();
         if (config('network.private_activity_mail')) {

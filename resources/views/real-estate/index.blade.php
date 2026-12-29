@@ -73,6 +73,7 @@
         <details class="property-search-panel browse-sidebar" @if($errors->any()) open @endif>
             <summary><x-icon name="search" size="18"/> <span>Search and filter Real Estate @if($visibleFilterCount)<small>({{ $visibleFilterCount }} active {{ \Illuminate\Support\Str::plural('filter', $visibleFilterCount) }})</small>@endif</span> <x-icon name="chevron-down" size="17"/></summary>
             <form action="/real-estate" method="get" class="panel filter-bar" role="search">
+                @if(isset($filters['sort']))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
                 <label>Keywords<input type="search" name="q" maxlength="100" value="{{ $filters['q'] ?? '' }}" placeholder="Search homes and land"></label>
                 <label>Listing type<select name="transaction"><option value="">Sale or rent</option><option value="sale" @selected(($filters['transaction'] ?? '') === 'sale')>For sale</option><option value="rent" @selected(($filters['transaction'] ?? '') === 'rent')>For rent</option></select></label>
                 <label>Property type
@@ -91,7 +92,7 @@
                 @endif
                 <label>Minimum price (CAD)<input type="number" name="min_price" min="0" max="1000000000" step=".01" value="{{ $filters['min_price'] ?? '' }}" placeholder="No minimum"></label>
                 <label>Maximum price (CAD)<input type="number" name="max_price" min="0" max="1000000000" step=".01" value="{{ $filters['max_price'] ?? '' }}" placeholder="No maximum"></label>
-                <x-more-filters :filters="$filters" :fields="['bedrooms', 'bathrooms', 'min_floor_area', 'min_acreage', 'year_min', 'available_by', 'pets', 'sort']">
+                <x-more-filters :filters="$filters" :fields="['bedrooms', 'bathrooms', 'min_floor_area', 'min_acreage', 'year_min', 'available_by', 'pets']">
                 <label>Minimum bedrooms<input type="number" name="bedrooms" min="0" max="100" value="{{ $filters['bedrooms'] ?? '' }}" placeholder="Any"></label>
                 <label>Minimum bathrooms<input type="number" name="bathrooms" min="0" max="100" step="0.5" value="{{ $filters['bathrooms'] ?? '' }}"></label>
                 <label>Minimum floor area (sq ft)<input type="number" name="min_floor_area" min="0" max="10000000" value="{{ $filters['min_floor_area'] ?? '' }}"></label>
@@ -100,7 +101,6 @@
                 <label>Available by<input type="date" name="available_by" value="{{ $filters['available_by'] ?? '' }}"></label>
                 <label>Rental pet policy<select name="pets"><option value="">Any / unspecified</option><option value="allowed" @selected(($filters['pets'] ?? '') === 'allowed')>Pet-friendly rentals only</option></select></label>
                 <p class="field-note">Properties with unspecified features are excluded when a corresponding feature filter is selected.</p>
-                <label>Sort by<select name="sort"><option value="newest" @selected(($filters['sort'] ?? 'newest') === 'newest')>Newest</option><option value="price_asc" @selected(($filters['sort'] ?? '') === 'price_asc')>Lowest price</option><option value="price_desc" @selected(($filters['sort'] ?? '') === 'price_desc')>Highest price</option><option value="largest" @selected(($filters['sort'] ?? '') === 'largest')>Largest floor area</option>@if(isset($filters['radius']))<option value="nearest" @selected(($filters['sort'] ?? '') === 'nearest')>Nearest community</option>@endif</select></label>
                 </x-more-filters>
                 <div class="inline-actions">
                     <button type="submit" class="button button-primary"><x-icon name="search" size="17"/> Apply filters</button>
@@ -129,10 +129,13 @@
             @endif
         @endauth
         <section aria-labelledby="property-results-heading">
-            <div class="property-section-heading">
-                <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2>@if($publicEnabled && $items->total() > 1)<x-distance-sort path="/real-estate" :filters="$filters"/>@endif</div>
+            <div class="property-section-heading browse-results-heading">
+                <div><p class="section-label">Available property listings</p><h2 id="property-results-heading">Browse properties</h2></div>
                 @if($publicEnabled)
-                    <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                    <div class="browse-results-tools">
+                        <span class="discussion-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('result', $items->total()) }}</span>
+                        <x-browse-results-sort path="/real-estate" :filters="$filters" :options="['newest' => 'Newest first', 'price_asc' => 'Lowest price', 'price_desc' => 'Highest price', 'largest' => 'Largest floor area', 'nearest' => 'Nearest first']"/>
+                    </div>
                 @endif
             </div>
             @if(! $publicEnabled)
