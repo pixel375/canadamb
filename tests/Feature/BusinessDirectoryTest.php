@@ -354,7 +354,8 @@ class BusinessDirectoryTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($base.'/'.$records[2]->id.'/withdraw', ['version' => $records[2]->fresh()->reviewVersion()])->assertNotFound();
+        $this->postJson($base.'/'.$records[2]->id.'/withdraw', ['version' => $records[2]->fresh()->reviewVersion()])
+            ->assertUnprocessable()->assertJsonValidationErrors('location_id');
         $this->post($url, ['version' => str_repeat('0', 64)])->assertConflict();
         $this->assertSame('approved', $records[0]->fresh()->status);
         $this->postJson($url, $data + ['return_filters' => ['status' => 'invalid']])->assertUnprocessable();

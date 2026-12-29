@@ -261,7 +261,7 @@ class BusinessVerificationTest extends TestCase
     {
         $owner = User::factory()->withLaunchTerms()->create(['created_at' => now()->subDays(8)]);
         $manager = User::factory()->withLaunchTerms()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $business = Business::create(['name' => 'Policy employer', 'slug' => 'policy-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach([$owner->id => ['role' => 'owner'], $manager->id => ['role' => 'manager']]);
         $brandon = Location::where('slug', 'brandon')->sole();
