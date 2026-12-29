@@ -199,11 +199,15 @@ async function checkFormLayouts(page, origin) {
     const thread = JSON.parse(readFileSync('test-results/turnstile-layout-thread.json', 'utf8'));
     const { single } = JSON.parse(readFileSync('test-results/recommendation-fixtures.json', 'utf8'));
     await page.route(url => url.href === scriptURL, deliverFixture);
-    await page.goto(origin + '/login');
+    const central = new URL(origin);
+    central.hostname = 'canadamb.localhost';
+    await page.goto(new URL('/login', central).href);
     await page.getByLabel('Email').fill('turnstile-layout@example.test');
     await page.locator('input[name="password"]').fill('browser-turnstile-layout-only');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await page.waitForURL(url => url.pathname !== '/login');
+    await page.waitForURL(url => url.origin === central.origin && url.pathname !== '/login');
+    const saved = await page.goto(origin + '/account/saved');
+    assert.ok(saved?.ok() && page.url() === origin + '/account/saved', 'The portal did not establish a member session');
 
     for (const width of [320, 390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
