@@ -67,13 +67,17 @@ class MobileNavigationTest extends TestCase
                 $this->assertStringContainsString('value="test"', $response, $page.' must retain the submitted query');
             }
 
-            foreach (['jobs?sort=deadline', 'businesses?sort=newest', 'marketplace?sort=price_asc', 'real-estate?bedrooms=0'] as $route) {
+            foreach (['jobs?sort=deadline' => 'deadline', 'businesses?sort=newest' => 'newest', 'marketplace?sort=price_asc' => 'price_asc', 'real-estate?bedrooms=0' => null] as $route => $sort) {
                 $response = $this->get("https://$host/$route")->assertOk()->getContent();
                 preg_match($pattern, $response, $filtered);
                 $this->assertArrayHasKey(1, $filtered, $route);
                 $this->assertDoesNotMatchRegularExpression('/\\bopen\\b/', $filtered[1], $route);
                 $this->assertStringContainsString('1 active filter', $response, $route);
-                $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="true"\\s*>/', $response, $route);
+                $expanded = $sort === null ? 'true' : 'false';
+                $this->assertMatchesRegularExpression('/<details class="more-filters" data-expanded="'.$expanded.'"\\s*>/', $response, $route);
+                if ($sort !== null) {
+                    $this->assertMatchesRegularExpression('/<form class="browse-compact-selector browse-results-sort"[^>]*>.*?<option value="'.$sort.'" selected>/s', $response, $route);
+                }
             }
         }
     }
@@ -102,7 +106,7 @@ class MobileNavigationTest extends TestCase
         }
     }
 
-    public function test_community_workspace_filters_expand_for_actual_criteria_on_both_portals(): void
+    public function test_community_workspace_filters_stay_collapsed_with_actual_criteria_on_both_portals(): void
     {
         $this->actingAs(User::factory()->create());
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
@@ -111,7 +115,8 @@ class MobileNavigationTest extends TestCase
                 $initial = $this->get($base.'?sort='.$sort)->assertOk()->getContent();
                 $this->assertMatchesRegularExpression('/<details class="search-disclosure owner-search-disclosure"\\s*>/', $initial);
                 $filtered = $this->get($base.'?q=0')->assertOk()->assertSee('1 active filter')->getContent();
-                $this->assertMatchesRegularExpression('/<details class="search-disclosure owner-search-disclosure"\\s+open\\s*>/', $filtered);
+                $this->assertMatchesRegularExpression('/<details class="search-disclosure owner-search-disclosure"\\s*>/', $filtered);
+                $this->assertStringContainsString('class="browse-compact-selector browse-results-sort"', $filtered);
             }
         }
     }

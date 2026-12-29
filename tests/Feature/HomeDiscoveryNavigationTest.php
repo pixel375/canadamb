@@ -391,8 +391,10 @@ class HomeDiscoveryNavigationTest extends TestCase
             ->assertSee('href="/community?location="', false);
         $this->get($base.$url.'?from_discussions%5Blocation%5D=brandon&browse=brandon')->assertOk()->assertViewHas('browseReturn', '/community?location=brandon');
         $this->get($base.$url.'?browse=brandon')->assertOk()->assertSee('href="/jobs?location=Brandon"', false);
-        $this->actingAs($author)->post($base.$url.'/follow?browse=')->assertRedirect($url.'?browse=');
+        $follower = User::factory()->withLaunchTerms()->create();
+        $this->actingAs($follower)->post($base.$url.'/follow?browse=')->assertRedirect($url.'?browse=');
         $this->delete($base.$url.'/follow?browse=brandon')->assertRedirect($url.'?browse=brandon');
+        $this->actingAs($author);
         $reply = $thread->replies()->create(['author_id' => $author->id, 'body' => 'Approved scoped comment.']);
         $reply->forceFill(['status' => 'approved'])->save();
         $this->get($base.$url.'/replies/'.$reply->id.'?browse=')->assertRedirect($base.$url.'?browse=#reply-'.$reply->id);
