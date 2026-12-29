@@ -200,8 +200,8 @@ async function checkFormLayouts(page, origin) {
     const { single } = JSON.parse(readFileSync('test-results/recommendation-fixtures.json', 'utf8'));
     await page.route(url => url.href === scriptURL, deliverFixture);
     await page.goto(origin + '/login');
-    await page.getByLabel('Email').fill('browser-notifications@example.test');
-    await page.locator('input[name="password"]').fill('browser-qa-password-only');
+    await page.getByLabel('Email').fill('discussion-photos@example.test');
+    await page.locator('input[name="password"]').fill('browser-discussion-photos-only');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(url => url.pathname !== '/login');
 
