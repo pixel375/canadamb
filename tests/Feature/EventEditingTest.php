@@ -61,7 +61,7 @@ class EventEditingTest extends TestCase
         $this->getJson('https://canadamb.ca/events?location=invalid')->assertUnprocessable()->assertJsonValidationErrors('location');
     }
 
-    public function test_cancellation_matches_calendar_end_boundary_and_batch_is_atomic(): void
+    public function test_individual_cancellation_matches_calendar_end_boundary(): void
     {
         $this->travelTo(Carbon::parse('2026-03-01 16:00:00', 'UTC'));
         $owner = User::factory()->withLaunchTerms()->create();
@@ -81,11 +81,11 @@ class EventEditingTest extends TestCase
             ->assertDontSee('action="/account/events/'.$ended->id.'/cancel"', false)
             ->assertSee('action="/account/events/'.$ongoing->id.'/cancel"', false);
         $this->post($base.'/account/events/'.$ended->id.'/cancel', ['version' => $ended->contentVersion()])->assertConflict();
-        $this->post($base.'/account/events/cancel-selected', ['events' => [$ongoing->id, $ended->id],
-            'versions' => [$ongoing->id => $ongoing->contentVersion(), $ended->id => $ended->contentVersion()], 'confirm_cancel' => '1'])->assertConflict();
+        $this->post($base.'/account/events/cancel-selected')->assertNotFound();
         $this->assertSame('approved', $ongoing->fresh()->status);
-        $this->post($base.'/account/events/cancel-selected', ['events' => [$ongoing->id, $instant->id],
-            'versions' => [$ongoing->id => $ongoing->contentVersion(), $instant->id => $instant->contentVersion()], 'confirm_cancel' => '1'])->assertRedirect();
+        foreach ([$ongoing, $instant] as $item) {
+            $this->post($base.'/account/events/'.$item->id.'/cancel', ['version' => $item->contentVersion()])->assertRedirect();
+        }
         $this->assertSame('cancelled', $ongoing->fresh()->status);
         $this->assertSame('cancelled', $instant->fresh()->status);
         $this->assertSame('approved', $ended->fresh()->status);

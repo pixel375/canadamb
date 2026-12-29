@@ -98,6 +98,19 @@ if [[ -e "$discussion_receipt" || -L "$discussion_receipt" ]]; then
         allow=true
     fi
 fi
+jobs_receipt=deploy/approved-job-application-schema
+if [[ -e "$jobs_receipt" || -L "$jobs_receipt" ]]; then
+    [[ -f "$jobs_receipt" && ! -L "$jobs_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$jobs_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(sed -n 's/^baseline=//p' "$jobs_receipt")
+        if ! bash deploy/check-job-application-approval.sh . "$sha" "$baseline"; then
+            echo 'Job application approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
 
 case "$manifest" in
     '') ;;

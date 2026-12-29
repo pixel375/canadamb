@@ -322,7 +322,7 @@
                                     <article class="home-community-item">
                                         <p class="home-community-item-eyebrow">{{ $job->branch->location->name }}</p>
                                         <h4>@if($preview ?? false){{ $job->title }}@else<a href="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$job->id) }}">{{ $job->title }}</a>@endif</h4>
-                                        <p>{{ $job->branch->business->name }}@if($job->payLabel()) · {{ $job->payLabel() }} CAD @endif</p>@if($job->closing_on)<p>Apply by <time datetime="{{ $job->closing_on->toDateString() }}">{{ $job->closing_on->format('M j') }}</time></p>@endif
+                                        <p>{{ $job->branch->business->name }}@if($job->payLabel()) · {{ $job->payLabel() }}@endif</p>@if($job->closing_on)<p>Apply by <time datetime="{{ $job->closing_on->toDateString() }}">{{ $job->closing_on->format('M j') }}</time></p>@endif
                                     </article>
                                 @empty
                                     <div class="home-community-empty">

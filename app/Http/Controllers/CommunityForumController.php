@@ -244,7 +244,7 @@ class CommunityForumController extends Controller
                 || $event->author_id !== $item->author_id || $event->location_id !== $item->location_id), 409, 'Manage linked events through My events.');
             $data = $request->validate(['version' => 'required|string|size:64']);
             if (! hash_equals($item->contentVersion(), $data['version'])) {
-                throw ValidationException::withMessages(['version' => 'This discussion changed. Reload before withdrawing.']);
+                throw ValidationException::withMessages(['version' => 'Discussion changed. Reload before deleting.']);
             }
             $returnFilters = $this->workspaceReturnFilters($request);
             $item->forceFill(['status' => 'withdrawn', 'pinned' => false])->save();
@@ -253,7 +253,7 @@ class CommunityForumController extends Controller
             return $returnFilters;
         }, attempts: 3);
 
-        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', 'Discussion withdrawn from public view.');
+        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', 'Discussion deleted.');
     }
 
     private function workspaceFilterRules(bool $replies = false): array
@@ -379,7 +379,7 @@ class CommunityForumController extends Controller
             return [$this->replyReturnPath($item, $data), $removed];
         }, attempts: 3);
 
-        return redirect($returnPath)->with('status', $removed ? 'Comment removed.' : 'Reply withdrawn from public view.');
+        return redirect($returnPath)->with('status', $removed ? 'Comment removed.' : 'Reply deleted.');
     }
 
     private function ownedReplyQuery(Request $request)

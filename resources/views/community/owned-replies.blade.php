@@ -8,7 +8,7 @@
         <nav class="seller-status-grid owner-status-navigation discussion-owner-status" aria-label="Reply status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 @php($params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''))
-                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
+                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/replies', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'withdrawn' ? 'Deleted before publication' : ($status === \App\Models\CommunityReply::STATUS_REMOVED ? 'Deleted' : ucfirst($status)) }}</span></a>
             @endforeach
         </nav>
         <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
@@ -30,9 +30,9 @@
         <section class="seller-listing-grid">
             @forelse($items as $item)
                 <article class="panel seller-listing-card" aria-labelledby="owned-reply-{{ $item->id }}">
-                    <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2 id="owned-reply-{{ $item->id }}">{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }} · Reference #{{ $item->id }}</p></div>
+                    <div><span class="member-listing-status" data-status="{{ $item->status }}">{{ in_array($item->status, \App\Models\CommunityReply::BODY_HIDDEN_STATUSES, true) ? 'Deleted' : ucfirst($item->status) }}</span><h2 id="owned-reply-{{ $item->id }}">{{ $item->thread->status === 'approved' ? $item->thread->title : 'Discussion unavailable' }}</h2><p class="field-note">{{ $item->created_at->timezone('America/Winnipeg')->format('M j, Y · g:i a T') }} · Reference #{{ $item->id }}</p></div>
                     @if(in_array($item->status, \App\Models\CommunityReply::BODY_HIDDEN_STATUSES, true))
-                        <p class="field-note"><em>{{ $item->status === \App\Models\CommunityReply::STATUS_REMOVED ? 'Comment removed.' : 'Reply withdrawn.' }}</em></p>
+                        <p class="field-note"><em>{{ $item->status === \App\Models\CommunityReply::STATUS_REMOVED ? 'Comment removed.' : 'Reply deleted.' }}</em></p>
                     @else
                         <p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 300) }}</p>
                     @endif
@@ -43,16 +43,9 @@
                         @endif
                         @if(!$item->thread->locked && in_array($item->status, ['pending','approved','rejected'], true))
                             <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Edit reply</a>
-                            <details>
-                                <summary>{{ $item->status === 'approved' ? 'Remove reply' : 'Withdraw reply' }}</summary>
-                                <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}">
-                                    @csrf
-                                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-                                    <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-                                    @if($item->status === 'approved')<p class="field-note">The discussion will show “Comment removed.” in place of your reply.</p>@endif
-                                    <button class="button button-outline">{{ $item->status === 'approved' ? 'Confirm removal' : 'Confirm withdrawal' }}</button>
-                                </form>
-                            </details>
+                            <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw')"
+                                :id="'delete-reply-'.$item->id" item="comment" :version="$item->contentVersion()" :filters="$returnFilters"
+                                :message="$item->status === 'approved' ? 'The discussion will show “Comment removed.”' : null"/>
                         @endif
                     @endif
                 </article>

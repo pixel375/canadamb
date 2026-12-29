@@ -145,74 +145,53 @@ class JobPostingTest extends TestCase
         $this->assertDatabaseHas('job_posting_bookmarks', ['user_id' => $other->id, 'job_posting_id' => $rural->id]);
     }
 
-    public function test_bulk_withdrawal_respects_employer_roles_portal_and_stale_versions(): void
+    public function test_job_deletion_respects_access_scope_and_versions_and_keeps_history(): void
     {
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
         $owner = User::factory()->withLaunchTerms()->create();
         $editor = User::factory()->withLaunchTerms()->create();
-        $business = Business::create(['name' => 'Batch employer', 'slug' => 'batch-employer', 'category' => 'retail', 'status' => 'active']);
+        $business = Business::create(['name' => 'Deletion employer', 'slug' => 'deletion-employer', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
         $business->members()->attach($editor->id, ['role' => 'editor']);
         $items = collect();
         foreach (['brandon', 'brandon', 'winnipeg'] as $index => $place) {
-            $branch = $business->locations()->create(['location_id' => Location::where('slug', $place)->sole()->id, 'address' => $index.' Batch Road']);
-            $items->push(JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Batch job '.$index,
-                'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
-                'apply_url' => 'https://example.test/apply', 'closing_on' => today()->addWeek()->toDateString()])->fresh());
-        }
-        $path = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
-        $url = $path.'/withdraw-selected';
-        $versions = $items->mapWithKeys(fn ($job) => [$job->id => $job->reviewVersion()])->all();
-        $input = ['jobs' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_withdraw' => '1'];
-        $this->actingAs($editor)->post($url, $input)->assertNotFound();
-        $this->actingAs($owner)->get($path)->assertOk()->assertSee('Withdraw selected postings');
-        $this->post($url, array_replace($input, ['jobs' => [$items[0]->id, $items[2]->id]]))->assertNotFound();
-        $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('jobs');
-        $this->assertSame('pending', $items[0]->fresh()->status);
-        $this->post($url, $input + ['return_filters' => ['q' => '0', 'sort' => 'oldest']])
-            ->assertRedirect('/account/businesses/'.$business->id.'/jobs?q=0&sort=oldest')->assertSessionHasNoErrors();
-        $this->get($path.'?status=withdrawn')->assertOk()->assertDontSee('Withdraw selected postings')->assertDontSee('Extend selected closing dates');
-        $this->assertSame('withdrawn', $items[0]->fresh()->status);
-        $this->assertSame('withdrawn', $items[1]->fresh()->status);
-        $this->assertSame('pending', $items[2]->fresh()->status);
-        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
-        $queue = 'https://canadamb.ca/admin/jobs?status=withdrawn&location='.$items[0]->branch->location_id;
-        $this->actingAs($admin)->get($queue)->assertOk()->assertSee('Batch job 0')->assertSee('Historical record')->assertDontSee('action="/admin/jobs/'.$items[0]->id.'"', false);
-        $this->get('https://canadamb.ca/admin/jobs?status=withdrawn&location='.$items[2]->branch->location_id)->assertOk()->assertDontSee('Batch job 0');
-    }
-
-    public function test_selected_deadlines_extend_atomically_and_return_to_independent_review(): void
-    {
-        $owner = User::factory()->withLaunchTerms()->create();
-        $other = User::factory()->withLaunchTerms()->create();
-        $business = Business::create(['name' => 'Deadline employer', 'slug' => 'deadline-employer', 'category' => 'retail', 'status' => 'active']);
-        $business->members()->attach($owner->id, ['role' => 'owner']);
-        $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Deadline Road']);
-        $items = collect();
-        foreach (['approved', 'expired'] as $status) {
-            $job = JobPosting::create(['business_location_id' => $branch->id, 'title' => 'Deadline '.$status,
+            $branch = $business->locations()->create(['location_id' => Location::where('slug', $place)->sole()->id, 'address' => $index.' Fixture Road']);
+            $job = JobPosting::create(['business_location_id' => $branch->id, 'author_id' => $owner->id, 'title' => 'Deletion job '.$index,
                 'description' => 'A local employment opportunity.', 'employment_type' => 'full-time', 'workplace' => 'on-site',
                 'apply_url' => 'https://example.test/apply', 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
-            $job->forceFill(['status' => $status, 'published_at' => now()->subDay()])->save();
+            $job->forceFill(['status' => 'approved', 'published_at' => now()->subMinute()])->save();
             $items->push($job->fresh());
         }
-        $base = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
-        $url = $base.'/extend-selected';
-        $versions = $items->mapWithKeys(fn ($job) => [$job->id => $job->reviewVersion()])->all();
-        $input = ['jobs' => $items->pluck('id')->all(), 'versions' => $versions, 'confirm_extend' => '1', 'new_closing_on' => today('America/Winnipeg')->addMonth()->toDateString()];
-        $this->actingAs($other)->post($url, $input)->assertNotFound();
-        $this->actingAs($owner)->get($base)->assertOk()->assertSee('Extend selected closing dates');
-        $this->post($url, array_replace($input, ['new_closing_on' => today('America/Winnipeg')->toDateString()]))->assertSessionHasErrors('new_closing_on');
-        $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('jobs');
-        $this->assertSame('approved', $items[0]->fresh()->status);
-        $this->post($url, $input + ['return_filters' => ['sort' => 'deadline']])
-            ->assertRedirect('/account/businesses/'.$business->id.'/jobs?sort=deadline')->assertSessionHasNoErrors();
-        foreach ($items as $job) {
-            $this->assertSame('pending', $job->fresh()->status);
-            $this->assertSame($input['new_closing_on'], $job->fresh()->closing_on->toDateString());
+        $item = $items[0];
+        $path = 'https://brandonmb.ca/account/businesses/'.$business->id.'/jobs';
+        $version = $item->reviewVersion();
+        $this->actingAs($editor)->delete($path.'/'.$item->id, ['version' => $version])->assertNotFound();
+        $this->actingAs($owner)->get($path)->assertOk()->assertSee('aria-label="Delete job"', false)
+            ->assertDontSee('Withdraw selected postings')->assertDontSee('Extend selected closing dates');
+        $this->post($path.'/withdraw-selected', ['jobs' => [$item->id]])->assertNotFound();
+        $this->post($path.'/extend-selected', ['jobs' => [$item->id]])->assertNotFound();
+        $this->delete($path.'/'.$items[2]->id, ['version' => $items[2]->reviewVersion()])->assertNotFound();
+        $this->delete($path.'/'.$item->id, ['version' => str_repeat('0', 64)])->assertConflict();
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $portal) {
+            $this->get($portal.'/jobs/'.$item->id)->assertOk();
         }
-        $this->assertNotNull($items[0]->fresh()->published_at);
-        $this->assertNull($items[1]->fresh()->published_at);
-        $this->get('https://brandonmb.ca/jobs/'.$items[0]->id)->assertNotFound();
+        $this->get('https://brandonmb.ca/sitemap.xml')->assertOk()->assertSee('https://brandonmb.ca/jobs/'.$item->id.'</loc>', false);
+        $this->delete($path.'/'.$item->id, ['version' => $version, 'return_filters' => ['q' => '0', 'sort' => 'oldest']])
+            ->assertRedirect('/account/businesses/'.$business->id.'/jobs?q=0&sort=oldest')->assertSessionHas('status', 'Job deleted.');
+        $this->assertDatabaseHas('job_postings', ['id' => $item->id, 'title' => 'Deletion job 0', 'status' => 'withdrawn']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'jobs.withdrawn', 'actor_id' => $owner->id]);
+        $this->assertSame('approved', $items[1]->fresh()->status);
+        $this->assertSame('approved', $items[2]->fresh()->status);
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $portal) {
+            $this->get($portal.'/jobs/'.$item->id)->assertNotFound();
+            $this->get($portal.'/jobs?q=Deletion+job')->assertOk()->assertDontSee('Deletion job 0');
+            $this->get($portal.'/sitemap.xml')->assertOk()->assertDontSee($portal.'/jobs/'.$item->id.'</loc>', false);
+        }
+        $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $queue = 'https://canadamb.ca/admin/jobs?status=withdrawn&location='.$item->branch->location_id;
+        $this->actingAs($admin)->get($queue)->assertOk()->assertSee('Deletion job 0')->assertSee('Deleted')->assertSee('Historical record')
+            ->assertDontSee('action="/admin/jobs/'.$item->id.'"', false);
+        $this->get('https://canadamb.ca/admin/jobs?status=withdrawn&location='.$items[2]->branch->location_id)->assertOk()->assertDontSee('Deletion job 0');
     }
 
     public function test_revoked_or_demoted_employer_cannot_publish_pending_jobs_through_review(): void
@@ -232,10 +211,8 @@ class JobPostingTest extends TestCase
         }
         $base = 'https://canadamb.ca/admin/jobs';
         $version = $items[1]->reviewVersion();
-        $batch = ['action' => 'approve', 'jobs' => $items->pluck('id')->all(), 'versions' => $items->mapWithKeys(fn ($job) => [$job->id => $job->reviewVersion()])->all(), 'confirm_review' => '1'];
         $business->members()->updateExistingPivot($manager->id, ['role' => 'editor']);
         $this->actingAs($reviewer)->post($base.'/'.$items[1]->id, ['action' => 'approve', 'version' => $version])->assertConflict();
-        $this->post($base.'/selected', $batch)->assertSessionHasErrors('jobs');
         $this->assertSame('pending', $items[0]->fresh()->status);
         $business->members()->detach($manager->id);
         $this->post($base.'/'.$items[1]->id, ['action' => 'approve', 'version' => $version])->assertConflict();
@@ -246,7 +223,7 @@ class JobPostingTest extends TestCase
         $this->assertSame('approved', $items[0]->fresh()->status);
     }
 
-    public function test_selected_job_review_rejects_conflicts_stale_versions_and_ineligible_postings(): void
+    public function test_individual_job_review_rejects_conflicts_stale_versions_and_ineligible_postings(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -260,12 +237,13 @@ class JobPostingTest extends TestCase
                 'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/careers',
                 'closing_on' => today('America/Winnipeg')->addWeek()->toDateString()])->fresh());
         }
-        $versions = $items->mapWithKeys(fn ($job) => [$job->id => $job->reviewVersion()])->all();
-        $url = 'https://canadamb.ca/admin/jobs/selected';
-        $input = ['action' => 'approve', 'jobs' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_review' => '1'];
-        $this->actingAs($owner)->post($url, $input)->assertForbidden();
-        $this->post('https://canadamb.ca/admin/jobs/'.$items[0]->id)->assertForbidden();
-        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/jobs')->assertOk()->assertDontSee('Review selected job postings');
+        $url = 'https://canadamb.ca/admin/jobs';
+        $first = $url.'/'.$items[0]->id;
+        $second = $url.'/'.$items[1]->id;
+        $input = ['action' => 'approve', 'version' => $items[0]->reviewVersion()];
+        $this->actingAs($owner)->post($first, $input)->assertForbidden();
+        $this->actingAs($reviewer)->get($url)->assertOk()->assertDontSee('Review selected job postings');
+        $this->post($url.'/selected', ['jobs' => [$items[0]->id], 'action' => 'approve'])->assertNotFound();
         DB::enableQueryLog();
         try {
             foreach (['' => 2, '?status=pending' => 2, '?status=approved' => 0, '?q=0' => 1, '?page=2' => 2] as $suffix => $expected) {
@@ -280,25 +258,25 @@ class JobPostingTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($url, array_replace($input, ['jobs' => [$items[0]->id, $items[2]->id]]))->assertForbidden();
-        $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('jobs');
+        $this->post($url.'/'.$items[2]->id, ['action' => 'approve', 'version' => $items[2]->reviewVersion()])->assertForbidden();
+        $this->post($first, array_replace($input, ['version' => str_repeat('0', 64)]))->assertConflict();
         $business->members()->attach($reviewer->id, ['role' => 'editor']);
-        $this->post($url, $input)->assertForbidden();
+        $this->post($first, $input)->assertForbidden();
         $business->members()->detach($reviewer->id);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->subDay()->toDateString()]);
-        $versions[$items[1]->id] = $items[1]->fresh()->reviewVersion();
-        $this->post($url, array_replace($input, ['versions' => $versions]))->assertSessionHasErrors('jobs');
+        $this->post($second, ['action' => 'approve', 'version' => $items[1]->fresh()->reviewVersion()])->assertConflict();
         $this->assertSame('pending', $items[0]->fresh()->status);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
-        $versions[$items[1]->id] = $items[1]->fresh()->reviewVersion();
         $this->get('https://canadamb.ca/admin/jobs?reference='.$items[0]->id)->assertOk()->assertSee('1 matching job postings')->assertDontSee('Job review fixture 1');
         $this->get('https://canadamb.ca/admin/jobs?reference='.$items[2]->id)->assertOk()->assertSee('0 matching job postings')->assertDontSee('Job review fixture 2');
         $filters = ['status' => 'pending', 'q' => '0', 'location' => (string) $branch->location_id, 'reference' => (string) $items[0]->id];
         $back = '/admin/jobs?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
         $this->get('https://canadamb.ca'.$back)->assertOk()->assertSee('name="return_filters[q]" value="0"', false);
-        $this->post($url, array_replace($input, ['versions' => $versions, 'return_filters' => ['status' => 'invalid']]))->assertSessionHasErrors('return_filters.status');
+        $this->post($first, $input + ['return_filters' => ['status' => 'invalid']])->assertSessionHasErrors('return_filters.status');
         $this->assertSame('pending', $items[0]->fresh()->status);
-        $this->post($url, array_replace($input, ['versions' => $versions, 'return_filters' => $filters + ['redirect' => 'https://example.com']]))->assertRedirect($back)->assertSessionHasNoErrors();
+        $this->post($first, $input + ['return_filters' => $filters + ['redirect' => 'https://example.com']])->assertRedirect($back)->assertSessionHasNoErrors();
+        $this->assertSame('pending', $items[1]->fresh()->status);
+        $this->post($second, ['action' => 'approve', 'version' => $items[1]->fresh()->reviewVersion()])->assertRedirect();
         $this->assertSame('approved', $items[0]->fresh()->status);
         $this->assertSame('approved', $items[1]->fresh()->status);
         $this->assertSame('pending', $items[2]->fresh()->status);
@@ -417,8 +395,8 @@ class JobPostingTest extends TestCase
             ->assertRedirect('/account/businesses/'.$business->id.'/jobs?q=0&sort=oldest')->assertSessionHasNoErrors();
         $this->get("https://brandonmb.ca/jobs/$job->id")->assertNotFound();
         $this->put("$url/$job->id", ['version' => $oldVersion])->assertConflict();
-        $this->post("$url/$job->id/withdraw")->assertSessionHasErrors('version');
-        $this->post("$url/$job->id/withdraw", ['version' => $oldVersion])->assertConflict();
+        $this->delete("$url/$job->id")->assertSessionHasErrors('version');
+        $this->delete("$url/$job->id", ['version' => $oldVersion])->assertConflict();
         $this->actingAs($admin)->post("https://canadamb.ca/admin/jobs/$job->id", ['action' => 'approve', 'version' => $oldVersion])->assertConflict();
         $this->post("https://canadamb.ca/admin/jobs/$job->id", ['action' => 'approve', 'version' => $job->fresh()->reviewVersion()])->assertRedirect();
         $this->travel(8)->days();

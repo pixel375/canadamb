@@ -71,7 +71,7 @@
                 <p class="prose-text">{{ $update->body }}</p>
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business-update&amp;target_reference={{ $update->id }}">Related reports</a>@endif
                 @if($update->status !== 'pending')
-                    <p class="field-note">{{ ucfirst($update->status) }}</p>
+                    <p class="field-note">{{ $update->status === 'withdrawn' ? 'Deleted' : ucfirst($update->status) }}</p>
                     @if($update->status === 'approved')
                         <form method="post" action="/admin/business-updates/{{ $update->id }}">@csrf<x-return-filter-fields :filters="$returnFilters"/><input type="hidden" name="version" value="{{ $update->reviewVersion() }}"><input type="hidden" name="simple_review" value="1"><button class="button button-outline" name="decision" value="rejected">Remove from public view</button></form>
                     @endif

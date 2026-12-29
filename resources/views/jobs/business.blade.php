@@ -8,15 +8,13 @@
             <details class="panel job-posting-editor" @if($errors->any()) open @endif><summary><x-icon name="plus" size="18"/> Post a job</summary>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs') }}" class="form-stack mt-3">@csrf
                     @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-                    <x-shared-publication-note/>
-                    <p class="field-note">Provide a working HTTPS application link.</p>
-                    <label>Business branch<select name="business_location_id" required>
+                    <label>Branch<select name="business_location_id" required>
                         @foreach($openBranches as $branch)<option value="{{ $branch->id }}" @selected((string) old('business_location_id') === (string) $branch->id)>{{ $branch->location->name }} · {{ $branch->address }}</option>@endforeach
                     </select></label>
-                    <x-job-fields/>
+                    <x-job-fields :employer="$employer"/>
                     <x-posting-terms/>
                     <x-turnstile action="job-create" />
-                    <div><button class="button button-primary">Submit for review</button></div>
+                    <div><button class="button button-primary">Submit posting</button></div>
                 </form>
             </details>
         @else <p class="notice">This business has no open branches in the current portal.</p> @endif
@@ -25,7 +23,7 @@
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $selected = ($filters['status'] ?? 'all') === $status; ?>
                 <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs', array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== '')) }}" @if($selected) aria-current="page" @endif>
-                    <strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'all' ? 'All jobs' : ucfirst($status) }}</span>
+                    <strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'all' ? 'All jobs' : ($status === 'withdrawn' ? 'Deleted' : ucfirst($status)) }}</span>
                 </a>
             @endforeach
         </nav>
@@ -48,39 +46,16 @@
             <p class="field-note seller-results-count">{{ $items->total() }} {{ \Illuminate\Support\Str::plural('job', $items->total()) }} found</p>
             <x-browse-results-sort :path="'/account/businesses/'.$employer->id.'/jobs'" :filters="$filters + \App\Support\LocationScope::detailParams()" :options="['recent' => 'Newest posting', 'deadline' => 'Earliest closing date', 'oldest' => 'Oldest posting']"/>
         </div>
-        @if($items->contains(fn ($item) => in_array($item->status, ['pending', 'approved'], true)))
-            <details class="panel form-stack mb-4"><summary>Withdraw selected postings</summary>
-                <form id="job-batch-withdraw" data-review-selection data-selection-limit="10" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/withdraw-selected') }}" class="form-stack mt-3">@csrf
-                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-                    <p class="field-note">Choose up to ten pending or approved jobs below. Existing messages and posting history are preserved.</p>
-                    <x-review-selection-status/>
-                    <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Confirm withdrawal of selected postings</label>
-                    <button class="button button-outline">Withdraw selected jobs</button>
-                </form>
-            </details>
-        @endif
-        @if($items->contains(fn ($item) => $item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'expired'], true)))
-            <details class="panel form-stack mb-4"><summary>Extend selected closing dates</summary>
-                <form id="job-batch-extend" data-review-selection data-selection-limit="10" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/extend-selected') }}" class="form-stack mt-3">@csrf
-                    @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-                    <p class="field-note">Select up to ten eligible postings. The new closing date must be later than every selected deadline. Changed postings require review before publication.</p>
-                    <x-review-selection-status/>
-                    <label>New closing date<input type="date" name="new_closing_on" required min="{{ today('America/Winnipeg')->toDateString() }}" max="{{ today('America/Winnipeg')->addYear()->toDateString() }}"></label>
-                    <label class="checkbox-line"><input type="checkbox" name="confirm_extend" value="1" required> Confirm deadline changes</label>
-                    <x-posting-terms/>
-            <button class="button button-outline">Extend selected deadlines</button>
-                </form>
-            </details>
-        @endif
         <section class="seller-listing-grid" aria-label="Your job postings">
             @forelse($items as $item)
                 <article class="panel seller-listing-card">
                     <div class="member-listing-info">
-                        <span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span>
+                        <span class="member-listing-status" data-status="{{ $item->status }}">{{ $item->status === 'withdrawn' ? 'Deleted' : ucfirst($item->status) }}</span>
                         <h2>{{ $item->title }}</h2><p>{{ $item->branch->location->name }} @if(!$item->branch->isOpen()) (closed branch) @endif · {{ \App\Support\JobBoard::TYPES[$item->employment_type] ?? $item->employment_type }} · {{ \App\Support\JobBoard::WORKPLACES[$item->workplace] ?? $item->workplace }}</p>
                         @if($item->payLabel())<p>{{ $item->payLabel() }}</p>@endif
                         <p>Closes {{ $item->closing_on->format('M j, Y') }}</p><p class="field-note">Reference #{{ $item->id }}</p>
                     </div>
+                    @unless($item->status === 'withdrawn')
                     <p class="seller-lifecycle-note">
                         @switch($item->status)
                             @case('approved')
@@ -93,23 +68,17 @@
                             @case('pending') Awaiting moderator approval. @break
                             @case('rejected') Not approved. Edit and submit again for review. @break
                             @case('expired') This posting has closed and is no longer public. @break
-                            @case('withdrawn') This posting was withdrawn and is no longer public. @break
                         @endswitch
                     </p>
+                    @endunless
                     <div class="inline-actions seller-listing-actions">
                         @if($item->branch->isOpen() && $item->status === 'approved' && $item->published_at && !$item->published_at->isFuture() && $item->closing_on->toDateString() >= today('America/Winnipeg')->toDateString())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/jobs/'.$item->id) }}">View posting</a>@endif
                         @if($item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'rejected', 'expired'], true))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Edit</a>@endif
                         @if($openBranches->isNotEmpty())<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/'.$item->id.'/duplicate', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reuse posting</a>@endif
+                        @if(in_array($item->status, ['pending', 'approved'], true))
+                            <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/'.$item->id)" :id="'delete-job-'.$item->id" item="job" label="Delete job" method="DELETE" :version="$item->reviewVersion()" :filters="$returnFilters"/>
+                        @endif
                     </div>
-                    @if($item->branch->isOpen() && in_array($item->status, ['pending', 'approved', 'expired'], true))
-                        <label class="checkbox-line"><input form="job-batch-extend" type="checkbox" name="jobs[]" value="{{ $item->id }}"> Select to extend deadline</label>
-                        <input form="job-batch-extend" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
-                    @endif
-                    @if(in_array($item->status, ['pending', 'approved'], true))
-                        <label class="checkbox-line"><input form="job-batch-withdraw" type="checkbox" name="jobs[]" value="{{ $item->id }}"> Select for withdrawal</label>
-                        <input form="job-batch-withdraw" type="hidden" name="versions[{{ $item->id }}]" value="{{ $item->reviewVersion() }}">
-                        <details class="seller-remove-listing"><summary>Withdraw posting</summary><p class="field-note">Withdraw this job from publication and review.</p><form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs/'.$item->id.'/withdraw') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline">Confirm withdrawal</button></form></details>
-                    @endif
                 </article>
             @empty<div class="panel market-results-empty"><x-icon name="briefcase" size="30"/><h2>{{ array_filter($filters, fn ($value) => $value !== null && $value !== '') ? 'No jobs match these filters.' : 'No jobs have been posted for these branches.' }}</h2><a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$employer->id.'/jobs') }}">View all jobs</a></div>@endforelse
         </section>

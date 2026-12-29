@@ -6,8 +6,11 @@ use App\Models\Business;
 use App\Models\BusinessUpdate;
 use App\Models\JobPosting;
 use App\Models\Location;
+use App\Models\Site;
 use App\Models\User;
 use App\Support\BusinessVerification;
+use App\Support\NetworkSettings;
+use App\Support\PublicationPolicy;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
@@ -179,17 +182,24 @@ class BusinessVerificationTest extends TestCase
             'business_location_id' => $branch->id, 'title' => 'Verified business store assistant', 'description' => 'Help customers and support the local store team.',
             'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/careers',
             'closing_on' => today('America/Winnipeg')->addWeek()->toDateString(),
+            'pay_unit' => 'hour', 'pay_min' => '26.50', 'pay_max' => '30',
         ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'Job published.');
         $this->post('https://canadamb.ca'.$accountPath.'/updates', [
             'business_location_id' => $branch->id, 'type' => 'update', 'title' => 'New store hours',
             'body' => 'Our store is now open on Saturday mornings.',
         ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'Business update published.');
-        $this->assertSame('approved', JobPosting::sole()->status);
+        $job = JobPosting::sole();
+        $this->assertSame('approved', $job->status);
         $this->assertSame('approved', BusinessUpdate::sole()->status);
         foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
             $this->get($host.$publicPath)->assertOk()->assertSee('Verified business ownership')->assertSee('Manage profile')
                 ->assertSee('Verified business store assistant')->assertSee('New store hours')->assertDontSee('claim@example.test')
                 ->assertDontSee('Claim your business listing for free');
+            foreach (['/', '/jobs', $publicPath, $accountPath.'/jobs'] as $path) {
+                $this->get($host.$path)->assertOk()->assertSee('$26.50–$30/hour')->assertDontSee('$26.50–$30/hour CAD');
+            }
+            $this->get($host.'/jobs/'.$job->id)->assertOk()->assertSee('$26.50–$30/hour')->assertDontSee('$26.50–$30/hour CAD')
+                ->assertSee('"currency":"CAD"', false);
         }
     }
 
@@ -245,6 +255,88 @@ class BusinessVerificationTest extends TestCase
         config(['network.prelaunch' => true]);
         $this->post('https://canadamb.ca/admin/business-updates/'.$update->id, $decision)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('approved', $update->fresh()->status);
+    }
+
+    public function test_job_publication_policy_controls_edits_and_submissions_in_the_branch_community(): void
+    {
+        $owner = User::factory()->withLaunchTerms()->create(['created_at' => now()->subDays(8)]);
+        $manager = User::factory()->withLaunchTerms()->create();
+        $admin = User::factory()->create(['role' => 'network_admin']);
+        $business = Business::create(['name' => 'Policy employer', 'slug' => 'policy-employer', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach([$owner->id => ['role' => 'owner'], $manager->id => ['role' => 'manager']]);
+        $brandon = Location::where('slug', 'brandon')->sole();
+        $brandonBranch = $business->locations()->create(['location_id' => $brandon->id, 'address' => '1 Main St']);
+        $winnipegBranch = $business->locations()->create(['location_id' => Location::where('slug', 'winnipeg')->sole()->id, 'address' => '2 Main St']);
+        DB::table('business_verifications')->insert([
+            'application_key' => 'policy-employer', 'business_id' => $business->id, 'user_id' => $owner->id,
+            'contact_name' => $owner->name, 'contact_role' => 'Owner', 'business_email' => $owner->email,
+            'authority_evidence' => 'Policy fixture', 'reviewer_id' => $admin->id, 'confirmed_at' => now(), 'created_at' => now(),
+        ]);
+
+        $main = 'https://canadamb.ca';
+        $manage = '/account/businesses/'.$business->id.'/jobs';
+        $data = [
+            'title' => 'Job policy fixture', 'description' => 'Help the local team with store operations.',
+            'employment_type' => 'full-time', 'workplace' => 'on-site', 'apply_url' => 'https://example.test/careers',
+            'closing_on' => today('America/Winnipeg')->addWeek()->toDateString(),
+            'business_location_id' => $winnipegBranch->id,
+        ];
+
+        $this->assertSame('verified', PublicationPolicy::mode([], 'jobs'));
+        $this->actingAs($owner)->post($main.$manage, $data)->assertSessionHas('status', 'Job published.');
+        $job = JobPosting::sole();
+        $this->get($main.'/jobs/'.$job->id)->assertOk();
+        $this->get($main.'/admin/publication-policy')->assertForbidden();
+
+        $this->saveJobPolicy($admin, 'manual');
+        $this->actingAs($owner)->get($main.'/jobs/'.$job->id)->assertOk();
+        $this->put($main.$manage.'/'.$job->id, array_replace($data, [
+            'title' => 'Edited policy fixture', 'version' => $job->reviewVersion(),
+        ]))->assertSessionHas('status', 'Job submitted for review.');
+        $this->assertSame('pending', $job->fresh()->status);
+        $this->get($main.'/jobs/'.$job->id)->assertNotFound();
+
+        $this->saveJobPolicy($admin, 'established');
+        $this->actingAs($manager)->post($main.$manage, array_replace($data, ['title' => 'New manager job']))
+            ->assertSessionHas('status', 'Job submitted for review.');
+
+        $site = Site::where('location_id', $brandon->id)->sole();
+        $communityPolicy = $main.'/admin/communities/'.$site->id.'/publication-policy';
+        $this->actingAs($admin)->post($communityPolicy, [
+            'version' => $site->configurationVersion(), 'confirm_policy' => 1,
+            'manual' => ['listings' => 0, 'discussions' => 0, 'replies' => 0, 'jobs' => 1],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($owner)->post($main.$manage, array_replace($data, [
+            'title' => 'Brandon job under local approval', 'business_location_id' => $brandonBranch->id,
+        ]))->assertSessionHas('status', 'Job submitted for review.');
+        $this->assertSame('pending', JobPosting::where('title', 'Brandon job under local approval')->sole()->status);
+        $this->post($main.$manage, array_replace($data, ['title' => 'Winnipeg job under network policy']))
+            ->assertSessionHas('status', 'Job published.');
+        $open = JobPosting::where('title', 'Winnipeg job under network policy')->sole();
+
+        $open->forceFill(['status' => 'expired', 'closing_on' => today('America/Winnipeg')->subDay(), 'published_at' => now()->subWeek()])->save();
+        $previousPublication = $open->published_at;
+        $this->put($main.$manage.'/'.$open->id, array_replace($data, [
+            'title' => $open->title, 'version' => $open->refresh()->reviewVersion(),
+        ]))->assertSessionHas('status', 'Job published.');
+        $this->assertTrue($open->fresh()->published_at->greaterThan($previousPublication));
+
+        $this->actingAs($admin)->post($main.'/admin/jobs/'.$open->id, [
+            'action' => 'reject', 'reason' => 'Independent review fixture.', 'version' => $open->refresh()->reviewVersion(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($owner)->put($main.$manage.'/'.$open->id, array_replace($data, [
+            'title' => 'Edited rejected job', 'version' => $open->refresh()->reviewVersion(),
+        ]))->assertSessionHas('status', 'Job submitted for review.');
+        $this->assertSame('pending', $open->fresh()->status);
+    }
+
+    private function saveJobPolicy(User $admin, string $mode): void
+    {
+        $this->actingAs($admin)->post('https://canadamb.ca/admin/publication-policy', [
+            'configuration_version' => NetworkSettings::stateVersion(app(NetworkSettings::class)->state()),
+            'confirm_policy' => 1,
+            'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual', 'jobs' => $mode],
+        ])->assertSessionHasNoErrors()->assertRedirect();
     }
 
     private function details(): array

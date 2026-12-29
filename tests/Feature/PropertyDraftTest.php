@@ -236,45 +236,13 @@ class PropertyDraftTest extends TestCase
             ->assertViewHas('suggestedLocation', fn ($location) => $location?->id === $place->id);
     }
 
-    public function test_batch_submission_requires_authority_and_current_versions_for_all_selected_properties(): void
+    public function test_bulk_property_actions_are_unavailable(): void
     {
         config(['network.property_drafts' => true]);
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
-        $items = collect();
-        foreach (['brandon', 'brandon', 'winnipeg'] as $index => $slug) {
-            $items->push(PropertyListing::create([
-                'owner_id' => $owner->id, 'location_id' => Location::where('slug', $slug)->sole()->id,
-                'title' => 'Batch draft '.$index, 'description' => 'A private property submitted for independent review.',
-                'transaction' => 'sale', 'property_type' => 'house', 'seller_type' => 'owner', 'price_cents' => 20000000,
-            ]));
-        }
+        $this->actingAs(User::factory()->create());
         $base = 'https://brandonmb.ca/account/properties';
-        $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->fresh()->contentVersion()])->all();
-        $data = ['properties' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'authorization_capacity' => 'owner', 'advertising_consent' => '1'];
-        $this->actingAs($other)->post($base.'/submit-selected', $data)->assertNotFound();
-        $this->actingAs($owner)->get($base)->assertOk()->assertSee('Submit selected properties for review');
-        $this->post($base.'/submit-selected', array_replace($data, ['advertising_consent' => '0']))->assertSessionHasErrors('advertising_consent');
-        $this->post($base.'/submit-selected', array_replace($data, ['properties' => [$items[0]->id, $items[2]->id]]))->assertNotFound();
-        $this->post($base.'/submit-selected', array_replace($data, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('properties');
-        $this->assertSame('draft', $items[0]->fresh()->status);
-        $this->post($base.'/submit-selected', $data + ['return_filters' => ['q' => '0', 'sort' => 'price-high', 'min_price' => '0', 'location' => ['ignored']]])
-            ->assertRedirect('/account/properties?q=0&sort=price-high&min_price=0')->assertSessionHasNoErrors();
-        $this->assertSame('submitted', $items[0]->fresh()->status);
-        $this->assertSame('submitted', $items[1]->fresh()->status);
-        $this->assertSame('draft', $items[2]->fresh()->status);
-        $this->assertDatabaseCount('audit_logs', 2);
-        $this->get('https://brandonmb.ca/real-estate')->assertOk()->assertDontSee('Batch draft');
-        $this->get($base.'?location%5B%5D=invalid&status=submitted&min_price=0')->assertOk()
-            ->assertSee('name="return_filters[min_price]" value="0"', false)
-            ->assertDontSee('name="return_filters[location]"', false);
-        $withdraw = ['properties' => [$items[0]->id, $items[1]->id], 'versions' => $items->mapWithKeys(fn ($item) => [$item->id => $item->fresh()->contentVersion()])->all(), 'confirm_withdraw' => '1'];
-        $this->post($base.'/withdraw-selected', $withdraw + ['return_filters' => ['min_price' => '300000', 'max_price' => '100000']])
-            ->assertSessionHasErrors('return_filters.max_price');
-        $this->assertSame('submitted', $items[0]->fresh()->status);
-        $this->post($base.'/withdraw-selected', $withdraw + ['return_filters' => ['min_price' => '0', 'sort' => 'price-low']])
-            ->assertRedirect('/account/properties?sort=price-low&min_price=0')->assertSessionHasNoErrors();
-        $this->assertSame('draft', $items[0]->fresh()->status);
+        $this->post($base.'/submit-selected')->assertNotFound();
+        $this->post($base.'/withdraw-selected')->assertNotFound();
     }
 
     public function test_private_property_navigation_preserves_validated_workspace_context(): void
@@ -351,7 +319,7 @@ class PropertyDraftTest extends TestCase
         $this->get($base.'?location='.$place->id.'&browse=brandon')->assertOk()
             ->assertViewHas('items', fn ($items) => $items->total() === 1 && str_contains($items->url(2), 'browse=brandon'))
             ->assertSee('name="browse" value="brandon"', false)
-            ->assertSee('action="/account/properties/submit-selected?browse=brandon"', false)
+            ->assertDontSee('submit-selected', false)
             ->assertSee('href="'.e($path.'?'.$query).'"', false);
         $this->get('https://canadamb.ca'.$path.'?'.$query)->assertOk()
             ->assertSee('href="'.e($back).'"', false)
@@ -367,10 +335,6 @@ class PropertyDraftTest extends TestCase
             ->assertRedirect($path.'?'.$query);
         $this->post('https://canadamb.ca'.$path.'/submit?browse=brandon', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1', 'return_filters' => $filters])
             ->assertRedirect($path.'?'.$query);
-        $this->post($base.'/withdraw-selected?browse=brandon', ['properties' => [$draft->id], 'versions' => [$draft->id => $draft->fresh()->contentVersion()], 'confirm_withdraw' => '1', 'return_filters' => $filters])
-            ->assertRedirect($back);
-        $this->post($base.'/submit-selected?browse=brandon', ['properties' => [$draft->id], 'versions' => [$draft->id => $draft->fresh()->contentVersion()], 'authorization_capacity' => 'owner', 'advertising_consent' => '1', 'return_filters' => $filters])
-            ->assertRedirect($back);
         $this->post('https://canadamb.ca'.$path.'/withdraw-review?browse=brandon', ['version' => $draft->fresh()->contentVersion(), 'return_filters' => $filters])
             ->assertRedirect($path.'?'.$query);
         $this->get('https://brandonmb.ca'.$path.'/edit?browse=winnipeg')->assertNotFound();
@@ -557,10 +521,11 @@ class PropertyDraftTest extends TestCase
         $this->post($path.'/submit', ['version' => $draft->fresh()->contentVersion(), 'authorization_capacity' => 'owner', 'advertising_consent' => '1'])->assertRedirect();
         $reviewVersion = $draft->fresh()->contentVersion();
         $this->actingAs($admin)->get('https://canadamb.ca/admin/properties/'.$draft->id)->assertOk();
-        $this->actingAs($owner)->get($base)->assertOk()->assertSee('Return selected properties to draft');
-        $this->post($base.'/withdraw-selected', ['properties' => [$draft->id], 'versions' => [$draft->id => str_repeat('0', 64)], 'confirm_withdraw' => '1'])->assertSessionHasErrors('properties');
+        $this->actingAs($owner)->get($base)->assertOk()->assertDontSee('Return selected properties');
+        $this->get($path)->assertOk()->assertSee('Return to draft for editing')->assertSee('Delete draft?');
+        $this->post($path.'/withdraw-review', ['version' => str_repeat('0', 64)])->assertConflict();
         $this->assertSame('submitted', $draft->fresh()->status);
-        $this->post($base.'/withdraw-selected', ['properties' => [$draft->id], 'versions' => [$draft->id => $reviewVersion], 'confirm_withdraw' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($path.'/withdraw-review', ['version' => $reviewVersion])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertCount(2, $draft->photos()->get());
         $this->assertSame('draft', $draft->fresh()->status);
     }

@@ -59,7 +59,7 @@ class DiscussionEditingTest extends TestCase
         $this->assertSame('Original reply text.', $reply->fresh()->body);
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version, 'return_filters' => $context + ['redirect' => 'https://example.test']])
             ->assertRedirect($workspace)->assertSessionHasNoErrors();
-        $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.')->assertSee('Delete comment')
+        $this->get($base.'/edit')->assertOk()->assertSee('Original reply text.')->assertSee('Delete comment?')
             ->assertSee('Changes need approval before they appear.');
         $this->put($base, ['body' => 'Original reply text.', 'version' => $version])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('status', 'No changes. Your reply status is unchanged.');
         $this->assertSame('approved', $reply->fresh()->status);

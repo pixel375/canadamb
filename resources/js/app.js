@@ -1604,6 +1604,23 @@ const showInvalidField = (control, errorId) => {
         control.setAttribute('aria-describedby', [...ids].join(' '));
     }
 };
+for (const group of document.querySelectorAll('[data-job-application-methods]')) {
+    for (const field of group.querySelectorAll('[data-job-application-field]')) {
+        const choice = group.querySelector(`input[value="${field.dataset.jobApplicationField}"]`);
+        const input = field.querySelector('input');
+        if (!choice || !input) continue;
+
+        const sync = () => {
+            field.hidden = !choice.checked;
+            input.disabled = !choice.checked;
+            input.required = choice.checked;
+        };
+        choice.addEventListener('change', sync);
+        syncRestoredForm(choice.form, sync);
+        sync();
+    }
+}
+
 // Match the existing server compensation requirements without changing data.
 for (const group of document.querySelectorAll('[data-job-pay]')) {
     const controls = [...group.querySelectorAll('select[name="pay_unit"], input[name="pay_min"], input[name="pay_max"]')];
@@ -1628,18 +1645,6 @@ for (const group of document.querySelectorAll('[data-event-repeat]')) {
     syncRestoredForm(frequency.form, sync);
     sync();
 }
-const eventBatchField = document.querySelector('#event-batch-edit select[name="field"]');
-const eventBatchValue = document.querySelector('[data-event-batch-value]');
-const syncEventBatchField = () => {
-    if (!eventBatchField || !eventBatchValue) return;
-    const field = eventBatchField.value;
-    eventBatchValue.required = field !== 'event_url';
-    eventBatchValue.maxLength = ({title: 140, venue: 180, organizer: 150, event_url: 1024})[field] || 180;
-    eventBatchValue.type = field === 'event_url' ? 'url' : 'text';
-};
-eventBatchField?.addEventListener('change', syncEventBatchField);
-if (eventBatchField) syncRestoredForm(eventBatchField.form, syncEventBatchField);
-syncEventBatchField();
 syncRequiredMarkers();
 document.addEventListener('change', syncRequiredMarkers);
 let markerFrame;
@@ -2090,6 +2095,16 @@ document.addEventListener('submit', event => {
     if (prompt && event.target.dataset.turnstileReplay !== 'true' && !window.confirm(prompt)) event.preventDefault();
 });
 
+for (const trigger of document.querySelectorAll('[data-delete-dialog]')) {
+    const dialog = document.getElementById(trigger.dataset.deleteDialog);
+    if (typeof dialog?.showModal !== 'function') continue;
+    trigger.addEventListener('click', event => {
+        event.preventDefault();
+        if (!dialog.open) dialog.showModal();
+    });
+    dialog.addEventListener('close', () => trigger.focus());
+}
+
 // Delegation covers existing messages as well as newly fetched chat history.
 const chatPhotoDialog = document.querySelector('[data-chat-photo-dialog]');
 if (chatPhotoDialog && typeof chatPhotoDialog.showModal === 'function') {
@@ -2160,56 +2175,6 @@ for (const section of document.querySelectorAll('[data-sale-agent-profile]')) {
     const update = () => { section.hidden = transaction.value !== 'sale'; };
     transaction.addEventListener('change', update);
     syncRestoredForm(form, update);
-    update();
-}
-
-// Selection feedback is advisory only. The existing server-side eligibility,
-// version and confirmation checks remain authoritative for every batch action.
-for (const form of document.querySelectorAll('form[data-review-selection]')) {
-    const feedback = form.querySelector('[data-review-selection-count]');
-    const clear = form.querySelector('[data-review-selection-clear]');
-    if (!feedback || !clear) continue;
-    const selected = () => Array.from(form.elements).filter(el => el instanceof HTMLInputElement && el.type === 'checkbox' && el.name.endsWith('[]'));
-    const limit = Number(form.dataset.selectionLimit);
-    const action = form.matches('[data-listing-batch]') ? form.querySelector('select[name="status"]') : null;
-    const submit = form.querySelector('[data-listing-batch-submit]');
-    const update = () => {
-        if (action) {
-            const boxes = selected();
-            const checked = boxes.filter(el => el.checked);
-            if (checked.length && !checked.some(el => el.dataset.listingBatchAction === action.value)) {
-                action.value = checked[0].dataset.listingBatchAction;
-            }
-            boxes.forEach(el => {
-                if (el.checked && el.dataset.listingBatchAction !== action.value) el.checked = false;
-            });
-            const hasSelection = boxes.some(el => el.checked);
-            boxes.forEach(el => { el.disabled = hasSelection && el.dataset.listingBatchAction !== action.value; });
-        }
-        const count = selected().filter(el => el.checked).length;
-        if (submit) submit.disabled = count === 0 || count > limit;
-        feedback.textContent = count + ' of ' + limit + ' selected' + (count > limit ? ' — reduce the selection before submitting.' : '');
-        clear.disabled = count === 0;
-    };
-    clear.hidden = false;
-    feedback.hidden = false;
-    document.addEventListener('change', event => {
-        const target = event.target;
-        if (target.form !== form) return;
-        if (action && target === action) {
-            selected().forEach(el => {
-                if (el.dataset.listingBatchAction !== action.value) el.checked = false;
-            });
-        } else if (action && target.checked && target.dataset.listingBatchAction) {
-            action.value = target.dataset.listingBatchAction;
-            const panel = form.closest('details');
-            if (panel) panel.open = true;
-        }
-        update();
-    });
-    clear.addEventListener('click', () => { selected().forEach(el => { el.checked = false; }); update(); });
-    window.addEventListener('pageshow', update);
-    form.addEventListener('reset', () => setTimeout(update, 0));
     update();
 }
 

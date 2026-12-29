@@ -427,44 +427,12 @@ class BusinessController extends Controller
             $record = $this->lockedUpdate($request, $business, $update);
             abort_unless(in_array($record->status, ['pending', 'approved', 'rejected'], true), 409);
             $data = $request->validate(['version' => 'required|string|size:64']);
-            abort_unless(hash_equals($record->reviewVersion(), $data['version']), 409, 'This update changed. Reload before withdrawing.');
+            abort_unless(hash_equals($record->reviewVersion(), $data['version']), 409, 'Update changed. Reload before deleting.');
             $record->update(['status' => 'withdrawn', 'published_at' => null]);
             Audit::record('business.update-withdrawn', $request->user()->id, context: ['business' => $business, 'update' => $update]);
         }, attempts: 3);
 
-        return redirect($return)->with('status', 'Business update withdrawn.');
-    }
-
-    public function withdrawSelectedUpdates(Request $request, int $business)
-    {
-        $return = $this->updateReturn($request, $business);
-        $data = $request->validate([
-            'updates' => 'required|array|list|min:1|max:10', 'updates.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64', 'confirm_withdraw' => 'accepted',
-        ]);
-        DB::transaction(function () use ($request, $business, $data) {
-            Business::lockForUpdate()->findOrFail($business);
-            $item = $this->managed($request, $business);
-            $site = $request->attributes->get('site');
-            $canManageAll = $item->members()->whereKey($request->user()->id)->wherePivotIn('role', ['owner', 'manager'])->exists();
-            $records = BusinessUpdate::whereHas('branch', fn ($branch) => $branch->where('business_id', $business)
-                ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id)))
-                ->when(! $canManageAll, fn ($query) => $query->where('author_id', $request->user()->id))
-                ->whereIn('id', $data['updates'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($records->count() === count($data['updates']), 404);
-            foreach ($records as $record) {
-                if (! in_array($record->status, ['pending', 'approved', 'rejected'], true)
-                    || ! isset($data['versions'][$record->id]) || ! hash_equals($record->reviewVersion(), $data['versions'][$record->id])) {
-                    throw ValidationException::withMessages(['updates' => 'A selected update changed or cannot be withdrawn. No updates changed.']);
-                }
-            }
-            foreach ($records as $record) {
-                $record->update(['status' => 'withdrawn', 'published_at' => null]);
-                Audit::record('business.update-withdrawn', $request->user()->id, context: ['business' => $business, 'update' => $record->id]);
-            }
-        }, attempts: 3);
-
-        return redirect($return)->with('status', count($data['updates']).' business updates withdrawn.');
+        return redirect($return)->with('status', 'Update deleted.');
     }
 
     private function updateFilters(): array

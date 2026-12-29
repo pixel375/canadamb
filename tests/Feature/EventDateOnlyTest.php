@@ -103,18 +103,18 @@ class EventDateOnlyTest extends TestCase
         $this->get($base.'/events')->assertOk()->assertSee($event->title);
         $this->travelTo('2026-03-09 05:00:01');
         $this->get($base.'/events')->assertOk()->assertDontSee($event->title);
-        $this->actingAs($member)->post($base.'/account/events/shift-selected', [
-            'events' => [$events[1]->id], 'versions' => [$events[1]->id => $events[1]->contentVersion()], 'days' => 1, 'confirm_shift' => 1,
-        ])->assertRedirect()->assertSessionHasNoErrors();
+        $editor = $base.'/account/events/'.$events[1]->id;
+        $this->actingAs($member)->put($editor, array_replace($data, [
+            'starts_on' => '2026-03-16', 'version' => $events[1]->contentVersion(),
+        ]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('2026-03-16', $events[1]->fresh()->startInput());
         config(['network.event_date_only' => false]);
         $this->get($base.$path)->assertOk()->assertSee('Time not specified');
         $this->get($base.$path.'/calendar')->assertOk()->assertSee('DTSTART;VALUE=DATE:20260308');
         $this->get($base.'/account/events/'.$events[1]->id.'/edit')->assertConflict();
-        $this->post($base.'/account/events/revise-selected', [
-            'events' => [$events[1]->id], 'versions' => [$events[1]->id => $events[1]->fresh()->contentVersion()],
-            'field' => 'venue', 'value' => 'Another hall', 'confirm_update' => 1,
-        ])->assertConflict();
+        $this->put($editor, array_replace($data, [
+            'venue' => 'Another hall', 'version' => $events[1]->fresh()->contentVersion(),
+        ]))->assertConflict();
         $this->assertSame('Community hall', $events[1]->fresh()->venue);
     }
 

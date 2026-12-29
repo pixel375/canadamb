@@ -8,7 +8,7 @@
         <nav class="seller-status-grid owner-status-navigation discussion-owner-status" aria-label="Discussion status">
             @foreach(array_merge(['all'], $statuses) as $status)
                 <?php $params = array_filter(array_replace($filters, ['status' => $status === 'all' ? null : $status]), fn ($value) => $value !== null && $value !== ''); ?>
-                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ ucfirst($status) }}</span></a>
+                <a class="seller-status-tile" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions', $params) }}" @if(($filters['status'] ?? 'all') === $status) aria-current="page" @endif><strong>{{ $status === 'all' ? $counts->sum() : ($counts[$status] ?? 0) }}</strong><span>{{ $status === 'withdrawn' ? 'Deleted' : ucfirst($status) }}</span></a>
             @endforeach
         </nav>
         <details class="search-disclosure owner-search-disclosure" @if($errors->any()) open @endif>
@@ -29,14 +29,17 @@
         </div>
         <section class="seller-listing-grid">
             @forelse($items as $item)
-                <article class="panel seller-listing-card" aria-labelledby="owned-discussion-{{ $item->id }}"><div><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst($item->status) }}</span><h2 id="owned-discussion-{{ $item->id }}">{{ $item->title }}</h2><p class="field-note">{{ $item->location?->name ?? 'Manitoba' }} · {{ \App\Support\Community::FORUMS[$item->category] }} · Reference #{{ $item->id }}</p></div><p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 220) }}</p><p class="seller-lifecycle-note">{{ $item->status === 'pending' ? 'Awaiting review; not public.' : ($item->status === 'withdrawn' ? 'Withdrawn from public view.' : ($item->status === 'rejected' ? 'Not approved for publication.' : 'Published · '.$item->replies_count.' approved replies')) }}</p>
+                <article class="panel seller-listing-card" aria-labelledby="owned-discussion-{{ $item->id }}"><div><span class="member-listing-status" data-status="{{ $item->status }}">{{ $item->status === 'withdrawn' ? 'Deleted' : ucfirst($item->status) }}</span><h2 id="owned-discussion-{{ $item->id }}">{{ $item->title }}</h2><p class="field-note">{{ $item->location?->name ?? 'Manitoba' }} · {{ \App\Support\Community::FORUMS[$item->category] }} · Reference #{{ $item->id }}</p></div><p class="prose-text">{{ \Illuminate\Support\Str::limit($item->body, 220) }}</p><p class="seller-lifecycle-note">{{ $item->status === 'pending' ? 'Awaiting review; not public.' : ($item->status === 'withdrawn' ? 'Deleted.' : ($item->status === 'rejected' ? 'Not approved for publication.' : 'Published · '.$item->replies_count.' approved replies')) }}</p>
                     <div class="inline-actions">@if($item->status === 'approved')<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/community/'.$item->id) }}">Open discussion</a>@endif
                     @if(isset($linkedEvents[$item->id]))
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/events', ['reference' => $linkedEvents[$item->id]]) }}">Manage linked event</a>
                     @elseif(!$item->locked && $item->status !== 'withdrawn')
                         <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Edit discussion</a>
                     @endif</div>
-                    @if((!isset($linkedEvents[$item->id]) || in_array($item->id, $terminalEventThreads, true)) && !$item->locked && $item->status !== 'withdrawn')<details><summary>Withdraw discussion</summary><form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/withdraw') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><p class="field-note">This hides the discussion and its replies from public view.</p><button class="button button-outline">Confirm withdrawal</button></form></details>@endif
+                    @if((!isset($linkedEvents[$item->id]) || in_array($item->id, $terminalEventThreads, true)) && !$item->locked && $item->status !== 'withdrawn')
+                        <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/withdraw')"
+                            :id="'delete-discussion-'.$item->id" item="discussion" :version="$item->contentVersion()" :filters="$returnFilters"/>
+                    @endif
                 </article>
             @empty<div class="panel market-results-empty"><h2>{{ ($activeFilterCount || ($filters['status'] ?? null)) ? 'No discussions match these filters.' : 'You have not started any discussions here yet.' }}</h2>@if(($activeFilterCount || ($filters['status'] ?? null)))<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/discussions') }}">View all my discussions</a>@else<a class="button button-primary" href="{{ \App\Support\LocationScope::browseUrl(request()->attributes->get('site'), '/community/new', \App\Support\LocationScope::currentBrowsing(request()->attributes->get('site'))) }}">Start your first discussion</a>@endif</div>@endforelse
         </section>

@@ -11,7 +11,7 @@
             <p class="section-label">Private draft · {{ $item->location->name }}</p>
             <h1>{{ $item->title }}</h1>
             <p>{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p>
-            <p><span class="member-listing-status" data-status="{{ $item->status }}">{{ ucfirst(str_replace('_', ' ', $item->status)) }}</span></p>
+            <p><span class="member-listing-status" data-status="{{ $item->status }}">{{ $item->status === 'withdrawn' ? 'Deleted' : ucfirst(str_replace('_', ' ', $item->status)) }}</span></p>
             @if(!$review && $item->status === 'published' && ($publication ?? null))
                 <p class="field-note">{{ \Illuminate\Support\Carbon::parse($publication->expires_at)->isPast() ? 'Expired on' : 'Publication expires' }} {{ \Illuminate\Support\Carbon::parse($publication->expires_at)->format('M j, Y') }}</p>
             @endif
@@ -174,16 +174,14 @@
                     </section>
                 @endif
                 @if(in_array($item->status, ['published', 'sold'], true))
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/withdraw-publication') }}" class="form-stack">@csrf
-                        <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-                        <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Remove this advertisement from public view</label>
-                        <button class="button button-outline">Withdraw advertisement</button>
-                    </form>
+                    <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl($path.'/withdraw-publication')"
+                        :id="'delete-property-ad-'.$item->id" item="advertisement" :version="$item->contentVersion()">
+                        <input type="hidden" name="confirm_withdraw" value="1">
+                    </x-delete-confirmation>
                 @endif
                 @if(in_array($item->status, ['draft', 'changes_requested', 'submitted', 'reviewed'], true))
-                <details class="seller-remove-listing"><summary>Archive / withdraw draft</summary><p class="field-note">This removes the draft from your workspace and deletes its stored photos. It cannot be restored here.</p>
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path) }}">@csrf @method('DELETE') @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->contentVersion() }}"><button class="button button-outline" type="submit">Confirm archive / withdrawal</button></form>
-                </details>
+                    <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl($path)" method="DELETE"
+                        :id="'delete-property-draft-'.$item->id" item="draft" :version="$item->contentVersion()" :filters="$returnFilters"/>
                 @endif
             </div>
         @endif

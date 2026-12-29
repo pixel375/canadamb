@@ -13,13 +13,12 @@
             <x-posting-terms/>
             <div class="inline-actions"><button class="button button-primary">Save reply</button><a class="button button-outline" href="{{ $returnPath }}">Cancel</a></div>
         </form>
-        <section class="panel form-stack mt-4" aria-label="Remove your reply"><h2>Remove reply</h2>
-        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw') }}" data-confirm-action="{{ $item->status === 'approved' ? 'Remove the text of this published comment?' : 'Withdraw this reply?' }}">@csrf
-            <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-            @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
-            @if(($origin['from'] ?? null) === 'discussion')<input type="hidden" name="from" value="discussion"><input type="hidden" name="page" value="{{ $origin['page'] ?? 1 }}">@endif
-            <button class="button button-outline">{{ $item->status === 'approved' ? 'Delete comment' : 'Withdraw reply' }}</button>
-        </form>
-        </section>
+        <div class="mt-4">
+            <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/replies/'.$item->id.'/withdraw')"
+                :id="'delete-reply-'.$item->id" item="comment" :version="$item->contentVersion()" :filters="$returnFilters"
+                :message="$item->status === 'approved' ? 'The discussion will show “Comment removed.”' : null">
+                @if(($origin['from'] ?? null) === 'discussion')<input type="hidden" name="from" value="discussion"><input type="hidden" name="page" value="{{ $origin['page'] ?? 1 }}">@endif
+            </x-delete-confirmation>
+        </div>
     </div>
 </x-layouts.site>

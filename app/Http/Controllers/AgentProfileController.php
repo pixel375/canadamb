@@ -33,7 +33,7 @@ final class AgentProfileController extends Controller
         $this->guard($request);
         AgentProfiles::withdraw($request->user(), $request->validate(['version' => 'required|string|size:64'])['version']);
 
-        return redirect(LocationScope::detailUrl('/account/agent-profile'))->with('status', 'Agent profile withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/agent-profile'))->with('status', 'Agent profile removed.');
     }
 
     private function guard(Request $request): void

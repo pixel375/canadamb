@@ -302,7 +302,7 @@ class MarketplaceTest extends TestCase
         $this->assertSame('pending', $item->fresh()->status);
     }
 
-    public function test_bulk_listing_status_changes_are_atomic_versioned_and_portal_scoped(): void
+    public function test_individual_listing_actions_are_versioned_and_portal_scoped(): void
     {
         $seller = User::factory()->withLaunchTerms()->create();
         $other = User::factory()->withLaunchTerms()->create();
@@ -311,32 +311,33 @@ class MarketplaceTest extends TestCase
             $item = Listing::create(['user_id' => $member->id, 'location_id' => Location::where('slug', $place)->sole()->id,
                 'title' => 'Batch listing', 'description' => 'Local furniture', 'category' => 'furniture',
                 'condition' => 'good', 'price_cents' => 1000, 'status' => 'active']);
-            $item->forceFill(['expires_at' => now()->addDay()])->save();
+            $item->forceFill(['published_at' => now(), 'expires_at' => now()->addDay()])->save();
             $items->push($item->fresh());
         }
-        $url = self::CITY.'/account/listings/batch-status';
-        $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->reviewVersion()])->all();
-        $input = ['status' => 'sold', 'listings' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_batch' => '1'];
-        $this->actingAs($seller)->get(self::CITY.'/account/listings')->assertOk()->assertDontSee('Manage selected listings')
-            ->assertDontSee('Mark active listings sold')->assertDontSee('Renew expired listings for 7 days');
-        $this->post($url, array_replace($input, ['listings' => [$items[0]->id, $items[2]->id]]))->assertNotFound();
-        $this->post($url, array_replace($input, ['listings' => [$items[0]->id, $items[3]->id]]))->assertNotFound();
-        $this->post($url, array_replace($input, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('listings');
+        $url = self::CITY.'/account/listings';
+        $this->actingAs($seller)->get($url)->assertOk()->assertDontSee('Manage selected listings')
+            ->assertSee('Delete listing?')->assertSee('data-delete-dialog="delete-listing-'.$items[0]->id.'"', false);
+        $this->post($url.'/batch-status')->assertNotFound();
+        foreach ([$items[2], $items[3]] as $otherListing) {
+            $this->post($url.'/'.$otherListing->id.'/status', ['status' => 'removed', 'version' => $otherListing->reviewVersion()])->assertNotFound();
+        }
+        $this->post($url.'/'.$items[0]->id.'/status', ['status' => 'removed', 'version' => str_repeat('0', 64)])->assertConflict();
         $this->assertSame('active', $items[0]->fresh()->status);
-        $this->post($url, $input + ['return_filters' => ['q' => '0', 'sort' => 'oldest']])
-            ->assertRedirect('/account/listings?q=0&sort=oldest')->assertSessionHasNoErrors();
-        $this->get(self::CITY.'/account/listings?status=sold')->assertOk()->assertDontSee('Manage selected listings')
-            ->assertSee('href="/account/listings/'.$items[0]->id.'/duplicate?return_filters%5Bstatus%5D=sold"', false);
-        $this->get(self::CITY.'/account/listings/'.$items[0]->id.'/duplicate?return_filters%5Bstatus%5D=sold')->assertOk()
-            ->assertSee('name="return_filters[status]" value="sold"', false);
-        $this->assertSame('sold', $items[0]->fresh()->status);
+        $this->get(self::CITY.'/marketplace/'.$items[0]->id)->assertOk();
+        $this->post($url.'/'.$items[0]->id.'/status', ['status' => 'removed', 'version' => $items[0]->reviewVersion(), 'return_filters' => ['q' => '0', 'sort' => 'oldest']])
+            ->assertRedirect('/account/listings?q=0&sort=oldest')->assertSessionHas('status', 'Listing deleted.');
+        $this->get(self::CITY.'/marketplace/'.$items[0]->id)->assertNotFound();
+        $this->post($url.'/'.$items[1]->id.'/status', ['status' => 'sold', 'version' => $items[1]->reviewVersion()])->assertRedirect();
+        $this->get($url.'?status=sold')->assertOk()
+            ->assertSee('href="/account/listings/'.$items[1]->id.'/duplicate?return_filters%5Bstatus%5D=sold"', false);
+        $this->assertSame('removed', $items[0]->fresh()->status);
         $this->assertSame('sold', $items[1]->fresh()->status);
         $this->assertSame('active', $items[2]->fresh()->status);
         $this->assertSame('active', $items[3]->fresh()->status);
         $this->assertDatabaseCount('listing_status_history', 2);
     }
 
-    public function test_selected_moderation_is_independent_atomic_and_versioned(): void
+    public function test_individual_moderation_is_independent_versioned_and_preserves_queue_totals(): void
     {
         $seller = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -347,11 +348,11 @@ class MarketplaceTest extends TestCase
                 'title' => 'Selected review item', 'description' => 'Local furniture', 'category' => 'furniture',
                 'condition' => 'good', 'price_cents' => 1000, 'status' => 'pending'])->fresh());
         }
-        $url = self::MAIN.'/admin/moderation/selected';
-        $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->reviewVersion()])->all();
-        $data = ['status' => 'active', 'listings' => [$items[0]->id, $items[1]->id], 'versions' => $versions, 'confirm_review' => '1'];
-        $this->actingAs($seller)->post($url, $data)->assertForbidden();
-        $this->actingAs($reviewer)->get(self::MAIN.'/admin/moderation')->assertOk()->assertDontSee('Review selected listings');
+        $url = self::MAIN.'/admin/moderation';
+        $data = ['status' => 'active', 'version' => $items[0]->reviewVersion()];
+        $this->actingAs($seller)->post($url.'/'.$items[0]->id, $data)->assertForbidden();
+        $this->actingAs($reviewer)->get($url)->assertOk()->assertDontSee('Review selected listings');
+        $this->post($url.'/selected')->assertNotFound();
         DB::enableQueryLog();
         try {
             foreach (['' => 2, '?status=pending' => 2, '?status=active' => 0, '?q=unmatched' => 0,
@@ -368,25 +369,17 @@ class MarketplaceTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($url, array_replace($data, ['listings' => [$items[0]->id, $items[2]->id]]))->assertForbidden();
-        $this->post($url, array_replace($data, ['versions' => array_replace($versions, [$items[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('listings');
-        $this->post($url, array_replace($data, ['status' => 'rejected']))->assertSessionHasErrors('reason');
-        $this->assertSame('pending', $items[0]->fresh()->status);
-        $this->assertDatabaseCount('listing_status_history', 0);
-        $this->get(self::MAIN.'/admin/moderation?status=pending&report_status=resolved&reports_page=2')->assertOk()->assertSee('name="return_filters[reports_page]" value="2"', false);
-        $this->postJson($url, $data + ['return_filters' => ['q' => ['invalid']]])->assertUnprocessable();
-        $this->post($url, $data + ['return_filters' => ['status' => 'pending', 'q' => '0', 'page' => '3', 'reports_page' => '2', 'redirect' => 'https://example.test']])->assertRedirect('/admin/moderation?status=pending&q=0&reports_page=2#listing-review-results')->assertSessionHasNoErrors();
+        $this->post($url.'/'.$items[2]->id, ['status' => 'active', 'version' => $items[2]->reviewVersion()])->assertForbidden();
+        $this->get($url.'?status=pending&report_status=resolved&reports_page=2')->assertOk()
+            ->assertSee('name="return_filters[reports_page]" value="2"', false);
+        $this->postJson($url.'/'.$items[0]->id, $data + ['return_filters' => ['q' => ['invalid']]])->assertUnprocessable();
+        $this->post($url.'/'.$items[0]->id, $data + ['return_filters' => ['status' => 'pending', 'q' => '0', 'reports_page' => '2']])->assertRedirect();
         $this->assertSame('active', $items[0]->fresh()->status);
-        $this->assertSame('active', $items[1]->fresh()->status);
+        $this->assertSame('pending', $items[1]->fresh()->status);
         $this->assertSame('pending', $items[2]->fresh()->status);
         $this->assertNotNull($items[0]->fresh()->expires_at);
-        $this->assertDatabaseCount('listing_status_history', 2);
+        $this->assertDatabaseCount('listing_status_history', 1);
         $this->assertDatabaseHas('audit_logs', ['action' => 'listing.active', 'actor_id' => $reviewer->id]);
-        $versions = $items->mapWithKeys(fn ($item) => [$item->id => $item->fresh()->reviewVersion()])->all();
-        $this->post($url, array_replace($data, ['status' => 'removed', 'reason' => 'Duplicate public advertisements', 'versions' => $versions]))->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('removed', $items[0]->fresh()->status);
-        $this->assertSame('removed', $items[1]->fresh()->status);
-        $this->assertDatabaseCount('listing_status_history', 4);
     }
 
     public function test_member_inventory_is_paginated_searchable_and_never_includes_private_or_other_portal_listings(): void
@@ -444,7 +437,7 @@ class MarketplaceTest extends TestCase
         $this->assertSame($expires, $item->fresh()->expires_at->timestamp);
     }
 
-    public function test_seller_renewal_at_exact_expiry_is_consistent_for_single_and_batch_actions(): void
+    public function test_seller_can_renew_individual_listings_at_exact_expiry(): void
     {
         $this->freezeSecond();
         $seller = User::factory()->withLaunchTerms()->create();
@@ -463,8 +456,9 @@ class MarketplaceTest extends TestCase
         $version = $items[0]->reviewVersion();
         $this->post($path, ['status' => 'sold', 'version' => $version])->assertConflict();
         $this->post($path, ['status' => 'pending', 'version' => $version, 'return_filters' => ['expiry' => 'ended']])->assertRedirect('/account/listings?expiry=ended');
-        $this->post(self::CITY.'/account/listings/batch-status', ['status' => 'pending', 'listings' => [$items[1]->id],
-            'versions' => [$items[1]->id => $items[1]->reviewVersion()], 'confirm_batch' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(self::CITY.'/account/listings/'.$items[1]->id.'/status', [
+            'status' => 'pending', 'version' => $items[1]->reviewVersion(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('pending', $items[0]->fresh()->status);
         $this->assertSame('pending', $items[1]->fresh()->status);
     }

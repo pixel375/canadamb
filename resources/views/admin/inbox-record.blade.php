@@ -17,7 +17,7 @@
             @if($item->media->isNotEmpty())<div class="listing-photo-preview">@foreach($item->media as $photo)<figure><a href="/marketplace/{{ $item->id }}/photo/{{ $photo->id }}" aria-label="Open listing photo"><img src="/marketplace/{{ $item->id }}/thumbnail/{{ $photo->id }}" alt="Listing photo" loading="lazy"></a></figure>@endforeach</div>@endif
         @elseif($kind === 'job-postings')
             <p class="field-note">{{ $item->branch?->business?->name }} · {{ $item->branch?->location?->name }} · {{ $item->closing_on?->format('M j, Y') }}</p>
-            <p>{{ \App\Support\JobBoard::TYPES[$item->employment_type] ?? '' }} · {{ \App\Support\JobBoard::WORKPLACES[$item->workplace] ?? '' }} @if($item->payLabel()) · {{ $item->payLabel() }} CAD @endif</p>
+            <p>{{ \App\Support\JobBoard::TYPES[$item->employment_type] ?? '' }} · {{ \App\Support\JobBoard::WORKPLACES[$item->workplace] ?? '' }} @if($item->payLabel()) · {{ $item->payLabel() }}@endif</p>
             @if($item->apply_url)<p class="prose-text">{{ $item->apply_url }}</p>@endif
         @elseif($kind === 'business-profiles')
             @foreach($item->locations as $branch)<p>{{ $branch->location?->name }} · {{ $branch->address }}</p>@endforeach

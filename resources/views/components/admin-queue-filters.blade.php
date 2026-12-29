@@ -1,4 +1,4 @@
-@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null, 'carry' => [], 'referenceLabel' => null, 'referenceTypes' => [], 'lockedFilters' => []])
+@props(['path', 'filters', 'counts', 'statuses', 'searchLabel' => 'Search', 'places' => null, 'carry' => [], 'referenceLabel' => null, 'referenceTypes' => [], 'lockedFilters' => [], 'statusLabels' => []])
 @php
     $activeCount = collect(\Illuminate\Support\Arr::only($filters, ['status', 'q', 'location', 'reference', 'kind']))->filter(fn ($value, $key) => filled($value) && ($key !== 'status' || $value !== 'all'))->count();
 @endphp
@@ -9,11 +9,11 @@
     <label for="review-status" class="sr-only">Review status</label>
     <select id="review-status" name="status" data-quick-filter>
         <option value="">All ({{ $counts->sum() }})</option>
-        @foreach($statuses as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ ucfirst($status) }} ({{ $counts[$status] ?? 0 }})</option>@endforeach
+        @foreach($statuses as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ $statusLabels[$status] ?? ucfirst($status) }} ({{ $counts[$status] ?? 0 }})</option>@endforeach
     </select>
     <noscript><button class="button button-outline">Filter</button></noscript>
 </form>
-<x-query-filter-chips :path="$path" :filters="array_intersect_key($filters, array_flip(['status','q','location','kind','reference']))" :carry="$carry" :scoped="false" :remove-together="['kind' => ['reference']]" :labels="array_filter(['status' => filled($filters['status'] ?? null) ? ucfirst($filters['status']) : null, 'q' => 'Search: '.($filters['q'] ?? ''), 'location' => in_array('location', $lockedFilters, true) ? null : $places?->firstWhere('id', $filters['location'] ?? null)?->name, 'kind' => $referenceTypes[$filters['kind'] ?? ''] ?? null, 'reference' => $referenceLabel !== null ? 'Reference #'.($filters['reference'] ?? '') : null])"/>
+<x-query-filter-chips :path="$path" :filters="array_intersect_key($filters, array_flip(['status','q','location','kind','reference']))" :carry="$carry" :scoped="false" :remove-together="['kind' => ['reference']]" :labels="array_filter(['status' => filled($filters['status'] ?? null) ? ($statusLabels[$filters['status']] ?? ucfirst($filters['status'])) : null, 'q' => 'Search: '.($filters['q'] ?? ''), 'location' => in_array('location', $lockedFilters, true) ? null : $places?->firstWhere('id', $filters['location'] ?? null)?->name, 'kind' => $referenceTypes[$filters['kind'] ?? ''] ?? null, 'reference' => $referenceLabel !== null ? 'Reference #'.($filters['reference'] ?? '') : null])"/>
 <details class="admin-queue-filters search-disclosure" @if($errors->any() || $activeCount) open @endif>
     <summary><x-icon name="search" size="18"/> <span>Search &amp; filters @if($activeCount)<small>({{ $activeCount }} active {{ \Illuminate\Support\Str::plural('filter', $activeCount) }})</small>@endif</span> <x-icon name="chevron-down" class="disclosure-arrow" size="17"/></summary>
     <form class="panel seller-listing-search" method="get" action="{{ $path }}">

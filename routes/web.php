@@ -208,8 +208,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/agent-profile', [AgentProfileController::class, 'store'])->middleware('throttle:5,1,agent-profile');
     Route::post('/account/agent-profile/withdraw', [AgentProfileController::class, 'withdraw'])->middleware('throttle:5,1,agent-profile');
     Route::get('/account/properties', [PropertyDraftController::class, 'index']);
-    Route::post('/account/properties/submit-selected', [PropertyDraftController::class, 'submitSelected'])->middleware('throttle:5,1,property-batch-submit')->middleware(VerifyTurnstile::class.':property-submit');
-    Route::post('/account/properties/withdraw-selected', [PropertyDraftController::class, 'withdrawSelected'])->middleware('throttle:5,1,property-batch');
     Route::get('/account/properties/history', [PropertyDraftController::class, 'history']);
     Route::get('/account/properties/new', [PropertyDraftController::class, 'create']);
     Route::post('/account/properties', [PropertyDraftController::class, 'store'])->middleware('throttle:6,1')->middleware(VerifyTurnstile::class.':property-create');
@@ -228,13 +226,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/properties/{property}/sold-visibility', [PropertyPublicationController::class, 'soldVisibility'])->whereNumber('property')->middleware('throttle:8,1,property-sold-visibility');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/account/businesses/{business}/jobs', [JobController::class, 'business'])->whereNumber('business');
-    Route::post('/account/businesses/{business}/jobs/extend-selected', [JobController::class, 'extendSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch-extend')->middleware(RequireLaunchTerms::class);
-    Route::post('/account/businesses/{business}/jobs/withdraw-selected', [JobController::class, 'withdrawSelected'])->whereNumber('business')->middleware('throttle:5,1,job-batch');
     Route::post('/account/businesses/{business}/jobs', [JobController::class, 'store'])->whereNumber('business')->middleware('throttle:6,1,job-submit')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':job-create');
     Route::get('/account/businesses/{business}/jobs/{job}/duplicate', [JobController::class, 'duplicate'])->whereNumber(['business', 'job']);
     Route::get('/account/businesses/{business}/jobs/{job}/edit', [JobController::class, 'edit'])->whereNumber(['business', 'job']);
     Route::put('/account/businesses/{business}/jobs/{job}', [JobController::class, 'update'])->whereNumber(['business', 'job'])->middleware('throttle:12,1,job-edit')->middleware(RequireLaunchTerms::class);
-    Route::post('/account/businesses/{business}/jobs/{job}/withdraw', [JobController::class, 'withdraw'])->whereNumber(['business', 'job']);
+    Route::delete('/account/businesses/{business}/jobs/{job}', [JobController::class, 'destroy'])->whereNumber(['business', 'job']);
+    Route::post('/account/businesses/{business}/jobs/{job}/withdraw', [JobController::class, 'destroy'])->whereNumber(['business', 'job']);
     Route::get('/account/job-searches', [JobSearchController::class, 'index']);
     Route::post('/account/job-searches', [JobSearchController::class, 'store'])->middleware('throttle:10,1,job-search-store');
     Route::post('/account/job-searches/read-selected', [JobSearchController::class, 'readSelected'])->middleware('throttle:5,1,job-search-batch-read');
@@ -278,14 +275,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/events', [CommunityEventController::class, 'owned']);
     Route::get('/account/events/{event}/edit', [CommunityEventController::class, 'edit'])->whereNumber('event');
     Route::put('/account/events/{event}', [CommunityEventController::class, 'update'])->whereNumber('event')->middleware('throttle:8,1,event-edit')->middleware(RequireLaunchTerms::class);
-    Route::post('/account/events/shift-selected', [CommunityEventController::class, 'shiftSelected'])->middleware('throttle:5,1,event-batch-shift')->middleware(RequireLaunchTerms::class);
-    Route::post('/account/events/revise-selected', [CommunityEventController::class, 'reviseSelected'])->middleware('throttle:5,1,event-batch-edit')->middleware(RequireLaunchTerms::class);
-    Route::post('/account/events/cancel-selected', [CommunityEventController::class, 'cancelSelected'])->middleware('throttle:5,1,event-batch-cancel');
     Route::post('/account/events/{event}/cancel', [CommunityEventController::class, 'cancel'])->whereNumber('event');
     Route::get('/marketplace/new', [MarketplaceController::class, 'create']);
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:12,1')->block(30, 10)->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':marketplace-create');
     Route::get('/account/listings', [MarketplaceController::class, 'mine']);
-    Route::post('/account/listings/batch-status', [MarketplaceController::class, 'batchStatus'])->middleware('throttle:5,1,listing-batch');
     Route::get('/account/listings/{listing}/history', [MarketplaceController::class, 'history'])->whereNumber('listing');
     Route::get('/account/listings/{listing}/duplicate', [MarketplaceController::class, 'duplicate'])->whereNumber('listing');
     Route::get('/account/listings/{listing}/edit', [MarketplaceController::class, 'edit'])->whereNumber('listing');
@@ -319,7 +312,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/messages/preferences', [MessagesController::class, 'preferences'])->middleware('throttle:8,1,direct-message-preferences');
     Route::get('/account/messages/member/{member}/{kind}', [MessagesController::class, 'composeDirect'])->whereNumber('member')->whereIn('kind', ['member', 'official'])->middleware('throttle:20,1,direct-compose');
     Route::post('/account/messages/member/{member}/{kind}', [MessagesController::class, 'startDirect'])->whereNumber('member')->whereIn('kind', ['member', 'official'])->middleware('throttle:5,1,direct-start');
-    Route::post('/account/messages/archive-selected', [MessagesController::class, 'archiveSelected'])->middleware('throttle:5,1,message-archive-batch');
     Route::get('/account/blocked-members', [MessagesController::class, 'blockedMembers']);
     Route::delete('/account/blocked-members/{member}', [MessagesController::class, 'unblockMember'])->whereNumber('member')->middleware('throttle:20,1');
     Route::get('/account/messages/{conversation}', [MessagesController::class, 'show'])->whereNumber('conversation');
@@ -364,7 +356,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/account/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->middleware('throttle:20,1');
     Route::get('/account/businesses/{business}/updates', [BusinessController::class, 'manageUpdates'])->whereNumber('business');
     Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':business-update');
-    Route::post('/account/businesses/{business}/updates/withdraw-selected', [BusinessController::class, 'withdrawSelectedUpdates'])->whereNumber('business')->middleware('throttle:5,1,business-update-batch');
     Route::put('/account/businesses/{business}/updates/{update}', [BusinessController::class, 'reviseUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-edit')->middleware(RequireLaunchTerms::class);
     Route::post('/account/businesses/{business}/updates/{update}/withdraw', [BusinessController::class, 'withdrawUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-withdraw');
 });
@@ -408,7 +399,6 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::post('/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'revoke'])->whereNumber('property')->middleware('throttle:12,1,property-revoke-publication');
     Route::get('/properties/{property}/media/{photo}', [PropertyReviewController::class, 'media'])->whereNumber(['property', 'photo']);
     Route::get('/jobs', [JobReviewController::class, 'index']);
-    Route::post('/jobs/selected', [JobReviewController::class, 'updateSelected'])->middleware('throttle:8,1,job-batch-moderation');
     Route::post('/jobs/{job}', [JobReviewController::class, 'update'])->whereNumber('job');
     Route::get('/content-reports', [ContentReportReviewController::class, 'index']);
     Route::post('/content-reports/{report}/evidence', [ContentReportReviewController::class, 'evidence'])->whereNumber('report')->middleware('throttle:12,1,reported-evidence');
@@ -446,7 +436,6 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::post('/business-review/{business}', [BusinessReviewController::class, 'profile'])->whereNumber('business');
     Route::post('/business-claims/{claim}', [BusinessReviewController::class, 'claim'])->whereNumber('claim');
     Route::post('/business-updates/{update}', [BusinessReviewController::class, 'update'])->whereNumber('update');
-    Route::post('/moderation/selected', [NetworkController::class, 'moderateSelected'])->middleware('throttle:8,1,listing-batch-moderation');
     Route::post('/moderation/{listing}', [NetworkController::class, 'moderate'])->whereNumber('listing');
     Route::post('/moderation/reports/{report}', [NetworkController::class, 'resolveReport'])->whereNumber('report');
     Route::middleware('can:manage-theme')->group(function () {

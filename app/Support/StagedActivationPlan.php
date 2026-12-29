@@ -31,7 +31,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_DISCUSSION_PHOTO_BLOB = 'b2f658a833842efd3ea422b92b05263d54635ad4';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false): array
+    private const REVIEWED_JOB_APPLICATION_MIGRATION = '2026_12_29_000001_add_job_application_methods';
+
+    private const REVIEWED_JOB_APPLICATION_BLOB = 'a5ad9e00317997000839d38e2f78a848453f09f9';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false, bool $reviewedJobApplications = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -92,6 +96,7 @@ final class StagedActivationPlan
             $blockers[] = 'News automation schema or exact reviewed migration files differ';
         }
         $discussionPhotosRecorded = false;
+        $jobApplicationsRecorded = false;
         if (! Schema::hasTable($table)) {
             $blockers[] = 'Missing migration history';
         } else {
@@ -101,12 +106,16 @@ final class StagedActivationPlan
             }
             $standard = array_map(fn ($path) => basename($path, '.php'), glob(database_path('migrations/*.php')) ?: []);
             $missingStandard = array_values(array_diff($standard, $history));
-            if ($missingStandard !== [] && ! self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp)
-                && ! self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory && ! $reviewedMemberIp)
-                && ! self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedMemberIp)
-                && ! self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
-                && ! ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))
-                && ! self::allowedPendingDiscussionPhotos($missingStandard, $reviewedDiscussionPhotos && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp && ! $reviewedNewsSchema)) {
+            $jobsOnly = $reviewedJobApplications && ! ($reviewedEmailSchema || $reviewedWeatherSchema || $reviewedCategory || $reviewedMemberIp || $reviewedNewsSchema || $reviewedDiscussionPhotos);
+            $allowedPending = $reviewedJobApplications
+                ? self::allowedPendingJobApplications($missingStandard, $jobsOnly)
+                : (self::allowedPendingEmailSchema($missingStandard, $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp)
+                    || self::allowedPendingWeatherSchema($missingStandard, $reviewedWeatherSchema && ! $reviewedEmailSchema && ! $reviewedCategory && ! $reviewedMemberIp)
+                    || self::allowedPendingCategory($missingStandard, $reviewedCategory && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedMemberIp)
+                    || self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
+                    || ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))
+                    || self::allowedPendingDiscussionPhotos($missingStandard, $reviewedDiscussionPhotos && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp && ! $reviewedNewsSchema));
+            if ($missingStandard !== [] && ! $allowedPending) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
             if (in_array(self::REVIEWED_MEMBER_IP_MIGRATION, $history, true)
@@ -119,6 +128,10 @@ final class StagedActivationPlan
                 || ! Schema::hasIndex('community_thread_photos', ['image_path'], 'unique')
                 || ! Schema::hasIndex('community_thread_photos', ['thumbnail_path'], 'unique'))) {
                 $blockers[] = 'Recorded discussion photo schema is incomplete';
+            }
+            $jobApplicationsRecorded = in_array(self::REVIEWED_JOB_APPLICATION_MIGRATION, $history, true);
+            if ($jobApplicationsRecorded && ! Schema::hasColumns('job_postings', ['application_email', 'application_messaging'])) {
+                $blockers[] = 'Recorded job application schema is incomplete';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
@@ -145,6 +158,7 @@ final class StagedActivationPlan
             'other_rural_review' => $review,
             'news_automation_schema' => $newsSchema,
             'discussion_photos_recorded' => $discussionPhotosRecorded,
+            'job_applications_recorded' => $jobApplicationsRecorded,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }
@@ -218,6 +232,23 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals(self::REVIEWED_DISCUSSION_PHOTO_BLOB, sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingJobApplications(array $missing, bool $approved): bool
+    {
+        if (! $approved || $missing !== [self::REVIEWED_JOB_APPLICATION_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumns('job_postings', ['id', 'apply_url'])
+            || Schema::hasColumn('job_postings', 'application_email') || Schema::hasColumn('job_postings', 'application_messaging')) {
+            return false;
+        }
+
+        $path = database_path('migrations/'.self::REVIEWED_JOB_APPLICATION_MIGRATION.'.php');
+        $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
+
+        return $source !== false && hash_equals(self::REVIEWED_JOB_APPLICATION_BLOB, sha1('blob '.strlen($source)."\0".$source));
     }
 
     private static function allowedPendingWeatherSchema(array $missing, bool $approved): bool

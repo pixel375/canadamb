@@ -472,7 +472,7 @@ class CommunityEventController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->community->enabled($site, 'events'), 404);
-        $returnUrl = DB::transaction(function () use ($event, $request, $site) {
+        [$returnUrl, $deleted] = DB::transaction(function () use ($event, $request, $site) {
             $item = $this->community->events($site->location_id)->where('author_id', $request->user()->id)->lockForUpdate()->findOrFail($event);
             abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
             abort_unless($item->canCancel(), 409, 'Past published events cannot be cancelled.');
@@ -480,167 +480,13 @@ class CommunityEventController extends Controller
             $this->checkSeriesSelection($data['series'] ?? null, [$item->id]);
             $this->checkVersion($item, $data['version']);
             $returnUrl = $this->seriesReturn($data['series'] ?? null, $this->returnFilters($request));
+            $deleted = $item->status === 'pending';
             $this->cancelItem($item, $request->user()->id, $data['cancellation_note'] ?? null);
 
-            return $returnUrl;
+            return [$returnUrl, $deleted];
         });
 
-        return redirect($returnUrl)->with('status', 'Event cancellation recorded.');
-    }
-
-    public function reviseSelected(Request $request)
-    {
-        abort_unless(config('network.recurring_events') && $this->community->enabled($request->attributes->get('site'), 'events'), 404);
-        $data = $request->validate([
-            'events' => 'required|array|list|min:1|max:8', 'events.*' => 'required|integer|distinct|min:1',
-            'series' => 'nullable|uuid',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-            'field' => 'required|in:title,venue,organizer,event_url',
-            'thread_versions' => 'sometimes|array|max:20', 'thread_versions.*' => 'required|string|size:64',
-            'value' => ['required_unless:field,event_url', 'nullable', 'string', 'max:1024'],
-            'confirm_update' => 'accepted',
-        ]);
-        $field = $data['field'];
-        $value = $data['value'] ?? null;
-        $request->validate(['value' => match ($field) {
-            'title' => 'required|string|max:140',
-            'venue' => 'required|string|max:180',
-            'organizer' => 'required|string|max:150',
-            default => 'nullable|url:https|max:1024',
-        }]);
-        $returnUrl = $this->seriesReturn($data['series'] ?? null, $this->returnFilters($request));
-        $author = $request->user()->id;
-        $changed = DB::transaction(function () use ($request, $data, $field, $value, $author) {
-            User::lockForUpdate()->findOrFail($author);
-            $items = $this->ownedEvent($request)->whereIn('id', $data['events'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['events']), 404);
-            $this->checkSeriesSelection($data['series'] ?? null, $items->modelKeys());
-            $threads = [];
-            $proposed = [];
-            foreach ($items as $item) {
-                abort_unless(in_array($item->status, ['pending', 'approved', 'rejected'], true) && ! $item->scheduleStarted(), 409);
-                if (! isset($data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['versions' => 'Reload the event list before updating selected events.']);
-                }
-                $this->checkVersion($item, $data['versions'][$item->id]);
-                abort_if($item->isDateOnly() && ! EventSchedule::available(), 409, 'Date-only event editing is currently unavailable.');
-                if ($field === 'title') {
-                    $thread = EventDiscussions::linkedThread($item, lock: true);
-                    $this->ensureEditable($item, $thread);
-                    if ($thread && (! isset($data['thread_versions'][$item->id]) || ! hash_equals($thread->contentVersion(), $data['thread_versions'][$item->id]))) {
-                        throw ValidationException::withMessages(['thread_versions' => 'A linked discussion changed. Reload before updating selected events.']);
-                    }
-                    $threads[$item->id] = $thread;
-                    $key = json_encode([$item->location_id, $item->starts_at], JSON_THROW_ON_ERROR);
-                    if (isset($proposed[$key]) || CommunityEvent::where('author_id', $author)->where('location_id', $item->location_id)
-                        ->whereNotIn('id', $items->modelKeys())->where('title', $value)->where('starts_at', $item->starts_at)
-                        ->whereIn('status', ['pending', 'approved'])->exists()) {
-                        throw ValidationException::withMessages(['value' => 'The new title would duplicate an occurrence. No events changed.']);
-                    }
-                    $proposed[$key] = true;
-                }
-                $item->fill([$field => $value]);
-            }
-            $revisions = $items->filter(fn ($item) => $item->isDirty());
-            $additional = $revisions->where('status', '!=', 'pending')->count();
-            if ($additional && CommunityEvent::where('author_id', $author)->where('status', 'pending')->count() + $additional > 24) {
-                throw ValidationException::withMessages(['events' => 'You can have up to 24 pending event submissions. No events changed.']);
-            }
-            foreach ($revisions as $item) {
-                $item->forceFill(['status' => 'pending'])->save();
-                Audit::record('community.event.edited', $author, context: ['event' => $item->id]);
-                $thread = $threads[$item->id] ?? null;
-                if ($thread && $thread->title !== $item->title) {
-                    $thread->forceFill(['title' => $item->title, 'status' => 'pending', 'pinned' => false])->save();
-                    Audit::record('community.thread.edited', $author, context: ['thread' => $thread->id, 'event' => $item->id]);
-                }
-            }
-
-            return $revisions->count();
-        }, attempts: 3);
-
-        return redirect($returnUrl)->with('status', $changed === 0
-            ? 'No changes. Selected event statuses are unchanged.'
-            : $changed.' selected events updated. Changed events require moderation.');
-    }
-
-    public function shiftSelected(Request $request)
-    {
-        abort_unless(config('network.recurring_events') && $this->community->enabled($request->attributes->get('site'), 'events'), 404);
-        $data = $request->validate([
-            'events' => 'required|array|list|min:1|max:8', 'events.*' => 'required|integer|distinct|min:1',
-            'series' => 'nullable|uuid',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-            'days' => 'required|integer|between:-30,30|not_in:0', 'confirm_shift' => 'accepted',
-        ]);
-        $returnUrl = $this->seriesReturn($data['series'] ?? null, $this->returnFilters($request));
-        $author = $request->user()->id;
-        DB::transaction(function () use ($request, $data, $author) {
-            User::lockForUpdate()->findOrFail($author);
-            $items = $this->ownedEvent($request)->whereIn('id', $data['events'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['events']), 404);
-            $this->checkSeriesSelection($data['series'] ?? null, $items->modelKeys());
-            $proposed = [];
-            foreach ($items as $item) {
-                abort_unless(in_array($item->status, ['pending', 'approved', 'rejected'], true) && ! $item->scheduleStarted(), 409);
-                if (! isset($data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['versions' => 'Reload the event list before rescheduling.']);
-                }
-                $this->checkVersion($item, $data['versions'][$item->id]);
-                abort_if($item->isDateOnly() && ! EventSchedule::available(), 409, 'Date-only event editing is currently unavailable.');
-                $dates = EventSeries::shift($this->community, $item->startInput(), $item->endInput(), (int) $data['days']);
-                $key = json_encode([$item->location_id, mb_strtolower($item->title), $dates['starts_at']], JSON_THROW_ON_ERROR);
-                if (isset($proposed[$key]) || CommunityEvent::where('author_id', $author)->where('location_id', $item->location_id)
-                    ->whereNotIn('id', $items->modelKeys())->where('title', $item->title)->where('starts_at', $dates['starts_at'])
-                    ->whereIn('status', ['pending', 'approved'])->exists()) {
-                    throw ValidationException::withMessages(['days' => 'A revised occurrence would duplicate another event. No events changed.']);
-                }
-                $proposed[$key] = true;
-                $item->fill($dates);
-            }
-            if (CommunityEvent::where('author_id', $author)->where('status', 'pending')->count() + $items->where('status', '!=', 'pending')->count() > 24) {
-                throw ValidationException::withMessages(['events' => 'You can have up to 24 pending event submissions. No events changed.']);
-            }
-            foreach ($items as $item) {
-                $item->forceFill(['status' => 'pending'])->save();
-                Audit::record('community.event.edited', $author, context: ['event' => $item->id]);
-            }
-        }, attempts: 3);
-
-        return redirect($returnUrl)->with('status', count($data['events']).' selected events rescheduled for review.');
-    }
-
-    public function cancelSelected(Request $request)
-    {
-        $site = $request->attributes->get('site');
-        abort_unless($this->community->enabled($site, 'events'), 404);
-        $data = $request->validate([
-            'events' => 'required|array|list|min:1|max:8', 'events.*' => 'required|integer|distinct|min:1',
-            'series' => 'nullable|uuid',
-            'confirm_cancel' => 'accepted', 'cancellation_note' => 'nullable|string|max:300',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-        ]);
-        $returnUrl = $this->seriesReturn($data['series'] ?? null, $this->returnFilters($request));
-        $author = $request->user()->id;
-        DB::transaction(function () use ($site, $data, $author) {
-            $items = $this->community->events($site->location_id)->where('author_id', $author)
-                ->whereIn('id', $data['events'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['events']), 404);
-            $this->checkSeriesSelection($data['series'] ?? null, $items->modelKeys());
-            foreach ($items as $item) {
-                abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);
-                abort_unless($item->canCancel(), 409, 'Past published events cannot be cancelled.');
-                if (! isset($data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['versions' => 'Reload the event list before cancelling selected events.']);
-                }
-                $this->checkVersion($item, $data['versions'][$item->id]);
-            }
-            foreach ($items as $item) {
-                $this->cancelItem($item, $author, $data['cancellation_note'] ?? null);
-            }
-        }, attempts: 3);
-
-        return redirect($returnUrl)->with('status', count($data['events']).' selected event cancellations recorded.');
+        return redirect($returnUrl)->with('status', $deleted ? 'Event deleted.' : 'Event cancellation recorded.');
     }
 
     private function checkSeriesSelection(?string $series, array $ids): void

@@ -7,13 +7,13 @@ use App\Models\User;
 
 final class PublicationPolicy
 {
-    public const TYPES = ['listings' => 'New Marketplace listings', 'discussions' => 'New discussions', 'replies' => 'New comments and replies', 'events' => 'New calendar events', 'properties' => 'New real estate advertisements'];
+    public const TYPES = ['listings' => 'New Marketplace listings', 'discussions' => 'New discussions', 'replies' => 'New comments and replies', 'events' => 'New calendar events', 'properties' => 'New real estate advertisements', 'jobs' => 'Job postings'];
 
     public const MODES = ['manual' => 'Manual moderation', 'established' => 'Verified members with accounts at least 7 days old', 'verified' => 'All email-verified members'];
 
     public static function mode(array $settings, string $type): string
     {
-        $mode = $settings['publication_policy'][$type] ?? ($type === 'properties' ? 'verified' : 'manual');
+        $mode = $settings['publication_policy'][$type] ?? (in_array($type, ['properties', 'jobs'], true) ? 'verified' : 'manual');
 
         return is_string($mode) && isset(self::MODES[$mode]) ? $mode : 'manual';
     }

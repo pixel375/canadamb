@@ -254,34 +254,6 @@ class PropertyDraftController extends Controller
         return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Authority declaration recorded. Submitted for private review only.');
     }
 
-    public function submitSelected(Request $request)
-    {
-        $this->owned($request);
-        $data = $request->validate([
-            'properties' => 'required|array|list|min:1|max:10', 'properties.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-            'authorization_capacity' => 'required|in:owner,authorized-agent', 'advertising_consent' => 'required|accepted',
-        ]);
-        $filters = $this->ownerReturnFilters($request);
-        DB::transaction(function () use ($request, $data) {
-            $items = $this->owned($request)->whereIn('id', $data['properties'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['properties']), 404);
-            foreach ($items as $item) {
-                if (! in_array($item->status, ['draft', 'changes_requested'], true)
-                    || ! isset($data['versions'][$item->id]) || ! hash_equals($item->contentVersion(), $data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['properties' => 'A selected draft changed or is already in review. No drafts were submitted.']);
-                }
-            }
-            foreach ($items as $item) {
-                $item->forceFill(['status' => 'submitted', 'review_note' => null])->save();
-                Audit::record('property-draft.authority-declared', $request->user()->id,
-                    context: ['property' => $item->id, 'capacity' => $data['authorization_capacity'], 'version' => 1, 'content_sha256' => $item->contentFingerprint()]);
-            }
-        }, attempts: 3);
-
-        return redirect($this->ownerReturnPath($filters))->with('status', count($data['properties']).' properties submitted for private review only.');
-    }
-
     public function withdraw(Request $request, int $property)
     {
         $returnFilters = DB::transaction(function () use ($request, $property) {
@@ -299,39 +271,12 @@ class PropertyDraftController extends Controller
         return redirect($this->ownerDetailPath($property, $returnFilters))->with('status', 'Returned to private draft. Photos retained.');
     }
 
-    public function withdrawSelected(Request $request)
-    {
-        $this->owned($request);
-        $data = $request->validate([
-            'properties' => 'required|array|list|min:1|max:10', 'properties.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-            'confirm_withdraw' => 'accepted',
-        ]);
-        $filters = $this->ownerReturnFilters($request);
-        DB::transaction(function () use ($request, $data) {
-            $items = $this->owned($request)->whereIn('id', $data['properties'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['properties']), 404);
-            foreach ($items as $item) {
-                if (! in_array($item->status, ['submitted', 'reviewed'], true)
-                    || ! isset($data['versions'][$item->id]) || ! hash_equals($item->contentVersion(), $data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['properties' => 'A selected property changed or is not in review. No drafts changed.']);
-                }
-            }
-            foreach ($items as $item) {
-                $item->forceFill(['status' => 'draft', 'review_note' => null])->save();
-                Audit::record('property-draft.review-withdrawn', $request->user()->id, context: ['property' => $item->id]);
-            }
-        }, attempts: 3);
-
-        return redirect($this->ownerReturnPath($filters))->with('status', count($data['properties']).' properties returned to private drafts. Photos retained.');
-    }
-
     public function archive(Request $request, int $property, ListingPhotos $photos)
     {
         [$paths, $returnFilters] = DB::transaction(function () use ($request, $property) {
             $item = $this->owned($request)->lockForUpdate()->findOrFail($property);
             $data = $request->validate(['version' => 'required|string|size:64']);
-            abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before archiving.');
+            abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before deleting.');
             abort_unless(in_array($item->status, ['draft', 'changes_requested', 'submitted', 'reviewed'], true), 409);
             $filters = $this->ownerReturnFilters($request);
             $old = $item->photos()->get(['image_path', 'thumbnail_path'])->toArray();
@@ -343,7 +288,7 @@ class PropertyDraftController extends Controller
         });
         $photos->delete($paths, 'local', 'property-drafts');
 
-        return redirect($this->ownerReturnPath($returnFilters))->with('status', 'Private property draft archived.');
+        return redirect($this->ownerReturnPath($returnFilters))->with('status', 'Property draft deleted.');
     }
 
     public function media(Request $request, int $property, int $photo)

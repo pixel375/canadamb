@@ -322,45 +322,10 @@ class MarketplaceController extends Controller
             'pending' => $renewed ? 'Listing renewed for 7 days.' : ($previouslyPublished
                 ? 'Renewal submitted for review. Once approved, the listing is available for another 7 days.'
                 : 'Listing submitted for review. Publication begins once approved.'),
-            'removed' => 'Listing removed from your dashboard and Marketplace.',
+            'removed' => 'Listing deleted.',
         };
 
         return redirect($this->sellerReturnPath($filters))->with('status', $message);
-    }
-
-    public function batchStatus(Request $request)
-    {
-        $site = $request->attributes->get('site');
-        abort_unless($this->marketplace->enabled($site), 404);
-        $data = $request->validate([
-            'status' => 'required|in:sold,pending',
-            'listings' => 'required|array|list|min:1|max:10',
-            'listings.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:18', 'versions.*' => 'required|string|size:64',
-            'confirm_batch' => 'accepted',
-        ]);
-        $member = $request->user()->id;
-        $filters = $this->sellerReturnFilters($request);
-        DB::transaction(function () use ($data, $member, $site) {
-            $items = Listing::where('user_id', $member)->where('status', '!=', 'removed')
-                ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))
-                ->whereIn('id', $data['listings'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($items->count() === count($data['listings']), 404);
-            foreach ($items as $item) {
-                if (! isset($data['versions'][$item->id]) || ! hash_equals($item->reviewVersion(), $data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['listings' => 'A selected listing changed. Reload and select again.']);
-                }
-                if (! $item->allowsSellerStatus($data['status'])) {
-                    throw ValidationException::withMessages(['listings' => 'All selected listings must be eligible for the requested action. No listings changed.']);
-                }
-            }
-            foreach ($items as $item) {
-                $this->marketplace->changeStatus($item, $data['status'], $member);
-            }
-        }, attempts: 3);
-
-        return redirect($this->sellerReturnPath($filters))->with('status', count($data['listings']).($data['status'] === 'sold'
-            ? ' selected listings marked sold.' : ' selected renewals submitted for review.'));
     }
 
     private function sellerFilterRules(): array

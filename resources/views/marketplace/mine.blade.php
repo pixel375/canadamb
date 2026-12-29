@@ -1,8 +1,6 @@
 <x-layouts.site title="My listings">
     @php($returnFilters = array_filter($filters, fn ($value) => $value !== null && $value !== ''))
     @php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
-    @php($canSell = $items->contains(fn ($item) => $item->allowsSellerStatus('sold')))
-    @php($canRenew = $items->contains(fn ($item) => $item->allowsSellerStatus('pending')))
     <div class="container page-shell">
         <div class="page-intro">
             <div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/profile') }}">My account</a><h1>My listings</h1></div>
@@ -91,11 +89,10 @@
                             </form>
                         @endif
                     </div>
-                    <details class="seller-remove-listing">
-                        <summary>Remove listing</summary>
-                        <p class="field-note">This removes the listing from your dashboard and Marketplace. It cannot be restored here. Moderation records may be retained.</p>
-                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status') }}">@csrf @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach<input type="hidden" name="version" value="{{ $item->reviewVersion() }}"><button class="button button-outline" name="status" value="removed" aria-describedby="listing-title-{{ $item->id }}">Confirm removal</button></form>
-                    </details>
+                    <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/listings/'.$item->id.'/status')"
+                        :id="'delete-listing-'.$item->id" item="listing" :version="$item->reviewVersion()" :filters="$returnFilters">
+                        <input type="hidden" name="status" value="removed">
+                    </x-delete-confirmation>
                 </article>
             @empty
                 <div class="panel market-results-empty"><span class="empty-icon"><x-icon name="marketplace" size="24"/></span>

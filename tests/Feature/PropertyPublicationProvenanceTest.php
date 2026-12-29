@@ -366,7 +366,7 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->get($public)->assertNotFound();
         $this->assertSame('withdrawn', $item->fresh()->status);
         config(['network.property_publication_lifecycle' => false, 'network.real_estate_public_listings' => false]);
-        $this->get($path)->assertOk()->assertSee('Withdrawn');
+        $this->get($path)->assertOk()->assertSee('Deleted');
         $this->get('https://brandonmb.ca/account/properties?status=withdrawn')->assertOk()->assertSee($item->title);
     }
 

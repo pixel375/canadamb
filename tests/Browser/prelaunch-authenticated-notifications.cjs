@@ -1475,15 +1475,29 @@ const fs = require('node:fs');
         console.log('PASS: owner team grants, role changes and removals, reusable job forms at two widths');
         await page.goto(host + '/account/businesses');
         await page.getByRole('link', { name: 'Manage jobs' }).click();
-        await page.getByText('Extend selected closing dates', { exact: true }).click();
-        const deadlineForm = page.locator('#job-batch-extend');
-        await page.locator('input[form="job-batch-extend"][name="jobs[]"]').first().check();
-        const deadline = await deadlineForm.locator('input[name="new_closing_on"]').getAttribute('max');
-        await deadlineForm.locator('input[name="new_closing_on"]').fill(deadline);
-        await deadlineForm.locator('input[name="confirm_extend"]').check();
-        await deadlineForm.getByRole('button', { name: 'Extend selected deadlines' }).click();
-        await page.getByText('1 job posting deadlines extended for review.', { exact: true }).waitFor();
-        console.log('PASS: selected job deadline extension');
+        const managedJob = page.locator('.seller-listing-card').filter({ has: page.getByRole('heading', { name: 'Browser QA technician', exact: true }) });
+        const deleteJob = managedJob.getByRole('button', { name: 'Delete job', exact: true });
+        const deleteDialog = page.getByRole('dialog', { name: 'Delete job?', exact: true });
+        check(await page.locator('[data-review-selection], input[name="jobs[]"], input[name="confirm_withdraw"]').count() === 0,
+            'Bulk job management controls are still present');
+        for (const width of [390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await deleteJob.focus();
+            await deleteJob.press('Enter');
+            await deleteDialog.waitFor();
+            check(await deleteDialog.evaluate(dialog => {
+                const rect = dialog.getBoundingClientRect();
+                return dialog.open && rect.left >= 0 && rect.right <= innerWidth;
+            }), 'Job deletion dialog overflows at ' + width);
+            await deleteDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+            await deleteDialog.waitFor({ state: 'hidden' });
+            check(await deleteJob.evaluate(el => el === document.activeElement), 'Cancel did not restore focus to Delete job');
+        }
+        await deleteJob.click();
+        await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByText('Job deleted.', { exact: true }).waitFor();
+        check(await managedJob.locator('[data-status="withdrawn"]').innerText() === 'Deleted', 'Deleted job did not retain its history');
+        console.log('PASS: individual job deletion, keyboard confirmation, cancellation, and history on mobile and desktop');
         await page.setViewportSize({ width: 390, height: 900 });
         await page.goto(host + '/account/businesses');
         await page.getByRole('link', { name: 'Manage profile' }).click();

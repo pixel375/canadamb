@@ -14,7 +14,7 @@ class EventSeriesTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
-    public function test_selected_rescheduling_preserves_wall_time_and_rejects_duplicates_atomically(): void
+    public function test_individual_rescheduling_preserves_wall_time_and_rejects_duplicates(): void
     {
         $this->travelTo('2026-02-25 12:00:00');
         config(['network.recurring_events' => true]);
@@ -22,18 +22,22 @@ class EventSeriesTest extends TestCase
         $this->actingAs($member)->post('https://brandonmb.ca/events', ['title' => 'Club shift', 'body' => 'A recurring club meeting.', 'category' => 'community',
             'venue' => 'Hall', 'organizer' => 'Club', 'starts_at' => '2026-03-01T10:00', 'ends_at' => '2026-03-01T11:00', 'repeat' => 'weekly', 'occurrences' => 3])->assertRedirect()->assertSessionHasNoErrors();
         $events = CommunityEvent::orderBy('starts_at')->get();
-        $data = ['events' => [$events[0]->id, $events[1]->id], 'versions' => $events->mapWithKeys(fn ($item) => [$item->id => $item->contentVersion()])->all(), 'days' => 7, 'confirm_shift' => '1'];
-        $url = 'https://brandonmb.ca/account/events/shift-selected';
-        $this->post($url, $data)->assertSessionHasErrors('days');
+        $this->post('https://brandonmb.ca/account/events/shift-selected')->assertNotFound();
+        $data = ['title' => 'Club shift', 'body' => 'A recurring club meeting.', 'category' => 'community',
+            'venue' => 'Hall', 'organizer' => 'Club', 'version' => $events[0]->contentVersion()];
+        $url = 'https://brandonmb.ca/account/events/'.$events[0]->id;
+        $this->put($url, $data + ['starts_at' => '2026-03-08T10:00', 'ends_at' => '2026-03-08T11:00'])
+            ->assertSessionHasErrors('starts_at');
         $this->assertSame('2026-03-01', $events[0]->fresh()->localStart()->toDateString());
-        $this->post($url, array_replace($data, ['days' => 6]))->assertRedirect()->assertSessionHasNoErrors();
+        $updated = $data + ['starts_at' => '2026-03-07T10:00', 'ends_at' => '2026-03-07T11:00'];
+        $this->put($url, $updated)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('2026-03-07 10:00', $events[0]->fresh()->localStart()->format('Y-m-d H:i'));
-        $this->assertSame('2026-03-14 11:00', $events[1]->fresh()->localEnd()->format('Y-m-d H:i'));
+        $this->assertSame('2026-03-08 11:00', $events[1]->fresh()->localEnd()->format('Y-m-d H:i'));
         $this->assertSame('2026-03-15', $events[2]->fresh()->localStart()->toDateString());
-        $this->post($url, array_replace($data, ['days' => 1]))->assertSessionHasErrors('version');
+        $this->put($url, $updated)->assertSessionHasErrors('version');
         $this->get('https://canadamb.ca/account/events?category=community&reference='.$events[0]->id.'&q=Club')->assertOk()->assertSee('1 event found');
         $this->get('https://canadamb.ca/account/events?category=arts')->assertOk()->assertDontSee('Club shift');
-        $this->travelTo('2026-03-10 12:00:00');
+        $this->travelTo('2026-03-08 08:00:00');
         $this->get('https://brandonmb.ca/account/events?sort=past')->assertOk()->assertSee('1 event found');
         $this->get('https://brandonmb.ca/account/events?sort=upcoming')->assertOk()->assertSee('2 events found');
     }
@@ -76,37 +80,15 @@ class EventSeriesTest extends TestCase
         $this->assertDatabaseCount('community_events', 3);
         $other = User::factory()->withLaunchTerms()->create();
         $this->actingAs($other)->get('https://brandonmb.ca/community/new?type=event&reuse='.$events[1]->id)->assertNotFound();
-        $edit = 'https://brandonmb.ca/account/events/revise-selected';
-        $editVersions = [$events[1]->id => $events[1]->fresh()->contentVersion(), $events[2]->id => $events[2]->fresh()->contentVersion()];
-        $input = ['events' => [$events[1]->id, $events[2]->id], 'versions' => $editVersions, 'field' => 'venue', 'value' => 'New club hall', 'confirm_update' => '1'];
-        $this->post($edit, $input)->assertNotFound();
-        $this->actingAs($member)->get('https://brandonmb.ca/account/events')->assertOk()->assertSee('Update shared event details');
-        $this->post($edit, array_replace($input, ['versions' => array_replace($editVersions, [$events[2]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('version');
-        $this->assertSame('Club hall', $events[1]->fresh()->venue);
-        $this->post($edit, $input)->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('New club hall', $events[1]->fresh()->venue);
-        $this->assertSame('New club hall', $events[2]->fresh()->venue);
-        $this->assertSame('Club hall', $events[0]->fresh()->venue);
-        $this->assertSame($events[1]->starts_at, $events[1]->fresh()->starts_at);
-        $unchangedVersions = [$events[1]->id => $events[1]->fresh()->contentVersion(), $events[2]->id => $events[2]->fresh()->contentVersion()];
-        $this->post($edit, array_replace($input, ['versions' => $unchangedVersions]))->assertRedirect()
-            ->assertSessionHas('status', 'No changes. Selected event statuses are unchanged.');
-        $this->assertSame($unchangedVersions[$events[1]->id], $events[1]->fresh()->contentVersion());
-        $this->actingAs($other);
-        $batch = 'https://brandonmb.ca/account/events/cancel-selected';
-        $selection = ['events' => [$events[1]->id, $events[2]->id], 'confirm_cancel' => '1'];
-        $this->post($batch, $selection + ['versions' => $editVersions])->assertNotFound();
-        $this->actingAs($member)->post($batch, $selection)->assertSessionHasErrors('versions');
-        $this->post($batch, ['events' => [$events[0]->id, $events[1]->id], 'confirm_cancel' => '1', 'versions' => [$events[0]->id => $events[0]->fresh()->contentVersion(), $events[1]->id => $events[1]->fresh()->contentVersion()]])->assertConflict();
-        $this->assertSame('pending', $events[1]->fresh()->status);
-        $versions = [$events[1]->id => $events[1]->fresh()->contentVersion(), $events[2]->id => str_repeat('0', 64)];
-        $this->post($batch, $selection + ['versions' => $versions])->assertSessionHasErrors('version');
-        $this->assertSame('pending', $events[1]->fresh()->status);
-        $this->assertSame('pending', $events[2]->fresh()->status);
-        $versions[$events[2]->id] = $events[2]->fresh()->contentVersion();
-        $this->post($batch, $selection + ['versions' => $versions])->assertRedirect()->assertSessionHasNoErrors();
+        $path = 'https://brandonmb.ca/account/events/'.$events[1]->id.'/cancel';
+        $version = $events[1]->fresh()->contentVersion();
+        $this->post($path, ['version' => $version])->assertNotFound();
+        $this->actingAs($member)->get('https://brandonmb.ca/account/events')->assertOk()
+            ->assertSee('Delete event?')->assertDontSee('Update shared event details');
+        $this->post($path, ['version' => str_repeat('0', 64)])->assertSessionHasErrors('version');
+        $this->post($path, ['version' => $version])->assertRedirect('/account/events')->assertSessionHas('status', 'Event deleted.');
         $this->assertSame('withdrawn', $events[1]->fresh()->status);
-        $this->assertSame('withdrawn', $events[2]->fresh()->status);
+        $this->assertSame('pending', $events[2]->fresh()->status);
         $this->assertDatabaseCount('community_events', 3);
     }
 }

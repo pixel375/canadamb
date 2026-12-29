@@ -96,12 +96,18 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
     async function hiddenOnBoth(page, id) {
         for (const host of [main, city]) await deny(page, host, publicProperty(id));
     }
-    async function withdraw(page, host, id) {
+    async function deleteAdvertisement(page, host, id) {
         await status(page, host, id, 'published');
         const path = property(id) + '/withdraw-publication';
-        const form = page.locator('form[action="' + path + '"]');
-        await form.locator('[name=confirm_withdraw]').check();
-        await submit(page, form, 'Withdraw advertisement', path);
+        const trigger = page.getByRole('button', { name: 'Delete advertisement', exact: true });
+        const dialog = page.getByRole('dialog', { name: 'Delete advertisement?' });
+        await trigger.click();
+        await dialog.waitFor();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await page.waitForFunction(dialogId => document.activeElement?.dataset.deleteDialog === dialogId, 'delete-property-ad-' + id);
+        await trigger.click();
+        await submit(page, dialog.locator('form[action="' + path + '"]'), 'Delete', path);
         await status(page, host, id, 'withdrawn');
     }
     function gallery(page) {
@@ -212,7 +218,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             check(await member.getByRole('button', { name: 'Show in sold portfolio', exact: true }).count() === 0, 'Disabled consent restoration exposed');
             await status(member, city, ids.expired, 'published');
             check(await member.locator('form[action="' + property(ids.expired) + '/renew"]').count() === 0, 'Disabled expiry renewal exposed');
-            await withdraw(member, city, ids.active);
+            await deleteAdvertisement(member, city, ids.active);
             await status(member, main, ids.active, 'withdrawn');
             for (const host of [main, city]) {
                 for (const id of [ids.active, ids.sold, ids.manual, ids.expired]) await deny(reader, host, publicProperty(id));
@@ -660,7 +666,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             await card.locator('.property-result-image svg').waitFor();
             assert.equal(await card.locator('.property-result-image img').count(), 0, 'Empty card has a broken image');
         }
-        await withdraw(member, city, ids.manual);
+        await deleteAdvertisement(member, city, ids.manual);
         await hiddenOnBoth(reader, ids.manual);
         await visit(reader, city, profile);
         await absent(reader, manualTitle);

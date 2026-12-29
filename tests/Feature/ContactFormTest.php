@@ -126,7 +126,6 @@ class ContactFormTest extends TestCase
             '/marketplace' => 'marketplace-create',
             '/api/v1/marketplace' => 'marketplace-create',
             '/account/properties' => 'property-create',
-            '/account/properties/submit-selected' => 'property-submit',
             '/account/properties/1/submit' => 'property-submit',
             '/account/properties/1/publish' => 'property-submit',
             '/account/businesses' => 'business-create',

@@ -296,19 +296,29 @@ class MessagesController extends Controller
         $site = $request->attributes->get('site');
         $board = app(JobBoard::class);
         abort_unless($board->enabled($site), 404);
-        $thread = DB::transaction(function () use ($request, $site, $board, $job) {
-            $initial = $board->visible($site->location_id)->findOrFail($job);
-            $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
-            $item = $board->visible($site->location_id)->lockForUpdate()->findOrFail($job);
-            abort_unless($item->branch->business_id === $business->id, 409);
+        $documentPath = null;
+        try {
+            $thread = DB::transaction(function () use ($request, $site, $board, $job, &$documentPath) {
+                // A database retry starts over with a fresh private attachment.
+                MessageDocuments::discard($documentPath);
+                $documentPath = null;
+                $initial = $board->visible($site->location_id)->findOrFail($job);
+                $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
+                $item = $board->visible($site->location_id)->lockForUpdate()->findOrFail($job);
+                abort_unless($item->branch->business_id === $business->id, 409);
+                abort_if($item->application_messaging === false, 404);
 
-            return $this->startInquiry($request, $business, $item, $request->user()->id);
-        }, attempts: 3);
+                return $this->startInquiry($request, $business, $item, $request->user()->id, $documentPath);
+            }, attempts: 3);
+        } catch (Throwable $exception) {
+            MessageDocuments::discard($documentPath);
+            throw $exception;
+        }
 
         return redirect(LocationScope::detailUrl('/account/messages/'.$thread->id));
     }
 
-    private function startInquiry(Request $request, Business $business, ?JobPosting $job, int $id): Conversation
+    private function startInquiry(Request $request, Business $business, ?JobPosting $job, int $id, ?string &$documentPath = null): Conversation
     {
         $owners = $business->members()->wherePivot('role', 'owner')->get(['users.id', 'users.email_verified_at']);
         abort_unless($owners->count() === 1 && $owners->first()->hasVerifiedEmail() && $business->status === 'active', 404);
@@ -318,7 +328,12 @@ class MessagesController extends Controller
         $this->lockParticipants($id, $recipient);
         abort_unless(User::lockForUpdate()->findOrFail($recipient)->hasVerifiedEmail(), 404);
         abort_if($this->isBlocked($id, $recipient, lock: true), 403, 'Messaging is blocked for this conversation.');
-        $data = $request->validate(['body' => 'required|string|max:2000', 'submission' => 'nullable|string|max:160']);
+        $application = $job?->application_messaging === true;
+        $data = $request->validate([
+            'body' => $application ? 'nullable|required_without:document|string|max:2000' : 'required|string|max:2000',
+            'document' => $application && MessageDocuments::enabled() ? 'nullable|file|max:4096' : 'prohibited',
+            'submission' => $application ? 'required|string|max:160' : 'nullable|string|max:160',
+        ]);
         $path = $job ? '/jobs/'.$job->id.'/message' : '/businesses/'.$business->id.'/message';
         $receipt = MessageSubmission::receipt($id, MessageSubmission::inquiryScope($path, $recipient), $data['submission'] ?? null);
         $key = hash('sha256', implode(':', [$job ? 'job' : 'business', $job?->id ?? $business->id, $id, $recipient]));
@@ -327,57 +342,30 @@ class MessagesController extends Controller
             'inquiry_job_id' => $job?->id, 'inquiry_title' => $job?->title ?? $business->name,
         ]);
         abort_unless(MessagingExtensions::canReply($thread, lock: true), 403);
-        $this->writeInquiryOnce($thread, $id, $data['body'], $receipt);
+        $document = isset($data['document']) ? MessageDocuments::inspect($data['document']) : null;
+        $this->writeInquiryOnce($thread, $id, $data['body'] ?? '', $receipt, $document, $documentPath);
 
         return $thread;
     }
 
     // Call only within the existing participant-locked transaction.
-    private function writeInquiryOnce(Conversation $thread, int $sender, string $body, ?array $receipt): void
+    private function writeInquiryOnce(Conversation $thread, int $sender, string $body, ?array $receipt, ?array $document = null, ?string &$documentPath = null): void
     {
-        $fingerprint = MessageSubmission::fingerprint($body, null, null);
-        if (! MessageSubmission::alreadySent($receipt, $fingerprint, lock: true)) {
-            $this->write($thread, $sender, $body);
-            MessageSubmission::record($receipt, $fingerprint, $sender);
+        $fingerprint = MessageSubmission::fingerprint($body, null, $document['sha256'] ?? null);
+        if (MessageSubmission::alreadySent($receipt, $fingerprint, lock: true)) {
+            return;
         }
-    }
-
-    public function archiveSelected(Request $request)
-    {
-        abort_unless(MessagingExtensions::enabled(), 404);
-        $filters = $this->inboxFilters($request);
-        $data = $request->validate([
-            'conversations' => 'required|array|list|min:1|max:10', 'conversations.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:20', 'versions.*' => 'required|string|size:64',
-            'action' => 'required|in:archive,restore', 'confirm_selection' => 'accepted',
-        ]);
-        $id = $request->user()->id;
-        $archive = $data['action'] === 'archive';
-        DB::transaction(function () use ($id, $data, $archive) {
-            $threads = Conversation::forMember($id)->whereIn('id', $data['conversations'])->orderBy('id')->lockForUpdate()->get();
-            abort_unless($threads->count() === count($data['conversations']), 404);
-            $latest = [];
-            foreach ($threads as $thread) {
-                $latest[$thread->id] = (int) $thread->messages()->max('id');
-                if (! isset($data['versions'][$thread->id]) || ! hash_equals($thread->archiveVersion($id, $latest[$thread->id]), $data['versions'][$thread->id])
-                    || ($thread->{$thread->archiveMarker($id)} === null) !== $archive) {
-                    throw ValidationException::withMessages(['conversations' => 'A selected conversation changed. Reload the inbox before continuing. No conversations changed.']);
-                }
+        if ($document) {
+            if (! MessageDocuments::enabled() || MessageDocuments::quotaExceeded($sender, $thread->id)) {
+                throw ValidationException::withMessages(['document' => 'Document attachments are unavailable or the limit has been reached.']);
             }
-            foreach ($threads as $thread) {
-                $changes = [$thread->archiveMarker($id) => $archive ? now() : null];
-                if ($archive) {
-                    $marker = $thread->marker($id);
-                    $changes[$marker] = max($thread->{$marker}, $latest[$thread->id]);
-                }
-                DB::table('conversations')->where('id', $thread->id)->update($changes);
-            }
-        }, attempts: 3);
-
-        unset($filters['view']);
-        $params = ($archive ? ['view' => 'archived'] : []) + array_filter($filters, fn ($value) => $value !== null && $value !== '');
-
-        return redirect(LocationScope::detailUrl('/account/messages', $params))->with('status', count($data['conversations']).($archive ? ' conversations archived and marked read.' : ' conversations restored.'));
+            $documentPath = MessageDocuments::store($document);
+        }
+        $message = $this->write($thread, $sender, $body);
+        if ($document) {
+            $message->document()->create($document);
+        }
+        MessageSubmission::record($receipt, $fingerprint, $sender);
     }
 
     public function archive(Request $request, int $conversation)

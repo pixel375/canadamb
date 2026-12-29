@@ -9,13 +9,13 @@ use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessActors;
+use App\Support\JobApplications;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\ModerationAccess;
 use App\Support\OwnerNotifications;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class JobReviewController extends Controller
 {
@@ -39,57 +39,6 @@ class JobReviewController extends Controller
         return view('admin.jobs', compact('items', 'filters', 'counts', 'places'));
     }
 
-    public function updateSelected(Request $request, JobBoard $board)
-    {
-        $data = $request->validate([
-            'action' => 'required|in:approve,reject',
-            'reason' => 'required_if:action,reject|nullable|string|max:300',
-            'jobs' => 'required|array|list|min:1|max:10',
-            'jobs.*' => 'required|integer|distinct|min:1',
-            'versions' => 'required|array|max:20',
-            'versions.*' => 'required|string|size:64|alpha_num',
-            'confirm_review' => 'accepted',
-        ]);
-        $filters = $this->returnFilters($request);
-        $reviewer = $request->user()->id;
-        DB::transaction(function () use ($data, $board, $reviewer) {
-            $initial = JobPosting::with('branch')->whereIn('id', $data['jobs'])->get();
-            abort_unless($initial->count() === count($data['jobs']), 404);
-            $businessIds = $initial->map(fn ($job) => $job->branch->business_id)->unique()->sort()->values();
-            $businesses = Business::whereIn('id', $businessIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            abort_unless($businesses->count() === $businessIds->count(), 409);
-            $items = JobPosting::with('branch')->whereIn('id', $data['jobs'])->orderBy('id')->lockForUpdate()->get();
-            BusinessActors::reviewer($reviewer);
-            abort_unless($items->count() === count($data['jobs']), 404);
-            foreach ($items as $item) {
-                $business = $businesses->get($item->branch->business_id);
-                if (! $business || ! isset($data['versions'][$item->id]) || ! hash_equals($item->reviewVersion(), $data['versions'][$item->id])) {
-                    throw ValidationException::withMessages(['jobs' => 'A selected posting changed. No review actions were saved.']);
-                }
-                ModerationAccess::authorizeConflict($reviewer, $item->author_id === $reviewer || $business->members()->whereKey($reviewer)->exists(), 'job', $item->id);
-                $eligible = $data['action'] === 'approve'
-                    ? $item->status === 'pending' && $item->branch->isOpen() && $business->status === 'active'
-                        && $item->closing_on->toDateString() >= $board->closingToday()
-                        && BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager'])
-                    : in_array($item->status, ['pending', 'approved'], true);
-                if (! $eligible) {
-                    throw ValidationException::withMessages(['jobs' => 'A selected posting is ineligible for this action. No review actions were saved.']);
-                }
-            }
-            foreach ($items as $item) {
-                if ($data['action'] === 'approve') {
-                    $item->forceFill(['status' => 'approved', 'published_at' => $item->published_at ?? now()])->save();
-                } else {
-                    $item->forceFill(['status' => 'rejected'])->save();
-                }
-                OwnerNotifications::record($item->author_id, 'job', $item->id, $item->status);
-                Audit::record('jobs.'.$data['action'], $reviewer, context: ['job' => $item->id, 'reason' => $data['reason'] ?? null, 'batch' => true]);
-            }
-        }, attempts: 3);
-
-        return redirect($this->returnPath($filters))->with('status', count($data['jobs']).' selected job postings moderated.');
-    }
-
     public function update(Request $request, int $job, JobBoard $board)
     {
         if ($request->boolean('simple_review') && ! $request->filled('reason') && $request->input('action') === 'reject') {
@@ -111,6 +60,7 @@ class JobReviewController extends Controller
                     && $item->closing_on->toDateString() >= $board->closingToday(), 409);
                 abort_unless(BusinessActors::currentMember($business, $item->author_id, ['owner', 'manager']), 409,
                     'The submitter no longer has eligible employer access. Reject this posting so an authorized employer can submit it again.');
+                abort_unless(JobApplications::usable($item, $business), 409, 'This posting no longer has an available application method.');
                 $item->forceFill(['status' => 'approved', 'published_at' => $item->published_at ?? now()])->save();
             } else {
                 abort_unless(in_array($item->status, ['pending', 'approved'], true), 409);

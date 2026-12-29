@@ -368,6 +368,7 @@ async function pwaAcceptance(browser, storageState, check) {
         // keyboard discovery, bookmark and existing in-site status destination.
         const jobTitle = 'Browser QA ordinary employer posting';
         const jobApply = 'https://example.test/ordinary-employer-apply';
+        const jobEmail = 'browser-recruitment@example.test';
         await visit(city, '/account/businesses');
         const employerCard = page.locator('section[aria-label="Managed business profiles"] article').filter({ has: page.getByRole('heading', { name: claimTitle, exact: true }) });
         const jobsLink = employerCard.getByRole('link', { name: 'Manage jobs' });
@@ -385,12 +386,9 @@ async function pwaAcceptance(browser, storageState, check) {
         const jobForm = editor.locator('form');
         const branchSelect = jobForm.locator('[name=business_location_id]');
         check(await branchSelect.locator('option').count() === 1 && (await branchSelect.locator('option:checked').innerText()).includes('Brandon'), 'Local employer branch not fixed');
-        const guidance = jobForm.getByRole('link', { name: 'How it works', exact: true });
-        check(await guidance.getAttribute('href') === '/faq', 'Publication guidance destination changed');
+        check(await jobForm.getByRole('link', { name: 'How it works', exact: true }).count() === 0, 'Job form has redundant guidance');
         await page.keyboard.press('Tab');
-        check(await guidance.evaluate(el => document.activeElement === el), 'Publication guidance not keyboard reachable from composer disclosure');
-        await page.keyboard.press('Tab');
-        check(await branchSelect.evaluate(el => document.activeElement === el), 'Branch field not keyboard reachable after publication guidance');
+        check(await branchSelect.evaluate(el => document.activeElement === el), 'Branch field is not keyboard reachable from the composer');
         await jobForm.locator('[name=title]').fill(jobTitle);
         await jobForm.locator('[name=employment_type]').selectOption('full-time');
         await jobForm.locator('[name=workplace]').selectOption('on-site');
@@ -398,10 +396,15 @@ async function pwaAcceptance(browser, storageState, check) {
         await jobForm.locator('[name=pay_unit]').selectOption('hour');
         await jobForm.locator('[name=pay_min]').fill('25');
         await jobForm.locator('[name=pay_max]').fill('30');
+        await jobForm.getByRole('checkbox', { name: 'Website', exact: true }).check();
         await jobForm.locator('[name=apply_url]').fill(jobApply);
+        const recruitmentEmail = jobForm.locator('[name=application_email]');
+        check(!(await recruitmentEmail.isVisible()), 'Unselected Email method exposes its field');
+        await jobForm.getByRole('checkbox', { name: 'Email', exact: true }).check();
+        await recruitmentEmail.fill(jobEmail);
         await jobForm.locator('[name=description]').fill('Disposable local employer job acceptance fixture.');
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Employer composer overflows at mobile width');
-        const submitJob = jobForm.getByRole('button', { name: 'Submit for review' });
+        const submitJob = jobForm.getByRole('button', { name: 'Submit posting', exact: true });
         await submitJob.focus();
         await page.keyboard.press('Enter');
         await page.getByText('Job submitted for review.', { exact: true }).waitFor();
@@ -430,7 +433,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await reviewer.goto(main + '/admin/jobs?q=' + encodeURIComponent(jobTitle));
             const card = reviewer.locator('article.admin-review-card').filter({ has: reviewer.getByRole('heading', { name: jobTitle, exact: true }) });
             await card.waitFor();
-            check(await card.locator('[data-status=pending]').count() === 1 && await card.getByRole('link', { name: jobApply, exact: true }).count() === 1, 'Pending job review evidence missing');
+            check(await card.locator('[data-status=pending]').count() === 1 && await card.locator('a[href="' + jobApply + '"]').count() === 1, 'Pending job review evidence missing');
             await card.getByRole('button', { name: 'Approve', exact: true }).click();
             await reviewer.getByText('Job moderation saved.', { exact: true }).waitFor();
             check(await card.locator('[data-status=approved]').count() === 1, 'Independent approval not reflected in queue');
@@ -443,7 +446,8 @@ async function pwaAcceptance(browser, storageState, check) {
             await page.keyboard.press('Enter');
             await page.waitForURL(url => url.origin === host && url.pathname === jobPath);
             check(await page.getByRole('heading', { name: jobTitle, exact: true }).isVisible(), 'Approved job detail missing');
-            check(await page.getByRole('link', { name: 'Apply on the employer’s site' }).getAttribute('href') === jobApply, 'Application destination differs');
+            check(await page.locator('main a[href="' + jobApply + '"]').isVisible(), 'Website application destination differs');
+            check(await page.locator('main a[href^="mailto:' + jobEmail + '"]').isVisible(), 'Explicit recruitment email is unavailable');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Job detail overflows at mobile width');
         }
         const shareJob = page.locator('[data-content-share]');

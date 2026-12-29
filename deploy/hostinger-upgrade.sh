@@ -191,6 +191,16 @@ if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$discussion_receipt") == 
     fi
     plan_args+=(--reviewed-discussion-photo-schema)
 fi
+jobs_receipt=deploy/approved-job-application-schema
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$jobs_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$jobs_receipt" 2>/dev/null; then
+    if ! [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" ]] ||
+        ! git -C "$source" show "$sha:deploy/check-job-application-approval.sh" | bash -s -- "$source" "$sha" "$old_sha"; then
+        echo 'Job application approval does not match the live baseline or reviewed migration.' >&2
+        exit 1
+    fi
+    plan_args+=(--reviewed-job-application-schema)
+fi
 
 export CANADAMB_DEPLOYMENT_MODE=production-update
 export CANADAMB_PRODUCTION_DB="$database"

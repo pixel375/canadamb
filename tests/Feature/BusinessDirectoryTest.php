@@ -315,7 +315,7 @@ class BusinessDirectoryTest extends TestCase
         $this->get($review.'?kind=updates&reference='.$ownUpdate->id)->assertOk()->assertViewHas('updates', fn ($items) => $items->total() === 0);
     }
 
-    public function test_selected_business_update_withdrawal_is_atomic_and_role_scoped(): void
+    public function test_individual_business_update_deletion_is_versioned_and_role_scoped(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();
         $editor = User::factory()->withLaunchTerms()->create();
@@ -330,11 +330,13 @@ class BusinessDirectoryTest extends TestCase
                 'title' => 'Update fixture '.$author->id.' '.$place->id, 'body' => 'A sample update.', 'type' => 'announcement', 'status' => 'approved', 'published_at' => now()]));
         }
         $base = 'https://brandonmb.ca/account/businesses/'.$business->id.'/updates';
-        $url = $base.'/withdraw-selected';
-        $versions = $records->mapWithKeys(fn ($record) => [$record->id => $record->fresh()->reviewVersion()])->all();
-        $data = ['updates' => [$records[0]->id, $records[1]->id], 'versions' => $versions, 'confirm_withdraw' => '1'];
+        $url = $base.'/'.$records[0]->id.'/withdraw';
+        $data = ['version' => $records[0]->fresh()->reviewVersion()];
         $this->actingAs($editor)->post($url, $data)->assertNotFound();
-        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()->assertSee('2 matching updates')->assertSee('Withdraw selected updates')->assertSee('2 active filters')->assertSee('data-review-selection-count', false)->assertSee('name="return_filters[type]" value="announcement"', false);
+        $this->actingAs($owner)->get($base.'?type=announcement&branch='.$branch->id)->assertOk()
+            ->assertSee('2 matching updates')->assertSee('Delete update?')->assertDontSee('withdraw-selected', false)
+            ->assertSee('2 active filters')->assertSee('name="return_filters[type]" value="announcement"', false);
+        $this->post($base.'/withdraw-selected')->assertNotFound();
         DB::enableQueryLog();
         try {
             foreach (['https://canadamb.ca' => 3, 'https://brandonmb.ca' => 2] as $host => $total) {
@@ -352,13 +354,16 @@ class BusinessDirectoryTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($url, array_replace($data, ['updates' => [$records[0]->id, $records[2]->id]]))->assertNotFound();
-        $this->post($url, array_replace($data, ['versions' => array_replace($versions, [$records[1]->id => str_repeat('0', 64)])]))->assertSessionHasErrors('updates');
+        $this->post($base.'/'.$records[2]->id.'/withdraw', ['version' => $records[2]->fresh()->reviewVersion()])->assertNotFound();
+        $this->post($url, ['version' => str_repeat('0', 64)])->assertConflict();
         $this->assertSame('approved', $records[0]->fresh()->status);
         $this->postJson($url, $data + ['return_filters' => ['status' => 'invalid']])->assertUnprocessable();
-        $this->post($url, $data + ['return_filters' => ['status' => 'approved', 'q' => '0', 'type' => 'announcement', 'branch' => $branch->id, 'redirect' => 'https://example.test']])->assertRedirect('/account/businesses/'.$business->id.'/updates?status=approved&q=0&type=announcement&branch='.$branch->id.'#business-update-results')->assertSessionHasNoErrors();
+        $this->post($url, $data + ['return_filters' => ['status' => 'approved', 'q' => '0', 'type' => 'announcement', 'branch' => $branch->id, 'redirect' => 'https://example.test']])
+            ->assertRedirect('/account/businesses/'.$business->id.'/updates?status=approved&q=0&type=announcement&branch='.$branch->id.'#business-update-results')
+            ->assertSessionHas('status', 'Update deleted.');
         $this->assertSame('withdrawn', $records[0]->fresh()->status);
-        $this->assertSame('withdrawn', $records[1]->fresh()->status);
+        $this->assertNull($records[0]->fresh()->published_at);
+        $this->assertSame('approved', $records[1]->fresh()->status);
         $this->assertSame('approved', $records[2]->fresh()->status);
     }
 
@@ -382,7 +387,7 @@ class BusinessDirectoryTest extends TestCase
         $this->get($dashboard)->assertOk()->assertSee('Your profile is approved but has no open branches on this portal.')
             ->assertSee('Hidden because this branch is closed.')->assertDontSee('Published on this portal.');
         $this->get($manage)->assertOk()->assertSee('Hidden because this branch is closed.')
-            ->assertDontSee('View public business profile')->assertDontSee('Edit and submit for review')->assertSee('Withdraw update');
+            ->assertDontSee('View public business profile')->assertDontSee('Edit and submit for review')->assertSee('Delete update?');
         $this->get($base.'/business-updates')->assertOk()->assertDontSee($update->title);
         $this->get('https://canadamb.ca/business-updates')->assertOk()->assertDontSee($update->title);
         $this->assertSame('approved', $update->fresh()->status);

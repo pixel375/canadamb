@@ -51,7 +51,7 @@ final class PropertyPublicationController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'confirm_withdraw' => 'accepted']);
         PropertyPublishing::withdraw($request->attributes->get('site'), $request->user(), $property, $data['version'], false);
 
-        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Advertisement withdrawn.');
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Advertisement deleted.');
     }
 
     public function soldVisibility(Request $request, int $property)

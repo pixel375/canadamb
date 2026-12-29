@@ -80,7 +80,7 @@ class BusinessMediaController extends Controller
             Audit::record('business.media-withdrawn', $request->user()->id, context: ['business' => $business, 'media' => $media]);
         });
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media', $filters, $filters ? '#media-history' : ''))->with('status', 'Photo withdrawn. Retained privately pending retention review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media', $filters, $filters ? '#media-history' : ''))->with('status', 'Photo deleted.');
     }
 
     public function queue(Request $request)
@@ -117,7 +117,7 @@ class BusinessMediaController extends Controller
                 $this->bytes($row, false);
                 $approved = DB::table('business_profile_media')->where('business_id', $business->id)->where('kind', $row->kind)->where('status', 'approved');
                 if ($row->kind === 'gallery') {
-                    abort_if($approved->count() >= 6, 409, 'Withdraw an existing gallery photo first.');
+                    abort_if($approved->count() >= 6, 409, 'Delete an existing gallery photo first.');
                 } else {
                     $approved->update(['status' => 'withdrawn', 'updated_at' => now()]);
                 }

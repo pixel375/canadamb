@@ -3,11 +3,19 @@
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/properties') }}">My properties</a><h1>Real estate agent profile</h1></div></div>
                 @if($profile)
             <section class="panel form-stack">
-                <h2 id="agent-status" tabindex="-1" data-section-link-target>{{ ucfirst($profile->status) }}</h2>
+                <h2 id="agent-status" tabindex="-1" data-section-link-target>{{ $profile->status === 'withdrawn' ? 'Inactive' : ucfirst($profile->status) }}</h2>
                 @if($profile->status === 'pending')<p>Your agent profile is pending approval.</p>@elseif($card)<p>{{ $card['name'] }} · {{ $card['brokerage'] }} · {{ $card['designation'] }}</p>@elseif($profile->status === 'approved')<p>Registration confirmation needs renewal before your agent profile can be shown.</p>@endif
                 <p>Contact <a class="text-link" href="mailto:support@canadamb.ca">support@canadamb.ca</a> for status or questions.</p>
-                @if(in_array($profile->status, ['pending', 'approved'], true))
-                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile/withdraw') }}" data-confirm-action="Withdraw your agent profile?">@csrf<input type="hidden" name="version" value="{{ \App\Support\AgentProfiles::version($profile) }}"><button class="button button-outline">Withdraw profile</button></form>
+                @if($profile->status === 'approved')
+                    <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/agent-profile/withdraw')"
+                        id="delete-agent-profile" item="agent profile" :version="\App\Support\AgentProfiles::version($profile)"/>
+                @elseif($profile->status === 'pending')
+                    <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile/withdraw') }}"
+                        data-confirm-action="Cancel this application?">
+                        @csrf
+                        <input type="hidden" name="version" value="{{ \App\Support\AgentProfiles::version($profile) }}">
+                        <button class="button button-outline">Cancel application</button>
+                    </form>
                 @endif
             </section>
         @endif
