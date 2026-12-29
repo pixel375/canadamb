@@ -8,6 +8,7 @@ use App\Models\NewsSource;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\ListingPhotos;
+use App\Support\OgImageRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -132,7 +133,7 @@ class SeoSettingsTest extends TestCase
         $media = app(ListingPhotos::class)->store([UploadedFile::fake()->image('sharing.png', 64, 64)]);
         $photo = $listing->media()->create($media[0]);
         $source = Storage::disk(config('network.media_disk'))->path($photo->image_path);
-        $version = app(\App\Support\OgImageRenderer::class)->version($source);
+        $version = app(OgImageRenderer::class)->version($source);
         $this->assertNotNull($version);
         $imagePath = '/share-images/content/marketplace/'.$listing->id.'/'.$version.'.jpg';
         $this->get('https://brandonmb.ca'.$path.'/photo/'.$photo->id)->assertOk()->assertHeader('Content-Type', 'image/webp');
