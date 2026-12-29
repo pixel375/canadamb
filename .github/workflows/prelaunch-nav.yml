@@ -145,6 +145,7 @@ jobs:
       - name: Verify Contact and Turnstile recovery in Chromium
         env:
           APP_URL: http://canadamb.localhost:8003
+          CANADAMB_SSO_ENABLED: 'true'
           CANADAMB_CONTACT_FORM_MAIL_ENABLED: 'true'
           CANADAMB_TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA'
           MAIL_HOST: smtp.hostinger.com
@@ -155,6 +156,8 @@ jobs:
           MAIL_FROM_ADDRESS: browser-qa@canadamb.ca
         run: |
           php tests/Browser/seed-contact-turnstile.php
+          php artisan passport:keys --force
+          php artisan network:sync-sso
           php artisan serve --host=127.0.0.1 --port=8003 --no-reload > contact-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
