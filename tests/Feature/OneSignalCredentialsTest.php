@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Location;
+use App\Models\Site;
 use App\Models\User;
 use App\Support\OneSignalCredentials;
+use App\Support\OneSignalIdentity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -14,6 +17,37 @@ class OneSignalCredentialsTest extends TestCase
     use RefreshDatabase;
 
     protected $seed = true;
+
+    public function test_an_active_community_can_enable_its_own_provider_worker_without_exposing_other_routes(): void
+    {
+        config(['network.prelaunch' => true, 'network.prelaunch_password_hash' => null, 'network.prelaunch_ips' => []]);
+        $site = Site::create([
+            'code' => 'virden', 'name' => 'VirdenMB', 'status' => 'active',
+            'location_id' => Location::where('slug', 'virden')->sole()->id,
+            'description' => 'Virden community', 'subtitle' => 'Manitoba', 'tagline' => 'Virden community',
+            'accent' => ['type' => 'solid', 'colors' => ['#123456']],
+        ]);
+        $site->domain()->create(['host' => 'virdenmb.test']);
+        $origin = 'https://virdenmb.test';
+        $worker = $origin.OneSignalIdentity::WORKER_PATH;
+        $existing = OneSignalIdentity::appId('canadamb.ca');
+        $app = '8eb0713c-5496-40ab-9267-eeac9475e242';
+
+        $this->get($worker)->assertForbidden();
+        config(['onesignal.additional_app_ids' => json_encode([
+            'canadamb.ca' => $app, 'virdenmb.test' => $app,
+            'duplicate.test' => $existing, 'invalid.test/path' => $app,
+        ], JSON_THROW_ON_ERROR)]);
+        $this->assertSame($existing, OneSignalIdentity::appId('canadamb.ca'));
+        $this->assertSame($app, OneSignalIdentity::appId('virdenmb.test'));
+        $this->assertNull(OneSignalIdentity::appId('duplicate.test'));
+        $this->assertNull(OneSignalIdentity::appId('invalid.test/path'));
+        $this->get($worker)->assertOk()->assertHeader('Service-Worker-Allowed', OneSignalIdentity::SCOPE);
+        $this->get($origin.'/sw.js')->assertForbidden();
+        $this->get($origin.'/contact')->assertForbidden();
+        $site->update(['status' => 'disabled']);
+        $this->get($worker)->assertNotFound();
+    }
 
     public function test_private_owner_credential_intake_is_encrypted_isolated_and_never_sends(): void
     {

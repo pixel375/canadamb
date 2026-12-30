@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\VerifyTurnstile;
+use App\Mail\ContactSubmission;
 use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
@@ -175,7 +176,7 @@ class ContactFormTest extends TestCase
         Mail::assertNothingSent();
         $this->post($url, $payload + [Turnstile::FIELD => 'fixture-right-host'])
             ->assertSessionHasNoErrors()->assertSessionHas('contact_status');
-        Mail::assertSent(\App\Mail\ContactSubmission::class, fn ($mail) => $mail->hasTo('support@canadamb.ca'));
+        Mail::assertSent(ContactSubmission::class, fn ($mail) => $mail->hasTo('support@canadamb.ca'));
     }
 
     private function enableFixtures(bool $protect = true): void

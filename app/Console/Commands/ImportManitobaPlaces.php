@@ -208,6 +208,14 @@ class ImportManitobaPlaces extends Command
         }
         $census = [];
         $locationsByName = $inventory->groupBy(fn (Location $place) => $this->normalizedName(['name' => $place->name]));
+        $locationsById = $inventory->keyBy('id');
+        $aliases = DB::table('location_aliases')->join('locations', 'locations.id', '=', 'location_aliases.location_id')
+            ->where('locations.province', 'MB')->orderBy('location_aliases.id')->limit(20001)
+            ->get(['location_aliases.location_id', 'location_aliases.name']);
+        if ($aliases->count() > 20000) {
+            throw new RuntimeException('Location aliases exceed the bounded collision review limit.');
+        }
+        $aliasesByName = $aliases->groupBy(fn ($alias) => $this->normalizedName(['name' => $alias->name]));
         foreach ($censusRows as $row) {
             if (! is_array($row) || ! is_string($row['dguid'] ?? null)
                 || ! preg_match('/^(?:2021S051146|2021A000646)[0-9]{4}$/D', $row['dguid'])
@@ -216,16 +224,22 @@ class ImportManitobaPlaces extends Command
                 || ! is_int($row['population'] ?? null) || $row['population'] < 2000) {
                 throw new RuntimeException('Invalid or repeated census inventory row.');
             }
-            $matches = $locationsByName->get($this->normalizedName($row), collect());
-            $matchesSelectable = $matches->filter(fn (Location $place) => $place->selectable);
+            $name = $this->normalizedName($row);
+            $exact = $locationsByName->get($name, collect());
+            $related = $aliasesByName->get($name, collect())->map(fn ($alias) => $locationsById->get($alias->location_id))->filter();
+            $matches = $exact->concat($related)->unique('id');
+            $match = $matches->count() === 1 ? $matches->first() : null;
             $status = match (true) {
-                $matches->count() > 1 => 'multiple_same_name',
-                $matchesSelectable->isNotEmpty() => 'selectable_exact_name',
-                $matches->isNotEmpty() => 'not_selectable',
-                default => 'no_exact_name',
+                $matches->count() > 1 => 'multiple_same_name_or_alias',
+                $match?->selectable && $exact->isNotEmpty() => 'selectable_exact_name',
+                $match?->selectable => 'selectable_exact_alias',
+                $match !== null => 'not_selectable',
+                default => 'no_exact_name_or_alias',
             };
-            $census[$row['dguid']] = $row + ['status' => $status,
-                'canonical_slug' => $status === 'selectable_exact_name' ? $matchesSelectable->first()->slug : null];
+            $census[$row['dguid']] = [
+                'dguid' => $row['dguid'], 'name' => $row['name'], 'population' => $row['population'],
+                'status' => $status, 'canonical_slug' => $match?->selectable ? $match->slug : null,
+            ];
         }
         $results = [];
         foreach ($selected as $id => $record) {

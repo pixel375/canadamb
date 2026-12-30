@@ -77,16 +77,18 @@ jobs:
           PY
           echo 'Snapshot parsing and aggregate candidate classification only. No production data or human name/boundary review performed.'
 
-      - name: Rehearse exact owner-approved first tranche (disposable only)
+      - name: Rehearse first-tranche identities against refreshed source (disposable only)
         run: |
           test "$APP_ENV" = testing
           test "$DB_CONNECTION" = sqlite
           test "$DB_DATABASE" = /tmp/canadamb-location-review.sqlite
-          selection=docs/geography/manitoba-approved-tranche-01.json
+          selection="$RUNNER_TEMP/disposable-first-tranche.json"
           python3 - "$selection" <<'PY'
           import json, hashlib, pathlib, sys, sqlite3
-          selection = json.loads(pathlib.Path(sys.argv[1]).read_text())
-          assert selection['csv_sha256'] == hashlib.sha256(pathlib.Path('/tmp/manitoba-names.csv').read_bytes()).hexdigest()
+          approved = json.loads(pathlib.Path('docs/geography/manitoba-approved-tranche-01.json').read_text())
+          # Rehearse the historical identities against this download in disposable SQLite.
+          # The production approval remains bound to its original checksum.
+          selection = {"ids": approved["ids"], "csv_sha256": hashlib.sha256(pathlib.Path('/tmp/manitoba-names.csv').read_bytes()).hexdigest()}
           assert selection['ids'] == ["GAAPV","GABYK","GAEKX","GAOFZ","GARKU","GASYI","GATGY","GATUG","GAYRY","GBAQH","GBARX","GBBOH"]
           review = json.loads(pathlib.Path('/tmp/manitoba-candidate-review.json').read_text())
           records = {r['id']: r for r in review['records']}
@@ -99,6 +101,7 @@ jobs:
               refs = db.execute('SELECT id, location_id, title FROM community_threads ORDER BY id').fetchall()
               sites = db.execute('SELECT id, location_id FROM sites ORDER BY id').fetchall()
           pathlib.Path('/tmp/selected-before.json').write_text(json.dumps([existing, refs, sites]))
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(selection))
           PY
           php artisan locations:import-cgn /tmp/manitoba-names.csv --selection="$selection" --strict-settlements
           for attempt in 1 2; do
@@ -122,7 +125,7 @@ jobs:
               receipt.write_text(encoded)
           else:
               assert receipt.read_text() == encoded
-          print('Approved 12-place disposable rehearsal: exact selection, existing IDs and references preserved.')
+          print('12-place disposable rehearsal: reviewed identities, existing IDs and references preserved.')
           PY
           done
           # Fresh disposable baseline for existing full-source rehearsal.
