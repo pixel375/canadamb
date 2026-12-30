@@ -127,7 +127,14 @@ Illuminate\Support\Facades\Queue::connection('database')->push(Illuminate\Queue\
 PHP
 php "$site/dispatch-probe.php" "$release"
 bash "$repo/deploy/hostinger-cron.sh" "$site" "$(command -v php)"
-grep -qx processed "$app/shared/storage/logs/queue-probe"
+if [[ $CANADAMB_DEPLOYMENT_MODE == staging ]]; then
+    test ! -e "$app/shared/storage/logs/queue-probe"
+    pending_jobs=$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT COUNT(*) FROM jobs')
+    test "$pending_jobs" -ge 1
+    echo 'Verified the staging scheduler leaves queued work pending.'
+else
+    grep -qx processed "$app/shared/storage/logs/queue-probe"
+fi
 
 if [[ $CANADAMB_DEPLOYMENT_MODE == production-initial ]]; then
     domains=$(MYSQL_PWD=release-probe-test-only docker exec -e MYSQL_PWD "$CI_MARIADB_CONTAINER" mariadb -N -u "$partner_user" "$database" -e 'SELECT host FROM domains WHERE host IN ("canadamb.ca", "brandonmb.ca") ORDER BY host')
