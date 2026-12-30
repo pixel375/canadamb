@@ -357,10 +357,12 @@ class NetworkTest extends TestCase
         $location = Location::where('slug', 'virden')->value('id');
         $this->actingAs($admin)->post($base, [
             'name' => 'VirdenMB', 'domain' => 'VIRDENMB.CA', 'location_id' => $location,
-            'description' => 'Discover Virden.', 'accent_type' => 'solid', 'accent_colors' => '#B45309',
+            'description' => 'Discover Virden.', 'subtitle' => '', 'tagline' => '',
+            'accent_type' => 'solid', 'accent_colors' => '#B45309',
             'accent_thickness' => 4, 'accent_direction' => 90,
         ])->assertRedirect();
         $id = Site::where('name', 'VirdenMB')->value('id');
+        $this->assertDatabaseHas('sites', ['id' => $id, 'subtitle' => 'Manitoba Community Network', 'tagline' => 'Your VirdenMB. Your community.']);
         DB::enableQueryLog();
         try {
             DB::flushQueryLog();

@@ -7,6 +7,7 @@ on:
       - 'scripts/geography/population_portal_inventory.py'
       - 'docs/MANITOBA_POPULATION_REVIEW.md'
       - 'docs/COMMUNITY_CONFIGURATION.md'
+      - 'app/Http/Controllers/Admin/CommunityController.php'
       - 'app/Console/Commands/ImportManitobaPlaces.php'
       # Recheck exact live inventory following owner-approved tranche.
       - '.github/workflows/hostinger-approved-community-import.yml'

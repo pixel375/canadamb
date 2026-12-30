@@ -286,11 +286,12 @@ class CommunityController extends Controller
             }
         }
 
+        $data['subtitle'] ??= 'Manitoba Community Network';
+        $data['tagline'] ??= 'Your '.$data['name'].'. Your community.';
+
         return array_diff_key($data, array_flip(['accent_type', 'accent_colors', 'accent_thickness', 'accent_direction', 'accent_radius', 'accent_shadow', 'modules'])) + [
             'accent' => ['type' => $data['accent_type'], 'colors' => $colors, 'thickness' => (int) $data['accent_thickness'],
                 'direction' => (int) $data['accent_direction'], 'radius' => (int) ($data['accent_radius'] ?? 0), 'shadow' => (bool) ($data['accent_shadow'] ?? false)],
-            'subtitle' => $data['subtitle'] ?? 'Manitoba Community Network',
-            'tagline' => $data['tagline'] ?? 'Your '.$data['name'].'. Your community.',
             'overrides' => ['modules' => $overrides],
         ];
     }

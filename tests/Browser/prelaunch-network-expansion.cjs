@@ -54,7 +54,7 @@ async function unlock(page, origin) {
             page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/admin/communities'),
             page.getByRole('button', { name: 'Create draft', exact: true }).click(),
         ]);
-        assert.match(created.headers().location || '', /\/admin\/communities\/\d+$/, await page.locator('main').innerText());
+        assert.match(created.headers().location || '', /\/admin\/communities\/\d+$/, (await page.locator('body').innerText({ timeout: 5000 })).slice(0, 1200));
         await page.waitForURL(/\/admin\/communities\/\d+$/);
         const editUrl = page.url();
         const previewUrl = await page.getByRole('link', { name: 'Preview portal' }).getAttribute('href');

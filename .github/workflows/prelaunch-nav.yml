@@ -86,7 +86,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://canadamb.localhost:8004/)" = 403 ]; then
-              node tests/Browser/prelaunch-network-expansion.cjs || { tail -n 40 expansion-server.log; exit 1; }
+              node tests/Browser/prelaunch-network-expansion.cjs || { tail -n 30 expansion-server.log; if [ -f storage/logs/laravel.log ]; then sed -n '/local.ERROR/p' storage/logs/laravel.log | cut -c1-400 | tail -n 8; fi; exit 1; }
               exit 0
             fi
             sleep 1
