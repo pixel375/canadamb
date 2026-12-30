@@ -6,6 +6,7 @@ use App\Models\CommunityThread;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\DiscussionPhotos;
+use App\Support\NetworkSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -128,7 +129,7 @@ class DiscussionPhotosTest extends TestCase
     {
         $author = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->create(['role' => 'network_admin']);
-        $settings = app(\App\Support\NetworkSettings::class);
+        $settings = app(NetworkSettings::class);
         $settings->savePublished($reviewer->id, function (array $values) {
             $values['publication_policy']['discussions'] = 'manual';
             $values['publication_policy']['discussions_edit'] = 'verified';

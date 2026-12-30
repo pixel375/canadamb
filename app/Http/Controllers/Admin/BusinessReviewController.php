@@ -15,6 +15,7 @@ use App\Support\BusinessVerification;
 use App\Support\KeywordSearch;
 use App\Support\ModerationAccess;
 use App\Support\OwnerNotifications;
+use App\Support\ProfilePublicationReviews;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -119,7 +120,7 @@ class BusinessReviewController extends Controller
             $notice = $item->status === 'active' && $data['decision'] === 'rejected' ? 'removed' : $data['decision'];
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
             if ($data['decision'] === 'rejected') {
-                \App\Support\ProfilePublicationReviews::discard('business', $item->id);
+                ProfilePublicationReviews::discard('business', $item->id);
             }
             if (OwnerNotifications::enabled()) {
                 DB::table('business_memberships')->where('business_id', $item->id)->where('role', 'owner')

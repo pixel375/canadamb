@@ -7,6 +7,8 @@ use App\Models\Listing;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\MemberAvatars;
+use App\Support\MemberProfiles;
+use App\Support\NetworkSettings;
 use App\Support\PropertyMediaInventory;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -39,7 +41,7 @@ class MemberAvatarsTest extends TestCase
         config(['network.member_profiles' => true, 'network.member_avatars' => true]);
         $member = User::factory()->create();
         $reviewer = User::factory()->create(['role' => 'super_admin']);
-        $settings = app(\App\Support\NetworkSettings::class);
+        $settings = app(NetworkSettings::class);
         $settings->savePublished($reviewer->id, function (array $values) {
             $values['publication_policy']['member_avatars'] = 'manual';
             $values['publication_policy']['member_profiles'] = 'manual';
@@ -50,21 +52,21 @@ class MemberAvatarsTest extends TestCase
             'avatar_version' => MemberAvatars::version(null), 'photo' => UploadedFile::fake()->image('pending.jpg'),
         ])->assertSessionHas('status', 'Profile picture submitted for review.');
         $this->post('https://canadamb.ca/account/settings/public-profile', [
-            'profile_version' => \App\Support\MemberProfiles::version(\App\Support\MemberProfiles::preferences($member->id)),
+            'profile_version' => MemberProfiles::version(MemberProfiles::preferences($member->id)),
             'biography' => 'An initially private biography.', 'hide_all' => true,
         ])->assertSessionHas('status', 'Biography submitted for review.');
         $records = DB::table('profile_publication_reviews')->pluck('id', 'kind');
         $route = 'https://canadamb.ca/admin/publication-policy/profiles/';
         $this->get('https://canadamb.ca/users/'.$member->id.'/avatar')->assertNotFound();
         $this->get($route.$records['avatar'].'/photo')->assertForbidden();
-        $this->assertTrue(\App\Support\MemberProfiles::preferences($member->id)['hide_all']);
-        $this->assertNull(\App\Support\MemberProfiles::preferences($member->id)['biography']);
+        $this->assertTrue(MemberProfiles::preferences($member->id)['hide_all']);
+        $this->assertNull(MemberProfiles::preferences($member->id)['biography']);
         $this->actingAs($reviewer)->get($route.$records['avatar'].'/photo')->assertOk();
         foreach ($records as $id) {
             $this->post($route.$id, ['decision' => 'approved'])->assertRedirect('/admin/publication-policy#profile-reviews');
         }
         $this->assertDatabaseCount('profile_publication_reviews', 0);
-        $this->assertSame('An initially private biography.', \App\Support\MemberProfiles::preferences($member->id)['biography']);
+        $this->assertSame('An initially private biography.', MemberProfiles::preferences($member->id)['biography']);
         $this->get('https://brandonmb.ca/users/'.$member->id.'/avatar')->assertOk();
     }
 

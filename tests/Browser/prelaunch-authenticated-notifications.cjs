@@ -562,29 +562,36 @@ const fs = require('node:fs');
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(host + '/account/settings');
         const homepagePreferences = page.locator('#homepage-preferences');
-        for (const label of ['Marketplace', 'Business updates', 'Events', 'Jobs']) {
+        for (const label of ['Business updates', 'Events', 'Jobs']) {
             await homepagePreferences.getByRole('checkbox', { name: label, exact: true }).uncheck();
         }
         await homepagePreferences.getByRole('button', { name: 'Save preferences', exact: true }).click();
         await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
         await page.goto(host + '/');
-        check(await page.locator('#market-title').count() === 0, 'Hidden Marketplace card still appears');
-        check(await page.locator('.home-explore-link[href^="/marketplace"]').isVisible(), 'Marketplace Explore link was removed');
-        for (const width of [1280, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            const fillsRow = await page.locator('.home-community-grid').evaluate(row => {
-                const card = row.querySelector('.home-community-card');
-                return row.children.length === 1 && card && Math.abs(card.getBoundingClientRect().width - row.getBoundingClientRect().width) < 2;
-            });
-            check(fillsRow, 'Remaining homepage card leaves an empty column at ' + width);
-            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Customized homepage overflows at ' + width);
+        check(await page.locator('#business-title').count() === 0, 'Hidden Business updates card still appears');
+        check(await page.locator('.home-explore-link[href^="/businesses"]').isVisible(), 'Business directory Explore link was removed');
+        const localHost = 'http://brandonmb.localhost:8000';
+        await page.goto(localHost + '/account/settings');
+        await page.waitForURL(localHost + '/account/settings');
+        for (const origin of [host, localHost]) {
+            await page.goto(origin + '/');
+            for (const width of [1280, 390]) {
+                await page.setViewportSize({ width, height: 900 });
+                for (const grid of ['.home-community-grid', '.home-content-grid']) {
+                    const fillsRow = await page.locator(grid).evaluate(row => {
+                        return row.children.length === 1 && Math.abs(row.firstElementChild.getBoundingClientRect().width - row.getBoundingClientRect().width) < 2;
+                    });
+                    check(fillsRow, grid + ' leaves an empty column at ' + width + ' on ' + origin);
+                }
+                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Customized homepage overflows at ' + width);
+            }
         }
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(host + '/account/settings');
         await homepagePreferences.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
         await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
         await page.goto(host + '/');
-        check(await page.locator('#market-title').isVisible(), 'Homepage reset did not restore Marketplace');
+        check(await page.locator('#business-title').isVisible(), 'Homepage reset did not restore Business updates');
 
 
         const checkSectionLinks = async () => {

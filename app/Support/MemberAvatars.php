@@ -102,6 +102,7 @@ final class MemberAvatars
             }
             throw $exception;
         }
+
         return $published;
     }
 

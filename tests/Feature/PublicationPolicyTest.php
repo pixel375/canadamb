@@ -41,7 +41,7 @@ class PublicationPolicyTest extends TestCase
         $key = PublicationPolicy::key($type, $action);
         $settings = app(NetworkSettings::class);
         foreach (['manual' => false, 'verified' => true] as $mode => $allowed) {
-            $settings->savePublished($admin->id, function (array $current) use ($type, $action, $key, $mode) {
+            $settings->savePublished($admin->id, function (array $current) use ($type, $key, $mode) {
                 $current['publication_policy'][$type] = $mode === 'manual' ? 'verified' : 'manual';
                 $current['publication_policy'][$key] = $mode;
 

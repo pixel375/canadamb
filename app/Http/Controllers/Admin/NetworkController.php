@@ -44,9 +44,9 @@ use App\Support\OwnerNotifications;
 use App\Support\PreviewAccounts;
 use App\Support\PreviewContentReview;
 use App\Support\PrivacyRequests;
-use App\Support\ProfilePublicationReviews;
 use App\Support\PrivateOperationalMonitor;
 use App\Support\ProfessionalProfileReadiness;
+use App\Support\ProfilePublicationReviews;
 use App\Support\PropertyMediaInventory;
 use App\Support\PublicOpeningReadiness;
 use App\Support\QueueInventory;
@@ -58,6 +58,7 @@ use App\Support\StagedFeatures;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -106,7 +107,7 @@ class NetworkController extends Controller
             }
             $queues[] = ['label' => $label, 'query' => $query, 'url' => $url, 'icon' => $icon];
         }
-        if ($request->user()->can('manage-theme') && \Illuminate\Support\Facades\Schema::hasTable(ProfilePublicationReviews::TABLE)) {
+        if ($request->user()->can('manage-theme') && Schema::hasTable(ProfilePublicationReviews::TABLE)) {
             $queues[] = ['label' => 'Profile changes', 'query' => ProfilePublicationReviews::reviewableBy($reviewer),
                 'total' => DB::table(ProfilePublicationReviews::TABLE)->count(), 'url' => '/admin/publication-policy#profile-reviews', 'icon' => 'person'];
         }

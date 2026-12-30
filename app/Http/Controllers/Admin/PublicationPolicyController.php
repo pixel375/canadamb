@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\NetworkSettings;
 use App\Support\BoundedPages;
+use App\Support\NetworkSettings;
 use App\Support\ProfilePublicationReviews;
 use App\Support\PublicationPolicy;
 use Illuminate\Http\Request;

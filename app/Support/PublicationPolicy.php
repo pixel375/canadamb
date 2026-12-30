@@ -39,6 +39,7 @@ final class PublicationPolicy
     ];
 
     public const ACTIONS = ['create' => 'New', 'edit' => 'Edits', 'renew' => 'Renewals'];
+
     public const MODES = ['manual' => 'Manual approval', 'established' => 'Verified members (7+ days)', 'verified' => 'Email-verified members'];
 
     public static function key(string $type, string $action): string

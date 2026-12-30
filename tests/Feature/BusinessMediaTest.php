@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\BusinessMedia;
+use App\Support\NetworkSettings;
 use App\Support\PropertyMediaInventory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -40,7 +41,7 @@ class BusinessMediaTest extends TestCase
         $business = Business::create(['name' => 'Automatic profile photo', 'slug' => 'automatic-profile-photo', 'category' => 'retail', 'status' => 'active']);
         $business->members()->attach($author->id, ['role' => 'owner']);
         $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Fixture Road']);
-        app(\App\Support\NetworkSettings::class)->savePublished($admin->id, function (array $values) {
+        app(NetworkSettings::class)->savePublished($admin->id, function (array $values) {
             $values['publication_policy']['business_media'] = 'verified';
 
             return $values;
@@ -51,7 +52,7 @@ class BusinessMediaTest extends TestCase
         $row = DB::table('business_profile_media')->sole();
         $this->assertSame('approved', $row->status);
         $this->assertNull($row->reviewer_id);
-        $this->assertNotNull(\App\Support\BusinessMedia::approvedPhoto($business->id, $row->id));
+        $this->assertNotNull(BusinessMedia::approvedPhoto($business->id, $row->id));
         $this->post($path, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo-edit.jpg')])->assertSessionHas('status', 'Photo submitted for independent review.');
         $this->assertDatabaseHas('business_profile_media', ['business_id' => $business->id, 'status' => 'pending']);
     }

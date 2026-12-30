@@ -65,6 +65,7 @@ final class MemberProfiles
             'biography' => 'nullable|string|max:500',
             'hide_all' => 'sometimes|boolean', 'marketplace' => 'sometimes|boolean', 'discussions' => 'sometimes|boolean',
             'businesses' => 'sometimes|boolean', 'active_properties' => 'sometimes|boolean', 'sold_properties' => 'sometimes|boolean']);
+
         return DB::transaction(function () use ($member, $data) {
             User::lockForUpdate()->findOrFail($member->id);
             $previous = self::preferences($member->id, true);

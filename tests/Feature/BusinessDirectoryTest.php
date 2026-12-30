@@ -8,6 +8,7 @@ use App\Models\JobPosting;
 use App\Models\Location;
 use App\Models\User;
 use App\Support\BusinessDirectory;
+use App\Support\NetworkSettings;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,13 @@ class BusinessDirectoryTest extends TestCase
 
     public function test_active_profile_changes_can_require_review_without_hiding_the_business(): void
     {
-        $member = \App\Models\User::factory()->withLaunchTerms()->create();
-        $reviewer = \App\Models\User::factory()->create(['role' => 'super_admin']);
-        $business = \App\Models\Business::create(['name' => 'Reviewable profile', 'slug' => 'reviewable-profile', 'category' => 'retail',
+        $member = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->create(['role' => 'super_admin']);
+        $business = Business::create(['name' => 'Reviewable profile', 'slug' => 'reviewable-profile', 'category' => 'retail',
             'status' => 'active', 'description' => 'Existing public business description.']);
         $business->members()->attach($member->id, ['role' => 'owner']);
-        $business->locations()->create(['location_id' => \App\Models\Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
-        app(\App\Support\NetworkSettings::class)->savePublished($reviewer->id, function (array $values) {
+        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
+        app(NetworkSettings::class)->savePublished($reviewer->id, function (array $values) {
             $values['publication_policy']['businesses_edit'] = 'manual';
 
             return $values;
@@ -37,7 +38,7 @@ class BusinessDirectoryTest extends TestCase
         ])->assertSessionHas('status', 'Business profile changes submitted for review.');
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()
             ->assertSee('Existing public business description.')->assertDontSee('A newly proposed business description.');
-        $review = \Illuminate\Support\Facades\DB::table('profile_publication_reviews')->sole();
+        $review = DB::table('profile_publication_reviews')->sole();
         $this->actingAs($reviewer)->post('https://canadamb.ca/admin/publication-policy/profiles/'.$review->id, ['decision' => 'approved'])
             ->assertRedirect('/admin/publication-policy#profile-reviews');
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertSee('A newly proposed business description.');
