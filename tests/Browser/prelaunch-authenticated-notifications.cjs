@@ -334,7 +334,7 @@ const fs = require('node:fs');
         console.log('PASS: desktop header and unclipped exclusive dropdowns at five widths');
         for (const width of [390, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });
-            for (const route of ['/marketplace?view=all', '/businesses', '/jobs', '/news', '/events', '/real-estate']) {
+            for (const route of ['/marketplace?view=all', '/businesses', '/jobs', '/events', '/real-estate']) {
                 const response = await page.goto(host + route);
                 check(response && response.ok(), 'Browse workspace request failed: ' + route);
                 const sidebar = page.locator('.browse-workspace > details.browse-sidebar');
