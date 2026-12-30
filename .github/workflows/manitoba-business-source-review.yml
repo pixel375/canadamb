@@ -1,78 +1,29 @@
-name: Manitoba business source coverage rehearsal
+name: Overture Places Brandon and Virden review
 on:
   push:
-    branches: [main]
+    branches: [data/overture-places-brandon-virden]
     paths:
-      - '.github/workflows/manitoba-business-source-review.yml'
-      - 'tools/review-odbus.py'
-  workflow_dispatch:
+      - 'tools/review-overture-places.py'
 permissions:
   contents: read
 jobs:
-  aggregate:
+  extract:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Test aggregate review with synthetic data
+      - name: Extract and screen one bounded Places slice
+        env:
+          PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
-          python3 - <<'PY'
-          import runpy, tempfile, zipfile
-          from pathlib import Path
-          inspect = runpy.run_path("tools/review-odbus.py")["inspect"]
-          with tempfile.TemporaryDirectory() as tmp:
-              p = Path(tmp) / "fixture.zip"
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB,Brandon\nFixture B,Manitoba,Virden\nFixture C,ON,Brandon\n")
-                  z.writestr("sources.csv", "Provider,URL\nFixture,https://example.test\n")
-                  z.writestr("classification.csv", "Code,Description\n1,Fixture\n")
-              assert inspect(p) == {"total": 3, "manitoba": 2, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 0, "unrecognized_geography": 0, "malformed_rows": 0}
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture C,ON,Brandon\n")
-              assert inspect(p)["manitoba"] == 0
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,4607062,Brandon\nIncomplete,MB\n")
-              assert inspect(p) == {"total": 2, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 0, "unrecognized_geography": 0, "malformed_rows": 1}
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Name / Nom;Province / Province;Municipality Name / Nom de la municipalité\nFixture A;MB;Brandon\n")
-              assert inspect(p)["brandon_exact_municipality"] == 1
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Other,4607062,Brandon\nFixture B,Brandon,3520005,Toronto\nFixture C,Unknown,,\n")
-                  z.writestr("sources.csv", "City,Province_Territory\nFixture,MB\n")
-              assert inspect(p) == {"total": 3, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1, "unrecognized_geography": 0, "malformed_rows": 0}
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,4607062,Brandon\nFixture B,Brandon,46,Brandon\nFixture C,Brandon,nan,Brandon\nFixture D,Brandon,9900000,Brandon\n")
-              assert inspect(p) == {"total": 4, "manitoba": 1, "brandon_exact_municipality": 1, "manitoba_missing_municipality": 0, "missing_geography": 1, "unrecognized_geography": 2, "malformed_rows": 0}
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Business_Name,City,CSDUID,CSDNAME\nFixture A,Brandon,46,Brandon\n")
-              try:
-                  inspect(p)
-              except ValueError:
-                  pass
-              else:
-                  raise SystemExit("Completely unclassifiable census dataset accepted")
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,46,Brandon\n")
-              try:
-                  inspect(p)
-              except ValueError:
-                  pass
-              else:
-                  raise SystemExit("Unknown province encoding accepted")
-              with zipfile.ZipFile(p, "w") as z:
-                  z.writestr("fixture.csv", "Name,Province,Municipality Name\nFixture A,MB\n")
-              try:
-                  inspect(p)
-              except ValueError:
-                  pass
-              else:
-                  raise SystemExit("Malformed fixture accepted")
-          PY
-      - name: Review official 2023 historical archive, no record retention
-        run: |
-          archive=$(mktemp)
-          trap 'rm -f "$archive"' EXIT
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 120 --max-filesize 100000000 'https://www150.statcan.gc.ca/n1/pub/21-26-0003/2023001/ODBus_2023.zip' -o "$archive"
-          python3 tools/review-odbus.py "$archive"
+          python3 -m venv "$RUNNER_TEMP/places-env"
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install duckdb==1.4.3
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overture-brandon-virden-review-only
+          path: overture-review/
+          if-no-files-found: error
+          retention-days: 14
