@@ -20,6 +20,15 @@ async function unlock(page, origin) {
     const browser = await chromium.launch({ headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        page.on('pageerror', error => console.error('Fixture page error:', error.message));
+        page.on('response', response => {
+            if (response.request().isNavigationRequest()) {
+                const url = new URL(response.url());
+                if (url.origin === network || url.origin === community) {
+                    console.log(response.status(), url.hostname, url.pathname);
+                }
+            }
+        });
         await unlock(page, network);
         await page.goto(network + '/login');
         await page.getByLabel('Email').fill('browser-admin@example.test');
@@ -33,7 +42,19 @@ async function unlock(page, origin) {
         const virden = await locations.locator('option').filter({ hasText: /^Virden ·/ }).getAttribute('value');
         await locations.selectOption(virden);
         await page.locator('textarea[name="description"]').fill('Disposable third portal for network readiness checks.');
-        await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+        await page.getByText('Optional branding and module settings', { exact: true }).click();
+        const creation = page.locator('form[action="/admin/communities"]');
+        await creation.locator('input[name="accent_colors"]').fill('#22A06B');
+        await creation.locator('input[name="accent_thickness"]').fill('4');
+        await creation.locator('input[name="accent_direction"]').fill('90');
+        const invalid = await creation.evaluate(form => [...form.elements].filter(field => field.validity && !field.validity.valid)
+            .map(field => field.name + ': ' + field.validationMessage));
+        assert.deepEqual(invalid, []);
+        const [created] = await Promise.all([
+            page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/admin/communities'),
+            page.getByRole('button', { name: 'Create draft', exact: true }).click(),
+        ]);
+        assert.match(created.headers().location || '', /\/admin\/communities\/\d+$/, await page.locator('main').innerText());
         await page.waitForURL(/\/admin\/communities\/\d+$/);
         const editUrl = page.url();
         const previewUrl = await page.getByRole('link', { name: 'Preview portal' }).getAttribute('href');

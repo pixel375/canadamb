@@ -86,8 +86,8 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://canadamb.localhost:8004/)" = 403 ]; then
-              node tests/Browser/prelaunch-network-expansion.cjs
-              exit $?
+              node tests/Browser/prelaunch-network-expansion.cjs || { tail -n 40 expansion-server.log; exit 1; }
+              exit 0
             fi
             sleep 1
           done
