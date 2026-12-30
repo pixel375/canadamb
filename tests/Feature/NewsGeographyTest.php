@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Location;
 use App\Models\NewsArticle;
 use App\Models\NewsSource;
+use App\Models\Site;
 use App\Support\News;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -76,6 +77,35 @@ class NewsGeographyTest extends TestCase
         $brandon->forceFill(['selectable' => false])->save();
         $this->assertFalse(News::publicationLocationsValid($article));
         $this->get('https://brandonmb.ca/news/'.$article->id)->assertNotFound();
+    }
+
+    public function test_new_community_shares_provincial_news_without_expanding_canonical_scope(): void
+    {
+        $virden = Location::where('slug', 'virden')->sole();
+        $site = Site::create([
+            'code' => 'virden', 'name' => 'VirdenMB', 'status' => 'active',
+            'location_id' => $virden->id, 'description' => 'Virden community',
+            'subtitle' => 'Manitoba', 'tagline' => 'Virden community',
+            'accent' => ['type' => 'solid', 'colors' => ['#123456'], 'thickness' => 4, 'direction' => 90],
+        ]);
+        $site->domain()->create(['host' => 'virdenmb.test']);
+        $source = $this->source();
+        $local = $this->published($source, 'Virden community fixture', $virden);
+        $province = $this->published($source, 'Manitoba news fixture');
+        $other = $this->published($source, 'Neighbouring news fixture', Location::where('slug', 'brandon')->sole());
+        $host = 'https://virdenmb.test';
+
+        foreach (['/', '/news'] as $path) {
+            $this->get($host.$path)->assertOk()->assertSeeInOrder([$local->title, $province->title])->assertDontSee($other->title);
+        }
+        $this->get($host.'/news/'.$province->id)->assertOk()
+            ->assertSee('<link rel="canonical" href="https://canadamb.ca/news/'.$province->id.'">', false);
+
+        config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $this->get($host.'/sitemap.xml')->assertOk()->assertSee($host.'/news/'.$local->id)
+            ->assertDontSee($host.'/news/'.$province->id)->assertDontSee($host.'/news/'.$other->id);
+        $this->get('https://canadamb.ca/sitemap.xml')->assertOk()
+            ->assertSee('https://canadamb.ca/news/'.$province->id)->assertDontSee('https://canadamb.ca/news/'.$local->id);
     }
 
     private function source(): NewsSource

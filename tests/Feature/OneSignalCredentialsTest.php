@@ -25,7 +25,7 @@ class OneSignalCredentialsTest extends TestCase
             'code' => 'virden', 'name' => 'VirdenMB', 'status' => 'active',
             'location_id' => Location::where('slug', 'virden')->sole()->id,
             'description' => 'Virden community', 'subtitle' => 'Manitoba', 'tagline' => 'Virden community',
-            'accent' => ['type' => 'solid', 'colors' => ['#123456']],
+            'accent' => ['type' => 'solid', 'colors' => ['#123456'], 'thickness' => 4, 'direction' => 90],
         ]);
         $site->domain()->create(['host' => 'virdenmb.test']);
         $origin = 'https://virdenmb.test';

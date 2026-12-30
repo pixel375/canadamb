@@ -16,6 +16,7 @@ use App\Models\PropertyListing;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\AccountRestrictions;
+use App\Support\ActivePortals;
 use App\Support\AgentProfiles;
 use App\Support\Audit;
 use App\Support\BoundedPages;
@@ -380,19 +381,22 @@ class NetworkController extends Controller
     public function previewContent(Request $request, PreviewContentReview $review)
     {
         BoundedPages::validate($request);
+        $portals = ActivePortals::sites()->keyBy(fn (Site $site) => $site->domain->host);
+        $hosts = $portals->keys()->all();
         $filters = $request->validate([
-            'portal' => ['nullable', Rule::in(PreviewContentReview::HOSTS)],
+            'portal' => ['nullable', Rule::in($hosts)],
             'type' => ['nullable', Rule::in(array_keys(PreviewContentReview::TYPES))],
             'q' => 'nullable|string|max:100', 'reference' => 'nullable|integer|min:1',
         ]);
-        $filters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['portal' => 'canadamb.ca', 'type' => 'marketplace'];
-        $site = Site::with('domain')->where('status', 'active')->whereHas('domain', fn ($domain) => $domain->where('host', $filters['portal']))->firstOrFail();
+        $filters = array_filter($filters, fn ($value) => $value !== null && $value !== '') + ['portal' => NetworkUrl::main()->domain->host, 'type' => 'marketplace'];
+        $site = $portals->get($filters['portal']);
+        abort_unless($site, 404);
         $items = $review->records($site, $filters['type'], $filters);
         $legacy = PreviewAccounts::legacy()->count();
         $manual = PreviewAccounts::manualVerificationOutstanding()->count();
 
         return response()->view('admin.preview-content', ['items' => $items, 'filters' => $filters, 'types' => PreviewContentReview::TYPES,
-            'hosts' => PreviewContentReview::HOSTS, 'legacy' => $legacy, 'manual' => $manual])
+            'hosts' => $hosts, 'legacy' => $legacy, 'manual' => $manual])
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

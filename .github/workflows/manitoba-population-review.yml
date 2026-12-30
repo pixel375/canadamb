@@ -12,6 +12,7 @@ on:
       - '.github/workflows/hostinger-population-collision-review.yml'
       - 'scripts/geography/population_review.py'
       - 'scripts/geography/population_portal_inventory.py'
+      - 'docs/MANITOBA_POPULATION_REVIEW.md'
       - 'scripts/geography/test_population_review.py'
       - 'scripts/geography/population_identity_review.py'
       - 'scripts/geography/test_population_identity_review.py'

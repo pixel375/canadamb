@@ -27,21 +27,22 @@ async function unlock(page, origin) {
         await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(url => url.pathname !== '/login');
         await page.goto(network + '/admin/communities/new');
-        await page.locator('[name="name"]').fill(name);
-        await page.locator('[name="domain"]').fill(new URL(community).hostname);
-        const locations = page.locator('[name="location_id"]');
+        await page.getByLabel('Public name').fill(name);
+        await page.getByLabel('Domain', { exact: true }).fill(new URL(community).hostname);
+        const locations = page.getByLabel('Manitoba location');
         const virden = await locations.locator('option').filter({ hasText: /^Virden ·/ }).getAttribute('value');
         await locations.selectOption(virden);
-        await page.locator('[name="description"]').fill('Disposable third portal for network readiness checks.');
+        await page.getByLabel('Site description').fill('Disposable third portal for network readiness checks.');
         await page.getByRole('button', { name: 'Create draft', exact: true }).click();
         await page.waitForURL(/\/admin\/communities\/\d+$/);
         const editUrl = page.url();
         const previewUrl = await page.getByRole('link', { name: 'Preview portal' }).getAttribute('href');
-        const preview = await page.request.get(network + previewUrl);
+        const preview = await page.goto(network + previewUrl);
         assert.equal(preview.status(), 200);
         assert.match(preview.headers()['x-robots-tag'], /noindex/);
         assert.match(await preview.text(), /VirdenMB Test Portal/);
         assert.equal((await page.request.get(community + '/')).status(), 404);
+        await page.goto(editUrl);
 
         const setStatus = async status => {
             await page.locator('select[name="status"]').selectOption(status);
@@ -52,7 +53,7 @@ async function unlock(page, origin) {
         await page.locator('input[name="dns"]').check();
         await page.locator('input[name="tls"]').check();
         await page.getByRole('button', { name: 'Save operator confirmations', exact: true }).click();
-        await page.waitForLoadState();
+        await page.getByText('Operator confirmations saved.', { exact: true }).waitFor();
         await setStatus('active');
         await page.waitForURL(editUrl);
         await page.getByText('Community status updated.', { exact: true }).waitFor();
@@ -76,8 +77,8 @@ async function unlock(page, origin) {
         }
 
         await unlock(page, community);
-        assert.equal((await page.request.get(community + '/sitemap.xml')).status(), 404);
-        const worker = await page.request.get(community + '/sw.js');
+        assert.equal((await page.goto(community + '/sitemap.xml')).status(), 404);
+        const worker = await page.goto(community + '/sw.js');
         assert.equal(worker.status(), 200);
         assert.match(await worker.text(), /new URL\(event.request.url\).origin !== self.location.origin/);
         const loggedIn = await page.goto(community + '/account/listings');
@@ -100,9 +101,11 @@ async function unlock(page, origin) {
         assert.equal(await page.locator('[data-turnstile-action="owner-test"]').count(), 1);
         for (const path of ['/admin/seo', '/admin/og-images', '/admin/announcements', '/admin/readiness']) {
             assert.equal((await page.goto(network + path)).status(), 200);
-            assert.match(await page.locator('main').innerText(), /VirdenMB Test Portal|virdenmb\.localhost/, path);
+            assert.match(await page.locator('main').textContent(), /VirdenMB Test Portal|virdenmb\.localhost/, path);
         }
 
+        assert.equal((await page.goto(network + '/admin/readiness/content?portal=virdenmb.localhost')).status(), 200);
+        assert.equal(await page.getByLabel('Portal', { exact: true }).inputValue(), 'virdenmb.localhost');
         await page.goto(network + '/admin/og-images');
         await page.getByRole('navigation', { name: 'Website to manage' }).getByRole('link', { name, exact: true }).click();
         const market = page.getByRole('region', { name: 'Marketplace', exact: true });

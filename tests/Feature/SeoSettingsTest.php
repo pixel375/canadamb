@@ -112,7 +112,7 @@ class SeoSettingsTest extends TestCase
         $site = Site::create([
             'code' => 'sitemap-virden', 'location_id' => Location::where('slug', 'virden')->sole()->id, 'name' => 'Virden fixture',
             'subtitle' => 'Manitoba', 'tagline' => 'Synthetic portal', 'description' => 'A disposable sitemap fixture.', 'status' => 'active',
-            'accent' => ['type' => 'solid', 'colors' => ['#225555']],
+            'accent' => ['type' => 'solid', 'colors' => ['#225555'], 'thickness' => 4, 'direction' => 90],
         ]);
         $site->domain()->create(['host' => 'virdenmb.test']);
 

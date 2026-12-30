@@ -14,8 +14,6 @@ final class PreviewContentReview
         'discussions' => 'Discussions', 'replies' => 'Discussion replies', 'events' => 'Events', 'jobs' => 'Jobs',
         'news' => 'News', 'property' => 'Real estate'];
 
-    public const HOSTS = ['canadamb.ca', 'brandonmb.ca'];
-
     // Review the public surface, not private drafts or raw member records.
     // Past/cancelled events and public replies remain directly accessible.
     public function records(Site $site, string $type, array $filters): ?LengthAwarePaginator

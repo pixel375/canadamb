@@ -49,12 +49,13 @@ class News
 
     public function forPortal(Site $site, ?int $location = null): Builder
     {
-        if ($site->code !== 'brandon') {
-            return $this->visible($site->isNetwork() ? $location : $site->location_id);
+        if ($site->isNetwork()) {
+            return $this->visible($location);
         }
 
-        $places = Location::selectable()->whereIn('slug', self::WESTMAN)->pluck('id')
-            ->push($site->location_id)->filter()->unique()->values()->all();
+        $places = $site->code === 'brandon'
+            ? Location::selectable()->whereIn('slug', self::WESTMAN)->pluck('id')->push($site->location_id)->filter()->unique()->values()->all()
+            : [$site->location_id];
 
         return $this->visible(null)->where(fn ($query) => $query->whereNull('location_id')
             ->orWhere(fn ($regional) => $this->within($regional, $places)))
@@ -65,7 +66,7 @@ class News
     public function homepageArticles(Site $site, ?int $location): Collection
     {
         $query = $this->forPortal($site, $location);
-        if ($site->code !== 'brandon') {
+        if ($site->isNetwork()) {
             return $query->limit(4)->get();
         }
 
