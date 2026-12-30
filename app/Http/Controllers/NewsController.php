@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\NewsSource;
+use App\Support\HomepagePreferences;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
@@ -17,6 +18,11 @@ class NewsController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($news->enabled($site), 404);
+        $comingSoon = $news->comingSoon();
+        $editorPreview = $comingSoon && $request->user()?->can('manage-news') === true;
+        if ($comingSoon && ! $editorPreview) {
+            return response()->view('news.coming-soon')->header('X-Robots-Tag', 'noindex');
+        }
         $filter = $request->validate([
             'q' => 'nullable|string|max:100',
             'category' => ['nullable', Rule::in(array_keys(News::CATEGORIES))],
@@ -26,7 +32,7 @@ class NewsController extends Controller
         ]);
         $place = LocationScope::forBrowsing($site, $filter['location'] ?? null);
         $places = $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect();
-        $visible = $news->forPortal($site, $place?->id);
+        $visible = $news->forPortal($site, $place?->id, $editorPreview);
         $sources = NewsSource::whereIn('id', (clone $visible)->reorder()->select('source_id'))
             ->orderBy('name')->get(['id', 'name']);
         $matching = $visible
@@ -40,21 +46,28 @@ class NewsController extends Controller
         $items = $matching->when($filter['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->paginate(18, total: $total)->appends(LocationScope::preserveAll($filter));
 
-        return view('news.index', compact('items', 'filter', 'place', 'places', 'sources', 'categoryCounts'));
+        $response = response()->view('news.index', compact('items', 'filter', 'place', 'places', 'sources', 'categoryCounts'));
+
+        return $editorPreview ? $response->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex') : $response;
     }
 
     public function show(Request $request, int $article, News $news)
     {
         $site = $request->attributes->get('site');
         abort_unless($news->enabled($site), 404);
-        $item = $news->forPortal($site)->findOrFail($article);
+        $editorPreview = $news->comingSoon() && $request->user()?->can('manage-news') === true;
+        $item = $news->forPortal($site, editorPreview: $editorPreview)->findOrFail($article);
         $owner = $news->canonicalSite($item);
         $canonical = NetworkUrl::to($owner, '/news/'.$item->id);
 
-        $related = $news->forPortal($site)->where('location_id', $item->location_id)
-            ->where('category', $item->category)->whereKeyNot($item->id)->limit(4)->get();
+        $related = HomepagePreferences::shows($request->user(), 'news')
+            ? $news->forPortal($site, editorPreview: $editorPreview)->where('location_id', $item->location_id)
+                ->where('category', $item->category)->whereKeyNot($item->id)->limit(4)->get()
+            : collect();
 
-        return view('news.show', compact('item', 'canonical', 'related'));
+        $response = response()->view('news.show', compact('item', 'canonical', 'related'));
+
+        return $editorPreview ? $response->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex') : $response;
     }
 
     public function ingest(Request $request, News $news)

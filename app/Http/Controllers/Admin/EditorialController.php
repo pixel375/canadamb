@@ -9,6 +9,7 @@ use App\Models\NewsSource;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
+use App\Support\NetworkSettings;
 use App\Support\News;
 use App\Support\NewsFeeds\FeedUrl;
 use App\Support\NewsPublication;
@@ -21,6 +22,14 @@ use Illuminate\Validation\ValidationException;
 
 class EditorialController extends Controller
 {
+    public function updateVisibility(Request $request, NetworkSettings $settings)
+    {
+        $data = $request->validate(['configuration_version' => 'required|string|size:64', 'coming_soon' => 'required|boolean']);
+        $settings->updateNewsComingSoon($request->user()->id, $data['configuration_version'], (bool) $data['coming_soon']);
+
+        return redirect('/admin/news')->with('status', 'News visibility saved.');
+    }
+
     public function index(Request $request)
     {
         BoundedPages::validate($request, 'page', 'feeds');
@@ -33,6 +42,8 @@ class EditorialController extends Controller
         ]);
 
         return response()->view('admin.editorial', [
+            'newsComingSoon' => app(News::class)->comingSoon(),
+            'configurationVersion' => NetworkSettings::stateVersion(app(NetworkSettings::class)->state()),
             'articles' => NewsArticle::with(['source', 'location'])
                 ->when($input['status'] ?? null, fn ($query, $status) => $query->where('status', $status), fn ($query) => $query->whereIn('status', ['draft', 'published']))
                 ->when($input['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))

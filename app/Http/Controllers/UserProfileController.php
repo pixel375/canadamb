@@ -12,6 +12,7 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
 use App\Support\Community;
+use App\Support\HomepagePreferences;
 use App\Support\Identity;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -152,6 +153,19 @@ class UserProfileController extends Controller
             'emailPreferences' => MemberEmailPreferences::available() ? MemberEmailPreferences::forMember($request->user()->id) : null,
             'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null,
             'avatarEnabled' => MemberAvatars::enabled(), 'avatar' => MemberAvatars::stored($request->user()->id)]);
+    }
+
+    public function updateHomepagePreferences(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sections' => 'sometimes|array:'.implode(',', array_keys(HomepagePreferences::SECTIONS)),
+            'sections.*' => 'accepted',
+            'reset_homepage' => 'sometimes|accepted',
+        ]);
+        $hidden = isset($data['reset_homepage']) ? [] : array_diff(array_keys(HomepagePreferences::SECTIONS), array_keys($data['sections'] ?? []));
+        $request->user()->forceFill(['homepage_hidden_sections' => $hidden === [] ? null : array_values($hidden)])->save();
+
+        return redirect(LocationScope::detailUrl('/account/settings').'#homepage-preferences')->with('status', 'Homepage preferences saved.');
     }
 
     public function updateEmailPreferences(Request $request): RedirectResponse

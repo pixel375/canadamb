@@ -127,7 +127,7 @@ return [
     |
     */
 
-    'cookie' => env(
+    'cookie' => env('CANADAMB_STAGING', false) ? 'canadamb_testing_session' : env(
         'SESSION_COOKIE',
         Str::slug((string) env('APP_NAME', 'laravel')).'-session'
     ),

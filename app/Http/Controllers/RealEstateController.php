@@ -7,6 +7,7 @@ use App\Models\PropertyListing;
 use App\Support\AgentPortfolios;
 use App\Support\BrowseReturn;
 use App\Support\ContentReports;
+use App\Support\HomepagePreferences;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PropertyInquiry;
@@ -47,9 +48,11 @@ class RealEstateController extends Controller
         $canonical = NetworkUrl::to(PublicProperties::canonicalSite($item), '/real-estate/'.$item->id);
 
         $site = $request->attributes->get('site');
-        $related = $this->visible($request)->whereKeyNot($item->id)->where('transaction', $item->transaction)
-            ->where('location_id', $item->location_id)->orderByRaw('CASE WHEN property_type = ? THEN 0 ELSE 1 END', [$item->property_type])
-            ->latest('approved_at')->orderByDesc('id')->limit(4)->get();
+        $related = HomepagePreferences::shows($request->user(), 'real-estate')
+            ? $this->visible($request)->whereKeyNot($item->id)->where('transaction', $item->transaction)
+                ->where('location_id', $item->location_id)->orderByRaw('CASE WHEN property_type = ? THEN 0 ELSE 1 END', [$item->property_type])
+                ->latest('approved_at')->orderByDesc('id')->limit(4)->get()
+            : collect();
         // Only verified members see the save action; reuse its display
         // availability instead of checking the feature again in Blade.
         $canSave = $request->user()?->hasVerifiedEmail() && PropertySaves::enabled($site);

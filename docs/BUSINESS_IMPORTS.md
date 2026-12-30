@@ -17,9 +17,9 @@ Keep the first six headers in that order. Append any of these optional columns i
 
 Website, contact details, description, hours and media apply to the entire profile. For a new group, provide them on the first row. Repeat the same website on each branch row. The other text fields on later rows can be blank or repeat the first row's values. Leave media fields blank on later rows.
 
-    php artisan businesses:import /private/path/businesses.csv --source="Source name" --license="License or permission reference" --url="https://source.example/data"
+    php artisan businesses:import /private/path/businesses.csv --source="Source name" --license="License or permission reference" --url="https://source.example/data" --dry-run --pending
 
-A batch supports up to 1,000 entries, adds unclaimed active profiles, and rolls back its business changes if a row fails. Source identifiers and normalized name/address keys within a location deduplicate repeat rows. Existing profile data is preserved on reimport. Admin → Business review shows import status and counts. Multi-branch grouping across imported records requires a reviewed source identifier mapping.
+A batch supports up to 1,000 entries and rolls back its business changes if a row fails. For directory expansion, use `--pending` for validation and any approved apply so new profiles stay unclaimed and pending until editorial review. Source identifiers and normalized name/address keys within a location deduplicate repeat rows. Existing profile data is preserved on reimport. Admin → Business review shows import status and counts. Multi-branch grouping across imported records requires a reviewed source identifier mapping.
 
 ### Import independently reviewed media
 
@@ -110,3 +110,20 @@ Contains information licensed under the [Open Government Licence – Winnipeg](h
 The broader inventory remains a set of leads. Only the two Winnipeg candidates have supporting reuse and address evidence in this pass. The other rows in automated tests are synthetic. No actual records are authorized for production insertion. Confirm exact scope, source terms and the current storefronts again before any real import. Compare the proposed records with existing businesses and use the approved source name and attribution to preserve repeat-import behavior.
 
 Run `businesses:import` with `--dry-run --pending` on approved review input before any import. For this batch the source is `City of Winnipeg Business Licenses`, the URL is the municipal catalogue link above, and the attribution to supply as the licence text is `Contains information licensed under the Open Government Licence – Winnipeg`. Inspect branch creation and duplicates. A rejection identifies the failing row and rolls back the business changes. Any separately approved real import should use `--pending` so the existing independent review controls availability. A later file must not replace an owner-managed record.
+
+
+## Community coverage and review queue
+
+| Community | First source to evaluate | Coverage and reuse decision |
+| --- | --- | --- |
+| Winnipeg | [Winnipeg Business Licenses](https://data.winnipeg.ca/Neighbourhood-Liveability-Property-Standards-Licen/Business-Licenses/d5k3-sfzx) and the [existing review-only batch](business-import-candidates/2026-12-26-winnipeg.csv) | Review the [City licence](https://data.winnipeg.ca/open-data-licence) and corroborate current commercial branches. Exclude home addresses and individual licence-holder details. |
+| Brandon | [Brandon Chamber directory](https://members.brandonchamber.ca/members) and first-party business pages | Leads for review. Ask for permission before reusing a directory export or media. |
+| Other reviewed Manitoba communities | [Statistics Canada ODBus](https://www150.statcan.gc.ca/n1/pub/21-26-0003/212600032023001-eng.htm), [Manitoba Chambers directory](https://business.mbchamber.mb.ca/list/search?sa=true), municipal/economic-development directories and first-party pages | Maintain an individual coverage row under each canonical community slug as research proceeds. Assess each source's terms and locality separately. |
+
+Use this header for the next candidate batch:
+
+    external_key,name,category,location,address,website,business_key,phone,public_email,description,hours,logo,cover,image
+
+Keep a review record with the community slug, source URL, terms or permission, review date, number of eligible candidates and image clearance. Choose an existing category only when the business activity supports it. Hold unresolved identities and categories. Use a short original statement of confirmed business activity and community, and leave unavailable fields blank. Prefer default imagery unless independent reuse approval exists. Copy only public commercial contact details that are approved for reuse.
+
+Use existing Business review to approve or reject pending profiles and ownership claims. Verify the claimant through the existing evidence review. Approval grants the normal owner controls, and the verified badge follows verified ownership. Confirm profile metadata and sharing preview in the private acceptance pass. The synthetic integration test covers repeat import, pending publication, ownership approval and protection against overwrites. Real provider collection and production candidate imports remain subject to source and batch approval.

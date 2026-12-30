@@ -118,4 +118,23 @@ if (env('APP_ENV') === 'production') {
     $settings = PushSigningProfile::apply($settings, PushSigningProfile::path());
 }
 
+if ($settings['staging']) {
+    $settings = array_replace($settings, [
+        'prelaunch' => true,
+        'public_registration_enabled' => false,
+        'public_indexing_enabled' => false,
+        'prelaunch_password_hash' => env('CANADAMB_PRELAUNCH_PASSWORD_HASH'),
+        'private_member_registration' => false,
+        'news_ingest_token' => null,
+        'news_polling' => false,
+        'cron_queue_drain' => false,
+        'push_delivery' => false,
+        'private_push_test' => false,
+        'private_identity_mail' => false,
+        'private_activity_mail' => false,
+        'public_activity_mail' => false,
+        'commercial_test_checkout' => false,
+    ]);
+}
+
 return $settings;

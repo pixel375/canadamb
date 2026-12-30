@@ -26,6 +26,22 @@ class StagedFeaturesTest extends TestCase
         $this->artisan('network:staged-plan')->assertFailed();
     }
 
+    public function test_homepage_preferences_migration_is_recorded_and_cannot_be_replayed(): void
+    {
+        config([
+            'network.prelaunch' => true,
+            'network.staging' => false,
+            'network.public_registration_enabled' => false,
+            'network.public_indexing_enabled' => false,
+            'network.prelaunch_password_hash' => password_hash('synthetic-gate', PASSWORD_BCRYPT, ['cost' => 4]),
+        ]);
+        $this->assertTrue(StagedActivationPlan::inspect()['homepage_preferences_recorded']);
+        DB::table('migrations')->where('migration', '2026_12_30_000001_add_homepage_preferences_to_users')->delete();
+        $this->assertContains('Standard migration history incomplete; reconcile before ordinary update',
+            StagedActivationPlan::inspect(reviewedHomepage: true)['blockers']);
+        $this->artisan('network:staged-plan', ['--reviewed-homepage-preference-schema' => true])->assertFailed();
+    }
+
     public function test_reviewed_category_preflight_accepts_only_exact_pending_private_migration(): void
     {
         config([

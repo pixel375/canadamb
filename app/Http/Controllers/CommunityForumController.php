@@ -13,6 +13,7 @@ use App\Support\BrowseReturn;
 use App\Support\Community;
 use App\Support\DiscussionPhotos;
 use App\Support\EventDiscussions;
+use App\Support\HomepagePreferences;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
@@ -121,10 +122,12 @@ class CommunityForumController extends Controller
         $following = $member && ($isAuthor || DB::table('community_thread_follows')
             ->where(['thread_id' => $thread, 'user_id' => $member->id])->exists());
 
-        $related = $this->community->threads($site->location_id)->whereKeyNot($item->id)
-            ->where('category', $item->category)
-            ->when($item->location_id, fn ($query, $id) => $query->where('location_id', $id))
-            ->orderByDesc('last_activity_at')->latest('id')->limit(3)->get();
+        $related = HomepagePreferences::shows($request->user(), 'community')
+            ? $this->community->threads($site->location_id)->whereKeyNot($item->id)
+                ->where('category', $item->category)
+                ->when($item->location_id, fn ($query, $id) => $query->where('location_id', $id))
+                ->orderByDesc('last_activity_at')->latest('id')->limit(3)->get()
+            : collect();
 
         $event = EventDiscussions::publicEvent($site, $item);
         $eventReviewPending = ! $event && EventDiscussions::pendingReview($site, $item);

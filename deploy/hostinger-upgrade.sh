@@ -202,6 +202,17 @@ if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$jobs_receipt") == "$sha"
     plan_args+=(--reviewed-job-application-schema)
 fi
 
+homepage_receipt=deploy/approved-homepage-preference-schema
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$homepage_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$homepage_receipt" 2>/dev/null; then
+    if ! [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" ]] ||
+        ! git -C "$source" show "$sha:deploy/check-homepage-preference-approval.sh" | bash -s -- "$source" "$sha" "$old_sha"; then
+        echo 'Homepage preference approval does not match the live baseline or reviewed migration.' >&2
+        exit 1
+    fi
+    plan_args+=(--reviewed-homepage-preference-schema)
+fi
+
 export CANADAMB_DEPLOYMENT_MODE=production-update
 export CANADAMB_PRODUCTION_DB="$database"
 export CANADAMB_PHP_BIN="$php"

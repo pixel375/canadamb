@@ -139,7 +139,7 @@ const fs = require('node:fs');
                 if (width === 390 || width === 1440) {
                     for (const [mode, action] of [
                         ['marketplace', '/marketplace'], ['businesses', '/businesses'],
-                        ['community', '/community'], ['jobs', '/jobs'], ['news', '/news'], ['events', '/events'], ...(propertySearch ? [['real-estate', '/real-estate']] : [])
+                        ['community', '/community'], ['jobs', '/jobs'], ['events', '/events'], ...(propertySearch ? [['real-estate', '/real-estate']] : [])
                     ]) {
                         await homeSearch.locator('label.home-search-mode').filter({ has: page.locator('input[value="' + mode + '"]') }).click();
                         const active = homeSearch.locator('form.home-search-form:visible');
@@ -373,7 +373,7 @@ const fs = require('node:fs');
                 }
                 if (width === 320 || width === 390 || width === 1440) {
                     for (const [path, primary, advancedField] of [
-                        ['/jobs', 'q', 'employer'], ['/businesses', 'q', 'contact'], ['/news', 'q', 'period']
+                        ['/jobs', 'q', 'employer'], ['/businesses', 'q', 'contact']
                     ]) {
                         await page.goto(host + path);
                         const form = page.locator('form.filter-bar[action="' + path + '"]');
@@ -411,7 +411,7 @@ const fs = require('node:fs');
                     check(await jobSort.inputValue() === 'deadline', 'Active job sort was not retained');
                     check(await jobSort.locator('option[value="pay-high"]').count() === 0, 'Pay sorting requires an applied pay period');
                     await page.goto(host + '/news?period=7');
-                    check(!(await page.locator('form.filter-bar[action="/news"] .more-filters').evaluate(el => el.open)), 'Active advanced filters should start closed');
+                    check(await page.getByText('News feature coming soon.', { exact: true }).isVisible(), 'News coming-soon page is missing');
                     if (width === 390) {
                         // Use an isolated DOM-only fixture with real site JS; no request or data mutation.
                         await page.evaluate(() => {

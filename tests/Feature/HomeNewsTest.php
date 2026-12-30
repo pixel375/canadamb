@@ -6,6 +6,8 @@ use App\Models\Location;
 use App\Models\NewsArticle;
 use App\Models\NewsSource;
 use App\Models\Site;
+use App\Models\User;
+use App\Support\NetworkSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -96,6 +98,35 @@ class HomeNewsTest extends TestCase
             ->assertDontSee($article->title);
         $this->get('https://brandonmb.ca/news')->assertNotFound();
         $this->get('https://canadamb.ca/?location=brandon')->assertOk()->assertSee($article->title);
+    }
+
+    public function test_coming_soon_hides_published_news_and_can_be_changed_across_the_network(): void
+    {
+        config(['network.news_coming_soon_default' => true, 'network.prelaunch' => false, 'network.public_indexing_enabled' => true]);
+        $article = $this->article($this->source('Coming Soon fixture'), 'Published headline to hide');
+        $owner = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->create();
+        $path = '/news/'.$article->id;
+        $change = 'https://canadamb.ca/admin/news/visibility';
+        $settings = app(NetworkSettings::class);
+        $input = fn (bool $enabled) => ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'coming_soon' => $enabled];
+
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/')->assertOk()->assertSee('News feature coming soon.')->assertSee('id="news-title"', false)->assertDontSee($article->title);
+            $this->get($host.'/news?q=Published')->assertOk()->assertSee('News feature coming soon.')->assertDontSee($article->title);
+            $this->get($host.$path)->assertNotFound();
+        }
+        $this->get('https://canadamb.ca/sitemap.xml')->assertOk()->assertDontSee($path.'</loc>', false);
+        $this->actingAs($member)->put($change, $input(false))->assertForbidden();
+        $this->get('https://brandonmb.ca'.$path)->assertNotFound();
+        $this->actingAs($owner)->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex');
+        $this->get('https://canadamb.ca/admin/news')->assertOk()->assertSee($article->title);
+        $this->put($change, $input(false))->assertRedirect('/admin/news')->assertSessionHasNoErrors();
+        $this->actingAs($member)->get('https://brandonmb.ca'.$path)->assertOk()->assertSee($article->title);
+        $this->get('https://canadamb.ca/sitemap.xml')->assertOk()->assertSee($path.'</loc>', false);
+        $this->actingAs($owner)->put($change, $input(true))->assertRedirect('/admin/news')->assertSessionHasNoErrors();
+        $this->actingAs($member)->get('https://canadamb.ca'.$path)->assertNotFound();
+        $this->assertSame('published', $article->fresh()->status);
     }
 
     private function source(string $name, array $attributes = []): NewsSource

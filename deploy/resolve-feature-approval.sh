@@ -112,6 +112,20 @@ if [[ -e "$jobs_receipt" || -L "$jobs_receipt" ]]; then
     fi
 fi
 
+homepage_receipt=deploy/approved-homepage-preference-schema
+if [[ -e "$homepage_receipt" || -L "$homepage_receipt" ]]; then
+    [[ -f "$homepage_receipt" && ! -L "$homepage_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$homepage_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(sed -n 's/^baseline=//p' "$homepage_receipt")
+        if ! bash deploy/check-homepage-preference-approval.sh . "$sha" "$baseline"; then
+            echo 'Homepage preference approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

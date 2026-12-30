@@ -19,7 +19,7 @@ use Laravel\Passport\HasApiTokens;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'homepage_hidden_sections'])]
 class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -86,6 +86,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'session_version' => 'integer',
+            'homepage_hidden_sections' => 'array',
         ];
     }
 }

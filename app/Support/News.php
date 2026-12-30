@@ -29,12 +29,21 @@ class News
         return app(NetworkSettings::class)->forSite($site)['modules']['news'] ?? false;
     }
 
-    public function visible(?int $location): Builder
+    public function comingSoon(): bool
+    {
+        return (app(NetworkSettings::class)->published()['news_coming_soon'] ?? config('network.news_coming_soon_default', true)) === true;
+    }
+
+    public function visible(?int $location, bool $editorPreview = false): Builder
     {
         $query = NewsArticle::where('status', 'published')->where('published_at', '<=', now())
             ->whereHas('source', fn ($query) => $query->where('enabled', true)->where('reuse', 'summary-permitted'))
             ->where(fn ($query) => $query->whereNull('location_id')->orWhereHas('location', fn ($place) => $place->selectable()))
             ->with(['source', 'location'])->latest('published_at')->orderByDesc('id');
+
+        if (! $editorPreview && $this->comingSoon()) {
+            return $query->whereRaw('1 = 0');
+        }
 
         if (self::additionalLocationsAvailable()) {
             $query->with('additionalLocations');
@@ -47,17 +56,17 @@ class News
         return $query;
     }
 
-    public function forPortal(Site $site, ?int $location = null): Builder
+    public function forPortal(Site $site, ?int $location = null, bool $editorPreview = false): Builder
     {
         if ($site->isNetwork()) {
-            return $this->visible($location);
+            return $this->visible($location, $editorPreview);
         }
 
         $places = $site->code === 'brandon'
             ? Location::selectable()->whereIn('slug', self::WESTMAN)->pluck('id')->push($site->location_id)->filter()->unique()->values()->all()
             : [$site->location_id];
 
-        return $this->visible(null)->where(fn ($query) => $query->whereNull('location_id')
+        return $this->visible(null, $editorPreview)->where(fn ($query) => $query->whereNull('location_id')
             ->orWhere(fn ($regional) => $this->within($regional, $places)))
             ->reorder()->orderByRaw('CASE WHEN location_id = ? THEN 0 WHEN location_id IS NULL THEN 2 ELSE 1 END', [$site->location_id])
             ->latest('published_at')->orderByDesc('id');

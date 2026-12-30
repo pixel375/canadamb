@@ -35,7 +35,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_JOB_APPLICATION_BLOB = 'a5ad9e00317997000839d38e2f78a848453f09f9';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false, bool $reviewedJobApplications = false): array
+    private const REVIEWED_HOMEPAGE_MIGRATION = '2026_12_30_000001_add_homepage_preferences_to_users';
+
+    private const REVIEWED_HOMEPAGE_BLOB = '50757c4f1362be0545240c2a1d1a8b0251314c7f';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false, bool $reviewedJobApplications = false, bool $reviewedHomepage = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -97,6 +101,7 @@ final class StagedActivationPlan
         }
         $discussionPhotosRecorded = false;
         $jobApplicationsRecorded = false;
+        $homepagePreferencesRecorded = false;
         if (! Schema::hasTable($table)) {
             $blockers[] = 'Missing migration history';
         } else {
@@ -115,6 +120,11 @@ final class StagedActivationPlan
                     || self::allowedPendingMemberIp($missingStandard, $reviewedMemberIp && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory)
                     || ($newsSchema['state'] === 'reviewed_pending' && $missingStandard === array_keys(NewsAutomationSchema::MIGRATIONS))
                     || self::allowedPendingDiscussionPhotos($missingStandard, $reviewedDiscussionPhotos && ! $reviewedEmailSchema && ! $reviewedWeatherSchema && ! $reviewedCategory && ! $reviewedMemberIp && ! $reviewedNewsSchema));
+            if ($reviewedHomepage) {
+                $allowedPending = ! ($reviewedEmailSchema || $reviewedWeatherSchema || $reviewedCategory || $reviewedMemberIp
+                    || $reviewedNewsSchema || $reviewedDiscussionPhotos || $reviewedJobApplications)
+                    && self::allowedPendingHomepage($missingStandard);
+            }
             if ($missingStandard !== [] && ! $allowedPending) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
@@ -132,6 +142,10 @@ final class StagedActivationPlan
             $jobApplicationsRecorded = in_array(self::REVIEWED_JOB_APPLICATION_MIGRATION, $history, true);
             if ($jobApplicationsRecorded && ! Schema::hasColumns('job_postings', ['application_email', 'application_messaging'])) {
                 $blockers[] = 'Recorded job application schema is incomplete';
+            }
+            $homepagePreferencesRecorded = in_array(self::REVIEWED_HOMEPAGE_MIGRATION, $history, true);
+            if ($homepagePreferencesRecorded && ! Schema::hasColumn('users', 'homepage_hidden_sections')) {
+                $blockers[] = 'Recorded homepage preferences schema is incomplete';
             }
             if (array_intersect($standard, array_keys($migrations)) !== []) {
                 $blockers[] = 'Proposed migration also present in standard directory; reviewed promotion required';
@@ -159,6 +173,7 @@ final class StagedActivationPlan
             'news_automation_schema' => $newsSchema,
             'discussion_photos_recorded' => $discussionPhotosRecorded,
             'job_applications_recorded' => $jobApplicationsRecorded,
+            'homepage_preferences_recorded' => $homepagePreferencesRecorded,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }
@@ -265,5 +280,21 @@ final class StagedActivationPlan
         $source = is_file($path) && ! is_link($path) ? file_get_contents($path) : false;
 
         return $source !== false && hash_equals(self::REVIEWED_WEATHER_BLOB, sha1('blob '.strlen($source)."\0".$source));
+    }
+
+    private static function allowedPendingHomepage(array $missing): bool
+    {
+        if ($missing !== [self::REVIEWED_HOMEPAGE_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumn('users', 'id') || Schema::hasColumn('users', 'homepage_hidden_sections')) {
+            return false;
+        }
+
+        $file = database_path('migrations/'.self::REVIEWED_HOMEPAGE_MIGRATION.'.php');
+        $bytes = is_file($file) && ! is_link($file) ? file_get_contents($file) : false;
+
+        return is_string($bytes) && hash_equals(self::REVIEWED_HOMEPAGE_BLOB, sha1('blob '.strlen($bytes)."\0".$bytes));
     }
 }

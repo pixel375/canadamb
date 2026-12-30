@@ -11,6 +11,7 @@ use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BrowseReturn;
+use App\Support\HomepagePreferences;
 use App\Support\KeywordSearch;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
@@ -76,12 +77,16 @@ class MarketplaceController extends Controller
 
         // Browsing stays on the visitor's portal; search engines use the single
         // canonical community URL. City portals still enforce their own scope.
-        $related = $this->marketplace->visible($site)->whereKeyNot($item->id)
-            ->where('category', $item->category)->orderByRaw('CASE WHEN location_id = ? THEN 0 ELSE 1 END', [$item->location_id])
-            ->latest('published_at')->latest('id')->limit(4)->get();
-        $recent = $this->marketplace->visible($site)->whereKeyNot($item->id)
-            ->where('location_id', $item->location_id)->whereNotIn('id', $related->pluck('id'))
-            ->latest('published_at')->latest('id')->limit(4)->get();
+        $related = HomepagePreferences::shows($request->user(), 'marketplace')
+            ? $this->marketplace->visible($site)->whereKeyNot($item->id)
+                ->where('category', $item->category)->orderByRaw('CASE WHEN location_id = ? THEN 0 ELSE 1 END', [$item->location_id])
+                ->latest('published_at')->latest('id')->limit(4)->get()
+            : collect();
+        $recent = HomepagePreferences::shows($request->user(), 'marketplace')
+            ? $this->marketplace->visible($site)->whereKeyNot($item->id)
+                ->where('location_id', $item->location_id)->whereNotIn('id', $related->pluck('id'))
+                ->latest('published_at')->latest('id')->limit(4)->get()
+            : collect();
 
         $member = $request->user();
         // These buyer actions are not displayed to guests or the seller.

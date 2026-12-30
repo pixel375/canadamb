@@ -221,6 +221,12 @@ final class NetworkSettings
             fn (array $current) => [[$section => $copy] + $current, ['page' => $section]]);
     }
 
+    public function updateNewsComingSoon(int $actor, string $expected, bool $enabled): void
+    {
+        $this->updateIndependentContent($actor, $expected, 'news_coming_soon', 'news.visibility-updated',
+            fn () => [$enabled, ['coming_soon' => $enabled]]);
+    }
+
     public function updateNewsAutomation(int $actor, string $expected, Closure $change): void
     {
         $this->updateIndependentContent($actor, $expected, NewsAutomationSettings::KEY, 'news-automation.settings-updated',

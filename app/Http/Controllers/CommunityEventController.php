@@ -15,6 +15,7 @@ use App\Support\EventDiscussions;
 use App\Support\EventSchedule;
 use App\Support\EventSeries;
 use App\Support\EventSeriesIdentity;
+use App\Support\HomepagePreferences;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
@@ -204,8 +205,10 @@ class CommunityEventController extends Controller
 
         $discussion = EventDiscussions::publicThread($site, $item);
 
-        $related = $this->community->upcoming($this->community->events($item->location_id))
-            ->whereKeyNot($item->id)->where('category', $item->category)->orderBy('starts_at')->orderBy('id')->limit(4)->get();
+        $related = HomepagePreferences::shows($request->user(), 'events')
+            ? $this->community->upcoming($this->community->events($item->location_id))
+                ->whereKeyNot($item->id)->where('category', $item->category)->orderBy('starts_at')->orderBy('id')->limit(4)->get()
+            : collect();
 
         $seriesAvailable = EventSeriesIdentity::hasMultipleApprovedOccurrences($item);
         $ownerSeries = auth()->id() === $item->author_id && EventSeriesIdentity::enabled()

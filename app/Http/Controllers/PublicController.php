@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\Site;
+use App\Models\User;
 use App\Support\BoundedPages;
 use App\Support\BusinessDirectory;
 use App\Support\Community;
 use App\Support\CommunitySuggestions;
 use App\Support\CustomCommunities;
+use App\Support\HomepagePreferences;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
 use App\Support\LocationScope;
@@ -30,7 +32,9 @@ class PublicController extends Controller
             return redirect(LocationScope::browseUrl($site, '/', $preferred))->header('Cache-Control', 'private, no-store');
         }
 
-        return view('home', $this->homeData($site, $marketplace, $request->query('location')));
+        $response = response()->view('home', $this->homeData($site, $marketplace, $request->query('location'), $request->user()));
+
+        return $request->user() ? $response->header('Cache-Control', 'private, no-store') : $response;
     }
 
     public function requestCommunity(Request $request)
@@ -67,11 +71,12 @@ class PublicController extends Controller
             : $response->withoutCookie(LocationScope::PREFERENCE_COOKIE, '/');
     }
 
-    public function homeData(Site $site, Marketplace $marketplace, mixed $preferred = null): array
+    public function homeData(Site $site, Marketplace $marketplace, mixed $preferred = null, ?User $member = null): array
     {
         $location = LocationScope::forBrowsing($site, $preferred);
+        $homeShows = fn (string $section) => HomepagePreferences::shows($member, $section);
         // Select the same diverse set of cards before loading display-only relationships.
-        $latest = $marketplace->enabled($site)
+        $latest = $homeShows('marketplace') && $marketplace->enabled($site)
             ? $marketplace->visible($site)->without(['location', 'categoryRecord', 'media'])->when($location, fn ($query) => $query->where('location_id', $location->id))
                 ->latest('published_at')->orderByDesc('id')->limit(50)->get()
             : collect();
@@ -81,7 +86,7 @@ class PublicController extends Controller
             $cards->load(['location', 'media']);
         }
         $directory = app(BusinessDirectory::class);
-        $updates = $directory->enabled($site) ? $directory->updates($location?->id)->without(['branch.business', 'branch.location'])->with('branch')->limit(50)->get() : collect();
+        $updates = $homeShows('business-updates') && $directory->enabled($site) ? $directory->updates($location?->id)->without(['branch.business', 'branch.location'])->with('branch')->limit(50)->get() : collect();
         $differentBusinesses = $updates->unique(fn ($update) => $update->branch->business_id);
         $updateCards = $differentBusinesses->concat($updates->diff($differentBusinesses))->take(5);
         if ($updateCards->isNotEmpty()) {
@@ -96,12 +101,13 @@ class PublicController extends Controller
             'location' => $location, 'latest' => $cards,
             'businessUpdates' => $updateCards,
             'newsEnabled' => $newsEnabled,
-            'articles' => $newsEnabled ? $news->homepageArticles($site, $location?->id) : collect(),
-            'recentDiscussions' => $community->enabled($site, 'community')
+            'newsComingSoon' => $news->comingSoon(), 'homeShows' => $homeShows,
+            'articles' => $newsEnabled && $homeShows('news') && ! $news->comingSoon() ? $news->homepageArticles($site, $location?->id) : collect(),
+            'recentDiscussions' => $homeShows('community') && $community->enabled($site, 'community')
                 ? $community->threads($location?->id)->latest('last_activity_at')->latest('id')->limit(4)->get() : collect(),
-            'upcomingEvents' => $community->enabled($site, 'events')
+            'upcomingEvents' => $homeShows('events') && $community->enabled($site, 'events')
                 ? $community->upcoming($community->events($location?->id))->oldest('starts_at')->oldest('id')->limit(4)->get() : collect(),
-            'latestJobs' => $jobs->enabled($site)
+            'latestJobs' => $homeShows('jobs') && $jobs->enabled($site)
                 ? $jobs->visible($location?->id)->latest('published_at')->latest('id')->limit(4)->get() : collect(),
             'locations' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
             'activePortals' => $site->isNetwork() ? Site::with(['domain', 'location'])->where('status', 'active')

@@ -55,7 +55,7 @@
     @if($structuredData && ! $preview)
         <script type="application/ld+json">{!! json_encode($structuredData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) !!}</script>
     @endif
-    @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
+    @if(! config('network.staging') && ! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
         <link rel="manifest" href="/app.webmanifest">
         <link rel="apple-touch-icon" href="/pwa/icon/180.png?v={{ $iconVersion }}">
         <meta name="apple-mobile-web-app-capable" content="yes">
@@ -422,7 +422,7 @@
                 <p>{{ $supportEmail }}</p>
             @endif
             @unless($isPreview)<small class="site-build-version" data-build-version="{{ config('release.version') }}">v{{ config('release.version') }}</small>@endunless
-        @if(! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
+        @if(! config('network.staging') && ! ($preview ?? false) && ($networkSettings['pwa_install_enabled'] ?? true))
             <div class="pwa-install" id="pwa-install" hidden>
                 <button class="button button-outline" type="button" id="pwa-install-button"
                     aria-controls="pwa-install-help">Install App</button>

@@ -542,26 +542,36 @@ const fs = require('node:fs');
             check(!(await searchDisclosure.evaluate(el => el.open)), 'Scoped homepage search starts expanded');
             await searchDisclosure.locator(':scope > summary').click();
             const propertySearch = await page.locator('.home-search-mode input[value="real-estate"]').count() === 1;
-            for (const mode of ['marketplace', 'businesses', 'jobs', 'community', 'news', 'events', ...(propertySearch ? ['real-estate'] : [])]) {
+            for (const mode of ['marketplace', 'businesses', 'jobs', 'community', 'events', ...(propertySearch ? ['real-estate'] : [])]) {
                 await page.locator('.home-search-mode').filter({ has: page.locator('input[value="' + mode + '"]') }).click();
                 const form = page.locator('[data-home-search-section="' + mode + '"]');
                 check(await form.isVisible(), 'Homepage search mode not visible: ' + mode);
                 check(await form.locator('input[name="location"]').inputValue() === (mode === 'jobs' ? 'Brandon' : 'brandon'), 'Home search lost community');
                 const radius = form.locator('select[name="radius"]');
-                const supportsRadius = !['news', 'community'].includes(mode);
+                const supportsRadius = mode !== 'community';
                 check(await radius.count() === (supportsRadius ? 1 : 0), 'Home radius controls incorrect: ' + mode);
                 if (supportsRadius) await radius.selectOption('50');
             }
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Homepage overflow at ' + width);
             response = await page.goto(host + '/news?location=brandon&period=7&category=municipal');
             check(response.ok(), 'News filters failed');
-            check(await page.locator('select[name="period"]').inputValue() === '7', 'News period filter lost');
-            check(await page.locator('.news-category-panel [aria-current="page"]').count() === 1, 'News category selection missing');
+            check(await page.getByText('News feature coming soon.', { exact: true }).isVisible(), 'News coming-soon state was not shown');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'News overflow at ' + width);
         }
-        console.log('PASS: homepage news and event search modes and scoped news filters at four widths');
-
-
+        console.log('PASS: homepage search modes and the scoped News coming-soon page at four widths');
+        await page.goto(host + '/account/settings');
+        const homepagePreferences = page.locator('#homepage-preferences');
+        await homepagePreferences.getByRole('checkbox', { name: 'Marketplace', exact: true }).uncheck();
+        await homepagePreferences.getByRole('button', { name: 'Save preferences', exact: true }).click();
+        await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
+        await page.goto(host + '/');
+        check(await page.locator('#market-title').count() === 0, 'Hidden Marketplace card still appears');
+        check(await page.locator('.home-explore-link[href^="/marketplace"]').isVisible(), 'Marketplace Explore link was removed');
+        await page.goto(host + '/account/settings');
+        await homepagePreferences.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
+        await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
+        await page.goto(host + '/');
+        check(await page.locator('#market-title').isVisible(), 'Homepage reset did not restore Marketplace');
 
 
         const checkSectionLinks = async () => {

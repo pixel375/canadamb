@@ -1,5 +1,15 @@
 <x-layouts.admin title="News editorial">
     <div class="page-intro"><div><h1>News editorial</h1><p>Review source rights, dates and claims before publishing.</p></div></div>
+    @can('manage-network')
+        <form class="panel form-stack mb-4" method="post" action="/admin/news/visibility">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="configuration_version" value="{{ $configurationVersion }}">
+            <input type="hidden" name="coming_soon" value="0">
+            <label class="checkbox"><input type="checkbox" name="coming_soon" value="1" @checked($newsComingSoon)> Coming Soon</label>
+            <div><button class="button button-primary">Save news visibility</button></div>
+        </form>
+    @endcan
     @can('manage-theme')
         <p class="mb-3"><a class="text-link" href="/admin/news/automation">News automation settings</a></p>
     @endcan

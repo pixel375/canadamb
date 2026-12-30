@@ -39,7 +39,8 @@ class RestrictPrelaunch
             }
         }
 
-        if (! config('network.prelaunch')) {
+        $staging = (bool) config('network.staging');
+        if (! $staging && ! config('network.prelaunch')) {
             return $next($request);
         }
 
@@ -51,7 +52,7 @@ class RestrictPrelaunch
 
         // OneSignal requires one exact, public, credential-free script.
         // No root worker, application page, updater or folder is exempt.
-        if ($request->getPathInfo() === OneSignalIdentity::WORKER_PATH
+        if (! $staging && $request->getPathInfo() === OneSignalIdentity::WORKER_PATH
             && OneSignalIdentity::appId($request->getHost())
             && in_array($request->method(), ['GET', 'HEAD'], true)) {
             $response = $next($request);
@@ -65,7 +66,7 @@ class RestrictPrelaunch
         // exempt HTML, login, messages, admin, APIs, or the service worker.
         $publicInstallMetadata = $request->is('app.webmanifest', 'pwa/icon/180.png', 'pwa/icon/192.png', 'pwa/icon/512.png')
             && in_array($request->method(), ['GET', 'HEAD'], true);
-        if ($publicInstallMetadata) {
+        if (! $staging && $publicInstallMetadata) {
             $response = $next($request);
             $response->headers->set('Cache-Control', $response->isSuccessful() ? 'public, max-age=300' : 'private, no-store');
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
@@ -74,7 +75,7 @@ class RestrictPrelaunch
         }
 
         $hash = config('network.prelaunch_password_hash');
-        if (app()->isProduction() || $hash !== null) {
+        if ($staging || app()->isProduction() || $hash !== null) {
             if (self::validHash($hash) === false || empty(config('app.key'))) {
                 return response('CanadaMB is in prelaunch testing.', 403, $headers);
             }

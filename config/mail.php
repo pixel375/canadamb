@@ -3,8 +3,9 @@
 use App\Support\PublicIdentityMailProfile;
 
 $production = env('APP_ENV', 'production') === 'production';
+$staging = (bool) env('CANADAMB_STAGING', false);
 $profile = PublicIdentityMailProfile::resolve(
-    $production && env('APP_URL') === 'https://canadamb.ca' && ! env('CANADAMB_STAGING', false),
+    $production && env('APP_URL') === 'https://canadamb.ca' && ! $staging,
     (bool) env('CANADAMB_PRELAUNCH', $production),
     env('MAIL_MAILER', 'log'),
     env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
@@ -12,7 +13,7 @@ $profile = PublicIdentityMailProfile::resolve(
 );
 
 return [
-    'contact_form_enabled' => (bool) env('CANADAMB_CONTACT_FORM_MAIL_ENABLED', false),
+    'contact_form_enabled' => ! $staging && (bool) env('CANADAMB_CONTACT_FORM_MAIL_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -26,7 +27,7 @@ return [
     |
     */
 
-    'default' => $profile['default'],
+    'default' => $staging ? 'array' : $profile['default'],
 
     // Effective preview delivery stays suppressed; inspect the independent
     // approved production identity profile without opening the gate.
@@ -56,7 +57,7 @@ return [
     'mailers' => [
 
         'smtp' => [
-            'transport' => 'smtp',
+            'transport' => $staging ? 'array' : 'smtp',
             'scheme' => env('MAIL_SCHEME'),
             'url' => env('MAIL_URL'),
             'host' => env('MAIL_HOST', '127.0.0.1'),

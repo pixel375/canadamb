@@ -96,7 +96,7 @@ Artisan::command('network:staged-features', function () {
     return collect($features)->contains(fn ($feature) => $feature['drift'] || ($feature['configured'] && ! $feature['ready'])) ? 1 : 0;
 })->purpose('Read-only inventory of proposed migrations, schema and activation switches');
 
-Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the exact reviewed pending transactional email migration} {--reviewed-weather-schema : Accept only the exact reviewed pending weather preference migration} {--reviewed-category : Accept only the exact reviewed pending Marketplace category migration} {--reviewed-member-ip-schema : Accept only the exact reviewed pending member IP migration} {--reviewed-news-schema : Accept only the exact reviewed pending News automation migration batch} {--reviewed-discussion-photo-schema : Accept only the exact reviewed pending discussion photo migration} {--reviewed-job-application-schema : Accept only the exact reviewed pending job applications migration}', function () {
+Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the exact reviewed pending transactional email migration} {--reviewed-weather-schema : Accept only the exact reviewed pending weather preference migration} {--reviewed-category : Accept only the exact reviewed pending Marketplace category migration} {--reviewed-member-ip-schema : Accept only the exact reviewed pending member IP migration} {--reviewed-news-schema : Accept only the exact reviewed pending News automation migration batch} {--reviewed-discussion-photo-schema : Accept only the exact reviewed pending discussion photo migration} {--reviewed-job-application-schema : Accept only the exact reviewed pending job applications migration} {--reviewed-homepage-preference-schema : Accept only the exact reviewed pending homepage preferences migration}', function () {
     $reviewed = $this->option('reviewed-email-schema');
     $weather = $this->option('reviewed-weather-schema');
     $category = $this->option('reviewed-category');
@@ -104,7 +104,8 @@ Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the
     $news = $this->option('reviewed-news-schema');
     $discussionPhotos = $this->option('reviewed-discussion-photo-schema');
     $jobApplications = $this->option('reviewed-job-application-schema');
-    $approvedScopes = (int) $reviewed + (int) $weather + (int) $category + (int) $ip + (int) $news + (int) $discussionPhotos + (int) $jobApplications;
+    $homepage = $this->option('reviewed-homepage-preference-schema');
+    $approvedScopes = (int) $reviewed + (int) $weather + (int) $category + (int) $ip + (int) $news + (int) $discussionPhotos + (int) $jobApplications + (int) $homepage;
     if ($approvedScopes > 0 && ($approvedScopes !== 1 || ! app()->isProduction() || getenv('CANADAMB_DEPLOYMENT_MODE') !== 'production-update'
         || getenv('CANADAMB_ACTIVATION_CONFIRMED') !== basename(base_path())
         || ! is_file(base_path('.preflight')))) {
@@ -113,7 +114,7 @@ Artisan::command('network:staged-plan {--reviewed-email-schema : Accept only the
         return 1;
     }
 
-    $plan = StagedActivationPlan::inspect((bool) $reviewed, (bool) $weather, (bool) $category, (bool) $ip, (bool) $news, (bool) $discussionPhotos, (bool) $jobApplications);
+    $plan = StagedActivationPlan::inspect((bool) $reviewed, (bool) $weather, (bool) $category, (bool) $ip, (bool) $news, (bool) $discussionPhotos, (bool) $jobApplications, (bool) $homepage);
     $this->line(json_encode($plan, JSON_THROW_ON_ERROR));
 
     return $plan['blockers'] === [] ? 0 : 1;

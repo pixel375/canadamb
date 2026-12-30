@@ -121,6 +121,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/data-export', [AccountExportController::class, 'index']);
     Route::post('/account/data-export', [AccountExportController::class, 'download'])->middleware('throttle:6,1,account-export')->block(8, 8);
     Route::post('/account/settings', [UserProfileController::class, 'update'])->middleware('throttle:8,1');
+    Route::post('/account/settings/homepage', [UserProfileController::class, 'updateHomepagePreferences'])->middleware('throttle:8,1,homepage-preferences');
     Route::post('/account/settings/email-preferences', [UserProfileController::class, 'updateEmailPreferences'])->middleware('throttle:8,1,email-preferences');
     Route::post('/account/settings/public-profile', [UserProfileController::class, 'updatePublicProfile'])->middleware('throttle:8,1,public-profile');
     Route::post('/account/settings/avatar', [UserProfileController::class, 'updateAvatar'])->middleware('throttle:5,1,member-avatar-write');
@@ -501,6 +502,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
 
 Route::prefix('admin/news')->middleware(['auth', 'verified', 'can:manage-news'])->group(function () {
     Route::get('/', [EditorialController::class, 'index']);
+    Route::put('/visibility', [EditorialController::class, 'updateVisibility'])->middleware(['can:manage-network', 'throttle:8,1,news-visibility']);
     Route::get('/feed-health', [EditorialController::class, 'feedHealth']);
     Route::get('/automation', [NewsAutomationController::class, 'edit'])->middleware('can:manage-theme');
     Route::put('/automation', [NewsAutomationController::class, 'save'])->middleware(['can:manage-theme', 'throttle:8,1,news-automation-settings']);

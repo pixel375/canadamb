@@ -198,7 +198,7 @@ JS;
     private function enabledSite(Request $request, NetworkSettings $settings): Site
     {
         $site = $request->attributes->get('site');
-        abort_unless($site instanceof Site && ($settings->forSite($site)['pwa_install_enabled'] ?? true), 404);
+        abort_unless(! config('network.staging') && $site instanceof Site && ($settings->forSite($site)['pwa_install_enabled'] ?? true), 404);
 
         return $site;
     }

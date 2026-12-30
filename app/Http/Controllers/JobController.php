@@ -12,6 +12,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessInquirySettings;
 use App\Support\BusinessVerification;
 use App\Support\CommunityRadius;
+use App\Support\HomepagePreferences;
 use App\Support\JobApplications;
 use App\Support\JobBoard;
 use App\Support\KeywordSearch;
@@ -68,9 +69,11 @@ class JobController extends Controller
         $saved = $request->user() && DB::table('job_posting_bookmarks')
             ->where(['user_id' => $request->user()->id, 'job_posting_id' => $job])->exists();
 
-        $related = $this->jobs->visible($request->attributes->get('site')->location_id)
-            ->whereKeyNot($item->id)->whereHas('branch', fn ($query) => $query->where('business_id', $item->branch->business_id))
-            ->latest('published_at')->latest('id')->limit(4)->get();
+        $related = HomepagePreferences::shows($request->user(), 'jobs')
+            ? $this->jobs->visible($request->attributes->get('site')->location_id)
+                ->whereKeyNot($item->id)->whereHas('branch', fn ($query) => $query->where('business_id', $item->branch->business_id))
+                ->latest('published_at')->latest('id')->limit(4)->get()
+            : collect();
 
         $browseContext = BrowseReturn::read($request, 'from_jobs');
         $browseReturn = BrowseReturn::url($browseContext);

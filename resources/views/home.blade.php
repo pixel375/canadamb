@@ -16,24 +16,34 @@
 @endphp
 <x-layouts.site :preview="$preview ?? false" :location="$location" main-class="home-main">
     <div class="container">
-        @php($businessesEnabled = app(\App\Support\BusinessDirectory::class)->enabled($site))
-        @if($enabled || $propertiesEnabled || $businessesEnabled || ($homeModules['community'] ?? false) || ($homeModules['jobs'] ?? false) || $newsEnabled || $eventsEnabled)
+        @php
+            $searchMarket = $enabled && $homeShows('marketplace');
+            $searchBusinesses = app(\App\Support\BusinessDirectory::class)->enabled($site) && $homeShows('businesses');
+            $searchCommunity = ($homeModules['community'] ?? false) && $homeShows('community');
+            $searchJobs = ($homeModules['jobs'] ?? false) && $homeShows('jobs');
+            $searchNews = $newsEnabled && ! $newsComingSoon && $homeShows('news');
+            $searchEvents = $eventsEnabled && $homeShows('events');
+            $searchProperties = $propertiesEnabled && $homeShows('real-estate');
+            $searchDefault = collect(['marketplace' => $searchMarket, 'businesses' => $searchBusinesses, 'community' => $searchCommunity,
+                'jobs' => $searchJobs, 'news' => $searchNews, 'events' => $searchEvents, 'real-estate' => $searchProperties])->filter()->keys()->first();
+        @endphp
+        @if($searchDefault)
             <details class="search-disclosure home-search-disclosure">
                 <summary><x-icon name="search" size="18"/> Search {{ $place }} <x-icon class="disclosure-arrow" name="chevron-down" size="17"/></summary>
             <section class="home-unified-search" aria-label="Search your community">
                 <div class="home-search-tools">
                     <fieldset class="home-search-modes">
                         <legend class="sr-only">Choose what to search</legend>
-                        @if($enabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="marketplace" checked><span>Marketplace</span></label>@endif
-                        @if($businessesEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="businesses" @checked(! $enabled)><span>Businesses</span></label>@endif
-                        @if($homeModules['community'] ?? false)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="community" @checked(! $enabled && ! $businessesEnabled)><span>Discussions</span></label>@endif
-                        @if($homeModules['jobs'] ?? false)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="jobs" @checked(! $enabled && ! $businessesEnabled && ! ($homeModules['community'] ?? false))><span>Jobs</span></label>@endif
-                        @if($newsEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="news" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false))><span>News</span></label>@endif
-                        @if($eventsEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="events" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false) && !$newsEnabled)><span>Events</span></label>@endif
-                        @if($propertiesEnabled)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="real-estate" @checked(!$enabled && !$businessesEnabled && !($homeModules['community'] ?? false) && !($homeModules['jobs'] ?? false) && !$newsEnabled && !$eventsEnabled)><span>Real Estate</span></label>@endif
+                        @if($searchMarket)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="marketplace" @checked($searchDefault === 'marketplace')><span>Marketplace</span></label>@endif
+                        @if($searchBusinesses)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="businesses" @checked($searchDefault === 'businesses')><span>Businesses</span></label>@endif
+                        @if($searchCommunity)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="community" @checked($searchDefault === 'community')><span>Discussions</span></label>@endif
+                        @if($searchJobs)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="jobs" @checked($searchDefault === 'jobs')><span>Jobs</span></label>@endif
+                        @if($searchNews)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="news" @checked($searchDefault === 'news')><span>News</span></label>@endif
+                        @if($searchEvents)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="events" @checked($searchDefault === 'events')><span>Events</span></label>@endif
+                        @if($searchProperties)<label class="home-search-mode"><input type="radio" name="home-search-mode" value="real-estate" @checked($searchDefault === 'real-estate')><span>Real Estate</span></label>@endif
                     </fieldset>
                     <div class="home-search-forms">
-                        @if($enabled)
+                        @if($searchMarket)
                             <form class="home-search-form" data-home-search-section="marketplace" action="/marketplace" method="get" role="search">
                                 <x-icon name="search" size="19"/>
                                 <label class="sr-only" for="home-search-marketplace">Search Marketplace listings</label>
@@ -43,7 +53,7 @@
                                 @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
-                        @if($businessesEnabled)
+                        @if($searchBusinesses)
                             <form class="home-search-form" data-home-search-section="businesses" action="/businesses" method="get" role="search">
                                 <x-icon name="search" size="19"/>
                                 <label class="sr-only" for="home-search-businesses">Search local businesses</label>
@@ -53,7 +63,7 @@
                                 @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
-                        @if($homeModules['community'] ?? false)
+                        @if($searchCommunity)
                             <form class="home-search-form" data-home-search-section="community" action="/community" method="get" role="search">
                                 <x-icon name="search" size="19"/>
                                 <label class="sr-only" for="home-search-community">Search discussion topics</label>
@@ -62,7 +72,7 @@
                                 <button class="button button-primary" type="submit">Find discussions</button>
                             </form>
                         @endif
-                        @if($homeModules['jobs'] ?? false)
+                        @if($searchJobs)
                             <form class="home-search-form" data-home-search-section="jobs" action="/jobs" method="get" role="search">
                                 <x-icon name="search" size="19"/>
                                 <label class="sr-only" for="home-search-jobs">Search jobs</label>
@@ -72,7 +82,7 @@
                                 @if($distanceSearch)<x-home-search-radius :location="$location"/>@endif
                             </form>
                         @endif
-                        @foreach(['news' => [$newsEnabled, 'Search headlines and notices...', 'Find news'], 'events' => [$eventsEnabled, 'Search events and venues...', 'Find events'], 'real-estate' => [$propertiesEnabled, 'Search homes, rentals and land...', 'Find properties']] as $mode => [$available, $placeholder, $button])
+                        @foreach(['news' => [$searchNews, 'Search headlines and notices...', 'Find news'], 'events' => [$searchEvents, 'Search events and venues...', 'Find events'], 'real-estate' => [$searchProperties, 'Search homes, rentals and land...', 'Find properties']] as $mode => [$available, $placeholder, $button])
                             @if($available)
                                 <form class="home-search-form" data-home-search-section="{{ $mode }}" action="/{{ $mode }}" method="get" role="search">
                                     <x-icon name="search" size="19"/><label class="sr-only" for="home-search-{{ $mode }}">{{ $button }}</label>
@@ -162,7 +172,7 @@
         </aside>
         </div>
 
-        @if($newsEnabled)
+        @if($newsEnabled && $homeShows('news'))
             <section class="homepage-section" aria-labelledby="news-title">
                 <div class="section-heading">
                     <h2 id="news-title">Latest news</h2>
@@ -185,8 +195,8 @@
                         </article>
                     @empty
                         <div class="panel home-news-empty">
-                            <x-icon name="news" size="20"/>
-                            <p>No published news here yet</p>
+                            @unless($newsComingSoon)<x-icon name="news" size="20"/>@endunless
+                            <p>{{ $newsComingSoon ? 'News feature coming soon.' : 'No published news here yet' }}</p>
                         </div>
                     @endforelse
                 </div>
@@ -194,7 +204,7 @@
         @endif
 
         <div class="home-content-grid">
-        @if($enabled)
+        @if($enabled && $homeShows('marketplace'))
         <section class="homepage-section" aria-labelledby="market-title">
             <div class="section-heading">
                 <div><p class="section-label"><x-icon name="marketplace" size="15"/> Marketplace</p><h2 id="market-title">Latest in {{ $place }}</h2></div>
@@ -212,7 +222,7 @@
         </section>
         @endif
 
-        @if(app(\App\Support\BusinessDirectory::class)->enabled($site))
+        @if(app(\App\Support\BusinessDirectory::class)->enabled($site) && $homeShows('business-updates'))
             <section class="homepage-section" aria-labelledby="business-title">
                 <div class="section-heading">
                     <h2 id="business-title">Business updates</h2>
@@ -240,7 +250,7 @@
 
         </div>
 
-        @if(($homeModules['community'] ?? false) || ($homeModules['events'] ?? false) || ($homeModules['jobs'] ?? false))
+        @if((($homeModules['community'] ?? false) && $homeShows('community')) || (($homeModules['events'] ?? false) && $homeShows('events')) || (($homeModules['jobs'] ?? false) && $homeShows('jobs')))
             <section class="home-community-section" aria-labelledby="home-community-title">
                 <div class="home-community-heading">
                     <div>
@@ -249,11 +259,11 @@
                         
                     </div>
                     @unless($preview ?? false)
-                        @if($homeModules['community'] ?? false)<a class="text-link" href="{{ $homeBrowseLink('/community') }}">Explore discussions</a>@endif
+                        @if(($homeModules['community'] ?? false) && $homeShows('community'))<a class="text-link" href="{{ $homeBrowseLink('/community') }}">Explore discussions</a>@endif
                     @endunless
                 </div>
                 <div class="community-activity home-community-grid">
-                    @if($homeModules['community'] ?? false)
+                    @if(($homeModules['community'] ?? false) && $homeShows('community'))
                         <section class="home-community-card" aria-labelledby="home-discussions-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="discussions" size="22"/></span>
@@ -280,7 +290,7 @@
                             @endunless
                         </section>
                     @endif
-                    @if($homeModules['events'] ?? false)
+                    @if(($homeModules['events'] ?? false) && $homeShows('events'))
                         <section class="home-community-card" aria-labelledby="home-events-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="calendar" size="22"/></span>
@@ -311,7 +321,7 @@
                             @endunless
                         </section>
                     @endif
-                    @if($homeModules['jobs'] ?? false)
+                    @if(($homeModules['jobs'] ?? false) && $homeShows('jobs'))
                         <section class="home-community-card" aria-labelledby="home-jobs-title">
                             <header class="home-community-card-heading">
                                 <span class="home-community-card-icon" aria-hidden="true"><x-icon name="briefcase" size="22"/></span>

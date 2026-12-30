@@ -316,7 +316,9 @@ class SeoSettingsTest extends TestCase
             $this->get($host.'/sitemap.xml')->assertOk()->assertSee($host.'/privacy-overview')->assertDontSee('/policies');
         }
         config(['network.staging' => true]);
-        $this->get('https://canadamb.ca/')->assertOk()->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+        $this->get('https://canadamb.ca/')->assertForbidden()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('https://canadamb.ca/app.webmanifest')->assertForbidden();
+        $this->get('https://canadamb.ca/sw.js')->assertForbidden();
         $this->get('https://canadamb.ca/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
     }
 

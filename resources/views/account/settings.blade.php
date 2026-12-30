@@ -10,6 +10,19 @@
             @error('version')<p role="alert">{{ $message }} <a href="{{ \App\Support\LocationScope::detailUrl('/account/settings') }}">Reload settings</a></p>@enderror
             <div><button class="button button-primary">Save changes</button></div>
         </form>
+        <form id="homepage-preferences" class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/homepage') }}">
+            @csrf
+            <h2>Homepage &amp; recommendations</h2>
+            <div class="form-grid">
+                @foreach(\App\Support\HomepagePreferences::SECTIONS as $key => $label)
+                    <label class="checkbox"><input type="checkbox" name="sections[{{ $key }}]" value="1" @checked(\App\Support\HomepagePreferences::shows($member, $key))> {{ $label }}</label>
+                @endforeach
+            </div>
+            <div class="inline-actions">
+                <button class="button button-primary">Save preferences</button>
+                <button class="button button-outline" name="reset_homepage" value="1">Reset to defaults</button>
+            </div>
+        </form>
         @if($emailPreferences !== null)
             <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/email-preferences') }}">@csrf
                 <h2 id="email-notifications-heading" tabindex="-1" class="section-link-target">Email notifications</h2>
