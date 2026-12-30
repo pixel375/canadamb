@@ -2,12 +2,14 @@ import csv
 import hashlib
 import json
 import re
+import subprocess
+import sys
+from importlib.metadata import version as package_version
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from urllib.request import urlopen
-
-import duckdb
 
 RELEASE = "2026-12-16.0"
 SOURCE = f"s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/*.parquet"
@@ -125,21 +127,48 @@ def write_csv(path, keys, records):
         writer.writeheader()
         writer.writerows(records)
 
-connection = duckdb.connect(config={"threads": "6", "memory_limit": "1GB"})
-connection.execute("SET custom_extension_repository='https://extensions.duckdb.org'; INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2'; SET http_timeout=25; SET http_retries=0")
-clauses = [
-    "bbox.xmin BETWEEN ? AND ? AND bbox.ymin BETWEEN ? AND ?" for _ in BOXES
-]
-bounds = [value for xmin, ymin, xmax, ymax in BOXES.values() for value in (xmin, xmax, ymin, ymax)]
-rows = connection.execute(f"""
-    SELECT id, version, names.primary, basic_category, taxonomy.primary, taxonomy.hierarchy,
-           confidence, operating_status, addresses, websites, phones, CAST(sources AS JSON), bbox.xmin, bbox.ymin
-    FROM read_parquet(?, hive_partitioning=false)
-    WHERE ({') OR ('.join(clauses)})
-    LIMIT 8001
-""", [SOURCE, *bounds]).fetchall()
-if len(rows) > 8000:
-    raise SystemExit("Local scan exceeded its bounded row cap. No partial total was reported.")
+def read_places():
+    cli = Path(sys.executable).with_name("overturemaps")
+    rows = []
+    counts = {}
+    with TemporaryDirectory(prefix="overture-review-") as directory:
+        for city, bounds in BOXES.items():
+            target = Path(directory) / f"{city}.geojsonseq"
+            print(f"Downloading {city} Places for {RELEASE}", flush=True)
+            result = subprocess.run(
+                [str(cli), "download", "--bbox=" + ",".join(map(str, bounds)),
+                 "--type=place", "--release", RELEASE, "-f", "geojsonseq", "-o", str(target)],
+                timeout=130, check=True, capture_output=True, text=True,
+            )
+            if not target.exists():
+                raise SystemExit(f"The official client did not create an extract for {city}: {result.stderr.strip()}")
+            start = len(rows)
+            with target.open(encoding="utf-8") as fp:
+                for line in fp:
+                    record = line.lstrip("\x1e").strip()
+                    if not record:
+                        continue
+                    if len(rows) >= 8000:
+                        raise SystemExit("Local scan exceeded its bounded row cap. No partial total was reported.")
+                    feature = json.loads(record)
+                    props = feature["properties"]
+                    lon, lat = feature["geometry"]["coordinates"][:2]
+                    names = props.get("names") or {}
+                    taxonomy = props.get("taxonomy") or {}
+                    rows.append((
+                        feature.get("id") or props.get("id"), props.get("version"), names.get("primary"),
+                        props.get("basic_category"), taxonomy.get("primary"), taxonomy.get("hierarchy"),
+                        props.get("confidence"), props.get("operating_status"), props.get("addresses"),
+                        props.get("websites"), props.get("phones"), json.dumps(props.get("sources") or []),
+                        lon, lat,
+                    ))
+            counts[city] = len(rows) - start
+    return rows, counts
+
+try:
+    rows, downloaded_counts = read_places()
+except subprocess.CalledProcessError as error:
+    raise SystemExit(f"Overture Places download failed ({error.returncode}): {(error.stderr or error.stdout or '').strip()}") from error
 
 stats = {city: Counter() for city in BOXES}
 unmatched = 0
@@ -233,7 +262,9 @@ write_csv(out / "provenance.csv", ["external_key", "name", "location", "operatin
           "commercial_evidence_url", "source_reference"], selected)
 summary = {
     "release": RELEASE, "bounds_lon_lat": BOXES, "source": SOURCE,
-    "places_in_bounds": len(rows), "ambiguous_or_missing_target_locality": unmatched,
+    "official_client_version": package_version("overturemaps"),
+    "places_in_bounds": len(rows), "places_by_bounding_box": downloaded_counts,
+    "ambiguous_or_missing_target_locality": unmatched,
     "source_completeness_and_holds": {city: dict(stats[city]) for city in BOXES},
     "eligible_before_cap": {city: len(values) for city, values in pool.items()},
     "eligible_contact_completeness": {city: {"website": sum(bool(r["website"]) for r in values),
@@ -250,6 +281,7 @@ readme = f"""# Overture Maps Places review only
 
 Overture Maps Foundation, overturemaps.org. Release {RELEASE}, accessed 2026-12-30 (Bogotá).
 Source: {SOURCE}
+Downloaded with the official Overture Maps Python client ({package_version('overturemaps')}).
 Provider attribution and terms: {ATTRIBUTION}.
 Premises references support commercial-address screening only. The Overture status and confidence are source claims.
 This packet is a filtered, recategorized and deduplicated transformation for review. No non-Places Overture data was used.

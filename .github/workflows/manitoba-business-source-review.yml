@@ -1,9 +1,5 @@
 name: Overture Places Brandon and Virden review
-on:
-  push:
-    branches: [data/overture-places-brandon-virden]
-    paths:
-      - 'tools/review-overture-places.py'
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
@@ -19,7 +15,7 @@ jobs:
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
           python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install duckdb==1.4.3
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
           timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
         with:
