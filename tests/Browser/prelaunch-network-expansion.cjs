@@ -6,14 +6,14 @@ const community = 'http://virdenmb.localhost:8004';
 const name = 'VirdenMB Test Portal';
 const previewPassword = 'browser-expansion-preview-only';
 
-async function unlock(page, origin) {
+async function unlock(page, origin, expectedStatus = 200) {
     assert.equal((await page.goto(origin + '/')).status(), 403);
     await page.getByLabel('Preview password').fill(previewPassword);
     const [response] = await Promise.all([
         page.waitForResponse(response => response.url() === origin + '/' && response.request().isNavigationRequest()),
         page.getByRole('button', { name: 'Continue', exact: true }).click(),
     ]);
-    assert.equal(response.status(), 200);
+    assert.equal(response.status(), expectedStatus);
 }
 
 (async () => {
@@ -62,7 +62,7 @@ async function unlock(page, origin) {
         assert.equal(preview.status(), 200);
         assert.match(preview.headers()['x-robots-tag'], /noindex/);
         assert.match(await preview.text(), /VirdenMB Test Portal/);
-        assert.equal((await page.request.get(community + '/')).status(), 404);
+        await unlock(page, community, 404);
         await page.goto(editUrl);
 
         const setStatus = async status => {
@@ -80,11 +80,13 @@ async function unlock(page, origin) {
         await page.getByText('Community status updated.', { exact: true }).waitFor();
         assert.equal(await page.locator('select[name="status"]').inputValue(), 'active');
 
-        assert.equal((await page.request.get(community + '/account/messages')).status(), 403);
-        assert.equal((await page.request.get(community + '/sw.js')).status(), 403);
-        const robots = await page.request.get(community + '/robots.txt');
+        const guest = await browser.newPage({ serviceWorkers: 'block' });
+        assert.equal((await guest.request.get(community + '/')).status(), 403);
+        assert.equal((await guest.request.get(community + '/account/messages')).status(), 403);
+        assert.equal((await guest.request.get(community + '/sw.js')).status(), 403);
+        const robots = await guest.request.get(community + '/robots.txt');
         assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
-        const manifestResponse = await page.request.get(community + '/app.webmanifest');
+        const manifestResponse = await guest.request.get(community + '/app.webmanifest');
         assert.equal(manifestResponse.status(), 200);
         assert.match(manifestResponse.headers()['x-robots-tag'], /noindex/);
         const manifest = await manifestResponse.json();
@@ -94,10 +96,10 @@ async function unlock(page, origin) {
         for (const icon of manifest.icons) {
             const url = new URL(icon.src, community);
             assert.equal(url.origin, community);
-            assert.match((await page.request.get(url.href)).headers()['content-type'], /image\/png/);
+            assert.match((await guest.request.get(url.href)).headers()['content-type'], /image\/png/);
         }
 
-        await unlock(page, community);
+        await guest.close();
         assert.equal((await page.goto(community + '/sitemap.xml')).status(), 404);
         const worker = await page.goto(community + '/sw.js');
         assert.equal(worker.status(), 200);
@@ -141,8 +143,8 @@ async function unlock(page, origin) {
         await page.goto(editUrl);
         await setStatus('disabled');
         await page.getByText('Community status updated.', { exact: true }).waitFor();
-        assert.equal((await page.request.get(community + '/')).status(), 404);
-        assert.equal((await page.request.get(network + '/')).status(), 200);
+        assert.equal((await page.goto(community + '/')).status(), 404);
+        assert.equal((await page.goto(network + '/')).status(), 200);
         console.log('PASS: third portal draft, password gate, activation, shared sign-in, PWA, contact, admin, OG and disable');
     } finally {
         await browser.close();
