@@ -28,11 +28,11 @@ async function unlock(page, origin) {
         await page.waitForURL(url => url.pathname !== '/login');
         await page.goto(network + '/admin/communities/new');
         await page.getByLabel('Public name').fill(name);
-        await page.getByLabel('Domain', { exact: true }).fill(new URL(community).hostname);
-        const locations = page.getByLabel('Manitoba location');
+        await page.locator('input[name="domain"]').fill(new URL(community).hostname);
+        const locations = page.locator('select[name="location_id"]');
         const virden = await locations.locator('option').filter({ hasText: /^Virden ·/ }).getAttribute('value');
         await locations.selectOption(virden);
-        await page.getByLabel('Site description').fill('Disposable third portal for network readiness checks.');
+        await page.locator('textarea[name="description"]').fill('Disposable third portal for network readiness checks.');
         await page.getByRole('button', { name: 'Create draft', exact: true }).click();
         await page.waitForURL(/\/admin\/communities\/\d+$/);
         const editUrl = page.url();
