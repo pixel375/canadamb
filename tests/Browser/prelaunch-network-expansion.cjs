@@ -128,7 +128,7 @@ async function unlock(page, origin, expectedStatus = 200) {
         }
 
         assert.equal((await page.goto(network + '/admin/readiness/content?portal=virdenmb.localhost')).status(), 200);
-        assert.equal(await page.getByLabel('Portal', { exact: true }).inputValue(), 'virdenmb.localhost');
+        assert.equal(await page.locator('select[name="portal"]').inputValue(), 'virdenmb.localhost');
         await page.goto(network + '/admin/og-images');
         await page.getByRole('navigation', { name: 'Website to manage' }).getByRole('link', { name, exact: true }).click();
         const market = page.getByRole('region', { name: 'Marketplace', exact: true });
