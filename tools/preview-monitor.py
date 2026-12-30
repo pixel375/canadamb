@@ -1,6 +1,22 @@
 """Bounded phase-aware probes. No response bodies or signal output to logs."""
 
-HOSTS = ("canadamb.ca", "brandonmb.ca")
+import os
+import re
+
+
+BASE_HOSTS = ("canadamb.ca", "brandonmb.ca")
+
+
+def configured_hosts(extra=""):
+    domains = tuple(sorted({host.strip() for host in extra.split(",") if host.strip()} - set(BASE_HOSTS)))
+    if len(domains) > 12 or any(len(host) > 253 or not re.fullmatch(
+        r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host
+    ) for host in domains):
+        raise ValueError("Invalid additional monitoring hostnames.")
+    return BASE_HOSTS + domains
+
+
+HOSTS = configured_hosts(os.environ.get("PRIVATE_MONITOR_ADDITIONAL_HOSTS", ""))
 
 
 def classify(status, password_form):
@@ -136,8 +152,11 @@ def classify_sample(host, phase, observations):
                         for item in (home, messages, admin, register, sitemap)]
                        + [classify_robots(*robots[:3])])
     status, body, header, _ = home
-    portal = b"canadamb" if host == HOSTS[0] else b"brandonmb"
-    signals = [classify_public(status, portal in body.lower(), b'name="preview_password"' in body)]
+    brand = {BASE_HOSTS[0]: b"canadamb", BASE_HOSTS[1]: b"brandonmb"}.get(host)
+    expected_portal = brand in body.lower() if brand else (
+        b'href="https://' + host.encode("ascii") + b'/"' in body.lower()
+    )
+    signals = [classify_public(status, expected_portal, b'name="preview_password"' in body)]
     if status == 200 and ("noindex" in header.lower()) == (phase == "indexing"):
         signals.append("gate_unconfirmed" if phase == "indexing" else "suspected_exposure")
     for status, _, _, location in (messages, admin):

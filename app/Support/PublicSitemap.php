@@ -100,7 +100,7 @@ final class PublicSitemap
         }
 
         return match ($module) {
-            'marketplace' => app(Marketplace::class)->visible($site),
+            'marketplace' => app(Marketplace::class)->visible($site)->where('published_at', '<=', now()),
             'real-estate' => config('network.real_estate_public_listings') ? PublicProperties::visible($site) : null,
             'businesses' => app(BusinessDirectory::class)->visible($site),
             'news' => app(News::class)->visible($site->location_id)

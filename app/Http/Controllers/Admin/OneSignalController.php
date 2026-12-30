@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\ActivePortals;
 use App\Support\OneSignalCredentials;
+use App\Support\OneSignalIdentity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 final class OneSignalController extends Controller
@@ -22,7 +25,11 @@ final class OneSignalController extends Controller
     {
         $this->guard($request);
 
-        return response()->view('admin.onesignal', ['state' => OneSignalCredentials::status(), 'apps' => config('onesignal.apps')])
+        return response()->view('admin.onesignal', [
+            'state' => OneSignalCredentials::status(),
+            'apps' => OneSignalIdentity::apps(),
+            'portals' => ActivePortals::sites(),
+        ])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -37,7 +44,7 @@ final class OneSignalController extends Controller
             $request->query->remove($field);
         }
         $data = $request->validate([
-            'host' => 'required|in:canadamb.ca,brandonmb.ca',
+            'host' => ['required', Rule::in(array_keys(OneSignalIdentity::apps()))],
             'action' => 'required|in:replace,remove',
             'version' => 'required|string|size:64',
             'confirm_change' => 'accepted',

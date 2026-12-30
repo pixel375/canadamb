@@ -31,8 +31,8 @@ final class RecordOperationalMonitoring extends Command
                 return self::FAILURE;
             }
             if ($this->argument('mode') === 'gates') {
-                $input = stream_get_contents(STDIN, 1025);
-                if (strlen($input) > 1024) {
+                $input = stream_get_contents(STDIN, 16385);
+                if (strlen($input) > 16384) {
                     return self::FAILURE;
                 }
                 $signals = json_decode($input, true, 8, JSON_THROW_ON_ERROR);

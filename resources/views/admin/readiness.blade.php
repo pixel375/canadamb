@@ -73,7 +73,7 @@
     @can('manage-theme')
         <section class="panel form-stack readiness-panel mt-4"><h2>Private scheduled monitoring</h2>
             <p class="field-note">Latest observations only; scheduled checks may be delayed. Gate observations older than 45 minutes and daily observations older than 36 hours require review. Security reviews do not close automatically. No incident details are sent to GitHub.</p>
-            @foreach(\App\Support\PrivateOperationalMonitor::HOSTS as $host)
+            @foreach(\App\Support\PrivateOperationalMonitor::hosts() as $host)
                 @php($gate = $monitoring['gates'][$host] ?? [])
                 @php($freshness = \App\Support\PrivateOperationalMonitor::gateFreshness($gate))
                 @php($signal = $gate['open'] ?? $gate['last'] ?? 'Unavailable')

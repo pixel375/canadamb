@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\LaunchTerms;
@@ -61,15 +62,27 @@ final class TurnstileTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_owner_tests_both_sites_before_enabling_and_saves_versioned_configuration(): void
+    public function test_owner_tests_every_active_site_before_enabling_and_saves_versioned_configuration(): void
     {
+        $third = Site::create([
+            'code' => 'virden', 'name' => 'VirdenMB', 'status' => 'active',
+            'location_id' => Location::where('slug', 'virden')->sole()->id,
+            'description' => 'Virden community', 'subtitle' => 'Manitoba', 'tagline' => 'Virden community',
+            'accent' => ['type' => 'solid', 'colors' => ['#123456']],
+        ]);
+        $third->domain()->create(['host' => 'virdenmb.test']);
+
         Http::fake(function (ClientRequest $request) {
             $this->assertSame(Turnstile::VERIFY_URL, $request->url());
             $this->assertSame(self::SECRET_KEY, $request['secret']);
 
             return Http::response([
                 'success' => true,
-                'hostname' => $request['response'] === 'probe-canada' ? 'canadamb.ca' : 'brandonmb.ca',
+                'hostname' => match ($request['response']) {
+                    'probe-canada' => 'canadamb.ca',
+                    'probe-brandon' => 'brandonmb.ca',
+                    'probe-virden' => 'virdenmb.test',
+                },
                 'action' => Turnstile::TEST_ACTION,
             ]);
         });
@@ -94,6 +107,11 @@ final class TurnstileTest extends TestCase
             ->assertSessionHasErrors(Turnstile::ERROR);
         $this->post(self::BRANDON.self::TEST, [Turnstile::FIELD => 'probe-brandon'])
             ->assertRedirect()->assertSessionHasNoErrors();
+        $this->put(self::MAIN.self::SETTINGS, $this->settingsInput(true))->assertRedirect()
+            ->assertSessionHasErrors(Turnstile::ERROR);
+        $this->get('https://virdenmb.test'.self::TEST)->assertOk()->assertSee(self::SITE_KEY);
+        $this->post('https://virdenmb.test'.self::TEST, [Turnstile::FIELD => 'probe-virden'])
+            ->assertRedirect()->assertSessionHasNoErrors();
         $input = $this->settingsInput(true);
         $this->put(self::MAIN.self::SETTINGS, $input)->assertRedirect()->assertSessionHasNoErrors();
         $this->put(self::MAIN.self::SETTINGS, $input)->assertRedirect()->assertSessionHasErrors('configuration_version');
@@ -109,7 +127,9 @@ final class TurnstileTest extends TestCase
         $this->assertFalse($published['groups']['community']);
         $this->assertStringNotContainsString(self::SECRET_KEY, json_encode($published, JSON_THROW_ON_ERROR));
         $this->assertStringNotContainsString('probe-brandon', DB::table('audit_logs')->where('action', 'turnstile.host_verified')->pluck('context')->implode(''));
-        Http::assertSentCount(2);
+        $third->update(['status' => 'disabled']);
+        $this->get('https://virdenmb.test'.self::TEST)->assertNotFound();
+        Http::assertSentCount(3);
     }
 
     public function test_invalid_identity_verification_recovers_locally_and_never_flashes_token(): void

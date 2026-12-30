@@ -135,7 +135,7 @@
             </button>
         @endunless
         <a class="brand" href="{{ $isPreview ? url()->current() : $browseLink('/') }}" aria-label="{{ $site->name }} home">
-            @php($headerLogo = \App\Support\NetworkBranding::headerUrl($networkSettings) ?? $site->logo_url)
+            @php($headerLogo = $site->isNetwork() ? (\App\Support\NetworkBranding::headerUrl($networkSettings) ?? $site->logo_url) : ($site->logo_url ?? \App\Support\NetworkBranding::headerUrl($networkSettings)))
             @if($headerLogo)
                 <img src="{{ $headerLogo }}" width="42" height="42" alt="">
             @else

@@ -38,7 +38,7 @@
         @method('PUT')
         <input type="hidden" name="configuration_version" value="{{ \App\Support\NetworkSettings::stateVersion($state) }}">
         <h2>Turnstile verification</h2>
-        <p class="field-note">Add both domains to one Managed widget in Cloudflare. Save the public key with verification off, then test both websites. Each successful test is valid for 24 hours.</p>
+        <p class="field-note">Add each active domain to the Managed widget in Cloudflare, then test its website. Each successful test is valid for 24 hours.</p>
         <label>Public site key
             <input name="turnstile_site_key" type="text" value="{{ $verificationSiteKey }}" maxlength="128" autocomplete="off" spellcheck="false">
         </label>
@@ -47,10 +47,11 @@
             <p class="notice">The hosting emergency override has paused visitor verification.</p>
         @endif
         <ul class="form-stack" aria-label="Verification tests">
-            @foreach(\App\Support\Turnstile::TEST_HOSTS as $host => $label)
+            @foreach($turnstile->testSites() as $testSite)
+                @php($host = $testSite->domain->host)
                 <li>
-                    <a href="https://{{ $host }}{{ route('admin.turnstile.test.show', absolute: false) }}" target="_blank" rel="noopener">Test {{ $label }} (opens in new tab)</a>
-                    <span class="field-note"> · {{ $verificationHosts[$host] ? 'Verified' : 'Test required' }}</span>
+                    <a href="{{ \App\Support\NetworkUrl::to($testSite, route('admin.turnstile.test.show', absolute: false)) }}" target="_blank" rel="noopener">Test {{ $testSite->name }} (opens in new tab)</a>
+                    <span class="field-note"> · {{ ($verificationHosts[$host] ?? false) ? 'Verified' : 'Test required' }}</span>
                 </li>
             @endforeach
         </ul>

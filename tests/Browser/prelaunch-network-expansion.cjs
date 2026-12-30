@@ -1,0 +1,126 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+const network = 'http://canadamb.localhost:8004';
+const community = 'http://virdenmb.localhost:8004';
+const name = 'VirdenMB Test Portal';
+const previewPassword = 'browser-expansion-preview-only';
+
+async function unlock(page, origin) {
+    assert.equal((await page.goto(origin + '/')).status(), 403);
+    await page.getByLabel('Preview password').fill(previewPassword);
+    const [response] = await Promise.all([
+        page.waitForResponse(response => response.url() === origin + '/' && response.request().isNavigationRequest()),
+        page.getByRole('button', { name: 'Continue', exact: true }).click(),
+    ]);
+    assert.equal(response.status(), 200);
+}
+
+(async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+        await unlock(page, network);
+        await page.goto(network + '/login');
+        await page.getByLabel('Email').fill('browser-admin@example.test');
+        await page.locator('input[name="password"]').fill('browser-qa-admin-password-only');
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+        await page.waitForURL(url => url.pathname !== '/login');
+        await page.goto(network + '/admin/communities/new');
+        await page.locator('[name="name"]').fill(name);
+        await page.locator('[name="domain"]').fill(new URL(community).hostname);
+        const locations = page.locator('[name="location_id"]');
+        const virden = await locations.locator('option').filter({ hasText: /^Virden ·/ }).getAttribute('value');
+        await locations.selectOption(virden);
+        await page.locator('[name="description"]').fill('Disposable third portal for network readiness checks.');
+        await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+        await page.waitForURL(/\/admin\/communities\/\d+$/);
+        const editUrl = page.url();
+        const previewUrl = await page.getByRole('link', { name: 'Preview portal' }).getAttribute('href');
+        const preview = await page.request.get(network + previewUrl);
+        assert.equal(preview.status(), 200);
+        assert.match(preview.headers()['x-robots-tag'], /noindex/);
+        assert.match(await preview.text(), /VirdenMB Test Portal/);
+        assert.equal((await page.request.get(community + '/')).status(), 404);
+
+        const setStatus = async status => {
+            await page.locator('select[name="status"]').selectOption(status);
+            await page.getByRole('button', { name: 'Update status', exact: true }).click();
+        };
+        await setStatus('active');
+        await page.getByText(/Confirm DNS routing and HTTPS/).waitFor();
+        await page.locator('input[name="dns"]').check();
+        await page.locator('input[name="tls"]').check();
+        await page.getByRole('button', { name: 'Save operator confirmations', exact: true }).click();
+        await page.waitForLoadState();
+        await setStatus('active');
+        await page.waitForURL(editUrl);
+        await page.getByText('Community status updated.', { exact: true }).waitFor();
+        assert.equal(await page.locator('select[name="status"]').inputValue(), 'active');
+
+        assert.equal((await page.request.get(community + '/account/messages')).status(), 403);
+        assert.equal((await page.request.get(community + '/sw.js')).status(), 403);
+        const robots = await page.request.get(community + '/robots.txt');
+        assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
+        const manifestResponse = await page.request.get(community + '/app.webmanifest');
+        assert.equal(manifestResponse.status(), 200);
+        assert.match(manifestResponse.headers()['x-robots-tag'], /noindex/);
+        const manifest = await manifestResponse.json();
+        assert.equal(manifest.name, name);
+        assert.equal(manifest.scope, '/');
+        assert.equal(new URL(manifest.start_url, community).origin, community);
+        for (const icon of manifest.icons) {
+            const url = new URL(icon.src, community);
+            assert.equal(url.origin, community);
+            assert.match((await page.request.get(url.href)).headers()['content-type'], /image\/png/);
+        }
+
+        await unlock(page, community);
+        assert.equal((await page.request.get(community + '/sitemap.xml')).status(), 404);
+        const worker = await page.request.get(community + '/sw.js');
+        assert.equal(worker.status(), 200);
+        assert.match(await worker.text(), /new URL\(event.request.url\).origin !== self.location.origin/);
+        const loggedIn = await page.goto(community + '/account/listings');
+        assert.equal(loggedIn.status(), 200);
+        assert.equal(new URL(page.url()).origin, community);
+        assert.equal(new URL(page.url()).pathname, '/account/listings');
+
+        for (const width of [390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' });
+            assert.equal((await page.goto(community + '/contact')).status(), 200);
+            assert.equal(await page.locator('a[data-contact-email][data-address="browser-support@example.test"]').count() > 0, true);
+            assert.equal(await page.locator('[data-turnstile-action="contact"]').count(), 1);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        assert.equal((await page.goto(network + '/admin/settings')).status(), 200);
+        const testLink = page.getByRole('link', { name: /Test VirdenMB Test Portal/ });
+        assert.equal(await testLink.getAttribute('href'), community + '/admin/settings/turnstile/test');
+        assert.equal((await page.goto(community + '/admin/settings/turnstile/test')).status(), 200);
+        assert.equal(await page.locator('[data-turnstile-action="owner-test"]').count(), 1);
+        for (const path of ['/admin/seo', '/admin/og-images', '/admin/announcements', '/admin/readiness']) {
+            assert.equal((await page.goto(network + path)).status(), 200);
+            assert.match(await page.locator('main').innerText(), /VirdenMB Test Portal|virdenmb\.localhost/, path);
+        }
+
+        await page.goto(network + '/admin/og-images');
+        await page.getByRole('navigation', { name: 'Website to manage' }).getByRole('link', { name, exact: true }).click();
+        const market = page.getByRole('region', { name: 'Marketplace', exact: true });
+        await market.locator('input[type="file"]').setInputFiles('test-results/discussion-portrait.png');
+        await market.getByRole('button', { name: 'Save image', exact: true }).click();
+        await market.getByText('Section image', { exact: true }).waitFor();
+        await page.goto(community + '/marketplace');
+        const og = new URL(await page.locator('meta[property="og:image"]').getAttribute('content'));
+        assert.equal(og.origin, community);
+        assert.match(og.pathname, /^\/share-images\/fallback\/marketplace\/[a-f0-9]{64}\.jpg$/);
+
+        await page.goto(editUrl);
+        await setStatus('disabled');
+        await page.getByText('Community status updated.', { exact: true }).waitFor();
+        assert.equal((await page.request.get(community + '/')).status(), 404);
+        assert.equal((await page.request.get(network + '/')).status(), 200);
+        console.log('PASS: third portal draft, password gate, activation, shared sign-in, PWA, contact, admin, OG and disable');
+    } finally {
+        await browser.close();
+    }
+})().catch(error => { console.error(error); process.exitCode = 1; });

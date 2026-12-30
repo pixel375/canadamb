@@ -12,12 +12,37 @@ final class OneSignalIdentity
 
     public const SCOPE = '/push/onesignal/';
 
-    public static function appId(string $host): ?string
+    public static function apps(): array
     {
         $apps = config('onesignal.apps', []);
-        $id = $apps[$host]['id'] ?? null;
+        $encoded = config('onesignal.additional_app_ids');
+        $additional = is_string($encoded) && strlen($encoded) <= 8192 ? json_decode($encoded, true) : null;
+        if (! is_array($additional) || count($additional) > 32) {
+            return $apps;
+        }
 
-        return is_string($id) && preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $id) ? $id : null;
+        $used = array_column($apps, 'id');
+        foreach ($additional as $host => $id) {
+            if (is_string($host) && strlen($host) <= 253 && preg_match('/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/', $host)
+                && ! isset($apps[$host]) && self::validAppId($id) && ! in_array($id, $used, true)) {
+                $apps[$host] = ['id' => $id];
+                $used[] = $id;
+            }
+        }
+
+        return $apps;
+    }
+
+    public static function appId(string $host): ?string
+    {
+        $id = self::apps()[$host]['id'] ?? null;
+
+        return self::validAppId($id) ? $id : null;
+    }
+
+    private static function validAppId(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D', $id) === 1;
     }
 
     // The manual owner-only test capability is distinct from automatic delivery.
@@ -49,7 +74,7 @@ final class OneSignalIdentity
         if ($storedRequired && ($stored === null || OneSignalCredentials::api($host) === null)) {
             return null;
         }
-        $encoded = $stored !== null ? base64_encode($stored) : (config('onesignal.apps', [])[$host]['identity_key'] ?? null);
+        $encoded = $stored !== null ? base64_encode($stored) : (self::apps()[$host]['identity_key'] ?? null);
         $aliasKey = config('app.key');
         if (! $id || ! is_string($encoded) || strlen($encoded) > 5500 || ! is_string($aliasKey) || strlen($aliasKey) < 32) {
             return null;

@@ -15,6 +15,11 @@ final class PrivateOperationalMonitor
 
     public const STATES = ['healthy', 'security_review', 'availability_review', 'gate_review', 'inconclusive', 'defer_availability'];
 
+    public static function hosts(): array
+    {
+        return array_values(array_unique(array_merge(self::HOSTS, ActivePortals::sites()->map(fn ($site) => $site->domain->host)->all())));
+    }
+
     public static function gateFreshness(array $gate): string
     {
         $observedAt = $gate['observed_at'] ?? null;
@@ -29,7 +34,7 @@ final class PrivateOperationalMonitor
     private static function observationGaps(array $state): array
     {
         $gaps = [];
-        foreach (self::HOSTS as $host) {
+        foreach (self::hosts() as $host) {
             $freshness = self::gateFreshness($state['gates'][$host] ?? []);
             if ($freshness !== 'fresh') {
                 $gaps[$host] = $freshness;
@@ -120,7 +125,9 @@ final class PrivateOperationalMonitor
 
     public function recordGates(array $signals, bool $releaseActive): void
     {
-        if (array_keys($signals) !== self::HOSTS) {
+        $hosts = array_keys($signals);
+        if (array_slice($hosts, 0, count(self::HOSTS)) !== self::HOSTS
+            || count($hosts) > count(self::HOSTS) + 12 || array_diff($hosts, self::hosts())) {
             throw new RuntimeException('Invalid monitoring hosts.');
         }
         foreach ($signals as $signal) {

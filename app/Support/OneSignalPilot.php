@@ -73,7 +73,7 @@ final class OneSignalPilot
                 ->connectTimeout(3)->timeout(8)->post(self::API.'/notifications?c=push', [
                     'app_id' => $identity['app_id'],
                     'include_subscription_ids' => [$subscription],
-                    'headings' => ['en' => $host === 'canadamb.ca' ? 'CanadaMB' : 'BrandonMB'],
+                    'headings' => ['en' => ActivePortals::sites()->first(fn ($site) => $site->domain->host === $host)?->name ?? 'CanadaMB'],
                     'contents' => ['en' => $activity ? 'You have new activity. Open the app to view it.' : 'Private OneSignal test notification.'],
                     'url' => 'https://'.$host.($activity ? ($messagesOnly ? '/account/messages' : '/account/notifications') : '/account/notifications/onesignal'),
                     'ttl' => 300,

@@ -32,7 +32,7 @@ final class LaunchGovernance
         $supportMatches = self::primaryContactMatches($main?->contact_email);
         $portalContacts = [];
         $push = [];
-        foreach (PreviewContentReview::HOSTS as $host) {
+        foreach (PrivateOperationalMonitor::hosts() as $host) {
             $site = $portals->get($host);
             $portalContacts[$host] = $site !== null && self::primaryContactMatches($site->contact_email ?: $main?->contact_email);
             $push[$host] = $site !== null && OneSignalActivity::memberAvailable($site);

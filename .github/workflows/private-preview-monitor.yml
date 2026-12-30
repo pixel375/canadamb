@@ -87,6 +87,8 @@ jobs:
           persist-credentials: false
       - name: Bounded external observations without credentials
         if: github.event.schedule != '13 12 * * *'
+        env:
+          PRIVATE_MONITOR_ADDITIONAL_HOSTS: ${{ vars.PRIVATE_MONITOR_ADDITIONAL_HOSTS }}
         run: |
           set -Eeuo pipefail
           umask 077

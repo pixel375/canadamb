@@ -12,6 +12,7 @@ return [
             'identity_key' => env('BRANDONMB_ONESIGNAL_IDENTITY_KEY'),
         ],
     ],
+    'additional_app_ids' => env('CANADAMB_ONESIGNAL_PORTAL_APP_IDS', '{}'),
     // Preparation only. Do not load the SDK or send notifications.
     'private_pilot' => false,
     // Explicit, authenticated owner test only. No ordinary sender or guest SDK.

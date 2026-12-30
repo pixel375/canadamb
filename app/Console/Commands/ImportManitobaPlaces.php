@@ -202,6 +202,31 @@ class ImportManitobaPlaces extends Command
         if ($inventory->count() > 5000) {
             throw new RuntimeException('Location inventory exceeds the bounded collision review limit.');
         }
+        $censusRows = $evidence['census_inventory'] ?? [];
+        if (! is_array($censusRows) || ! array_is_list($censusRows) || count($censusRows) > 100) {
+            throw new RuntimeException('Invalid or unbounded census inventory.');
+        }
+        $census = [];
+        $locationsByName = $inventory->groupBy(fn (Location $place) => $this->normalizedName(['name' => $place->name]));
+        foreach ($censusRows as $row) {
+            if (! is_array($row) || ! is_string($row['dguid'] ?? null)
+                || ! preg_match('/^(?:2021S051146|2021A000646)[0-9]{4}$/D', $row['dguid'])
+                || isset($census[$row['dguid']]) || ! is_string($row['name'] ?? null)
+                || trim($row['name']) === '' || mb_strlen($row['name']) > 100 || preg_match('/\p{C}/u', $row['name'])
+                || ! is_int($row['population'] ?? null) || $row['population'] < 2000) {
+                throw new RuntimeException('Invalid or repeated census inventory row.');
+            }
+            $matches = $locationsByName->get($this->normalizedName($row), collect());
+            $matchesSelectable = $matches->filter(fn (Location $place) => $place->selectable);
+            $status = match (true) {
+                $matches->count() > 1 => 'multiple_same_name',
+                $matchesSelectable->isNotEmpty() => 'selectable_exact_name',
+                $matches->isNotEmpty() => 'not_selectable',
+                default => 'no_exact_name',
+            };
+            $census[$row['dguid']] = $row + ['status' => $status,
+                'canonical_slug' => $status === 'selectable_exact_name' ? $matchesSelectable->first()->slug : null];
+        }
         $results = [];
         foreach ($selected as $id => $record) {
             $existing = $inventory->first(fn (Location $place) => $sourceId !== null && (int) $place->source_id === (int) $sourceId && $place->source_key === $id);
@@ -220,6 +245,9 @@ class ImportManitobaPlaces extends Command
         }
         $this->line(json_encode(['csv_sha256' => $checksum, 'candidate_count' => count($selected),
             'results' => $results, 'decision' => 'unreviewed'], JSON_THROW_ON_ERROR));
+        foreach ($census as $row) {
+            $this->line(json_encode($row, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        }
         $this->info('Read-only collision review. No records written; no import approval.');
     }
 

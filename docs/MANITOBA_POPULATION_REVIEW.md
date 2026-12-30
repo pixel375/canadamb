@@ -138,3 +138,10 @@ The one-shot hostinger-approved-community-import workflow waits for exact-main s
 ## Actual private import receipt — 2026-12-12
 
 v0.9.167 ae8c9a7b1379bb540537535b3f0174ef51ec5a67 all five CI/source runs passed, guarded deployment 49001324438 all four jobs passed. Actual import 49000280033 job 150724818535 confirmed fresh collision validation, selected dry run, transactional apply, and separate read-only verification of all 12 approved source IDs with selectable state and coordinates at 17:22:07 UTC. Both private gates passed afterward. All 18 held cases excluded. B15/A12 completed; do not repeat import.
+
+
+## Network expansion inventory
+
+The read-only population workflow now lists each published 2021 population-centre and designated-place geography at or above 2,000 and compares its exact name with the live Manitoba location catalogue on the independently verified active release. Each receipt includes the official DGUID, count, selectability or collision status, and the existing canonical slug for a unique selectable match. Compare same-name geography rows together. A missing exact name calls for an alias, boundary and CGNDB identity check. It provides no authority to insert a row. Census-subdivision and First Nation reserve boundaries remain in the separate classification above.
+
+The production receipt continues to verify the exact CGNDB archive and CSV. Community candidates use the existing checksum-bound `locations:import-cgn` review path. Keep previously approved identifiers, valid communities below 2,000, and Other/Rural unchanged. Use the official dates and same-source geography types when refreshing the comparison.

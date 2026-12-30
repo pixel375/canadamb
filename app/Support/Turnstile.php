@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Site;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -35,8 +36,6 @@ final class Turnstile
         'contact' => 'Contact form',
         'reports' => 'Content and Marketplace reports',
     ];
-
-    public const TEST_HOSTS = ['canadamb.ca' => 'CanadaMB', 'brandonmb.ca' => 'BrandonMB'];
 
     private const ACTIONS = [
         'register' => 'identity',
@@ -109,11 +108,16 @@ final class Turnstile
         return $profile !== null && hash_equals($profile, (string) ($published['profile'] ?? ''));
     }
 
+    public function testSites(): Collection
+    {
+        return ActivePortals::sites();
+    }
+
     public function testHost(Request $request): ?string
     {
         $host = $this->trustedHost($request);
 
-        return $host !== null && isset(self::TEST_HOSTS[$host]) ? $host : null;
+        return $host !== null && $request->attributes->get('site')->status === 'active' ? $host : null;
     }
 
     private function trustedHost(Request $request): ?string
@@ -163,7 +167,7 @@ final class Turnstile
                 return false;
             }
 
-            // Siteverify replay detection is eventually consistent. Both hosts
+            // Siteverify replay detection is eventually consistent. All portals
             // use the same atomic database cache entry across requests and workers.
             return Cache::store('database')->add('turnstile:redeemed:'.hash('sha256', $token), true, 300);
         } catch (Throwable) {
@@ -184,7 +188,7 @@ final class Turnstile
 
     public function verifiedHosts(string $siteKey): array
     {
-        $verified = array_fill_keys(array_keys(self::TEST_HOSTS), false);
+        $verified = $this->testSites()->mapWithKeys(fn (Site $site) => [$site->domain->host => false])->all();
         $profile = $this->credentialProfile($siteKey);
         if ($profile === null) {
             return $verified;
@@ -195,7 +199,7 @@ final class Turnstile
                 $verified[$host] = Cache::store('database')->get($this->proofKey($host, $profile)) === true;
             }
         } catch (Throwable) {
-            return array_fill_keys(array_keys(self::TEST_HOSTS), false);
+            return array_fill_keys(array_keys($verified), false);
         }
 
         return $verified;
@@ -204,7 +208,7 @@ final class Turnstile
     public function recordHostTest(string $host): bool
     {
         $profile = $this->credentialProfile($this->siteKey());
-        if ($profile === null || ! isset(self::TEST_HOSTS[$host])) {
+        if ($profile === null || ! $this->testSites()->contains(fn (Site $site) => $site->domain->host === $host)) {
             return false;
         }
 

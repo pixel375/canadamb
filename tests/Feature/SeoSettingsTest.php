@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CommunityThread;
 use App\Models\Listing;
 use App\Models\Location;
 use App\Models\NewsSource;
@@ -47,11 +48,83 @@ class SeoSettingsTest extends TestCase
         }
     }
 
+    public function test_a_new_portal_uses_public_scope_and_canonical_inventory_only_after_opening(): void
+    {
+        $site = $this->thirdPortal();
+        $host = 'https://virdenmb.test';
+        $network = 'https://canadamb.ca';
+        $seller = User::factory()->create();
+        $listing = function (string $status, $published, $expires, ?int $place = null) use ($site, $seller): Listing {
+            $item = Listing::create([
+                'user_id' => $seller->id, 'location_id' => $place ?? $site->location_id,
+                'title' => 'Scope fixture', 'description' => 'A disposable listing scope fixture.',
+                'category' => 'furniture', 'price_cents' => 1200, 'condition' => 'good', 'status' => $status,
+            ]);
+            $item->forceFill(['published_at' => $published, 'expires_at' => $expires])->save();
+
+            return $item;
+        };
+        $public = $listing('active', now()->subHour(), now()->addDay());
+        $removed = $listing('removed', now()->subHour(), now()->addDay());
+        $rejected = $listing('rejected', null, null);
+        $expired = $listing('active', now()->subDays(3), now()->subDay());
+        $future = $listing('active', now()->addHour(), now()->addDay());
+        $undated = $listing('active', null, now()->addDay());
+        $other = $listing('active', now()->subHour(), now()->addDay(), Location::where('slug', 'winnipeg')->sole()->id);
+        $thread = CommunityThread::create([
+            'author_id' => $seller->id, 'location_id' => $site->location_id, 'title' => 'Private thread fixture',
+            'body' => 'This discussion is still pending.', 'category' => 'general',
+        ]);
+
+        config([
+            'network.prelaunch' => true, 'network.prelaunch_password_hash' => null,
+            'network.prelaunch_ips' => ['127.0.0.1'], 'network.staging' => false, 'network.public_indexing_enabled' => false,
+        ]);
+        foreach ([$network, $host] as $origin) {
+            $this->get($origin.'/sitemap.xml')->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->get($origin.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');
+        }
+
+        config(['network.prelaunch' => false, 'network.public_indexing_enabled' => true]);
+        $path = '/marketplace/'.$public->id;
+        $this->get($network.$path)->assertOk()->assertSee('<link rel="canonical" href="'.$host.$path.'">', false);
+        $this->get($host.$path)->assertOk()->assertSee('<link rel="canonical" href="'.$host.$path.'">', false);
+        $this->get($host.'/robots.txt')->assertOk()->assertSee('Sitemap: '.$host.'/sitemap.xml');
+        $local = $this->get($host.'/sitemap.xml')->assertOk()->assertSee('<loc>'.$host.$path.'</loc>', false);
+        $main = $this->get($network.'/sitemap.xml')->assertOk()->assertDontSee($path.'</loc>', false)
+            ->assertSee('<loc>'.$network.'/marketplace/'.$other->id.'</loc>', false);
+        $local->assertDontSee('/marketplace/'.$other->id.'</loc>', false);
+        foreach ([$removed, $rejected, $expired, $future, $undated] as $ineligible) {
+            $local->assertDontSee('/marketplace/'.$ineligible->id.'</loc>', false);
+            $main->assertDontSee('/marketplace/'.$ineligible->id.'</loc>', false);
+        }
+        foreach ([$local, $main] as $response) {
+            $response->assertDontSee('/community/'.$thread->id.'</loc>', false)->assertDontSee('/account/')->assertDontSee('/users/');
+        }
+
+        $site->update(['status' => 'disabled']);
+        $this->get($host.'/sitemap.xml')->assertNotFound();
+        $this->get($network.'/sitemap.xml')->assertOk()->assertSee('<loc>'.$network.$path.'</loc>', false);
+    }
+
+    private function thirdPortal(): Site
+    {
+        $site = Site::create([
+            'code' => 'sitemap-virden', 'location_id' => Location::where('slug', 'virden')->sole()->id, 'name' => 'Virden fixture',
+            'subtitle' => 'Manitoba', 'tagline' => 'Synthetic portal', 'description' => 'A disposable sitemap fixture.', 'status' => 'active',
+            'accent' => ['type' => 'solid', 'colors' => ['#225555']],
+        ]);
+        $site->domain()->create(['host' => 'virdenmb.test']);
+
+        return $site;
+    }
+
     public function test_large_sitemap_inventories_segment_after_publication_and_canonical_filtering(): void
     {
         config(['network.prelaunch' => false, 'network.staging' => false, 'network.public_indexing_enabled' => true]);
+        $this->thirdPortal();
         $source = NewsSource::create(['name' => 'Sitemap synthetic source', 'url' => 'https://sitemap.example.test', 'enabled' => true, 'reuse' => 'summary-permitted']);
-        $locations = Location::whereIn('slug', ['brandon', 'winnipeg'])->pluck('id', 'slug');
+        $locations = Location::whereIn('slug', ['virden', 'winnipeg'])->pluck('id', 'slug');
         $now = now();
         $date = $now->toDateString();
         $rows = [];
@@ -76,7 +149,7 @@ class SeoSettingsTest extends TestCase
             DB::table('news_articles')->insert($rows);
         }
 
-        foreach (['https://canadamb.ca' => 'winnipeg', 'https://brandonmb.ca' => 'brandon'] as $host => $name) {
+        foreach (['https://canadamb.ca' => 'winnipeg', 'https://virdenmb.test' => 'virden'] as $host => $name) {
             $index = simplexml_load_string($this->get($host.'/sitemap.xml')->assertOk()->getContent(), options: LIBXML_NONET);
             $this->assertNotFalse($index);
             $this->assertSame('sitemapindex', $index->getName());
@@ -108,7 +181,7 @@ class SeoSettingsTest extends TestCase
         }
 
         config(['network.public_indexing_enabled' => false]);
-        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+        foreach (['https://canadamb.ca', 'https://virdenmb.test'] as $host) {
             $this->get($host.'/sitemap-news-1.xml')->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
             $this->get($host.'/sitemap.xml')->assertNotFound();
             $this->get($host.'/robots.txt')->assertOk()->assertSee('Disallow: /')->assertDontSee('Sitemap:');

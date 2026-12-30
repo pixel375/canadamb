@@ -72,9 +72,8 @@ final class OneSignalActivity
             && Schema::hasColumns('push_delivery_states', ['device_id', 'last_result', 'accepted_count', 'next_check_at']);
         $observedAt = now();
         $portals = [];
-        $sites = Site::with('domain')->get();
-        foreach (PrivateOperationalMonitor::HOSTS as $host) {
-            $site = $sites->first(fn (Site $candidate) => $candidate->domain?->host === $host);
+        foreach (ActivePortals::sites() as $site) {
+            $host = $site->domain->host;
             $configured = ($credentials['configured'][$host] ?? false) === true;
             $counts = ['devices' => null, 'accepted' => null, 'failed' => null, 'oldest_due_seconds' => null];
             if ($schema && $site) {

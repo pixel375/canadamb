@@ -172,6 +172,34 @@ jobs:
           done
           cat contact-server.log
           exit 1
+      - name: Provision and verify a third portal in Chromium
+        env:
+          APP_URL: http://canadamb.localhost:8004
+          CANADAMB_PRELAUNCH: 'true'
+          CANADAMB_SSO_ENABLED: 'true'
+          CANADAMB_CONTACT_FORM_MAIL_ENABLED: 'true'
+          CANADAMB_TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA'
+          MAIL_HOST: smtp.hostinger.com
+          MAIL_PORT: '465'
+          MAIL_SCHEME: smtps
+          MAIL_USERNAME: browser-qa@canadamb.ca
+          MAIL_PASSWORD: browser-fixture-only
+          MAIL_FROM_ADDRESS: browser-qa@canadamb.ca
+        run: |
+          export CANADAMB_PRELAUNCH_PASSWORD_HASH="$(php -r 'echo password_hash("browser-expansion-preview-only", PASSWORD_BCRYPT, ["cost" => 4]);')"
+          php artisan network:sync-sso
+          php artisan serve --host=127.0.0.1 --port=8004 --no-reload > expansion-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if [ "$(curl -sS -o /dev/null -w '%{http_code}' http://canadamb.localhost:8004/)" = 403 ]; then
+              node tests/Browser/prelaunch-network-expansion.cjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat expansion-server.log
+          exit 1
       - name: Preserve screenshots and local logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -183,6 +211,7 @@ jobs:
             staged-server.log
             newcomer-server.log
             contact-server.log
+            expansion-server.log
             storage/logs/laravel.log
           if-no-files-found: ignore
       - name: Stop disposable server

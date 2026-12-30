@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\VerifyTurnstile;
+use App\Models\Location;
 use App\Models\Site;
 use App\Models\User;
 use App\Support\NetworkSettings;
@@ -148,6 +149,33 @@ class ContactFormTest extends TestCase
             $middleware = $routes->match(Request::create($path, 'POST'))->gatherMiddleware();
             $this->assertFalse(collect($middleware)->contains(fn ($item) => str_starts_with($item, VerifyTurnstile::class)), $path);
         }
+    }
+
+    public function test_new_community_inherits_contact_and_requires_its_own_hostname(): void
+    {
+        $this->enableFixtures();
+        Mail::fake();
+        Site::where('code', 'network')->update(['contact_email' => 'support@canadamb.ca']);
+        $site = Site::create([
+            'code' => 'virden', 'name' => 'VirdenMB', 'status' => 'active',
+            'location_id' => Location::where('slug', 'virden')->sole()->id,
+            'description' => 'Virden community', 'subtitle' => 'Manitoba', 'tagline' => 'Virden community',
+            'accent' => ['type' => 'solid', 'colors' => ['#123456']],
+        ]);
+        $site->domain()->create(['host' => 'virdenmb.test']);
+        $url = 'https://virdenmb.test/contact';
+        Http::fake([Turnstile::VERIFY_URL => Http::sequence()
+            ->push(['success' => true, 'hostname' => 'canadamb.ca', 'action' => 'contact'])
+            ->push(['success' => true, 'hostname' => 'virdenmb.test', 'action' => 'contact'])]);
+
+        $payload = ['topic' => 'general', 'email' => 'member@example.test', 'message' => 'Virden contact fixture.'];
+        $this->get($url)->assertOk()->assertViewHas('formAvailable', true)->assertSee('mailto:support@canadamb.ca');
+        $this->post($url, $payload + [Turnstile::FIELD => 'fixture-wrong-host'])
+            ->assertSessionHasErrors(Turnstile::ERROR)->assertSessionHasInput('message', $payload['message']);
+        Mail::assertNothingSent();
+        $this->post($url, $payload + [Turnstile::FIELD => 'fixture-right-host'])
+            ->assertSessionHasNoErrors()->assertSessionHas('contact_status');
+        Mail::assertSent(\App\Mail\ContactSubmission::class, fn ($mail) => $mail->hasTo('support@canadamb.ca'));
     }
 
     private function enableFixtures(bool $protect = true): void

@@ -11,6 +11,7 @@ on:
       - '.github/workflows/manitoba-population-review.yml'
       - '.github/workflows/hostinger-population-collision-review.yml'
       - 'scripts/geography/population_review.py'
+      - 'scripts/geography/population_portal_inventory.py'
       - 'scripts/geography/test_population_review.py'
       - 'scripts/geography/population_identity_review.py'
       - 'scripts/geography/test_population_identity_review.py'
@@ -80,6 +81,7 @@ jobs:
             'https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/9/query' \
             -o "$sources/98100002-geometry.json"
           /tmp/canadamb-population-venv/bin/python scripts/geography/population_held_identity_review.py "$sources"
+          python3 scripts/geography/population_portal_inventory.py "$sources" "$RUNNER_TEMP/population-evidence.json"
       - name: Retain bounded public-source evidence (unreviewed, no selection)
         uses: actions/upload-artifact@v4
         with:

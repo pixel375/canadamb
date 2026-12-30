@@ -38,15 +38,15 @@ final class OneSignalCredentials
         if (! file_exists($path)) {
             return ['schema' => 1, 'apps' => []];
         }
-        if (! is_file($path) || (fileperms($path) & 0777) !== 0600 || filesize($path) > 32768) {
+        if (! is_file($path) || (fileperms($path) & 0777) !== 0600 || filesize($path) > 524288) {
             throw new RuntimeException('Credential storage unavailable.');
         }
         $state = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-        if (! is_array($state) || ($state['schema'] ?? null) !== 1 || ! is_array($state['apps'] ?? null) || count($state) !== 2) {
+        if (! is_array($state) || ($state['schema'] ?? null) !== 1 || ! is_array($state['apps'] ?? null) || count($state) !== 2 || count($state['apps']) > 34) {
             throw new RuntimeException('Credential storage unavailable.');
         }
         foreach ($state['apps'] as $host => $pair) {
-            if (! OneSignalIdentity::appId($host) || ! is_array($pair) || count($pair) !== 2
+            if (! is_string($host) || ! is_array($pair) || count($pair) !== 2
                 || ! is_string($pair['identity'] ?? null) || ! is_string($pair['api'] ?? null)
                 || ! self::validIdentity(Crypt::decryptString($pair['identity'])) || ! self::validApi(Crypt::decryptString($pair['api']))) {
                 throw new RuntimeException('Credential storage unavailable.');
@@ -61,7 +61,7 @@ final class OneSignalCredentials
         try {
             $state = self::read();
             $configured = [];
-            foreach (array_keys(config('onesignal.apps')) as $host) {
+            foreach (array_keys(OneSignalIdentity::apps()) as $host) {
                 $configured[$host] = isset($state['apps'][$host]);
             }
 
@@ -73,6 +73,10 @@ final class OneSignalCredentials
 
     public static function identity(string $host): ?string
     {
+        if (! OneSignalIdentity::appId($host)) {
+            return null;
+        }
+
         try {
             $pair = self::read()['apps'][$host] ?? null;
 
@@ -84,6 +88,10 @@ final class OneSignalCredentials
 
     public static function api(string $host): ?string
     {
+        if (! OneSignalIdentity::appId($host)) {
+            return null;
+        }
+
         try {
             $pair = self::read()['apps'][$host] ?? null;
 
@@ -122,6 +130,9 @@ final class OneSignalCredentials
                 unset($state['apps'][$host]);
             }
             $bytes = json_encode($state, JSON_THROW_ON_ERROR);
+            if (strlen($bytes) > 524288 || count($state['apps']) > 34) {
+                throw new RuntimeException('Credential storage limit reached.');
+            }
             $temporary = tempnam($directory, '.onesignal-');
             if ($temporary === false) {
                 throw new RuntimeException('Credential storage unavailable.');

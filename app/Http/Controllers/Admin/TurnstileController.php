@@ -37,9 +37,10 @@ final class TurnstileController extends Controller
             $profile = $turnstile->credentialProfile($siteKey);
             $needsTests = ($previous['enabled'] ?? false) !== true || ($previous['profile'] ?? null) !== $profile
                 || array_diff_key(array_filter($groups), array_filter($previous['groups'] ?? [])) !== [];
-            if ($enabled && $needsTests && ($profile === null || in_array(false, $turnstile->verifiedHosts($siteKey), true))) {
+            $verified = $enabled && $needsTests ? $turnstile->verifiedHosts($siteKey) : [];
+            if ($enabled && $needsTests && ($profile === null || $verified === [] || in_array(false, $verified, true))) {
                 throw ValidationException::withMessages([
-                    Turnstile::ERROR => 'Save the site key with verification turned off, then complete a verification test on both websites before enabling protection.',
+                    Turnstile::ERROR => 'Save the site key with verification turned off, then complete a verification test on every active website before enabling protection.',
                 ]);
             }
 

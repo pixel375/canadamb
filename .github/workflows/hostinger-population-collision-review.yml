@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/hostinger-population-collision-review.yml'
+      - 'scripts/geography/population_portal_inventory.py'
+      - 'app/Console/Commands/ImportManitobaPlaces.php'
       # Recheck exact live inventory following owner-approved tranche.
       - '.github/workflows/hostinger-approved-community-import.yml'
   workflow_dispatch:
