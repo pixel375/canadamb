@@ -570,22 +570,17 @@ const fs = require('node:fs');
         await page.goto(host + '/');
         check(await page.locator('#business-title').count() === 0, 'Hidden Business updates card still appears');
         check(await page.locator('.home-explore-link[href^="/businesses"]').isVisible(), 'Business directory Explore link was removed');
-        const localHost = 'http://brandonmb.localhost:8000';
-        await page.goto(localHost + '/account/settings');
-        await page.waitForURL(localHost + '/account/settings');
-        for (const origin of [host, localHost]) {
-            await page.goto(origin + '/');
-            for (const width of [1280, 390]) {
-                await page.setViewportSize({ width, height: 900 });
-                for (const grid of ['.home-community-grid', '.home-content-grid']) {
-                    const fillsRow = await page.locator(grid).evaluate(row => {
-                        return row.children.length === 1 && Math.abs(row.firstElementChild.getBoundingClientRect().width - row.getBoundingClientRect().width) < 2;
-                    });
-                    check(fillsRow, grid + ' leaves an empty column at ' + width + ' on ' + origin);
-                }
-                check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Customized homepage overflows at ' + width);
+        for (const width of [1280, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const grid of ['.home-community-grid', '.home-content-grid']) {
+                const fillsRow = await page.locator(grid).evaluate(row => {
+                    return row.children.length === 1 && Math.abs(row.firstElementChild.getBoundingClientRect().width - row.getBoundingClientRect().width) < 2;
+                });
+                check(fillsRow, grid + ' leaves an empty column at ' + width + ' on ' + host);
             }
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Customized homepage overflows at ' + width);
         }
+        console.log('PASS: hidden homepage modules pack into full-width rows on ' + host);
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto(host + '/account/settings');
         await homepagePreferences.getByRole('button', { name: 'Reset to defaults', exact: true }).click();

@@ -28,6 +28,7 @@ class MemberAvatarsTest extends TestCase
         $this->artisan('migrate', ['--path' => 'database/review-avatar-migrations'])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
             DB::table('member_avatars')->delete();
+            DB::table('member_profile_preferences')->delete();
             $this->artisan('migrate:rollback', ['--path' => 'database/review-avatar-migrations'])->assertSuccessful();
             $this->artisan('migrate:rollback', ['--path' => 'database/review-profile-migrations'])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;

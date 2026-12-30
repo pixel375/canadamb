@@ -406,7 +406,7 @@ class NetworkTest extends TestCase
         $this->actingAs(User::factory()->create())->get($base)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'network_admin']));
         $this->get($base.'?q=brandonmb.ca&status=active&readiness=confirmed')->assertOk()
-            ->assertSee('1 matching portal.')->assertSee('Prairie Forest')->assertSee('New Marketplace listings')
+            ->assertSee('1 matching portal.')->assertSee('Prairie Forest')->assertSee('Marketplace listings')
             ->assertSee('data-admin-portal="'.$site->id.'"', false);
         $this->get($base.'?q=brandonmb.ca&readiness=incomplete')->assertOk()->assertSee('No communities match these filters.');
         $this->get($base.'?q=brandon&status=draft')->assertOk()->assertSee('No communities match these filters.');

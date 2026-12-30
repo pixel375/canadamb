@@ -35,6 +35,33 @@ async function unlock(page, origin, expectedStatus = 200) {
         await page.locator('input[name="password"]').fill('browser-qa-admin-password-only');
         await page.getByRole('button', { name: 'Sign in', exact: true }).click();
         await page.waitForURL(url => url.pathname !== '/login');
+        const brandon = 'http://brandonmb.localhost:8004';
+        await unlock(page, brandon);
+        assert.equal((await page.goto(brandon + '/account/settings')).status(), 200);
+        assert.equal(new URL(page.url()).origin, brandon);
+        const preferences = page.locator('#homepage-preferences');
+        for (const label of ['Business updates', 'Events', 'Jobs']) {
+            await preferences.getByRole('checkbox', { name: label, exact: true }).uncheck();
+        }
+        await preferences.getByRole('button', { name: 'Save preferences', exact: true }).click();
+        await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
+        assert.equal((await page.goto(brandon + '/news')).status(), 200);
+        assert.equal(await page.getByText('News feature coming soon.', { exact: true }).isVisible(), true);
+        await page.goto(brandon + '/');
+        for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const grid of ['.home-community-grid', '.home-content-grid']) {
+                assert.ok(await page.locator(grid).evaluate(row => row.children.length === 1
+                    && Math.abs(row.firstElementChild.getBoundingClientRect().width - row.getBoundingClientRect().width) < 2), grid + ' at ' + width);
+            }
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        console.log('PASS: hidden homepage modules pack into full-width rows on ' + brandon);
+        await page.goto(network + '/account/settings');
+        await preferences.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
+        await page.getByText('Homepage preferences saved.', { exact: true }).waitFor();
+        await page.setViewportSize({ width: 1440, height: 900 });
+
         await page.goto(network + '/admin/communities/new');
         await page.getByLabel('Public name').fill(name);
         await page.locator('input[name="domain"]').fill(new URL(community).hostname);
