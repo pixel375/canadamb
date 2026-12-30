@@ -8,6 +8,7 @@ on:
       - 'tests/Feature/LocationImportTest.php'
       - 'scripts/geography/**'
       - 'docs/geography/manitoba-approved-tranche-01.json'
+      - 'docs/geography/manitoba-approved-tranche-02.json'
       - '.github/workflows/hostinger-approved-community-import.yml'
   workflow_dispatch:
 permissions:
@@ -204,3 +205,36 @@ jobs:
                   raise SystemExit('Existing content or portal location references changed')
           print('Disposable repeat import preserved all IDs, counts, content and portal references.')
           PY
+
+      - name: Rehearse exact five-community selection and repeat safely (disposable only)
+        run: |
+          set -Eeuo pipefail
+          test "$APP_ENV" = testing
+          test "$DB_CONNECTION" = sqlite
+          test "$DB_DATABASE" = /tmp/canadamb-location-review.sqlite
+          php artisan migrate:fresh --force --seed
+          selection=docs/geography/manitoba-approved-tranche-02.json
+          php artisan locations:import-cgn /tmp/manitoba-names.csv --selection="$selection" --strict-settlements
+          for attempt in 1 2; do
+            php artisan locations:import-cgn /tmp/manitoba-names.csv --selection="$selection" --strict-settlements --apply
+            python3 - "$selection" "$attempt" <<'PY'
+          import json, pathlib, sqlite3, sys
+          expected = json.loads(pathlib.Path(sys.argv[1]).read_text())["classifications"]
+          with sqlite3.connect("/tmp/canadamb-location-review.sqlite") as db:
+              rows = db.execute(
+                  "SELECT id, source_key, name, type, selectable, latitude, longitude FROM locations "
+                  "WHERE source_key IN (" + ",".join("?" for _ in expected) + ") ORDER BY source_key", tuple(expected)
+              ).fetchall()
+              assert not db.execute("PRAGMA foreign_key_check").fetchall()
+          assert len(rows) == 5
+          for _, key, name, kind, selectable, latitude, longitude in rows:
+              assert (name, kind, selectable) == (expected[key]["name"], expected[key]["type"], 1)
+              assert latitude is not None and longitude is not None
+          baseline = pathlib.Path("/tmp/approved-five-location-ids.json")
+          if sys.argv[2] == "1":
+              baseline.write_text(json.dumps(rows))
+          else:
+              assert json.loads(baseline.read_text()) == json.loads(json.dumps(rows))
+          print("Five selected settlements verified with stable IDs and classifications.")
+          PY
+          done

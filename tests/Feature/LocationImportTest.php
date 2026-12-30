@@ -184,6 +184,57 @@ class LocationImportTest extends TestCase
         }
     }
 
+    public function test_reviewed_classifications_preserve_source_identity_and_reject_alias_collisions(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');
+        $manifest = tempnam(sys_get_temp_dir(), 'canadamb-selection-');
+        try {
+            $csv = "CGNDB ID,Geographical Name,Generic Term,Latitude,Longitude,Province - Territory\n"
+                ."TST01,Harbour Place,Town,50.1,-99.1,Manitoba\n"
+                ."TST02,District Place,Local Urban District,50.2,-99.2,Manitoba\n"
+                ."TST03,Harbour Place,Rural Municipality,51.1,-99.3,Manitoba\n"
+                ."TST04,Reserve Place,Indian Reserve,51.2,-99.4,Manitoba\n";
+            file_put_contents($file, $csv);
+            $selection = ['csv_sha256' => hash('sha256', $csv), 'ids' => ['TST01', 'TST02'], 'classifications' => [
+                'TST01' => ['name' => 'Harbour Place', 'source_type' => 'town', 'type' => 'rural community'],
+                'TST02' => ['name' => 'District Place', 'source_type' => 'local urban district', 'type' => 'rural community'],
+            ]];
+            $args = ['file' => $file, '--selection' => $manifest, '--strict-settlements' => true];
+            $apply = $args + ['--apply' => true];
+            file_put_contents($manifest, json_encode($selection, JSON_THROW_ON_ERROR));
+
+            $this->artisan('locations:import-cgn', $args)->assertSuccessful();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            $this->artisan('locations:import-cgn', ['file' => $file, '--selection' => $manifest, '--apply' => true])->assertFailed();
+
+            $brandon = Location::where('slug', 'brandon')->sole();
+            DB::table('location_aliases')->insert(['location_id' => $brandon->id, 'name' => ' District  Place ']);
+            $this->artisan('locations:import-cgn', $args)->expectsOutputToContain('existing location alias')->assertFailed();
+            $this->artisan('locations:import-cgn', $apply)->assertFailed();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST01']);
+            DB::table('location_aliases')->where('location_id', $brandon->id)->delete();
+
+            $this->artisan('locations:import-cgn', $apply)->assertSuccessful();
+            $ids = Location::whereIn('source_key', $selection['ids'])->orderBy('source_key')->pluck('id')->all();
+            $this->assertCount(2, $ids);
+            $this->assertDatabaseHas('locations', ['source_key' => 'TST01', 'slug' => 'harbour-place-tst01', 'type' => 'rural community', 'selectable' => true]);
+            $this->assertDatabaseHas('locations', ['source_key' => 'TST02', 'slug' => 'district-place-tst02', 'type' => 'rural community', 'selectable' => true]);
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST03']);
+            $this->artisan('locations:import-cgn', $apply)->assertSuccessful();
+            $this->assertSame($ids, Location::whereIn('source_key', $selection['ids'])->orderBy('source_key')->pluck('id')->all());
+            $this->assertSame($brandon->id, Location::where('slug', 'brandon')->sole()->id);
+
+            $selection['ids'][] = 'TST04';
+            $selection['classifications']['TST04'] = ['name' => 'Reserve Place', 'source_type' => 'First Nation reserve', 'type' => 'rural community'];
+            file_put_contents($manifest, json_encode($selection, JSON_THROW_ON_ERROR));
+            $this->artisan('locations:import-cgn', $apply)->assertFailed();
+            $this->assertDatabaseMissing('locations', ['source_key' => 'TST04']);
+        } finally {
+            unlink($file);
+            unlink($manifest);
+        }
+    }
+
     public function test_population_evidence_collision_review_is_read_only_and_cannot_be_applied(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-cgn-');

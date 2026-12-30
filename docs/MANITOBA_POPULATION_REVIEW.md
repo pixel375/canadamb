@@ -153,3 +153,20 @@ The refreshed source receipt corroborates the same official Lorette point (GAPLE
 For any fresh approval, start the settlement review with Ste. Anne (2021S0511460872, 2,891; GAXXF) and Swan River (2021S0511460911, 3,989; GBBDR). Each town has its own CGNDB identity and a separate same-name rural municipality. Compare current canonical names and aliases before preparing a checksum-bound selection. Gimli's former town, Killarney's source class, Lorette and Mitchell remain separate editorial decisions.
 
 Use the exact live inventory receipt for selectable-name and alias results. The source report checks official names and coordinates before it compares with the live catalogue.
+
+
+## Approved settlement classification for the second tranche
+
+The owner authorized classification and import of the five missing named communities in the December 30 follow-up. The [live pre-import inventory](https://github.com/pixel375/canadamb/actions/runs/52676263227/job/163019300964) found no selectable-name or exact-alias match for these communities. The pinned [second-tranche selection](geography/manitoba-approved-tranche-02.json) uses one CGNDB identifier per settlement.
+
+| Community | CanadaMB classification | Official source identity | Evidence |
+| --- | --- | --- | --- |
+| Gimli | Rural community | GAJFM, Town | [Provincial amalgamation record](https://www.gov.mb.ca/mr/muniamalg/pubs/gimli_rm.pdf) and [CGNDB settlement point](https://geogratis.gc.ca/services/geoname/en/geonames/GAJFM) |
+| Lorette | Rural community | GAPLE, Local Urban District | [RM of Taché](https://www.rmtache.ca/en/about-us/lud-lorette) and [CGNDB](https://geonames.nrcan.gc.ca/search-place-names/unique?id=GAPLE) |
+| Mitchell | Rural community | GARQY, Local Urban District | [RM of Hanover](https://hanovermb.ca/local-urban-districts) and [CGNDB](https://geonames.nrcan.gc.ca/search-place-names/unique?id=GARQY) |
+| Ste. Anne | Town | GAXXF, Town | [Town of Ste. Anne](https://steannemb.ca/) and [CGNDB](https://geogratis.gc.ca/services/geoname/en/geonames/GAXXF) |
+| Swan River | Town | GBBDR, Town | [Town of Swan River](https://www.swanrivermanitoba.ca/) and [CGNDB](https://geogratis.gc.ca/services/geoname/en/geonames/GBBDR) |
+
+The CanadaMB classification describes the settlement shown in the location picker. Gimli’s historic town source, the two Local Urban Districts, and each town’s namesake rural municipality are distinct source identities. Each settlement uses its selected point and documented 2021 population-centre boundary. The [Statistics Canada counts](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810001101) and [Natural Resources Canada source](https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-canada/download-geographical-names-data) retain their original attribution. The separate reserve-area decisions, existing canonical IDs and tranche-01 selection remain in place.
+
+After the exact release passes the guarded private rollout, the one-shot workflow checks the source digest, selected points and census rows, then runs the existing strict importer first in validation mode and then in a single transaction. A fresh read-only connection verifies names, IDs, coordinates and selectability.

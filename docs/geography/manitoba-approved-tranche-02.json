@@ -1,0 +1,37 @@
+{
+  "csv_sha256": "f6a431de4c0b5fcd8d41cd61352631dd99bc097e35f662deecb93a29d01b4f87",
+  "ids": [
+    "GAJFM",
+    "GAPLE",
+    "GARQY",
+    "GAXXF",
+    "GBBDR"
+  ],
+  "classifications": {
+    "GAJFM": {
+      "name": "Gimli",
+      "source_type": "town",
+      "type": "rural community"
+    },
+    "GAPLE": {
+      "name": "Lorette",
+      "source_type": "local urban district",
+      "type": "rural community"
+    },
+    "GARQY": {
+      "name": "Mitchell",
+      "source_type": "local urban district",
+      "type": "rural community"
+    },
+    "GAXXF": {
+      "name": "Ste. Anne",
+      "source_type": "town",
+      "type": "town"
+    },
+    "GBBDR": {
+      "name": "Swan River",
+      "source_type": "town",
+      "type": "town"
+    }
+  }
+}

@@ -276,7 +276,7 @@ class ImportManitobaPlaces extends Command
             throw new RuntimeException('Selection manifest exceeds the size limit or cannot be read.');
         }
         $selection = json_decode($bytes, true);
-        if (! is_array($selection) || count($selection) !== 2
+        if (! is_array($selection) || array_diff(array_keys($selection), ['csv_sha256', 'ids', 'classifications'])
             || ($selection['csv_sha256'] ?? null) !== $checksum
             || ! is_array($selection['ids'] ?? null) || ! array_is_list($selection['ids']) || $selection['ids'] === []) {
             throw new RuntimeException('Selection must contain the exact CSV SHA-256 and a nonempty list of reviewed identifiers.');
@@ -287,6 +287,28 @@ class ImportManitobaPlaces extends Command
                 throw new RuntimeException('Selection contains an invalid, unknown or repeated source identifier.');
             }
             $selected[$key] = $rows[$key];
+        }
+
+        if (array_key_exists('classifications', $selection)) {
+            $classifications = $selection['classifications'];
+            if (! $this->option('strict-settlements') || ! is_array($classifications)
+                || array_diff_key($classifications, $selected) || count($classifications) !== count($selected)) {
+                throw new RuntimeException('Reviewed classifications require strict selection and an entry for every selected identifier.');
+            }
+            foreach ($classifications as $key => $classification) {
+                $record = $selected[$key];
+                $allowed = match ($classification['type'] ?? null) {
+                    'town' => $record['type'] === 'town',
+                    'rural community' => in_array($record['type'], ['town', 'local urban district', 'rural community'], true),
+                    default => false,
+                };
+                if (! is_array($classification) || count($classification) !== 3
+                    || ($classification['name'] ?? null) !== $record['name']
+                    || ($classification['source_type'] ?? null) !== $record['type'] || ! $allowed) {
+                    throw new RuntimeException('A reviewed classification does not match the approved source identity or permitted settlement type.');
+                }
+                $selected[$key]['type'] = $classification['type'];
+            }
         }
 
         return $selected;
@@ -456,6 +478,13 @@ class ImportManitobaPlaces extends Command
         if ($inventory->count() > 5000 || count($rows) > 100) {
             throw new RuntimeException('Strict settlement inventory exceeds the review limit.');
         }
+        $aliasQuery = DB::table('location_aliases')->join('locations', 'locations.id', '=', 'location_aliases.location_id')
+            ->where('locations.province', 'MB')->orderBy('location_aliases.id')->limit(20001);
+        $aliases = ($lock ? $aliasQuery->lockForUpdate() : $aliasQuery)->get(['location_aliases.location_id', 'location_aliases.name']);
+        if ($aliases->count() > 20000) {
+            throw new RuntimeException('Strict settlement aliases exceed the review limit.');
+        }
+        $aliasesByName = $aliases->groupBy(fn ($alias) => $this->normalizedName(['name' => $alias->name]));
         $names = [];
         foreach ($rows as $key => $record) {
             $name = $this->normalizedName($record);
@@ -470,6 +499,9 @@ class ImportManitobaPlaces extends Command
             if ($inventory->contains(fn (Location $place) => (! $existing || ! $place->is($existing))
                 && $this->normalizedName(['name' => $place->name]) === $name)) {
                 throw new RuntimeException('Strict settlement name conflicts with an existing location.');
+            }
+            if ($aliasesByName->get($name, collect())->contains(fn ($alias) => (int) $alias->location_id !== $existing?->id)) {
+                throw new RuntimeException('Strict settlement name conflicts with an existing location alias.');
             }
             if ($sourceId !== null) {
                 $sourceQuery = Location::where('source_id', $sourceId)->where('source_key', $key);

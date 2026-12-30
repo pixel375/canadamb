@@ -1,10 +1,27 @@
-name: Apply owner-approved Manitoba community tranche 01
+name: Apply owner-approved Manitoba community tranche 02
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/hostinger-approved-community-import.yml'
-      # Recheck exact live inventory following owner-approved tranche.
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Exact verified live main commit
+        required: true
+        type: string
+      population_run:
+        description: Successful exact-commit population source run ID
+        required: true
+        type: string
+      deployment_run:
+        description: Successful exact-commit guarded deployment run ID
+        required: true
+        type: string
+      collision_run:
+        description: Successful exact-commit live population review run ID
+        required: true
+        type: string
+      rehearsal_run:
+        description: Successful exact-commit geographical rehearsal run ID
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
@@ -13,56 +30,35 @@ jobs:
   source:
     if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 8
     outputs:
       ready: ${{ steps.receipts.outputs.ready }}
       sha: ${{ steps.receipts.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
-      EXPECTED_SHA: ${{ github.sha }}
+      EXPECTED_SHA: ${{ inputs.commit_sha }}
+      SOURCE_RUN: ${{ inputs.population_run }}
+      DEPLOY_RUN: ${{ inputs.deployment_run }}
+      COLLISION_RUN: ${{ inputs.collision_run }}
+      REHEARSAL_RUN: ${{ inputs.rehearsal_run }}
     steps:
-      - name: Require successful exact main source and deployment receipts
+      - name: Require successful exact main source, deployment and live comparison
         id: receipts
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-          if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" || "$EXPECTED_SHA" != "$latest" ]]; then
-            echo 'The release is no longer current main; no production review.'
-            exit 0
-          fi
-          # Wait without production credentials for all exact-release receipts.
-          required='["verify.yml","prelaunch-nav.yml","other-rural-browser.yml","manitoba-location-source-review.yml","manitoba-population-review.yml","hostinger-deploy.yml","hostinger-population-collision-review.yml"]'
-            for attempt in {1..65}; do
-              latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
-              if [[ "$latest" != "$EXPECTED_SHA" ]]; then
-                echo 'Main superseded this review; no production access.'
-                exit 0
-              fi
-              indexed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_SHA&per_page=100")
-              checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$EXPECTED_SHA/check-runs?filter=all&per_page=100")
-              ids=$(jq -rs --arg prefix "https://github.com/$GITHUB_REPOSITORY/actions/runs/" '[.[].check_runs[] | select(.app.slug == "github-actions") | .details_url | select(type == "string" and startswith($prefix)) | ltrimstr($prefix) | select(test("^[0-9]+/job/[0-9]+$")) | split("/")[0] | tonumber] | unique[]' <<<"$checks")
-              ids=$(printf '%s\n' "$ids" "$(jq -r '.workflow_runs[].id' <<<"$indexed")" | sed '/^$/d' | sort -u)
-              runs=$(while IFS= read -r id; do
-                [[ "$id" =~ ^[0-9]+$ ]] || continue
-                gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" || exit 1
-              done <<<"$ids" | jq -s --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo)]')
-              ready=$(jq -r --argjson required "$required" '([.[] | select(.conclusion == "success") | .path | split("/")[-1]] | unique) as $passed | ($required - $passed | length) == 0' <<<"$runs")
-              SOURCE_RUN=$(jq -r '[.[] | select(.path == ".github/workflows/manitoba-population-review.yml" and .event == "push" and .conclusion == "success")] | if length>0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$runs")
-              DEPLOY_RUN=$(jq -r '[.[] | select(.path == ".github/workflows/hostinger-deploy.yml" and .event == "workflow_dispatch" and .conclusion == "success")] | if length>0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$runs")
-              COLLISION_RUN=$(jq -r '[.[] | select(.path == ".github/workflows/hostinger-population-collision-review.yml" and .conclusion == "success")] | if length>0 then max_by([.run_number,.run_attempt]).id else "" end' <<<"$runs")
-              if [[ "$ready" == true && -n "$SOURCE_RUN" && -n "$DEPLOY_RUN" && -n "$COLLISION_RUN" ]]; then
-                if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COLLISION_RUN/jobs" | jq -e '.jobs | any(.name == "review" and .conclusion == "success")' >/dev/null; then
-                  break
-                fi
-              fi
-              if [[ "$attempt" == 65 ]]; then
-                echo '::error::Required exact-release receipts did not become available; no production write.'
-                exit 1
-              fi
-              sleep 30
-            done
+          [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == "$EXPECTED_SHA" ]]
+          for pair in "$SOURCE_RUN:manitoba-population-review.yml" "$DEPLOY_RUN:hostinger-deploy.yml" "$COLLISION_RUN:hostinger-population-collision-review.yml" "$REHEARSAL_RUN:manitoba-location-source-review.yml"; do
+            id=${pair%%:*}
+            path=${pair#*:}
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$EXPECTED_SHA" --arg path ".github/workflows/$path" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .conclusion == "success" and .path == $path
+              and (if $path == ".github/workflows/hostinger-deploy.yml" then .event == "workflow_dispatch" else true end)
+            ' >/dev/null
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$COLLISION_RUN/jobs" --jq '.jobs | any(.name == "review" and .conclusion == "success")' | grep -qx true
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "sha=$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
           echo "source_run=$SOURCE_RUN" >> "$GITHUB_OUTPUT"
@@ -102,17 +98,36 @@ jobs:
               (directory / "cgn.csv").write_bytes(data)
           print("Exact public source snapshot verified; no production access.")
           PY
-          python3 - "$dir" docs/geography/manitoba-approved-tranche-01.json <<'PY'
-          import json, pathlib, sys
+          python3 - "$dir" docs/geography/manitoba-approved-tranche-02.json <<'PY'
+          import csv, json, pathlib, sys
           directory, manifest = map(pathlib.Path, sys.argv[1:])
           evidence = json.loads((directory / "population-evidence.json").read_text())
           selected = json.loads(manifest.read_text())
-          assert selected == {"csv_sha256": "8ae7dd0670dafc335f5bf6a8b9d71acd519b5d399c70ad20029df25135b9b3e2", "ids": ["GAAPV","GABYK","GAEKX","GAOFZ","GARKU","GASYI","GATGY","GATUG","GAYRY","GBAQH","GBARX","GBBOH"]}
-          assert selected["csv_sha256"] == evidence["sources"]["cgn_csv_sha256"]
-          assert set(selected["ids"]) <= {row["cgn_id"] for row in evidence["candidates"]}
+          assert selected["csv_sha256"] == "f6a431de4c0b5fcd8d41cd61352631dd99bc097e35f662deecb93a29d01b4f87" == evidence["sources"]["cgn_csv_sha256"]
+          assert selected["ids"] == ["GAJFM", "GAPLE", "GARQY", "GAXXF", "GBBDR"]
+          expected = {
+              "GAJFM": ("Gimli", "town", "rural community", 50.633611, -96.990000, "2021S0511460317"),
+              "GAPLE": ("Lorette", "local urban district", "rural community", 49.739167, -96.871667, "2021S0511461373"),
+              "GARQY": ("Mitchell", "local urban district", "rural community", 49.534167, -96.761944, "2021S0511461411"),
+              "GAXXF": ("Ste. Anne", "town", "town", 49.669722, -96.649444, "2021S0511460872"),
+              "GBBDR": ("Swan River", "town", "town", 52.105833, -101.266670, "2021S0511460911"),
+          }
+          census = {row["dguid"]: row for row in evidence["census_inventory"]}
+          with (directory / "cgn.csv").open(encoding="utf-8-sig", newline="") as file:
+              rows = [row for row in csv.DictReader(file) if row["CGNDB ID"] in expected]
+          assert len(rows) == len(expected) == len({row["CGNDB ID"] for row in rows})
+          for row in rows:
+              identifier = row["CGNDB ID"]
+              name, source_type, kind, latitude, longitude, dguid = expected[identifier]
+              assert selected["classifications"][identifier] == dict(name=name, source_type=source_type, type=kind)
+              assert row["Geographical Name"] == name and row["Generic Term"].lower() == source_type
+              assert row["Province - Territory"] == "Manitoba"
+              assert abs(float(row["Latitude"]) - latitude) < 0.0001 and abs(float(row["Longitude"]) - longitude) < 0.0001
+              assert census[dguid]["name"] == name and census[dguid]["population"] >= 2000
+              print(f"{identifier}: {name}, {kind}, source coordinates {row['Latitude']}, {row['Longitude']}")
           (directory / "selection.json").write_bytes(manifest.read_bytes())
           PY
-          tar -czf "$RUNNER_TEMP/population-public-inputs.tar.gz" -C "$dir" population-evidence.json cgn.csv selection.json
+          tar -czf "$RUNNER_TEMP/population-public-inputs.tar.gz" -C "$dir" cgn.csv selection.json
       - uses: actions/upload-artifact@v4
         if: steps.receipts.outputs.ready == 'true'
         with:
@@ -134,7 +149,7 @@ jobs:
         with:
           name: population-public-inputs
           path: ${{ runner.temp }}/population-inputs
-      - name: Apply only the approved twelve communities on exact active release
+      - name: Dry run and apply only the five approved communities on the exact active release
         shell: bash
         env:
           EXPECTED_SHA: ${{ needs.source.outputs.sha }}
@@ -171,29 +186,18 @@ jobs:
           umask 077
           tmp=$(mktemp -d)
           trap 'rm -rf -- "$tmp"' EXIT
-          tar -xzf - -C "$tmp" -- population-evidence.json cgn.csv selection.json
-          [[ -f "$tmp/population-evidence.json" && ! -L "$tmp/population-evidence.json" && -f "$tmp/cgn.csv" && ! -L "$tmp/cgn.csv" ]]
+          tar -xzf - -C "$tmp" -- cgn.csv selection.json
+          [[ -f "$tmp/cgn.csv" && ! -L "$tmp/cgn.csv" ]]
           cd "$active"
-          [[ $(sha256sum "$tmp/cgn.csv" | cut -d ' ' -f1) == 8ae7dd0670dafc335f5bf6a8b9d71acd519b5d399c70ad20029df25135b9b3e2 ]]
+          [[ $(sha256sum "$tmp/cgn.csv" | cut -d ' ' -f1) == f6a431de4c0b5fcd8d41cd61352631dd99bc097e35f662deecb93a29d01b4f87 ]]
           [[ -f "$tmp/selection.json" && ! -L "$tmp/selection.json" ]]
-          cmp -s "$tmp/selection.json" docs/geography/manitoba-approved-tranche-01.json
-          # Fresh read-only inventory and strict selected validation immediately before apply.
-          /usr/bin/php artisan locations:import-cgn "$tmp/cgn.csv" --population-evidence="$tmp/population-evidence.json" > "$tmp/collision.jsonl"
-          /usr/bin/php -r '
-          $lines = file($argv[1], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-          $selection = json_decode(file_get_contents($argv[2]), true, flags: JSON_THROW_ON_ERROR);
-          $result = null;
-          foreach ($lines as $line) { if (str_starts_with($line, "{")) { $result = json_decode($line, true, flags: JSON_THROW_ON_ERROR); } }
-          if (!$result || $result["csv_sha256"] !== $selection["csv_sha256"]) exit(1);
-          $states = array_column($result["results"], "status", "cgn_id");
-          foreach ($selection["ids"] as $id) { if (!in_array($states[$id] ?? null, ["no_exact_collision_detected", "existing_source_match"], true)) exit(1); }
-          echo "All 12 approved IDs passed fresh collision validation.\n";
-          ' "$tmp/collision.jsonl" "$tmp/selection.json"
+          cmp -s "$tmp/selection.json" docs/geography/manitoba-approved-tranche-02.json
+          # Check live names, aliases, slugs and source identities before writes.
           /usr/bin/php artisan locations:import-cgn "$tmp/cgn.csv" --selection="$tmp/selection.json" --strict-settlements
           [[ $(readlink -e "$app/current") == "$active" ]]
           /usr/bin/php artisan locations:import-cgn "$tmp/cgn.csv" --selection="$tmp/selection.json" --strict-settlements --apply
           [[ $(readlink -e "$app/current") == "$active" ]]
-          echo "Approved twelve-community apply completed on exact active release $sha."
+          echo "Approved five-community transaction completed on exact active release $sha."
           REMOTE
           )
           printf -v command 'bash -c %q -- %q' "$remote" "$EXPECTED_SHA"
@@ -210,14 +214,20 @@ jobs:
           require 'vendor/autoload.php';
           $app = require 'bootstrap/app.php';
           $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-          $selection = json_decode(file_get_contents('docs/geography/manitoba-approved-tranche-01.json'), true, flags: JSON_THROW_ON_ERROR);
+          $selection = json_decode(file_get_contents('docs/geography/manitoba-approved-tranche-02.json'), true, flags: JSON_THROW_ON_ERROR);
           $source = Illuminate\Support\Facades\DB::table('location_sources')->where('name', 'Natural Resources Canada · Canadian Geographical Names Database (Manitoba)')->sole();
           $rows = App\Models\Location::where('source_id', $source->id)->whereIn('source_key', $selection['ids'])->orderBy('source_key')->get();
-          if ($rows->count() !== 12) exit(1);
+          if ($rows->count() !== count($selection['ids'])) exit(1);
+          $verified = [];
           foreach ($rows as $row) {
-              if ($row->province !== 'MB' || !$row->selectable || $row->latitude === null || $row->longitude === null) exit(1);
+              $entry = $selection['classifications'][$row->source_key];
+              if ($row->province !== 'MB' || !$row->selectable || $row->name !== $entry['name'] || $row->type !== $entry['type']
+                  || $row->latitude === null || $row->longitude === null
+                  || $row->slug !== Illuminate\Support\Str::slug($entry['name']).'-'.strtolower($row->source_key)) exit(1);
+              $verified[] = ['source_id' => $row->source_key, 'slug' => $row->slug, 'name' => $row->name, 'type' => $row->type,
+                  'latitude' => (float) $row->latitude, 'longitude' => (float) $row->longitude];
           }
-          echo json_encode(['verified_public_cgn_ids' => $rows->pluck('source_key')->all(), 'count' => $rows->count()], JSON_THROW_ON_ERROR).PHP_EOL;
+          echo json_encode(['verified_communities' => $verified, 'count' => $rows->count()], JSON_THROW_ON_ERROR).PHP_EOL;
           PHP
           REMOTE
           )
