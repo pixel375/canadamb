@@ -43,7 +43,9 @@ final class PropertyPublishing
             abort_unless(in_array($item->status, ['draft', 'changes_requested'], true), 409, 'This property is not an editable draft.');
             abort_unless(hash_equals($item->contentVersion(), $data['version']), 409, 'Draft changed. Reload before requesting publication.');
             abort_if(DB::table('property_publications')->where('property_listing_id', $item->id)->exists(), 409);
-            $policy = self::policy($item);
+            $action = self::submissionAction($item);
+            $policy = self::policy($item, $action);
+            $previouslyReviewed = $item->status === 'changes_requested';
             $agent = self::advertiser($item, $data['authorization_capacity']);
             self::checkCopy($item);
             $photos = self::photoProof($item);
@@ -57,7 +59,7 @@ final class PropertyPublishing
                     'content_sha256' => $item->contentFingerprint(), 'photos_sha256' => self::digest($photos),
                     'agent_generation' => $agent?->approval_generation], JSON_THROW_ON_ERROR),
             ]);
-            $automatic = $policy['mode'] === 'verified' || ($policy['mode'] === 'established' && $member->created_at?->lte(now()->subDays(7)));
+            $automatic = ! $previouslyReviewed && PublicationPolicy::eligible($policy['mode'], $member);
             // Builder/other nonstandard authority stays in human review until
             // its eligibility can be independently assessed. No blanket exemption.
             if (! $automatic || $policy['local_manual'] || $item->seller_type === 'builder') {
@@ -201,7 +203,22 @@ final class PropertyPublishing
             ->lockForUpdate()->findOrFail($property);
     }
 
-    private static function policy(PropertyListing $item): array
+    private static function submissionAction(PropertyListing $item): string
+    {
+        if (! Schema::hasTable('property_publication_history')) {
+            return 'create';
+        }
+
+        $reason = DB::table('property_publication_history')->where('property_listing_id', $item->id)->latest('id')->value('reason');
+
+        return match ($reason) {
+            'renewal' => 'renew',
+            'editing' => 'edit',
+            default => 'create',
+        };
+    }
+
+    private static function policy(PropertyListing $item, string $action = 'create'): array
     {
         $state = DB::table('network_configuration')->where('id', 1)->lockForUpdate()->firstOrFail();
         $place = Location::selectable()->lockForUpdate()->findOrFail($item->location_id);
@@ -211,8 +228,8 @@ final class PropertyPublishing
         abort_if($local && in_array('marketplace', $settings['permitted_module_overrides'] ?? [], true)
             && ($local->overrides['modules']['marketplace'] ?? true) === false, 409);
 
-        return ['revision' => $state->published_id, 'mode' => PublicationPolicy::mode($settings, 'properties'),
-            'local_manual' => ($local?->overrides['manual_publication']['properties'] ?? false) === true];
+        return ['revision' => $state->published_id, 'mode' => PublicationPolicy::mode($settings, 'properties', $action),
+            'local_manual' => PublicationPolicy::localManual($local, 'properties', $action)];
     }
 
     private static function advertiser(PropertyListing $item, string $capacity): ?object

@@ -11,6 +11,7 @@ use App\Support\NetworkSettings;
 use App\Support\PublicationPolicy;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PublicationPolicyTest extends TestCase
@@ -18,6 +19,45 @@ class PublicationPolicyTest extends TestCase
     use RefreshDatabase;
 
     protected $seeder = DatabaseSeeder::class;
+
+    public static function policyActions(): iterable
+    {
+        foreach (PublicationPolicy::DEFAULTS as $type => $defaults) {
+            foreach (array_keys(PublicationPolicy::ACTIONS) as $index => $action) {
+                if ($defaults[$index] !== null) {
+                    yield "$type $action" => [$type, $action];
+                }
+            }
+        }
+    }
+
+    #[DataProvider('policyActions')]
+    public function test_each_action_uses_its_own_policy_and_respects_eligibility_and_local_review(string $type, string $action): void
+    {
+        $site = Site::where('code', 'brandon')->sole();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $member = User::factory()->create();
+        $unverified = User::factory()->unverified()->create();
+        $key = PublicationPolicy::key($type, $action);
+        $settings = app(NetworkSettings::class);
+        foreach (['manual' => false, 'verified' => true] as $mode => $allowed) {
+            $settings->savePublished($admin->id, function (array $current) use ($type, $action, $key, $mode) {
+                $current['publication_policy'][$type] = $mode === 'manual' ? 'verified' : 'manual';
+                $current['publication_policy'][$key] = $mode;
+
+                return $current;
+            });
+            request()->attributes->remove('published_network_settings');
+            $this->assertSame($allowed, PublicationPolicy::allows($type, $member, $site->location_id, $action));
+            $this->assertFalse(PublicationPolicy::allows($type, $unverified, $site->location_id, $action));
+            if ($action !== 'create') {
+                $this->assertSame(! $allowed, PublicationPolicy::allows($type, $member, $site->location_id));
+            }
+        }
+        $site->update(['overrides' => ['manual_publication' => [$key => true]]]);
+        $this->assertFalse(PublicationPolicy::allows($type, $member, $site->location_id, $action));
+        $this->assertTrue(PublicationPolicy::allows($type, $member, null, $action));
+    }
 
     public function test_property_policy_defaults_to_verified_and_supports_manual_overrides(): void
     {
@@ -32,7 +72,7 @@ class PublicationPolicyTest extends TestCase
         $this->assertFalse(config('network.real_estate_public_listings'));
         $this->assertFalse(config('network.property_publication_lifecycle'));
         $url = 'https://canadamb.ca/admin/publication-policy';
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('New real estate advertisements');
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Real Estate');
         $this->post($url, ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => 1,
             'policy' => ['listings' => 'manual', 'discussions' => 'manual', 'replies' => 'manual', 'properties' => 'manual']])->assertRedirect()->assertSessionHasNoErrors();
         $state = $settings->state();
@@ -66,7 +106,7 @@ class PublicationPolicyTest extends TestCase
         $data = ['configuration_version' => NetworkSettings::stateVersion($settings->state()), 'confirm_policy' => '1',
             'policy' => ['listings' => 'established', 'discussions' => 'verified', 'replies' => 'verified']];
         $this->actingAs($member)->post($url, $data)->assertForbidden();
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Manual moderation');
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('Manual approval');
         $this->post($url, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('established', $settings->revision($settings->state()->published_id)['publication_policy']['listings']);
         $listing = ['title' => 'Policy test desk', 'description' => 'A useful wooden desk.', 'price' => 25, 'category' => 'furniture', 'condition' => 'good'];

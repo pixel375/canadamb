@@ -32,7 +32,7 @@
                 <button class="button button-primary">Save email preferences</button>
             </form>
         @endif
-        @if($avatarEnabled || $avatar?->image_path)
+        @if($avatarEnabled || $avatar?->image_path || $avatarPending)
             <section class="panel form-stack" id="profile-picture" tabindex="-1" data-section-link-target>
                 <h2>Profile picture</h2>
                 <span class="member-profile-avatar">@if(\App\Support\MemberAvatars::visible($member))<img src="/users/{{ $member->id }}/avatar" alt="Current profile picture" width="68" height="68">@else<x-icon name="person" size="30"/>@endif</span>
@@ -45,15 +45,16 @@
                             <button type="button" class="button button-outline" data-avatar-clear>Clear selection</button>
                         </div>
                         <p class="field-note" data-avatar-feedback role="status" aria-live="polite"></p>
-                        <p class="field-note">JPEG, PNG or WebP, up to 5 MB. Your picture is public after saving.</p>
+                        <p class="field-note">JPEG, PNG or WebP, up to 5 MB.</p>
                         @error('photo')<p role="alert">{{ $message }}</p>@enderror
                         <button class="button button-primary">Update picture</button>
                     </form>
                 @endif
-                @if($avatar?->image_path)
+                @if($avatarPending)<p class="field-note">Picture awaiting review.</p>@endif
+                @if($avatar?->image_path || $avatarPending)
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/settings/avatar/remove') }}" data-confirm-action="Remove your profile picture?">@csrf
                         <input type="hidden" name="avatar_version" value="{{ \App\Support\MemberAvatars::version($avatar) }}">
-                        <button class="button button-outline">Remove picture</button>
+                        <button class="button button-outline">{{ $avatar?->image_path ? 'Remove picture' : 'Cancel picture submission' }}</button>
                     </form>
                 @endif
             </section>

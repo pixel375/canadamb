@@ -19,6 +19,31 @@ class BusinessDirectoryTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
+    public function test_active_profile_changes_can_require_review_without_hiding_the_business(): void
+    {
+        $member = \App\Models\User::factory()->withLaunchTerms()->create();
+        $reviewer = \App\Models\User::factory()->create(['role' => 'super_admin']);
+        $business = \App\Models\Business::create(['name' => 'Reviewable profile', 'slug' => 'reviewable-profile', 'category' => 'retail',
+            'status' => 'active', 'description' => 'Existing public business description.']);
+        $business->members()->attach($member->id, ['role' => 'owner']);
+        $business->locations()->create(['location_id' => \App\Models\Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Review Road']);
+        app(\App\Support\NetworkSettings::class)->savePublished($reviewer->id, function (array $values) {
+            $values['publication_policy']['businesses_edit'] = 'manual';
+
+            return $values;
+        });
+        $this->actingAs($member)->put('https://brandonmb.ca/account/businesses/'.$business->id, [
+            'version' => $business->profileVersion(), 'description' => 'A newly proposed business description.',
+        ])->assertSessionHas('status', 'Business profile changes submitted for review.');
+        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()
+            ->assertSee('Existing public business description.')->assertDontSee('A newly proposed business description.');
+        $review = \Illuminate\Support\Facades\DB::table('profile_publication_reviews')->sole();
+        $this->actingAs($reviewer)->post('https://canadamb.ca/admin/publication-policy/profiles/'.$review->id, ['decision' => 'approved'])
+            ->assertRedirect('/admin/publication-policy#profile-reviews');
+        $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertSee('A newly proposed business description.');
+        $this->assertDatabaseCount('profile_publication_reviews', 0);
+    }
+
     public function test_directory_radius_uses_open_branch_locations_and_preserves_search_context(): void
     {
         $business = Business::create(['slug' => 'radius-workshop', 'name' => 'Radius Workshop', 'category' => 'services', 'status' => 'active']);

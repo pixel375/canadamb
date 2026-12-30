@@ -14,13 +14,11 @@ use Illuminate\Validation\Rule;
 
 class NewsController extends Controller
 {
-    public function index(Request $request, News $news)
+    public function index(Request $request, News $news, bool $editorPreview = false)
     {
         $site = $request->attributes->get('site');
         abort_unless($news->enabled($site), 404);
-        $comingSoon = $news->comingSoon();
-        $editorPreview = $comingSoon && $request->user()?->can('manage-news') === true;
-        if ($comingSoon && ! $editorPreview) {
+        if ($news->comingSoon() && ! $editorPreview) {
             return response()->view('news.coming-soon')->header('X-Robots-Tag', 'noindex');
         }
         $filter = $request->validate([
@@ -46,9 +44,15 @@ class NewsController extends Controller
         $items = $matching->when($filter['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
             ->paginate(18, total: $total)->appends(LocationScope::preserveAll($filter));
 
-        $response = response()->view('news.index', compact('items', 'filter', 'place', 'places', 'sources', 'categoryCounts'));
+        $indexPath = $editorPreview ? '/admin/news/preview' : '/news';
+        $response = response()->view('news.index', compact('items', 'filter', 'place', 'places', 'sources', 'categoryCounts', 'indexPath'));
 
         return $editorPreview ? $response->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex') : $response;
+    }
+
+    public function preview(Request $request, News $news)
+    {
+        return $this->index($request, $news, editorPreview: true);
     }
 
     public function show(Request $request, int $article, News $news)

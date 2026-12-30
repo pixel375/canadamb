@@ -58,7 +58,7 @@ final class MemberAvatars
             'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
     }
 
-    public static function replace(User $member, Request $request): void
+    public static function replace(User $member, Request $request): bool
     {
         abort_unless(self::enabled(), 404);
         abort_unless($member->hasVerifiedEmail() && ! AccountRestrictions::blocked($member->id), 403);
@@ -69,23 +69,32 @@ final class MemberAvatars
         try {
             $digest = hash_file('sha256', Storage::disk('local')->path($new[0]['thumbnail_path']));
             abort_unless(is_string($digest), 503);
-            $previous = DB::transaction(function () use ($member, $data, $new, $digest) {
+            $published = DB::transaction(function () use ($member, $data, $new, $digest) {
+                User::lockForUpdate()->findOrFail($member->id);
                 abort_unless(BusinessActors::eligible($member->id), 403);
                 $row = self::record($member->id, true);
                 abort_unless(hash_equals(self::version($row), $data['avatar_version']), 409);
-                DB::table('member_avatars')->updateOrInsert(['user_id' => $member->id], [
+                $photo = [
                     'image_path' => $new[0]['image_path'], 'thumbnail_path' => $new[0]['thumbnail_path'],
-                    'thumbnail_sha256' => $digest, 'generation' => Str::uuid()->toString(), 'updated_at' => now(),
-                ]);
-                Audit::record('user.avatar-updated', $member->id);
+                    'thumbnail_sha256' => $digest,
+                ];
+                if (! PublicationPolicy::allows('member_avatars', $member, null, $row?->image_path ? 'edit' : 'create')) {
+                    ProfilePublicationReviews::queue('avatar', $member->id, $member->id, $data['avatar_version'], $photo);
 
-                return $row;
+                    return false;
+                }
+                ProfilePublicationReviews::discard('avatar', $member->id);
+                self::publish($member->id, $photo, $row);
+
+                return true;
             }, attempts: 3);
         } catch (Throwable $exception) {
             // Do not delete a file if commit outcome is ambiguous; inventory can
             // flag an unreferenced file for review later.
             try {
-                if (! DB::table('member_avatars')->where('image_path', $new[0]['image_path'])->exists()) {
+                $pending = ProfilePublicationReviews::pending('avatar', $member->id)->first();
+                if (! DB::table('member_avatars')->where('image_path', $new[0]['image_path'])->exists()
+                    && (! $pending || ProfilePublicationReviews::payload($pending)['image_path'] !== $new[0]['image_path'])) {
                     $photos->delete($new, 'local', self::DIRECTORY);
                 }
             } catch (Throwable $cleanup) {
@@ -93,8 +102,27 @@ final class MemberAvatars
             }
             throw $exception;
         }
+        return $published;
+    }
+
+    public static function approve(int $member, string $version, array $photo): void
+    {
+        $current = self::record($member, true);
+        abort_unless(self::enabled() && hash_equals(self::version($current), $version), 409);
+        abort_unless(ListingPhotos::readablePath('local', self::DIRECTORY, $photo['image_path'], false)
+            && ListingPhotos::readablePath('local', self::DIRECTORY, $photo['thumbnail_path'], true)
+            && hash_equals($photo['thumbnail_sha256'], (string) hash_file('sha256', Storage::disk('local')->path($photo['thumbnail_path']))), 409);
+        self::publish($member, $photo, $current);
+    }
+
+    private static function publish(int $member, array $photo, ?object $previous): void
+    {
+        DB::table('member_avatars')->updateOrInsert(['user_id' => $member], $photo + [
+            'generation' => Str::uuid()->toString(), 'updated_at' => now(),
+        ]);
+        Audit::record('user.avatar-updated', $member);
         if ($previous) {
-            self::cleanup($previous);
+            DB::afterCommit(fn () => self::cleanup($previous));
         }
     }
 
@@ -107,7 +135,12 @@ final class MemberAvatars
         $previous = DB::transaction(function () use ($member, $data) {
             User::lockForUpdate()->findOrFail($member->id);
             $row = self::record($member->id, true);
-            abort_unless($row && hash_equals(self::version($row), $data['avatar_version']), 409);
+            abort_unless(hash_equals(self::version($row), $data['avatar_version']), 409);
+            $cancelled = ProfilePublicationReviews::discard('avatar', $member->id);
+            abort_unless($row || $cancelled, 409);
+            if (! $row) {
+                return null;
+            }
             DB::table('member_avatars')->where('user_id', $member->id)->update([
                 'image_path' => null, 'thumbnail_path' => null, 'thumbnail_sha256' => null,
                 'generation' => Str::uuid()->toString(), 'updated_at' => now(),
@@ -116,10 +149,12 @@ final class MemberAvatars
 
             return $row;
         }, attempts: 3);
-        self::cleanup($previous);
+        if ($previous) {
+            self::cleanup($previous);
+        }
     }
 
-    private static function cleanup(object $row): void
+    public static function cleanup(object $row): void
     {
         // The reference change has already committed. Cleanup is best effort;
         // inventory can flag orphaned files without making a successful save fail.

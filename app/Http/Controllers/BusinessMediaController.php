@@ -9,6 +9,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
+use App\Support\PublicationPolicy;
 use App\Support\LocationScope;
 use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
@@ -39,13 +40,16 @@ class BusinessMediaController extends Controller
         $data = $request->validate(['kind' => 'required|in:logo,cover,gallery', 'photo' => 'required|file|mimes:jpeg,png,webp|max:8192', 'rights' => 'accepted']);
         $paths = $photos->store([$request->file('photo')], 'business-media', 'local');
         try {
-            DB::transaction(function () use ($request, $business, $data, $paths) {
-                Business::lockForUpdate()->findOrFail($business);
+            $published = DB::transaction(function () use ($request, $business, $data, $paths) {
+                $item = Business::lockForUpdate()->findOrFail($business);
                 $this->managed($request, $business);
                 $id = $request->user()->id;
                 abort_unless(BusinessActors::eligible($id), 403);
                 $rows = DB::table('business_profile_media')->where('business_id', $business);
-                if ((clone $rows)->count() >= 30 || (clone $rows)->where('status', 'pending')->count() >= 6) {
+                $replacing = $data['kind'] !== 'gallery' && (clone $rows)->where('kind', $data['kind'])->where('status', 'approved')->exists();
+                $publish = $item->status === 'active' && PublicationPolicy::allowsForLocations('business_media', $request->user(),
+                    $item->openLocations()->pluck('location_id')->all(), $replacing ? 'edit' : 'create');
+                if ((clone $rows)->count() >= 30 || (! $publish && (clone $rows)->where('status', 'pending')->count() >= 6)) {
                     throw ValidationException::withMessages(['photo' => 'Media limit reached. Contact support for retained-media review.']);
                 }
                 $path = $paths[0];
@@ -57,13 +61,22 @@ class BusinessMediaController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
                 Audit::record('business.media-submitted', $id, context: ['business' => $business, 'media' => $media, 'rights_declaration_version' => 1]);
+                if ($publish) {
+                    $this->prepareApproval($item, DB::table('business_profile_media')->where('id', $media)->firstOrFail());
+                    DB::table('business_profile_media')->where('id', $media)->update([
+                        'status' => 'approved', 'review_note' => BusinessMedia::AUTOMATIC_APPROVAL, 'updated_at' => now(),
+                    ]);
+                    Audit::record('business.media-auto-approved', $id, context: ['business' => $business, 'media' => $media]);
+                }
+
+                return $publish;
             }, attempts: 3);
         } catch (Throwable $e) {
             $photos->delete($paths, 'local', 'business-media');
             throw $e;
         }
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media'))->with('status', 'Photo submitted for independent review.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business.'/media'))->with('status', $published ? 'Business photo published.' : 'Photo submitted for independent review.');
     }
 
     public function withdraw(Request $request, int $business, int $media)
@@ -113,20 +126,25 @@ class BusinessMediaController extends Controller
             if ($data['decision'] === 'approved') {
                 abort_unless($business->status === 'active' && $row->author_id && BusinessActors::eligible((int) $row->author_id)
                     && $business->members()->whereKey($row->author_id)->wherePivotIn('role', ['owner', 'manager'])->exists(), 409);
-                $this->bytes($row, true);
-                $this->bytes($row, false);
-                $approved = DB::table('business_profile_media')->where('business_id', $business->id)->where('kind', $row->kind)->where('status', 'approved');
-                if ($row->kind === 'gallery') {
-                    abort_if($approved->count() >= 6, 409, 'Delete an existing gallery photo first.');
-                } else {
-                    $approved->update(['status' => 'withdrawn', 'updated_at' => now()]);
-                }
+                $this->prepareApproval($business, $row);
             }
             DB::table('business_profile_media')->where('id', $media)->update(['status' => $data['decision'], 'reviewer_id' => $reviewer, 'review_note' => $data['note'], 'updated_at' => now()]);
             Audit::record('business.media-'.$data['decision'], $reviewer, context: ['business' => $business->id, 'media' => $media]);
         }, attempts: 3);
 
         return redirect(ReturnFilters::url('/admin/business-media', $filters))->with('status', 'Media decision recorded.');
+    }
+
+    private function prepareApproval(Business $business, object $row): void
+    {
+        $this->bytes($row, true);
+        $this->bytes($row, false);
+        $approved = DB::table('business_profile_media')->where('business_id', $business->id)->where('kind', $row->kind)->where('status', 'approved');
+        if ($row->kind === 'gallery') {
+            abort_if($approved->count() >= 6, 409, 'Delete an existing gallery photo first.');
+        } else {
+            $approved->update(['status' => 'withdrawn', 'updated_at' => now()]);
+        }
     }
 
     public function privateMedia(Request $request, int $business, int $media)

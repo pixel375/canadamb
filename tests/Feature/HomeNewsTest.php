@@ -120,7 +120,11 @@ class HomeNewsTest extends TestCase
         $this->actingAs($member)->put($change, $input(false))->assertForbidden();
         $this->get('https://brandonmb.ca'.$path)->assertNotFound();
         $this->actingAs($owner)->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        foreach (['https://canadamb.ca', 'https://brandonmb.ca'] as $host) {
+            $this->get($host.'/news')->assertOk()->assertSee('News feature coming soon.')->assertDontSee($article->title);
+        }
         $this->get('https://canadamb.ca/admin/news')->assertOk()->assertSee($article->title);
+        $this->get('https://canadamb.ca/admin/news/preview')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee($article->title);
         $this->put($change, $input(false))->assertRedirect('/admin/news')->assertSessionHasNoErrors();
         $this->actingAs($member)->get('https://brandonmb.ca'.$path)->assertOk()->assertSee($article->title);
         $this->get('https://canadamb.ca/sitemap.xml')->assertOk()->assertSee($path.'</loc>', false);

@@ -44,6 +44,7 @@ use App\Support\OwnerNotifications;
 use App\Support\PreviewAccounts;
 use App\Support\PreviewContentReview;
 use App\Support\PrivacyRequests;
+use App\Support\ProfilePublicationReviews;
 use App\Support\PrivateOperationalMonitor;
 use App\Support\ProfessionalProfileReadiness;
 use App\Support\PropertyMediaInventory;
@@ -104,6 +105,10 @@ class NetworkController extends Controller
                 $query->where('kind', 'transfer')->where('recipient_id', '!=', $reviewer)->where('expires_at', '>', now());
             }
             $queues[] = ['label' => $label, 'query' => $query, 'url' => $url, 'icon' => $icon];
+        }
+        if ($request->user()->can('manage-theme') && \Illuminate\Support\Facades\Schema::hasTable(ProfilePublicationReviews::TABLE)) {
+            $queues[] = ['label' => 'Profile changes', 'query' => ProfilePublicationReviews::reviewableBy($reviewer),
+                'total' => DB::table(ProfilePublicationReviews::TABLE)->count(), 'url' => '/admin/publication-policy#profile-reviews', 'icon' => 'person'];
         }
         if (BusinessMedia::enabled()) {
             $queues[] = ['label' => 'Business media', 'query' => BusinessMedia::reviewableBy($reviewer)->where('business_profile_media.status', 'pending'),
@@ -187,6 +192,7 @@ class NetworkController extends Controller
             'Ownership disputes' => ['id', null, '/admin/business-disputes?reference=%d'],
             'Ownership transfers' => ['id', null, '/admin/business-transfers?reference=%d'],
             'Business media' => ['business_profile_media.id', null, '/admin/business-media?reference=%d'],
+            'Profile changes' => ['id', null, '/admin/publication-policy?reference=%d#profile-reviews'],
             'Privacy requests' => ['id', null, '/admin/privacy-requests?reference=%d'],
             'Advertising reviews' => ['id', 'title', '/admin/advertising?status=pending&reference=%d'],
             'News drafts' => ['id', 'title', '/admin/news/%d/edit'],

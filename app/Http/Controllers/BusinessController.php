@@ -20,6 +20,8 @@ use App\Support\KeywordSearch;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PublicationCommunity;
+use App\Support\PublicationPolicy;
+use App\Support\ProfilePublicationReviews;
 use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -265,25 +267,32 @@ class BusinessController extends Controller
         $place = LocationScope::forPublication($site, PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         $verification = BusinessVerification::enabled() ? BusinessVerification::validate($request, true) : null;
         try {
-            DB::transaction(function () use ($request, $data, $place, $verification) {
+            $published = DB::transaction(function () use ($request, $data, $place, $verification) {
+                // Independent evidence must still be signed off before a verified profile is activated.
+                $publish = $verification === null && PublicationPolicy::allows('businesses', $request->user(), $place);
                 $branch = [
                     'location_id' => $place, 'address' => $data['address'],
                     'address_key' => BusinessDirectory::addressKey($data['name'], $data['address']),
                 ];
                 $business = Business::create(collect($data)->except('address', 'location_id')->all() + [
-                    'slug' => BusinessDirectory::slug($data['name']), 'status' => 'pending',
+                    'slug' => BusinessDirectory::slug($data['name']), 'status' => $publish ? 'active' : 'pending',
                 ]);
                 $business->locations()->create($branch);
                 $business->members()->attach($request->user()->id, ['role' => 'owner']);
                 if ($verification !== null) {
                     BusinessVerification::record($business->id, $request->user()->id, null, $verification);
                 }
+                if ($publish) {
+                    Audit::record('business.auto-approved', $request->user()->id, context: ['business' => $business->id]);
+                }
+
+                return $publish;
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
         }
 
-        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'Business profile submitted for review.');
+        return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', $published ? 'Business profile published.' : 'Business profile submitted for review.');
     }
 
     public function edit(Request $request, int $business)
@@ -303,7 +312,7 @@ class BusinessController extends Controller
     {
         $this->managed($request, $business);
         $data = $request->validate($this->profileRules() + ['version' => 'required|string|size:64']);
-        DB::transaction(function () use ($request, $business, $data) {
+        $queued = DB::transaction(function () use ($request, $business, $data) {
             $item = Business::lockForUpdate()->findOrFail($business);
             $this->managed($request, $business);
             if (! hash_equals($item->profileVersion(), $data['version'])) {
@@ -314,18 +323,24 @@ class BusinessController extends Controller
                 && ! BusinessVerification::application($item->id, null)) {
                 BusinessVerification::record($item->id, $request->user()->id, null, BusinessVerification::validate($request, true));
             }
-            $previousEmail = $item->public_email;
-            $item->fill(collect($data)->except('version')->all());
-            if ($item->isDirty()) {
-                $item->save();
-                if ($previousEmail !== $item->public_email) {
-                    BusinessChanges::invalidateContact($item->id);
-                }
-                Audit::record('business.profile-updated', $request->user()->id, context: ['business' => $item->id]);
+            abort_unless(in_array($item->status, ['pending', 'active'], true), 409);
+            $changes = collect($data)->except('version')->all();
+            if (! $item->fill($changes)->isDirty()) {
+                return false;
             }
+            if ($item->status === 'active' && ! PublicationPolicy::allowsForLocations('businesses', $request->user(),
+                $item->openLocations()->pluck('location_id')->all(), 'edit')) {
+                ProfilePublicationReviews::queue('business', $item->id, $request->user()->id, $data['version'], $changes);
+
+                return true;
+            }
+            ProfilePublicationReviews::discard('business', $item->id);
+            ProfilePublicationReviews::saveBusiness($item, $request->user()->id);
+
+            return false;
         });
 
-        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', 'Business profile saved.');
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', $queued ? 'Business profile changes submitted for review.' : 'Business profile saved.');
     }
 
     public function postUpdate(Request $request, int $business)
@@ -357,7 +372,9 @@ class BusinessController extends Controller
                 ->where('created_at', '>=', now()->subDay())->count() >= 5) {
                 throw ValidationException::withMessages(['title' => 'This profile has reached its daily update limit.']);
             }
-            $update = BusinessUpdate::create($data + ['author_id' => $author, 'status' => BusinessVerification::mayPublishUpdates($locked) ? 'approved' : 'pending']);
+            $publish = BusinessVerification::mayPublishUpdates($locked)
+                && PublicationPolicy::allows('business_updates', $request->user(), $branch->location_id);
+            $update = BusinessUpdate::create($data + ['author_id' => $author, 'status' => $publish ? 'approved' : 'pending']);
             if ($update->status === 'approved') {
                 $update->forceFill(['published_at' => now()])->save();
                 Audit::record('business.update.auto-approved', $author, context: ['business' => $locked->id, 'update' => $update->id]);
@@ -407,7 +424,8 @@ class BusinessController extends Controller
             abort_unless(hash_equals($record->reviewVersion(), $data['version']), 409, 'This update changed. Reload before editing.');
             $record->fill(collect($data)->except('version')->all());
             if ($record->isDirty() || $record->status === 'rejected') {
-                $eligible = $record->status !== 'rejected' && BusinessVerification::mayPublishUpdates($record->branch->business);
+                $eligible = $record->status === 'approved' && BusinessVerification::mayPublishUpdates($record->branch->business)
+                    && PublicationPolicy::allows('business_updates', $request->user(), $record->branch->location_id, 'edit');
                 $record->forceFill(['status' => $eligible ? 'approved' : 'pending', 'published_at' => $eligible ? ($record->published_at ?? now()) : null])->save();
                 Audit::record('business.update-revised', $request->user()->id, context: ['business' => $business, 'update' => $update]);
 

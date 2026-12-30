@@ -396,7 +396,7 @@ class CommunityEventController extends Controller
 
     public function update(Request $request, int $event)
     {
-        [$returnUrl, $changed] = DB::transaction(function () use ($request, $event) {
+        [$returnUrl, $message] = DB::transaction(function () use ($request, $event) {
             $author = $request->user()->id;
             User::lockForUpdate()->findOrFail($author);
             $item = $this->ownedEvent($request)->lockForUpdate()->findOrFail($event);
@@ -425,28 +425,36 @@ class CommunityEventController extends Controller
             $changes = array_replace(collect($data)->except(['version', 'thread_version', 'series'])->all(), $date, ['event_url' => $data['event_url'] ?? null]);
             $item->fill($changes);
             if (! $item->isDirty()) {
-                return [$returnUrl, false];
+                return [$returnUrl, 'No changes. Your event status is unchanged.'];
             }
             if (CommunityEvent::where('author_id', $author)->where('location_id', $item->location_id)
                 ->whereKeyNot($item->id)->where('title', $item->title)->where('starts_at', $item->starts_at)
                 ->whereIn('status', ['pending', 'approved'])->exists()) {
                 throw ValidationException::withMessages(['starts_at' => 'An occurrence with this title and start time already exists.']);
             }
-            if ($item->status !== 'pending'
+            $approved = $item->status === 'approved'
+                && PublicationPolicy::allows('events', $request->user(), $item->location_id, 'edit');
+            if (! $approved && $item->status !== 'pending'
                 && CommunityEvent::where('author_id', $author)->where('status', 'pending')->count() >= 24) {
                 throw ValidationException::withMessages(['starts_at' => 'You can have up to 24 pending event submissions.']);
             }
-            $item->forceFill(['status' => 'pending'])->save();
+            $item->forceFill(['status' => $approved ? 'approved' : 'pending'])->save();
             Audit::record('community.event.edited', $author, context: ['event' => $event]);
             if ($linkedThread && ($linkedThread->title !== $item->title || $linkedThread->body !== $item->body)) {
-                $linkedThread->forceFill(['title' => $item->title, 'body' => $item->body, 'status' => 'pending', 'pinned' => false])->save();
+                $threadApproved = $linkedThread->status === 'approved'
+                    && PublicationPolicy::allows('discussions', $request->user(), $item->location_id, 'edit');
+                $linkedThread->forceFill(['title' => $item->title, 'body' => $item->body]);
+                if (! $threadApproved) {
+                    $linkedThread->forceFill(['status' => 'pending', 'pinned' => false]);
+                }
+                $linkedThread->save();
                 Audit::record('community.thread.edited', $author, context: ['thread' => $linkedThread->id, 'event' => $event]);
             }
 
-            return [$returnUrl, true];
+            return [$returnUrl, $approved ? 'Event updated.' : 'Event submitted for review.'];
         }, attempts: 3);
 
-        return redirect($returnUrl)->with('status', $changed ? 'Event submitted for review.' : 'No changes. Your event status is unchanged.');
+        return redirect($returnUrl)->with('status', $message);
     }
 
     private function ownedEvent(Request $request)

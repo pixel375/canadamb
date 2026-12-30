@@ -470,6 +470,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
             ->whereIn('section', array_keys(OgFallbackImages::SECTIONS))->name('admin.og-images.preview');
         Route::get('/publication-policy', [PublicationPolicyController::class, 'edit']);
         Route::post('/publication-policy', [PublicationPolicyController::class, 'save'])->middleware('throttle:8,1,publication-policy');
+        Route::post('/publication-policy/profiles/{review}', [PublicationPolicyController::class, 'reviewProfile'])->whereNumber('review')->middleware('throttle:12,1,profile-review');
+        Route::get('/publication-policy/profiles/{review}/photo', [PublicationPolicyController::class, 'profilePhoto'])->whereNumber('review');
         Route::post('/communities/{site}/publication-policy', [CommunityController::class, 'publicationPolicy'])->whereNumber('site')->middleware('throttle:8,1,community-publication-policy');
         Route::post('/communities/{site}/experience', [CommunityController::class, 'experience'])->whereNumber('site')->middleware('throttle:8,1,community-experience');
         Route::get('/settings', [SettingsController::class, 'edit']);
@@ -501,6 +503,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
 });
 
 Route::prefix('admin/news')->middleware(['auth', 'verified', 'can:manage-news'])->group(function () {
+    Route::get('/preview', [NewsController::class, 'preview']);
     Route::get('/', [EditorialController::class, 'index']);
     Route::put('/visibility', [EditorialController::class, 'updateVisibility'])->middleware(['can:manage-network', 'throttle:8,1,news-visibility']);
     Route::get('/feed-health', [EditorialController::class, 'feedHealth']);

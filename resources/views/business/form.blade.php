@@ -68,7 +68,7 @@
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
             @unless($business->exists)<x-posting-terms/>@endunless
             @unless($business->exists)<x-turnstile action="business-create" />@endunless
-            <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit for review' }}</button></div>
+            <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit profile' }}</button></div>
         </form>
         @if($business->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
             <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">@csrf

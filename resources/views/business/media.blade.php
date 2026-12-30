@@ -6,7 +6,7 @@
             <label>Image type<select name="kind" required><option value="logo" @selected(old('kind') === 'logo')>Logo</option><option value="cover" @selected(old('kind') === 'cover')>Cover photo</option><option value="gallery" @selected(old('kind') === 'gallery')>Gallery photo</option></select></label>
             <label>Photo<input type="file" name="photo" required accept="image/jpeg,image/png,image/webp"></label>
             <label class="checkbox-line"><input type="checkbox" name="rights" required value="1"> I have permission to publish this image and it contains no private information.</label>
-            <p class="field-note">JPEG, PNG or WebP up to 8 MB. Photos remain private until reviewed.</p>
+            <p class="field-note">JPEG, PNG or WebP up to 8 MB.</p>
             <button class="button button-primary">Submit image</button>
         </form>
         <h2 id="media-history" tabindex="-1" data-section-link-target>Submitted images ({{ $items->total() }})</h2>
@@ -21,7 +21,7 @@
         </x-saved-search-disclosure>
         <div class="place-grid">@forelse($items as $row)<article class="panel form-stack"><h2>{{ ucfirst($row->kind) }}</h2><p class="field-note">Reference #{{ $row->id }}</p><span class="member-listing-status" data-status="{{ $row->status }}">{{ $row->status === 'withdrawn' ? 'Deleted' : ucfirst($row->status) }}</span>
             <a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/media/'.$row->id, ['size' => 'full']) }}"><img class="business-media-preview" src="/account/businesses/{{ $item->id }}/media/{{ $row->id }}" alt="{{ $row->kind }}"></a>
-            @if($row->review_note)<p>{{ $row->review_note }}</p>@endif
+            @if($row->review_note && $row->reviewer_id)<p>{{ $row->review_note }}</p>@endif
             @if(in_array($row->status, ['pending', 'approved'], true))
                 <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/media/'.$row->id.'/withdraw')"
                     :id="'delete-business-photo-'.$row->id" item="photo" :version="\App\Support\BusinessMedia::version($row)" :filters="$filters"/>

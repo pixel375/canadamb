@@ -1,7 +1,6 @@
 <x-layouts.site title="Edit discussion">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $returnPath }}">Back to discussion</a><h1>Edit discussion</h1><p>{{ $item->location?->name ?? 'Manitoba' }} · {{ ucfirst($item->status) }}</p></div></div>
-        <p class="notice">Changed discussions return to moderation. Published replies will be hidden while the discussion is under review and restored if it is approved again. Location cannot be changed.</p>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id) }}" enctype="multipart/form-data" class="panel form-stack">@csrf @method('PUT')
             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             <input type="hidden" name="version" value="{{ old('version', $item->contentVersion()) }}">
@@ -15,7 +14,7 @@
                 <p role="alert">This discussion changed while the form was open. <a href="{{ \App\Support\LocationScope::detailUrl('/account/discussions/'.$item->id.'/edit', $returnFilters ? ['return_filters' => $returnFilters] : []) }}">Reload editor</a> before saving.</p>
             @endif
             <x-posting-terms/>
-            <div class="inline-actions" id="discussion-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save for review</button><a class="button button-outline" href="{{ $returnPath }}">Cancel</a></div>
+            <div class="inline-actions" id="discussion-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save changes</button><a class="button button-outline" href="{{ $returnPath }}">Cancel</a></div>
         </form>
     </div>
 </x-layouts.site>

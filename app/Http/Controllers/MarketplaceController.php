@@ -286,12 +286,16 @@ class MarketplaceController extends Controller
                     $item->media()->delete();
                     $item->media()->createMany($media);
                 }
-                $needsReview = $changed || in_array($item->sellerStatus(), ['expired', 'rejected'], true);
-                if ($needsReview) {
-                    $this->marketplace->changeStatus($item, 'pending', $request->user()->id);
+                $status = $item->sellerStatus();
+                if (! $changed && ! in_array($status, ['expired', 'rejected'], true)) {
+                    return [$removed, 'No changes. Your listing status is unchanged.'];
                 }
+                $approved = in_array($status, ['active', 'expired'], true) && $item->published_at !== null
+                    && PublicationPolicy::allows('listings', $request->user(), $item->location_id, 'edit')
+                    && ($status !== 'expired' || PublicationPolicy::allows('listings', $request->user(), $item->location_id, 'renew'));
+                $this->marketplace->changeStatus($item, $approved ? 'active' : 'pending', $request->user()->id);
 
-                return [$removed, $needsReview ? 'Listing submitted for review.' : 'No changes. Your listing status is unchanged.'];
+                return [$removed, $approved ? 'Listing updated.' : 'Listing submitted for review.'];
             });
         } catch (Throwable $exception) {
             $photos->delete($media);
@@ -313,7 +317,7 @@ class MarketplaceController extends Controller
             $filters = $this->sellerReturnFilters($request);
             $previouslyPublished = $item->published_at !== null;
             $renewed = $data['status'] === 'pending' && $previouslyPublished
-                && PublicationPolicy::allows('listings', $request->user(), $item->location_id);
+                && PublicationPolicy::allows('listings', $request->user(), $item->location_id, 'renew');
             $this->marketplace->changeStatus($item, $renewed ? 'active' : $data['status'], $request->user()->id);
             if ($renewed) {
                 Audit::record('marketplace.listing.auto-renewed', $request->user()->id, context: ['listing' => $item->id]);

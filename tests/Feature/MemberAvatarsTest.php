@@ -33,6 +33,41 @@ class MemberAvatarsTest extends TestCase
         });
     }
 
+    public function test_new_photo_and_biography_require_independent_review_when_configured(): void
+    {
+        Storage::fake('local');
+        config(['network.member_profiles' => true, 'network.member_avatars' => true]);
+        $member = User::factory()->create();
+        $reviewer = User::factory()->create(['role' => 'super_admin']);
+        $settings = app(\App\Support\NetworkSettings::class);
+        $settings->savePublished($reviewer->id, function (array $values) {
+            $values['publication_policy']['member_avatars'] = 'manual';
+            $values['publication_policy']['member_profiles'] = 'manual';
+
+            return $values;
+        });
+        $this->actingAs($member)->post('https://brandonmb.ca/account/settings/avatar', [
+            'avatar_version' => MemberAvatars::version(null), 'photo' => UploadedFile::fake()->image('pending.jpg'),
+        ])->assertSessionHas('status', 'Profile picture submitted for review.');
+        $this->post('https://canadamb.ca/account/settings/public-profile', [
+            'profile_version' => \App\Support\MemberProfiles::version(\App\Support\MemberProfiles::preferences($member->id)),
+            'biography' => 'An initially private biography.', 'hide_all' => true,
+        ])->assertSessionHas('status', 'Biography submitted for review.');
+        $records = DB::table('profile_publication_reviews')->pluck('id', 'kind');
+        $route = 'https://canadamb.ca/admin/publication-policy/profiles/';
+        $this->get('https://canadamb.ca/users/'.$member->id.'/avatar')->assertNotFound();
+        $this->get($route.$records['avatar'].'/photo')->assertForbidden();
+        $this->assertTrue(\App\Support\MemberProfiles::preferences($member->id)['hide_all']);
+        $this->assertNull(\App\Support\MemberProfiles::preferences($member->id)['biography']);
+        $this->actingAs($reviewer)->get($route.$records['avatar'].'/photo')->assertOk();
+        foreach ($records as $id) {
+            $this->post($route.$id, ['decision' => 'approved'])->assertRedirect('/admin/publication-policy#profile-reviews');
+        }
+        $this->assertDatabaseCount('profile_publication_reviews', 0);
+        $this->assertSame('An initially private biography.', \App\Support\MemberProfiles::preferences($member->id)['biography']);
+        $this->get('https://brandonmb.ca/users/'.$member->id.'/avatar')->assertOk();
+    }
+
     public function test_inbox_and_conversation_render_the_other_members_picture_on_both_portals(): void
     {
         Storage::fake('local');

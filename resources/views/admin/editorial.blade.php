@@ -1,5 +1,5 @@
 <x-layouts.admin title="News editorial">
-    <div class="page-intro"><div><h1>News editorial</h1><p>Review source rights, dates and claims before publishing.</p></div></div>
+    <div class="page-intro"><div><h1>News editorial</h1><p>Review source rights, dates and claims before publishing.</p></div><a class="button button-outline" href="/admin/news/preview">Preview news</a></div>
     @can('manage-network')
         <form class="panel form-stack mb-4" method="post" action="/admin/news/visibility">
             @csrf

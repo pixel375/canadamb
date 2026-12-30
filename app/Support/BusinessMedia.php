@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Schema;
 
 final class BusinessMedia
 {
+    public const AUTOMATIC_APPROVAL = 'Published by policy';
+
     public static function enabled(): bool
     {
         return (bool) config('network.business_profile_media') && Schema::hasColumns('business_profile_media', ['id', 'business_id', 'author_id', 'reviewer_id', 'kind', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256', 'status', 'review_note', 'created_at', 'updated_at']);
@@ -32,8 +34,7 @@ final class BusinessMedia
             return collect();
         }
 
-        return DB::table('business_profile_media')->whereIn('business_id', $businesses)->where('kind', 'logo')
-            ->where('status', 'approved')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id')
+        return self::published()->whereIn('business_id', $businesses)->where('kind', 'logo')
             ->orderBy('id')->get()->groupBy('business_id')->map(fn ($rows) => $rows->first());
     }
 
@@ -44,8 +45,14 @@ final class BusinessMedia
 
     private static function approvedQuery(int $business): Builder
     {
-        return DB::table('business_profile_media')->where('business_id', $business)->where('status', 'approved')
-            ->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id');
+        return self::published()->where('business_id', $business);
+    }
+
+    private static function published(): Builder
+    {
+        return DB::table('business_profile_media')->where('status', 'approved')
+            ->where(fn (Builder $query) => $query->where(fn (Builder $manual) => $manual->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id'))
+                ->orWhere(fn (Builder $automatic) => $automatic->whereNull('reviewer_id')->where('review_note', self::AUTOMATIC_APPROVAL)));
     }
 
     public static function version(object $row): string

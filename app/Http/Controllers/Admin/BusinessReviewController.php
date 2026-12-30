@@ -118,6 +118,9 @@ class BusinessReviewController extends Controller
             }
             $notice = $item->status === 'active' && $data['decision'] === 'rejected' ? 'removed' : $data['decision'];
             $item->update(['status' => $data['decision'] === 'approved' ? 'active' : 'rejected']);
+            if ($data['decision'] === 'rejected') {
+                \App\Support\ProfilePublicationReviews::discard('business', $item->id);
+            }
             if (OwnerNotifications::enabled()) {
                 DB::table('business_memberships')->where('business_id', $item->id)->where('role', 'owner')
                     ->select('user_id')->chunkById(100, function ($owners) use ($item, $notice) {

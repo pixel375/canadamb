@@ -11,6 +11,7 @@ final class PrivacyImpact
         'Marketplace listings' => ['listings', 'user_id'],
         'Member profile preferences' => ['member_profile_preferences', 'user_id'],
         'Member profile pictures' => ['member_avatars', 'user_id'],
+        'Pending profile changes' => [ProfilePublicationReviews::TABLE, 'author_id'],
         'Saved properties and searches' => ['property_saved_items', 'user_id'],
         'Property records' => ['property_listings', 'owner_id'],
         'Property publication approvals as reviewer' => ['property_publications', 'reviewer_id'],

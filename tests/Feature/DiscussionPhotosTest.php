@@ -124,6 +124,36 @@ class DiscussionPhotosTest extends TestCase
         }
     }
 
+    public function test_independent_discussion_edit_policy_publishes_changed_images_but_never_releases_pending_posts(): void
+    {
+        $author = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $settings = app(\App\Support\NetworkSettings::class);
+        $settings->savePublished($reviewer->id, function (array $values) {
+            $values['publication_policy']['discussions'] = 'manual';
+            $values['publication_policy']['discussions_edit'] = 'verified';
+
+            return $values;
+        });
+
+        foreach ([self::NETWORK, self::BRANDON] as $index => $host) {
+            $thread = $this->create($host, $author, 'Independent photo policy '.$index, [UploadedFile::fake()->image('old.jpg')]);
+            $update = fn () => ['title' => $thread->title, 'body' => 'Updated body for the attachment policy fixture.',
+                'category' => $thread->category, 'version' => $thread->fresh()->contentVersion(),
+                'manage_photos' => '1', 'photos' => [UploadedFile::fake()->image('replacement.jpg')]];
+            $path = $host.'/account/discussions/'.$thread->id;
+            $this->actingAs($author)->put($path, $update())->assertSessionHas('status', 'Discussion submitted for review.');
+            $this->assertSame('pending', $thread->fresh()->status);
+            $this->review($thread, $reviewer);
+            $previous = $thread->photos()->sole();
+            $this->actingAs($author)->put($path, $update())->assertSessionHas('status', 'Discussion updated.');
+            $this->assertSame('approved', $thread->fresh()->status);
+            $changed = $thread->photos()->sole();
+            $this->get($host.$this->publicPath($thread, $changed->id))->assertOk();
+            $this->get($host.$this->publicPath($thread, $previous->id))->assertNotFound();
+        }
+    }
+
     public function test_invalid_uploads_preserve_text_and_leave_no_media_on_both_portals(): void
     {
         $body = 'This draft must still be available after a failed upload.';

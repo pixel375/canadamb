@@ -31,6 +31,31 @@ class BusinessMediaTest extends TestCase
         });
     }
 
+    public function test_automatic_business_media_remains_subject_to_validation_and_appears_publicly(): void
+    {
+        Storage::fake('local');
+        config(['network.business_profile_media' => true]);
+        $author = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'super_admin']);
+        $business = Business::create(['name' => 'Automatic profile photo', 'slug' => 'automatic-profile-photo', 'category' => 'retail', 'status' => 'active']);
+        $business->members()->attach($author->id, ['role' => 'owner']);
+        $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '1 Fixture Road']);
+        app(\App\Support\NetworkSettings::class)->savePublished($admin->id, function (array $values) {
+            $values['publication_policy']['business_media'] = 'verified';
+
+            return $values;
+        });
+        $path = 'https://brandonmb.ca/account/businesses/'.$business->id.'/media';
+        $this->actingAs($author)->post($path, ['kind' => 'logo', 'photo' => UploadedFile::fake()->image('logo.jpg')])->assertSessionHasErrors('rights');
+        $this->post($path, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo.jpg')])->assertSessionHas('status', 'Business photo published.');
+        $row = DB::table('business_profile_media')->sole();
+        $this->assertSame('approved', $row->status);
+        $this->assertNull($row->reviewer_id);
+        $this->assertNotNull(\App\Support\BusinessMedia::approvedPhoto($business->id, $row->id));
+        $this->post($path, ['kind' => 'logo', 'rights' => '1', 'photo' => UploadedFile::fake()->image('logo-edit.jpg')])->assertSessionHas('status', 'Photo submitted for independent review.');
+        $this->assertDatabaseHas('business_profile_media', ['business_id' => $business->id, 'status' => 'pending']);
+    }
+
     public function test_media_requires_authorized_submission_independent_review_and_exact_approved_bytes(): void
     {
         Storage::fake('local');

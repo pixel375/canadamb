@@ -20,6 +20,7 @@ use App\Support\Marketplace;
 use App\Support\MemberAvatars;
 use App\Support\MemberEmailPreferences;
 use App\Support\MemberProfiles;
+use App\Support\ProfilePublicationReviews;
 use App\Support\SignupLocations;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -152,7 +153,8 @@ class UserProfileController extends Controller
         return view('account.settings', ['member' => $request->user(), 'pendingCommunity' => SignupLocations::pending($request->user()->id),
             'emailPreferences' => MemberEmailPreferences::available() ? MemberEmailPreferences::forMember($request->user()->id) : null,
             'profilePreferences' => MemberProfiles::enabled() ? MemberProfiles::preferences($request->user()->id) : null,
-            'avatarEnabled' => MemberAvatars::enabled(), 'avatar' => MemberAvatars::stored($request->user()->id)]);
+            'avatarEnabled' => MemberAvatars::enabled(), 'avatar' => MemberAvatars::stored($request->user()->id),
+            'avatarPending' => ProfilePublicationReviews::pending('avatar', $request->user()->id)->exists()]);
     }
 
     public function updateHomepagePreferences(Request $request): RedirectResponse
@@ -194,9 +196,9 @@ class UserProfileController extends Controller
 
     public function updateAvatar(Request $request): RedirectResponse
     {
-        MemberAvatars::replace($request->user(), $request);
+        $published = MemberAvatars::replace($request->user(), $request);
 
-        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Profile picture updated.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', $published ? 'Profile picture updated.' : 'Profile picture submitted for review.');
     }
 
     public function removeAvatar(Request $request): RedirectResponse
@@ -208,9 +210,9 @@ class UserProfileController extends Controller
 
     public function updatePublicProfile(Request $request): RedirectResponse
     {
-        MemberProfiles::update($request->user(), $request);
+        $queued = MemberProfiles::update($request->user(), $request);
 
-        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', 'Public profile preferences saved.');
+        return redirect(LocationScope::detailUrl('/account/settings'))->with('status', $queued ? 'Biography submitted for review.' : 'Public profile preferences saved.');
     }
 
     public function confirmSignupCommunity(Request $request): RedirectResponse

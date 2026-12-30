@@ -222,7 +222,8 @@ class JobController extends Controller
                 if (JobApplications::sameDestination($similar, $item)->exists()) {
                     throw ValidationException::withMessages(['title' => 'A matching open or pending posting already exists at this branch.']);
                 }
-                $eligible = $item->status !== 'rejected' && $this->allowsAutomaticPublication($request, $current, $item->branch->location_id);
+                $eligible = in_array($item->status, ['approved', 'expired'], true)
+                    && $this->allowsAutomaticPublication($request, $current, $item->branch->location_id, $renewal ? 'renew' : 'edit');
                 $item->forceFill(['status' => $eligible ? 'approved' : 'pending']);
                 if ($eligible) {
                     $item->published_at = $renewal ? now() : ($item->published_at ?? now());
@@ -406,9 +407,9 @@ class JobController extends Controller
             ->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($job);
     }
 
-    private function allowsAutomaticPublication(Request $request, Business $business, int $locationId): bool
+    private function allowsAutomaticPublication(Request $request, Business $business, int $locationId, string $action = 'create'): bool
     {
-        return PublicationPolicy::allows('jobs', $request->user(), $locationId) && BusinessVerification::verifiedOwner($business);
+        return PublicationPolicy::allows('jobs', $request->user(), $locationId, $action) && BusinessVerification::verifiedOwner($business);
     }
 
     private function postingData(Request $request, bool $needsBranch = true): array

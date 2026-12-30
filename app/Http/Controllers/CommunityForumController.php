@@ -195,19 +195,24 @@ class CommunityForumController extends Controller
         $uploads = $photos->store($data['photos'] ?? []);
 
         try {
-            [$changed, $removed] = DB::transaction(function () use ($request, $thread, $data, $photos, $keep, $uploads) {
+            [$message, $removed] = DB::transaction(function () use ($request, $thread, $data, $photos, $keep, $uploads) {
                 $item = $this->editableThread($request, $thread, lock: true);
                 $this->checkThreadVersion($item, $data['version']);
                 $removed = $photos->update($item, $keep, $uploads);
                 $item->fill(collect($data)->only(['title', 'body', 'category'])->all());
                 if (! $item->isDirty() && $removed === [] && $uploads === []) {
-                    return [false, []];
+                    return ['No changes. Your discussion status is unchanged.', []];
                 }
 
-                $item->forceFill(['status' => 'pending', 'pinned' => false])->save();
+                $approved = $item->status === 'approved'
+                    && PublicationPolicy::allows('discussions', $request->user(), $item->location_id, 'edit');
+                if (! $approved) {
+                    $item->forceFill(['status' => 'pending', 'pinned' => false]);
+                }
+                $item->save();
                 Audit::record('community.thread.edited', $request->user()->id, context: ['thread' => $thread]);
 
-                return [true, $removed];
+                return [$approved ? 'Discussion updated.' : 'Discussion submitted for review.', $removed];
             }, attempts: 3);
         } catch (Throwable $error) {
             $photos->delete($uploads);
@@ -215,7 +220,7 @@ class CommunityForumController extends Controller
         }
         $photos->delete($removed);
 
-        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', $changed ? 'Discussion submitted for review.' : 'No changes. Your discussion status is unchanged.');
+        return redirect(LocationScope::detailUrl('/account/discussions', $returnFilters))->with('status', $message);
     }
 
     private function editableThread(Request $request, int $thread, bool $lock = false): CommunityThread
@@ -352,7 +357,7 @@ class CommunityForumController extends Controller
 
     private function keepsReplyApproval(Request $request, CommunityThread $thread, CommunityReply $reply): bool
     {
-        return $reply->status === 'approved' && PublicationPolicy::allows('replies', $request->user(), $thread->location_id);
+        return $reply->status === 'approved' && PublicationPolicy::allows('replies', $request->user(), $thread->location_id, 'edit');
     }
 
     private function replyReturnPath(CommunityReply $item, array $origin): string

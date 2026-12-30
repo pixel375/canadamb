@@ -126,6 +126,20 @@ if [[ -e "$homepage_receipt" || -L "$homepage_receipt" ]]; then
     fi
 fi
 
+profile_review_receipt=deploy/approved-profile-review-schema
+if [[ -e "$profile_review_receipt" || -L "$profile_review_receipt" ]]; then
+    [[ -f "$profile_review_receipt" && ! -L "$profile_review_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$profile_review_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(sed -n 's/^baseline=//p' "$profile_review_receipt")
+        if ! bash deploy/check-profile-review-approval.sh . "$sha" "$baseline"; then
+            echo 'Profile review approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

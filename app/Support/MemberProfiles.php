@@ -58,14 +58,14 @@ final class MemberProfiles
         return ! $preferences['hide_all'] && ($preferences[$category] ?? false) === true;
     }
 
-    public static function update(User $member, Request $request): void
+    public static function update(User $member, Request $request): bool
     {
         abort_unless(self::enabled(), 404);
         $data = $request->validate(['profile_version' => 'required|string|size:64',
             'biography' => 'nullable|string|max:500',
             'hide_all' => 'sometimes|boolean', 'marketplace' => 'sometimes|boolean', 'discussions' => 'sometimes|boolean',
             'businesses' => 'sometimes|boolean', 'active_properties' => 'sometimes|boolean', 'sold_properties' => 'sometimes|boolean']);
-        DB::transaction(function () use ($member, $data) {
+        return DB::transaction(function () use ($member, $data) {
             User::lockForUpdate()->findOrFail($member->id);
             $previous = self::preferences($member->id, true);
             abort_unless(hash_equals(self::version($previous), $data['profile_version']), 409);
@@ -85,8 +85,24 @@ final class MemberProfiles
                     }
                 }
             }
+            $queued = false;
+            if ($values['biography'] !== $previous['biography']) {
+                $action = blank($previous['biography']) ? 'create' : 'edit';
+                if (filled($values['biography']) && ! PublicationPolicy::allows('member_profiles', $member, null, $action)) {
+                    ProfilePublicationReviews::queue('biography', $member->id, $member->id,
+                        ProfilePublicationReviews::biographyVersion($previous['biography']), ['biography' => $values['biography']]);
+                    $values['biography'] = $previous['biography'];
+                    $queued = true;
+                } else {
+                    ProfilePublicationReviews::discard('biography', $member->id);
+                }
+            } elseif (blank($values['biography']) && blank($data['biography'] ?? null)) {
+                ProfilePublicationReviews::discard('biography', $member->id);
+            }
             DB::table('member_profile_preferences')->updateOrInsert(['user_id' => $member->id], $values);
             Audit::record('user.public-profile-updated', $member->id);
+
+            return $queued;
         }, attempts: 3);
     }
 

@@ -12,6 +12,7 @@ use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\LocationScope;
 use App\Support\PublicationCommunity;
+use App\Support\PublicationPolicy;
 use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -63,7 +64,7 @@ class BusinessChangeController extends Controller
             }
             $data['location_id'] = PublicationCommunity::resolve($request, $data['location_id']);
         }
-        DB::transaction(function () use ($request, $business, $data) {
+        $published = DB::transaction(function () use ($request, $business, $data) {
             $item = Business::lockForUpdate()->findOrFail($business);
             $this->managed($request, $business);
             $id = $request->user()->id;
@@ -128,9 +129,24 @@ class BusinessChangeController extends Controller
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             Audit::record('business.change-requested', $id, context: ['business' => $business, 'change' => $change]);
+            $action = match ($data['kind']) {
+                'branch-add' => 'create',
+                'branch-reopen' => 'renew',
+                default => 'edit',
+            };
+            $locations = array_values(array_filter([$place, $branch?->location_id]));
+            if ($data['kind'] === 'contact' || ! Location::selectable()->whereKey($place)->exists()
+                || ! PublicationPolicy::allowsForLocations('business_branches', $request->user(), $locations, $action)) {
+                return false;
+            }
+            $row = DB::table('business_change_requests')->where('id', $change)->firstOrFail();
+            $this->apply($item, $row);
+            $this->decision($change, 'approved', $id, $business);
+
+            return true;
         }, attempts: 3);
 
-        return $this->done($business);
+        return $this->done($business)->with('status', $published ? 'Business branch updated.' : 'Business change submitted for review.');
     }
 
     public function withdraw(Request $request, int $business, int $change)

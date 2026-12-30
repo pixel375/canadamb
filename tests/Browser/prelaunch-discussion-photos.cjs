@@ -77,7 +77,7 @@ async function verifyEditor(page) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await Promise.all([
         page.waitForURL(url => url.pathname === '/account/discussions'),
-        page.getByRole('button', { name: 'Save for review' }).click(),
+        page.getByRole('button', { name: 'Save changes' }).click(),
     ]);
     await page.getByText('Discussion submitted for review.', { exact: true }).waitFor();
     const pending = await page.goto(network + '/community/' + thread);

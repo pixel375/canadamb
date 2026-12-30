@@ -213,6 +213,17 @@ if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$homepage_receipt") == "$
     plan_args+=(--reviewed-homepage-preference-schema)
 fi
 
+profile_review_receipt=deploy/approved-profile-review-schema
+if [[ $(git -C "$source" log -1 --format=%H "$sha" -- "$profile_review_receipt") == "$sha" ]] &&
+   git -C "$source" cat-file -e "$sha:$profile_review_receipt" 2>/dev/null; then
+    if ! [[ "$allow_database_changes" == true && -z "$approved_manifest" && -z "$other_rural_manifest" ]] ||
+        ! git -C "$source" show "$sha:deploy/check-profile-review-approval.sh" | bash -s -- "$source" "$sha" "$old_sha"; then
+        echo 'Profile review approval does not match the live baseline or reviewed migration.' >&2
+        exit 1
+    fi
+    plan_args+=(--reviewed-profile-review-schema)
+fi
+
 export CANADAMB_DEPLOYMENT_MODE=production-update
 export CANADAMB_PRODUCTION_DB="$database"
 export CANADAMB_PHP_BIN="$php"

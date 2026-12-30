@@ -1,7 +1,7 @@
 <x-layouts.site title="Business branches and contact review">
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id) }}">Business dashboard</a><h1>Branches and contact review</h1><p>{{ $item->name }}</p></div></div>
-                <section class="panel form-stack"><h2 id="branch-add" tabindex="-1" data-section-link-target>Add a branch</h2><p>New addresses require independent review before appearing publicly.</p>
+                <section class="panel form-stack"><h2 id="branch-add" tabindex="-1" data-section-link-target>Add a branch</h2>
             <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="branch-add">
                 @if(request()->attributes->get('site')->isNetwork())<x-community-location :places="$places" :allow-custom="true" form-kind="branch-add"/>
                 @else<p>{{ request()->attributes->get('site')->location->name }}</p>@endif
@@ -26,7 +26,7 @@
                     @endif
                 @endif
                 @else
-                    <p class="field-note">Closed branch retained for history. Reopening requires independent review. Previously withdrawn jobs and announcements stay withdrawn.</p>
+                    <p class="field-note">Reopening this branch keeps previously removed jobs and announcements offline.</p>
                     @if($isOwner)<form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="branch-reopen"><input type="hidden" name="branch_id" value="{{ $branch->id }}">
                         <label>Reason for reopening<textarea name="reason" required minlength="10" maxlength="255"></textarea></label><button class="button button-outline">Request reopening</button>
                     </form>@endif

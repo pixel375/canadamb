@@ -87,15 +87,21 @@
                 </section>
                 <section class="panel form-stack">
                     <h2>Community moderation restrictions</h2>
-                    <p>Require manual approval for new content associated with this community, regardless of which portal receives it. These restrictions cannot loosen the published network policy and take effect immediately when saved.</p>
+                    <p>Require manual approval for content in this community.</p>
                     <form class="form-stack" method="post" action="/admin/communities/{{ $managed->id }}/publication-policy">
                         @csrf
                         <input type="hidden" name="version" value="{{ $managed->configurationVersion() }}">
                         @foreach(\App\Support\PublicationPolicy::TYPES as $type => $label)
-                            <label>{{ $label }}<select name="manual[{{ $type }}]">
-                                <option value="0" @selected(!($managed->overrides['manual_publication'][$type] ?? false))>Inherit published network policy</option>
-                                <option value="1" @selected($managed->overrides['manual_publication'][$type] ?? false)>Always require manual review</option>
-                            </select></label>
+                            @foreach(\App\Support\PublicationPolicy::ACTIONS as $action => $actionLabel)
+                                @php($key = \App\Support\PublicationPolicy::key($type, $action))
+                                @if(array_key_exists($key, \App\Support\PublicationPolicy::fields(local: true)))
+                                    @php($manual = \App\Support\PublicationPolicy::localManual($managed, $type, $action))
+                                    <label>{{ $label }} · {{ $actionLabel }}<select name="manual[{{ $key }}]">
+                                        <option value="0" @selected(!$manual)>Use network policy</option>
+                                        <option value="1" @selected($manual)>Require manual approval</option>
+                                    </select></label>
+                                @endif
+                            @endforeach
                         @endforeach
                         <label class="checkbox"><input type="checkbox" name="confirm_policy" value="1" required> Apply these community restrictions to future submissions</label>
                         <div><button class="button button-outline">Save moderation restrictions</button></div>
