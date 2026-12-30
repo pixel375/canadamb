@@ -69,6 +69,10 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
         for (const path of ['/marketplace?view=all', '/businesses', '/business-updates', '/community', '/events', '/jobs', '/news', '/real-estate']) {
             await visit(member, path + (path.includes('?') ? '&' : '?') + 'location=other-rural&custom_community=' + encodeURIComponent(name.toUpperCase()));
             check(new URL(member.url()).searchParams.get('location') === (path === '/jobs' ? 'place:' + slug : slug), 'Custom filter did not resolve on ' + path);
+            if (path === '/news') {
+                check(await member.getByText('News feature coming soon.', { exact: true }).isVisible(), 'Scoped News coming-soon page missing');
+                continue;
+            }
             check(await member.locator('select[name=location] option[value=other-rural]').count() === 1, 'Custom choice missing on ' + path);
             check(await member.locator('select[name=location] option').filter({hasText: name}).count() === 0, 'Unlisted community leaked into standard dropdown');
         }

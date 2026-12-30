@@ -14,11 +14,21 @@ class HostingerStagingTest extends TestCase
 
     public function test_staging_keeps_both_public_portals_out_of_search_and_shared_caches(): void
     {
-        config(['network.staging' => true]);
+        config([
+            'network.staging' => true,
+            'network.prelaunch' => false,
+            'network.prelaunch_password_hash' => password_hash('sandbox-fixture-password', PASSWORD_BCRYPT, ['cost' => 4]),
+        ]);
 
         foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
-            $this->get("https://{$host}/")
+            $this->get("https://{$host}/")->assertForbidden()->assertSee('Preview password');
+            $unlock = $this->post("https://{$host}/prelaunch-access", ['preview_password' => 'sandbox-fixture-password']);
+            $unlock->assertRedirect('/');
+            $cookie = $unlock->getCookie('__Host-canadamb-preview', false);
+            $this->assertNotNull($cookie);
+            $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())->get("https://{$host}/")
                 ->assertOk()
+                ->assertDontSee('rel="manifest"', false)
                 ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                 ->assertHeader('Cache-Control', 'no-store, private');
             $this->get("https://{$host}/robots.txt")

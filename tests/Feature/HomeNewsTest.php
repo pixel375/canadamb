@@ -119,7 +119,7 @@ class HomeNewsTest extends TestCase
         $this->get('https://canadamb.ca/sitemap.xml')->assertOk()->assertDontSee($path.'</loc>', false);
         $this->actingAs($member)->put($change, $input(false))->assertForbidden();
         $this->get('https://brandonmb.ca'.$path)->assertNotFound();
-        $this->actingAs($owner)->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex');
+        $this->actingAs($owner)->get('https://canadamb.ca'.$path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->get('https://canadamb.ca/admin/news')->assertOk()->assertSee($article->title);
         $this->put($change, $input(false))->assertRedirect('/admin/news')->assertSessionHasNoErrors();
         $this->actingAs($member)->get('https://brandonmb.ca'.$path)->assertOk()->assertSee($article->title);

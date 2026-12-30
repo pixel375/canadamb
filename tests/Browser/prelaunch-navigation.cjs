@@ -130,7 +130,7 @@ const fs = require('node:fs');
                 await homeDisclosure.locator(':scope > summary').click();
                 check(await homeSearch.isVisible(), 'Homepage local search missing: ' + host + ' ' + width);
                 const propertySearch = await homeSearch.locator('input[value="real-estate"]').count() === 1;
-                check(await homeSearch.locator('input[name="home-search-mode"]').count() === (propertySearch ? 7 : 6),
+                check(await homeSearch.locator('input[name="home-search-mode"]').count() === (propertySearch ? 6 : 5),
                     'Enabled search modes are missing: ' + host);
                 check(await homeSearch.locator('form.home-search-form:visible').count() === 1,
                     'Only the selected search form should be visible');
