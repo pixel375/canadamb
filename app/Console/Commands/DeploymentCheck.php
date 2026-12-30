@@ -96,14 +96,17 @@ class DeploymentCheck extends Command
             if (! extension_loaded('pdo_mysql') || ! extension_loaded('curl') || ! extension_loaded('sodium')) {
                 $issues[] = 'Enable the PDO MySQL, cURL and Sodium PHP extensions.';
             }
-            if (! config('network.cron_queue_drain')) {
+            if (! config('network.staging') && ! config('network.cron_queue_drain')) {
                 $issues[] = 'Enable bounded cron queue processing for Business Web Hosting.';
             }
             if (config('queue.connections.database.retry_after') <= 60) {
                 $issues[] = 'The database queue retry window must exceed the 60-second scheduler limit.';
             }
-            if (config('network.staging') && (! config('network.sso_enabled') || config('network.news_polling'))) {
-                $issues[] = 'Staging requires shared sign-in and disabled live feed scheduling.';
+            if (config('network.staging') && (! config('network.sso_enabled') || config('network.news_polling')
+                || config('network.cron_queue_drain') || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+                || ! config('network.prelaunch') || ! RestrictPrelaunch::validHash(config('network.prelaunch_password_hash'))
+                || config('mail.default') !== 'array')) {
+                $issues[] = 'Staging requires a password gate, shared sign-in and non-delivering integrations.';
             }
         }
 
@@ -135,7 +138,7 @@ class DeploymentCheck extends Command
             if ($main->domain->host !== parse_url(config('app.url'), PHP_URL_HOST)) {
                 $issues[] = 'APP_URL must identify the central domain in the database.';
             }
-            if ($this->option('hostinger') && (config('app.url') !== 'https://canadamb.ca' || $main->status !== 'active'
+            if ($this->option('hostinger') && ! config('network.staging') && (config('app.url') !== 'https://canadamb.ca' || $main->status !== 'active'
                 || ! Site::where('code', 'brandon')->where('status', 'active')
                     ->whereHas('domain', fn ($domain) => $domain->where('host', 'brandonmb.ca'))
                     ->whereHas('location', fn ($location) => $location->where('slug', 'brandon'))->exists())) {

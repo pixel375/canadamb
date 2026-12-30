@@ -41,6 +41,7 @@ GRANT ALL PRIVILEGES ON \`$literal_database\`.* TO '$partner_user'@'%';
 SQL
 
 key=$(php -r 'echo base64_encode(random_bytes(32));')
+preview_hash=$(php -r 'echo password_hash("isolated-release-fixture", PASSWORD_BCRYPT, ["cost" => 4]);')
 cat > "$app/shared/.env" <<ENV
 APP_ENV=production
 APP_DEBUG=false
@@ -60,6 +61,7 @@ SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
 CANADAMB_STAGING=$staging
 CANADAMB_PRELAUNCH=$prelaunch
+CANADAMB_PRELAUNCH_PASSWORD_HASH='$preview_hash'
 CANADAMB_PRELAUNCH_IPS=127.0.0.1
 CANADAMB_CRON_QUEUE_DRAIN=true
 MAIL_MAILER=smtp
