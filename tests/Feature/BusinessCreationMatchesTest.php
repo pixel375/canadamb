@@ -27,8 +27,9 @@ class BusinessCreationMatchesTest extends TestCase
         $branch = $this->branch($business, 'brandon', 'Unit 02, 123 Main St., Brandon MB R7A 1B2');
         $remote = $this->branch($business, 'winnipeg', '90 Main Street');
         $draft = $this->input('LAKEVIEW BIKES L.T.D.', '2-123 Main Street, Brandon, Manitoba R7A1B2');
-        $this->actingAs(User::factory()->withLaunchTerms()->create())
-            ->post(self::NETWORK.'/account/businesses', $draft + ['confirm_match' => 'forged'])
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->get(self::NETWORK.self::NEW)
+            ->assertOk()->assertSee('id="create-business"', false)->assertSee('name="name"', false);
+        $this->post(self::NETWORK.'/account/businesses', $draft + ['confirm_match' => 'forged'])
             ->assertSessionHasErrors('address')->assertRedirect(self::NEW.'#business-matches');
         $this->get(self::NETWORK.self::NEW)->assertOk()->assertSee('Is this your business?')
             ->assertSee('Lakeview Bikes Ltd.')->assertSee('Claim this business')

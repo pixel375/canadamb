@@ -103,11 +103,13 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
 
                 const businessCreate = '/account/businesses/new';
                 assert((await app.goto(host + businessCreate))?.ok());
-                const newBusiness = app.locator('#create-business');
+                assert.equal(new URL(app.url()).pathname, businessCreate, 'Business creation URL changed');
+                const newBusiness = app.locator('form#create-business');
+                assert.equal(await newBusiness.count(), 1, 'Missing creation form on ' + host);
                 const draftName = (host === hosts[0] ? 'Brandon Circle' : 'Prairie Circle') + ' WebKit cafe';
-                await newBusiness.getByLabel('Business name', { exact: true }).fill(draftName);
-                await newBusiness.getByLabel('Category', { exact: true }).selectOption('services');
-                await newBusiness.getByLabel('Public business address').fill('20 Fixture Ln.');
+                await newBusiness.locator('input[name=name]').fill(draftName);
+                await newBusiness.locator('select[name=category]').selectOption('services');
+                await newBusiness.locator('input[name=address]').fill('20 Fixture Ln.');
                 if (host === hosts[0]) await newBusiness.locator('[name=location_id]').selectOption({ label: 'Brandon' });
                 await newBusiness.getByRole('button', { name: 'Submit profile' }).click();
                 await app.waitForURL(url => url.pathname === businessCreate && url.hash === '#business-matches');
@@ -119,7 +121,7 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
                 assert((await app.goto(claimUrl.href))?.ok());
                 assert(await app.getByRole('checkbox', { name: /20 Fixture Lane/ }).isChecked());
                 assert((await app.goto(host + businessCreate))?.ok());
-                assert.equal(await newBusiness.getByLabel('Business name', { exact: true }).inputValue(), draftName);
+                assert.equal(await newBusiness.locator('input[name=name]').inputValue(), draftName);
                 await matches.getByRole('button', { name: 'This is not my business — Continue', exact: true }).click();
                 await app.waitForURL(url => url.origin === host && url.pathname === '/account/businesses');
                 await app.getByRole('heading', { name: draftName, exact: true }).waitFor();
