@@ -1,0 +1,819 @@
+{
+  "release": "2026-12-16.0",
+  "bounds_lon_lat": {
+    "altona": [
+      -97.57734,
+      49.08468,
+      -97.54194,
+      49.12228
+    ],
+    "beausejour": [
+      -96.53197,
+      50.043,
+      -96.4931,
+      50.07223
+    ],
+    "carman": [
+      -98.02927,
+      49.49237,
+      -97.98916,
+      49.52131
+    ],
+    "dauphin": [
+      -100.08104,
+      51.12151,
+      -100.02217,
+      51.17377
+    ],
+    "flin-flon": [
+      -101.88398,
+      54.75853,
+      -101.83119,
+      54.79309
+    ],
+    "gimli": [
+      -97.01161,
+      50.61209,
+      -96.97035,
+      50.65146
+    ],
+    "killarney": [
+      -99.70504,
+      49.16654,
+      -99.64802,
+      49.19733
+    ],
+    "minnedosa": [
+      -99.85771,
+      50.23649,
+      -99.82313,
+      50.26687
+    ],
+    "neepawa": [
+      -99.48137,
+      50.21304,
+      -99.44933,
+      50.24454
+    ],
+    "ste-anne": [
+      -96.67179,
+      49.65186,
+      -96.62539,
+      49.68554
+    ],
+    "stonewall": [
+      -97.34983,
+      50.11874,
+      -97.30521,
+      50.1491
+    ],
+    "stony-mountain": [
+      -97.23488,
+      50.07454,
+      -97.20168,
+      50.10116
+    ],
+    "swan-river": [
+      -101.29733,
+      52.08996,
+      -101.2227,
+      52.13621
+    ],
+    "the-pas": [
+      -101.32204,
+      53.80059,
+      -101.22117,
+      53.85436
+    ],
+    "thompson": [
+      -97.90442,
+      55.7217,
+      -97.82656,
+      55.75875
+    ],
+    "niverville": [
+      -97.06498,
+      49.58717,
+      -97.02079,
+      49.61339
+    ],
+    "oakbank": [
+      -96.87032,
+      49.92605,
+      -96.81454,
+      49.9492
+    ],
+    "lorette": [
+      -96.88988,
+      49.728,
+      -96.8459,
+      49.7555
+    ],
+    "mitchell": [
+      -96.78051,
+      49.51348,
+      -96.7404,
+      49.5495
+    ],
+    "la-salle": [
+      -97.28136,
+      49.67855,
+      -97.23922,
+      49.71117
+    ]
+  },
+  "source": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/*.parquet",
+  "official_client_version": "2.2.1",
+  "places_in_bounds": 4801,
+  "places_by_bounding_box": {
+    "altona": 252,
+    "beausejour": 260,
+    "carman": 262,
+    "dauphin": 561,
+    "flin-flon": 266,
+    "gimli": 269,
+    "killarney": 170,
+    "minnedosa": 179,
+    "neepawa": 279,
+    "ste-anne": 118,
+    "stonewall": 265,
+    "stony-mountain": 40,
+    "swan-river": 403,
+    "the-pas": 381,
+    "thompson": 549,
+    "niverville": 193,
+    "oakbank": 154,
+    "lorette": 115,
+    "mitchell": 39,
+    "la-salle": 46
+  },
+  "ambiguous_or_missing_target_locality": 533,
+  "source_completeness": {
+    "altona": {
+      "matched_locality": 245,
+      "has_name": 245,
+      "has_taxonomy": 240,
+      "has_website": 183,
+      "has_phone": 227,
+      "has_operating_status": 5,
+      "source_open": 4,
+      "source_closed": 1,
+      "confidence_085": 124,
+      "has_manitoba_street_address": 239
+    },
+    "beausejour": {
+      "matched_locality": 253,
+      "has_name": 253,
+      "has_taxonomy": 246,
+      "has_website": 164,
+      "has_phone": 229,
+      "has_operating_status": 12,
+      "source_open": 12,
+      "source_closed": 0,
+      "confidence_085": 125,
+      "has_manitoba_street_address": 241
+    },
+    "carman": {
+      "matched_locality": 254,
+      "has_name": 254,
+      "has_taxonomy": 249,
+      "has_website": 176,
+      "has_phone": 239,
+      "has_operating_status": 7,
+      "source_open": 7,
+      "source_closed": 0,
+      "confidence_085": 133,
+      "has_manitoba_street_address": 247
+    },
+    "dauphin": {
+      "matched_locality": 550,
+      "has_name": 550,
+      "has_taxonomy": 540,
+      "has_website": 339,
+      "has_phone": 501,
+      "has_operating_status": 19,
+      "source_open": 19,
+      "source_closed": 0,
+      "confidence_085": 305,
+      "has_manitoba_street_address": 528
+    },
+    "flin-flon": {
+      "matched_locality": 258,
+      "has_name": 258,
+      "has_taxonomy": 256,
+      "has_website": 163,
+      "has_phone": 223,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 140,
+      "has_manitoba_street_address": 246
+    },
+    "gimli": {
+      "matched_locality": 261,
+      "has_name": 261,
+      "has_taxonomy": 257,
+      "has_website": 170,
+      "has_phone": 230,
+      "has_operating_status": 8,
+      "source_open": 8,
+      "source_closed": 0,
+      "confidence_085": 141,
+      "has_manitoba_street_address": 252
+    },
+    "killarney": {
+      "matched_locality": 54,
+      "has_name": 54,
+      "has_taxonomy": 53,
+      "has_website": 34,
+      "has_phone": 51,
+      "has_operating_status": 5,
+      "source_open": 5,
+      "source_closed": 0,
+      "confidence_085": 24,
+      "has_manitoba_street_address": 52
+    },
+    "minnedosa": {
+      "matched_locality": 169,
+      "has_name": 169,
+      "has_taxonomy": 165,
+      "has_website": 98,
+      "has_phone": 149,
+      "has_operating_status": 3,
+      "source_open": 3,
+      "source_closed": 0,
+      "confidence_085": 91,
+      "has_manitoba_street_address": 157
+    },
+    "neepawa": {
+      "matched_locality": 273,
+      "has_name": 273,
+      "has_taxonomy": 267,
+      "has_website": 164,
+      "has_phone": 247,
+      "has_operating_status": 3,
+      "source_open": 3,
+      "source_closed": 0,
+      "confidence_085": 137,
+      "has_manitoba_street_address": 265
+    },
+    "ste-anne": {
+      "matched_locality": 108,
+      "has_name": 108,
+      "has_taxonomy": 108,
+      "has_website": 68,
+      "has_phone": 95,
+      "has_operating_status": 3,
+      "source_open": 3,
+      "source_closed": 0,
+      "confidence_085": 58,
+      "has_manitoba_street_address": 102
+    },
+    "stonewall": {
+      "matched_locality": 256,
+      "has_name": 256,
+      "has_taxonomy": 254,
+      "has_website": 170,
+      "has_phone": 232,
+      "has_operating_status": 8,
+      "source_open": 8,
+      "source_closed": 0,
+      "confidence_085": 137,
+      "has_manitoba_street_address": 246
+    },
+    "stony-mountain": {
+      "matched_locality": 9,
+      "has_name": 9,
+      "has_taxonomy": 8,
+      "has_website": 7,
+      "has_phone": 7,
+      "has_operating_status": 1,
+      "source_open": 1,
+      "source_closed": 0,
+      "confidence_085": 4,
+      "has_manitoba_street_address": 9
+    },
+    "swan-river": {
+      "matched_locality": 390,
+      "has_name": 390,
+      "has_taxonomy": 381,
+      "has_website": 234,
+      "has_phone": 370,
+      "has_operating_status": 14,
+      "source_open": 14,
+      "source_closed": 0,
+      "confidence_085": 202,
+      "has_manitoba_street_address": 381
+    },
+    "the-pas": {
+      "matched_locality": 348,
+      "has_name": 348,
+      "has_taxonomy": 341,
+      "has_website": 224,
+      "has_phone": 305,
+      "has_operating_status": 13,
+      "source_open": 10,
+      "source_closed": 3,
+      "confidence_085": 168,
+      "has_manitoba_street_address": 335
+    },
+    "thompson": {
+      "matched_locality": 540,
+      "has_name": 540,
+      "has_taxonomy": 528,
+      "has_website": 356,
+      "has_phone": 487,
+      "has_operating_status": 26,
+      "source_open": 26,
+      "source_closed": 0,
+      "confidence_085": 281,
+      "has_manitoba_street_address": 525
+    },
+    "niverville": {
+      "matched_locality": 184,
+      "has_name": 184,
+      "has_taxonomy": 178,
+      "has_website": 149,
+      "has_phone": 168,
+      "has_operating_status": 4,
+      "source_open": 3,
+      "source_closed": 1,
+      "confidence_085": 111,
+      "has_manitoba_street_address": 176
+    },
+    "oakbank": {
+      "matched_locality": 44,
+      "has_name": 44,
+      "has_taxonomy": 40,
+      "has_website": 36,
+      "has_phone": 39,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 21,
+      "has_manitoba_street_address": 44
+    },
+    "lorette": {
+      "matched_locality": 47,
+      "has_name": 47,
+      "has_taxonomy": 43,
+      "has_website": 31,
+      "has_phone": 44,
+      "has_operating_status": 3,
+      "source_open": 3,
+      "source_closed": 0,
+      "confidence_085": 18,
+      "has_manitoba_street_address": 46
+    },
+    "mitchell": {
+      "matched_locality": 12,
+      "has_name": 12,
+      "has_taxonomy": 9,
+      "has_website": 7,
+      "has_phone": 12,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 8,
+      "has_manitoba_street_address": 12
+    },
+    "la-salle": {
+      "matched_locality": 13,
+      "has_name": 13,
+      "has_taxonomy": 13,
+      "has_website": 10,
+      "has_phone": 11,
+      "has_operating_status": 1,
+      "source_open": 1,
+      "source_closed": 0,
+      "confidence_085": 9,
+      "has_manitoba_street_address": 13
+    }
+  },
+  "rejections_by_locality_before_cap": {
+    "altona": {
+      "outside_directory_scope": 25,
+      "low_or_invalid_confidence": 121,
+      "known_or_explicit_residential": 2,
+      "missing_invalid_or_conflicting_street_address": 6,
+      "explicitly_closed": 1,
+      "missing_business_contact": 1,
+      "duplicate": 6
+    },
+    "beausejour": {
+      "low_or_invalid_confidence": 128,
+      "outside_directory_scope": 19,
+      "missing_invalid_or_conflicting_street_address": 8,
+      "duplicate": 3
+    },
+    "carman": {
+      "outside_directory_scope": 19,
+      "low_or_invalid_confidence": 121,
+      "missing_invalid_or_conflicting_street_address": 8,
+      "duplicate": 6
+    },
+    "dauphin": {
+      "low_or_invalid_confidence": 245,
+      "missing_invalid_or_conflicting_street_address": 16,
+      "outside_directory_scope": 52,
+      "known_or_explicit_residential": 2,
+      "missing_business_contact": 7,
+      "duplicate": 8
+    },
+    "flin-flon": {
+      "low_or_invalid_confidence": 118,
+      "missing_invalid_or_conflicting_street_address": 12,
+      "outside_directory_scope": 24,
+      "known_or_explicit_residential": 1,
+      "duplicate": 2
+    },
+    "gimli": {
+      "low_or_invalid_confidence": 120,
+      "outside_directory_scope": 21,
+      "missing_invalid_or_conflicting_street_address": 8,
+      "missing_business_contact": 2,
+      "duplicate": 9
+    },
+    "killarney": {
+      "low_or_invalid_confidence": 30,
+      "missing_invalid_or_conflicting_street_address": 2,
+      "outside_directory_scope": 2
+    },
+    "minnedosa": {
+      "low_or_invalid_confidence": 78,
+      "known_or_explicit_residential": 1,
+      "outside_directory_scope": 13,
+      "missing_invalid_or_conflicting_street_address": 2,
+      "missing_business_contact": 2,
+      "duplicate": 4
+    },
+    "neepawa": {
+      "low_or_invalid_confidence": 136,
+      "missing_invalid_or_conflicting_street_address": 9,
+      "outside_directory_scope": 24,
+      "known_or_explicit_residential": 1,
+      "missing_business_contact": 3,
+      "duplicate": 7
+    },
+    "ste-anne": {
+      "low_or_invalid_confidence": 50,
+      "outside_directory_scope": 18,
+      "missing_invalid_or_conflicting_street_address": 1,
+      "duplicate": 1
+    },
+    "stonewall": {
+      "missing_invalid_or_conflicting_street_address": 13,
+      "low_or_invalid_confidence": 119,
+      "known_or_explicit_residential": 2,
+      "outside_directory_scope": 19,
+      "missing_business_contact": 2,
+      "duplicate": 2
+    },
+    "stony-mountain": {
+      "low_or_invalid_confidence": 5,
+      "missing_invalid_or_conflicting_street_address": 1
+    },
+    "swan-river": {
+      "low_or_invalid_confidence": 188,
+      "outside_directory_scope": 28,
+      "missing_invalid_or_conflicting_street_address": 15,
+      "missing_business_contact": 1,
+      "duplicate": 9
+    },
+    "the-pas": {
+      "low_or_invalid_confidence": 180,
+      "outside_directory_scope": 31,
+      "known_or_explicit_residential": 2,
+      "missing_invalid_or_conflicting_street_address": 16,
+      "missing_business_contact": 2,
+      "explicitly_closed": 3,
+      "duplicate": 11
+    },
+    "thompson": {
+      "low_or_invalid_confidence": 259,
+      "outside_directory_scope": 61,
+      "missing_invalid_or_conflicting_street_address": 8,
+      "known_or_explicit_residential": 1,
+      "duplicate": 13
+    },
+    "niverville": {
+      "low_or_invalid_confidence": 73,
+      "missing_invalid_or_conflicting_street_address": 12,
+      "outside_directory_scope": 17,
+      "explicitly_closed": 1,
+      "duplicate": 2
+    },
+    "oakbank": {
+      "low_or_invalid_confidence": 23,
+      "missing_invalid_or_conflicting_street_address": 3,
+      "outside_directory_scope": 4
+    },
+    "lorette": {
+      "low_or_invalid_confidence": 29,
+      "missing_business_contact": 1,
+      "missing_invalid_or_conflicting_street_address": 2,
+      "outside_directory_scope": 3,
+      "duplicate": 1
+    },
+    "mitchell": {
+      "low_or_invalid_confidence": 4,
+      "outside_directory_scope": 3
+    },
+    "la-salle": {
+      "low_or_invalid_confidence": 4,
+      "missing_business_contact": 1,
+      "duplicate": 1
+    }
+  },
+  "eligible_before_cap": 1588,
+  "eligible_by_locality_and_group_before_cap": {
+    "altona": {
+      "review_ready": 0,
+      "needs_verification": 83
+    },
+    "beausejour": {
+      "review_ready": 0,
+      "needs_verification": 95
+    },
+    "carman": {
+      "review_ready": 0,
+      "needs_verification": 100
+    },
+    "dauphin": {
+      "review_ready": 0,
+      "needs_verification": 220
+    },
+    "flin-flon": {
+      "review_ready": 0,
+      "needs_verification": 101
+    },
+    "gimli": {
+      "review_ready": 0,
+      "needs_verification": 101
+    },
+    "killarney": {
+      "review_ready": 0,
+      "needs_verification": 20
+    },
+    "minnedosa": {
+      "review_ready": 0,
+      "needs_verification": 69
+    },
+    "neepawa": {
+      "review_ready": 0,
+      "needs_verification": 93
+    },
+    "ste-anne": {
+      "review_ready": 0,
+      "needs_verification": 38
+    },
+    "stonewall": {
+      "review_ready": 0,
+      "needs_verification": 99
+    },
+    "stony-mountain": {
+      "review_ready": 0,
+      "needs_verification": 3
+    },
+    "swan-river": {
+      "review_ready": 0,
+      "needs_verification": 149
+    },
+    "the-pas": {
+      "review_ready": 0,
+      "needs_verification": 103
+    },
+    "thompson": {
+      "review_ready": 0,
+      "needs_verification": 198
+    },
+    "niverville": {
+      "review_ready": 0,
+      "needs_verification": 79
+    },
+    "oakbank": {
+      "review_ready": 0,
+      "needs_verification": 14
+    },
+    "lorette": {
+      "review_ready": 0,
+      "needs_verification": 11
+    },
+    "mitchell": {
+      "review_ready": 0,
+      "needs_verification": 5
+    },
+    "la-salle": {
+      "review_ready": 0,
+      "needs_verification": 7
+    }
+  },
+  "eligible_contact_completeness": {
+    "altona": {
+      "website": 71,
+      "phone": 82,
+      "both": 70
+    },
+    "beausejour": {
+      "website": 75,
+      "phone": 92,
+      "both": 72
+    },
+    "carman": {
+      "website": 83,
+      "phone": 98,
+      "both": 81
+    },
+    "dauphin": {
+      "website": 161,
+      "phone": 212,
+      "both": 153
+    },
+    "flin-flon": {
+      "website": 82,
+      "phone": 94,
+      "both": 75
+    },
+    "gimli": {
+      "website": 80,
+      "phone": 100,
+      "both": 79
+    },
+    "killarney": {
+      "website": 14,
+      "phone": 19,
+      "both": 13
+    },
+    "minnedosa": {
+      "website": 47,
+      "phone": 66,
+      "both": 44
+    },
+    "neepawa": {
+      "website": 75,
+      "phone": 89,
+      "both": 71
+    },
+    "ste-anne": {
+      "website": 26,
+      "phone": 37,
+      "both": 25
+    },
+    "stonewall": {
+      "website": 77,
+      "phone": 97,
+      "both": 75
+    },
+    "stony-mountain": {
+      "website": 3,
+      "phone": 2,
+      "both": 2
+    },
+    "swan-river": {
+      "website": 105,
+      "phone": 147,
+      "both": 103
+    },
+    "the-pas": {
+      "website": 67,
+      "phone": 100,
+      "both": 64
+    },
+    "thompson": {
+      "website": 162,
+      "phone": 191,
+      "both": 155
+    },
+    "niverville": {
+      "website": 71,
+      "phone": 77,
+      "both": 69
+    },
+    "oakbank": {
+      "website": 13,
+      "phone": 12,
+      "both": 11
+    },
+    "lorette": {
+      "website": 10,
+      "phone": 9,
+      "both": 8
+    },
+    "mitchell": {
+      "website": 2,
+      "phone": 5,
+      "both": 2
+    },
+    "la-salle": {
+      "website": 7,
+      "phone": 6,
+      "both": 6
+    }
+  },
+  "candidate_cap": 1500,
+  "csv_rows": 1500,
+  "csv_rows_by_locality_and_group": {
+    "altona": {
+      "review_ready": 0,
+      "needs_verification": 83
+    },
+    "beausejour": {
+      "review_ready": 0,
+      "needs_verification": 95
+    },
+    "carman": {
+      "review_ready": 0,
+      "needs_verification": 100
+    },
+    "dauphin": {
+      "review_ready": 0,
+      "needs_verification": 165
+    },
+    "flin-flon": {
+      "review_ready": 0,
+      "needs_verification": 101
+    },
+    "gimli": {
+      "review_ready": 0,
+      "needs_verification": 101
+    },
+    "killarney": {
+      "review_ready": 0,
+      "needs_verification": 20
+    },
+    "minnedosa": {
+      "review_ready": 0,
+      "needs_verification": 69
+    },
+    "neepawa": {
+      "review_ready": 0,
+      "needs_verification": 93
+    },
+    "ste-anne": {
+      "review_ready": 0,
+      "needs_verification": 38
+    },
+    "stonewall": {
+      "review_ready": 0,
+      "needs_verification": 99
+    },
+    "stony-mountain": {
+      "review_ready": 0,
+      "needs_verification": 3
+    },
+    "swan-river": {
+      "review_ready": 0,
+      "needs_verification": 149
+    },
+    "the-pas": {
+      "review_ready": 0,
+      "needs_verification": 103
+    },
+    "thompson": {
+      "review_ready": 0,
+      "needs_verification": 165
+    },
+    "niverville": {
+      "review_ready": 0,
+      "needs_verification": 79
+    },
+    "oakbank": {
+      "review_ready": 0,
+      "needs_verification": 14
+    },
+    "lorette": {
+      "review_ready": 0,
+      "needs_verification": 11
+    },
+    "mitchell": {
+      "review_ready": 0,
+      "needs_verification": 5
+    },
+    "la-salle": {
+      "review_ready": 0,
+      "needs_verification": 7
+    }
+  },
+  "csv_rows_by_category": {
+    "retail": 444,
+    "services": 528,
+    "food": 189,
+    "arts": 124,
+    "other": 62,
+    "health": 107,
+    "trades": 22,
+    "agriculture": 24
+  },
+  "verification_needed_in_csv": {
+    "premises_verification": 1500,
+    "operations_verification": 1390
+  },
+  "licenses_in_csv": [
+    "CC0-1.0",
+    "CDLA-Permissive-2.0"
+  ],
+  "csv_sha256": {
+    "remaining-communities-review-ready.csv": "33827e34d939f97280163be2fc165c2c7e5e870eb4c1ccd6d06c2444f000473a",
+    "remaining-communities-needs-verification.csv": "827194ef6ce4ce9e9b635407077611750500021fbee560eddb2b24b6863895a2"
+  }
+}

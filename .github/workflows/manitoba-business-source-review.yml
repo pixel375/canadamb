@@ -1,11 +1,11 @@
-name: Overture Places review for 20 Manitoba communities
+name: Overture Places Brandon and Virden review
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   extract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
@@ -15,11 +15,11 @@ jobs:
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
           python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps==2.2.1
-          timeout 510 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py docs/business-import-candidates/overture-remaining-communities/scope.json
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
         with:
-          name: overture-remaining-communities-review-groups
+          name: overture-brandon-virden-review-groups
           path: overture-review/
           if-no-files-found: error
           retention-days: 14
