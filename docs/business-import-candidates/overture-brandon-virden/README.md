@@ -14,12 +14,32 @@ The existing importer simulated eight pending branches on disposable SQLite, ski
 
 ## Cumulative review of 150 candidates
 
-The [cumulative importer CSV](dry-run.csv) contains 162 proposed branches (105 Brandon and 57 Virden). It carries forward the eight rehearsed branches and the 15 previously corroborated branches. Of the 150 newly reviewed candidates, 139 were corroborated, 6 were held and 5 standalone ATMs were excluded. The ledger now covers 179 of 500 source records, leaving 321 unreviewed.
+The 150-candidate rehearsal contained 162 proposed branches (105 Brandon and 57 Virden). It carries forward the eight rehearsed branches and the 15 previously corroborated branches. Of the 150 newly reviewed candidates, 139 were corroborated, 6 were held and 5 standalone ATMs were excluded. That checkpoint covered 179 of 500 source records, leaving 321 unreviewed.
 
 The Town of Virden, Brandon Tourism, Shoppers Mall and first-party business sites corroborate the new operating locations. The new records include 94 corroborated phone numbers and 80 business websites. Hours and images are blank for the new records. The review ledger records the evidence and reasons for holds and exclusions. Directory matches are desk verification and may lag storefront changes.
 
 The [complete source archive](source-artifact.zip) includes the original candidates, release metadata, coverage report and licence manifest. Its SHA-256 is `7d73d11017ca6a96feb482a070d8ffc792a08bf74df5493045a591686c99b5b8`. The cumulative CSV only uses CDLA-Permissive-2.0 Overture data. The archived CC0 retrieval gap still applies to the wider review pool. [Overture attribution](https://docs.overturemaps.org/attribution/#places) · [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/)
 
-Cumulative CSV SHA-256 `04694fbf1ad83956d1f3a69916893f3f5bc628fa418107460f4f30c353980457`. The CSV is for pending review. Collision checks on this batch are limited to the reviewed candidate data and disposable importer database.
+162-row CSV SHA-256 `04694fbf1ad83956d1f3a69916893f3f5bc628fa418107460f4f30c353980457`. The CSV is for pending review. Collision checks on this batch are limited to the reviewed candidate data and disposable importer database.
 
-The consolidated GitHub Actions dry run at `e890335fe1f2d6f756dada7480c534a219d53dc5` simulated all 162 pending branches, skipped zero duplicates and retained zero business, branch, source or import-run records. [Dry-run receipt](https://github.com/pixel375/canadamb/actions/runs/52895864574/job/163758767542)
+The 162-row GitHub Actions dry run at `e890335fe1f2d6f756dada7480c534a219d53dc5` simulated all 162 pending branches, skipped zero duplicates and retained zero business, branch, source or import-run records. [Dry-run receipt](https://github.com/pixel375/canadamb/actions/runs/52895864574/job/163758767542)
+
+## Final batch for owner approval
+
+All 500 Overture records have a disposition in the [review ledger](review-ledger.csv). The final pass reviewed 321 candidates, corroborated 126, held 192 and excluded three. The [importer-ready CSV](dry-run.csv) contains 288 corroborated branches. Across the full ledger, 201 records are held, 10 were excluded and one earlier duplicate lead remains outside the batch.
+
+| Category | Brandon | Virden | Total |
+| --- | ---: | ---: | ---: |
+| Agriculture | 0 | 1 | 1 |
+| Arts | 9 | 4 | 13 |
+| Food | 74 | 8 | 82 |
+| Health | 12 | 3 | 15 |
+| Other | 12 | 4 | 16 |
+| Retail | 70 | 23 | 93 |
+| Services | 42 | 25 | 67 |
+| Trades | 0 | 1 | 1 |
+| **Total** | **219** | **69** | **288** |
+
+The final pass used published location pages and shared directories as evidence of operations and premises. The 126 added rows include 80 corroborated phone numbers and 114 business websites. Unverified contacts, hours and media are blank. The owner can approve the 288 rows as a pending batch under Overture Maps Places release 2026-12-16.0 and CDLA-Permissive-2.0. The corroborated Virden Drugs record remains held under the separate CC0 document gap recorded in the archived licence manifest. [Overture attribution](https://docs.overturemaps.org/attribution/#places)
+
+CSV SHA-256 `8aa2fb5aeb3ee28e65a4f936e09052cf390a6d63445a72e0b2e615c598d74d7f`. GitHub Actions verified these exact bytes at `1d0f7c15dfb2d0036bad1a111a61e1cb720f8d73`. The importer simulated 288 pending branches with zero skipped duplicates and zero retained rows. The production transaction scanned two businesses and two branches and reported zero identifier, name, address or phone collision flags. The Overture import source was unregistered at the time of the check. [Dry run](https://github.com/pixel375/canadamb/actions/runs/52898215183/job/163766377603) · [Production read-only check](https://github.com/pixel375/canadamb/actions/runs/52898215183/job/163766377898)
