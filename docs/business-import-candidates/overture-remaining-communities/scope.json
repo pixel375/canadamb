@@ -1,0 +1,431 @@
+{
+  "bounds_lon_lat": {
+    "altona": [
+      -97.57734,
+      49.08468,
+      -97.54194,
+      49.12228
+    ],
+    "beausejour": [
+      -96.53197,
+      50.043,
+      -96.4931,
+      50.07223
+    ],
+    "carman": [
+      -98.02927,
+      49.49237,
+      -97.98916,
+      49.52131
+    ],
+    "dauphin": [
+      -100.08104,
+      51.12151,
+      -100.02217,
+      51.17377
+    ],
+    "flin-flon": [
+      -101.88398,
+      54.75853,
+      -101.83119,
+      54.79309
+    ],
+    "gimli": [
+      -97.01161,
+      50.61209,
+      -96.97035,
+      50.65146
+    ],
+    "killarney": [
+      -99.70504,
+      49.16654,
+      -99.64802,
+      49.19733
+    ],
+    "minnedosa": [
+      -99.85771,
+      50.23649,
+      -99.82313,
+      50.26687
+    ],
+    "neepawa": [
+      -99.48137,
+      50.21304,
+      -99.44933,
+      50.24454
+    ],
+    "ste-anne": [
+      -96.67179,
+      49.65186,
+      -96.62539,
+      49.68554
+    ],
+    "stonewall": [
+      -97.34983,
+      50.11874,
+      -97.30521,
+      50.1491
+    ],
+    "stony-mountain": [
+      -97.23488,
+      50.07454,
+      -97.20168,
+      50.10116
+    ],
+    "swan-river": [
+      -101.29733,
+      52.08996,
+      -101.2227,
+      52.13621
+    ],
+    "the-pas": [
+      -101.32204,
+      53.80059,
+      -101.22117,
+      53.85436
+    ],
+    "thompson": [
+      -97.90442,
+      55.7217,
+      -97.82656,
+      55.75875
+    ],
+    "niverville": [
+      -97.06498,
+      49.58717,
+      -97.02079,
+      49.61339
+    ],
+    "oakbank": [
+      -96.87032,
+      49.92605,
+      -96.81454,
+      49.9492
+    ],
+    "lorette": [
+      -96.88988,
+      49.728,
+      -96.8459,
+      49.7555
+    ],
+    "mitchell": [
+      -96.78051,
+      49.51348,
+      -96.7404,
+      49.5495
+    ],
+    "la-salle": [
+      -97.28136,
+      49.67855,
+      -97.23922,
+      49.71117
+    ]
+  },
+  "candidate_cap": 1500,
+  "scan_cap": 35000,
+  "file_prefix": "remaining-communities",
+  "canonical_locations": {
+    "altona": "altona-gaapv",
+    "beausejour": "beausejour-gabyk",
+    "carman": "carman-gaekx",
+    "dauphin": "dauphin",
+    "flin-flon": "flin-flon",
+    "gimli": "gimli-gajfm",
+    "killarney": "custom-83fadbdb800673f558bd67cb9793e68564af8e8898af2189d083ac406de511a2",
+    "minnedosa": "minnedosa-garku",
+    "neepawa": "neepawa-gasyi",
+    "ste-anne": "ste-anne-gaxxf",
+    "stonewall": "stonewall-gbaqh",
+    "stony-mountain": "stony-mountain-gbarx",
+    "swan-river": "swan-river-gbbdr",
+    "the-pas": "the-pas-gbboh",
+    "thompson": "thompson",
+    "niverville": "niverville-gatgy",
+    "oakbank": "oakbank-gatug",
+    "lorette": "lorette-gaple",
+    "mitchell": "mitchell-garqy",
+    "la-salle": "la-salle-gaofz"
+  },
+  "census_boundary_references": {
+    "altona": {
+      "dguid": "2021S0511460011",
+      "name": "Altona",
+      "population": 4227,
+      "status": "selectable_exact_name",
+      "canonical_slug": "altona-gaapv",
+      "bounds": [
+        -97.57734,
+        49.08468,
+        -97.54194,
+        49.12228
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "beausejour": {
+      "dguid": "2021S0511460051",
+      "name": "Beausejour",
+      "population": 3123,
+      "status": "selectable_exact_name",
+      "canonical_slug": "beausejour-gabyk",
+      "bounds": [
+        -96.53197,
+        50.043,
+        -96.4931,
+        50.07223
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "carman": {
+      "dguid": "2021S0511460142",
+      "name": "Carman",
+      "population": 2970,
+      "status": "selectable_exact_name",
+      "canonical_slug": "carman-gaekx",
+      "bounds": [
+        -98.02927,
+        49.49237,
+        -97.98916,
+        49.52131
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "dauphin": {
+      "dguid": "2021S0511460215",
+      "name": "Dauphin",
+      "population": 8034,
+      "status": "selectable_exact_name",
+      "canonical_slug": "dauphin",
+      "bounds": [
+        -100.08104,
+        51.12151,
+        -100.02217,
+        51.17377
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "flin-flon": {
+      "dguid": "2021S0511460282",
+      "name": "Flin Flon",
+      "population": 4640,
+      "status": "selectable_exact_name",
+      "canonical_slug": "flin-flon",
+      "bounds": [
+        -101.88398,
+        54.75853,
+        -101.83119,
+        54.79309
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "gimli": {
+      "dguid": "2021S0511460317",
+      "name": "Gimli",
+      "population": 2345,
+      "status": "no_exact_name_or_alias",
+      "canonical_slug": null,
+      "bounds": [
+        -97.01161,
+        50.61209,
+        -96.97035,
+        50.65146
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "killarney": {
+      "dguid": "2021S0511460410",
+      "name": "Killarney",
+      "population": 2499,
+      "status": "selectable_exact_name",
+      "canonical_slug": "custom-83fadbdb800673f558bd67cb9793e68564af8e8898af2189d083ac406de511a2",
+      "bounds": [
+        -99.70504,
+        49.16654,
+        -99.64802,
+        49.19733
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "minnedosa": {
+      "dguid": "2021S0511460534",
+      "name": "Minnedosa",
+      "population": 2407,
+      "status": "selectable_exact_name",
+      "canonical_slug": "minnedosa-garku",
+      "bounds": [
+        -99.85771,
+        50.23649,
+        -99.82313,
+        50.26687
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "neepawa": {
+      "dguid": "2021S0511460572",
+      "name": "Neepawa",
+      "population": 4938,
+      "status": "selectable_exact_name",
+      "canonical_slug": "neepawa-gasyi",
+      "bounds": [
+        -99.48137,
+        50.21304,
+        -99.44933,
+        50.24454
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "ste-anne": {
+      "dguid": "2021S0511460872",
+      "name": "Ste. Anne",
+      "population": 2891,
+      "status": "no_exact_name_or_alias",
+      "canonical_slug": null,
+      "bounds": [
+        -96.67179,
+        49.65186,
+        -96.62539,
+        49.68554
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "stonewall": {
+      "dguid": "2021S0511460894",
+      "name": "Stonewall",
+      "population": 5046,
+      "status": "selectable_exact_name",
+      "canonical_slug": "stonewall-gbaqh",
+      "bounds": [
+        -97.34983,
+        50.11874,
+        -97.30521,
+        50.1491
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "stony-mountain": {
+      "dguid": "2021S0511460895",
+      "name": "Stony Mountain",
+      "population": 2160,
+      "status": "selectable_exact_name",
+      "canonical_slug": "stony-mountain-gbarx",
+      "bounds": [
+        -97.23488,
+        50.07454,
+        -97.20168,
+        50.10116
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "swan-river": {
+      "dguid": "2021S0511460911",
+      "name": "Swan River",
+      "population": 3989,
+      "status": "no_exact_name_or_alias",
+      "canonical_slug": null,
+      "bounds": [
+        -101.29733,
+        52.08996,
+        -101.2227,
+        52.13621
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "the-pas": {
+      "dguid": "2021S0511460927",
+      "name": "The Pas",
+      "population": 7302,
+      "status": "selectable_exact_name",
+      "canonical_slug": "the-pas-gbboh",
+      "bounds": [
+        -101.32204,
+        53.80059,
+        -101.22117,
+        53.85436
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "thompson": {
+      "dguid": "2021S0511460930",
+      "name": "Thompson",
+      "population": 12329,
+      "status": "selectable_exact_name",
+      "canonical_slug": "thompson",
+      "bounds": [
+        -97.90442,
+        55.7217,
+        -97.82656,
+        55.75875
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "niverville": {
+      "dguid": "2021S0511461133",
+      "name": "Niverville",
+      "population": 5593,
+      "status": "selectable_exact_name",
+      "canonical_slug": "niverville-gatgy",
+      "bounds": [
+        -97.06498,
+        49.58717,
+        -97.02079,
+        49.61339
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "oakbank": {
+      "dguid": "2021S0511461365",
+      "name": "Oakbank",
+      "population": 5041,
+      "status": "selectable_exact_name",
+      "canonical_slug": "oakbank-gatug",
+      "bounds": [
+        -96.87032,
+        49.92605,
+        -96.81454,
+        49.9492
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "lorette": {
+      "dguid": "2021S0511461373",
+      "name": "Lorette",
+      "population": 3230,
+      "status": "no_exact_name_or_alias",
+      "canonical_slug": null,
+      "bounds": [
+        -96.88988,
+        49.728,
+        -96.8459,
+        49.7555
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "mitchell": {
+      "dguid": "2021S0511461411",
+      "name": "Mitchell",
+      "population": 3136,
+      "status": "no_exact_name_or_alias",
+      "canonical_slug": null,
+      "bounds": [
+        -96.78051,
+        49.51348,
+        -96.7404,
+        49.5495
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    },
+    "la-salle": {
+      "dguid": "2021S0511461533",
+      "name": "La Salle",
+      "population": 2471,
+      "status": "selectable_exact_name",
+      "canonical_slug": "la-salle-gaofz",
+      "bounds": [
+        -97.28136,
+        49.67855,
+        -97.23922,
+        49.71117
+      ],
+      "boundary_source": "https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/7"
+    }
+  }
+}

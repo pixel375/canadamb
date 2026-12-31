@@ -1,0 +1,245 @@
+{
+  "reference": "Statistics Canada 2021 population centres and designated places at or above 2,000 residents",
+  "comparison": "Production canonical location names and aliases",
+  "rows": [
+    {
+      "dguid": "2021S0511460011",
+      "name": "Altona",
+      "population": 4227,
+      "status": "selectable",
+      "slug": "altona-gaapv"
+    },
+    {
+      "dguid": "2021S0511460051",
+      "name": "Beausejour",
+      "population": 3123,
+      "status": "selectable",
+      "slug": "beausejour-gabyk"
+    },
+    {
+      "dguid": "2021S0511460091",
+      "name": "Brandon",
+      "population": 50532,
+      "status": "selectable",
+      "slug": "brandon"
+    },
+    {
+      "dguid": "2021S0511460142",
+      "name": "Carman",
+      "population": 2970,
+      "status": "selectable",
+      "slug": "carman-gaekx"
+    },
+    {
+      "dguid": "2021S0511460215",
+      "name": "Dauphin",
+      "population": 8034,
+      "status": "selectable",
+      "slug": "dauphin"
+    },
+    {
+      "dguid": "2021S0511460282",
+      "name": "Flin Flon",
+      "population": 4640,
+      "status": "selectable",
+      "slug": "flin-flon"
+    },
+    {
+      "dguid": "2021A0006460168",
+      "name": "Gimli",
+      "population": 2070,
+      "status": "selectable",
+      "slug": "gimli-gajfm"
+    },
+    {
+      "dguid": "2021S0511460317",
+      "name": "Gimli",
+      "population": 2345,
+      "status": "selectable",
+      "slug": "gimli-gajfm"
+    },
+    {
+      "dguid": "2021A0006460159",
+      "name": "Killarney",
+      "population": 2490,
+      "status": "selectable",
+      "slug": "custom-83fadbdb800673f558bd67cb9793e68564af8e8898af2189d083ac406de511a2"
+    },
+    {
+      "dguid": "2021S0511460410",
+      "name": "Killarney",
+      "population": 2499,
+      "status": "selectable",
+      "slug": "custom-83fadbdb800673f558bd67cb9793e68564af8e8898af2189d083ac406de511a2"
+    },
+    {
+      "dguid": "2021A0006460066",
+      "name": "La Salle",
+      "population": 2687,
+      "status": "selectable",
+      "slug": "la-salle-gaofz"
+    },
+    {
+      "dguid": "2021S0511461533",
+      "name": "La Salle",
+      "population": 2471,
+      "status": "selectable",
+      "slug": "la-salle-gaofz"
+    },
+    {
+      "dguid": "2021A0006460071",
+      "name": "Lorette",
+      "population": 3512,
+      "status": "selectable",
+      "slug": "lorette-gaple"
+    },
+    {
+      "dguid": "2021S0511461373",
+      "name": "Lorette",
+      "population": 3230,
+      "status": "selectable",
+      "slug": "lorette-gaple"
+    },
+    {
+      "dguid": "2021S0511460534",
+      "name": "Minnedosa",
+      "population": 2407,
+      "status": "selectable",
+      "slug": "minnedosa-garku"
+    },
+    {
+      "dguid": "2021A0006460067",
+      "name": "Mitchell",
+      "population": 2828,
+      "status": "selectable",
+      "slug": "mitchell-garqy"
+    },
+    {
+      "dguid": "2021S0511461411",
+      "name": "Mitchell",
+      "population": 3136,
+      "status": "selectable",
+      "slug": "mitchell-garqy"
+    },
+    {
+      "dguid": "2021S0511460553",
+      "name": "Morden",
+      "population": 9103,
+      "status": "selectable",
+      "slug": "custom-b1fc11821dd1c47e36c95bf77678dd21180a5e002a663426575befd9cf768610"
+    },
+    {
+      "dguid": "2021S0511460572",
+      "name": "Neepawa",
+      "population": 4938,
+      "status": "selectable",
+      "slug": "neepawa-gasyi"
+    },
+    {
+      "dguid": "2021S0511461133",
+      "name": "Niverville",
+      "population": 5593,
+      "status": "selectable",
+      "slug": "niverville-gatgy"
+    },
+    {
+      "dguid": "2021A0006460163",
+      "name": "Oakbank",
+      "population": 5041,
+      "status": "selectable",
+      "slug": "oakbank-gatug"
+    },
+    {
+      "dguid": "2021S0511461365",
+      "name": "Oakbank",
+      "population": 5041,
+      "status": "selectable",
+      "slug": "oakbank-gatug"
+    },
+    {
+      "dguid": "2021S0511460669",
+      "name": "Portage la Prairie",
+      "population": 12944,
+      "status": "selectable",
+      "slug": "portage-la-prairie"
+    },
+    {
+      "dguid": "2021S0511460745",
+      "name": "Selkirk",
+      "population": 9761,
+      "status": "selectable",
+      "slug": "selkirk-gayry"
+    },
+    {
+      "dguid": "2021S0511460872",
+      "name": "Ste. Anne",
+      "population": 2891,
+      "status": "selectable",
+      "slug": "ste-anne-gaxxf"
+    },
+    {
+      "dguid": "2021S0511460887",
+      "name": "Steinbach",
+      "population": 17589,
+      "status": "selectable",
+      "slug": "steinbach"
+    },
+    {
+      "dguid": "2021S0511460894",
+      "name": "Stonewall",
+      "population": 5046,
+      "status": "selectable",
+      "slug": "stonewall-gbaqh"
+    },
+    {
+      "dguid": "2021S0511460895",
+      "name": "Stony Mountain",
+      "population": 2160,
+      "status": "selectable",
+      "slug": "stony-mountain-gbarx"
+    },
+    {
+      "dguid": "2021S0511460911",
+      "name": "Swan River",
+      "population": 3989,
+      "status": "selectable",
+      "slug": "swan-river-gbbdr"
+    },
+    {
+      "dguid": "2021S0511460927",
+      "name": "The Pas",
+      "population": 7302,
+      "status": "selectable",
+      "slug": "the-pas-gbboh"
+    },
+    {
+      "dguid": "2021S0511460930",
+      "name": "Thompson",
+      "population": 12329,
+      "status": "selectable",
+      "slug": "thompson"
+    },
+    {
+      "dguid": "2021S0511460991",
+      "name": "Virden",
+      "population": 2904,
+      "status": "selectable",
+      "slug": "virden"
+    },
+    {
+      "dguid": "2021S0511461035",
+      "name": "Winkler",
+      "population": 15335,
+      "status": "selectable",
+      "slug": "winkler"
+    },
+    {
+      "dguid": "2021S0511461036",
+      "name": "Winnipeg",
+      "population": 758515,
+      "status": "selectable",
+      "slug": "winnipeg"
+    }
+  ],
+  "inventory_receipt": "https://github.com/pixel375/canadamb/actions/runs/52995002348/job/164086836436"
+}
