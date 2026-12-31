@@ -334,7 +334,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await page.waitForURL(url => url.origin === host && url.pathname === editPath && url.hash === '#profile-information');
             check(new URL(page.url()).hash === '#profile-information', 'Profile edit shortcut did not land at form');
             const profile = page.locator('form').filter({ has: page.locator('#profile-information') });
-            const field = profile.getByLabel('Hours', { exact: true });
+            const field = profile.locator('textarea[name=hours]');
             if (previousHours !== null) check(await field.inputValue() === previousHours, 'Mirrored editor lost saved hours');
             const description = await profile.locator('[name=description]').inputValue();
             await field.fill(hours);
