@@ -17,8 +17,13 @@ SOURCE = f"s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place
 ISSUE = "https://github.com/pixel375/canadamb/issues/36#issuecomment-8237060261"
 ATTRIBUTION = "https://docs.overturemaps.org/attribution/#places"
 NOTICE = "https://opensource.foursquare.com/places-notice-txt/"
-BOXES = {"brandon": (-100.08, 49.78, -99.82, 49.93), "virden": (-100.98, 49.81, -100.88, 49.89)}
-CANDIDATE_CAP = 500
+DEFAULT_BOXES = {"brandon": (-100.08, 49.78, -99.82, 49.93), "virden": (-100.98, 49.81, -100.88, 49.89)}
+SCOPE = json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv) == 2 else {}
+BOXES = SCOPE.get("bounds_lon_lat", DEFAULT_BOXES)
+CANDIDATE_CAP = SCOPE.get("candidate_cap", 500)
+SCAN_CAP = SCOPE.get("scan_cap", 8000)
+FILE_PREFIX = SCOPE.get("file_prefix", "brandon-virden")
+LOCALITY_SUFFIX = re.compile(r",\s*(?:" + "|".join(re.escape(city.replace("-", " ")) for city in BOXES) + r")\b", re.I)
 GROUPS = ("review_ready", "needs_verification")
 CLOSED_STATUSES = {"permanently_closed", "temporarily_closed", "closed"}
 CATEGORIES = {
@@ -112,7 +117,7 @@ def residential(address, labels):
                for label in labels)
 
 def evidence(city, address, name, category_key):
-    for premise, trade, reference in PREMISES[city]:
+    for premise, trade, reference in PREMISES.get(city, []):
         if street(address) == street(premise) and (trade in key(name) if trade else category_key in {"retail", "food", "services", "health", "arts"}):
             return reference
     return ""
@@ -156,7 +161,7 @@ def read_places():
                     record = line.lstrip("\x1e").strip()
                     if not record:
                         continue
-                    if len(rows) >= 8000:
+                    if len(rows) >= SCAN_CAP:
                         raise SystemExit("Local scan exceeded its bounded row cap. No partial total was reported.")
                     feature = json.loads(record)
                     props = feature["properties"]
@@ -183,7 +188,7 @@ unmatched = 0
 qualified = []
 for oid, version, name, basic, primary, hierarchy, confidence, status, addresses, websites, phones, raw_sources, lon, lat in rows:
     addresses = addresses or []
-    localities = {clean(a.get("locality")).lower() for a in addresses} & BOXES.keys()
+    localities = {key(clean(a.get("locality"))).replace(" ", "-") for a in addresses} & BOXES.keys()
     if len(localities) != 1:
         unmatched += 1
         continue
@@ -205,9 +210,9 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
     counts["source_closed"] += status in CLOSED_STATUSES
     counts["confidence_085"] += confidence is not None and confidence >= .85
     canonical = {
-        re.split(r",\s*(?:Brandon|Virden)\b", clean(a.get("freeform")), maxsplit=1, flags=re.I)[0]
+        LOCALITY_SUFFIX.split(clean(a.get("freeform")), maxsplit=1)[0]
         for a in addresses
-        if clean(a.get("locality")).lower() == city and clean(a.get("country")).upper() == "CA"
+        if key(clean(a.get("locality"))).replace(" ", "-") == city and clean(a.get("country")).upper() == "CA"
         and (clean(a.get("region")).upper() in {"MB", "CA-MB", "MANITOBA"}
              or (not clean(a.get("region")) and re.fullmatch(r"R\d[A-Z] ?\d[A-Z]\d", clean(a.get("postcode")).upper())))
         and a.get("freeform")
@@ -292,8 +297,8 @@ out.mkdir()
 verification_fields = ["verification_status", "premises_verification", "operations_verification",
                        "operating_status", "confidence", "licenses_by_dataset", "commercial_evidence_url"]
 files = {
-    "review_ready": "brandon-virden-review-ready.csv",
-    "needs_verification": "brandon-virden-needs-verification.csv",
+    "review_ready": f"{FILE_PREFIX}-review-ready.csv",
+    "needs_verification": f"{FILE_PREFIX}-needs-verification.csv",
 }
 write_csv(out / files["review_ready"], FIELDS, selected_groups["review_ready"])
 write_csv(out / files["needs_verification"], FIELDS + verification_fields, selected_groups["needs_verification"])
@@ -334,10 +339,10 @@ Downloaded with the official Overture Maps Python client ({package_version('over
 Provider attribution and terms: {ATTRIBUTION}.
 The review-ready CSV preserves the importer header. Each row has a corroborated commercial premise and is reported open in the Overture release. The separate verification CSV adds review fields and is unsuitable as direct importer input. Neither group has been approved for import.
 This packet is a filtered, recategorized and deduplicated transformation for review. No non-Places Overture data was used.
-The two bounding boxes are search windows. A single Canadian address with a Manitoba region or Manitoba postal code and an exact matched locality is required.
+The bounding boxes are search windows. A single Canadian address with a Manitoba region or Manitoba postal code and an exact matched locality is required.
 The extraction requires at least 0.85 existence confidence, a plausible commercial category and a business website or phone. It excludes explicitly closed and residential records, conflicting or incomplete records, unresolved licenses and duplicate IDs or likely duplicate locations.
 A missing operating status or missing commercial-premises corroboration sends a candidate to the verification CSV. These fields need independent review. The status from Overture does not establish operating hours or guarantee continued activity.
-The two CSVs share a 500-row cap. Review-ready records come first and the remaining candidates are ranked by confidence and contact completeness with both localities represented.
+The two CSVs share a {CANDIDATE_CAP}-row cap. Review-ready records come first and the remaining candidates are ranked by confidence and contact completeness with candidates interleaved across localities.
 Provenance is keyed by the exact Overture ID in external_key. Hours, descriptions, images, emails and branch grouping are intentionally blank.
 Compare against current directory records and reconcile branches and provider-specific notices before approving a separate import.
 See licence-documents.json for every applicable licence document and its source URL. Resolve any unavailable documents before a production import.
