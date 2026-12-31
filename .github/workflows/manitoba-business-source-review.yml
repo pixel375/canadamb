@@ -1,25 +1,115 @@
-name: Overture Places review for six Manitoba communities
+name: Verify locations for the six-community business review
 on: workflow_dispatch
 permissions:
   contents: read
+env:
+  IMPORT_CSV: docs/business-import-candidates/overture-six-communities/review-candidates.csv
+  BATCH_SHA: d816367963e4c638f54c4f16235d4e2b710d24fd49e8b2465114bb190b31e2af
 jobs:
-  extract:
+  live-read-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    environment: hostinger-prelaunch
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract and screen one bounded Places slice
+      - name: Confirm approved locality slugs and potential branch collisions using SELECT only
         env:
-          PIP_DISABLE_PIP_VERSION_CHECK: '1'
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
-          timeout 420 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py docs/business-import-candidates/overture-six-communities/scope.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: overture-six-communities-review-groups
-          path: overture-review/
-          if-no-files-found: error
-          retention-days: 14
+          set -Eeuo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
+            echo 'Existing protected Hostinger access is unavailable to this branch.'
+            exit 1
+          }
+          echo "$BATCH_SHA  $IMPORT_CSV" | sha256sum --check
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          {
+            printf 'payload=%s\n' "$(base64 -w0 "$IMPORT_CSV")"
+            cat <<'REMOTE'
+          set -Eeuo pipefail
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          current=$(readlink -e "$app/current")
+          [[ "$current" == "$app/releases/a3c7c3dae5fc04a652941fdaec1c14c901375a6d" ]] || { echo 'Active release changed from the verified baseline.'; exit 1; }
+          cd "$current"
+          CANADAMB_BUSINESS_AUDIT_PAYLOAD="$payload" /usr/bin/php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $db = \Illuminate\Support\Facades\DB::connection();
+          $places = ['winnipeg' => 'Winnipeg', 'steinbach' => 'Steinbach', 'portage-la-prairie' => 'Portage la Prairie',
+              'winkler' => 'Winkler', 'morden' => 'Morden', 'selkirk' => 'Selkirk'];
+          $input = fopen('php://memory', 'r+');
+          fwrite($input, base64_decode(getenv('CANADAMB_BUSINESS_AUDIT_PAYLOAD'), true));
+          rewind($input);
+          $header = fgetcsv($input, separator: ',', enclosure: '"', escape: '');
+          $candidates = [];
+          while (($data = fgetcsv($input, separator: ',', enclosure: '"', escape: '')) !== false) {
+              $candidates[] = array_combine($header, $data);
+          }
+          fclose($input);
+          if (count($candidates) !== 111) {
+              throw new RuntimeException('Unexpected six-community candidate count.');
+          }
+          $db->statement('START TRANSACTION READ ONLY');
+          try {
+              $locations = $db->table('locations')->where('province', 'MB')->whereIn('name', array_values($places))
+                  ->get(['id', 'slug', 'name', 'type', 'selectable']);
+              $targets = [];
+              foreach ($places as $place => $name) {
+                  $targets[$place] = $locations->filter(fn ($row) => strcasecmp($row->name, $name) === 0 && $row->selectable
+                      && in_array($row->type, ['city', 'town', 'rural community']))->values();
+              }
+              $branches = $db->table('business_locations as bl')->join('businesses as b', 'b.id', '=', 'bl.business_id')
+                  ->limit(5001)->get(['bl.location_id', 'bl.external_key', 'bl.address_key', 'bl.address', 'b.name', 'b.phone']);
+              if ($branches->count() > 5000) {
+                  throw new RuntimeException('Existing branch scan exceeds its bound.');
+              }
+              $byPlace = $branches->groupBy('location_id');
+              $ids = $branches->pluck('external_key')->filter()->flip();
+              $norm = fn ($value) => preg_replace('/[^a-z0-9]/', '', strtolower(\Illuminate\Support\Str::ascii($value ?? '')));
+              $addr = fn ($value) => $norm(str_ireplace(['Street','Avenue','Road','Boulevard'], ['St','Ave','Rd','Blvd'], $value ?? ''));
+              $phone = fn ($value) => substr(preg_replace('/\D/', '', $value ?? ''), -10);
+              $flags = [];
+              foreach ($candidates as $candidate) {
+                  $matches = [];
+                  if ($ids->has($candidate['external_key'])) {
+                      $matches[] = 'existing_source_id';
+                  }
+                  $key = \App\Support\BusinessDirectory::addressKey($candidate['name'], $candidate['address']);
+                  foreach ($targets[$candidate['location']] as $place) {
+                      foreach ($byPlace->get($place->id, collect()) as $row) {
+                          $sameAddress = $addr($row->address) === $addr($candidate['address']);
+                          $sameName = $norm($row->name) === $norm($candidate['name']);
+                          $samePhone = strlen($phone($candidate['phone'])) === 10 && $phone($row->phone) === $phone($candidate['phone']);
+                          if ($row->address_key === $key || ($sameAddress && ($sameName || $samePhone))) {
+                              $matches[] = 'existing_branch';
+                          }
+                      }
+                  }
+                  if ($matches) {
+                      $flags[$candidate['external_key']] = array_values(array_unique($matches));
+                  }
+              }
+              echo 'SIX_COMMUNITY_REVIEW '.json_encode(['candidates' => count($candidates), 'branches_examined' => $branches->count(),
+                  'targets' => array_map(fn ($options) => $options->pluck('slug')->all(), $targets), 'collisions' => (object) $flags],
+                  JSON_THROW_ON_ERROR).PHP_EOL;
+          } finally {
+              $db->statement('ROLLBACK');
+          }
+          PHP
+          REMOTE
+          } | timeout 180 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" \
+            -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se'
