@@ -17,6 +17,9 @@ ISSUE = "https://github.com/pixel375/canadamb/issues/36#issuecomment-8237060261"
 ATTRIBUTION = "https://docs.overturemaps.org/attribution/#places"
 NOTICE = "https://opensource.foursquare.com/places-notice-txt/"
 BOXES = {"brandon": (-100.08, 49.78, -99.82, 49.93), "virden": (-100.98, 49.81, -100.88, 49.89)}
+CANDIDATE_CAP = 500
+GROUPS = ("review_ready", "needs_verification")
+CLOSED_STATUSES = {"permanently_closed", "temporarily_closed", "closed"}
 CATEGORIES = {
     "shopping": "retail", "food_and_drink": "food", "services_and_business": "services",
     "services_and_businesses": "services", "lifestyle_services": "services",
@@ -91,7 +94,7 @@ def public_phone(values):
 
 def category(branches, primary, basic):
     labels = {primary, basic, *branches}
-    if any(re.search(r"(government|military|school|daycare|church|religious|cemetery|parking|transit|public_park|landmark|residen|home_based|mailbox|vending_machine|clubhouse|shopping_center|shopping_mall)", label or "") for label in labels):
+    if any(re.search(r"(government|military|school|daycare|church|religious|cemetery|parking|transit|public_park|landmark|mailbox|vending_machine|clubhouse|shopping_center|shopping_mall)", label or "") for label in labels):
         return ""
     if any(re.search(r"(farm_supply|agricultur)", label or "") for label in labels):
         return "agriculture"
@@ -101,9 +104,13 @@ def category(branches, primary, basic):
         return "retail"
     return CATEGORIES.get(branches[0] if branches else "", "")
 
+def residential(address, labels):
+    if re.search(r"\b(apartment|apt\.?\s*[#\d]|(?:private|personal)\s+residence|residential(?:\s+address|\s+unit)|home[\s-]based)\b", address, re.I):
+        return True
+    return any(re.search(r"(^|_)(residen(?:ce|tial)|apartments?|condominium|housing|home_based)(_|$)", label or "")
+               for label in labels)
+
 def evidence(city, address, name, category_key):
-    if re.search(r"\b(p\s*o\s*box|rr\s*\d|rural\s*route|apartment|residence|home.based)\b", address, re.I):
-        return ""
     for premise, trade, reference in PREMISES[city]:
         if street(address) == street(premise) and (trade in key(name) if trade else category_key in {"retail", "food", "services", "health", "arts"}):
             return reference
@@ -194,7 +201,7 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
     counts["has_phone"] += bool(phone)
     counts["has_operating_status"] += bool(status)
     counts["source_open"] += status == "open"
-    counts["source_closed"] += status in {"permanently_closed", "temporarily_closed"}
+    counts["source_closed"] += status in CLOSED_STATUSES
     counts["confidence_085"] += confidence is not None and confidence >= .85
     canonical = {
         re.split(r",\s*(?:Brandon|Virden)\b", clean(a.get("freeform")), maxsplit=1, flags=re.I)[0]
@@ -210,39 +217,52 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
     proof = evidence(city, address, name, cat)
     sources = json.loads(raw_sources or "[]")
     rights = known_license(sources)
-    if status in {"permanently_closed", "temporarily_closed"}:
-        reason = "closed"
-    elif status != "open":
-        reason = "operating_status_unknown"
-    elif confidence is None or confidence < .85:
-        reason = "low_or_missing_confidence"
-    elif not oid or not name or len(name) > 140 or not name[0].isalnum() or not re.match(r"^\d", address) or len(address) > 255 or not (website or phone):
-        reason = "incomplete_or_conflicting"
+    if status in CLOSED_STATUSES:
+        reason = "explicitly_closed"
+    elif confidence is None or confidence < .85 or confidence > 1:
+        reason = "low_or_invalid_confidence"
+    elif not oid or not name or not name.isprintable() or len(name) > 140 or not name[0].isalnum():
+        reason = "missing_source_identity_or_name"
+    elif residential(address, [primary, basic, *(hierarchy or [])]):
+        reason = "known_or_explicit_residential"
+    elif (not re.match(r"^\d+[a-z]?\s+.*[a-z]", street(address)) or len(address) > 255
+          or not address.isprintable() or re.search(r"\b(p[.\s]*o[.\s]*box|rr\s*\d|rural\s+route)\b", address, re.I)):
+        reason = "missing_invalid_or_conflicting_street_address"
     elif not cat:
         reason = "outside_directory_scope"
-    elif not proof:
-        reason = "commercial_premises_unconfirmed"
+    elif not (website or phone):
+        reason = "missing_business_contact"
     elif not rights:
         reason = "unresolved_source_terms"
     else:
+        reported_open = status == "open"
         qualified.append({
             "external_key": oid, "name": name, "category": cat, "location": city, "address": address,
-            "website": website, "phone": phone, "operating_status": status, "confidence": confidence,
+            "website": website, "phone": phone, "operating_status": status or "", "confidence": confidence,
             "source_release": RELEASE, "source_version": version, "primary_taxonomy": primary, "basic_category": basic,
             "licenses_by_dataset": json.dumps(rights, ensure_ascii=False), "sources": raw_sources,
             "commercial_evidence_url": proof, "source_reference": ATTRIBUTION,
+            "verification_status": "review_ready" if proof and reported_open else "needs_verification",
+            "premises_verification": "corroborated" if proof else "needs_verification",
+            "operations_verification": "overture_reports_open" if reported_open else "needs_verification",
         })
         continue
-    counts["held_" + reason] += 1
+    counts["rejected_" + reason] += 1
 
 pool = {city: [] for city in BOXES}
 seen_ids, seen_titles, seen_phones = set(), set(), set()
-for row in sorted(qualified, key=lambda r: (-r["confidence"], not bool(r["website"] and r["phone"]), r["external_key"])):
+for row in sorted(qualified, key=lambda r: (
+    r["verification_status"] != "review_ready",
+    -r["confidence"],
+    not bool(r["website"] and r["phone"]),
+    r["operations_verification"] != "overture_reports_open",
+    r["external_key"],
+)):
     city, address = row["location"], street(row["address"])
     title = (city, address, key(row["name"]))
     phone = (city, address, row["phone"])
     if row["external_key"] in seen_ids or title in seen_titles or (row["phone"] and phone in seen_phones):
-        stats[city]["held_duplicate"] += 1
+        stats[city]["rejected_duplicate"] += 1
         continue
     seen_ids.add(row["external_key"])
     seen_titles.add(title)
@@ -250,30 +270,58 @@ for row in sorted(qualified, key=lambda r: (-r["confidence"], not bool(r["websit
         seen_phones.add(phone)
     pool[city].append(row)
 
-selected = [
-    pool[city][idx] for idx in range(max(map(len, pool.values()), default=0))
-    for city in BOXES if idx < len(pool[city])
-][:100]
+def interleave_localities(group):
+    by_city = {city: [r for r in values if r["verification_status"] == group] for city, values in pool.items()}
+    return [by_city[city][i] for i in range(max(map(len, by_city.values()), default=0))
+            for city in BOXES if i < len(by_city[city])]
+
+ready = interleave_localities("review_ready")
+potential = interleave_localities("needs_verification")
+selected = (ready + potential)[:CANDIDATE_CAP]
+selected_groups = {group: [r for r in selected if r["verification_status"] == group] for group in GROUPS}
+rejections = {
+    city: {reason.removeprefix("rejected_"): count for reason, count in counts.items() if reason.startswith("rejected_")}
+    for city, counts in stats.items()
+}
+assert len(rows) == unmatched + sum(len(pool[city]) + sum(rejections[city].values()) for city in BOXES)
+assert len({r["external_key"] for r in selected}) == len(selected)
+
 out = Path("overture-review")
 out.mkdir()
-write_csv(out / "brandon-virden-review-only.csv", FIELDS, selected)
-write_csv(out / "provenance.csv", ["external_key", "name", "location", "operating_status", "confidence", "source_release",
-          "source_version", "primary_taxonomy", "basic_category", "licenses_by_dataset", "sources",
-          "commercial_evidence_url", "source_reference"], selected)
+verification_fields = ["verification_status", "premises_verification", "operations_verification",
+                       "operating_status", "confidence", "licenses_by_dataset", "commercial_evidence_url"]
+files = {
+    "review_ready": "brandon-virden-review-ready.csv",
+    "needs_verification": "brandon-virden-needs-verification.csv",
+}
+write_csv(out / files["review_ready"], FIELDS, selected_groups["review_ready"])
+write_csv(out / files["needs_verification"], FIELDS + verification_fields, selected_groups["needs_verification"])
+write_csv(out / "provenance.csv", ["external_key", "name", "location", *verification_fields,
+          "source_release", "source_version", "primary_taxonomy", "basic_category", "sources", "source_reference"], selected)
+
+def group_counts(records):
+    return {group: sum(r["verification_status"] == group for r in records) for group in GROUPS}
+
 summary = {
     "release": RELEASE, "bounds_lon_lat": BOXES, "source": SOURCE,
     "official_client_version": package_version("overturemaps"),
     "places_in_bounds": len(rows), "places_by_bounding_box": downloaded_counts,
     "ambiguous_or_missing_target_locality": unmatched,
-    "source_completeness_and_holds": {city: dict(stats[city]) for city in BOXES},
-    "eligible_before_cap": {city: len(values) for city, values in pool.items()},
+    "source_completeness": {city: {field: value for field, value in counts.items() if not field.startswith("rejected_")}
+                            for city, counts in stats.items()},
+    "rejections_by_locality_before_cap": rejections,
+    "eligible_before_cap": len(ready) + len(potential),
+    "eligible_by_locality_and_group_before_cap": {city: group_counts(values) for city, values in pool.items()},
     "eligible_contact_completeness": {city: {"website": sum(bool(r["website"]) for r in values),
         "phone": sum(bool(r["phone"]) for r in values), "both": sum(bool(r["website"] and r["phone"]) for r in values)}
         for city, values in pool.items()},
-    "csv_rows": len(selected), "csv_rows_by_location": dict(Counter(r["location"] for r in selected)),
+    "candidate_cap": CANDIDATE_CAP, "csv_rows": len(selected),
+    "csv_rows_by_locality_and_group": {city: group_counts([r for r in selected if r["location"] == city]) for city in BOXES},
     "csv_rows_by_category": dict(Counter(r["category"] for r in selected)),
+    "verification_needed_in_csv": {field: sum(r[field] == "needs_verification" for r in selected)
+        for field in ("premises_verification", "operations_verification")},
     "licenses_in_csv": sorted({term for r in selected for term in json.loads(r["licenses_by_dataset"]).values()}),
-    "csv_sha256": hashlib.sha256((out / "brandon-virden-review-only.csv").read_bytes()).hexdigest(),
+    "csv_sha256": {file: hashlib.sha256((out / file).read_bytes()).hexdigest() for file in files.values()},
 }
 (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 print(json.dumps(summary, indent=2))
@@ -283,10 +331,12 @@ Overture Maps Foundation, overturemaps.org. Release {RELEASE}, accessed 2026-12-
 Source: {SOURCE}
 Downloaded with the official Overture Maps Python client ({package_version('overturemaps')}).
 Provider attribution and terms: {ATTRIBUTION}.
-Premises references support commercial-address screening only. The Overture status and confidence are source claims.
+The review-ready CSV preserves the importer header. Each row has a corroborated commercial premise and is reported open in the Overture release. The separate verification CSV adds review fields and is unsuitable as direct importer input. Neither group has been approved for import.
 This packet is a filtered, recategorized and deduplicated transformation for review. No non-Places Overture data was used.
 The two bounding boxes are search windows. A single Canadian address with a Manitoba region or Manitoba postal code and an exact matched locality is required.
-The commercial filter uses reviewed storefront addresses and identifiable venues in documented commercial premises. Unconfirmed venues are held without exposing their raw addresses.
+The extraction requires at least 0.85 existence confidence, a plausible commercial category and a business website or phone. It excludes explicitly closed and residential records, conflicting or incomplete records, unresolved licenses and duplicate IDs or likely duplicate locations.
+A missing operating status or missing commercial-premises corroboration sends a candidate to the verification CSV. These fields need independent review. The status from Overture does not establish operating hours or guarantee continued activity.
+The two CSVs share a 500-row cap. Review-ready records come first and the remaining candidates are ranked by confidence and contact completeness with both localities represented.
 Provenance is keyed by the exact Overture ID in external_key. Hours, descriptions, images, emails and branch grouping are intentionally blank.
 Compare against current directory records and reconcile branches and provider-specific notices before approving a separate import.
 """

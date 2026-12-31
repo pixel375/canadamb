@@ -19,7 +19,7 @@ jobs:
           timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
         with:
-          name: overture-brandon-virden-review-only
+          name: overture-brandon-virden-review-groups
           path: overture-review/
           if-no-files-found: error
           retention-days: 14
