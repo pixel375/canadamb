@@ -15,7 +15,7 @@ jobs:
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
           python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps==2.2.1
           timeout 510 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py docs/business-import-candidates/overture-remaining-communities/scope.json
       - uses: actions/upload-artifact@v4
         with:

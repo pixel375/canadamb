@@ -2,7 +2,6 @@ import csv
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from http.client import HTTPException
 from importlib.metadata import version as package_version
@@ -11,6 +10,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from urllib.request import urlopen
+
+from overturemaps.cli import cli
 
 RELEASE = "2026-12-16.0"
 SOURCE = f"s3://overturemaps-us-west-2/release/{RELEASE}/theme=places/type=place/*.parquet"
@@ -141,20 +142,19 @@ def write_csv(path, keys, records):
         writer.writerows(records)
 
 def read_places():
-    cli = Path(sys.executable).with_name("overturemaps")
     rows = []
     counts = {}
     with TemporaryDirectory(prefix="overture-review-") as directory:
         for city, bounds in BOXES.items():
             target = Path(directory) / f"{city}.geojsonseq"
             print(f"Downloading {city} Places for {RELEASE}", flush=True)
-            result = subprocess.run(
-                [str(cli), "download", "--bbox=" + ",".join(map(str, bounds)),
-                 "--type=place", "--release", RELEASE, "-f", "geojsonseq", "-o", str(target)],
-                timeout=130, check=True, capture_output=True, text=True,
-            )
+            # Keep the official client's release catalogue and index cached between boxes.
+            cli.main(args=[
+                "download", "--bbox=" + ",".join(map(str, bounds)), "--type=place",
+                "--release", RELEASE, "-f", "geojsonseq", "-o", str(target),
+            ], standalone_mode=False)
             if not target.exists():
-                raise SystemExit(f"The official client did not create an extract for {city}: {result.stderr.strip()}")
+                raise SystemExit(f"The official client did not create an extract for {city}.")
             start = len(rows)
             with target.open(encoding="utf-8") as fp:
                 for line in fp:
@@ -178,9 +178,7 @@ def read_places():
             counts[city] = len(rows) - start
     return rows, counts
 
-try:
-    rows, downloaded_counts = read_places()
-except subprocess.CalledProcessError as error:
+rows, downloaded_counts = read_places()
     raise SystemExit(f"Overture Places download failed ({error.returncode}): {(error.stderr or error.stdout or '').strip()}") from error
 
 stats = {city: Counter() for city in BOXES}
