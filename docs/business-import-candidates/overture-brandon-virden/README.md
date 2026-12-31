@@ -21,3 +21,5 @@ The Town of Virden, Brandon Tourism, Shoppers Mall and first-party business site
 The [complete source archive](source-artifact.zip) includes the original candidates, release metadata, coverage report and licence manifest. Its SHA-256 is `7d73d11017ca6a96feb482a070d8ffc792a08bf74df5493045a591686c99b5b8`. The cumulative CSV only uses CDLA-Permissive-2.0 Overture data. The archived CC0 retrieval gap still applies to the wider review pool. [Overture attribution](https://docs.overturemaps.org/attribution/#places) · [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/)
 
 Cumulative CSV SHA-256 `04694fbf1ad83956d1f3a69916893f3f5bc628fa418107460f4f30c353980457`. The CSV is for pending review. Collision checks on this batch are limited to the reviewed candidate data and disposable importer database.
+
+The consolidated GitHub Actions dry run at `e890335fe1f2d6f756dada7480c534a219d53dc5` simulated all 162 pending branches, skipped zero duplicates and retained zero business, branch, source or import-run records. [Dry-run receipt](https://github.com/pixel375/canadamb/actions/runs/52895864574/job/163758767542)
