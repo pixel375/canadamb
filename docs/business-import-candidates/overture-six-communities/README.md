@@ -17,3 +17,9 @@ The [review candidate CSV](review-candidates.csv) contains the corroborated coho
 All six-community candidates in this packet use Overture Maps Places release 2026-12-16.0 under CDLA-Permissive-2.0. The [source archive](source-artifact.zip) preserves the exact extraction, including source IDs, publisher attribution, per-provider provenance, terms and coverage. Its SHA-256 is `daa256e54526c37b56360044870a183ff9717ec1125250d5951e5b167a359f2f`. [Extraction receipt](https://github.com/pixel375/canadamb/actions/runs/52900085205) · [Overture attribution](https://docs.overturemaps.org/attribution/#places)
 
 Owner approval is pending. Review CSV SHA-256 `d816367963e4c638f54c4f16235d4e2b710d24fd49e8b2465114bb190b31e2af`.
+
+## Pending owner approval
+
+The [approval CSV](approval-candidates.csv) contains 90 branches whose canonical locations are selectable in production. It includes 12 Winnipeg, 12 Steinbach, 21 Portage la Prairie, 20 Winkler and 25 Selkirk branches. The Selkirk rows use `selkirk-gayry`. The 21 corroborated Morden rows remain in the review materials while Morden has no matching selectable city entry.
+
+The production read-only comparison checked the 111 review candidates against 290 saved branches, using global source IDs and civic branch matching for confirmed localities. It found zero collision flags. Approval CSV SHA-256 `02c7580e547186ff3b9376883e6a36ff1a51bba763669b8bd5c6cf8009961982`. This batch awaits owner approval and the pending importer rehearsal. [Read-only receipt](https://github.com/pixel375/canadamb/actions/runs/52987545163/job/164061693792)
