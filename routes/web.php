@@ -422,6 +422,7 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);
+    Route::get('/business-claims', [BusinessReviewController::class, 'claims']);
     Route::get('/business-verifications', [BusinessVerificationController::class, 'queue']);
     Route::post('/business-verifications/{application}', [BusinessVerificationController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1,business-verification-review');
     Route::get('/business-media', [BusinessMediaController::class, 'queue']);

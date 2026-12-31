@@ -79,7 +79,7 @@ class BusinessChangesTest extends TestCase
 
     public function test_branch_requests_are_reviewed_and_contact_approval_is_invalidated_on_change(): void
     {
-        $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
+        $owner = User::factory()->withLaunchTerms()->create();
         $editor = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'change-test', 'name' => 'Change Test', 'category' => 'services', 'status' => 'active', 'public_email' => 'original@example.test']);

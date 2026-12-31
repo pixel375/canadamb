@@ -88,9 +88,9 @@ final class AgentProfiles
 
     public static function reviewStatus(User $reviewer, int $memberId, string $version, string $action): void
     {
-        abort_if($reviewer->id === $memberId, 403);
         DB::transaction(function () use ($reviewer, $memberId, $version, $action) {
             BusinessActors::reviewer($reviewer->id);
+            ModerationAccess::authorizeSubmissionReview($reviewer->id, $reviewer->id === $memberId, 'agent-profile', $memberId);
             $profile = self::record($memberId, true);
             abort_unless($profile && hash_equals(self::version($profile), $version), 409);
             $target = match (true) {
@@ -123,12 +123,12 @@ final class AgentProfiles
     public static function approve(User $reviewer, int $memberId, string $version, bool $registryConfirmed, bool $businessEmailConfirmed): void
     {
         abort_unless(self::enabled(), 404);
-        abort_if($reviewer->id === $memberId, 403);
 
         try {
             DB::transaction(function () use ($reviewer, $memberId, $version, $registryConfirmed, $businessEmailConfirmed) {
                 abort_unless(BusinessActors::eligible($memberId), 403);
                 BusinessActors::reviewer($reviewer->id);
+                ModerationAccess::authorizeSubmissionReview($reviewer->id, $reviewer->id === $memberId, 'agent-profile', $memberId);
                 $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)->lockForUpdate()->firstOrFail();
                 abort_unless(in_array($profile->status, ['pending', 'approved'], true) && hash_equals(self::version($profile), $version), 409);
                 if (! $registryConfirmed || ! $businessEmailConfirmed || $profile->registration_expires_on < now()->toDateString()) {
@@ -161,7 +161,7 @@ final class AgentProfiles
         $profile = DB::table('real_estate_agent_profiles')->where('user_id', $memberId)
             ->where('status', 'approved')->whereNotNull('approved_registration_key')->whereNotNull('approval_generation')
             ->whereNotNull('registry_checked_at')->whereNotNull('business_email_confirmed_at')
-            ->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id')->where('registration_expires_on', '>=', now()->toDateString())
+            ->tap(fn ($query) => ModerationAccess::recordedReviewer($query, 'real_estate_agent_profiles.reviewer_id', 'real_estate_agent_profiles.user_id', 'agent-profile', 'real_estate_agent_profiles.user_id'))->where('registration_expires_on', '>=', now()->toDateString())
             ->where('recheck_at', '>', now())->first(['registered_name', 'brokerage_name', 'designation']);
         if (! $profile || ! isset(self::DESIGNATIONS[$profile->designation])) {
             return null;

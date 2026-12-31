@@ -73,6 +73,7 @@ final class AdminNavigation
             ['/admin/moderation', 'Marketplace listings', 'shopping-bag'],
             ['/admin/moderation#reports', 'Open listing reports', 'shield'],
             ['/admin/business-review?history=all', 'Businesses & updates', 'building'],
+            ['/admin/business-claims', 'Ownership claims', 'person'],
             BusinessMedia::enabled() ? ['/admin/business-media', 'Business media', 'photo'] : null,
             ['/admin/jobs', 'Job listings', 'briefcase'],
             config('network.property_drafts') ? ['/admin/properties', 'Real estate listings', 'house'] : null,

@@ -47,7 +47,7 @@ final class AgentPortfolios
             ->whereColumn('agent.brokerage_name', 'publication.brokerage_name')
             ->whereColumn('agent.registration_reference', 'publication.registration_reference')
             ->where('agent.status', 'approved')->whereNotNull('agent.approved_registration_key')
-            ->whereNotNull('agent.reviewer_id')->whereColumn('agent.reviewer_id', '!=', 'agent.user_id')
+            ->tap(fn ($query) => ModerationAccess::recordedReviewer($query, 'agent.reviewer_id', 'agent.user_id', 'agent-profile', 'agent.user_id'))
             ->whereNotNull('agent.registry_checked_at')->whereNotNull('agent.business_email_confirmed_at')
             ->whereIn('agent.designation', array_keys(AgentProfiles::DESIGNATIONS))
             ->whereNotNull('registrant.email_verified_at')

@@ -9,6 +9,7 @@ use App\Models\NewsSource;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
+use App\Support\ModerationAccess;
 use App\Support\NetworkSettings;
 use App\Support\News;
 use App\Support\NewsFeeds\FeedUrl;
@@ -313,12 +314,12 @@ class EditorialController extends Controller
             abort_unless($item->sensitive && in_array($item->status, ['draft', 'published'], true) && hash_equals($item->reviewVersion(), $data['version']), 409);
             abort_unless($source->enabled && $source->reuse === 'summary-permitted', 409);
             $lastAuthor = DB::table('audit_logs')->whereIn('action', ['news.draft-created', 'news.draft-revised', 'news.published'])->where('context->article', $article)->latest('id')->value('actor_id');
-            abort_if((int) $lastAuthor === $actor, 403, 'A different editor must independently review this revision.');
+            ModerationAccess::authorizeSubmissionReview($actor, (int) $lastAuthor === $actor, 'news-fact-check', $article);
             $url = NewsPublication::corroboration($item, $data['corroboration_url']);
             Audit::record('news.sensitive-reviewed', $actor, context: ['article' => $article, 'version' => $item->reviewVersion(), 'source_version' => $source->configurationVersion(), 'corroboration_url' => $url, 'verification' => $data['verification']]);
         }, attempts: 3);
 
-        return redirect('/admin/news')->with('status', 'Independent sensitive review recorded. Another authorized editor must publish this exact revision.');
+        return redirect('/admin/news')->with('status', 'Fact-check recorded for this revision.');
     }
 
     public function publish(Request $request, int $article)

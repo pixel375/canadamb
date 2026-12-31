@@ -1691,6 +1691,14 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .business-contact-row { display:flex; align-items:flex-start; gap:10px; }
 .business-contact-row > svg { flex-shrink:0; color:var(--link); }
 .business-contact-row > div { min-width:0; overflow-wrap:anywhere; }
+.business-claim-panel { margin-block:0 18px; }
+.business-hours { flex:1; }
+.business-hours h3 { margin-bottom:4px; }
+.business-hours dl { margin:0; }
+.business-hours dl > div { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; padding-block:3px; }
+.business-hours dl > div + div { border-top:1px solid var(--border); }
+.business-hours dd { margin:0; text-align:right; }
+.business-attribution { margin-top:16px; }
 .job-detail-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .job-detail-facts > div { padding:13px; background:var(--soft); border-radius:9px; min-width:0; overflow-wrap:anywhere; }
 .job-detail-facts dt { color:var(--muted); font-size:.8rem; margin-bottom:5px; }
@@ -1710,7 +1718,6 @@ a.market-category-card:hover, a.market-category-card:focus-visible {
 .business-category-tile strong { font-size: .85rem; line-height: 1.35; }
 .business-category-tile small { font-size: .75rem; color: var(--muted); }
 .business-category-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:9px; color:var(--link); background:var(--soft); }
-.business-contact-summary { display:flex; align-items:center; gap:5px; color:var(--muted); font-size:.75rem; }
 @media(max-width:1150px) { .business-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:580px) { .business-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; } .business-category-tile { padding:10px; } .business-category-icon { width:34px; height:34px; } }
 

@@ -32,6 +32,14 @@ class Business extends Model
         ) && $this->members()->doesntExist();
     }
 
+    public function scopeUnclaimedImports(Builder $query): Builder
+    {
+        return $query->whereHas('locations')
+            ->whereDoesntHave('locations', fn (Builder $branches) => $branches->where(fn (Builder $branch) => $branch
+                ->whereNull('source_id')->orWhereNull('external_key')->orWhere('location_status', '!=', 'imported_address')))
+            ->whereDoesntHave('members');
+    }
+
     public function openLocations(): HasMany
     {
         return $this->locations()->open();

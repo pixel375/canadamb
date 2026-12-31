@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\ModerationAccess;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -44,6 +46,18 @@ class AdvertisingCampaign extends Model
         }
 
         return $this->starts_on->toDateString() > $date ? 'scheduled' : 'in-window';
+    }
+
+    public function scopeReviewedForPublication(Builder $query): Builder
+    {
+        return $query->whereNotNull('reviewed_at')->whereNotNull('reviewer_id')
+            ->where(fn (Builder $review) => $review->where(fn (Builder $independent) => $independent
+                ->where(fn (Builder $author) => $author->whereNull('author_id')->orWhereColumn('author_id', '!=', 'reviewer_id'))
+                ->whereNotExists(fn ($member) => $member->selectRaw('1')->from('business_memberships')
+                    ->whereColumn('business_memberships.business_id', 'advertising_campaigns.business_id')
+                    ->whereColumn('business_memberships.user_id', 'advertising_campaigns.reviewer_id')))
+                ->orWhereExists(fn ($audit) => ModerationAccess::reviewAudit($audit,
+                    'advertising_campaigns.reviewer_id', 'advertising-campaign', 'advertising_campaigns.id')));
     }
 
     public function business(): BelongsTo

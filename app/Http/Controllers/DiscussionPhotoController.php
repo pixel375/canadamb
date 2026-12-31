@@ -41,7 +41,7 @@ final class DiscussionPhotoController extends Controller
         $image = CommunityThreadPhoto::where('thread_id', $thread)->whereHas('thread', fn (Builder $query) => $query
             ->whereIn('status', ['pending', 'approved'])
             ->when($scope !== null, fn (Builder $query) => $query->where('location_id', $scope))
-            ->unless(ModerationAccess::previewOwner($reviewer), fn (Builder $query) => $query
+            ->unless(ModerationAccess::ownSubmissions($reviewer), fn (Builder $query) => $query
                 ->where(fn (Builder $authors) => $authors->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id))))
             ->findOrFail($photo);
 

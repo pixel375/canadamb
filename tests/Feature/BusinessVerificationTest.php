@@ -141,17 +141,16 @@ class BusinessVerificationTest extends TestCase
         $this->get('https://brandonmb.ca/businesses/'.$business->slug)->assertOk()->assertDontSee('private@example.test');
     }
 
-    public function test_claim_requires_confirmation_even_if_intake_is_disabled_after_submission(): void
+    public function test_admin_own_claim_requires_confirmation_even_if_intake_is_disabled_after_submission(): void
     {
         config(['network.business_verification' => true]);
-        $member = User::factory()->withLaunchTerms()->create();
+        $member = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $stranger = User::factory()->withLaunchTerms()->create();
-        $admin = User::factory()->create(['role' => 'network_admin']);
         $business = Business::create(['slug' => 'verification-claim', 'name' => 'Verification Claim', 'category' => 'services', 'status' => 'active']);
         $branch = $business->locations()->create(['location_id' => Location::where('slug', 'brandon')->sole()->id, 'address' => '25 Fixture Road']);
         $publicPath = '/businesses/verification-claim';
         $this->actingAs($member)->get('https://brandonmb.ca'.$publicPath)->assertOk()
-            ->assertSee('Claim your business listing for free — available for a limited time.')
+            ->assertSee('Own this business?')
             ->assertSee('action="'.$publicPath.'/claim"', false)
             ->assertDontSee('Manage profile')->assertDontSee('Verified business ownership');
         $this->post('https://brandonmb.ca'.$publicPath.'/claim', $this->details() + [
@@ -166,10 +165,14 @@ class BusinessVerificationTest extends TestCase
         config(['network.business_verification' => false]);
         $url = 'https://canadamb.ca/admin/business-claims/'.$claim;
         $decision = ['decision' => 'approved', 'notes' => 'Independent business verification.'];
-        $this->actingAs($admin)->postJson($url, $decision)->assertUnprocessable();
+        $this->get('https://canadamb.ca/admin/business-claims')->assertForbidden();
+        $this->actingAs($member)->get('https://canadamb.ca/admin/business-claims?reference='.$claim)
+            ->assertOk()->assertSee('href="'.$publicPath.'"', false)->assertSee('Approve')->assertSee('Decline');
+        $this->postJson($url, $decision)->assertUnprocessable();
         $this->post($url, $decision + $this->confirmation($application))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $member->id, 'role' => 'owner']);
         $this->assertSame($member->email, $member->fresh()->email);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $member->id]);
 
         $accountPath = '/account/businesses/'.$business->id;
         $this->actingAs($stranger)->get('https://canadamb.ca'.$accountPath)->assertNotFound();
@@ -203,7 +206,7 @@ class BusinessVerificationTest extends TestCase
         }
     }
 
-    public function test_private_owner_can_review_pending_test_businesses_without_self_verification(): void
+    public function test_admin_can_review_own_business_with_current_verification_evidence(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'],
             'network.business_verification' => true]);
@@ -224,14 +227,17 @@ class BusinessVerificationTest extends TestCase
             ->assertOk()->assertSee('Pending reviews')->assertSee($own->name)->assertSee($other->name)
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('label', 'Business profiles')['count'] === 2);
         $this->get('https://canadamb.ca/admin/business-review?kind=profiles&reference='.$own->id)
-            ->assertOk()->assertSee($own->name)->assertSee('does not verify its ownership')
-            ->assertDontSee('private-'.$admin->id.'@example.test');
+            ->assertOk()->assertSee($own->name)->assertSee('private-'.$admin->id.'@example.test');
+        $ownApplication = BusinessVerification::application($own->id, null);
         $this->post('https://canadamb.ca/admin/business-review/'.$own->id, [
-            'version' => $own->profileVersion(), 'decision' => 'approved', 'notes' => 'Private test directory profile.',
-        ])->assertRedirect()->assertSessionHasNoErrors();
+            'version' => $own->profileVersion(), 'decision' => 'approved', 'notes' => 'Review without authority checks.',
+        ])->assertSessionHasErrors(['verification_version', 'business_email_confirmed', 'business_authority_confirmed']);
+        $this->post('https://canadamb.ca/admin/business-review/'.$own->id, [
+            'version' => $own->profileVersion(), 'decision' => 'approved', 'notes' => 'Confirmed the business through its public contact.',
+        ] + $this->confirmation($ownApplication))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('active', $own->fresh()->status);
-        $this->assertNull(BusinessVerification::application($own->id, null)->confirmed_at);
-        $this->assertFalse(BusinessVerification::verifiedOwner($own));
+        $this->assertNotNull(BusinessVerification::application($own->id, null)->confirmed_at);
+        $this->assertTrue(BusinessVerification::verifiedOwner($own->fresh()));
 
         $application = BusinessVerification::application($other->id, null);
         $this->get('https://canadamb.ca/admin/business-review?kind=profiles&reference='.$other->id)
@@ -250,9 +256,7 @@ class BusinessVerificationTest extends TestCase
         $this->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update->id)->assertOk()->assertSee($update->title);
         $decision = ['version' => $update->fresh()->reviewVersion(), 'decision' => 'approved', 'notes' => 'Private preview review.'];
         config(['network.prelaunch' => false]);
-        $this->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update->id)->assertOk()->assertDontSee($update->title);
-        $this->post('https://canadamb.ca/admin/business-updates/'.$update->id, $decision)->assertForbidden();
-        config(['network.prelaunch' => true]);
+        $this->get('https://canadamb.ca/admin/business-review?kind=updates&reference='.$update->id)->assertOk()->assertSee($update->title);
         $this->post('https://canadamb.ca/admin/business-updates/'.$update->id, $decision)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('approved', $update->fresh()->status);
     }

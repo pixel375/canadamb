@@ -27,7 +27,7 @@ class CommunityModerationController extends Controller
             'reference' => 'nullable|integer|min:1']);
         $location = $filters['location'] ?? null;
         $reviewer = $request->user();
-        $previewOwner = ModerationAccess::previewOwner($reviewer);
+        $ownSubmissions = ModerationAccess::ownSubmissions($reviewer);
         $scope = LocalModeration::scope($reviewer);
         abort_if($scope !== null && $location !== null && (int) $location !== $scope, 403);
         BoundedPages::validate($request, 'threads', 'replies', 'events');
@@ -35,15 +35,15 @@ class CommunityModerationController extends Controller
         if ($scope !== null) {
             $filters['location'] = $scope;
         }
-        $threads = CommunityThread::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
+        $threads = CommunityThread::query()->when(! $ownSubmissions, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body']));
-        $replies = CommunityReply::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', CommunityReply::WORKSPACE_STATUSES)
+        $replies = CommunityReply::query()->when(! $ownSubmissions, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', CommunityReply::WORKSPACE_STATUSES)
             ->where(fn ($query) => $query->whereIn('status', ['rejected', 'withdrawn', CommunityReply::STATUS_REMOVED])
                 ->orWhereHas('thread', fn ($thread) => $thread->where('status', 'approved')))
             ->when($location, fn ($query, $id) => $query->whereHas('thread', fn ($thread) => $thread->where('location_id', $id)))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['body']));
-        $events = CommunityEvent::query()->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'cancelled', 'rejected', 'withdrawn'])
+        $events = CommunityEvent::query()->when(! $ownSubmissions, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer->id)))->whereIn('status', ['pending', 'approved', 'cancelled', 'rejected', 'withdrawn'])
             ->when($location, fn ($query, $id) => $query->where('location_id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'body', 'venue']));
         $counts = collect();

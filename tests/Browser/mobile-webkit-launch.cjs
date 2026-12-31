@@ -17,6 +17,33 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
                 const entry = await page.goto(host + '/');
                 assert(entry?.ok() && new URL(page.url()).origin === host, 'Synthetic site scope changed: ' + host);
                 assert.match(entry.headers()['x-robots-tag'] || '', /noindex/i, 'Private noindex missing');
+                const desktop = await browser.newPage({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block' });
+                try {
+                    for (const profilePage of [page, desktop]) {
+                        for (const status of ['unclaimed', 'claimed']) {
+                            const response = await profilePage.goto(host + '/businesses/webkit-' + status);
+                            assert(response?.ok(), 'Business profile unavailable: ' + host + ' ' + status);
+                            assert.equal(await profilePage.getByRole('heading', { name: 'Own this business?' }).count(), status === 'unclaimed' ? 1 : 0);
+                            assert.equal(await profilePage.getByRole('heading', { name: 'Hours', exact: true }).count(), 1);
+                            assert.equal(await profilePage.locator('.business-hours dt').count(), 7);
+                            assert.match(await profilePage.locator('.business-hours dd').first().innerText(), /9 a.m.–noon, 1–5 p.m./);
+                            assert.equal(await profilePage.locator('.business-hours dd').nth(5).innerText(), 'Closed');
+                            assert.equal(await profilePage.locator('.business-hours dd').nth(6).innerText(), 'Unavailable');
+                            assert(await profilePage.evaluate(() => {
+                                const claim = document.querySelector('.business-claim-panel')?.getBoundingClientRect();
+                                const about = document.querySelector('#business-about').closest('.panel').getBoundingClientRect();
+                                const contact = document.querySelector('#business-contact').closest('.panel').getBoundingClientRect();
+                                const gap = innerWidth <= 850 ? contact.top - about.bottom : contact.left - about.right;
+                                return gap >= 12 && gap <= 24 && (!claim || (about.top - claim.bottom >= 12 && about.top - claim.bottom <= 24))
+                                    && document.documentElement.scrollWidth <= innerWidth + 1;
+                            }), 'Unexpected profile spacing or overflow on ' + host);
+                        }
+                    }
+                } finally {
+                    await desktop.close();
+                }
+                assert((await page.goto(host + '/'))?.ok());
+                console.log('PASS: WebKit mobile and desktop business profiles, claims, hours, and card spacing: ' + host);
                 const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
                 assert(manifestHref);
                 const manifestUrl = new URL(manifestHref, host);

@@ -53,9 +53,6 @@ final class BusinessVerificationController extends Controller
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('application.id', $reference))
             ->when($filters['business'] ?? null, fn ($query, $business) => $query->where('application.business_id', $business))
             ->where('application.application_key', 'like', 'renewal:%')->whereNull('application.confirmed_at')->whereNull('application.invalidated_at')
-            ->where('application.user_id', '!=', $request->user()->id)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
-                ->whereColumn('business_memberships.business_id', 'application.business_id')->where('user_id', $request->user()->id))
             ->latest('application.id')->paginate(15, ['application.*', 'business.name as business_name'])->appends($filters);
 
         return response()->view('admin.business-verifications', compact('items', 'filters'))

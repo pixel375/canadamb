@@ -116,7 +116,7 @@ final class MemberProfiles
         return $directory->visible($site)->whereHas('members', fn ($query) => $query->whereKey($member)->where('business_memberships.role', 'owner'))
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('business_verifications')
                 ->whereColumn('business_verifications.business_id', 'businesses.id')->where('business_verifications.user_id', $member)
-                ->whereNotNull('confirmed_at')->whereNull('invalidated_at')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id'))
+                ->whereNotNull('confirmed_at')->whereNull('invalidated_at')->tap(fn ($query) => ModerationAccess::recordedReviewer($query, 'business_verifications.reviewer_id', 'business_verifications.user_id', 'business-verification', 'business_verifications.id')))
             ->orderBy('name')->orderBy('id')->paginate(12, pageName: 'business_page')->appends(LocationScope::detailParams());
     }
 }

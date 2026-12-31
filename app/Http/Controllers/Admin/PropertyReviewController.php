@@ -131,7 +131,6 @@ class PropertyReviewController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
 
-        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'])
-            ->where('owner_id', '!=', $request->user()->id);
+        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed']);
     }
 }

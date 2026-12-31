@@ -53,7 +53,7 @@ class SectionJModerationTest extends TestCase
         $this->actingAs($admin)->post($assign, $payload)->assertNotFound();
         config(['network.local_moderation' => true, 'network.content_reports' => true]);
         $this->actingAs($operator)->post($assign, $payload)->assertForbidden();
-        $this->post($base.'/community/threads/'.$staff->id, ['action' => 'approve', 'version' => $staff->fresh()->contentVersion()])->assertForbidden();
+        $this->post($base.'/community/threads/'.$staff->id, ['action' => 'approve', 'version' => $staff->fresh()->contentVersion()])->assertRedirect();
         $this->actingAs($admin)->post($assign, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($assign, $payload)->assertSessionHasErrors('version');
         $this->actingAs($local->fresh())->get($base.'/community')->assertOk()->assertSee('Local review fixture')->assertDontSee('Foreign review fixture')->assertDontSee('Own review fixture');

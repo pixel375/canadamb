@@ -15,7 +15,7 @@ final class PropertyPublicationProvenance
     }
 
     // The parent query supplies publication and draft aliases.
-    // Ordinary independent review still requires an actual non-owner reviewer.
+    // Manual publication requires a reviewer or a recorded administrative self-approval.
     // Automatic records require distinct provenance; never impersonate an admin.
     public static function restrict(Builder $query): void
     {
@@ -32,8 +32,8 @@ final class PropertyPublicationProvenance
 
         $automatic = self::enabled();
         $query->where(function (Builder $mode) use ($automatic) {
-            $mode->where(fn (Builder $manual) => $manual->whereNotNull('publication.reviewer_id')
-                ->whereColumn('draft.owner_id', '!=', 'publication.reviewer_id'));
+            $mode->where(fn (Builder $manual) => ModerationAccess::recordedReviewer($manual,
+                'publication.reviewer_id', 'draft.owner_id', 'property-publication', 'draft.id'));
             if ($automatic) {
                 $mode->orWhere(fn (Builder $auto) => $auto->whereNull('publication.reviewer_id')
                     ->whereExists(fn (Builder $proof) => self::proof($proof)));

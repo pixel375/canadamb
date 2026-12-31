@@ -1,4 +1,4 @@
-@props(['action', 'version' => null, 'returnFilters' => [], 'businessVerification' => null, 'requiresVerification' => false, 'inboxRecord' => null, 'simple' => false])
+@props(['action', 'version' => null, 'returnFilters' => [], 'businessVerification' => null, 'requiresVerification' => false, 'inboxRecord' => null, 'simple' => false, 'rejectLabel' => 'Reject', 'showNote' => true])
 <form class="form-stack" method="post" action="{{ $action }}">
     @csrf
     @if($inboxRecord)<input type="hidden" name="return_to_inbox" value="1"><input type="hidden" name="inbox_record" value="{{ $inboxRecord }}">@endif
@@ -15,6 +15,6 @@
         @else<p class="notice">Verification details missing. Applicant must complete the application before approval.</p>@endif
     @endif
     @if($simple || $inboxRecord)<input type="hidden" name="simple_review" value="1">@endif
-    <label>{{ $simple || $inboxRecord ? 'Note' : 'Review notes' }}<textarea name="notes" @if(!$simple && !$inboxRecord) required @else placeholder="Optional" @endif minlength="8" maxlength="1200" rows="2">{{ $inboxRecord && old('inbox_record') === $inboxRecord ? old('notes') : '' }}</textarea></label>
-    <div class="inline-actions"><button class="button button-primary" name="decision" value="approved" @disabled($requiresVerification && !$businessVerification)>Approve</button><button class="button button-outline" name="decision" value="rejected">Reject</button></div>
+    @if($showNote)<label>{{ $simple || $inboxRecord ? 'Note' : 'Review notes' }}<textarea name="notes" @if(!$simple && !$inboxRecord) required @else placeholder="Optional" @endif minlength="8" maxlength="1200" rows="2">{{ $inboxRecord && old('inbox_record') === $inboxRecord ? old('notes') : '' }}</textarea></label>@endif
+    <div class="inline-actions"><button class="button button-primary" name="decision" value="approved" @disabled($requiresVerification && !$businessVerification)>Approve</button><button class="button button-outline" name="decision" value="rejected">{{ $rejectLabel }}</button></div>
 </form>

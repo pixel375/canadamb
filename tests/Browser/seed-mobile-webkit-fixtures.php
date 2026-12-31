@@ -4,6 +4,7 @@
  * Disposable WebKit QA fixtures. Never seed these into a live site.
  */
 
+use App\Models\Business;
 use App\Models\Conversation;
 use App\Models\Listing;
 use App\Models\Location;
@@ -36,3 +37,15 @@ $listing = Listing::create([
 app(Marketplace::class)->changeStatus($listing, 'active', null);
 $thread = Conversation::create(['listing_id' => $listing->id, 'buyer_id' => $member->id, 'seller_id' => $seller->id]);
 $thread->messages()->create(['sender_id' => $seller->id, 'body' => 'WebKit private inbox fixture.']);
+
+foreach (['unclaimed', 'claimed'] as $status) {
+    $profile = Business::create([
+        'slug' => 'webkit-'.$status, 'name' => ucfirst($status).' WebKit workshop',
+        'category' => 'services', 'status' => 'active', 'description' => 'A disposable directory fixture.',
+        'hours' => 'Mon–Fri 9 a.m.–noon, 1–5 p.m.; Sat: closed; Sun: unavailable',
+    ]);
+    $profile->locations()->create(['location_id' => $listing->location_id, 'address' => '10 Fixture Lane']);
+    if ($status === 'claimed') {
+        $profile->members()->attach($member->id, ['role' => 'owner']);
+    }
+}

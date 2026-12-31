@@ -70,23 +70,24 @@ class NetworkController extends Controller
         $filters = $request->validate(['queue' => 'nullable|in:all,attention', 'review_type' => 'nullable|string|max:80']);
         $reviewer = auth()->id();
         $previewOwner = ModerationAccess::previewOwner($request->user());
-        $listingQuery = Listing::where('status', 'pending')->when(! $previewOwner, fn ($query) => $query->where('user_id', '!=', $reviewer));
+        $listingQuery = Listing::where('status', 'pending');
+        $memberProfiles = Business::where('status', 'pending')->whereNotIn('id', Business::unclaimedImports()->select('businesses.id'));
         $readyReplies = DB::table('community_replies')->where('status', 'pending')
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('community_threads')
                 ->whereColumn('community_threads.id', 'community_replies.thread_id')->where('community_threads.status', 'approved'));
         $queues = [
             ['label' => 'Marketplace listings', 'query' => $listingQuery, 'url' => '/admin/moderation?status=pending', 'icon' => 'marketplace'],
             ['label' => 'Open listing reports', 'query' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')->whereNull('listing_reports.resolved_at')->when(! $previewOwner, fn ($query) => $query->where('listing_reports.reporter_id', '!=', $reviewer))->when(! $previewOwner, fn ($query) => $query->where('listings.user_id', '!=', $reviewer)), 'url' => '/admin/moderation#reports', 'icon' => 'shield'],
-            ['label' => 'Discussions', 'query' => DB::table('community_threads')->where('status', 'pending')->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))), 'url' => '/admin/community?status=pending#threads', 'icon' => 'discussions'],
-            ['label' => 'Replies', 'query' => (clone $readyReplies)->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))), 'url' => '/admin/community?status=pending#replies', 'icon' => 'messages'],
-            ['label' => 'Events', 'query' => DB::table('community_events')->where('status', 'pending')->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))), 'url' => '/admin/community?status=pending#events', 'icon' => 'calendar'],
-            ['label' => 'Job postings', 'query' => JobPosting::where('status', 'pending')->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer)))->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer)))), 'url' => '/admin/jobs?status=pending', 'icon' => 'briefcase'],
-            ['label' => 'Business profiles', 'query' => Business::where('status', 'pending')->when(! $previewOwner, fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer))), 'url' => '/admin/business-review#profiles', 'icon' => 'building'],
-            ['label' => 'Ownership claims', 'query' => DB::table('business_claims')->where('status', 'pending')->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')->whereColumn('business_memberships.business_id', 'business_claims.business_id')->where('user_id', $reviewer)), 'url' => '/admin/business-review#claims', 'icon' => 'person'],
-            ['label' => 'Business updates', 'query' => BusinessUpdate::where('status', 'pending')->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer)))->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($reviewer)))), 'url' => '/admin/business-review#updates', 'icon' => 'news'],
+            ['label' => 'Discussions', 'query' => DB::table('community_threads')->where('status', 'pending'), 'url' => '/admin/community?status=pending#threads', 'icon' => 'discussions'],
+            ['label' => 'Replies', 'query' => clone $readyReplies, 'url' => '/admin/community?status=pending#replies', 'icon' => 'messages'],
+            ['label' => 'Events', 'query' => DB::table('community_events')->where('status', 'pending'), 'url' => '/admin/community?status=pending#events', 'icon' => 'calendar'],
+            ['label' => 'Job postings', 'query' => JobPosting::where('status', 'pending'), 'url' => '/admin/jobs?status=pending', 'icon' => 'briefcase'],
+            ['label' => 'Business profiles', 'query' => (clone $memberProfiles), 'url' => '/admin/business-review#profiles', 'icon' => 'building'],
+            ['label' => 'Ownership claims', 'query' => DB::table('business_claims')->where('status', 'pending'), 'url' => '/admin/business-claims', 'icon' => 'person'],
+            ['label' => 'Business updates', 'query' => BusinessUpdate::where('status', 'pending'), 'url' => '/admin/business-review#updates', 'icon' => 'news'],
         ];
         if (config('network.property_drafts')) {
-            $queues[] = ['label' => 'Private property reviews', 'query' => PropertyListing::where('status', 'submitted')->where('owner_id', '!=', $reviewer), 'url' => '/admin/properties', 'icon' => 'house'];
+            $queues[] = ['label' => 'Private property reviews', 'query' => PropertyListing::where('status', 'submitted'), 'url' => '/admin/properties', 'icon' => 'house'];
         }
         if (ContentReports::enabled()) {
             $queues[] = ['label' => 'Content reports', 'query' => ContentReports::reviewQueue($reviewer)->where('status', 'pending'), 'url' => '/admin/content-reports?status=pending', 'icon' => 'shield'];
@@ -99,20 +100,22 @@ class NetworkController extends Controller
             if (empty($enabled)) {
                 continue;
             }
-            $query = DB::table($table)->whereIn('status', $statuses)->where($actor, '!=', $reviewer)
-                ->whereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
+            $query = DB::table($table)->whereIn('status', $statuses);
+            if ($table !== 'business_change_requests') {
+                $query->where($actor, '!=', $reviewer)->whereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
                     ->whereColumn('business_memberships.business_id', $table.'.business_id')->where('user_id', $reviewer));
+            }
             if ($table === 'business_access_requests') {
                 $query->where('kind', 'transfer')->where('recipient_id', '!=', $reviewer)->where('expires_at', '>', now());
             }
             $queues[] = ['label' => $label, 'query' => $query, 'url' => $url, 'icon' => $icon];
         }
         if ($request->user()->can('manage-theme') && Schema::hasTable(ProfilePublicationReviews::TABLE)) {
-            $queues[] = ['label' => 'Profile changes', 'query' => ProfilePublicationReviews::reviewableBy($reviewer),
+            $queues[] = ['label' => 'Profile changes', 'query' => ProfilePublicationReviews::reviewQueue(),
                 'total' => DB::table(ProfilePublicationReviews::TABLE)->count(), 'url' => '/admin/publication-policy#profile-reviews', 'icon' => 'person'];
         }
         if (BusinessMedia::enabled()) {
-            $queues[] = ['label' => 'Business media', 'query' => BusinessMedia::reviewableBy($reviewer)->where('business_profile_media.status', 'pending'),
+            $queues[] = ['label' => 'Business media', 'query' => BusinessMedia::reviewQueue()->where('business_profile_media.status', 'pending'),
                 'url' => '/admin/business-media', 'icon' => 'photo'];
         }
         if (auth()->user()->can('manage-theme')) {
@@ -120,10 +123,7 @@ class NetworkController extends Controller
                 $queues[] = ['label' => 'Privacy requests', 'query' => DB::table('account_privacy_requests')->whereIn('status', ['pending', 'in-review'])->where('user_id', '!=', $reviewer), 'url' => '/admin/privacy-requests', 'icon' => 'shield'];
             }
             if (CommercialRecords::enabled()) {
-                $queues[] = ['label' => 'Advertising reviews', 'query' => DB::table('advertising_campaigns')->where('status', 'pending')
-                    ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $reviewer))
-                    ->whereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
-                        ->whereColumn('business_memberships.business_id', 'advertising_campaigns.business_id')->where('user_id', $reviewer)),
+                $queues[] = ['label' => 'Advertising reviews', 'query' => DB::table('advertising_campaigns')->where('status', 'pending'),
                     'url' => '/admin/advertising?status=pending', 'icon' => 'news'];
             }
         }
@@ -132,13 +132,11 @@ class NetworkController extends Controller
         }
 
         if (AgentProfiles::enabled()) {
-            $queues[] = ['label' => 'Real estate agent profiles', 'query' => DB::table('real_estate_agent_profiles')->where('status', 'pending')->where('user_id', '!=', $reviewer), 'url' => '/admin/agent-profiles?status=pending', 'icon' => 'house'];
+            $queues[] = ['label' => 'Real estate agent profiles', 'query' => DB::table('real_estate_agent_profiles')->where('status', 'pending'), 'url' => '/admin/agent-profiles?status=pending', 'icon' => 'house'];
         }
         if (BusinessVerification::renewalEnabled()) {
             $renewals = DB::table('business_verifications')->where('application_key', 'like', 'renewal:%')->whereNull('confirmed_at')->whereNull('invalidated_at');
-            $eligible = (clone $renewals)->where('user_id', '!=', $reviewer)->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
-                ->whereColumn('business_memberships.business_id', 'business_verifications.business_id')->where('user_id', $reviewer));
-            $queues[] = ['label' => 'Business verification renewals', 'query' => $eligible, 'total' => $renewals->count(), 'url' => '/admin/business-verifications', 'icon' => 'building'];
+            $queues[] = ['label' => 'Business verification renewals', 'query' => $renewals, 'url' => '/admin/business-verifications', 'icon' => 'building'];
         }
         if (CommunitySuggestions::enabled()) {
             $queues[] = ['label' => 'Community suggestions', 'query' => DB::table('community_suggestions')->where('status', 'pending'), 'url' => '/admin/community-suggestions', 'icon' => 'map'];
@@ -156,7 +154,7 @@ class NetworkController extends Controller
             'Replies' => $readyReplies,
             'Events' => DB::table('community_events')->where('status', 'pending'),
             'Job postings' => JobPosting::where('status', 'pending'),
-            'Business profiles' => Business::where('status', 'pending'),
+            'Business profiles' => $memberProfiles,
             'Ownership claims' => DB::table('business_claims')->where('status', 'pending'),
             'Business updates' => BusinessUpdate::where('status', 'pending'),
         ];
@@ -185,7 +183,7 @@ class NetworkController extends Controller
             'Events' => ['id', 'title', '/admin/community?status=pending&kind=events&reference=%d#events'],
             'Job postings' => ['id', 'title', '/admin/jobs?status=pending&reference=%d'],
             'Business profiles' => ['id', 'name', '/admin/business-review?kind=profiles&reference=%d#profiles'],
-            'Ownership claims' => ['id', null, '/admin/business-review?kind=claims&reference=%d#claims'],
+            'Ownership claims' => ['id', null, '/admin/business-claims?reference=%d'],
             'Business updates' => ['id', 'title', '/admin/business-review?kind=updates&reference=%d#updates'],
             'Content reports' => ['id', null, '/admin/content-reports?status=pending&reference=%d'],
             'Private property reviews' => ['id', 'title', '/admin/properties/%d'],
@@ -491,7 +489,7 @@ class NetworkController extends Controller
         BoundedPages::validate($request, 'page', 'reports_page');
         $filters = $request->validate($this->moderationFilters());
         $previewOwner = ModerationAccess::previewOwner($request->user());
-        $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])->when(! $previewOwner, fn ($query) => $query->where('user_id', '!=', $request->user()->id))
+        $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when($filters['listing_reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
@@ -554,7 +552,7 @@ class NetworkController extends Controller
 
         DB::transaction(function () use ($request, $listing, $data, $marketplace) {
             $item = Listing::lockForUpdate()->findOrFail($listing);
-            ModerationAccess::authorizeConflict($request->user()->id, $item->user_id === $request->user()->id, 'listing', $listing);
+            ModerationAccess::authorizeSubmissionReview($request->user()->id, $item->user_id === $request->user()->id, 'listing', $listing);
             abort_unless(hash_equals($item->reviewVersion(), $data['version']), 409, 'Listing changed. Reload before reviewing.');
             abort_unless(in_array($item->status, ['pending', 'active'], true), 409);
             abort_if(in_array($data['status'], ['active', 'rejected'], true) && $item->status !== 'pending', 409);

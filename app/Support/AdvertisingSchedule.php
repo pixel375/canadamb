@@ -13,7 +13,7 @@ final class AdvertisingSchedule
 
     /**
      * Private planning selection only. No public renderer invokes this method.
-     * The oldest independently approved eligible request takes precedence.
+     * The oldest approved eligible request takes precedence.
      */
     public function candidates(Site $site, string $placement, ?string $date = null): Collection
     {
@@ -31,11 +31,7 @@ final class AdvertisingSchedule
 
         return AdvertisingCampaign::with('business')->where('site_id', $site->id)
             ->where('placement', $placement)->where('status', 'approved')
-            ->whereNotNull('reviewed_at')->whereNotNull('reviewer_id')
-            ->where(fn ($query) => $query->whereNull('author_id')->orWhereColumn('author_id', '!=', 'reviewer_id'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
-                ->whereColumn('business_memberships.business_id', 'advertising_campaigns.business_id')
-                ->whereColumn('business_memberships.user_id', 'advertising_campaigns.reviewer_id'))
+            ->reviewedForPublication()
             ->whereDate('starts_on', '>=', $earliest)->whereDate('starts_on', '<=', $date)
             ->whereHas('business', fn ($query) => $query->where('status', 'active'))
             ->orderBy('reviewed_at')->orderBy('id')->get()

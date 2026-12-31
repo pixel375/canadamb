@@ -16,11 +16,9 @@ final class BusinessMedia
         return (bool) config('network.business_profile_media') && Schema::hasColumns('business_profile_media', ['id', 'business_id', 'author_id', 'reviewer_id', 'kind', 'image_path', 'thumbnail_path', 'image_sha256', 'thumbnail_sha256', 'status', 'review_note', 'created_at', 'updated_at']);
     }
 
-    public static function reviewableBy(int $reviewer)
+    public static function reviewQueue()
     {
-        return DB::table('business_profile_media')->where('business_profile_media.author_id', '!=', $reviewer)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('business_memberships')
-                ->whereColumn('business_memberships.business_id', 'business_profile_media.business_id')->where('user_id', $reviewer));
+        return DB::table('business_profile_media');
     }
 
     public static function approved(int $business): Collection
@@ -51,7 +49,7 @@ final class BusinessMedia
     private static function published(): Builder
     {
         return DB::table('business_profile_media')->where('status', 'approved')
-            ->where(fn (Builder $query) => $query->where(fn (Builder $manual) => $manual->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'author_id'))
+            ->where(fn (Builder $query) => $query->where(fn (Builder $manual) => ModerationAccess::recordedReviewer($manual, 'business_profile_media.reviewer_id', 'business_profile_media.author_id', 'business-media', 'business_profile_media.id'))
                 ->orWhere(fn (Builder $automatic) => $automatic->whereNull('reviewer_id')->where('review_note', self::AUTOMATIC_APPROVAL)));
     }
 

@@ -18,7 +18,7 @@ final class PublicationPolicyController extends Controller
         $state = $settings->state();
         $draft = $settings->revision($state->published_id);
         $reference = $request->validate(['reference' => 'nullable|integer|min:1'])['reference'] ?? null;
-        $profileReviews = ProfilePublicationReviews::reviewableBy($request->user()->id)->when($reference, fn ($query) => $query->where('id', $reference))
+        $profileReviews = ProfilePublicationReviews::reviewQueue()->when($reference, fn ($query) => $query->where('id', $reference))
             ->latest('id')->paginate(12)->withQueryString()->fragment('profile-reviews');
 
         return view('admin.publication-policy', compact('state', 'draft', 'profileReviews'));
@@ -34,7 +34,7 @@ final class PublicationPolicyController extends Controller
 
     public function profilePhoto(Request $request, int $review)
     {
-        return ProfilePublicationReviews::photo($review, $request->user()->id);
+        return ProfilePublicationReviews::photo($review);
     }
 
     public function save(Request $request, NetworkSettings $settings)

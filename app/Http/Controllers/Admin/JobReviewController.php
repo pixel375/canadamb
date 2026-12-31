@@ -22,11 +22,8 @@ class JobReviewController extends Controller
     public function index(Request $request, JobBoard $board)
     {
         $filters = $request->validate($this->filterRules());
-        $previewOwner = ModerationAccess::previewOwner($request->user());
         BoundedPages::validate($request);
         $matching = $board->scope(isset($filters['location']) ? (int) $filters['location'] : null)->whereIn('status', ['pending', 'approved', 'rejected', 'expired', 'withdrawn'])
-            ->when(! $previewOwner, fn ($query) => $query->whereHas('branch.business', fn ($query) => $query->whereDoesntHave('members', fn ($members) => $members->whereKey($request->user()->id))))
-            ->when(! $previewOwner, fn ($scope) => $scope->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id)))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('id', $id))
             ->when(filled($filters['q'] ?? null), fn ($query) => KeywordSearch::apply($query, $filters['q'], ['title', 'description']));
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
@@ -49,7 +46,7 @@ class JobReviewController extends Controller
             $business = Business::lockForUpdate()->findOrFail($initial->branch->business_id);
             $item = JobPosting::with('branch.business')->lockForUpdate()->findOrFail($job);
             BusinessActors::reviewer($request->user()->id);
-            ModerationAccess::authorizeConflict($request->user()->id, $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'job', $job);
+            ModerationAccess::authorizeSubmissionReview($request->user()->id, $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'job', $job);
             $version = $request->validate(['version' => 'required|string|size:64|alpha_num'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'The posting changed. Reload it before reviewing.');
             $data = $request->validate(['action' => 'required|in:approve,reject', 'reason' => 'required_if:action,reject|nullable|string|max:300']);

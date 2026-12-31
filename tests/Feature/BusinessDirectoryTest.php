@@ -311,7 +311,7 @@ class BusinessDirectoryTest extends TestCase
             ->assertSee('Discover local businesses')->assertDontSee('No matching businesses.');
     }
 
-    public function test_dashboard_excludes_business_records_the_reviewer_cannot_moderate(): void
+    public function test_dashboard_includes_pending_admin_submissions(): void
     {
         $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $other = User::factory()->withLaunchTerms()->create();
@@ -326,19 +326,19 @@ class BusinessDirectoryTest extends TestCase
 
             $totals = collect($queues)->pluck('total', 'label');
 
-            return $counts['Business profiles'] === 1 && $counts['Business updates'] === 1 && $totals['Business profiles'] === 2 && $totals['Business updates'] === 2;
+            return $counts['Business profiles'] === 2 && $counts['Business updates'] === 2 && $totals['Business profiles'] === 2 && $totals['Business updates'] === 2;
         });
         $this->get('https://canadamb.ca/admin?review_type=business-profiles')->assertOk()
-            ->assertViewHas('inbox', fn ($items) => $items->total() === 1 && $items->first()['kind'] === 'business-profiles')
+            ->assertViewHas('inbox', fn ($items) => $items->total() === 2 && $items->first()['kind'] === 'business-profiles')
             ->assertSee('Pending reviews')->assertSee('Business profiles')->assertSee('Business updates');
         $this->get('https://canadamb.ca/admin?queue=invalid')->assertSessionHasErrors('queue');
         $own = Business::where('slug', 'review-count-'.$admin->id)->sole();
         $foreign = Business::where('slug', 'review-count-'.$other->id)->sole();
         $review = 'https://canadamb.ca/admin/business-review';
-        $this->get($review.'?kind=profiles&reference='.$own->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 0);
+        $this->get($review.'?kind=profiles&reference='.$own->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
         $this->get($review.'?kind=profiles&reference='.$foreign->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
         $ownUpdate = BusinessUpdate::where('author_id', $admin->id)->sole();
-        $this->get($review.'?kind=updates&reference='.$ownUpdate->id)->assertOk()->assertViewHas('updates', fn ($items) => $items->total() === 0);
+        $this->get($review.'?kind=updates&reference='.$ownUpdate->id)->assertOk()->assertViewHas('updates', fn ($items) => $items->total() === 1);
     }
 
     public function test_individual_business_update_deletion_is_versioned_and_role_scoped(): void
@@ -550,15 +550,15 @@ class BusinessDirectoryTest extends TestCase
         $input = $decision + ['version' => $business->fresh()->profileVersion()];
         $this->post($url.'/'.$business->id, $input + ['return_filters' => ['location' => 'invalid']])->assertSessionHasErrors('return_filters.location');
         $this->assertSame('pending', $business->fresh()->status);
-        $this->get($url.'?q=Repair&claims_page=2')->assertOk()->assertSee('name="return_filters[claims_page]" value="2"', false);
+        $this->get($url.'?q=Repair&updates_page=2')->assertOk()->assertSee('name="return_filters[updates_page]" value="2"', false);
         $this->get($url.'?kind=profiles&reference='.$business->id)->assertOk()->assertSee('Business #'.$business->id)
             ->assertSee('name="return_filters[reference]" value="'.$business->id.'"', false)
-            ->assertViewHas('businesses', fn ($items) => $items->total() === 1)->assertViewHas('claims', fn ($items) => $items->total() === 0)
+            ->assertViewHas('businesses', fn ($items) => $items->total() === 1)
             ->assertViewHas('updates', fn ($items) => $items->total() === 0)->assertViewHas('imports', fn ($items) => $items->total() === 0);
         $this->getJson($url.'?reference='.$business->id)->assertUnprocessable()->assertJsonValidationErrors('kind');
         $this->postJson($url.'/'.$business->id, $input + ['return_filters' => ['reference' => $business->id]])->assertUnprocessable()->assertJsonValidationErrors('return_filters.kind');
-        $this->post($url.'/'.$business->id, $input + ['return_filters' => ['q' => '0', 'page' => '2', 'claims_page' => '2', 'redirect' => 'https://example.com']])
-            ->assertRedirect('/admin/business-review?q=0&claims_page=2#profiles');
+        $this->post($url.'/'.$business->id, $input + ['return_filters' => ['q' => '0', 'page' => '2', 'updates_page' => '2', 'redirect' => 'https://example.com']])
+            ->assertRedirect('/admin/business-review?q=0&updates_page=2#profiles');
         $this->get($url.'?history=completed&q=Repair')->assertOk()->assertSee('Pending Repair')->assertSee('Remove from public view')->assertSee('action="/admin/business-review/'.$business->id.'"', false);
         $this->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertOk()->assertViewHas('businesses', fn ($items) => $items->total() === 1);
         $this->actingAs($owner)->get($url.'?history=completed&kind=profiles&reference='.$business->id)->assertForbidden();
@@ -704,7 +704,7 @@ class BusinessDirectoryTest extends TestCase
             $page = $this->get($host.'/businesses/'.$business->slug)->assertOk()
                 ->assertSee('<title>Brandon Bicycle Repair in Brandon MB | CanadaMB Businesses</title>', false)
                 ->assertSee('<link rel="canonical" href="https://brandonmb.ca/businesses/'.$business->slug.'">', false)
-                ->assertSee('Claim your business listing for free — available for a limited time.')
+                ->assertSee('Own this business?')
                 ->assertSee('Sign in to claim this listing')->assertSee('Own this business?')->assertSee('Visit website')
                 ->assertSee('123 Test Street')->assertSee('QA licensed input')
                 ->assertDontSee('Email business')->assertDontSee('Message business')->assertDontSee('Verified business ownership');
@@ -821,12 +821,15 @@ class BusinessDirectoryTest extends TestCase
         ])->assertRedirect();
         $this->actingAs($claimant);
         $this->put("https://brandonmb.ca/account/businesses/$business->id", ['description' => 'Repairs bicycles.'])->assertNotFound();
-        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review?kind=claims&reference='.$claimId)->assertOk()
-            ->assertSee('Claim #'.$claimId)->assertViewHas('claims', fn ($items) => $items->total() === 1)->assertViewHas('businesses', fn ($items) => $items->total() === 0);
+        $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review?kind=claims&reference='.$claimId)
+            ->assertRedirect('/admin/business-claims?reference='.$claimId);
+        $this->get('https://canadamb.ca/admin/business-claims?reference='.$claimId)->assertOk()
+            ->assertSee('href="/businesses/test-repair"', false)->assertSee('Approve')->assertSee('Decline')
+            ->assertViewHas('claims', fn ($items) => $items->total() === 1);
         $this->post("https://canadamb.ca/admin/business-claims/$claimId", [
             'decision' => 'approved', 'notes' => 'Matched the registration and confirmed control of contact email.',
-            'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'updates_page' => '3', 'kind' => 'claims', 'reference' => $claimId],
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-review?q=Repair&kind=claims&reference='.$claimId.'&updates_page=3#claims');
+            'return_filters' => ['q' => 'Repair', 'claims_page' => '2', 'reference' => $claimId],
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/business-claims?q=Repair&reference='.$claimId);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $claimant->id, 'role' => 'owner']);
         $this->assertDatabaseHas('business_claims', ['user_id' => $competitor->id, 'status' => 'superseded']);
         $this->actingAs($claimant)->put("https://brandonmb.ca/account/businesses/$business->id", [

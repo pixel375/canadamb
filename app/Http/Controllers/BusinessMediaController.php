@@ -10,6 +10,7 @@ use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
 use App\Support\LocationScope;
+use App\Support\ModerationAccess;
 use App\Support\PublicationPolicy;
 use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
@@ -102,7 +103,7 @@ class BusinessMediaController extends Controller
         BoundedPages::validate($request);
         $filters = $request->validate($this->reviewFilters());
         $status = $filters['status'] ?? 'pending';
-        $items = BusinessMedia::reviewableBy($request->user()->id)->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
+        $items = BusinessMedia::reviewQueue()->join('businesses', 'businesses.id', '=', 'business_profile_media.business_id')
             ->where('business_profile_media.status', $status)
             ->select('business_profile_media.*', 'businesses.name')->orderBy('business_profile_media.id')->paginate(20)->appends($filters);
 
@@ -120,7 +121,7 @@ class BusinessMediaController extends Controller
             $row = DB::table('business_profile_media')->where('id', $media)->lockForUpdate()->firstOrFail();
             $reviewer = $request->user()->id;
             BusinessActors::reviewer($reviewer);
-            $this->independent($business, $row, $reviewer);
+            ModerationAccess::authorizeSubmissionReview($reviewer, (int) $row->author_id === $reviewer || $business->members()->whereKey($reviewer)->exists(), 'business-media', $media);
             $expected = $data['decision'] === 'withdrawn' ? 'approved' : 'pending';
             abort_unless($row->status === $expected && hash_equals(BusinessMedia::version($row), $data['version']), 409);
             if ($data['decision'] === 'approved') {
@@ -159,7 +160,7 @@ class BusinessMediaController extends Controller
     {
         abort_unless(BusinessMedia::enabled(), 404);
         $row = DB::table('business_profile_media')->whereIn('status', ['pending', 'approved'])->where('id', $media)->firstOrFail();
-        $this->independent(Business::findOrFail($row->business_id), $row, $request->user()->id);
+        BusinessActors::reviewer($request->user()->id);
 
         return $this->image($row, $request->query('size') === 'full');
     }
@@ -181,11 +182,6 @@ class BusinessMediaController extends Controller
         abort_unless(BusinessMedia::enabled(), 404);
 
         return Business::managedBy($request->user()->id, ['owner', 'manager'])->findOrFail($business);
-    }
-
-    private function independent(Business $business, object $row, int $reviewer): void
-    {
-        abort_if((int) $row->author_id === $reviewer || $business->members()->whereKey($reviewer)->exists(), 403);
     }
 
     private function bytes(object $row, bool $full): string

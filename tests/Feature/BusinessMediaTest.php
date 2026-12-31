@@ -57,7 +57,7 @@ class BusinessMediaTest extends TestCase
         $this->assertDatabaseHas('business_profile_media', ['business_id' => $business->id, 'status' => 'pending']);
     }
 
-    public function test_media_requires_authorized_submission_independent_review_and_exact_approved_bytes(): void
+    public function test_media_requires_authorized_submission_recorded_review_and_exact_approved_bytes(): void
     {
         Storage::fake('local');
         $owner = User::factory()->create(['role' => 'network_admin']);
@@ -82,21 +82,20 @@ class BusinessMediaTest extends TestCase
         $row = DB::table('business_profile_media')->sole();
         $overview = 'https://canadamb.ca/admin';
         $this->get($overview)->assertOk()->assertSee('href="/admin/business-media"', false)
-            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 1);
         $this->get($overview.'?queue=bad')->assertRedirect('/admin')->assertSessionHasErrors('queue');
         $this->get($overview.'?queue=attention')->assertOk()
-            ->assertSee('0 reviewable · 1 awaiting other review')
             ->assertViewHas('queues', function ($queues) {
                 $media = collect($queues)->firstWhere('url', '/admin/business-media');
 
-                return $media['count'] === 0 && $media['total'] === 1 && $media['restricted'] === 1;
+                return $media['count'] === 1 && $media['total'] === 1 && $media['restricted'] === 0;
             });
         $this->actingAs($reviewer)->get($overview.'?queue=attention')->assertOk()
             ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 1);
         $business->members()->attach($reviewer->id, ['role' => 'editor']);
         $this->get($overview)->assertOk()
-            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 0);
-        $this->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee('No matching media.');
+            ->assertViewHas('queues', fn ($queues) => collect($queues)->firstWhere('url', '/admin/business-media')['count'] === 1);
+        $this->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
         $business->members()->detach($reviewer->id);
         $this->actingAs($owner);
         Storage::disk('local')->assertExists($row->image_path);
@@ -104,11 +103,11 @@ class BusinessMediaTest extends TestCase
         $admin = 'https://canadamb.ca/admin/business-media/'.$row->id;
         $this->get($url)->assertNotFound();
         $this->get($base.'/'.$row->id)->assertOk()->assertHeader('Content-Type', 'image/webp');
-        $this->get($admin)->assertForbidden();
+        $this->get($admin)->assertOk();
         $input = ['decision' => 'approved', 'version' => BusinessMedia::version($row), 'note' => 'Reviewed image and permission.', 'confirm' => '1'];
-        $this->post($admin, $input)->assertForbidden();
         $this->actingAs($stranger)->get($base.'/'.$row->id)->assertNotFound();
-        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
+        $this->post($admin, $input)->assertForbidden();
+        $this->actingAs($owner)->get('https://canadamb.ca/admin/business-media')->assertOk()->assertSee($business->name);
         $this->get($admin.'?size=full')->assertOk();
         $this->post($admin, $input)->assertRedirect();
         $this->get($overview.'?review_type=business-media')->assertOk()

@@ -223,7 +223,7 @@ class JobPostingTest extends TestCase
         $this->assertSame('approved', $items[0]->fresh()->status);
     }
 
-    public function test_individual_job_review_rejects_conflicts_stale_versions_and_ineligible_postings(): void
+    public function test_individual_job_review_allows_admin_submissions_and_rejects_stale_versions_and_ineligible_postings(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -246,9 +246,9 @@ class JobPostingTest extends TestCase
         $this->post($url.'/selected', ['jobs' => [$items[0]->id], 'action' => 'approve'])->assertNotFound();
         DB::enableQueryLog();
         try {
-            foreach (['' => 2, '?status=pending' => 2, '?status=approved' => 0, '?q=0' => 1, '?page=2' => 2] as $suffix => $expected) {
+            foreach (['' => 3, '?status=pending' => 3, '?status=approved' => 0, '?q=0' => 1, '?page=2' => 3] as $suffix => $expected) {
                 DB::flushQueryLog();
-                $page = $this->get('https://canadamb.ca/admin/jobs'.$suffix)->assertOk()->assertDontSee('Job review fixture 2');
+                $page = $this->get('https://canadamb.ca/admin/jobs'.$suffix)->assertOk();
                 $this->assertSame($expected, $page->viewData('items')->total());
                 $queries = collect(DB::getQueryLog())->map(fn (array $query) => strtolower(str_replace(['"', chr(96)], '', $query['query'])));
                 $this->assertCount(0, $queries->filter(fn (string $sql) => str_contains($sql, 'select count(*) as aggregate from job_postings')));
@@ -258,17 +258,13 @@ class JobPostingTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($url.'/'.$items[2]->id, ['action' => 'approve', 'version' => $items[2]->reviewVersion()])->assertForbidden();
         $this->post($first, array_replace($input, ['version' => str_repeat('0', 64)]))->assertConflict();
-        $business->members()->attach($reviewer->id, ['role' => 'editor']);
-        $this->post($first, $input)->assertForbidden();
-        $business->members()->detach($reviewer->id);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->subDay()->toDateString()]);
         $this->post($second, ['action' => 'approve', 'version' => $items[1]->fresh()->reviewVersion()])->assertConflict();
         $this->assertSame('pending', $items[0]->fresh()->status);
         $items[1]->update(['closing_on' => today('America/Winnipeg')->addWeek()->toDateString()]);
         $this->get('https://canadamb.ca/admin/jobs?reference='.$items[0]->id)->assertOk()->assertSee('1 matching job postings')->assertDontSee('Job review fixture 1');
-        $this->get('https://canadamb.ca/admin/jobs?reference='.$items[2]->id)->assertOk()->assertSee('0 matching job postings')->assertDontSee('Job review fixture 2');
+        $this->get('https://canadamb.ca/admin/jobs?reference='.$items[2]->id)->assertOk()->assertSee('1 matching job postings')->assertSee('Job review fixture 2');
         $filters = ['status' => 'pending', 'q' => '0', 'location' => (string) $branch->location_id, 'reference' => (string) $items[0]->id];
         $back = '/admin/jobs?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);
         $this->get('https://canadamb.ca'.$back)->assertOk()->assertSee('name="return_filters[q]" value="0"', false);
@@ -279,7 +275,10 @@ class JobPostingTest extends TestCase
         $this->post($second, ['action' => 'approve', 'version' => $items[1]->fresh()->reviewVersion()])->assertRedirect();
         $this->assertSame('approved', $items[0]->fresh()->status);
         $this->assertSame('approved', $items[1]->fresh()->status);
-        $this->assertSame('pending', $items[2]->fresh()->status);
+        $this->post($url.'/'.$items[2]->id, ['action' => 'approve', 'version' => $items[2]->reviewVersion()])->assertConflict();
+        $business->members()->attach($reviewer->id, ['role' => 'manager']);
+        $this->post($url.'/'.$items[2]->id, ['action' => 'approve', 'version' => $items[2]->reviewVersion()])->assertRedirect();
+        $this->assertSame('approved', $items[2]->fresh()->status);
         $this->assertNotNull($items[0]->fresh()->published_at);
         $this->assertDatabaseHas('audit_logs', ['action' => 'jobs.approve', 'actor_id' => $reviewer->id]);
         $single = 'https://canadamb.ca/admin/jobs/'.$items[0]->id;

@@ -88,7 +88,7 @@ final class BusinessVerification
         $data = $request->validate(['verification_version' => 'required|string|size:64',
             'business_email_confirmed' => 'accepted', 'business_authority_confirmed' => 'accepted']);
         abort_unless(hash_equals(self::version($application), $data['verification_version']), 409);
-        abort_if((int) $application->user_id === $request->user()->id, 403);
+        ModerationAccess::authorizeSubmissionReview($request->user()->id, (int) $application->user_id === $request->user()->id, 'business-verification', (int) $application->id);
         abort_unless(BusinessActors::eligible((int) $application->user_id), 403);
         if ($claim === null) {
             abort_unless($business->members()->whereKey($application->user_id)->wherePivot('role', 'owner')->exists(), 409);
@@ -124,7 +124,7 @@ final class BusinessVerification
         return $business->members()->wherePivot('role', 'owner')->whereNotNull('users.email_verified_at')
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('business_verifications')
                 ->where('business_verifications.business_id', $business->id)->whereColumn('business_verifications.user_id', 'users.id')
-                ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->whereNotNull('reviewer_id')->whereColumn('reviewer_id', '!=', 'user_id'))
+                ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->tap(fn ($query) => ModerationAccess::recordedReviewer($query, 'business_verifications.reviewer_id', 'business_verifications.user_id', 'business-verification', 'business_verifications.id')))
             ->pluck('users.id')->contains(fn ($id) => ! AccountRestrictions::blocked((int) $id));
     }
 
@@ -135,8 +135,7 @@ final class BusinessVerification
         }
 
         return DB::table('business_verifications')->where('business_id', $business)->where('user_id', $member)
-            ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->whereNotNull('reviewer_id')
-            ->whereColumn('reviewer_id', '!=', 'user_id')->latest('id')->first();
+            ->whereNull('invalidated_at')->whereNotNull('confirmed_at')->tap(fn ($query) => ModerationAccess::recordedReviewer($query, 'business_verifications.reviewer_id', 'business_verifications.user_id', 'business-verification', 'business_verifications.id'))->latest('id')->first();
     }
 
     public static function pendingRenewal(int $business, int $member, bool $lock = false): ?object
@@ -181,7 +180,7 @@ final class BusinessVerification
             $business = Business::lockForUpdate()->findOrFail($initial->business_id);
             $row = DB::table('business_verifications')->where('id', $application)->lockForUpdate()->firstOrFail();
             BusinessActors::reviewer($reviewer->id);
-            abort_if((int) $row->user_id === $reviewer->id || $business->members()->whereKey($reviewer->id)->exists(), 403);
+            ModerationAccess::authorizeSubmissionReview($reviewer->id, (int) $row->user_id === $reviewer->id || $business->members()->whereKey($reviewer->id)->exists(), 'business-verification', $application);
             abort_unless($row->confirmed_at === null && $row->invalidated_at === null && hash_equals(self::version($row), $version), 409);
             if ($approve) {
                 abort_unless($business->status === 'active' && $business->members()->wherePivot('role', 'owner')->count() === 1

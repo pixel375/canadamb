@@ -337,7 +337,7 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseCount('listing_status_history', 2);
     }
 
-    public function test_individual_moderation_is_independent_versioned_and_preserves_queue_totals(): void
+    public function test_individual_moderation_is_versioned_and_preserves_queue_totals(): void
     {
         $seller = User::factory()->withLaunchTerms()->create();
         $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -355,8 +355,8 @@ class MarketplaceTest extends TestCase
         $this->post($url.'/selected')->assertNotFound();
         DB::enableQueryLog();
         try {
-            foreach (['' => 2, '?status=pending' => 2, '?status=active' => 0, '?q=unmatched' => 0,
-                '?location='.$location => 2, '?page=2&reports_page=2' => 2] as $suffix => $expected) {
+            foreach (['' => 3, '?status=pending' => 3, '?status=active' => 0, '?q=unmatched' => 0,
+                '?location='.$location => 3, '?page=2&reports_page=2' => 3] as $suffix => $expected) {
                 DB::flushQueryLog();
                 $page = $this->get(self::MAIN.'/admin/moderation'.$suffix)->assertOk();
                 $this->assertSame($expected, $page->viewData('items')->total());
@@ -369,16 +369,16 @@ class MarketplaceTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
-        $this->post($url.'/'.$items[2]->id, ['status' => 'active', 'version' => $items[2]->reviewVersion()])->assertForbidden();
+        $this->post($url.'/'.$items[2]->id, ['status' => 'active', 'version' => $items[2]->reviewVersion()])->assertRedirect();
         $this->get($url.'?status=pending&report_status=resolved&reports_page=2')->assertOk()
             ->assertSee('name="return_filters[reports_page]" value="2"', false);
         $this->postJson($url.'/'.$items[0]->id, $data + ['return_filters' => ['q' => ['invalid']]])->assertUnprocessable();
         $this->post($url.'/'.$items[0]->id, $data + ['return_filters' => ['status' => 'pending', 'q' => '0', 'reports_page' => '2']])->assertRedirect();
         $this->assertSame('active', $items[0]->fresh()->status);
         $this->assertSame('pending', $items[1]->fresh()->status);
-        $this->assertSame('pending', $items[2]->fresh()->status);
+        $this->assertSame('active', $items[2]->fresh()->status);
         $this->assertNotNull($items[0]->fresh()->expires_at);
-        $this->assertDatabaseCount('listing_status_history', 1);
+        $this->assertDatabaseCount('listing_status_history', 2);
         $this->assertDatabaseHas('audit_logs', ['action' => 'listing.active', 'actor_id' => $reviewer->id]);
     }
 

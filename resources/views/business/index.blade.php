@@ -112,7 +112,6 @@
                             @if(filled($business->description))
                                 <div class="business-result-excerpt">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($business->description)), 140) }}</div>
                             @endif
-                            @if($business->phone || $business->website || $business->public_email)<p class="business-contact-summary"><x-icon name="check" size="14"/> Contact details available</p>@endif
                         </article>
                     @endforeach
                 </div>

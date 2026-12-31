@@ -12,6 +12,7 @@ use App\Support\BoundedPages;
 use App\Support\CommercialCatalog;
 use App\Support\CommercialRecords;
 use App\Support\KeywordSearch;
+use App\Support\ModerationAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -26,8 +27,6 @@ class AdvertisingReviewController extends Controller
         $filters = $request->validate($this->filterRules());
         $portals = Site::orderBy('name')->get(['id', 'name']);
         $items = AdvertisingCampaign::with(['business', 'site'])
-            ->where(fn ($query) => $query->whereNull('author_id')->orWhere('author_id', '!=', $request->user()->id))
-            ->whereDoesntHave('business.members', fn ($query) => $query->where('users.id', $request->user()->id))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
             ->when($filters['placement'] ?? null, fn ($query, $placement) => $query->where('placement', $placement))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
@@ -58,7 +57,7 @@ class AdvertisingReviewController extends Controller
             $business = Business::lockForUpdate()->findOrFail($record->business_id);
             $item = AdvertisingCampaign::lockForUpdate()->findOrFail($campaign);
             abort_unless($item->status === 'pending', 409);
-            abort_if((int) $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 403);
+            ModerationAccess::authorizeSubmissionReview($request->user()->id, (int) $item->author_id === $request->user()->id || $business->members()->whereKey($request->user()->id)->exists(), 'advertising-campaign', $campaign);
             $version = $request->validate(['version' => 'required|string|size:64'])['version'];
             abort_unless(hash_equals($item->reviewVersion(), $version), 409, 'Campaign changed. Reload before reviewing.');
             $data = $request->validate(['decision' => 'required|in:approved,rejected', 'note' => 'required|string|min:8|max:1200']);

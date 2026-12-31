@@ -64,7 +64,10 @@ class BusinessImportIntegrationTest extends TestCase
         $reviewer = User::factory()->create(['role' => 'network_admin']);
         $claimant = User::factory()->withLaunchTerms()->create();
         $customer = User::factory()->withLaunchTerms()->create();
-        $options = $this->mediaOptions($author, $reviewer);
+        $options = array_replace($this->mediaOptions($author, $reviewer), [
+            '--source' => 'Overture Maps Places', '--license' => 'CDLA-Permissive-2.0',
+            '--url' => 'https://docs.overturemaps.org/guides/places/',
+        ]);
         $file = $this->csv([
             [...self::HEADER, 'business_key', 'phone', 'public_email', 'description', 'hours', 'logo', 'image'],
             ['brandon-1', 'Fixture Workshop', 'services', 'brandon', '15 Fixture Lane', 'https://workshop.example.test',
@@ -95,8 +98,9 @@ class BusinessImportIntegrationTest extends TestCase
         $this->get(self::BRANDON.$path.'/media/'.$logo->id)->assertNotFound();
 
         $this->actingAs($reviewer)->get(self::NETWORK.'/admin/business-review?kind=profiles&reference='.$business->id)
-            ->assertOk()->assertSee('Approve the imported directory profile')->assertDontSee('Verification details missing.');
-        $this->get(self::NETWORK.'/admin?review_type=business-profiles')->assertOk()->assertSee($business->name)
+            ->assertOk()->assertSee('Approve')->assertDontSee('Verification details missing.');
+        $this->get(self::NETWORK.'/admin?review_type=business-profiles')->assertOk()->assertDontSee($business->name);
+        $this->get(self::NETWORK.'/admin/business-review?kind=directory')->assertOk()->assertSee($business->name)
             ->assertDontSee('Verification details missing.');
         foreach ([$business, $plain] as $profile) {
             $this->post(self::NETWORK.'/admin/business-review/'.$profile->id, [
@@ -109,12 +113,14 @@ class BusinessImportIntegrationTest extends TestCase
         $this->actingAs($customer);
         foreach ([self::NETWORK, self::BRANDON] as $host) {
             $this->get($host.$path)->assertOk()->assertViewHas('canonical', self::NETWORK.$path)
-                ->assertSee('Bicycle repairs, fittings and service.')->assertSee('Monday 09:00–17:00')->assertSee('Saturday 10:00–14:00')
+                ->assertSee('Bicycle repairs, fittings and service.')->assertSeeInOrder(['Hours', 'Monday', '09:00–17:00', 'Saturday', '10:00–14:00'])
                 ->assertSee('tel:+12045550100', false)->assertSee('mailto:hello@example.test', false)
-                ->assertSee('href="https://workshop.example.test"', false)->assertSee('Fixture reuse permission')
+                ->assertSee('href="https://workshop.example.test"', false)->assertSee('href="/policies#business-data-sources"', false)->assertDontSee('Overture Maps Places')
                 ->assertSee($path.'/media/'.$logo->id, false)->assertSee($path.'/media/'.$gallery->id, false)
-                ->assertSee('Claim your business listing for free')->assertDontSee('Verified business ownership')
+                ->assertSee('Own this business?')->assertDontSee('Verified business ownership')
                 ->assertDontSee('Message business')->assertSee('15 Fixture Lane');
+            $this->get($host.'/policies')->assertOk()->assertSee('Overture Maps Places')->assertSee('CDLA-Permissive-2.0');
+            $this->get($host.'/businesses')->assertOk()->assertDontSee('Contact details available');
             $this->get($host.$path.'/media/'.$logo->id)->assertOk()->assertHeader('Content-Type', 'image/webp');
         }
         $this->get(self::NETWORK.$path)->assertSee('30 Fixture Lane');

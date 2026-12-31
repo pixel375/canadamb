@@ -94,10 +94,10 @@ final class TestCheckoutAttempts
         abort_unless($business->members()->whereKey($actor->id)->wherePivot('role', 'owner')->exists(), 404);
         $campaign = AdvertisingCampaign::where('business_id', $businessId)->lockForUpdate()->findOrFail($campaignId);
         if (! in_array($campaign->planningPhase(), ['scheduled', 'in-window'], true)
-            || ! $campaign->reviewed_at || ! $campaign->reviewer_id || (int) $campaign->reviewer_id === (int) $campaign->author_id
-            || $business->members()->whereKey($campaign->reviewer_id)->exists() || ! CommercialRecords::eligible($business, $campaign->site, $campaign->placement)
+            || ! AdvertisingCampaign::reviewedForPublication()->whereKey($campaign->id)->exists()
+            || ! CommercialRecords::eligible($business, $campaign->site, $campaign->placement)
             || $campaign->estimated_cents === null || $campaign->estimated_cents < 50 || $campaign->estimated_cents > 100000000) {
-            throw ValidationException::withMessages(['checkout' => 'An eligible, independently approved and priced campaign is required.']);
+            throw ValidationException::withMessages(['checkout' => 'An eligible, approved and priced campaign is required.']);
         }
 
         return $campaign;

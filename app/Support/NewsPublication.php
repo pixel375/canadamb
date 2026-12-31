@@ -30,15 +30,19 @@ final class NewsPublication
             if ($item->sensitive) {
                 $url = self::corroboration($item, $data['corroboration_url'] ?? null);
                 if (($data['title'] ?? $item->title) !== $item->title || ($data['body'] ?? $item->body) !== $item->body) {
-                    throw ValidationException::withMessages(['verification' => 'Revise sensitive drafts before independent review; reviewed wording cannot change at publication.']);
+                    throw ValidationException::withMessages(['verification' => 'Revise sensitive drafts before fact-checking; reviewed wording cannot change at publication.']);
                 }
                 $approval = DB::table('audit_logs')->where('action', 'news.sensitive-reviewed')->where('context->article', $article)
                     ->where('context->version', $item->reviewVersion())->where('context->source_version', $source->configurationVersion())->latest('id')->first();
                 $context = $approval ? json_decode($approval->context, true) : [];
-                if (! $approval || ! $approval->actor_id || (int) $approval->actor_id === $editor || ($context['corroboration_url'] ?? null) !== $url) {
-                    throw ValidationException::withMessages(['verification' => 'A different authorized editor must review this exact revision and corroborating link first.']);
+                if (! $approval || ! $approval->actor_id || ($context['corroboration_url'] ?? null) !== $url) {
+                    throw ValidationException::withMessages(['verification' => 'An authorized editor must review this exact revision and corroborating link first.']);
                 }
                 self::editorialActor((int) $approval->actor_id);
+                if ((int) $approval->actor_id === $editor && ! ModerationAccess::ownSubmissions(User::findOrFail($editor))) {
+                    throw ValidationException::withMessages(['verification' => 'A different authorized editor must publish this revision.']);
+                }
+                ModerationAccess::authorizeSubmissionReview($editor, (int) $approval->actor_id === $editor, 'news-publication', $article);
                 $data['corroboration_url'] = $url;
             } elseif (! empty($data['corroboration_url'])) {
                 $data['corroboration_url'] = self::corroboration($item, $data['corroboration_url']);

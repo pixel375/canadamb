@@ -22,12 +22,9 @@ final class ProfilePublicationReviews
         return DB::table(self::TABLE)->where('kind', $kind)->where('subject_id', $subjectId);
     }
 
-    public static function reviewableBy(int $reviewer)
+    public static function reviewQueue()
     {
-        return DB::table(self::TABLE)->where('author_id', '!=', $reviewer)
-            ->where(fn ($review) => $review->where('kind', '!=', 'business')
-                ->orWhereNotExists(fn ($member) => $member->selectRaw('1')->from('business_memberships')
-                    ->whereColumn('business_id', self::TABLE.'.subject_id')->where('user_id', $reviewer)));
+        return DB::table(self::TABLE);
     }
 
     // Writers lock the subject before replacing or cancelling a submission.
@@ -85,7 +82,7 @@ final class ProfilePublicationReviews
             $review = DB::table(self::TABLE)->where('id', $id)->lockForUpdate()->firstOrFail();
             $author = (int) $review->author_id;
             BusinessActors::reviewer($reviewer->id);
-            abort_if($author === $reviewer->id || $business?->members()->whereKey($reviewer->id)->exists(), 403);
+            ModerationAccess::authorizeSubmissionReview($reviewer->id, $author === $reviewer->id || $business?->members()->whereKey($reviewer->id)->exists(), 'profile-publication-review', $id);
 
             if ($decision === 'approved') {
                 abort_unless(BusinessActors::eligible($author), 409);
@@ -110,9 +107,9 @@ final class ProfilePublicationReviews
         }, attempts: 3);
     }
 
-    public static function photo(int $id, int $reviewer)
+    public static function photo(int $id)
     {
-        $review = self::reviewableBy($reviewer)->where('kind', 'avatar')->where('id', $id)->firstOrFail();
+        $review = self::reviewQueue()->where('kind', 'avatar')->where('id', $id)->firstOrFail();
         $photo = self::payload($review);
         $path = $photo['thumbnail_path'];
         abort_unless(ListingPhotos::readablePath('local', MemberAvatars::DIRECTORY, $path, true), 404);

@@ -11,6 +11,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessChanges;
 use App\Support\BusinessDirectory;
 use App\Support\LocationScope;
+use App\Support\ModerationAccess;
 use App\Support\PublicationCommunity;
 use App\Support\PublicationPolicy;
 use App\Support\ReturnFilters;
@@ -170,7 +171,6 @@ class BusinessChangeController extends Controller
     {
         abort_unless(BusinessChanges::enabled(), 404);
         BoundedPages::validate($request);
-        $id = $request->user()->id;
         $filters = $request->validate($this->filterRules());
         $items = DB::table('business_change_requests')
             ->join('businesses', 'businesses.id', '=', 'business_change_requests.business_id')
@@ -178,12 +178,6 @@ class BusinessChangeController extends Controller
             ->where('business_change_requests.status', $filters['status'] ?? 'pending')
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_change_requests.id', $reference))
             ->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('business_change_requests.kind', $kind))
-            ->where('requester_id', '!=', $id)
-            ->whereNotExists(function ($query) use ($id) {
-                $query->selectRaw('1')->from('business_memberships')
-                    ->whereColumn('business_memberships.business_id', 'business_change_requests.business_id')
-                    ->where('user_id', $id);
-            })
             ->latest('business_change_requests.id')->paginate(20, ['business_change_requests.*', 'businesses.name as business_name', 'locations.name as location_name'])->withQueryString();
 
         return response()->view('admin.business-changes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
@@ -201,7 +195,7 @@ class BusinessChangeController extends Controller
                 $row = DB::table('business_change_requests')->where('id', $change)->lockForUpdate()->firstOrFail();
                 BusinessActors::reviewer($request->user()->id);
                 $id = $request->user()->id;
-                abort_if((int) $row->requester_id === $id || $business->members()->whereKey($id)->exists(), 403);
+                ModerationAccess::authorizeSubmissionReview($id, (int) $row->requester_id === $id || $business->members()->whereKey($id)->exists(), 'business-change', $change);
                 abort_unless($row->status === 'pending', 409);
                 if ($data['decision'] === 'approved') {
                     $this->apply($business, $row);

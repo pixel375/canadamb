@@ -8,6 +8,22 @@
         <section class="panel form-stack"><h2>Moderation and appeals</h2><p>Report a concern using the report control where available, or contact CanadaMB. A post may be restricted or removed, and serious or repeated violations can result in account restrictions. To ask the operator to reconsider a moderation decision, include the notice or page reference and what you think was missed. A review does not guarantee reinstatement. We may preserve necessary restricted evidence when reviewing a report, dispute or legal obligation, even after public removal.</p><a class="text-link" href="/contact?topic=appeal">Ask for a moderation review</a></section>
         <section class="panel form-stack"><h2>Copyright reports</h2><p>Identify the work, the exact CanadaMB page, your authority to report it and why you believe it infringes, and provide a way to reply. CanadaMB will assess the report and follow any applicable process. Do not send payment demands, passwords or unnecessary identity documents.</p><a class="text-link" href="/contact?topic=copyright">Report a copyright concern</a></section>
         <section class="panel form-stack"><h2>Privacy and support</h2><p>CanadaMB's operator handles support, moderation and privacy. We aim to send an initial response within five business days. Resolution can take longer, and any applicable legal timelines still apply.</p><div class="inline-actions"><a class="text-link" href="/privacy-overview">Account privacy and requests</a><a class="text-link" href="/contact">Contact CanadaMB</a></div></section>
+        @php($businessSources = \App\Support\BusinessDirectory::attributions())
+        @if($businessSources->isNotEmpty())
+        <section class="panel form-stack" id="business-data-sources" tabindex="-1" data-section-link-target>
+            <h2>Business directory data sources</h2>
+            @foreach($businessSources as $source)
+                <p><a href="{{ $source->url }}" rel="nofollow ugc">{{ $source->name }}</a> ·
+                    @if(\App\Support\BusinessDirectory::centralAttribution($source))
+                        <a href="https://cdla.dev/permissive-2-0/">CDLA-Permissive-2.0</a> ·
+                        <a href="https://docs.overturemaps.org/attribution/#places">Overture Places attribution and providers</a>
+                    @else
+                        {{ $source->license }}
+                    @endif
+                </p>
+            @endforeach
+        </section>
+        @endif
         <p class="field-note">CanadaMB is operated by Eugen Dik. Contact: <a class="text-link" href="mailto:support@canadamb.ca">support@canadamb.ca</a>.</p>
     </div>
 </x-layouts.site>

@@ -51,7 +51,7 @@ final class LocalModeration
     {
         $actor = User::lockForUpdate()->findOrFail($reviewer);
         abort_unless($actor->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer, lock: true), 403);
-        ModerationAccess::authorizeConflict($reviewer, $reviewer === $author, $kind, $reference);
+        ModerationAccess::authorizeSubmissionReview($reviewer, $reviewer === $author, $kind, $reference);
         if ($actor->can('manage-network')) {
             return;
         }

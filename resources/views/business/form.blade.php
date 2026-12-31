@@ -40,7 +40,7 @@
             @unless($business->exists)<x-shared-publication-note/>@endunless
             <h2 id="profile-information" tabindex="-1" class="section-link-target">{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
             @if($business->exists)
-                <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.' : 'Saving profile information does not publish this profile.' }}</p>
+                <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately.' : 'Saving profile information does not publish this profile.' }}</p>
             @endif
             @if($business->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $business->profileVersion()) }}">
                 @if(old('version') && old('version') !== $business->profileVersion())
@@ -60,7 +60,7 @@
                 <x-business-verification-fields :new-profile="true"/>
             @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
-            <label>Business-wide hours and service area<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
+            <label>Hours<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
             <h3 id="business-contact-heading" tabindex="-1" class="section-link-target">Public contact information</h3>
             <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>
             <p class="field-note">Only enter contact details you want to share publicly.</p>

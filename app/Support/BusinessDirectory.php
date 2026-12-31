@@ -7,6 +7,8 @@ use App\Models\BusinessLocation;
 use App\Models\BusinessUpdate;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class BusinessDirectory
@@ -16,6 +18,18 @@ final class BusinessDirectory
         'trades' => 'Trades & construction', 'health' => 'Health & wellness', 'agriculture' => 'Agriculture',
         'arts' => 'Arts & recreation', 'other' => 'Other',
     ];
+
+    public static function centralAttribution(object $source): bool
+    {
+        return $source->name === 'Overture Maps Places' && $source->license === 'CDLA-Permissive-2.0';
+    }
+
+    public static function attributions(): Collection
+    {
+        return DB::table('business_sources')->whereIn('id', BusinessLocation::open()->select('source_id')
+            ->whereHas('business', fn ($business) => $business->where('status', 'active')))
+            ->orderBy('name')->get(['name', 'license', 'url']);
+    }
 
     public function enabled(Site $site): bool
     {

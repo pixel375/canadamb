@@ -155,7 +155,7 @@ final class PropertyPublishing
         DB::transaction(function () use ($site, $reviewer, $property, $version) {
             BusinessActors::reviewer($reviewer->id);
             $item = self::item($site, $property);
-            abort_if((int) $item->owner_id === $reviewer->id, 403);
+            ModerationAccess::authorizeSubmissionReview($reviewer->id, (int) $item->owner_id === $reviewer->id, 'property-publication', $property);
             abort_unless(BusinessActors::eligible($item->owner_id), 403);
             abort_unless(hash_equals($item->contentVersion(), $version), 409);
             $consent = self::consent($item);
