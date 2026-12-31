@@ -179,7 +179,6 @@ def read_places():
     return rows, counts
 
 rows, downloaded_counts = read_places()
-    raise SystemExit(f"Overture Places download failed ({error.returncode}): {(error.stderr or error.stdout or '').strip()}") from error
 
 stats = {city: Counter() for city in BOXES}
 unmatched = 0
