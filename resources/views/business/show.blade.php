@@ -1,5 +1,8 @@
 @php
     $inquiryRecipient = $claimed && !$managesProfile && auth()->check() && auth()->user()->hasVerifiedEmail() ? \App\Support\BusinessInquirySettings::recipient($business, false) : null;
+    $claimLocation = filter_var(request()->query('claim_location'), FILTER_VALIDATE_INT);
+    $claimLocation = $branches->contains('id', $claimLocation) ? $claimLocation : null;
+    $accessInquiry = $inquiryRecipient && request()->boolean('request_access') && \App\Support\BusinessAccess::enabled();
     $reportsEnabled = auth()->check() && auth()->user()->hasVerifiedEmail() && \App\Support\ContentReports::enabled();
     $category = \App\Support\BusinessDirectory::CATEGORIES[$business->category];
     $seoPlace = $multiCommunity ? 'Manitoba' : $branches->first()->location->name.' MB';
@@ -64,7 +67,7 @@
                     <a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses') }}">My businesses</a>
                 @else
                     @if($canClaim)
-                        <details @if($errors->any()) open @endif>
+                        <details @if($errors->any() || $claimLocation) open @endif>
                             <summary class="button button-primary">Claim business for free</summary>
                             <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/claim') }}">
                                 @csrf
@@ -73,7 +76,7 @@
                                         <legend>Locations you own</legend>
                                         @foreach($branches as $branch)
                                             <label class="checkbox-line"><input type="checkbox" name="branch_ids[]" value="{{ $branch->id }}"
-                                                @checked(in_array((string) $branch->id, array_map('strval', (array) old('branch_ids', [])), true))>
+                                                @checked(in_array((string) $branch->id, array_map('strval', (array) old('branch_ids', $claimLocation ? [$claimLocation] : [])), true))>
                                                 {{ $branch->address }} · {{ $branch->location->name }}</label>
                                         @endforeach
                                     </fieldset>
@@ -135,7 +138,8 @@
                     @if($sharedContact)@include('business.contact-details', ['contact' => $contact])@endif
                 </section>
                 @if($inquiryRecipient !== null)
-                    <div id="business-message"><x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$inquiryRecipient" label="Message business" :expanded="true"/></div>
+                    <div id="business-message"><x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$inquiryRecipient" :label="$accessInquiry ? 'Request access' : 'Message business'" :expanded="true"
+                        :default-message="$accessInquiry ? 'I’d like to request access to help manage this business profile.' : ''"/></div>
                 @endif
                 @if($reportsEnabled || ($claimed && \App\Support\BusinessDisputes::enabled()))
                     <details class="business-report"><summary>Report business</summary>

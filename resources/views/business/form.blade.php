@@ -55,10 +55,36 @@
                 @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile</a>@endif
             </section>
         @endif
+        @if(!$business->exists && $draft)
+            <section class="panel form-stack" id="business-matches" tabindex="-1" data-section-link-target>
+                <h2>Is this your business?</h2>
+                @foreach($matchCards as $match)
+                    <article class="item-row">
+                        <div><h3>{{ $match['name'] }}</h3><p>{{ $match['address'] }} · {{ $match['community'] }}</p></div>
+                        <div class="inline-actions">
+                            @if($match['claim'])
+                                <a class="button button-outline" href="{{ $match['claim'] }}">Claim this business</a>
+                            @else
+                                <a class="button button-outline" href="{{ $match['url'] }}">View business</a>
+                                @if($match['access'])<a class="text-link" href="{{ $match['access'] }}">Request access</a>@endif
+                            @endif
+                        </div>
+                    </article>
+                @endforeach
+                @if($draft['blocked'])
+                    @unless($errors->has('address'))<p class="field-note">A profile already matches this business and location.</p>@endunless
+                @else
+                    <div><button class="button button-outline" form="create-business" name="confirm_match" value="{{ $draft['token'] }}">This is not my business — Continue</button></div>
+                @endif
+            </section>
+        @endif
         @php($retryProfile = !old('location_edit'))
-        <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
+        <form class="panel form-stack" @unless($business->exists) id="create-business" @endunless method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
             @csrf
-            @unless($business->exists)<x-shared-publication-note/>@endunless
+            @unless($business->exists)
+                <input type="hidden" name="business_editor" value="1">
+                <x-shared-publication-note/>
+            @endunless
             <h2 id="profile-information" tabindex="-1" class="section-link-target">{{ $business->exists ? 'Profile information' : 'Business information' }}</h2>
             @if($business->exists)
                 <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately.' : 'Saving profile information does not publish this profile.' }}</p>
@@ -89,7 +115,7 @@
             <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ $retryProfile ? old('phone', $business->phone) : $business->phone }}"></label>
             @unless($business->exists)<x-posting-terms/>@endunless
             @unless($business->exists)<x-turnstile action="business-create" />@endunless
-            <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit profile' }}</button></div>
+            <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : (isset($draft) ? 'Check again' : 'Submit profile') }}</button></div>
         </form>
         @if($business->status === 'active' && $branches->contains(fn ($branch) => $branch->isOpen()))
             <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/updates') }}">@csrf

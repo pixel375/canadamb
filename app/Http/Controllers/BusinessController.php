@@ -12,6 +12,7 @@ use App\Support\BrowseReturn;
 use App\Support\BusinessAccess;
 use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
+use App\Support\BusinessMatches;
 use App\Support\BusinessMedia;
 use App\Support\BusinessOwnership;
 use App\Support\BusinessVerification;
@@ -27,11 +28,14 @@ use App\Support\ReturnFilters;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class BusinessController extends Controller
 {
+    private const CREATION_DRAFT = 'business.creation_draft';
+
     public function __construct(private readonly BusinessDirectory $directory) {}
 
     public function index(Request $request)
@@ -275,11 +279,18 @@ class BusinessController extends Controller
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
 
-        return view('business.form', [
-            'business' => new Business, 'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
+        $draft = $this->creationDraft($request);
+        if ($draft) {
+            $old = $request->session()->getOldInput();
+            $request->session()->now('_old_input', (($old['business_editor'] ?? null) === '1' ? $old : []) + $draft['input']);
+        }
+        $matchCards = $draft ? BusinessMatches::cards($draft['matches'], $site, $request->user()->id) : [];
+
+        return response()->view('business.form', [
+            'draft' => $draft, 'matchCards' => $matchCards, 'business' => new Business, 'places' => $site->isNetwork() ? Location::selectable()->orderBy('name')->get() : collect(),
             'branches' => collect(), 'categories' => BusinessDirectory::CATEGORIES,
             'suggestedLocation' => LocationScope::currentBrowsing($site),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
@@ -292,13 +303,23 @@ class BusinessController extends Controller
         ]);
         $place = LocationScope::forPublication($site, PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         $verification = BusinessVerification::enabled() ? BusinessVerification::validate($request, true) : null;
+        $draft = $this->creationDraft($request);
+        $includeRemote = $site->isNetwork() || $this->directory->enabled(NetworkUrl::main());
         try {
-            $published = DB::transaction(function () use ($request, $data, $place, $verification) {
+            $published = DB::transaction(function () use ($request, $data, $place, $verification, $draft, $includeRemote) {
+                // Serialize creation within a community before checking normalized matches.
+                $location = Location::lockForUpdate()->findOrFail($place);
+                $match = BusinessMatches::find($data, $location, $includeRemote);
+                $match['blocked'] = $match['blocked'] || BusinessDirectory::branchAtAddress($data['name'], $data['address'], $place) !== null;
+                $confirmed = $request->input('confirm_match');
+                $reviewed = $draft && is_string($confirmed) && hash_equals($draft['token'], $confirmed)
+                    && hash_equals($draft['fingerprint'], $match['fingerprint']);
+                if ($match['blocked'] || $match['matches'] && ! $reviewed) {
+                    return $match;
+                }
+
                 // Independent evidence must still be signed off before a verified profile is activated.
                 $publish = $verification === null && PublicationPolicy::allows('businesses', $request->user(), $place);
-                if (BusinessDirectory::branchAtAddress($data['name'], $data['address'], $place)) {
-                    throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
-                }
                 $branch = [
                     'location_id' => $place, 'address' => $data['address'],
                     'address_key' => BusinessDirectory::addressKey($data['name'], $data['address']),
@@ -316,12 +337,38 @@ class BusinessController extends Controller
                 }
 
                 return $publish;
-            });
+            }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
         }
 
+        if (is_array($published)) {
+            $input = array_replace($data, ['location_id' => $place], $verification ? $verification + ['authority_declaration' => 1] : []);
+            $request->session()->put(self::CREATION_DRAFT, $published + [
+                'input' => $input, 'user' => $request->user()->id, 'site' => $site->id, 'token' => Str::random(48),
+            ]);
+            $response = redirect(LocationScope::detailUrl('/account/businesses/new', [], '#business-matches'));
+            if ($published['blocked']) {
+                $message = 'A profile already matches this business and location.';
+                if ($request->expectsJson()) {
+                    throw ValidationException::withMessages(['address' => $message]);
+                }
+                $response->withErrors(['address' => $message]);
+            }
+
+            return $response;
+        }
+
+        $request->session()->forget(self::CREATION_DRAFT);
+
         return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', $published ? 'Business profile published.' : 'Business profile submitted for review.');
+    }
+
+    private function creationDraft(Request $request): ?array
+    {
+        $draft = $request->session()->get(self::CREATION_DRAFT);
+
+        return $draft && $draft['user'] === $request->user()->id && $draft['site'] === $request->attributes->get('site')->id ? $draft : null;
     }
 
     public function edit(Request $request, int $business)

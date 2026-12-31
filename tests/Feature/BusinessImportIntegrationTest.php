@@ -22,6 +22,7 @@ class BusinessImportIntegrationTest extends TestCase
     use DatabaseMigrations;
 
     private const MIGRATIONS = [
+        'database/proposed-migrations/2026_11_24_000005_create_business_access_requests.php',
         'database/proposed-migrations/2026_11_25_000009_extend_conversations_for_inquiries.php',
         'database/proposed-migrations/2026_11_25_000010_create_message_attachments_and_inquiry_settings.php',
         'database/proposed-migrations/2026_11_30_000030_create_business_profile_media.php',
@@ -58,7 +59,8 @@ class BusinessImportIntegrationTest extends TestCase
     public function test_pending_import_reaches_both_profiles_and_uses_the_normal_verified_owner_workflow(): void
     {
         config(['network.business_verification' => true, 'network.business_profile_media' => true,
-            'network.extended_messaging' => true, 'network.business_inquiry_controls' => true]);
+            'network.extended_messaging' => true, 'network.business_inquiry_controls' => true,
+            'network.business_access_requests' => true]);
         Storage::fake('local');
         $author = User::factory()->create(['role' => 'network_admin']);
         $reviewer = User::factory()->create(['role' => 'network_admin']);
@@ -170,12 +172,24 @@ class BusinessImportIntegrationTest extends TestCase
                 ->assertSee('action="'.$messagePath.'"', false)->assertDontSee('private-owner@example.test')
                 ->assertDontSee('Claim your business listing for free');
         }
+        $this->post(self::BRANDON.'/account/businesses', [
+            'name' => 'A workshop draft', 'category' => 'services', 'address' => '15 Fixture Ln.',
+            'contact_name' => 'Fixture Manager', 'contact_role' => 'Manager', 'authority_declaration' => 1,
+            'business_email' => 'manager-verification@example.test',
+            'authority_evidence' => 'I can provide the business registration and verification evidence.',
+        ])->assertRedirect('/account/businesses/new#business-matches')->assertSessionHasNoErrors();
+        $this->get(self::BRANDON.'/account/businesses/new')->assertOk()->assertSee('View business')->assertSee('Request access')
+            ->assertSee('href="'.$path.'?request_access=1#business-message"', false);
+        $profile = $this->get(self::BRANDON.$path.'?request_access=1')->assertOk()->assertSee('Request access')
+            ->assertSee('I’d like to request access to help manage this business profile.');
+        $this->get(self::BRANDON.'/account/businesses/new')->assertOk()->assertSee('manager-verification@example.test');
         $this->assertSame(1, preg_match('/name="submission" value="([^"]+)"/', $profile->getContent(), $match));
-        $this->post(self::BRANDON.$messagePath, ['body' => 'Is your workshop open Saturday?', 'submission' => $match[1]])->assertRedirect();
+        $this->post(self::BRANDON.$messagePath, ['body' => 'Could you invite me to help manage the Brandon location?', 'submission' => $match[1]])->assertRedirect();
+        $this->assertFalse($business->members()->whereKey($customer->id)->exists());
         $thread = Conversation::sole();
         $this->assertEquals($claimant->id, $thread->seller_id);
         $this->assertEquals($customer->id, $thread->buyer_id);
-        $this->actingAs($claimant)->get(self::NETWORK.'/account/messages/'.$thread->id)->assertOk()->assertSee('Is your workshop open Saturday?');
+        $this->actingAs($claimant)->get(self::NETWORK.'/account/messages/'.$thread->id)->assertOk()->assertSee('Could you invite me to help manage the Brandon location?');
 
         $reimport = $this->csv([
             [...self::HEADER, 'phone', 'logo'],
