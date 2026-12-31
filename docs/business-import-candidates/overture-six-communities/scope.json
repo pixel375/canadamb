@@ -38,6 +38,6 @@
     ]
   },
   "candidate_cap": 360,
-  "scan_cap": 12000,
+  "scan_cap": 30000,
   "file_prefix": "six-communities"
 }
