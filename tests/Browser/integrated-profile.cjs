@@ -256,10 +256,10 @@ async function pwaAcceptance(browser, storageState, check) {
         const claimEvidence = 'Synthetic ownership evidence for independent browser acceptance only.';
         const claimEmail = 'claim-private@example.test';
         await visit(city, claimPath);
-        await page.locator('details > summary').filter({ hasText: /^Claim business$/ }).click();
+        await page.locator('details > summary').filter({ hasText: /^Claim business for free$/ }).click();
         const claimForm = page.locator('form[action$="/claim"]');
         await claimForm.locator('[name=contact_email]').fill(claimEmail);
-        await claimForm.locator('[name=evidence]').fill(claimEvidence);
+        await claimForm.getByLabel('Comment').fill(claimEvidence);
         await claimForm.getByRole('button', { name: 'Claim business', exact: true }).click();
         await page.waitForURL(url => url.origin === city && url.pathname === '/account/businesses');
         for (const host of [main, city]) {
@@ -282,22 +282,22 @@ async function pwaAcceptance(browser, storageState, check) {
             await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click();
             await reviewer.waitForURL(url => url.pathname !== '/login');
             await reviewer.goto(main + '/admin/business-review');
+            await reviewer.locator('.page-intro').getByRole('link', { name: 'Ownership claims', exact: true }).click();
+            await reviewer.waitForURL(url => url.pathname === '/admin/business-claims');
             const card = reviewer.locator('#claims article').filter({ has: reviewer.getByRole('heading', { name: claimTitle, exact: true }) });
             await card.waitFor();
             check((await card.innerText()).includes(claimEvidence), 'Reviewer cannot see submitted evidence');
-            const claimReference = (await card.innerText()).match(/Claim #(\d+)/)?.[1];
+            check(await card.getByRole('link', { name: claimTitle, exact: true }).getAttribute('href') === claimPath, 'Claim does not link to its business');
+            check(await card.getByRole('button', { name: 'Decline', exact: true }).count() === 1, 'Decline action missing');
+            const endpoint = await card.locator('form').getAttribute('action');
+            const claimReference = endpoint?.match(/\/admin\/business-claims\/(\d+)$/)?.[1];
             check(!!claimReference, 'Claim review reference missing');
-            const filters = reviewer.locator('details.saved-search-disclosure').filter({ has: reviewer.locator('select[name=kind]') });
-            await filters.locator('summary').click();
-            await filters.locator('select[name=kind]').selectOption('claims');
-            await filters.locator('input[name=reference]').fill(claimReference);
-            await filters.getByRole('button', { name: 'Filter reviews', exact: true }).click();
-            await reviewer.waitForURL(url => url.searchParams.get('kind') === 'claims' && url.searchParams.get('reference') === claimReference);
+            await reviewer.goto(main + '/admin/business-claims?reference=' + claimReference);
             await card.waitFor();
-            check(await reviewer.locator('#profiles').count() === 0 && await reviewer.locator('#claims article').count() === 1, 'Exact claim filter did not isolate review record');
-            await card.locator('[name=notes]').fill('Synthetic independent review of disposable fixture.');
+            check(await reviewer.locator('#profiles').count() === 0 && await reviewer.locator('#claims article').count() === 1, 'Exact claim link did not isolate review record');
             await card.getByRole('button', { name: 'Approve', exact: true }).click();
-            await reviewer.waitForURL(url => url.pathname === '/admin/business-review' && url.hash === '#claims' && url.searchParams.get('reference') === claimReference);
+            await reviewer.waitForURL(url => url.pathname === '/admin/business-claims' && url.searchParams.get('reference') === claimReference);
+            await reviewer.getByText('Review decision saved.', { exact: true }).waitFor();
             independentReviewerState = await reviewerContext.storageState();
         } finally { await reviewerContext.close(); }
         for (const host of [main, city]) {
@@ -316,7 +316,7 @@ async function pwaAcceptance(browser, storageState, check) {
         // H03/B12: use the already independently approved owner, not another claim
         // or another login. Ordinary profile edits apply immediately across branches.
         let previousHours = null;
-        for (const [host, hours] of [[main, 'Monday to Friday 9 am to 5 pm; serving Brandon and nearby communities.'], [city, 'Tuesday to Saturday 10 am to 6 pm; serving Brandon and rural customers.']]) {
+        for (const [host, hours, interval] of [[main, 'Mon–Fri 9 am–5 pm; Sat closed', '9 am–5 pm'], [city, 'Tue–Sat 10 am–6 pm; Mon closed', '10 am–6 pm']]) {
             await page.setViewportSize({ width: 390, height: 700 });
             const scoped = host === main ? '?browse=brandon' : '';
             await visit(host, '/account/businesses' + scoped);
@@ -334,8 +334,7 @@ async function pwaAcceptance(browser, storageState, check) {
             await page.waitForURL(url => url.origin === host && url.pathname === editPath && url.hash === '#profile-information');
             check(new URL(page.url()).hash === '#profile-information', 'Profile edit shortcut did not land at form');
             const profile = page.locator('form').filter({ has: page.locator('#profile-information') });
-            await profile.getByText('Saving profile information updates the approved profile immediately. Hours and service area apply to all branches.', { exact: true }).waitFor();
-            const field = profile.getByLabel('Business-wide hours and service area');
+            const field = profile.getByLabel('Hours', { exact: true });
             if (previousHours !== null) check(await field.inputValue() === previousHours, 'Mirrored editor lost saved hours');
             const description = await profile.locator('[name=description]').inputValue();
             await field.fill(hours);
@@ -352,14 +351,14 @@ async function pwaAcceptance(browser, storageState, check) {
             await viewPublic.focus();
             await page.keyboard.press('Enter');
             await page.waitForURL(url => url.origin === host && url.pathname === claimPath);
-            await page.getByText(hours, { exact: true }).waitFor();
+            await page.locator('.business-hours dd').getByText(interval, { exact: true }).first().waitFor();
             if (host === main) check(new URL(page.url()).searchParams.get('browse') === 'brandon', 'Public profile lost browsing context');
             check(!(await page.locator('main').innerText()).includes(claimEmail), 'Private ownership evidence appeared in public profile');
             previousHours = hours;
         }
         for (const host of [main, city]) {
             await visit(host, claimPath);
-            await page.getByText(previousHours, { exact: true }).waitFor();
+            await page.locator('.business-hours dd').getByText('10 am–6 pm', { exact: true }).first().waitFor();
         }
         console.log('PASS: H03/B12 owner dashboard, keyboard profile shortcut, shared hours edit, unchanged approval and same-portal public detail');
 
