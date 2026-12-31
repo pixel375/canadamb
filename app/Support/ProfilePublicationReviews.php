@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Business;
+use App\Models\BusinessLocation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +14,7 @@ final class ProfilePublicationReviews
 
     public const LABELS = [
         'business' => 'Business profile',
+        'branch' => 'Business location',
         'biography' => 'Member biography',
         'avatar' => 'Member photo',
     ];
@@ -71,11 +73,22 @@ final class ProfilePublicationReviews
         Audit::record('business.profile-updated', $author, context: ['business' => $business->id]);
     }
 
+    public static function saveBranch(BusinessLocation $branch, int $author): void
+    {
+        $branch->save();
+        Audit::record('business.location-updated', $author, context: ['business' => $branch->business_id, 'branch' => $branch->id]);
+    }
+
     public static function decide(int $id, User $reviewer, string $decision): void
     {
         DB::transaction(function () use ($id, $reviewer, $decision) {
             $initial = DB::table(self::TABLE)->where('id', $id)->firstOrFail();
-            $business = $initial->kind === 'business' ? Business::lockForUpdate()->findOrFail($initial->subject_id) : null;
+            $businessId = match ($initial->kind) {
+                'business' => $initial->subject_id,
+                'branch' => BusinessLocation::findOrFail($initial->subject_id)->business_id,
+                default => null,
+            };
+            $business = $businessId ? Business::lockForUpdate()->findOrFail($businessId) : null;
             if (! $business) {
                 User::lockForUpdate()->findOrFail($initial->subject_id);
             }
@@ -87,7 +100,12 @@ final class ProfilePublicationReviews
             if ($decision === 'approved') {
                 abort_unless(BusinessActors::eligible($author), 409);
                 $payload = self::payload($review);
-                if ($business) {
+                if ($review->kind === 'branch') {
+                    $branch = $business->openLocations()->lockForUpdate()->findOrFail($review->subject_id);
+                    abort_unless($business->status === 'active' && BusinessActors::currentMember($business, $author, ['owner', 'manager'])
+                        && hash_equals($branch->detailsVersion(), $review->version), 409);
+                    self::saveBranch($branch->fill($payload), $author);
+                } elseif ($business) {
                     abort_unless($business->status === 'active' && BusinessActors::currentMember($business, $author, ['owner', 'manager', 'editor'])
                         && hash_equals($business->profileVersion(), $review->version), 409);
                     self::saveBusiness($business->fill($payload), $author);
@@ -102,7 +120,7 @@ final class ProfilePublicationReviews
                 }
             }
             self::discard($review->kind, (int) $review->subject_id);
-            OwnerNotifications::record($author, $review->kind === 'business' ? 'business-profile-edit' : 'member-profile', (int) $review->subject_id, $decision);
+            OwnerNotifications::record($author, $business ? 'business-profile-edit' : 'member-profile', $business?->id ?? (int) $review->subject_id, $decision);
             Audit::record('publication.profile-'.$decision, $reviewer->id, context: ['review' => $id, 'kind' => $review->kind, 'subject' => (int) $review->subject_id]);
         }, attempts: 3);
     }

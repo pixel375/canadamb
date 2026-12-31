@@ -69,6 +69,15 @@ final class BusinessVerification
             ->update(['invalidated_at' => now()]);
     }
 
+    public static function moveClaim(int $business, int $claim): void
+    {
+        if (Schema::hasTable('business_verifications')) {
+            DB::table('business_verifications')->where('claim_id', $claim)->update([
+                'business_id' => $business, 'application_key' => self::key($business, $claim),
+            ]);
+        }
+    }
+
     public static function version(object $application): string
     {
         return hash('sha256', json_encode((array) $application, JSON_THROW_ON_ERROR));

@@ -355,6 +355,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/businesses/{business}/verification', [BusinessVerificationController::class, 'submit'])->whereNumber('business')->middleware('throttle:4,1,business-verification');
     Route::post('/account/businesses/{business}/verification/withdraw', [BusinessVerificationController::class, 'withdraw'])->whereNumber('business')->middleware('throttle:6,1,business-verification-withdraw');
     Route::put('/account/businesses/{business}', [BusinessController::class, 'update'])->whereNumber('business')->middleware('throttle:20,1');
+    Route::put('/account/businesses/{business}/locations/{branch}', [BusinessController::class, 'updateLocation'])
+        ->whereNumber(['business', 'branch'])->middleware('throttle:20,1,business-location-edit');
     Route::get('/account/businesses/{business}/updates', [BusinessController::class, 'manageUpdates'])->whereNumber('business');
     Route::post('/account/businesses/{business}/updates', [BusinessController::class, 'postUpdate'])->whereNumber('business')->middleware('throttle:8,1,business-update-submit')->middleware(RequireLaunchTerms::class)->middleware(VerifyTurnstile::class.':business-update');
     Route::put('/account/businesses/{business}/updates/{update}', [BusinessController::class, 'reviseUpdate'])->whereNumber(['business', 'update'])->middleware('throttle:12,1,business-update-edit')->middleware(RequireLaunchTerms::class);
@@ -422,6 +424,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/media-inventory', [NetworkController::class, 'mediaInventory'])->middleware(['can:manage-theme', 'throttle:6,1,media-inventory']);
     Route::get('/moderation', [NetworkController::class, 'moderation']);
     Route::get('/business-review', [BusinessReviewController::class, 'index']);
+    Route::get('/business-review/{business}/consolidate', [BusinessReviewController::class, 'consolidation'])->whereNumber('business');
+    Route::post('/business-review/{business}/consolidate', [BusinessReviewController::class, 'consolidate'])->whereNumber('business')->middleware('throttle:8,1,business-consolidation');
     Route::get('/business-claims', [BusinessReviewController::class, 'claims']);
     Route::get('/business-verifications', [BusinessVerificationController::class, 'queue']);
     Route::post('/business-verifications/{application}', [BusinessVerificationController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1,business-verification-review');

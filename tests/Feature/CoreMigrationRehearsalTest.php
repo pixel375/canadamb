@@ -101,6 +101,41 @@ class CoreMigrationRehearsalTest extends TestCase
         $this->assertDatabaseCount('marketplace_searches', 1);
     }
 
+    public function test_business_location_upgrade_preserves_existing_records_and_snapshots_pending_claims(): void
+    {
+        $migration = 'database/migrations/2026_12_31_000001_add_business_location_ownership.php';
+        $this->artisan('migrate:rollback', ['--path' => [$migration], '--step' => 1])->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('business_claims', 'branch_scope'));
+
+        $user = User::factory()->create();
+        $place = Location::where('slug', 'brandon')->sole()->id;
+        $business = DB::table('businesses')->insertGetId([
+            'name' => 'Existing workshop', 'slug' => 'existing-workshop', 'category' => 'services', 'status' => 'active',
+            'phone' => '204-555-0180', 'hours' => 'Monday 9 am–5 pm',
+        ]);
+        $open = DB::table('business_locations')->insertGetId(['business_id' => $business, 'location_id' => $place, 'address' => '1 Old Road']);
+        DB::table('business_locations')->insert(['business_id' => $business, 'location_id' => $place, 'address' => '2 Old Road', 'location_status' => 'closed']);
+        DB::table('business_locations')->insert(['business_id' => $business, 'location_id' => $place,
+            'address' => '3 Old Road', 'created_at' => now()]);
+        DB::table('business_claims')->insert([
+            'business_id' => $business, 'user_id' => $user->id, 'contact_email' => 'requester@example.test',
+            'evidence' => 'Existing claim evidence.', 'status' => 'pending', 'created_at' => now()->subDay(),
+        ]);
+        config(['network.prelaunch' => true, 'network.public_registration_enabled' => false, 'network.public_indexing_enabled' => false,
+            'network.prelaunch_password_hash' => password_hash('local-fixture-only', PASSWORD_BCRYPT)]);
+        $this->assertContains('Standard migration history incomplete; reconcile before ordinary update', StagedActivationPlan::inspect()['blockers']);
+        $this->assertSame([], StagedActivationPlan::inspect(reviewedBusinessLocation: true)['blockers']);
+        $this->artisan('migrate', ['--path' => [$migration]])->assertSuccessful();
+
+        $claim = DB::table('business_claims')->sole();
+        $this->assertSame('Existing claim evidence.', $claim->evidence);
+        $this->assertNull($claim->awarded_business_id);
+        $this->assertSame([['id' => $open, 'location_id' => $place, 'address' => '1 Old Road']], json_decode($claim->branch_scope, true));
+        $this->assertDatabaseHas('businesses', ['id' => $business, 'phone' => '204-555-0180', 'hours' => 'Monday 9 am–5 pm', 'consolidated_into_id' => null]);
+        $this->assertDatabaseHas('business_locations', ['id' => $open, 'business_id' => $business, 'phone' => null, 'hours' => null]);
+        $this->assertTrue(StagedActivationPlan::inspect()['business_location_recorded']);
+    }
+
     public function test_requested_comment_and_attachment_subset_works_without_other_proposals(): void
     {
         $seller = User::factory()->create();

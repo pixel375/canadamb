@@ -132,7 +132,8 @@ class BusinessImportIntegrationTest extends TestCase
         $messagePath = '/businesses/'.$business->id.'/message';
         $this->post(self::BRANDON.$messagePath, ['body' => 'Is your workshop open Saturday?'])->assertNotFound();
 
-        $this->actingAs($claimant)->post(self::BRANDON.$path.'/claim', [
+        $this->actingAs($claimant)->post(self::NETWORK.$path.'/claim', [
+            'branch_ids' => $business->openLocations()->pluck('id')->all(),
             'contact_email' => 'private-owner@example.test', 'evidence' => 'The business office can confirm my authority to manage this workshop.',
             'contact_name' => 'Fixture Contact', 'contact_role' => 'Owner', 'authority_declaration' => 1,
         ])->assertRedirect()->assertSessionHasNoErrors();

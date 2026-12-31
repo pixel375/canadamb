@@ -38,12 +38,19 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
                                     && document.documentElement.scrollWidth <= innerWidth + 1;
                             }), 'Unexpected profile spacing or overflow on ' + host);
                         }
+                        const multiple = await profilePage.goto(host + '/businesses/webkit-location-contacts');
+                        assert(multiple?.ok());
+                        const cards = profilePage.locator('.business-branch-contact');
+                        assert.equal(await cards.count(), 2);
+                        assert.match(await cards.first().innerText(), /20 Fixture Lane[\s\S]*9 am–5 pm[\s\S]*204-555-0100/);
+                        assert.match(await cards.last().innerText(), /30 Fixture Lane[\s\S]*Closed[\s\S]*204-555-0101/);
+                        assert(await profilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
                     }
                 } finally {
                     await desktop.close();
                 }
                 assert((await page.goto(host + '/'))?.ok());
-                console.log('PASS: WebKit mobile and desktop business profiles, claims, hours, and card spacing: ' + host);
+                console.log('PASS: WebKit mobile and desktop business profiles, branch contacts, claims, hours, and card spacing: ' + host);
                 const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
                 assert(manifestHref);
                 const manifestUrl = new URL(manifestHref, host);
@@ -83,6 +90,16 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
                 assert(inbox?.ok() && new URL(app.url()).origin === host);
                 assert.match(inbox.headers()['cache-control'] || '', /no-store/i);
                 await app.getByRole('heading', { name: 'Messages', exact: true }).waitFor();
+
+                assert((await app.goto(host + '/businesses/webkit-location-contacts'))?.ok());
+                await app.locator('.business-claim-panel summary').click();
+                const locations = app.getByRole('group', { name: 'Locations you own' });
+                const first = locations.getByRole('checkbox', { name: /20 Fixture Lane/ });
+                const second = locations.getByRole('checkbox', { name: /30 Fixture Lane/ });
+                await first.check();
+                assert(!(await second.isChecked()));
+                await second.check();
+                assert(await first.isChecked() && await second.isChecked());
 
                 if (host === hosts[0]) {
                     assert((await app.goto(host + '/communities'))?.ok());

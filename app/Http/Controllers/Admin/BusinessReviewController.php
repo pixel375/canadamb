@@ -9,8 +9,7 @@ use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BusinessActors;
-use App\Support\BusinessChanges;
-use App\Support\BusinessInquirySettings;
+use App\Support\BusinessOwnership;
 use App\Support\BusinessVerification;
 use App\Support\KeywordSearch;
 use App\Support\ModerationAccess;
@@ -74,6 +73,7 @@ class BusinessReviewController extends Controller
             default => ['pending'],
         };
         $claims = DB::table('business_claims')->join('businesses', 'businesses.id', '=', 'business_claims.business_id')
+            ->leftJoin('businesses as awarded', 'awarded.id', '=', 'business_claims.awarded_business_id')
             ->join('users', 'users.id', '=', 'business_claims.user_id')->whereIn('business_claims.status', $statuses)
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->whereExists(fn ($branch) => $branch
                 ->selectRaw('1')->from('business_locations')->whereColumn('business_locations.business_id', 'business_claims.business_id')
@@ -85,11 +85,40 @@ class BusinessReviewController extends Controller
             })
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('business_claims.id', $id))
             ->latest('business_claims.id')->paginate(15, ['business_claims.*', 'businesses.name', 'businesses.slug',
-                'businesses.status as business_status', 'users.email'], 'claims_page')->appends($filters);
+                'businesses.status as business_status', 'awarded.slug as awarded_slug', 'awarded.status as awarded_status', 'users.email'], 'claims_page')->appends($filters);
         $places = Location::selectable()->orderBy('name')->get(['id', 'name']);
 
         return response()->view('admin.business-claims', compact('claims', 'filters', 'places'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function consolidation(Request $request, int $business)
+    {
+        BusinessActors::reviewer($request->user()->id);
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'source' => 'nullable|integer|min:1']);
+        $target = Business::with('locations.location')->whereIn('status', ['active', 'pending'])->findOrFail($business);
+        $imports = Business::with('locations.location')->whereKeyNot($business)->whereIn('status', ['active', 'pending'])
+            ->whereHas('locations', fn ($query) => $query->whereNotNull('source_id')->whereNotNull('external_key'));
+        $source = isset($filters['source']) ? (clone $imports)->findOrFail($filters['source']) : null;
+        $matches = filled($filters['q'] ?? null)
+            ? KeywordSearch::apply($imports, $filters['q'], ['name'])->orderBy('name')->limit(15)->get()
+            : collect();
+
+        return response()->view('admin.business-consolidation', compact('target', 'source', 'matches', 'filters'))
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function consolidate(Request $request, int $business)
+    {
+        $data = $request->validate([
+            'source' => 'required|integer|min:1', 'target_version' => 'required|string|size:64',
+            'source_version' => 'required|string|size:64', 'evidence' => 'required|string|min:20|max:1200',
+        ]);
+        BusinessOwnership::consolidate($business, (int) $data['source'], $request->user()->id,
+            $data['target_version'], $data['source_version'], $data['evidence']);
+
+        return redirect('/admin/business-review?history=all&kind=profiles&reference='.$business.'#profiles')
+            ->with('status', 'Business profiles consolidated.');
     }
 
     public function ownership(Request $request)
@@ -167,29 +196,18 @@ class BusinessReviewController extends Controller
                 }
 
                 BusinessVerification::confirm($request, $business, $claim);
-                BusinessVerification::invalidateOwnership($business->id, $claim);
-                $business->members()->syncWithoutDetaching([$row->user_id => ['role' => 'owner']]);
-                BusinessInquirySettings::reset($business->id);
-                BusinessChanges::invalidateContact($business->id);
-                $competing = DB::table('business_claims')->where('business_id', $business->id)->where('id', '!=', $claim)->where('status', 'pending');
-                if (OwnerNotifications::enabled()) {
-                    (clone $competing)->select('id', 'user_id')->chunkById(100, function ($claims) {
-                        foreach ($claims as $pendingClaim) {
-                            OwnerNotifications::record($pendingClaim->user_id, 'business-claim', $pendingClaim->id, 'superseded');
-                        }
-                    });
-                }
-                $count = $competing->update(['status' => 'superseded', 'updated_at' => now()]);
-                if ($count) {
-                    Audit::record('business.claims-superseded', $request->user()->id, context: ['business' => $business->id, 'count' => $count]);
-                }
+                $award = BusinessOwnership::award($business, $row, $request->user()->id);
             }
             DB::table('business_claims')->where('id', $claim)->update([
                 'status' => $data['decision'], 'notes' => $data['notes'], 'reviewer_id' => $request->user()->id,
+                'awarded_business_id' => isset($award) && $award->id !== $business->id ? $award->id : null,
                 'reviewed_at' => now(), 'updated_at' => now(),
             ]);
             OwnerNotifications::record($row->user_id, 'business-claim', $claim, $data['decision']);
-            Audit::record('business.claim-'.$data['decision'], $request->user()->id, context: ['claim' => $claim, 'business' => $business->id]);
+            Audit::record('business.claim-'.$data['decision'], $request->user()->id, context: [
+                'claim' => $claim, 'business' => $business->id, 'awarded_business' => $award->id ?? null,
+                'branch_ids' => array_column(BusinessOwnership::scope($row), 'id'),
+            ]);
 
             return $filters;
         });

@@ -43,7 +43,11 @@ final class StagedActivationPlan
 
     private const REVIEWED_HOMEPAGE_BLOB = '50757c4f1362be0545240c2a1d1a8b0251314c7f';
 
-    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false, bool $reviewedJobApplications = false, bool $reviewedHomepage = false, bool $reviewedProfileReview = false): array
+    private const REVIEWED_BUSINESS_LOCATION_MIGRATION = '2026_12_31_000001_add_business_location_ownership';
+
+    private const REVIEWED_BUSINESS_LOCATION_BLOB = '936f1003fcb2d33fae4586127ffa1f7e060edd7d';
+
+    public static function inspect(bool $reviewedEmailSchema = false, bool $reviewedWeatherSchema = false, bool $reviewedCategory = false, bool $reviewedMemberIp = false, bool $reviewedNewsSchema = false, bool $reviewedDiscussionPhotos = false, bool $reviewedJobApplications = false, bool $reviewedHomepage = false, bool $reviewedProfileReview = false, bool $reviewedBusinessLocation = false): array
     {
         $features = StagedFeatures::inspect();
         $review = OtherRuralSchema::inspect();
@@ -107,6 +111,7 @@ final class StagedActivationPlan
         $jobApplicationsRecorded = false;
         $homepagePreferencesRecorded = false;
         $profileReviewRecorded = false;
+        $businessLocationRecorded = false;
         if (! Schema::hasTable($table)) {
             $blockers[] = 'Missing migration history';
         } else {
@@ -135,6 +140,11 @@ final class StagedActivationPlan
                     || $reviewedNewsSchema || $reviewedDiscussionPhotos || $reviewedJobApplications || $reviewedHomepage)
                     && self::allowedPendingProfileReview($missingStandard);
             }
+            if ($reviewedBusinessLocation) {
+                $allowedPending = ! ($reviewedEmailSchema || $reviewedWeatherSchema || $reviewedCategory || $reviewedMemberIp
+                    || $reviewedNewsSchema || $reviewedDiscussionPhotos || $reviewedJobApplications || $reviewedHomepage || $reviewedProfileReview)
+                    && self::allowedPendingBusinessLocation($missingStandard);
+            }
             if ($missingStandard !== [] && ! $allowedPending) {
                 $blockers[] = 'Standard migration history incomplete; reconcile before ordinary update';
             }
@@ -156,6 +166,12 @@ final class StagedActivationPlan
             $profileReviewRecorded = in_array(self::REVIEWED_PROFILE_REVIEW_MIGRATION, $history, true);
             if ($profileReviewRecorded && ! Schema::hasColumns('profile_publication_reviews', ['id', 'author_id', 'kind', 'subject_id', 'version', 'payload', 'created_at'])) {
                 $blockers[] = 'Recorded profile publication review schema is incomplete';
+            }
+            $businessLocationRecorded = in_array(self::REVIEWED_BUSINESS_LOCATION_MIGRATION, $history, true);
+            if ($businessLocationRecorded && (! Schema::hasColumn('businesses', 'consolidated_into_id')
+                || ! Schema::hasColumns('business_locations', ['website', 'public_email', 'phone', 'hours'])
+                || ! Schema::hasColumns('business_claims', ['branch_scope', 'awarded_business_id']))) {
+                $blockers[] = 'Recorded business location schema is incomplete';
             }
             $homepagePreferencesRecorded = in_array(self::REVIEWED_HOMEPAGE_MIGRATION, $history, true);
             if ($homepagePreferencesRecorded && ! Schema::hasColumn('users', 'homepage_hidden_sections')) {
@@ -189,6 +205,7 @@ final class StagedActivationPlan
             'job_applications_recorded' => $jobApplicationsRecorded,
             'homepage_preferences_recorded' => $homepagePreferencesRecorded,
             'profile_review_recorded' => $profileReviewRecorded,
+            'business_location_recorded' => $businessLocationRecorded,
             'blockers' => array_values(array_unique($blockers)),
         ];
     }
@@ -327,5 +344,26 @@ final class StagedActivationPlan
         $bytes = is_file($file) && ! is_link($file) ? file_get_contents($file) : false;
 
         return is_string($bytes) && hash_equals(self::REVIEWED_PROFILE_REVIEW_BLOB, sha1('blob '.strlen($bytes)."\0".$bytes));
+    }
+
+    private static function allowedPendingBusinessLocation(array $missing): bool
+    {
+        if ($missing !== [self::REVIEWED_BUSINESS_LOCATION_MIGRATION]
+            || ! config('network.prelaunch') || config('network.staging')
+            || config('network.public_registration_enabled') || config('network.public_indexing_enabled')
+            || (password_get_info((string) config('network.prelaunch_password_hash'))['algoName'] ?? '') !== 'bcrypt'
+            || ! Schema::hasColumns('businesses', ['id', 'status'])
+            || ! Schema::hasColumns('business_locations', ['id', 'business_id', 'location_id', 'address', 'location_status'])
+            || ! Schema::hasColumns('business_claims', ['id', 'business_id', 'status'])
+            || Schema::hasColumn('businesses', 'consolidated_into_id')
+            || array_intersect(Schema::getColumnListing('business_locations'), ['website', 'public_email', 'phone', 'hours'])
+            || array_intersect(Schema::getColumnListing('business_claims'), ['branch_scope', 'awarded_business_id'])) {
+            return false;
+        }
+
+        $file = database_path('migrations/'.self::REVIEWED_BUSINESS_LOCATION_MIGRATION.'.php');
+        $bytes = is_file($file) && ! is_link($file) ? file_get_contents($file) : false;
+
+        return is_string($bytes) && hash_equals(self::REVIEWED_BUSINESS_LOCATION_BLOB, sha1('blob '.strlen($bytes)."\0".$bytes));
     }
 }

@@ -81,6 +81,16 @@ final class BusinessDirectory
         return hash('sha256', $normalize($name).'|'.$normalize($address));
     }
 
+    public static function branchAtAddress(string $name, string $address, int $location, ?int $except = null): ?BusinessLocation
+    {
+        $branches = BusinessLocation::where('location_id', $location)->when($except, fn ($query) => $query->whereKeyNot($except));
+        $key = self::addressKey($name, $address);
+
+        return (clone $branches)->where('address_key', $key)->first()
+            ?? $branches->whereHas('business', fn ($business) => $business->whereRaw('LOWER(name) = ?', [mb_strtolower($name)]))
+                ->get()->first(fn (BusinessLocation $branch) => self::addressKey($name, $branch->address) === $key);
+    }
+
     public static function slug(string $name): string
     {
         return (Str::slug(Str::limit($name, 100, '')) ?: 'business').'-'.Str::lower(Str::random(8));

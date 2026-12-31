@@ -27,6 +27,9 @@
             <article class="admin-review-card form-stack"><h3>{{ $item->name }}</h3><p class="field-note">Business #{{ $item->id }} · Submitted {{ $item->created_at->diffForHumans() }}</p>
                 @foreach($item->locations as $branch)<p>{{ $branch->location->name }} · {{ $branch->address }}</p>@endforeach
                 <p>{{ $item->description }}</p>
+                @if(in_array($item->status, ['active', 'pending'], true))
+                    <a class="text-link" href="/admin/business-review/{{ $item->id }}/consolidate">Consolidate imported profile here</a>
+                @endif
                 @if($reportLinks)<a class="text-link" href="/admin/content-reports?type=business&amp;target_reference={{ $item->id }}">Related reports</a>@endif
                 @if($item->status !== 'pending')
                     <p class="field-note">{{ ucfirst($item->status) }}</p>

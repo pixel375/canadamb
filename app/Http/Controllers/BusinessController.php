@@ -10,8 +10,10 @@ use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\BrowseReturn;
 use App\Support\BusinessAccess;
+use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessMedia;
+use App\Support\BusinessOwnership;
 use App\Support\BusinessVerification;
 use App\Support\CommunityRadius;
 use App\Support\JobBoard;
@@ -120,7 +122,21 @@ class BusinessController extends Controller
     {
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
-        $business = $this->directory->visible($site)->with('openLocations.location')->where('slug', $slug)->firstOrFail();
+        $visible = $this->directory->visible($site);
+        $business = (clone $visible)->with('openLocations.location')->where('slug', $slug)->first();
+        if (! $business) {
+            $previous = Business::whereIn('status', ['active', 'merged'])->where('slug', $slug)->firstOrFail();
+            $redirects = $previous->consolidated_into_id
+                ? [(int) $previous->consolidated_into_id]
+                : DB::table('business_claims')->where('business_id', $previous->id)->where('status', 'approved')
+                    ->whereNotNull('awarded_business_id')->distinct()->pluck('awarded_business_id')->all();
+            $destinations = $visible->where(fn ($query) => $query->whereKey($redirects)->orWhereIn('id',
+                Business::whereKey($redirects)->whereNotNull('consolidated_into_id')->select('consolidated_into_id')))
+                ->limit(2)->pluck('slug');
+            abort_unless($destinations->count() === 1, 404);
+
+            return redirect(LocationScope::detailUrl('/businesses/'.$destinations->first()), 301);
+        }
         BoundedPages::validate($request);
         $owner = $this->directory->canonicalSite($business);
         $canonical = NetworkUrl::to($owner, '/businesses/'.$business->slug);
@@ -132,7 +148,8 @@ class BusinessController extends Controller
         $claimed = $business->members()->wherePivot('role', 'owner')->exists();
         $verifiedOwner = $claimed && BusinessVerification::verifiedOwner($business);
         $member = $request->user();
-        $canClaim = ! $claimed && $member?->hasVerifiedEmail();
+        $claimable = ! $claimed && $business->members()->doesntExist();
+        $canClaim = $claimable && $member?->hasVerifiedEmail();
         $pendingClaim = $canClaim && DB::table('business_claims')->where([
             'business_id' => $business->id, 'user_id' => $member->id, 'status' => 'pending',
         ])->exists();
@@ -146,7 +163,7 @@ class BusinessController extends Controller
 
         $sources = DB::table('business_sources')->whereIn('id', $branches->pluck('source_id')->filter()->unique())->get(['id', 'name', 'license', 'url'])->keyBy('id');
 
-        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'canClaim', 'pendingClaim', 'verifiedOwner', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
+        return view('business.show', compact('business', 'branches', 'updates', 'claimed', 'claimable', 'canClaim', 'pendingClaim', 'verifiedOwner', 'canonical', 'openJobs', 'managesProfile', 'multiCommunity', 'sources', 'searchReturn'));
     }
 
     public function updates(Request $request)
@@ -178,7 +195,7 @@ class BusinessController extends Controller
         abort_unless($this->directory->enabled($site), 404);
         DB::transaction(function () use ($site, $slug, $request) {
             $business = $this->directory->visible($site)->where('slug', $slug)->lockForUpdate()->firstOrFail();
-            if ($business->members()->wherePivot('role', 'owner')->exists()) {
+            if ($business->members()->exists()) {
                 throw ValidationException::withMessages(['claim' => 'This profile already has an owner. Contact the network for a dispute.']);
             }
             if (DB::table('business_claims')->where([
@@ -186,15 +203,25 @@ class BusinessController extends Controller
             ])->exists()) {
                 throw ValidationException::withMessages(['claim' => 'You already have a claim waiting for review.']);
             }
-            $data = $request->validate(['contact_email' => 'required|email|max:254', 'evidence' => 'required|string|min:30|max:2400']);
+            $data = $request->validate(['contact_email' => 'required|email|max:254', 'evidence' => 'required|string|min:30|max:2400',
+                'branch_ids' => 'sometimes|required|array|min:1', 'branch_ids.*' => 'required|integer|min:1|distinct']);
+            $available = BusinessOwnership::claimBranches($business, $site);
+            $requested = $data['branch_ids'] ?? ($available->count() === 1 ? $available->modelKeys() : []);
+            $selected = $available->whereIn('id', $requested);
+            if ($selected->isEmpty() || $selected->count() !== count($requested)) {
+                throw ValidationException::withMessages(['branch_ids' => 'Select the locations you own.']);
+            }
+            unset($data['branch_ids']);
+            $scope = BusinessOwnership::snapshot($selected);
             $verification = BusinessVerification::enabled() ? BusinessVerification::validate($request, false) : null;
             $claim = DB::table('business_claims')->insertGetId($data + [
-                'business_id' => $business->id, 'user_id' => $request->user()->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                'business_id' => $business->id, 'user_id' => $request->user()->id, 'status' => 'pending',
+                'branch_scope' => json_encode($scope, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
             ]);
             if ($verification !== null) {
                 BusinessVerification::record($business->id, $request->user()->id, $claim, $verification + ['business_email' => $data['contact_email'], 'authority_evidence' => $data['evidence']]);
             }
-            Audit::record('business.claim-submitted', $request->user()->id, context: ['claim' => $claim, 'business' => $business->id]);
+            Audit::record('business.claim-submitted', $request->user()->id, context: ['claim' => $claim, 'business' => $business->id, 'branch_ids' => $selected->modelKeys()]);
         }, attempts: 3);
 
         return redirect(LocationScope::detailUrl('/account/businesses'))->with('status', 'Your claim was submitted for manual verification.');
@@ -269,6 +296,9 @@ class BusinessController extends Controller
             $published = DB::transaction(function () use ($request, $data, $place, $verification) {
                 // Independent evidence must still be signed off before a verified profile is activated.
                 $publish = $verification === null && PublicationPolicy::allows('businesses', $request->user(), $place);
+                if (BusinessDirectory::branchAtAddress($data['name'], $data['address'], $place)) {
+                    throw ValidationException::withMessages(['address' => 'This business and address already appear in the directory. Please request a claim.']);
+                }
                 $branch = [
                     'location_id' => $place, 'address' => $data['address'],
                     'address_key' => BusinessDirectory::addressKey($data['name'], $data['address']),
@@ -304,7 +334,10 @@ class BusinessController extends Controller
             ->latest('id')->limit(10)->get();
         $directoryEnabled = $this->directory->enabled($site);
 
-        return view('business.form', ['business' => $item, 'branches' => $branches, 'recentUpdates' => $recentUpdates, 'directoryEnabled' => $directoryEnabled]);
+        $canEditBranches = $item->status === 'active' && $item->members()->whereKey($request->user()->id)->wherePivotIn('role', ['owner', 'manager'])->exists();
+
+        return view('business.form', ['business' => $item, 'branches' => $branches, 'recentUpdates' => $recentUpdates,
+            'directoryEnabled' => $directoryEnabled, 'canEditBranches' => $canEditBranches]);
     }
 
     public function update(Request $request, int $business)
@@ -340,6 +373,38 @@ class BusinessController extends Controller
         });
 
         return redirect(LocationScope::detailUrl('/account/businesses/'.$business))->with('status', $queued ? 'Business profile changes submitted for review.' : 'Business profile saved.');
+    }
+
+    public function updateLocation(Request $request, int $business, int $branch)
+    {
+        $data = $request->validate(collect($this->profileRules())->only(BusinessLocation::DETAIL_FIELDS)->all() + [
+            'version' => 'required|string|size:64',
+        ]);
+        $queued = DB::transaction(function () use ($request, $business, $branch, $data) {
+            $item = Business::lockForUpdate()->findOrFail($business);
+            abort_unless($item->status === 'active' && BusinessActors::currentMember($item, $request->user()->id, ['owner', 'manager']), 404);
+            $site = $request->attributes->get('site');
+            $location = $item->openLocations()
+                ->when($site->location_id, fn ($query, $id) => $query->where('location_id', $id))
+                ->lockForUpdate()->findOrFail($branch);
+            abort_unless(hash_equals($location->detailsVersion(), $data['version']), 409);
+            $changes = collect($data)->except('version')->all();
+            if (! $location->fill($changes)->isDirty()) {
+                return false;
+            }
+            if (! PublicationPolicy::allowsForLocations('business_branches', $request->user(), [$location->location_id], 'edit')) {
+                ProfilePublicationReviews::queue('branch', $branch, $request->user()->id, $data['version'], $changes);
+
+                return true;
+            }
+            ProfilePublicationReviews::discard('branch', $branch);
+            ProfilePublicationReviews::saveBranch($location, $request->user()->id);
+
+            return false;
+        }, attempts: 3);
+
+        return redirect(LocationScope::detailUrl('/account/businesses/'.$business, [], '#business-location-'.$branch))
+            ->with('status', $queued ? 'Location details submitted for review.' : 'Location details saved.');
     }
 
     public function postUpdate(Request $request, int $business)

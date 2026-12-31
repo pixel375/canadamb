@@ -5,9 +5,11 @@
     $seoPlace = $multiCommunity ? 'Manitoba' : $branches->first()->location->name.' MB';
     $description = \Illuminate\Support\Str::squish(strip_tags($business->description ?? ''));
     $seoDescription = \Illuminate\Support\Str::limit($description !== '' ? $description : $business->name.' is listed under '.$category.' in '.$seoPlace.' in the CanadaMB business directory.', 155);
-    $hours = \App\Support\BusinessHours::display($business->hours);
+    $locationDetails = $branches->mapWithKeys(fn ($branch) => [$branch->id => $branch->publicDetails($business)]);
+    $sharedContact = $locationDetails->uniqueStrict()->count() === 1;
+    $contact = $sharedContact ? $locationDetails->first() : $business->only(\App\Models\BusinessLocation::DETAIL_FIELDS);
     $otherSources = $sources->reject(fn ($source) => \App\Support\BusinessDirectory::centralAttribution($source));
-    $phone = trim($business->phone ?? '');
+    $phone = trim($contact['phone'] ?? '');
     $phoneDigits = preg_replace('/[^0-9]/', '', $phone);
     $dialable = preg_match('/^\+?[0-9().\s-]+$/D', $phone) && strlen($phoneDigits) >= 7 && strlen($phoneDigits) <= 15;
     $profileMedia = \App\Support\BusinessMedia::approved($business->id);
@@ -28,7 +30,7 @@
         'description' => $seoDescription,
         'keywords' => $category,
         'telephone' => $dialable ? $phone : null,
-        'email' => $business->public_email,
+        'email' => $contact['public_email'],
         'image' => $shareImage,
         'address' => $singleStorefront ? $addresses->first() : null,
         'location' => !$singleStorefront && $addresses->isNotEmpty() ? $addresses->all() : null,
@@ -54,7 +56,7 @@
             </div>
             @if($managesProfile)<a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}">Manage profile</a>@endif
         </header>
-        @if(!$claimed)
+        @if($claimable)
             <section class="panel form-stack business-claim-panel" aria-labelledby="claim-business-heading">
                 <h2 id="claim-business-heading">Own this business?</h2>
                 @if($pendingClaim)
@@ -66,6 +68,18 @@
                             <summary class="button button-primary">Claim business for free</summary>
                             <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/claim') }}">
                                 @csrf
+                                @if($branches->count() > 1)
+                                    <fieldset class="form-stack">
+                                        <legend>Locations you own</legend>
+                                        @foreach($branches as $branch)
+                                            <label class="checkbox-line"><input type="checkbox" name="branch_ids[]" value="{{ $branch->id }}"
+                                                @checked(in_array((string) $branch->id, array_map('strval', (array) old('branch_ids', [])), true))>
+                                                {{ $branch->address }} · {{ $branch->location->name }}</label>
+                                        @endforeach
+                                    </fieldset>
+                                @else
+                                    <input type="hidden" name="branch_ids[]" value="{{ $branches->first()->id }}">
+                                @endif
                                 @if(\App\Support\BusinessVerification::enabled())<x-business-verification-fields/>@endif
                                 <label>Business contact email<input type="email" name="contact_email" required maxlength="254" value="{{ old('contact_email') }}"></label>
                                 <label>Comment<textarea data-character-count name="evidence" required minlength="30" maxlength="2400" rows="4">{{ old('evidence') }}</textarea><small class="field-note" data-character-feedback></small></label>
@@ -105,38 +119,20 @@
                     <h2 id="business-contact" tabindex="-1" data-section-link-target>Contact</h2>
                     @if($multiCommunity && !request()->attributes->get('site')->isNetwork())<p class="field-note">Showing only branches in this community.</p>@endif
                     @foreach($branches as $branch)
-                        <div class="business-contact-row">
-                            <x-icon name="pin" size="20"/>
-                            <div>
-                                @if($branches->count() > 1 || blank($branch->address))<h3>{{ $branch->location->name }}</h3>@endif
-                                @if(filled($branch->address))
-                                    <p>{{ $branch->address }}</p>
-                                @endif
+                        <div @class(['business-branch-contact form-stack' => !$sharedContact])>
+                            <div class="business-contact-row">
+                                <x-icon name="pin" size="20"/>
+                                <div>
+                                    @if($branches->count() > 1 || blank($branch->address))<h3>{{ $branch->location->name }}</h3>@endif
+                                    @if(filled($branch->address))<p>{{ $branch->address }}</p>@endif
+                                </div>
                             </div>
+                            @unless($sharedContact)
+                                @include('business.contact-details', ['contact' => $locationDetails[$branch->id]])
+                            @endunless
                         </div>
                     @endforeach
-                    <div class="business-contact-row">
-                        <x-icon name="clock" size="20"/>
-                        <div class="business-hours">
-                            <h3>Hours</h3>
-                            @if($hours['days'])
-                                <dl>
-                                    @foreach($hours['days'] as $day => $intervals)
-                                        <div><dt>{{ $day }}</dt><dd>{{ implode(' · ', $intervals) }}</dd></div>
-                                    @endforeach
-                                </dl>
-                            @endif
-                            @foreach($hours['notes'] as $note)<p class="whitespace-pre-line">{{ $note }}</p>@endforeach
-                            @if(!$hours['days'] && !$hours['notes'])<p class="field-note">Unavailable</p>@endif
-                        </div>
-                    </div>
-                    @if(filled($business->website))<a class="button button-primary" href="{{ $business->website }}" rel="nofollow ugc">Visit website</a>@endif
-                    @if($dialable)
-                        <a class="button button-outline" href="tel:{{ str_starts_with($phone, '+') ? '+' : '' }}{{ $phoneDigits }}">Call {{ $phone }}</a>
-                    @elseif($phone !== '')
-                        <p>{{ $phone }}</p>
-                    @endif
-                    @if(filled($business->public_email))<a class="button button-outline" href="mailto:{{ $business->public_email }}">Email business</a>@endif
+                    @if($sharedContact)@include('business.contact-details', ['contact' => $contact])@endif
                 </section>
                 @if($inquiryRecipient !== null)
                     <div id="business-message"><x-inquiry-form :path="'/businesses/'.$business->id.'/message'" :recipient="$inquiryRecipient" label="Message business" :expanded="true"/></div>

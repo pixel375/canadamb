@@ -140,6 +140,20 @@ if [[ -e "$profile_review_receipt" || -L "$profile_review_receipt" ]]; then
     fi
 fi
 
+business_location_receipt=deploy/approved-business-location-schema
+if [[ -e "$business_location_receipt" || -L "$business_location_receipt" ]]; then
+    [[ -f "$business_location_receipt" && ! -L "$business_location_receipt" ]] || exit 1
+    if [[ $(git log -1 --format=%H "$sha" -- "$business_location_receipt") == "$sha" ]]; then
+        [[ $(git rev-parse refs/remotes/origin/main) == "$sha" && -z "$manifest" ]] || exit 1
+        baseline=$(sed -n 's/^baseline=//p' "$business_location_receipt")
+        if ! bash deploy/check-business-location-approval.sh . "$sha" "$baseline"; then
+            echo 'Business location approval does not match the exact migration batch.' >&2
+            exit 1
+        fi
+        allow=true
+    fi
+fi
+
 case "$manifest" in
     '') ;;
     "$integrated")

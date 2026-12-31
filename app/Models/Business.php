@@ -13,7 +13,7 @@ class Business extends Model
 {
     public function profileVersion(): string
     {
-        $branches = $this->locations()->orderBy('id')->get(['id', 'location_id', 'address', 'location_status', 'source_id', 'external_key'])->toArray();
+        $branches = $this->locations()->orderBy('id')->get(['id', 'location_id', 'address', 'location_status', 'source_id', 'external_key', ...BusinessLocation::DETAIL_FIELDS])->toArray();
 
         return hash('sha256', json_encode([$this->name, $this->category, $this->description, $this->website,
             $this->public_email, $this->phone, $this->hours, $this->status, $this->updated_at?->toIso8601String(), $branches], JSON_THROW_ON_ERROR));
@@ -52,6 +52,6 @@ class Business extends Model
 
     public function scopeManagedBy(Builder $query, int $user, array $roles = ['owner', 'manager', 'editor']): Builder
     {
-        return $query->whereHas('members', fn (Builder $members) => $members->whereKey($user)->whereIn('business_memberships.role', $roles));
+        return $query->where('businesses.status', '!=', 'merged')->whereHas('members', fn (Builder $members) => $members->whereKey($user)->whereIn('business_memberships.role', $roles));
     }
 }

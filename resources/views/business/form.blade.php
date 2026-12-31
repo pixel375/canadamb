@@ -31,10 +31,31 @@
             <div><a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/jobs') }}" class="button button-outline">Manage job postings</a></div>
         @endif
                 <h2>Branches on this portal ({{ $branches->count() }})</h2>
-                @forelse($branches as $branch)<div><strong>{{ $branch->location->name }}</strong><p>{{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</p></div>@empty<p>No branches on this portal. Manage other locations on CanadaMB.ca.</p>@endforelse
+                @forelse($branches as $branch)
+                    <div id="business-location-{{ $branch->id }}">
+                        <strong>{{ $branch->location->name }}</strong><p>{{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</p>
+                        @if($canEditBranches && $branch->isOpen())
+                            @php($retryLocation = $errors->any() && (int) old('location_edit') === $branch->id)
+                            <details @if($retryLocation) open @endif>
+                                <summary class="text-link">Edit location details</summary>
+                                <form class="form-stack mt-3" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id.'/locations/'.$branch->id) }}">
+                                    @csrf @method('PUT')
+                                    <input type="hidden" name="version" value="{{ $branch->detailsVersion() }}">
+                                    <input type="hidden" name="location_edit" value="{{ $branch->id }}">
+                                    <label>Website<input type="url" name="website" maxlength="255" value="{{ $retryLocation ? old('website') : $branch->website }}" placeholder="Business default"></label>
+                                    <label>Public email<input type="email" name="public_email" maxlength="254" value="{{ $retryLocation ? old('public_email') : $branch->public_email }}" placeholder="Business default"></label>
+                                    <label>Phone<input type="tel" name="phone" maxlength="32" value="{{ $retryLocation ? old('phone') : $branch->phone }}" placeholder="Business default"></label>
+                                    <label>Hours<textarea name="hours" maxlength="1000" rows="3" placeholder="Business default">{{ $retryLocation ? old('hours') : $branch->hours }}</textarea></label>
+                                    <div><button class="button button-outline">Save location</button></div>
+                                </form>
+                            </details>
+                        @endif
+                    </div>
+                @empty<p>No branches on this portal. Manage other locations on CanadaMB.ca.</p>@endforelse
                 @if($business->status === 'active' && $directoryEnabled && $branches->contains(fn ($branch) => $branch->isOpen()))<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug) }}">View public profile</a>@endif
             </section>
         @endif
+        @php($retryProfile = !old('location_edit'))
         <form class="panel form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($business->exists ? '/account/businesses/'.$business->id : '/account/businesses') }}">
             @csrf
             @unless($business->exists)<x-shared-publication-note/>@endunless
@@ -42,8 +63,8 @@
             @if($business->exists)
                 <p class="field-note">{{ $business->status === 'active' ? 'Saving profile information updates the approved profile immediately.' : 'Saving profile information does not publish this profile.' }}</p>
             @endif
-            @if($business->exists)@method('PUT')<input type="hidden" name="version" value="{{ old('version', $business->profileVersion()) }}">
-                @if(old('version') && old('version') !== $business->profileVersion())
+            @if($business->exists)@method('PUT')<input type="hidden" name="version" value="{{ $retryProfile ? old('version', $business->profileVersion()) : $business->profileVersion() }}">
+                @if($retryProfile && old('version') && old('version') !== $business->profileVersion())
                     <p class="notice notice-error" role="alert">This profile changed. <a href="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$business->id) }}#profile-information">Reload the editor</a> before saving.</p>
                 @endif
             @else
@@ -60,12 +81,12 @@
                 <x-business-verification-fields :new-profile="true"/>
             @endif
             <label>Description<textarea data-character-count name="description" rows="5" maxlength="2500">{{ old('description', $business->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
-            <label>Hours<textarea name="hours" rows="3" maxlength="1000">{{ old('hours', $business->hours) }}</textarea></label>
+            <label>Hours<textarea name="hours" rows="3" maxlength="1000">{{ $retryProfile ? old('hours', $business->hours) : $business->hours }}</textarea></label>
             <h3 id="business-contact-heading" tabindex="-1" class="section-link-target">Public contact information</h3>
-            <label>Website<input type="url" name="website" maxlength="255" value="{{ old('website', $business->website) }}"></label>
+            <label>Website<input type="url" name="website" maxlength="255" value="{{ $retryProfile ? old('website', $business->website) : $business->website }}"></label>
             <p class="field-note">Only enter contact details you want to share publicly.</p>
-            <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ old('public_email', $business->public_email) }}"></label>
-            <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ old('phone', $business->phone) }}"></label>
+            <label>Public contact email<input type="email" name="public_email" maxlength="254" value="{{ $retryProfile ? old('public_email', $business->public_email) : $business->public_email }}"></label>
+            <label>Public phone<input type="tel" name="phone" maxlength="32" value="{{ $retryProfile ? old('phone', $business->phone) : $business->phone }}"></label>
             @unless($business->exists)<x-posting-terms/>@endunless
             @unless($business->exists)<x-turnstile action="business-create" />@endunless
             <div id="business-save" tabindex="-1" data-section-link-target><button class="button button-primary">{{ $business->exists ? 'Save profile' : 'Submit profile' }}</button></div>

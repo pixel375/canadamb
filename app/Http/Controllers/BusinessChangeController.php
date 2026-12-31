@@ -283,12 +283,7 @@ class BusinessChangeController extends Controller
 
     private function addressConflict(Business $business, int $place, string $address, ?int $except): bool
     {
-        $key = BusinessDirectory::addressKey($business->name, $address);
-
-        return DB::table('business_locations')->where('location_id', $place)
-            ->when($except, fn ($query) => $query->where('id', '!=', $except))
-            ->where(fn ($query) => $query->where('address_key', $key)->orWhere(fn ($same) => $same->where('business_id', $business->id)->where('address', $address)))
-            ->exists();
+        return BusinessDirectory::branchAtAddress($business->name, $address, $place, $except) !== null;
     }
 
     private function managed(Request $request, int $business): Business

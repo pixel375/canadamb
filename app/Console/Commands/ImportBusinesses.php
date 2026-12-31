@@ -117,7 +117,7 @@ class ImportBusinesses extends Command
                     $distinct = BusinessDirectory::addressKey($row['name'], $row['address']);
                     $key = ($row['business_key'] ?? '') !== '' ? $row['business_key'] : null;
                     $existing = BusinessLocation::where(['source_id' => $source->id, 'external_key' => $row['external_key']])->first();
-                    $collision = BusinessLocation::where(['location_id' => $location->id, 'address_key' => $distinct])->first();
+                    $collision = BusinessDirectory::branchAtAddress($row['name'], $row['address'], $location->id);
                     if ($existing && ((int) $existing->location_id !== (int) $location->id || $existing->address_key !== $distinct
                         || ($collision && ! $existing->is($collision)))) {
                         // A reused source key is not an ordinary duplicate. Reject the

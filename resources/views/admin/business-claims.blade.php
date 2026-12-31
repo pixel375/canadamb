@@ -15,7 +15,20 @@
         @php($returnFilters = array_filter($filters + ['claims_page' => $claims->currentPage()], fn ($value) => $value !== null && $value !== ''))
         @forelse($claims as $claim)
             <article class="admin-review-card form-stack">
-                <h2><a class="text-link" href="{{ $claim->business_status === 'active' ? '/businesses/'.$claim->slug : '/admin/business-review?history=all&kind=profiles&reference='.$claim->business_id.'#profiles' }}">{{ $claim->name }}</a></h2>
+                @php($profile = $claim->awarded_business_id ?? $claim->business_id)
+                @php($profileStatus = $claim->awarded_status ?? $claim->business_status)
+                @php($profileSlug = $claim->awarded_slug ?? $claim->slug)
+                <h2><a class="text-link" href="{{ in_array($profileStatus, ['active', 'merged'], true) ? '/businesses/'.$profileSlug : '/admin/business-review?history=all&kind=profiles&reference='.$profile.'#profiles' }}">{{ $claim->name }}</a></h2>
+                @php($requestedBranches = \App\Support\BusinessOwnership::scope($claim))
+                    @if($requestedBranches)
+                        <ul>
+                            @foreach($requestedBranches as $branch)
+                                <li>{{ $branch['address'] }} @if($place = $places->firstWhere('id', $branch['location_id'])) · {{ $place->name }}@endif</li>
+                            @endforeach
+                        </ul>
+                    @elseif($claim->status === 'pending')
+                        <p class="field-note">No open locations were recorded for this request.</p>
+                    @endif
                 @if($claim->status === 'pending')
                     <p>{{ $claim->contact_email }}@if($claim->email !== $claim->contact_email) <span class="field-note">· Account {{ $claim->email }}</span>@endif</p>
                     <p class="prose-text">{{ $claim->evidence }}</p>

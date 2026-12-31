@@ -49,3 +49,12 @@ foreach (['unclaimed', 'claimed'] as $status) {
         $profile->members()->attach($member->id, ['role' => 'owner']);
     }
 }
+
+$multi = Business::create([
+    'slug' => 'webkit-location-contacts', 'name' => 'Location contacts WebKit workshop',
+    'category' => 'services', 'status' => 'active', 'description' => 'A disposable directory fixture.',
+    'hours' => 'Monday 9 am–5 pm', 'phone' => '204-555-0100',
+]);
+$multi->locations()->create(['location_id' => $listing->location_id, 'address' => '20 Fixture Lane']);
+$multi->locations()->create(['location_id' => $listing->location_id, 'address' => '30 Fixture Lane',
+    'hours' => 'Monday closed', 'phone' => '204-555-0101']);
