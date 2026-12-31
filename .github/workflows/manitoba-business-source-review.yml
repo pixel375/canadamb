@@ -1,25 +1,48 @@
-name: Overture Places Brandon and Virden review
+name: CanadaMB Overture business dry run
 on: workflow_dispatch
 permissions:
   contents: read
+env:
+  IMPORT_CSV: docs/business-import-candidates/overture-brandon-virden/dry-run.csv
+  BATCH_SHA: 04694fbf1ad83956d1f3a69916893f3f5bc628fa418107460f4f30c353980457
 jobs:
-  extract:
+  dry-run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract and screen one bounded Places slice
-        env:
-          PIP_DISABLE_PIP_VERSION_CHECK: '1'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
-          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
-      - uses: actions/upload-artifact@v4
+      - uses: shivammathur/setup-php@v2
         with:
-          name: overture-brandon-virden-review-groups
-          path: overture-review/
-          if-no-files-found: error
-          retention-days: 14
+          php-version: '8.3'
+          extensions: mbstring, curl, pdo_sqlite, gd, exif, zip
+          coverage: none
+      - name: Run the existing pending importer against disposable SQLite
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ runner.temp }}/business-import.sqlite
+        run: |
+          set -euo pipefail
+          echo "$BATCH_SHA  $IMPORT_CSV" | sha256sum --check
+          composer install --no-interaction --prefer-dist --no-progress
+          touch "$DB_DATABASE"
+          php artisan migrate --seed --force --no-interaction
+          counts() {
+            python3 - "$DB_DATABASE" <<'PY'
+          import sqlite3, sys
+          with sqlite3.connect(sys.argv[1]) as db:
+              print(tuple(db.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]
+                          for name in ('businesses', 'business_locations', 'business_sources', 'business_import_runs')))
+          PY
+          }
+          before=$(counts)
+          php artisan businesses:import "$IMPORT_CSV" --pending --dry-run \
+            --source='Overture Maps Places' --license='CDLA-Permissive-2.0' \
+            --url='https://docs.overturemaps.org/guides/places/' | tee "$RUNNER_TEMP/business-dry-run.txt"
+          grep -F 'Created 162 branches. Skipped 0 duplicates.' "$RUNNER_TEMP/business-dry-run.txt"
+          grep -F 'Dry run: no records retained.' "$RUNNER_TEMP/business-dry-run.txt"
+          test "$(counts)" = "$before"
+          printf 'Before and after row counts agree for businesses, branches, sources and runs: %s\n' "$before"
