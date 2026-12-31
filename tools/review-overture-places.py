@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+from http.client import HTTPException
 from importlib.metadata import version as package_version
 from collections import Counter
 from pathlib import Path
@@ -339,6 +340,7 @@ A missing operating status or missing commercial-premises corroboration sends a 
 The two CSVs share a 500-row cap. Review-ready records come first and the remaining candidates are ranked by confidence and contact completeness with both localities represented.
 Provenance is keyed by the exact Overture ID in external_key. Hours, descriptions, images, emails and branch grouping are intentionally blank.
 Compare against current directory records and reconcile branches and provider-specific notices before approving a separate import.
+See licence-documents.json for every applicable licence document and its source URL. Resolve any unavailable documents before a production import.
 """
 (out / "README.md").write_text(readme, encoding="utf-8")
 notices = {
@@ -346,7 +348,24 @@ notices = {
     "CDLA-Permissive-2.0": {"CDLA-Permissive-2.0.html": "https://cdla.dev/permissive-2-0/"},
     "CC0-1.0": {"CC0-1.0.html": "https://creativecommons.org/publicdomain/zero/1.0/legalcode"},
 }
+documents = []
 for term in summary["licenses_in_csv"]:
     for filename, url in notices[term].items():
-        with urlopen(url, timeout=15) as resource:
-            (out / filename).write_bytes(resource.read(500_000))
+        document = {"licence": term, "filename": filename, "source_url": url}
+        try:
+            with urlopen(url, timeout=6) as resource:
+                content = resource.read(500_001)
+            if not content or len(content) > 500_000:
+                raise OSError("Empty or oversized licence document")
+        except (OSError, HTTPException) as error:
+            document.update(status="unavailable", review_before_production_import=True, error=str(error))
+            print(f"Licence document unavailable for review: {filename} ({error})", flush=True)
+        else:
+            (out / filename).write_bytes(content)
+            document.update(status="downloaded", review_before_production_import=False)
+        documents.append(document)
+
+(out / "licence-documents.json").write_text(json.dumps({
+    "attribution_url": ATTRIBUTION,
+    "documents": documents,
+}, indent=2) + "\n", encoding="utf-8")
