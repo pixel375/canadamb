@@ -1,25 +1,147 @@
-name: Overture Places Brandon and Virden review
+name: CanadaMB Overture business dry run
 on: workflow_dispatch
 permissions:
   contents: read
+env:
+  IMPORT_CSV: docs/business-import-candidates/overture-brandon-virden/dry-run.csv
+  BATCH_SHA: 4202dc6a371fe51781152bd156a511cf1137cbf0cbe13166b67f0c33aec56649
 jobs:
-  extract:
+  dry-run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract and screen one bounded Places slice
-        env:
-          PIP_DISABLE_PIP_VERSION_CHECK: '1'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
-          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
-      - uses: actions/upload-artifact@v4
+      - uses: shivammathur/setup-php@v2
         with:
-          name: overture-brandon-virden-review-groups
-          path: overture-review/
-          if-no-files-found: error
-          retention-days: 14
+          php-version: '8.3'
+          extensions: mbstring, curl, pdo_sqlite, gd, exif, zip
+          coverage: none
+      - name: Run the existing pending importer against disposable SQLite
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ runner.temp }}/business-import.sqlite
+        run: |
+          set -euo pipefail
+          echo "$BATCH_SHA  $IMPORT_CSV" | sha256sum --check
+          composer install --no-interaction --prefer-dist --no-progress
+          touch "$DB_DATABASE"
+          php artisan migrate --seed --force --no-interaction
+          counts() {
+            python3 - "$DB_DATABASE" <<'PY'
+          import sqlite3, sys
+          with sqlite3.connect(sys.argv[1]) as db:
+              print(tuple(db.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]
+                          for name in ('businesses', 'business_locations', 'business_sources', 'business_import_runs')))
+          PY
+          }
+          before=$(counts)
+          php artisan businesses:import "$IMPORT_CSV" --pending --dry-run \
+            --source='Overture Maps Places' --license='CDLA-Permissive-2.0' \
+            --url='https://docs.overturemaps.org/guides/places/' | tee "$RUNNER_TEMP/business-dry-run.txt"
+          grep -F 'Created 8 branches. Skipped 0 duplicates.' "$RUNNER_TEMP/business-dry-run.txt"
+          grep -F 'Dry run: no records retained.' "$RUNNER_TEMP/business-dry-run.txt"
+          test "$(counts)" = "$before"
+          printf 'Before and after row counts agree for businesses, branches, sources and runs: %s\n' "$before"
+  live-read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: hostinger-prelaunch
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check live source IDs, business names and branch addresses using SELECT only
+        env:
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$SSH_PORT" =~ ^[0-9]{1,5}$ && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
+            echo 'Existing protected Hostinger access is unavailable to this branch.'
+            exit 1
+          }
+          echo "$BATCH_SHA  $IMPORT_CSV" | sha256sum --check
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          {
+            printf 'payload=%s\n' "$(base64 -w0 "$IMPORT_CSV")"
+            cat <<'REMOTE'
+          set -Eeuo pipefail
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          current=$(readlink -e "$app/current")
+          [[ "$current" == "$app/releases/a3c7c3dae5fc04a652941fdaec1c14c901375a6d" ]] || { echo 'Active release changed from the verified baseline.'; exit 1; }
+          cd "$current"
+          CANADAMB_BUSINESS_AUDIT_PAYLOAD="$payload" /usr/bin/php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $lines = explode("\n", trim(base64_decode(getenv('CANADAMB_BUSINESS_AUDIT_PAYLOAD'), true)));
+          $keys = str_getcsv(array_shift($lines), ',', '"', '');
+          $candidates = array_map(fn ($line) => array_combine($keys, str_getcsv($line, ',', '"', '')), $lines);
+          if (count($candidates) !== 8) {
+              throw new RuntimeException('Expected eight exact batch rows.');
+          }
+          $db = \Illuminate\Support\Facades\DB::connection();
+          $db->statement('START TRANSACTION READ ONLY');
+          try {
+              $rows = $db->table('business_locations as bl')->join('locations as l', 'l.id', '=', 'bl.location_id')
+                  ->join('businesses as b', 'b.id', '=', 'bl.business_id')->whereIn('l.slug', ['brandon', 'virden'])
+                  ->orWhereIn('bl.external_key', array_column($candidates, 'external_key'))
+                  ->limit(2001)->get(['l.slug as location', 'bl.external_key', 'bl.address', 'bl.address_key', 'b.name', 'b.phone']);
+              if ($rows->count() > 2000) {
+                  throw new RuntimeException('Directory collision check exceeded its bound.');
+              }
+              $words = fn ($value) => trim(strtolower(preg_replace('/[^a-z0-9]+/i', ' ', \Illuminate\Support\Str::ascii($value ?? ''))));
+              $address = function ($value) use ($words) {
+                  $value = preg_replace('/\bseventh\b/i', '7', $value ?? '');
+                  $value = preg_replace('/\b(\d+)\s*(?:st|nd|rd|th)\b/i', '$1', $value);
+                  return strtr(' '.$words($value).' ', [' street ' => ' st ', ' avenue ' => ' ave ', ' road ' => ' rd ', ' south ' => ' s ', ' north ' => ' n ', ' east ' => ' e ', ' west ' => ' w ']);
+              };
+              $name = fn ($value) => preg_replace('/\s(?:brandon shoppers mall|canada|ltd|inc)$/', '', $words($value));
+              $phone = fn ($value) => substr(preg_replace('/\D/', '', $value ?? ''), -10);
+              $result = [];
+              foreach ($candidates as $candidate) {
+                  $matches = ['source_id' => 0, 'importer_address_key' => 0, 'same_name_and_address' => 0,
+                      'same_phone_at_address' => 0, 'same_name_other_address' => 0, 'other_tenant_same_address' => 0];
+                  $key = \App\Support\BusinessDirectory::addressKey($candidate['name'], $candidate['address']);
+                  foreach ($rows as $row) {
+                      if ($row->external_key === $candidate['external_key']) $matches['source_id']++;
+                      if ($row->location !== $candidate['location']) continue;
+                      if ($row->address_key === $key) $matches['importer_address_key']++;
+                      $sameAddress = $address($row->address) === $address($candidate['address']);
+                      $sameName = $name($row->name) === $name($candidate['name']);
+                      $samePhone = $phone($candidate['phone']) !== '' && $phone($candidate['phone']) === $phone($row->phone);
+                      if ($sameAddress && $sameName) $matches['same_name_and_address']++;
+                      if ($sameAddress && $samePhone) $matches['same_phone_at_address']++;
+                      if (!$sameAddress && $sameName) $matches['same_name_other_address']++;
+                      if ($sameAddress && !$sameName && !$samePhone) $matches['other_tenant_same_address']++;
+                  }
+                  $result[] = ['external_key' => $candidate['external_key'], 'location' => $candidate['location'], 'matches' => $matches];
+              }
+              $source = $db->table('business_sources')->where('name', 'Overture Maps Places')->first(['url', 'license']);
+              $metadata = $source === null ? 'source_not_registered' :
+                  ($source->url === 'https://docs.overturemaps.org/guides/places/' && $source->license === 'CDLA-Permissive-2.0'
+                      ? 'matches_proposed_import' : 'requires_reconciliation');
+              echo 'BUSINESS_COLLISIONS '.json_encode([
+                  'branches_examined' => $rows->count(), 'source_metadata' => $metadata, 'candidates' => $result,
+              ], JSON_THROW_ON_ERROR).PHP_EOL;
+          } finally {
+              $db->statement('ROLLBACK');
+          }
+          PHP
+          REMOTE
+          } | timeout 180 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/key" \
+            -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se'
