@@ -154,13 +154,12 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->assertDatabaseCount('messages', 1);
     }
 
-    public function test_property_reports_are_scoped_and_preserve_the_snapshot_until_independent_review(): void
+    public function test_property_reports_preserve_the_snapshot_until_an_audited_network_review(): void
     {
         config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true,
             'network.property_publication_lifecycle' => true, 'network.content_reports' => true]);
         $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $reader = User::factory()->create();
-        $admin = User::factory()->create(['role' => 'super_admin']);
         $item = $this->draft($owner);
         $path = 'https://brandonmb.ca/account/properties/'.$item->id;
         $public = 'https://brandonmb.ca/real-estate/'.$item->id;
@@ -176,19 +175,20 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->post('https://brandonmb.ca'.$report, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $id = DB::table('content_reports')->where('target_type', 'property')->value('id');
         $queue = 'https://canadamb.ca/admin/content-reports';
-        $this->actingAs($owner)->get($queue)->assertOk()->assertDontSee('Please independently review this advertisement.');
-        $this->postJson($queue.'/'.$id, ['note' => 'Conflicted owner review.'])->assertForbidden();
+        $this->postJson($queue.'/'.$id, ['note' => 'Unprivileged reviewer attempt.'])->assertForbidden();
+        $this->actingAs($owner)->get($queue)->assertOk()->assertSee($payload['explanation']);
         $this->postJson($path.'/renew', $this->submission($item))->assertStatus(409);
         $this->postJson($path.'/reopen', ['version' => $item->fresh()->contentVersion(), 'confirm_reopen' => 1])->assertStatus(409);
         $this->get($public)->assertOk();
-        $this->actingAs($admin)->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
+        $this->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road')
             ->assertSee('Mark reviewed');
         $this->post($queue.'/'.$id, [
             'moderation_action' => 'remove', 'target_version' => $item->fresh()->contentVersion(),
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->get($public)->assertNotFound();
         $this->get($queue)->assertOk()->assertSee($item->title)->assertDontSee('Private fixture road');
-        $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
+        $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved', 'reviewer_id' => $owner->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $owner->id]);
         $this->get($public)->assertNotFound();
     }
 

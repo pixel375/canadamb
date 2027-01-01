@@ -257,17 +257,18 @@ class ContentReportsTest extends TestCase
         $this->actingAs($stranger)->get($url)->assertNotFound();
         $this->post($url, $data)->assertNotFound();
         $this->actingAs($sender)->get($url)->assertNotFound();
-        $this->get($admin)->assertOk()->assertDontSee($data['explanation'])->assertDontSee($message->body)
-            ->assertViewHas('counts', fn ($counts) => $counts->sum() === 0);
-        $this->post($admin.'/'.$report->id)->assertForbidden();
-        $this->post($admin.'/'.$report->id, ['note' => 'Conflicted moderator attempt.'])->assertForbidden();
+        $this->get($admin)->assertOk()->assertDontSee($message->body)->assertDontSee($other->body)
+            ->assertViewHas('counts', fn ($counts) => $counts->sum() === 1);
+        $this->actingAs($stranger)->post($admin.'/'.$report->id.'/evidence')->assertForbidden();
+        $this->post($admin.'/'.$report->id, ['note' => 'Unprivileged moderator attempt.'])->assertForbidden();
         $this->actingAs($reviewer)->get($chat)->assertNotFound();
         $this->get('https://canadamb.ca/admin')->assertOk()->assertSee('Private message')->assertDontSee($message->body)->assertDontSee($other->body);
         $this->get($admin)->assertOk()->assertSee('View reported message')->assertDontSee($message->body)->assertDontSee($other->body)
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('pending') === 1)->assertDontSee('Open related review record');
         $this->post($admin.'/'.$report->id.'/evidence')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($message->body)->assertDontSee($other->body);
         $this->assertDatabaseHas('audit_logs', ['action' => 'content.report-message-accessed']);
-        $this->post($admin.'/'.$report->id, ['note' => 'Independent review completed.'])->assertRedirect();
+        $this->actingAs($sender)->post($admin.'/'.$report->id, ['note' => 'Authorized review completed.'])->assertRedirect();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $sender->id]);
         $this->post($admin.'/'.$report->id.'/evidence')->assertNotFound();
         $this->get($admin.'?status=resolved')->assertOk()->assertDontSee($message->body)
             ->assertViewHas('counts', fn ($counts) => (int) $counts->get('resolved') === 1 && (int) $counts->get('pending', 0) === 0);
@@ -278,7 +279,7 @@ class ContentReportsTest extends TestCase
         $this->get('https://brandonmb.ca/account/report/profile/'.$recipient->id)->assertNotFound();
         $this->post($profile, $data)->assertRedirect();
         $this->assertDatabaseCount('content_reports', 2);
-        $this->actingAs($sender)->get($admin)->assertDontSee($data['explanation']);
+        $this->actingAs($sender)->get($admin)->assertSee($data['explanation']);
         $this->actingAs($reviewer)->get($admin)->assertSee($sender->name)->assertDontSee($sender->email)
             ->assertSee('href="/users/'.$sender->id.'"', false);
         $this->get('https://canadamb.ca/admin/members?reference='.$sender->id)->assertOk()
@@ -291,7 +292,7 @@ class ContentReportsTest extends TestCase
             ->assertOk()->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 0);
         $this->getJson($admin.'?target_reference='.$sender->id)->assertUnprocessable()->assertJsonValidationErrors('type');
         $this->actingAs($sender)->get($admin.'?type=profile&target_reference='.$sender->id)
-            ->assertOk()->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 0);
+            ->assertOk()->assertViewHas('counts', fn ($counts) => (int) $counts->sum() === 1);
     }
 
     public function test_event_links_respect_independent_approval_and_cancellation(): void
@@ -356,7 +357,7 @@ class ContentReportsTest extends TestCase
         $this->get($eventUrl)->assertOk()->assertDontSee('Join event discussion');
     }
 
-    public function test_business_and_job_reports_reject_conflicted_reviewers(): void
+    public function test_business_and_job_reports_allow_audited_review_by_a_network_administrator(): void
     {
         config(['network.content_reports' => true]);
         $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -375,8 +376,8 @@ class ContentReportsTest extends TestCase
         $this->assertDatabaseCount('content_reports', 2);
         $report = DB::table('content_reports')->where('target_type', 'business')->value('id');
         $review = 'https://canadamb.ca/admin/content-reports/'.$report;
-        $this->actingAs($owner)->get('https://canadamb.ca/admin/content-reports')->assertDontSee($data['explanation'])->assertDontSee('Reported job');
-        $this->post($review, ['note' => 'Conflicted review attempt.'])->assertForbidden();
+        $this->actingAs($owner)->get('https://canadamb.ca/admin/content-reports')->assertSee($data['explanation'])->assertSee('Reported job');
+        $this->actingAs($reporter)->post($review, ['note' => 'Unprivileged review attempt.'])->assertForbidden();
         $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports?reference='.$report)->assertSee($data['explanation'])->assertDontSee('Reported job');
         $this->actingAs($admin)->get('https://canadamb.ca/admin/content-reports?status=pending&type=business&reference='.$report)
             ->assertOk()->assertSee('name="return_filters[status]" value="pending"', false)
@@ -392,10 +393,11 @@ class ContentReportsTest extends TestCase
             ->assertSee('href="/admin/content-reports?type=business&amp;target_reference='.$business->id.'"', false);
         $this->get('https://canadamb.ca/admin/jobs?reference='.$job->id)->assertOk()->assertSee('Reported job')
             ->assertSee('href="/admin/content-reports?type=job&amp;target_reference='.$job->id.'"', false);
-        $this->post($review, ['note' => 'Independent review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report,
+        $this->actingAs($owner)->post($review, ['note' => 'Authorized review completed.', 'return_filters' => ['status' => 'pending', 'type' => 'business', 'reference' => $report,
             'target_reference' => $business->id, 'reason' => 'misleading', 'sort' => 'oldest']])
             ->assertRedirect('/admin/content-reports?status=pending&type=business&reference='.$report.'&target_reference='.$business->id.'&reason=misleading&sort=oldest');
         $this->assertDatabaseHas('content_reports', ['id' => $report, 'status' => 'resolved']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $owner->id]);
         $jobReport = DB::table('content_reports')->where('target_type', 'job')->sole();
         $this->post('https://canadamb.ca/admin/content-reports/'.$jobReport->id, [
             'moderation_action' => 'remove', 'target_version' => $job->fresh()->reviewVersion(),
@@ -460,7 +462,7 @@ class ContentReportsTest extends TestCase
         $this->get('https://canadamb.ca/community')->assertRedirect('/community?location=winnipeg');
     }
 
-    public function test_preview_owner_reviews_public_test_reports_but_independence_returns_at_launch(): void
+    public function test_one_network_administrator_can_review_own_reports_during_preview_and_after_launch(): void
     {
         config(['network.prelaunch' => true, 'network.prelaunch_ips' => ['192.0.2.10'], 'network.content_reports' => true]);
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
@@ -479,9 +481,8 @@ class ContentReportsTest extends TestCase
         $this->get('https://canadamb.ca/admin/content-reports?reference='.$id)
             ->assertOk()->assertSee('Preview test report explanation.');
         config(['network.prelaunch' => false]);
-        $this->post($url, ['note' => 'Private preview report decision.'])->assertForbidden();
-        config(['network.prelaunch' => true]);
-        $this->post($url, ['note' => 'Private preview report decision.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($url, ['note' => 'Report decision from the network administrator.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $admin->id]);
         $this->assertDatabaseHas('content_reports', ['id' => $id, 'status' => 'resolved']);
     }
 
@@ -530,7 +531,7 @@ class ContentReportsTest extends TestCase
 
     }
 
-    public function test_related_report_counts_exclude_conflicts_and_review_returns_to_remaining_page(): void
+    public function test_related_report_counts_include_administrator_reports_and_preserve_the_page(): void
     {
         config(['network.content_reports' => true]);
         $admin = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
@@ -551,12 +552,12 @@ class ContentReportsTest extends TestCase
             'reason' => 'other', 'explanation' => 'Conflicted reviewer report.', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->actingAs($admin)->get($url.'?status=pending&type=profile&target_reference='.$target->id.'&page=2')->assertOk()
-            ->assertSee('21 pending reports for this content')->assertDontSee('Conflicted reviewer report.')->assertSee('name="return_filters[page]" value="2"', false)
+            ->assertSee('22 pending reports for this content')->assertSee('Conflicted reviewer report.')->assertSee('name="return_filters[page]" value="2"', false)
             ->assertSee('aria-label="Remove Member profile filter"', false)->assertSee('href="/admin/content-reports?status=pending"', false);
         $this->post($url.'/'.$last, ['note' => 'Independent review completed.', 'return_filters' => [
             'status' => 'pending', 'type' => 'profile', 'target_reference' => $target->id, 'page' => 2,
-        ]])->assertRedirect('/admin/content-reports?status=pending&type=profile&target_reference='.$target->id);
+        ]])->assertRedirect('/admin/content-reports?status=pending&type=profile&target_reference='.$target->id.'&page=2');
         $this->get($url.'?status=pending&type=profile&target_reference='.$target->id)->assertOk()
-            ->assertSee('20 pending reports for this content');
+            ->assertSee('21 pending reports for this content');
     }
 }

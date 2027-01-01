@@ -34,7 +34,7 @@
                 @if(!$expired && $item->status === 'pending' && (int) $item->recipient_id === auth()->id())
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/business-access/'.$item->id.'/respond') }}" class="form-stack">@csrf
                         <x-return-filter-fields :filters="$filters"/>
-                        <p class="field-note">{{ $item->kind === 'transfer' ? 'Acceptance requests independent review. You will not become owner until approved.' : 'Acceptance grants the indicated team role.' }}</p>
+                        <p class="field-note">{{ $item->kind === 'transfer' ? 'Acceptance requests review. You will not become owner until approved.' : 'Acceptance grants the indicated team role.' }}</p>
                         <x-password-field name="current_password" label="Current password" autocomplete="current-password" :maximum="72" :field-id="'business-access-password-'.$item->id"/>
                         <div class="inline-actions"><button class="button button-primary" name="action" value="accept">Accept</button><button class="button button-outline" name="action" value="decline">Decline</button></div>
                     </form>

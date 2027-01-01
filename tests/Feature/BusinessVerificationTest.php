@@ -96,7 +96,7 @@ class BusinessVerificationTest extends TestCase
         $this->postJson($path, $input)->assertStatus(409);
         $pending = BusinessVerification::pendingRenewal($business->id, $owner->id);
         $this->get($profile)->assertOk()->assertDontSee('Ownership cycle workshop');
-        $this->get($path)->assertOk()->assertSee('Waiting for independent review');
+        $this->get($path)->assertOk()->assertSee('Waiting for review');
         $review = 'https://canadamb.ca/admin/business-verifications/'.$pending->id;
         $this->actingAs($admin)->get('https://canadamb.ca/admin/business-review')->assertOk()->assertSee('Existing business verification');
         $queue = 'https://canadamb.ca/admin/business-verifications';

@@ -7,7 +7,7 @@
             @if($current)
                 <div class="inline-actions"><span class="member-listing-status">Verified</span><p>Current business authority verified.</p></div>
             @elseif($pending)
-                <div class="inline-actions"><span class="member-listing-status" data-status="pending">Pending</span><p>Waiting for independent review.</p></div>
+                <div class="inline-actions"><span class="member-listing-status" data-status="pending">Pending</span><p>Waiting for review.</p></div>
                 <p class="field-note">Questions? Contact support@canadamb.ca. Your login email and business management access are unchanged.</p>
                 <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/verification/withdraw') }}" class="form-stack">@csrf
                     <input type="hidden" name="verification_version" value="{{ \App\Support\BusinessVerification::version($pending) }}">

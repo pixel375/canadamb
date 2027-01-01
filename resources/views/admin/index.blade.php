@@ -44,7 +44,7 @@
         </div>
         {{ $inbox->links() }}
         @if($restricted)
-            <details class="admin-inbox-secondary"><summary>Awaiting another reviewer or prerequisite ({{ $restricted }})</summary>
+            <details class="admin-inbox-secondary"><summary>Awaiting a prerequisite ({{ $restricted }})</summary>
                 @foreach($queues as $queue)@if($queue['restricted'])<div class="admin-inbox-restricted"><span>{{ $queue['label'] }}</span><span>{{ $queue['count'] }} reviewable · {{ $queue['restricted'] }} awaiting other review</span></div>@endif @endforeach
             </details>
         @endif

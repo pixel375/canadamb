@@ -1,5 +1,5 @@
 <x-layouts.admin title="Business transfer review">
-    <div class="page-intro"><div><h1>Ownership transfer review</h1><p>Verify actual authority and both parties independently before approving. Approval removes the former owner from the team.</p></div><a class="button button-outline" href="/admin/business-ownership">Ownership lookup</a></div>
+    <div class="page-intro"><div><h1>Ownership transfer review</h1><p>Verify the business authority and both parties before approving. Approval removes the former owner from the team.</p></div><a class="button button-outline" href="/admin/business-ownership">Ownership lookup</a></div>
     <x-saved-search-disclosure :filters="$filters">
         <form method="get" action="/admin/business-transfers" class="panel form-stack mb-4">
             <div class="form-grid"><label>Reference<input name="reference" type="number" min="1" value="{{ $filters['reference'] ?? '' }}"></label><label>Business reference<input name="business" type="number" min="1" value="{{ $filters['business'] ?? '' }}"></label></div>

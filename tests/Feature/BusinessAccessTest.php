@@ -179,11 +179,10 @@ class BusinessAccessTest extends TestCase
         $this->assertDatabaseCount('business_memberships', 1);
     }
 
-    public function test_invitation_and_transfer_require_recipient_and_independent_review(): void
+    public function test_invitation_and_transfer_require_recipient_acceptance_and_one_authorized_administrator(): void
     {
         $owner = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $recipient = User::factory()->withLaunchTerms()->create();
-        $reviewer = User::factory()->withLaunchTerms()->create(['role' => 'network_admin']);
         $stranger = User::factory()->withLaunchTerms()->create();
         $business = Business::create(['slug' => 'access-test', 'name' => 'Access Test', 'category' => 'services', 'status' => 'active']);
         $business->members()->attach($owner->id, ['role' => 'owner']);
@@ -208,12 +207,13 @@ class BusinessAccessTest extends TestCase
         $transfer = DB::table('business_access_requests')->where('kind', 'transfer')->value('id');
         $review = 'https://canadamb.ca/admin/business-transfers/'.$transfer;
         $decision = ['decision' => 'approve', 'note' => 'Independent verification completed.', 'current_password' => 'password'];
-        $this->actingAs($reviewer)->post($review, $decision)->assertConflict();
+        $this->actingAs($owner)->post($review, $decision)->assertConflict();
         $this->actingAs($recipient)->post($base.'/'.$transfer.'/respond', ['action' => 'accept', 'current_password' => 'password'])->assertRedirect();
-        $this->actingAs($owner)->post($review, [])->assertForbidden();
-        $this->post($review, $decision)->assertForbidden();
-        $this->actingAs($reviewer)->get('https://canadamb.ca/admin/business-transfers')->assertSee('Access Test');
+        $this->actingAs($stranger)->post($review, $decision)->assertForbidden();
+        $this->actingAs($owner)->get('https://canadamb.ca/admin/business-transfers')->assertSee('Access Test');
+        $this->post($review, array_replace($decision, ['current_password' => 'wrong']))->assertSessionHasErrors('current_password');
         $this->post($review, $decision)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $owner->id]);
         $this->assertDatabaseMissing('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id]);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $recipient->id, 'role' => 'owner']);
         $this->post($review, $decision)->assertConflict();

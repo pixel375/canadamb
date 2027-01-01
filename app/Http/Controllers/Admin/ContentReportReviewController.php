@@ -32,8 +32,7 @@ class ContentReportReviewController extends Controller
             'reason' => ['nullable', Rule::in(array_keys(ContentReports::REASONS))],
             'sort' => 'nullable|in:priority,newest,oldest',
         ]), fn ($value) => $value !== null && $value !== '');
-        $reviewer = $request->user()->id;
-        $matching = $this->matchingQueue($reviewer, $filters);
+        $matching = $this->matchingQueue($filters);
         $counts = (clone $matching)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $total = isset($filters['status']) ? (int) ($counts[$filters['status']] ?? 0) : (int) $counts->sum();
         $items = $matching->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
@@ -46,13 +45,12 @@ class ContentReportReviewController extends Controller
         $targets = $items->getCollection()->mapWithKeys(fn ($item) => [$item->id => ContentReports::privateType($item->target_type)
             ? null : ContentReports::forReview($item->target_type, $item->target_id, $item)]);
 
-        // Related report counts obey the same conflict exclusions as the
-        // queue. Do not group private evidence or different property revisions.
+        // Related report counts follow the queue. Keep private evidence and property revisions separate.
         $keys = $items->getCollection()->reject(fn ($item) => ContentReports::privateType($item->target_type) || $item->target_type === 'property')
             ->unique(fn ($item) => $item->target_type.':'.$item->target_id);
         $relatedCounts = collect();
         if ($keys->isNotEmpty()) {
-            $relatedCounts = ContentReports::reviewQueue($reviewer)->where('status', 'pending')
+            $relatedCounts = ContentReports::reviewQueue()->where('status', 'pending')
                 ->where(function (Builder $query) use ($keys) {
                     foreach ($keys as $item) {
                         $query->orWhere(fn ($target) => $target->where('target_type', $item->target_type)->where('target_id', $item->target_id));
@@ -65,9 +63,9 @@ class ContentReportReviewController extends Controller
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
-    private function matchingQueue(int $reviewer, array $filters): Builder
+    private function matchingQueue(array $filters): Builder
     {
-        return ContentReports::reviewQueue($reviewer)
+        return ContentReports::reviewQueue()
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('target_type', $type))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference))
             ->when($filters['target_reference'] ?? null, fn ($query, $reference) => $query->where('target_id', $reference))
@@ -87,10 +85,10 @@ class ContentReportReviewController extends Controller
 
         return DB::transaction(function () use ($report, $reviewer) {
             $this->authorizeReviewer($reviewer);
-            $item = ContentReports::reviewQueue($reviewer)->where('id', $report)
+            $item = ContentReports::reviewQueue()->where('id', $report)
                 ->where('status', 'pending')->whereIn('target_type', ['message', 'message-document'])->lockForUpdate()->firstOrFail();
             $target = ContentReports::forReview($item->target_type, $item->target_id);
-            abort_unless($target && ! ContentReports::conflicts($target, $reviewer), 404);
+            abort_unless($target, 404);
             if ($item->target_type === 'message-document') {
                 abort_unless(MessageDocuments::enabled(), 404);
                 $document = $target->document()->firstOrFail();
@@ -113,10 +111,10 @@ class ContentReportReviewController extends Controller
 
         return DB::transaction(function () use ($report, $reviewer) {
             $this->authorizeReviewer($reviewer);
-            $item = ContentReports::reviewQueue($reviewer)->where('id', $report)
+            $item = ContentReports::reviewQueue()->where('id', $report)
                 ->where('target_type', 'message-photo')->where('status', 'pending')->lockForUpdate()->firstOrFail();
             $target = ContentReports::forReview('message-photo', $item->target_id);
-            abort_unless($target && ! ContentReports::conflicts($target, $reviewer), 404);
+            abort_unless($target, 404);
             $file = $target->attachment()->firstOrFail();
             abort_unless(MessageAttachments::readable($file->image_path), 404);
             $disk = Storage::disk(MessageAttachments::DISK);
@@ -137,15 +135,10 @@ class ContentReportReviewController extends Controller
             $this->authorizeReviewer($request->user()->id);
             $item = DB::table('content_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
             abort_unless($item->status === 'pending', 409);
-            abort_if($item->target_type === 'property' && ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists(), 403);
             $target = ContentReports::forReview($item->target_type, $item->target_id, $item);
             $conflict = (int) $item->reporter_id === $request->user()->id || ($target && ContentReports::conflicts($target, $request->user()->id));
-            if (ContentReports::previewReviewable($item->target_type)) {
-                ModerationAccess::authorizeConflict($request->user()->id, $conflict, 'content-report', $report);
-            } else {
-                abort_if($conflict, 403);
-            }
-            abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue($request->user()->id)->where('id', $report)->exists()), 404);
+            ModerationAccess::authorizeSubmissionReview($request->user()->id, $conflict, 'content-report', $report);
+            abort_if(ContentReports::privateType($item->target_type) && (! $target || ! ContentReports::reviewQueue()->where('id', $report)->exists()), 404);
             $data = $request->validate([
                 'moderation_action' => 'nullable|in:dismiss,remove,warn,suspended,banned',
                 'note' => 'required_without:moderation_action|nullable|string|min:8|max:1000',
@@ -183,7 +176,7 @@ class ContentReportReviewController extends Controller
         }, attempts: 3);
 
         if (($return['page'] ?? 1) > 1) {
-            $remaining = $this->matchingQueue($request->user()->id, $return)
+            $remaining = $this->matchingQueue($return)
                 ->when($return['status'] ?? null, fn ($query, $status) => $query->where('status', $status))->count();
             $return['page'] = min((int) $return['page'], max(1, (int) ceil($remaining / 20)));
             if ($return['page'] === 1) {

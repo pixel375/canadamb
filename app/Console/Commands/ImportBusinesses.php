@@ -11,10 +11,10 @@ use App\Support\BusinessDirectory;
 use App\Support\BusinessImportMatches;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
+use App\Support\ModerationAccess;
 use Illuminate\Console\Command;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -24,12 +24,12 @@ use Throwable;
 class ImportBusinesses extends Command
 {
     protected $signature = 'businesses:import {file} {--source=} {--license=} {--url=}
-        {--media-directory= : Private directory of independently reviewed local images}
+        {--media-directory= : Private directory of reviewed local images}
         {--media-author= : Administrator ID that prepared the images and checked reuse rights}
-        {--media-reviewer= : Independent administrator ID that approved the images and reuse rights}
-        {--media-review-note= : Reference to the recorded independent approval}
+        {--media-reviewer= : Administrator ID that approved the images and reuse rights}
+        {--media-review-note= : Reference to the recorded approval}
         {--dry-run : Validate and simulate without retaining any changes}
-        {--pending : Stage new profiles for independent review}';
+        {--pending : Stage new profiles for review}';
 
     protected $description = 'Import pre-reviewed licensed business branches from a private UTF-8 CSV';
 
@@ -249,19 +249,16 @@ class ImportBusinesses extends Command
         $data = Validator::make([
             'directory' => $this->option('media-directory'),
             'author' => $this->option('media-author'),
-            'reviewer' => $this->option('media-reviewer'),
+            'reviewer' => $this->option('media-reviewer') ?? $this->option('media-author'),
             'note' => $this->option('media-review-note'),
         ], ['directory' => 'required|string', 'author' => 'required|integer|min:1',
             'reviewer' => 'required|integer|min:1', 'note' => 'required|string|min:10|max:1000'])->validate();
         $directory = realpath($data['directory']);
-        if ((int) $data['author'] === (int) $data['reviewer']) {
-            throw new RuntimeException('Imported media requires an independent reviewer.');
-        }
         if (! BusinessMedia::enabled() || $directory === false || ! is_dir($directory)) {
             throw new RuntimeException('Business profile media and a local directory are required for media imports.');
         }
         $data['directory'] = $directory;
-        $actors = [(int) $data['author'], (int) $data['reviewer']];
+        $actors = array_unique([(int) $data['author'], (int) $data['reviewer']]);
         sort($actors);
         foreach ($actors as $actor) {
             BusinessActors::reviewer($actor);
@@ -281,19 +278,13 @@ class ImportBusinesses extends Command
         }
         $photo = $photos->store([new UploadedFile($path, $reference, test: true)], 'business-media', 'local')[0];
         $stored[] = $photo;
-        $disk = Storage::disk('local');
-        $imageHash = hash_file('sha256', $disk->path($photo['image_path']));
-        $thumbnailHash = hash_file('sha256', $disk->path($photo['thumbnail_path']));
-        if ($imageHash === false || $thumbnailHash === false) {
-            throw new RuntimeException('Could not verify stored media.');
-        }
         $media = DB::table('business_profile_media')->insertGetId([
             'business_id' => $business, 'author_id' => $approval['author'], 'reviewer_id' => $approval['reviewer'],
             'kind' => $kind, 'status' => 'approved', 'review_note' => $approval['note'],
-            'image_path' => $photo['image_path'], 'thumbnail_path' => $photo['thumbnail_path'],
-            'image_sha256' => $imageHash, 'thumbnail_sha256' => $thumbnailHash,
             'created_at' => now(), 'updated_at' => now(),
-        ]);
+        ] + BusinessMedia::fileAttributes($photo));
+        ModerationAccess::authorizeSubmissionReview((int) $approval['reviewer'],
+            (int) $approval['author'] === (int) $approval['reviewer'], 'business-media', $media);
         Audit::record('business.media-imported', (int) $approval['author'], context: [
             'business' => $business, 'media' => $media, 'source' => $source, 'reviewer' => (int) $approval['reviewer'],
         ]);

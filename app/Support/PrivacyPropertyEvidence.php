@@ -164,7 +164,7 @@ final class PrivacyPropertyEvidence
         }
         if (($counts['Historical evidence with missing or mismatched references (scanned)'] ?? 0) > 0
             || ($counts['Reports without a reconciled generation or captured evidence (scanned)'] ?? 0) > 0) {
-            $warnings[] = 'Unreconciled evidence requires preservation and independent review.';
+            $warnings[] = 'Unreconciled evidence requires preservation and review.';
         }
 
         return ['counts' => $counts, 'history_truncated' => $historyTruncated, 'reports_truncated' => $reportsTruncated,

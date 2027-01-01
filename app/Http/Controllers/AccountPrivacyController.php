@@ -7,6 +7,7 @@ use App\Support\AccountRestrictions;
 use App\Support\Audit;
 use App\Support\BoundedPages;
 use App\Support\LocationScope;
+use App\Support\ModerationAccess;
 use App\Support\PrivacyImpact;
 use App\Support\PrivacyRequests;
 use App\Support\ReturnFilters;
@@ -84,7 +85,7 @@ class AccountPrivacyController extends Controller
             'status' => 'nullable|in:pending,in-review,withdrawn,responded', 'kind' => 'nullable|in:deletion,data-review',
             'reference' => 'nullable|integer|min:1', 'response' => 'nullable|in:waiting,recorded',
         ]);
-        $eligible = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $request->user()->id);
+        $eligible = DB::table('account_privacy_requests')->whereNotNull('user_id');
         $matching = (clone $eligible)->when($filters['kind'] ?? null, fn ($query, $kind) => $query->where('kind', $kind))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('id', $reference));
         $open = (clone $matching)->whereIn('status', ['pending', 'in-review']);
@@ -113,7 +114,7 @@ class AccountPrivacyController extends Controller
         $inspection = DB::transaction(function () use ($request, $privacy) {
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
-            $target = DB::table('account_privacy_requests')->whereNotNull('user_id')->where('user_id', '!=', $reviewer->id)
+            $target = DB::table('account_privacy_requests')->whereNotNull('user_id')
                 ->whereIn('status', ['pending', 'in-review'])->where('id', $privacy)->lockForUpdate()->firstOrFail();
             $counts = PrivacyImpact::counts((int) $target->user_id);
             Audit::record('user.privacy-impact-inspected', $reviewer->id, context: ['request' => $target->id]);
@@ -135,7 +136,7 @@ class AccountPrivacyController extends Controller
             $reviewer = User::lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($reviewer->role === 'super_admin' && $reviewer->hasVerifiedEmail() && ! AccountRestrictions::blocked($reviewer->id, lock: true), 403);
             $item = DB::table('account_privacy_requests')->where('id', $privacy)->lockForUpdate()->firstOrFail();
-            abort_if((int) $item->user_id === $request->user()->id, 403);
+            ModerationAccess::authorizeSubmissionReview($reviewer->id, (int) $item->user_id === $reviewer->id, 'privacy-request', $privacy);
             abort_unless($item->user_id && in_array($item->status, ['pending', 'in-review'], true), 409);
             $data = $request->validate(['note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72', 'version' => 'required|string|size:64', 'decision' => 'nullable|in:review,initial-response,responded', 'confirm_response' => 'accepted_if:decision,responded,initial-response', 'confirm_identity' => 'accepted_if:decision,initial-response']);
             $this->confirmPassword($reviewer, $data['current_password']);

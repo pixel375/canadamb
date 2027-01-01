@@ -23,7 +23,7 @@ final class ReportNotices
         }
 
         return match ($kind) {
-            'admin-report' => ContentReports::enabled() ? ContentReports::reviewQueue($user->id) : null,
+            'admin-report' => ContentReports::enabled() ? ContentReports::reviewQueue() : null,
             'admin-listing-report' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')
                 ->where('listing_reports.reporter_id', '!=', $user->id)->where('listings.user_id', '!=', $user->id)->select('listing_reports.*'),
             self::OWNERSHIP_KIND, self::LEGACY_OWNERSHIP_KIND => BusinessDisputes::enabled() ? DB::table('business_disputes')->where('claimant_id', '!=', $user->id)

@@ -19,5 +19,5 @@
             </form>
             @else<p class="field-note">This dispute is no longer open.</p>@endif
         </article>
-    @empty<p>No disputes await independent review.</p>@endforelse{{ $items->links() }}</section>
+    @empty<p>No disputes await review.</p>@endforelse{{ $items->links() }}</section>
 </x-layouts.admin>

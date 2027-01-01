@@ -129,7 +129,7 @@ class BusinessImportIntegrationTest extends TestCase
         $this->get(self::BRANDON.$path)->assertDontSee('30 Fixture Lane');
         $plainPath = '/businesses/'.$plain->slug;
         $plainPage = $this->get(self::NETWORK.$plainPath)->assertOk()->assertSee('Virden')->assertDontSee('Email business');
-        $this->assertMatchesRegularExpression('/public-business-avatar">\s*<svg/', $plainPage->getContent());
+        $plainPage->assertSee('business-logo-initials')->assertDontSee('data-business-logo-image');
         $this->get(self::BRANDON.$plainPath)->assertNotFound();
         $messagePath = '/businesses/'.$business->id.'/message';
         $this->post(self::BRANDON.$messagePath, ['body' => 'Is your workshop open Saturday?'])->assertNotFound();
@@ -215,7 +215,7 @@ class BusinessImportIntegrationTest extends TestCase
             ['invalid', 'Invalid Fixture Workshop', 'services', 'brandon', '30 Fixture Lane', '', 'https://media.example.test/logo.jpg'],
         ]);
         $this->artisan('businesses:import', ['file' => $file, '--media-reviewer' => $author->id] + $options)
-            ->expectsOutput('Import failed on row 2. No business changes were committed.')->assertFailed();
+            ->expectsOutput('Import failed on row 3. No business changes were committed.')->assertFailed();
         $this->artisan('businesses:import', ['file' => $file] + $options)
             ->expectsOutput('Import failed on row 3. No business changes were committed.')->assertFailed();
 

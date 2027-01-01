@@ -51,10 +51,9 @@ class BusinessDisputesTest extends TestCase
         $this->get($history)->assertRedirect('/account/settings');
         $this->get($queue)->assertForbidden();
         $this->actingAs($owner)->get($history)->assertRedirect('/account/settings');
-        $this->get($queue)->assertDontSee($data['contact_email']);
+        $this->get($queue)->assertSee($data['contact_email']);
         $decision = ['decision' => 'escalated', 'note' => 'Further verification is required.', 'expected_status' => 'pending'];
-        $this->post($queue.'/'.$id, [])->assertForbidden();
-        $this->post($queue.'/'.$id, $decision)->assertForbidden();
+        $this->post($queue.'/'.$id, [])->assertSessionHasErrors('decision');
         $this->actingAs($reviewer)->get($queue)->assertSee($data['contact_email']);
         $alert = DB::table('owner_notifications')->where('kind', ReportNotices::OWNERSHIP_KIND)->where('user_id', $reviewer->id)->sole();
         $this->get('https://canadamb.ca/account/notifications')->assertOk()
@@ -70,8 +69,9 @@ class BusinessDisputesTest extends TestCase
         $this->post($queue.'/'.$id, ['decision' => 'escalated', 'note' => $decision['note']])->assertSessionHasErrors('expected_status');
         $this->get($queue.'?status=pending&reference='.$id)->assertOk()->assertSee('name="return_filters[status]" value="pending"', false);
         $this->postJson($queue.'/'.$id, $decision + ['return_filters' => ['reference' => ['invalid']]])->assertUnprocessable();
-        $this->post($queue.'/'.$id, $decision + ['return_filters' => ['status' => 'pending', 'reference' => $id, 'page' => '2']])->assertRedirect('/admin/business-disputes?status=pending&reference='.$id)->assertSessionHasNoErrors();
+        $this->actingAs($owner)->post($queue.'/'.$id, $decision + ['return_filters' => ['status' => 'pending', 'reference' => $id, 'page' => '2']])->assertRedirect('/admin/business-disputes?status=pending&reference='.$id)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('business_disputes', ['id' => $id, 'status' => 'escalated']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'moderation.own-submission-reviewed', 'actor_id' => $owner->id]);
         $this->assertDatabaseHas('business_memberships', ['business_id' => $business->id, 'user_id' => $owner->id, 'role' => 'owner']);
         $this->assertDatabaseCount('business_memberships', 1);
         $this->actingAs($claimant)->get($history)->assertRedirect('/account/settings');

@@ -20,5 +20,5 @@
             </form>
             @else<p class="field-note">This request is no longer open.</p>@endif
         </article>
-    @empty<p>No business changes await independent review.</p>@endforelse{{ $items->links() }}</section>
+    @empty<p>No business changes await review.</p>@endforelse{{ $items->links() }}</section>
 </x-layouts.admin>

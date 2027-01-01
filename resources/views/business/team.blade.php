@@ -23,7 +23,7 @@
                 </article>
             @endforeach
         </section>
-        <section class="panel form-stack"><h2 id="team-permissions" tabindex="-1" data-section-link-target>Permissions</h2><dl class="job-detail-facts"><div><dt>Owner</dt><dd>Manage team, profile, updates and jobs.</dd></div><div><dt>Manager</dt><dd>Manage profile, updates and jobs.</dd></div><div><dt>Editor</dt><dd>Manage profile and updates only.</dd></div></dl><p class="field-note">Ownership changes and disputes require independent review. Owners cannot be removed or demoted here.</p><a class="text-link" href="/contact?topic=business">Contact about ownership</a></section>
+        <section class="panel form-stack"><h2 id="team-permissions" tabindex="-1" data-section-link-target>Permissions</h2><dl class="job-detail-facts"><div><dt>Owner</dt><dd>Manage team, profile, updates and jobs.</dd></div><div><dt>Manager</dt><dd>Manage profile, updates and jobs.</dd></div><div><dt>Editor</dt><dd>Manage profile and updates only.</dd></div></dl><p class="field-note">Ownership changes and disputes require review. Owners cannot be removed or demoted here.</p><a class="text-link" href="/contact?topic=business">Contact about ownership</a></section>
         @if($accessEnabled)
             <section class="panel form-stack"><h2 id="team-requests" tabindex="-1" data-section-link-target>Access requests</h2><div class="inline-actions">
                 <a class="button button-outline" href="{{ \App\Support\LocationScope::detailUrl('/account/business-access', ['business' => $item->id, 'status' => 'open']) }}">Open requests ({{ $openRequests }})</a>
@@ -34,7 +34,7 @@
                     <form method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/access-requests') }}" class="form-stack">@csrf
                         <label>Verified account email<input name="email" type="email" maxlength="254" required autocomplete="off" value="{{ old('email') }}"></label>
                         <label>Request type<select name="kind"><option value="editor" @selected(old('kind') === 'editor')>Invite editor</option><option value="manager" @selected(old('kind') === 'manager')>Invite manager</option><option value="transfer" @selected(old('kind') === 'transfer')>Transfer ownership</option></select></label>
-                        <p class="field-note">Requests expire in seven days and must be accepted in the recipient's account. No email is sent. Ownership transfers require independent review and remove your membership on approval.</p>
+                        <p class="field-note">Requests expire in seven days and must be accepted in the recipient's account. No email is sent. Ownership transfers require review and remove your membership on approval.</p>
                         <x-password-field name="current_password" label="Current password" autocomplete="current-password" :maximum="72" field-id="business-team-password"/>
                         <button class="button button-primary">Send access request</button>
                     </form>

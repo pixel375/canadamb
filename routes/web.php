@@ -431,6 +431,8 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'can:manage-network'])->
     Route::get('/business-verifications', [BusinessVerificationController::class, 'queue']);
     Route::post('/business-verifications/{application}', [BusinessVerificationController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1,business-verification-review');
     Route::get('/business-media', [BusinessMediaController::class, 'queue']);
+    Route::post('/business-media/logo-batches/{batch}/approve', [BusinessMediaController::class, 'approveLogos'])
+        ->whereUuid('batch')->middleware('throttle:6,1,business-logo-approval');
     Route::get('/business-media/{media}', [BusinessMediaController::class, 'reviewMedia'])->whereNumber('media');
     Route::post('/business-media/{media}', [BusinessMediaController::class, 'review'])->whereNumber('media')->middleware('throttle:12,1,business-media-review');
     Route::get('/business-ownership', [BusinessReviewController::class, 'ownership']);

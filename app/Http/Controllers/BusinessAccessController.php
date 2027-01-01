@@ -12,6 +12,7 @@ use App\Support\BusinessChanges;
 use App\Support\BusinessInquirySettings;
 use App\Support\BusinessVerification;
 use App\Support\LocationScope;
+use App\Support\ModerationAccess;
 use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -134,21 +135,13 @@ class BusinessAccessController extends Controller
     {
         abort_unless(BusinessAccess::enabled(), 404);
         BoundedPages::validate($request);
-        $id = $request->user()->id;
         $filters = $request->validate($this->transferFilters());
         $items = $this->records()
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_access_requests.id', $reference))
             ->when($filters['business'] ?? null, fn ($query, $business) => $query->where('business_access_requests.business_id', $business))
             ->where('kind', 'transfer')
             ->where('business_access_requests.status', 'accepted')
-            ->where('requester_id', '!=', $id)
-            ->where('recipient_id', '!=', $id)
             ->where('expires_at', '>', now())
-            ->whereNotExists(function ($query) use ($id) {
-                $query->selectRaw('1')->from('business_memberships')
-                    ->whereColumn('business_memberships.business_id', 'business_access_requests.business_id')
-                    ->where('user_id', $id);
-            })
             ->latest('business_access_requests.id')->paginate(20)->appends($filters);
 
         return response()->view('admin.business-transfers', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
@@ -162,7 +155,7 @@ class BusinessAccessController extends Controller
             [$business, $row] = $this->lockRequest($access);
             $id = $request->user()->id;
             BusinessActors::reviewer($id);
-            abort_if(in_array($id, [(int) $row->requester_id, (int) $row->recipient_id], true) || $business->members()->whereKey($id)->exists(), 403);
+            ModerationAccess::authorizeSubmissionReview($id, in_array($id, [(int) $row->requester_id, (int) $row->recipient_id], true) || $business->members()->whereKey($id)->exists(), 'business-transfer', $access);
             abort_unless($row->kind === 'transfer' && $row->status === 'accepted' && $row->expires_at > now()->toDateTimeString(), 409);
             $data = $request->validate(['decision' => 'required|in:approve,reject', 'note' => 'required|string|min:10|max:1000', 'current_password' => 'required|string|max:72']);
             $this->confirmPassword($request, $data['current_password']);

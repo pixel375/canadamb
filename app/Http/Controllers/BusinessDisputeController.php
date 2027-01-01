@@ -9,6 +9,7 @@ use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
 use App\Support\BusinessDisputes;
 use App\Support\LocationScope;
+use App\Support\ModerationAccess;
 use App\Support\ReportNotices;
 use App\Support\ReturnFilters;
 use Illuminate\Http\Request;
@@ -58,18 +59,11 @@ class BusinessDisputeController extends Controller
     {
         abort_unless(BusinessDisputes::enabled(), 404);
         BoundedPages::validate($request);
-        $id = $request->user()->id;
         $filters = $request->validate($this->filterRules());
         $items = $this->records()
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('business_disputes.status', $status),
                 fn ($query) => $query->whereIn('business_disputes.status', ['pending', 'escalated']))
             ->when($filters['reference'] ?? null, fn ($query, $reference) => $query->where('business_disputes.id', $reference))
-            ->where('claimant_id', '!=', $id)
-            ->whereNotExists(function ($query) use ($id) {
-                $query->selectRaw('1')->from('business_memberships')
-                    ->whereColumn('business_memberships.business_id', 'business_disputes.business_id')
-                    ->where('user_id', $id);
-            })
             ->latest('business_disputes.id')->paginate(20)->appends($filters);
 
         return response()->view('admin.business-disputes', compact('items', 'filters'))->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
@@ -85,7 +79,7 @@ class BusinessDisputeController extends Controller
             $row = DB::table('business_disputes')->where('id', $dispute)->lockForUpdate()->firstOrFail();
             BusinessActors::reviewer($request->user()->id);
             $id = $request->user()->id;
-            abort_if((int) $row->claimant_id === $id || $business->members()->whereKey($id)->exists(), 403);
+            ModerationAccess::authorizeSubmissionReview($id, (int) $row->claimant_id === $id || $business->members()->whereKey($id)->exists(), 'business-dispute', $dispute);
             abort_unless($row->claimant_id && in_array($row->status, ['pending', 'escalated'], true), 409);
             $data = $request->validate(['decision' => 'required|in:closed,escalated', 'note' => 'nullable|string|min:10|max:1000', 'expected_status' => 'required|in:pending,escalated']);
             $this->checkStatus($row, $data['expected_status']);

@@ -48,7 +48,7 @@
         @endif
         @if($cover)<img class="business-profile-cover" src="/businesses/{{ $business->slug }}/media/{{ $cover->id }}?size=full" alt="{{ $business->name }} cover">@endif
         <header class="panel public-business-hero">
-            <span class="public-business-avatar">@if($logo)<img src="/businesses/{{ $business->slug }}/media/{{ $logo->id }}" alt="">@else<x-icon name="building" size="40"/>@endif</span>
+            <span class="public-business-avatar business-logo-mark"><x-business.logo :business="$business" :logo="$logo"/></span>
             <div class="public-business-heading">
                 <p class="section-label">{{ $category }}</p>
                 <h1 class="verified-business-name">{{ $business->name }} @if($verifiedOwner)<span class="business-verified" role="img" aria-label="Verified business ownership" title="Verified business ownership"><x-icon name="check" size="20"/></span>@endif</h1>
@@ -156,6 +156,9 @@
                     @endforeach
                 </ul>
             @endif
+        @endif
+        @if($logo && \App\Support\BusinessMedia::usesLogoDev([$logo->id]))
+            <p class="field-note"><a class="text-link" href="https://www.logo.dev">Logo provided by Logo.dev</a></p>
         @endif
     </div>
 </x-layouts.site>

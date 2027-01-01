@@ -92,11 +92,9 @@
                 <div class="place-grid">
                     @foreach($businesses as $business)
                         <article class="panel business-result-card">
-                            <a class="location-icon business-card-logo mb-2" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}" aria-label="View {{ $business->name }}">@if($businessLogos->has($business->id))
-                                <img src="/businesses/{{ $business->slug }}/media/{{ $businessLogos->get($business->id)->id }}" alt="" loading="lazy" decoding="async">
-                            @else
-                                <x-icon :name="$categoryIcons[$business->category] ?? 'building'"/>
-                            @endif</a>
+                            <a class="location-icon business-card-logo business-logo-mark mb-2" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}" aria-label="View {{ $business->name }}">
+                                <x-business.logo :business="$business" :logo="$businessLogos->get($business->id)" lazy/>
+                            </a>
                             <h3><a class="discovery-title-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug, $searchContext ? ['from_businesses' => $searchContext] : []) }}">{{ $business->name }}</a></h3>
                             @if(isset($filters['radius']))
                                 @php
@@ -116,6 +114,9 @@
                     @endforeach
                 </div>
                 {{ $businesses->links() }}
+                @if(\App\Support\BusinessMedia::usesLogoDev($businessLogos->pluck('id')->all()))
+                    <p class="field-note"><a class="text-link" href="https://www.logo.dev">Logos provided by Logo.dev</a></p>
+                @endif
             @endif
         </section>
         </div>

@@ -68,8 +68,6 @@ class NetworkController extends Controller
     {
         BoundedPages::validate($request);
         $filters = $request->validate(['queue' => 'nullable|in:all,attention', 'review_type' => 'nullable|string|max:80']);
-        $reviewer = auth()->id();
-        $previewOwner = ModerationAccess::previewOwner($request->user());
         $listingQuery = Listing::where('status', 'pending');
         $memberProfiles = Business::where('status', 'pending')->whereNotIn('id', Business::unclaimedImports()->select('businesses.id'));
         $readyReplies = DB::table('community_replies')->where('status', 'pending')
@@ -77,7 +75,7 @@ class NetworkController extends Controller
                 ->whereColumn('community_threads.id', 'community_replies.thread_id')->where('community_threads.status', 'approved'));
         $queues = [
             ['label' => 'Marketplace listings', 'query' => $listingQuery, 'url' => '/admin/moderation?status=pending', 'icon' => 'marketplace'],
-            ['label' => 'Open listing reports', 'query' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')->whereNull('listing_reports.resolved_at')->when(! $previewOwner, fn ($query) => $query->where('listing_reports.reporter_id', '!=', $reviewer))->when(! $previewOwner, fn ($query) => $query->where('listings.user_id', '!=', $reviewer)), 'url' => '/admin/moderation#reports', 'icon' => 'shield'],
+            ['label' => 'Open listing reports', 'query' => DB::table('listing_reports')->join('listings', 'listings.id', '=', 'listing_reports.listing_id')->whereNull('listing_reports.resolved_at'), 'url' => '/admin/moderation#reports', 'icon' => 'shield'],
             ['label' => 'Discussions', 'query' => DB::table('community_threads')->where('status', 'pending'), 'url' => '/admin/community?status=pending#threads', 'icon' => 'discussions'],
             ['label' => 'Replies', 'query' => clone $readyReplies, 'url' => '/admin/community?status=pending#replies', 'icon' => 'messages'],
             ['label' => 'Events', 'query' => DB::table('community_events')->where('status', 'pending'), 'url' => '/admin/community?status=pending#events', 'icon' => 'calendar'],
@@ -90,23 +88,19 @@ class NetworkController extends Controller
             $queues[] = ['label' => 'Private property reviews', 'query' => PropertyListing::where('status', 'submitted'), 'url' => '/admin/properties', 'icon' => 'house'];
         }
         if (ContentReports::enabled()) {
-            $queues[] = ['label' => 'Content reports', 'query' => ContentReports::reviewQueue($reviewer)->where('status', 'pending'), 'url' => '/admin/content-reports?status=pending', 'icon' => 'shield'];
+            $queues[] = ['label' => 'Content reports', 'query' => ContentReports::reviewQueue()->where('status', 'pending'), 'url' => '/admin/content-reports?status=pending', 'icon' => 'shield'];
         }
         foreach ([
-            [BusinessChanges::enabled(), 'business_change_requests', 'requester_id', ['pending'], 'Branch and contact changes', '/admin/business-changes', 'building'],
-            [BusinessDisputes::enabled(), 'business_disputes', 'claimant_id', ['pending', 'escalated'], 'Ownership disputes', '/admin/business-disputes', 'person'],
-            [BusinessAccess::enabled(), 'business_access_requests', 'requester_id', ['accepted'], 'Ownership transfers', '/admin/business-transfers', 'person'],
-        ] as [$enabled, $table, $actor, $statuses, $label, $url, $icon]) {
+            [BusinessChanges::enabled(), 'business_change_requests', ['pending'], 'Branch and contact changes', '/admin/business-changes', 'building'],
+            [BusinessDisputes::enabled(), 'business_disputes', ['pending', 'escalated'], 'Ownership disputes', '/admin/business-disputes', 'person'],
+            [BusinessAccess::enabled(), 'business_access_requests', ['accepted'], 'Ownership transfers', '/admin/business-transfers', 'person'],
+        ] as [$enabled, $table, $statuses, $label, $url, $icon]) {
             if (empty($enabled)) {
                 continue;
             }
             $query = DB::table($table)->whereIn('status', $statuses);
-            if ($table !== 'business_change_requests') {
-                $query->where($actor, '!=', $reviewer)->whereNotExists(fn ($members) => $members->selectRaw('1')->from('business_memberships')
-                    ->whereColumn('business_memberships.business_id', $table.'.business_id')->where('user_id', $reviewer));
-            }
             if ($table === 'business_access_requests') {
-                $query->where('kind', 'transfer')->where('recipient_id', '!=', $reviewer)->where('expires_at', '>', now());
+                $query->where('kind', 'transfer')->where('expires_at', '>', now());
             }
             $queues[] = ['label' => $label, 'query' => $query, 'url' => $url, 'icon' => $icon];
         }
@@ -120,7 +114,7 @@ class NetworkController extends Controller
         }
         if (auth()->user()->can('manage-theme')) {
             if (PrivacyRequests::enabled()) {
-                $queues[] = ['label' => 'Privacy requests', 'query' => DB::table('account_privacy_requests')->whereIn('status', ['pending', 'in-review'])->where('user_id', '!=', $reviewer), 'url' => '/admin/privacy-requests', 'icon' => 'shield'];
+                $queues[] = ['label' => 'Privacy requests', 'query' => DB::table('account_privacy_requests')->whereIn('status', ['pending', 'in-review'])->whereNotNull('user_id'), 'url' => '/admin/privacy-requests', 'icon' => 'shield'];
             }
             if (CommercialRecords::enabled()) {
                 $queues[] = ['label' => 'Advertising reviews', 'query' => DB::table('advertising_campaigns')->where('status', 'pending'),
@@ -145,8 +139,7 @@ class NetworkController extends Controller
             $queues[] = ['label' => 'Test account verification', 'query' => PreviewAccounts::legacy()->whereNull('email_verified_at'), 'url' => '/admin/test-accounts?status=pending', 'icon' => 'person'];
         }
 
-        // Report aggregate outstanding work even when this particular reviewer
-        // cannot act on it; never expose conflicted content or private evidence.
+        // Keep prerequisite counts visible without loading private evidence.
         $totalQueries = [
             'Marketplace listings' => Listing::where('status', 'pending'),
             'Open listing reports' => DB::table('listing_reports')->whereNull('resolved_at'),
@@ -488,7 +481,6 @@ class NetworkController extends Controller
     {
         BoundedPages::validate($request, 'page', 'reports_page');
         $filters = $request->validate($this->moderationFilters());
-        $previewOwner = ModerationAccess::previewOwner($request->user());
         $matching = Listing::whereIn('status', ['pending', 'active', 'rejected', 'expired', 'sold', 'removed'])
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('location_id', $id))
             ->when($filters['listing_reference'] ?? null, fn ($query, $id) => $query->whereKey($id))
@@ -505,8 +497,7 @@ class NetworkController extends Controller
             ->when(($filters['report_status'] ?? 'pending') === 'resolved', fn ($query) => $query->whereNotNull('listing_reports.resolved_at'), fn ($query) => $query->whereNull('listing_reports.resolved_at'))
             ->when($filters['location'] ?? null, fn ($query, $id) => $query->where('listings.location_id', $id))
             ->when($filters['reference'] ?? null, fn ($query, $id) => $query->where('listing_reports.id', $id))
-            ->when(! $previewOwner, fn ($query) => $query->where('listings.user_id', '!=', $request->user()->id))
-            ->when(! $previewOwner, fn ($query) => $query->where('listing_reports.reporter_id', '!=', $request->user()->id))->latest('listing_reports.id')
+            ->latest('listing_reports.id')
             ->paginate(15, ['listing_reports.id', 'listing_reports.listing_id', 'listing_reports.reason', 'listing_reports.resolved_at', 'listing_reports.created_at', 'listings.title'], 'reports_page')->withQueryString()]);
     }
 
@@ -522,7 +513,7 @@ class NetworkController extends Controller
             $initial = DB::table('listing_reports')->where('id', $report)->firstOrFail();
             $listing = Listing::lockForUpdate()->findOrFail($initial->listing_id);
             $row = DB::table('listing_reports')->where('id', $report)->lockForUpdate()->firstOrFail();
-            ModerationAccess::authorizeConflict($request->user()->id, $listing->user_id === $request->user()->id || (int) $row->reporter_id === $request->user()->id, 'listing-report', $report);
+            ModerationAccess::authorizeSubmissionReview($request->user()->id, $listing->user_id === $request->user()->id || (int) $row->reporter_id === $request->user()->id, 'listing-report', $report);
             abort_unless($row->resolved_at === null, 409);
             $action = $data['moderation_action'] ?? 'dismiss';
             $note = $data['note'] ?? ($action === 'remove' ? 'Removed reported listing.' : 'Dismissed without further action.');

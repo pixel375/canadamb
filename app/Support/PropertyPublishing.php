@@ -183,7 +183,9 @@ final class PropertyPublishing
                 User::lockForUpdate()->findOrFail($actor->id);
             }
             $item = self::item($site, $property, $administrator ? null : $actor->id);
-            abort_if($administrator && (int) $item->owner_id === $actor->id, 403);
+            if ($administrator) {
+                ModerationAccess::authorizeSubmissionReview($actor->id, (int) $item->owner_id === $actor->id, 'property-withdrawal', $property);
+            }
             abort_unless(in_array($item->status, ['published', 'sold'], true) && hash_equals($item->contentVersion(), $version), 409);
             $snapshot = DB::table('property_publications')->where('property_listing_id', $item->id)->lockForUpdate()->firstOrFail();
             abort_unless($snapshot->revoked_at === null, 409);

@@ -2253,3 +2253,14 @@ for (const form of document.querySelectorAll('[data-contact-form]')) {
         }
     });
 }
+
+function hideMissingBusinessLogo(image) {
+    if (image instanceof HTMLImageElement && image.hasAttribute('data-business-logo-image')) {
+        image.hidden = true;
+    }
+}
+
+document.addEventListener('error', event => hideMissingBusinessLogo(event.target), true);
+for (const image of document.querySelectorAll('[data-business-logo-image]')) {
+    if (image.complete && !image.naturalWidth) hideMissingBusinessLogo(image);
+}
