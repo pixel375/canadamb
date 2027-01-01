@@ -1,0 +1,39 @@
+{
+  "reviewed": 150,
+  "original_backlog": 3477,
+  "remaining": 3327,
+  "standard_rows": 41,
+  "separately_licensed_rows": 0,
+  "outcome_counts": {
+    "held_sources": 26,
+    "held_corroboration": 72,
+    "owner_approval_required": 41,
+    "excluded_outside_scope": 3,
+    "held_premises": 7,
+    "held_operations": 1
+  },
+  "reviewed_communities": {
+    "portage-la-prairie": 11,
+    "steinbach": 11,
+    "winkler": 11,
+    "winnipeg": 117
+  },
+  "ready_communities": {
+    "portage-la-prairie": 2,
+    "steinbach": 3,
+    "winkler": 1,
+    "winnipeg": 35
+  },
+  "ready_win_array": {
+    "winnipeg-academy": 2,
+    "winnipeg-corydon": 5,
+    "winnipeg-downtown": 5,
+    "winnipeg-exchange": 5,
+    "winnipeg-osborne": 3,
+    "winnipeg-saint-boniface": 5,
+    "winnipeg-selkirk-avenue": 2,
+    "winnipeg-st-james": 3,
+    "winnipeg-west-end": 5
+  },
+  "csv_sha256": "7097043924a29f662b0e3b93f615420bd5e067d945b130fa78105ffa0958a969"
+}
