@@ -1,0 +1,20 @@
+{
+  "attribution_url": "https://docs.overturemaps.org/attribution/#places",
+  "documents": [
+    {
+      "licence": "CC0-1.0",
+      "filename": "CC0-1.0.html",
+      "source_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "status": "unavailable",
+      "review_before_production_import": true,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "licence": "CDLA-Permissive-2.0",
+      "filename": "CDLA-Permissive-2.0.html",
+      "source_url": "https://cdla.dev/permissive-2-0/",
+      "status": "downloaded",
+      "review_before_production_import": false
+    }
+  ]
+}
