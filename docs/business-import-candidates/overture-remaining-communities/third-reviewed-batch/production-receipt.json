@@ -1,0 +1,115 @@
+{
+  "approval": "8fc55d0cd11da9b85f8c0aa58320b5276eb19158",
+  "input": 14,
+  "dry_run": {
+    "would_create": 14,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 14 branches. Skipped 0 duplicates.",
+      "Dry run: no records retained."
+    ]
+  },
+  "import": {
+    "would_create": 14,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 14 branches. Skipped 0 duplicates."
+    ]
+  },
+  "published": 14,
+  "existing_directory_unchanged": true,
+  "media_imported": 0,
+  "business_media_available": true,
+  "by_community": {
+    "Altona": {
+      "published_unclaimed": 1
+    },
+    "Carman": {
+      "published_unclaimed": 1
+    },
+    "Dauphin": {
+      "published_unclaimed": 12
+    }
+  },
+  "rows": [
+    {
+      "external_key": "40e038db-7764-4ca7-9f50-1fdd2fc28978",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "71c39af2-fe4c-468e-9720-2bf587d9abe0",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "426193fd-8269-4b01-a4c8-f22efc335060",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "82ac21f7-b2b1-487a-89cf-901fbafa6d58",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "25e9448e-e0a9-4b87-9682-094ca869d9eb",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d6539019-b4db-45c3-a3eb-a917057e7010",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "10b549a1-ab19-476c-9347-05f6d9df397f",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "427404c8-28e1-4db4-84c4-b0d89720e62d",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "03e6af61-564f-42e0-a76a-da9519f55543",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f5669f65-9197-493d-9c1a-520edbf3cf8c",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5bc5699b-5886-436f-b133-b176ce492526",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "58ae64c6-cdac-4c5a-98c1-6c52ce140c4d",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "cdab2678-6c1e-4734-a315-0922e0e4930b",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d8cf47ab-1d57-4759-a7aa-1681211d24c0",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    }
+  ],
+  "production_run": "https://github.com/pixel375/canadamb/actions/runs/53180934391",
+  "release": "v0.9.383",
+  "release_commit": "883993d9e50b0f96071f32e2bd373bb26bf0b885",
+  "guest_http_status": {
+    "canadamb.ca": 403,
+    "brandonmb.ca": 403
+  }
+}
