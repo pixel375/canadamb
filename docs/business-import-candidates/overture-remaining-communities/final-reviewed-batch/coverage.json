@@ -1,0 +1,47 @@
+{
+  "reviewed": 483,
+  "ready": 19,
+  "outcomes": {
+    "excluded_hosted_counter": 1,
+    "excluded_noncommercial": 7,
+    "held_address": 1,
+    "held_corroboration": 122,
+    "held_duplicate": 3,
+    "held_premises": 3,
+    "held_premises_or_contact": 5,
+    "held_sources": 322,
+    "owner_approval_required": 19
+  },
+  "ready_by_community": {
+    "dauphin": 7,
+    "killarney": 2,
+    "minnedosa": 2,
+    "stonewall": 3,
+    "swan-river": 3,
+    "thompson": 2
+  },
+  "reviewed_by_community": {
+    "altona": 18,
+    "beausejour": 13,
+    "carman": 32,
+    "dauphin": 86,
+    "flin-flon": 29,
+    "gimli": 14,
+    "killarney": 4,
+    "la-salle": 1,
+    "lorette": 1,
+    "minnedosa": 15,
+    "mitchell": 3,
+    "neepawa": 16,
+    "niverville": 23,
+    "oakbank": 4,
+    "ste-anne": 11,
+    "stonewall": 42,
+    "swan-river": 75,
+    "the-pas": 29,
+    "thompson": 67
+  },
+  "public_phones": 16,
+  "verified_websites": 17,
+  "csv_sha256": "07f61c9a22337ad13c6d70b350fd1d1bbdf55153a70b90ed712f31ebd61642be"
+}
