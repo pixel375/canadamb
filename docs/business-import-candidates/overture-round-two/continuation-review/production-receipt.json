@@ -1,0 +1,1082 @@
+{
+  "gitHubRun": "https://github.com/pixel375/canadamb/actions/runs/53214887532",
+  "approvedCsvSha256": "c44808bdf82bed5c5709900c699115a72f6b325f51f94aad9450c66abc384335",
+  "productionRelease": "v0.9.383",
+  "productionCommit": "883993d9e50b0f96071f32e2bd373bb26bf0b885",
+  "guestHttpStatus": {
+    "before": {
+      "canadamb.ca": 403,
+      "brandonmb.ca": 403
+    },
+    "after": {
+      "canadamb.ca": 403,
+      "brandonmb.ca": 403
+    }
+  },
+  "approval": "e9961ca44fbc749471d38fc8febe0302dc7bab92",
+  "input": 194,
+  "dry_run": {
+    "would_create": 168,
+    "existing_source_ids": 0,
+    "held": 26,
+    "output": [
+      "Review row 19 [d75dc1b5-88d4-4a3f-90c5-3466f7006287] — business #96, branch #96 (name, website)",
+      "Review row 23 [8c558bbe-3fb3-4da0-ba80-be4f6952f03d] — business #478, branch #478 (address)",
+      "Review row 34 [35ce0c3c-906c-42fe-9967-9ba3c65e7d38] — business #499, branch #499 (address, phone, website)",
+      "Review row 44 [8058298b-517b-41a9-a390-c051376b89c9] — business #1806, branch #1806 (address)",
+      "Review row 52 [44f6303f-4e31-4450-8d6b-0f36e56deae5] — business #1821, branch #1821 (address); business #102, branch #102 (name, website)",
+      "Review row 57 [3da212c9-310b-4063-8cb9-33bc0ae6f9e6] — business #1806, branch #1806 (address)",
+      "Review row 62 [9bcc0453-ff26-4443-83ef-e055b28fe8c8] — business #1821, branch #1821 (address); business #2127, branch #2127 (name)",
+      "Review row 73 [cce8a4ae-10c9-4f47-b316-170be4ffcf9e] — business #1960, branch #1960 (address)",
+      "Review row 80 [e04a834c-eaeb-4139-81b6-92136980aa53] — business #2143, branch #2143 (name)",
+      "Review row 81 [1013f199-a069-4287-8548-07598a08a634] — business #2028, branch #2028 (address)",
+      "Review row 86 [dcdc1c72-0d48-41e9-a6c1-12bbeaef2f2f] — business #2026, branch #2026 (address)",
+      "Review row 100 [f1df1e69-68c3-4268-8c02-3d52635962b9] — business #2160, branch #2160 (name)",
+      "Review row 110 [65c5b326-0b48-4f9a-9620-ace746dd657a] — business #1813, branch #1813 (address)",
+      "Review row 120 [403edb72-4707-4c5b-9da8-c028ea044b81] — business #2163, branch #2163 (address)",
+      "Review row 128 [d0378b99-ca89-4d12-8221-17512b2ea860] — business #2011, branch #2011 (address)",
+      "Review row 131 [f561f838-d3ea-4c33-ad67-d3ed1340376a] — business #1901, branch #1901 (address)",
+      "Review row 133 [e3bb6138-1ac3-4489-9e61-939b0dc8f434] — business #2017, branch #2017 (address)",
+      "Review row 146 [638a8cdd-8670-4164-8d88-1a0dd6212c19] — business #1802, branch #1802 (address)",
+      "Review row 149 [65795039-7f49-496f-a76a-ccd6c8fbb284] — business #2202, branch #2202 (name)",
+      "Review row 150 [a6d027a4-f71d-422f-8560-fb2d795618b6] — business #2202, branch #2202 (name)",
+      "Review row 153 [860e9147-9066-4350-82f1-a8331ba769fb] — business #1800, branch #1800 (address); business #2204, branch #2204 (name)",
+      "Review row 155 [463d1f63-fbf5-4c2d-8fac-48eb130841ce] — business #1845, branch #1845 (address)",
+      "Review row 165 [d928f89d-303c-41a7-8879-4df3795fa851] — business #1853, branch #1853 (address); business #2214, branch #2214 (name)",
+      "Review row 166 [df23033d-e6fc-4904-9ed7-90b019935708] — business #1823, branch #1823 (address); business #2214, branch #2214 (name)",
+      "Review row 169 [e4205a97-7bda-4d5d-be0d-0fe41c0d81db] — business #2195, branch #2195 (address); business #2216, branch #2216 (name, website)",
+      "Review row 172 [2a8a0cef-039b-439c-afa9-86b284033bb7] — business #2011, branch #2011 (address)",
+      "Created 168 branches. Skipped 0 duplicates.",
+      "Held 26 rows for duplicate review.",
+      "Dry run: no records retained."
+    ]
+  },
+  "import": {
+    "would_create": 168,
+    "existing_source_ids": 0,
+    "held": 26,
+    "output": [
+      "Review row 19 [d75dc1b5-88d4-4a3f-90c5-3466f7006287] — business #96, branch #96 (name, website)",
+      "Review row 23 [8c558bbe-3fb3-4da0-ba80-be4f6952f03d] — business #478, branch #478 (address)",
+      "Review row 34 [35ce0c3c-906c-42fe-9967-9ba3c65e7d38] — business #499, branch #499 (address, phone, website)",
+      "Review row 44 [8058298b-517b-41a9-a390-c051376b89c9] — business #1806, branch #1806 (address)",
+      "Review row 52 [44f6303f-4e31-4450-8d6b-0f36e56deae5] — business #1821, branch #1821 (address); business #102, branch #102 (name, website)",
+      "Review row 57 [3da212c9-310b-4063-8cb9-33bc0ae6f9e6] — business #1806, branch #1806 (address)",
+      "Review row 62 [9bcc0453-ff26-4443-83ef-e055b28fe8c8] — business #1821, branch #1821 (address); business #2295, branch #2295 (name)",
+      "Review row 73 [cce8a4ae-10c9-4f47-b316-170be4ffcf9e] — business #1960, branch #1960 (address)",
+      "Review row 80 [e04a834c-eaeb-4139-81b6-92136980aa53] — business #2311, branch #2311 (name)",
+      "Review row 81 [1013f199-a069-4287-8548-07598a08a634] — business #2028, branch #2028 (address)",
+      "Review row 86 [dcdc1c72-0d48-41e9-a6c1-12bbeaef2f2f] — business #2026, branch #2026 (address)",
+      "Review row 100 [f1df1e69-68c3-4268-8c02-3d52635962b9] — business #2328, branch #2328 (name)",
+      "Review row 110 [65c5b326-0b48-4f9a-9620-ace746dd657a] — business #1813, branch #1813 (address)",
+      "Review row 120 [403edb72-4707-4c5b-9da8-c028ea044b81] — business #2331, branch #2331 (address)",
+      "Review row 128 [d0378b99-ca89-4d12-8221-17512b2ea860] — business #2011, branch #2011 (address)",
+      "Review row 131 [f561f838-d3ea-4c33-ad67-d3ed1340376a] — business #1901, branch #1901 (address)",
+      "Review row 133 [e3bb6138-1ac3-4489-9e61-939b0dc8f434] — business #2017, branch #2017 (address)",
+      "Review row 146 [638a8cdd-8670-4164-8d88-1a0dd6212c19] — business #1802, branch #1802 (address)",
+      "Review row 149 [65795039-7f49-496f-a76a-ccd6c8fbb284] — business #2370, branch #2370 (name)",
+      "Review row 150 [a6d027a4-f71d-422f-8560-fb2d795618b6] — business #2370, branch #2370 (name)",
+      "Review row 153 [860e9147-9066-4350-82f1-a8331ba769fb] — business #1800, branch #1800 (address); business #2372, branch #2372 (name)",
+      "Review row 155 [463d1f63-fbf5-4c2d-8fac-48eb130841ce] — business #1845, branch #1845 (address)",
+      "Review row 165 [d928f89d-303c-41a7-8879-4df3795fa851] — business #1853, branch #1853 (address); business #2382, branch #2382 (name)",
+      "Review row 166 [df23033d-e6fc-4904-9ed7-90b019935708] — business #1823, branch #1823 (address); business #2382, branch #2382 (name)",
+      "Review row 169 [e4205a97-7bda-4d5d-be0d-0fe41c0d81db] — business #2363, branch #2363 (address); business #2384, branch #2384 (name, website)",
+      "Review row 172 [2a8a0cef-039b-439c-afa9-86b284033bb7] — business #2011, branch #2011 (address)",
+      "Created 168 branches. Skipped 0 duplicates.",
+      "Held 26 rows for duplicate review."
+    ]
+  },
+  "published": 168,
+  "existing_directory_unchanged": true,
+  "media_imported": 0,
+  "business_media_available": true,
+  "by_community": {
+    "Portage la Prairie": {
+      "published_unclaimed": 12
+    },
+    "Steinbach": {
+      "published_unclaimed": 11,
+      "held_for_duplicates": 2
+    },
+    "Winkler": {
+      "published_unclaimed": 14,
+      "held_for_duplicates": 1
+    },
+    "Winnipeg": {
+      "published_unclaimed": 131,
+      "held_for_duplicates": 23
+    }
+  },
+  "rows": [
+    {
+      "external_key": "611464e0-86a3-4840-a5bb-782f80b4b254",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1aba20c9-2bb9-4a4f-aa31-e57ad7c5cb07",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "effbaa29-7aaa-47db-84bd-15acfb3de2b0",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a4681acc-704b-44fc-9d00-7e1813ccc186",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8d839b69-7211-4f73-ac7e-8ab334ec38bb",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7350c1a8-33aa-45db-8684-7d549bfbb06c",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6b02b197-c16a-4b2a-b292-ece82314ae9d",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "79211694-7b44-4558-be93-bafec9aecef4",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b4bcfe97-1c0d-4cf8-a871-9661df026021",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "87b5c701-2a5f-4d4a-96f3-3c4bd4f7de94",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "577fd020-bfd5-4eb6-9ef3-850aa9b97f0b",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "55b60bd4-6a05-4e26-b12b-2637402ea000",
+      "community": "Portage la Prairie",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d0365665-fef3-4e6e-bb7a-c10d7b87c8fd",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "64d55fda-0a65-4112-a658-730302234e6f",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "eea90180-729b-4c38-9ec7-3c6cd3f83984",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3e32a5f2-fb1a-4afe-a776-b304c6129bf9",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a144a34a-68a6-4731-b19a-782720f9d4bd",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d75dc1b5-88d4-4a3f-90c5-3466f7006287",
+      "community": "Steinbach",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "b80b49de-754b-450a-92b3-8f31307eff0a",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bfebd88e-0270-407c-bf12-7493599e902d",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1921863a-cd3e-4004-b22c-20eec1810d68",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8c558bbe-3fb3-4da0-ba80-be4f6952f03d",
+      "community": "Steinbach",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "fa4d5717-1953-4536-a15e-78af16c57a82",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "06c18f32-cbe8-4031-8c11-553787de84e8",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9f9ae520-4e0b-471d-8089-02be626d3335",
+      "community": "Steinbach",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bdef35cc-f5aa-4bce-b7d4-eba899286f8d",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a25c8da1-2b17-4c5c-8b96-34f4446b2172",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3be3d651-588e-4e1b-a03c-5e4854fad2b6",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "2e72a905-88ae-4444-9285-5f9b82f5e97f",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "84cf6ad1-ba20-46dc-9829-abb2e036ad78",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e1047171-1671-48c0-83c8-ae18afa8837d",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d0a28c55-5453-4542-9d9f-c190e8d804f9",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "35ce0c3c-906c-42fe-9967-9ba3c65e7d38",
+      "community": "Winkler",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "572f9f6e-11f0-410f-ae0b-abc7c48320f1",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0dfe442a-62f8-432b-b5cf-8dd916287224",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "556b7f78-6b1c-417e-bb01-d49e9a0838f7",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "89c54273-4905-47f8-a9fe-a92045060df2",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "86632d3e-b8ca-4b86-995c-1a5410207ef0",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5159edc0-7761-499a-aa8c-265d185bc26c",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f9763506-9ae7-4e17-b6e4-c7952a2f8678",
+      "community": "Winkler",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "de5da78f-7df7-468c-82cd-d01889b56711",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bae1c427-dc1f-43a7-8d45-a6718f38d834",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8058298b-517b-41a9-a390-c051376b89c9",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "278ece51-685e-48c2-b7fc-49fd708099b8",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5341fe6f-4562-4ad0-885c-668395d09142",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d25a1993-6dcc-4ef3-8a8b-b809e13331a0",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e24c91f5-ff4b-4d0e-b4f7-86edcb827fe9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "364df59d-3884-4a25-bdb5-a0a47f42553d",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "00d6f035-4c37-4dda-a3c5-a8ea283b35ac",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0c22e402-d3d6-455f-8977-997a3bf99408",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "44f6303f-4e31-4450-8d6b-0f36e56deae5",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "eb6fae6b-7227-46d7-8c7d-e0637e45d980",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5934b325-890c-4a05-99a6-4451416cc0c2",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4c57d2e0-5cc5-47b9-a494-20a46272da44",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "53132d4b-c2de-4396-9ce4-5d0b6476fc89",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3da212c9-310b-4063-8cb9-33bc0ae6f9e6",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "72d0d47a-609a-417b-8960-ad0492269a5e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6cc1e69d-a159-43d3-874d-64aad8fc6b7b",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "cd2a4569-fa0f-4059-8882-c935a08291f2",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "260a6931-0ab9-4a89-afec-25c5b2f41d6e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9bcc0453-ff26-4443-83ef-e055b28fe8c8",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "67a4b95a-a623-4633-903d-ef5ac95a9d5c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "edf35a10-6dac-49ce-afac-478ba60aba59",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "71639316-7cef-4de6-ac6c-3632b56d8003",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "31600e06-8291-4f7c-89f7-3d2a13d9a504",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5d3af89b-a352-4b75-876d-9cc2d20b7fcc",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9dc5018a-01b6-4876-8088-79ec6dd8dff0",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9d1fc329-6ef8-41f5-a696-e976d2c27bff",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8a7fa997-11c9-400f-b97e-28f825012631",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9ee1dd94-1c0b-4f2a-a7c2-caa6fbae3e99",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7b669ebc-305a-4cb5-92ce-eb1d62f67122",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "cce8a4ae-10c9-4f47-b316-170be4ffcf9e",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "d5b94614-2857-43bb-b94d-6b0acb19a317",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6e0983de-1381-4817-8cb3-407e70362b8c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d9451597-860d-43e4-9fac-574efca5f8e3",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "57db581d-e164-486d-a1a7-79c3194ba7db",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "94947f2b-a4c0-459a-8e28-d269453a2324",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9ded999b-8b91-4017-b7e7-165f918a5694",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e04a834c-eaeb-4139-81b6-92136980aa53",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "1013f199-a069-4287-8548-07598a08a634",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "d13bdb0b-feaf-4b00-bf2e-af8443f692eb",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "621aa6bf-7d7d-42f0-9684-1de27e39e2ec",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f667ccb1-7aab-4e98-bea3-ea54942546ef",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c3e6830d-a22e-4959-8631-ca96ce2a939f",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dcdc1c72-0d48-41e9-a6c1-12bbeaef2f2f",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "62d65f76-7db4-485f-81ae-8ff352701e02",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "2ff14b88-fc89-45da-813c-768b5a894f73",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1d7fb0a9-2c3c-48a6-b510-18395bbee802",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b245476f-3d10-4797-9204-88fb9152d29b",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dd1594a7-a3f1-46c2-ad5b-7c790cb35146",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5f211a5b-ac13-4f4e-87e7-3147d9409098",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3bae132e-57b2-4786-a1a3-2e8be1056fff",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3671a278-8851-40c2-a966-2641354699d2",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "95b8d630-acde-4208-b4df-7ac4f3b074fe",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d2536f7a-40e5-472c-8381-2980145cd5c9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "461fa300-aff9-4263-8253-f2b48aa2515c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f5dce6de-b982-48bc-80d4-ad7f9f25fecd",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "11bb329c-9100-4d1c-ba3a-cdb9736eb8da",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f1df1e69-68c3-4268-8c02-3d52635962b9",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "5774b950-8967-45fd-b4d4-054cdeb122e6",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ebfa584d-71f5-4a8f-8df9-c923fea9d6bd",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4eea60f1-1329-45b2-943e-451034c1fccf",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "86a9cedf-aeea-4cf4-afe9-96ec52be5d6d",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f587575f-726d-4952-94c1-95ac31b1e936",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "af693418-c8fc-4bed-8f2d-16fc3d2218db",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dbab5f8d-9050-4f67-8342-ed08a7f2fcf1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5131fb54-d732-4194-b31e-ca929cc0f369",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "99d155c6-4019-40fd-989e-691f4ab41c01",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "65c5b326-0b48-4f9a-9620-ace746dd657a",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "5ada31bb-ce91-4b76-b333-8250dd37e267",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f8bde1bc-4407-443d-bec8-c9c730712572",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "17251b3d-83c6-4fbd-acc6-e30d527aef64",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ea932ab8-2a84-4445-8960-a93376d50d5b",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7d1f5bbc-339b-4981-9392-ed3222fc0166",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a1aa4612-f271-46d7-bf9b-1bc605f23eb1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "295feda7-bbe6-4ff9-b5a8-eabb90044d2c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "22c4f366-e135-443e-a575-770c8a4ff433",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6c9042bf-8983-4808-8b56-eadf4d054dd1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "403edb72-4707-4c5b-9da8-c028ea044b81",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "e764204e-003d-4b76-a7c1-6d176f237ed4",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a21a4d69-a8e8-4845-8aac-a4716f3530a6",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "107184ba-b9db-4208-b9c8-541a5c7eae7e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "51e4e46b-aca5-4d0d-a769-efb8c069df77",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3762c2df-004c-49a7-b71a-b5c29b9d9f24",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bf7f0843-aa51-4539-a1b6-8b6ffcccb8fe",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "cd52111a-5e1e-47a7-a743-f3c5a7ec2fb9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d0378b99-ca89-4d12-8221-17512b2ea860",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "435e0e18-9ed2-4798-87b1-14fbebb7afd0",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e5bf5431-f2fd-40fd-b061-72fda3d65244",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f561f838-d3ea-4c33-ad67-d3ed1340376a",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "3914b418-a293-451c-ac47-de61fb96077d",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e3bb6138-1ac3-4489-9e61-939b0dc8f434",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "3107b7cf-eedf-49e9-ac84-ff1caa4fb850",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1a2d2d84-4b1a-4192-8827-f9a80c7233d2",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a1eef9cc-5b03-4a46-b2ec-a7cc85cd7148",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "45b9bbb1-1f3d-405f-a3f0-defa206860e4",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "854da02b-9523-42d7-9d30-6ea219aa829f",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a810e8a1-6615-4c20-88e1-e0ea6e9bd1d1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d4eae4ff-b4b1-4195-9113-aeb29d1c57e1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5ebcf289-138c-4503-a929-c479c1a89bb5",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6ce45a96-3606-4def-bad0-4026250edccc",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "79ea9c40-3f35-476a-9c39-0b7013920160",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "af8c5ed9-414d-4ffb-8f15-64f1b8ba3d97",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "97e60fe8-0251-4cd3-bfa6-03df61f1d5e3",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "638a8cdd-8670-4164-8d88-1a0dd6212c19",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "5ad4d38f-66c4-4a95-a388-59790546e6a6",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "30623d8e-0b50-43f8-b1d0-32564fd47d4e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "65795039-7f49-496f-a76a-ccd6c8fbb284",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "a6d027a4-f71d-422f-8560-fb2d795618b6",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "f15000d4-5c82-4ae6-af96-2ca93d14f648",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6db9d555-95fe-49c5-bc93-9fb3803dacfe",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "860e9147-9066-4350-82f1-a8331ba769fb",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "20b4b078-ba68-4178-82c7-07d89afe7f92",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "463d1f63-fbf5-4c2d-8fac-48eb130841ce",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "d728c558-6bc1-4ccb-8e46-746acc5666b2",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "98786e44-12a5-409b-90b3-705f6bc718c1",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d804ce17-4d59-4334-840f-2147c1b4dad6",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8618195d-3455-4fe2-b5fb-76c3812e8c13",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b5521816-a628-444d-8b35-51bdc181341f",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "93f493b6-0acf-474c-b662-9605f3b16b5e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "454a6b71-7490-4b8d-b639-80cbccc675e9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9569ba63-49de-4f28-acfb-b7a96ecc643c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "910e5a84-dfc1-4cba-8477-ae6900d8c466",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d928f89d-303c-41a7-8879-4df3795fa851",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "df23033d-e6fc-4904-9ed7-90b019935708",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "3efa0862-1ff5-410a-9b84-d85116323655",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "67aa7095-90a4-4c7b-bc0e-9452a800f50f",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e4205a97-7bda-4d5d-be0d-0fe41c0d81db",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "f0cc1933-e4ae-442f-a3d4-6f10f37b48dd",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4b53f176-9ee0-49c8-940b-15b3519122cc",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "2a8a0cef-039b-439c-afa9-86b284033bb7",
+      "community": "Winnipeg",
+      "result": "held_for_duplicates"
+    },
+    {
+      "external_key": "794412fe-ec3a-4dd2-81e5-576b84a1c66f",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1d71321b-7280-4d70-9afb-2cd7d8544074",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5c30fca2-3c3f-49bb-8690-f89233382288",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5ad53456-06a1-4057-800a-833d9a2c44ec",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a6be6a94-0a28-40aa-84c8-877db261c941",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "145ba379-2123-4cf8-b110-796539def8f7",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d3c6a4c7-281d-4351-a098-0b80467e31c9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "739e7a24-62aa-4d48-a77a-86e5b50f2f7e",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bffac621-a724-494f-b1b6-06ac10fafd61",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "be6f00c8-60ea-4a7b-b0fe-9863d7b76fed",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c169e9c4-0714-4a6f-bb29-61ec99de1128",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "aa713010-b834-4426-a443-7ad950c9d080",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c4d66438-fb4e-4f28-ba9d-04f9f8ecc935",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b58f850c-7bc8-4759-b1dd-819145d1a79c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8b22db76-419c-471f-80c9-23f9666ce64c",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "38f82a50-1738-4370-b8fc-c0d6c709aa50",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "23f16a3c-8325-4071-86ea-a987ce9b2d8d",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9d383cc0-38af-441b-99fd-ae83f4f9023a",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "49648d2f-597a-498a-be48-cd1f865bfac4",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "25b8c38d-bccb-40b5-9ef4-540e55432fd5",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "08403157-2727-4266-89e4-9c98a682b5e3",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "05224358-634f-4e7b-98e8-1cb68d0ab0a9",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f80c4289-47bf-475c-a9ce-4ea38a94ce36",
+      "community": "Winnipeg",
+      "result": "published_unclaimed"
+    }
+  ]
+}
