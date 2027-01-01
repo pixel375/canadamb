@@ -1,119 +1,25 @@
-name: Manitoba directory import and 1477 archive reviews
+name: Overture Places Brandon and Virden review
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  apply:
-    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
+  extract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    environment: hostinger-prelaunch
-    concurrency:
-      group: canadamb-production-prelaunch-deploy
-      cancel-in-progress: false
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Apply the approved CSV using the private v0.9.383 importer
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
-          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
-          SSH_USER: ${{ vars.HOSTINGER_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
-        run: |
-          set -Eeuo pipefail
-          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 00974afbdfda5e1ab4f9482373061e85d58745f1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == 883993d9e50b0f96071f32e2bd373bb26bf0b885 ]]
-          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
-             -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
-          private_domains() {
-            for host in canadamb.ca brandonmb.ca; do
-              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host/")
-              [[ "$status" == 403 ]]
-              printf '%s guest HTTP %s\n' "$host" "$status"
-            done
-          }
-          private_domains
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
-          root=docs/business-import-candidates
-          approved="$root/overture-round-two/second-continuation-review"
-          [[ $(git hash-object "$approved/businesses.csv") == 8853cd93794b267167893cac22c08f63b8f830a0 ]]
-          [[ $(git hash-object "$approved/separate-licences-review.csv") == 4d087740c0301ebd9d080a3ddde27619a341d821 ]]
-          [[ $(sha256sum "$approved/businesses.csv" | cut -d ' ' -f 1) == 0cdd9d4c531b8290b6232b441d9f77e0d108d114bb20f43b89ef3dd3cb0b0779 ]]
-          {
-            printf 'cdla=%s\n' "$(base64 -w0 "$approved/businesses.csv")"
-            printf 'cc0=%s\n' "$(base64 -w0 "$approved/separate-licences-review.csv")"
-            printf 'cdla_sha=%s\n' "$(sha256sum "$approved/businesses.csv" | cut -d ' ' -f 1)"
-            printf 'cc0_sha=%s\n' "$(sha256sum "$approved/separate-licences-review.csv" | cut -d ' ' -f 1)"
-            printf 'script=%s\n' "$(base64 -w0 "$root/production-reconciliation/approved-218-final-archive-apply.php")"
-            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
-            cat <<'REMOTE'
-          set -Eeuo pipefail
-          umask 077
-          app="$HOME/domains/canadamb.ca/canadamb-app"
-          [[ -d "$app" && ! -L "$app/update.lock" && ! -L "$app/release.lock" ]]
-          exec 8>"$app/update.lock"
-          flock -w 60 8
-          exec 9>"$app/release.lock"
-          flock -w 60 9
-          active=$(readlink -e "$app/current")
-          [[ "$active" == "$app/releases/883993d9e50b0f96071f32e2bd373bb26bf0b885" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
-          cd "$active"
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          printf '%s' "$cdla" | base64 --decode > "$dir/cdla.csv"
-          printf '%s' "$cc0" | base64 --decode > "$dir/cc0.csv"
-          printf '%s\n' "$cdla_sha" > "$dir/cdla.sha256"
-          printf '%s\n' "$cc0_sha" > "$dir/cc0.sha256"
-          printf '%s' "$script" | base64 --decode > "$dir/apply.php"
-          CANADAMB_RECONCILIATION_DIR="$dir" CANADAMB_RUN_ID="$run_id" php "$dir/apply.php"
-          REMOTE
-          } | timeout 290 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" \
-            -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' | tee "$dir/receipt.log"
-          private_domains
-          mkdir -p "$RUNNER_TEMP/directory-reconciliation"
-          sed -n 's/^RECONCILIATION_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/receipt.json"
-          jq -e -s 'length == 1 and .[0].input == 218 and ([.[0].packets[].rows[]] | length) == 217 and (.[0].excluded | length) == 1 and (.[0].coverage.communities | length) == 28' "$RUNNER_TEMP/directory-reconciliation/receipt.json" > /dev/null
-          jq '{approval, input, excluded, packets: [.packets[] | {packet, input, published, cross_source_holds, existing_directory_unchanged, by_community}], coverage}' "$RUNNER_TEMP/directory-reconciliation/receipt.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: approved-218-directory-import-receipt
-          path: ${{ runner.temp }}/directory-reconciliation/receipt.json
-          if-no-files-found: error
-          retention-days: 30
-  review:
-    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
-    runs-on: ubuntu-24.04
-    timeout-minutes: 22
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - name: Review 1477 saved leads and save five checkpoints
-        shell: bash
+      - name: Extract and screen one bounded Places slice
         env:
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
-          set -Eeuo pipefail
-          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-          python3 -m venv "$RUNNER_TEMP/business-review"
-          "$RUNNER_TEMP/business-review/bin/pip" --quiet --retries 1 install 'requests==2.32.5' 'beautifulsoup4==4.14.3'
-          "$RUNNER_TEMP/business-review/bin/python" docs/business-import-candidates/overture-round-two/review-final-archived-businesses.py
+          python3 -m venv "$RUNNER_TEMP/places-env"
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: manitoba-1477-archive-review
-          path: docs/business-import-candidates/overture-round-two/final-archive-review/
-          if-no-files-found: warn
-          retention-days: 30
+          name: overture-brandon-virden-review-groups
+          path: overture-review/
+          if-no-files-found: error
+          retention-days: 14
