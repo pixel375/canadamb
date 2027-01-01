@@ -1,122 +1,25 @@
-name: Publish the approved Manitoba directory packets
+name: Overture Places Brandon and Virden review
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  apply:
-    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
+  extract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    environment: hostinger-prelaunch
-    concurrency:
-      group: canadamb-production-prelaunch-deploy
-      cancel-in-progress: false
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Validate and publish the three approved source packets
-        shell: bash
+      - name: Extract and screen one bounded Places slice
         env:
-          GH_TOKEN: ${{ github.token }}
-          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
-          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
-          SSH_USER: ${{ vars.HOSTINGER_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
-          set -Eeuo pipefail
-          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 47a91d4c4ee82fc8460909b06b6e63da894dff9c ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == 883993d9e50b0f96071f32e2bd373bb26bf0b885 ]]
-          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
-             -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
-          private_domains() {
-            for host in canadamb.ca brandonmb.ca; do
-              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host/")
-              [[ "$status" == 403 ]]
-              printf '%s guest HTTP %s\n' "$host" "$status"
-            done
-          }
-          private_domains
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
-          root=docs/business-import-candidates
-          round="$root/overture-round-two"
-          approval=50017e471daba4b5725f31e6572f86dc57234e68
-          gh api "repos/$GITHUB_REPOSITORY/git/trees/$approval?recursive=1" > "$dir/approved-tree.json"
-          for approved in businesses.csv apache-review.csv cc0-review.csv verified-provenance.csv sparse-source.zip; do
-            expected=$(jq -er --arg path "$round/$approved" '.tree[] | select(.path == $path and .type == "blob") | .sha' "$dir/approved-tree.json")
-            [[ $(git hash-object "$round/$approved") == "$expected" ]]
-          done
-          python3 - "$round" <<'PY'
-          import csv, json, sys, zipfile
-          from pathlib import Path
-          root=Path(sys.argv[1])
-          with (root/'verified-provenance.csv').open() as f:
-              provenance={r['external_key']:r for r in csv.DictReader(f)}
-          grouped=set()
-          for filename,term,total in [('businesses.csv','CDLA-Permissive-2.0',345),('apache-review.csv','Apache-2.0',8),('cc0-review.csv','CC0-1.0',3)]:
-              with (root/filename).open() as f:
-                  ids=[r['external_key'] for r in csv.DictReader(f)]
-              assert len(ids)==len(set(ids))==total and not (grouped & set(ids))
-              for key in ids:
-                  row=provenance[key]
-                  assert row['source_release']=='2026-12-16.0' and set(json.loads(row['licenses_by_dataset']).values())=={term}
-              grouped.update(ids)
-          assert len(grouped)==356
-          with zipfile.ZipFile(root/'sparse-source.zip') as archive:
-              for name in ['Foursquare-NOTICE.html','Apache-2.0.txt','CC0-1.0.txt']:
-                  assert len(archive.read(name))>1000
-          PY
-          {
-            for spec in cdla:businesses.csv apache:apache-review.csv cc0:cc0-review.csv; do
-              name=${spec%%:*}
-              file="$round/${spec#*:}"
-              printf '%s=%s\n' "$name" "$(base64 -w0 "$file")"
-              read -r digest _ < <(sha256sum "$file")
-              printf '%s_sha=%s\n' "$name" "$digest"
-            done
-            printf 'script=%s\n' "$(base64 -w0 "$root/production-reconciliation/approved-round-two-apply.php")"
-            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
-            cat <<'REMOTE'
-          set -Eeuo pipefail
-          umask 077
-          app="$HOME/domains/canadamb.ca/canadamb-app"
-          [[ -d "$app" && ! -L "$app/update.lock" && ! -L "$app/release.lock" ]]
-          exec 8>"$app/update.lock"
-          flock -w 60 8
-          exec 9>"$app/release.lock"
-          flock -w 60 9
-          active=$(readlink -e "$app/current")
-          [[ "$active" == "$app/releases/883993d9e50b0f96071f32e2bd373bb26bf0b885" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
-          cd "$active"
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          grep -Fq '$otherSources as $source' resources/views/business/show.blade.php
-          for packet in cdla apache cc0; do
-            printf '%s' "${!packet}" | base64 --decode > "$dir/$packet.csv"
-            digest_name="${packet}_sha"
-            printf '%s\n' "${!digest_name}" > "$dir/$packet.sha256"
-          done
-          printf '%s' "$script" | base64 --decode > "$dir/apply.php"
-          CANADAMB_RECONCILIATION_DIR="$dir" CANADAMB_RUN_ID="$run_id" php "$dir/apply.php"
-          REMOTE
-          } | timeout 290 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" \
-            -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' | tee "$dir/receipt.log"
-          private_domains
-          mkdir -p "$RUNNER_TEMP/directory-reconciliation"
-          sed -n 's/^RECONCILIATION_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/receipt.json"
-          jq -e -s 'length == 1 and (.[0] | map(.input) == [345,8,3] and all(.[]; (.rows | length) == .input and .existing_directory_unchanged))' "$RUNNER_TEMP/directory-reconciliation/receipt.json" > /dev/null
-          jq 'map({packet, input, published, attribution, held: .dry_run.held, cross_source_holds, existing_directory_unchanged, by_community})'  "$RUNNER_TEMP/directory-reconciliation/receipt.json"
+          python3 -m venv "$RUNNER_TEMP/places-env"
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
         with:
-          name: approved-round-two-import-receipt
-          path: ${{ runner.temp }}/directory-reconciliation/receipt.json
+          name: overture-brandon-virden-review-groups
+          path: overture-review/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
