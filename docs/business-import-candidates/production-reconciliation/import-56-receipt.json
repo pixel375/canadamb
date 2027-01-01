@@ -1,0 +1,347 @@
+{
+  "approval": "0205cdca3d5f25977bd2205fa2ff19a26f46cede",
+  "input": 56,
+  "dry_run": {
+    "would_create": 56,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 56 branches. Skipped 0 duplicates.",
+      "Dry run: no records retained."
+    ]
+  },
+  "import": {
+    "would_create": 56,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 56 branches. Skipped 0 duplicates."
+    ]
+  },
+  "published": 56,
+  "existing_directory_unchanged": true,
+  "media_imported": 0,
+  "business_media_available": true,
+  "by_community": {
+    "Flin Flon": {
+      "published_unclaimed": 7
+    },
+    "La Salle": {
+      "published_unclaimed": 1
+    },
+    "Lorette": {
+      "published_unclaimed": 1
+    },
+    "Mitchell": {
+      "published_unclaimed": 1
+    },
+    "Oakbank": {
+      "published_unclaimed": 1
+    },
+    "Ste. Anne": {
+      "published_unclaimed": 12
+    },
+    "The Pas": {
+      "published_unclaimed": 23
+    },
+    "Thompson": {
+      "published_unclaimed": 10
+    }
+  },
+  "rows": [
+    {
+      "external_key": "fc9084da-f767-4446-81b7-54573b0591f4",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9690a0e0-0be0-478d-85e5-836e2a72557b",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a0790199-b8f8-423a-b087-35561e1eaf41",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7d67dd33-1859-4a5f-a850-fd1094d6d223",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bbc39518-bfda-4ee6-8ba7-f5cf0d02ad28",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8ea6ee59-6564-4aed-82c4-c213feb885d5",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d8042edd-1891-40ff-aa9b-5874adea201f",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5a1b4fe2-1749-4139-87f9-a4d088089de2",
+      "community": "La Salle",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5feda43b-1403-4700-9267-be832c42b64e",
+      "community": "Lorette",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "20e4bf93-b041-46ff-9a7f-cdc78a06cf52",
+      "community": "Mitchell",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "91d4006b-7fb8-414c-adc4-44c77f4dede1",
+      "community": "Oakbank",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "58d7f997-29c9-499d-a10c-f5d291d79c4f",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b5356dbf-030c-4528-8511-57199166708c",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e3b23445-1fce-47c5-9614-5d339a358a2a",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7d81b207-b9e7-4150-9eff-efc505a72aa5",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "2afc5aa5-2c01-4589-89d5-ac25b72d37ae",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dee450ac-a452-4e41-8933-0098cff9a617",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d584fadc-3d7e-4b25-bdee-f100cfc70391",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "962f0d58-3224-4cd1-bc05-67263c113071",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e51a1baf-ba2f-43e5-930c-91cf1f4606f7",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7ea92e62-164e-4ed1-85c4-d7b2c5c110e5",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "35d81b96-2654-4986-9595-e16cc50e0a66",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3b25f156-0e59-4f75-80c7-8e36bf80d3d4",
+      "community": "Ste. Anne",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "14975a78-7620-4129-af91-d863ab25c5be",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9275f03a-4172-42f5-8bbc-530131322a6b",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ef41e049-0cd8-4099-8f14-4ad90c8cf142",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d839f542-edf6-42ec-9091-b6c24f2f5da8",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d03702fa-182d-417a-a450-3ea8411476ce",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "acc73c22-c79e-4563-8061-90e8e14b6029",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6a6c2ed4-3c94-4212-bae4-80c61f60ee37",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6917b26e-8170-42ef-8e00-d2feec71ed60",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "06eec19a-12bd-4f3b-989d-756bcfe98356",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "85c4f353-fb39-4c6d-912e-4312b28dff8f",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f9dbcf85-e456-41de-b09d-64848ca77f69",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f1447822-6076-4276-820d-97f908e179e2",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "6077e3fc-fdd0-40ff-9a38-cf4f0b7d00ad",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1ba652bf-93fc-4c14-b7c0-a5b7ec8e4775",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c367ff30-6d15-4412-8337-29f7d853f57f",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "1d624ff0-a6f5-456b-a6c1-cb43260a4ed2",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bb68588b-f5d8-4b79-a921-b427276cacde",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4e247ebb-024d-4990-a63f-7564d600b4fc",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "86933853-e68a-4220-9add-2dfbf949f9af",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e47270b3-17ac-4409-bb41-a59d12e966a6",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "14efa957-71a1-42e3-b740-a2773cb75e8c",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "81d57ff9-4794-4342-bcd2-e47f46887589",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5ae412d5-8fa9-4be0-8dce-c774ec930bd6",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "2db02702-6d5f-4547-940a-c9412129e5f8",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "10a65d5f-6032-4a0b-a6fd-63073034f370",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "414ef9b5-bef9-48ef-b33a-615c4bf92133",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "54eea3a9-b433-43fb-a65a-5d9b11c245f2",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a0fc6b85-045a-415d-b4d6-924a16ef62a9",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "696b3065-c8d2-488c-8848-4c47bf5d2fd3",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "93c1bc31-fe60-404b-90c2-2d348d442a45",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4229a34b-ed40-4b85-9745-4d17f16ae9fc",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d4710814-e11a-4451-bdd9-ddb2c18888c9",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "170a792d-6bce-4c0d-9638-977f681abfae",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    }
+  ],
+  "workflow_run": "https://github.com/pixel375/canadamb/actions/runs/53096117078",
+  "guarded_job": "https://github.com/pixel375/canadamb/actions/runs/53096117078/job/164418394259",
+  "production_commit": "e62d59a2907740697612981fa97cb84792bc348d",
+  "approved_csv_sha256": "d1c88c11234b43f74f22247dbe4b593ba9c0b5eba33ecc02757b839646a232fe",
+  "guest_http_before_and_after": {
+    "canadamb.ca": [
+      403,
+      403
+    ],
+    "brandonmb.ca": [
+      403,
+      403
+    ]
+  }
+}
