@@ -1,0 +1,216 @@
+<?php
+
+use App\Models\Business;
+use App\Models\Location;
+use App\Support\Audit;
+use App\Support\BusinessMedia;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Symfony\Component\Console\Output\BufferedOutput;
+
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$kernel = $app->make(Kernel::class);
+$kernel->bootstrap();
+
+function check(bool $ok, string $message): void
+{
+    if (!$ok) {
+        throw new RuntimeException($message);
+    }
+}
+
+function readBatch(string $directory, string $file, int $count, string $sha): array
+{
+    $path = "$directory/$file";
+    check(hash_file('sha256', $path) === $sha, "Unexpected bytes for $file");
+    $handle = fopen($path, 'rb');
+    $header = fgetcsv($handle, escape: '');
+    check($header === explode(',', 'external_key,name,category,location,address,website,business_key,phone,public_email,description,hours,logo,cover,image'), 'Unexpected CSV columns');
+    $rows = [];
+    while (($values = fgetcsv($handle, escape: '')) !== false) {
+        $row = array_combine($header, $values);
+        $key = $row['external_key'];
+        check(!isset($rows[$key]) && Str::isUuid($key)
+            && $row['business_key'] === '' && $row['logo'] === '' && $row['cover'] === '' && $row['image'] === '', 'Unapproved source key, grouping or media');
+        $rows[$key] = $row;
+    }
+    fclose($handle);
+    check(count($rows) === $count, "Unexpected row count in $file");
+    return $rows;
+}
+
+function snapshot(string $table, bool $lock = false): array
+{
+    $query = DB::table($table)->limit(5001);
+    if ($table === 'business_memberships') {
+        $query->orderBy('business_id')->orderBy('user_id');
+    } else {
+        $query->orderBy('id');
+    }
+    $rows = ($lock ? $query->lockForUpdate() : $query)->get();
+    check($rows->count() <= 5000, 'Directory snapshot bound exceeded');
+    return $table === 'business_memberships'
+        ? $rows->keyBy(fn ($row) => $row->business_id.':'.$row->user_id)->all()
+        : $rows->keyBy('id')->all();
+}
+
+function importer(Kernel $kernel, array $meta, string $file, bool $dryRun): array
+{
+    $output = new BufferedOutput();
+    $arguments = ['file' => $file, '--pending' => true, '--source' => $meta['name'],
+        '--license' => $meta['license'], '--url' => $meta['url']];
+    if ($dryRun) {
+        $arguments['--dry-run'] = true;
+    }
+    $code = $kernel->call('businesses:import', $arguments, $output);
+    $lines = trim($output->fetch());
+    echo $lines, PHP_EOL;
+    check($code === 0 && preg_match('/Created (\d+) branches\. Skipped (\d+) duplicates\./', $lines, $found) === 1,
+        'Importer did not complete the guarded batch');
+    preg_match('/Held (\d+) rows? for duplicate review\./', $lines, $held);
+    return ['would_create' => (int) $found[1], 'existing_source_ids' => (int) $found[2],
+        'held' => (int) ($held[1] ?? 0), 'output' => explode("\n", $lines)];
+}
+
+function unchanged(array $before, string $table): void
+{
+    $after = snapshot($table);
+    foreach ($before as $id => $record) {
+        $new = $after[$id] ?? null;
+        check($record == $new, "Unexpected existing $table change");
+    }
+}
+
+$directory = getenv('CANADAMB_RECONCILIATION_DIR');
+$approval = '0205cdca3d5f25977bd2205fa2ff19a26f46cede';
+$approved = readBatch($directory, 'expansion.csv', 56, 'd1c88c11234b43f74f22247dbe4b593ba9c0b5eba33ecc02757b839646a232fe');
+$combined = "$directory/approved.csv";
+$csv = fopen($combined, 'xb');
+fputcsv($csv, array_keys(reset($approved)), escape: '');
+foreach ($approved as $row) {
+    fputcsv($csv, $row, escape: '');
+}
+fclose($csv);
+
+function heldKeys(array $receipt): array
+{
+    $held = [];
+    foreach ($receipt['output'] as $line) {
+        if (preg_match('/^Review row \d+ \[([0-9a-f-]{36})\]/D', $line, $match)) {
+            $held[] = $match[1];
+        }
+    }
+    sort($held);
+    check(count(array_unique($held)) === $receipt['held'], 'Duplicate review output did not identify each held source key');
+    return $held;
+}
+
+$receipt = DB::transaction(function () use ($approval, $approved, $kernel, $combined) {
+    $meta = ['name' => 'Overture Maps Places', 'license' => 'CDLA-Permissive-2.0', 'url' => 'https://docs.overturemaps.org/guides/places/'];
+    $tables = ['businesses', 'business_locations', 'business_sources', 'business_import_runs',
+        'business_memberships', 'business_claims', 'business_profile_media'];
+    $before = [];
+    foreach ($tables as $table) {
+        if (Schema::hasTable($table)) {
+            $before[$table] = snapshot($table, lock: true);
+        }
+    }
+    $source = DB::table('business_sources')->where('name', $meta['name'])->sole();
+    check($source->url === $meta['url'] && $source->license === $meta['license'], 'Approved source provenance differs');
+    $slugs = array_unique(array_column($approved, 'location'));
+    $places = Location::selectable()->whereIn('slug', $slugs)->get()->keyBy('slug');
+    check($places->count() === count($slugs)
+        && $places['the-pas-gbboh']?->name === 'The Pas'
+        && $places['thompson']?->name === 'Thompson',
+
+        'An approved canonical community mapping differs from production');
+
+    echo "Production dry run of the exact approved 56-business packet\n";
+    $dry = importer($kernel, $meta, $combined, true);
+    foreach ($before as $table => $rows) {
+        check(snapshot($table) == $rows, 'Dry run retained a directory change');
+    }
+    $held = heldKeys($dry);
+    $existing = [];
+    foreach ($before['business_locations'] as $branch) {
+        if ((int) $branch->source_id === (int) $source->id && isset($approved[$branch->external_key])) {
+            $existing[$branch->external_key] = true;
+        }
+    }
+    $eligible = array_diff_key($approved, $existing, array_fill_keys($held, true));
+    check(count($eligible) === $dry['would_create'] && count($existing) === $dry['existing_source_ids']
+        && count($held) === $dry['held'], 'Rehearsal did not account for all 56 approvals');
+
+    $saved = null;
+    if ($eligible) {
+        echo "Importing the approved rows with the existing pending importer\n";
+        $saved = importer($kernel, $meta, $combined, false);
+        check(heldKeys($saved) === $held && $saved['would_create'] === count($eligible)
+            && $saved['existing_source_ids'] === count($existing), 'Actual import decisions differ from the production dry run');
+    }
+
+    $newRows = DB::table('business_locations as branch')
+        ->join('businesses as profile', 'profile.id', '=', 'branch.business_id')
+        ->where('branch.source_id', $source->id)->whereIn('branch.external_key', array_keys($eligible))
+        ->get(['branch.id as branch_id', 'branch.external_key', 'branch.location_id', 'branch.address', 'branch.location_status',
+            'branch.imported_at', 'profile.id', 'profile.status', 'profile.name', 'profile.category', 'profile.website', 'profile.phone',
+            'profile.description', 'profile.public_email', 'profile.hours']);
+    $ids = $newRows->pluck('id')->unique()->values()->all();
+    check($newRows->count() === count($eligible) && count($ids) === count($eligible), 'Unexpected new branch or profile count');
+    $byKey = $newRows->keyBy('external_key');
+    foreach ($eligible as $key => $input) {
+        $row = $byKey->get($key);
+        check($row && !isset($before['businesses'][$row->id]) && !isset($before['business_locations'][$row->branch_id])
+            && $row->status === 'pending' && $row->location_status === 'imported_address' && $row->imported_at !== null
+            && (int) $row->location_id === (int) $places[$input['location']]->id, 'New branch differs from its approved identity or pending state');
+        foreach (['name', 'category', 'address', 'website', 'phone', 'description', 'public_email', 'hours'] as $field) {
+            $value = trim($input[$field]);
+            check($row->$field === ($value === '' ? null : $value), 'Saved profile field differs from the exact approved CSV');
+        }
+    }
+
+    if ($ids) {
+        check(!DB::table('business_memberships')->whereIn('business_id', $ids)->exists()
+            && !DB::table('business_claims')->whereIn('business_id', $ids)->exists()
+            && (!Schema::hasTable('business_verifications') || !DB::table('business_verifications')->whereIn('business_id', $ids)->exists()), 'New profiles have ownership or verification records');
+    }
+    foreach ($newRows as $row) {
+        $business = Business::findOrFail($row->id);
+        check($business->status === 'pending' && $business->isUnclaimedImport(), 'Publication eligibility changed');
+        $business->update(['status' => 'active']);
+        Audit::record('business.approved', null, context: ['business' => $row->id,
+            'notes' => 'Guarded publication of owner-approved unclaimed Overture import.',
+            'source_key' => $row->external_key, 'approval_commit' => $approval,
+            'workflow_run' => getenv('CANADAMB_RUN_ID')]);
+    }
+
+    foreach ($before as $table => $rows) {
+        unchanged($rows, $table);
+        $additions = match ($table) {
+            'businesses', 'business_locations' => count($eligible),
+            'business_import_runs' => $saved ? 1 : 0,
+            default => 0,
+        };
+        check(count(snapshot($table)) === count($rows) + $additions, "Unexpected total in $table");
+    }
+    check(Business::unclaimedImports()->whereIn('id', $ids)->where('status', 'active')->count() === count($eligible),
+        'The new profiles are not all active and unclaimed');
+
+    $byCommunity = [];
+    $rows = [];
+    foreach ($approved as $key => $input) {
+        $place = $places[$input['location']]->name;
+        $state = isset($eligible[$key]) ? 'published_unclaimed'
+            : (isset($existing[$key]) ? 'exact_source_exists_untouched' : 'held_for_duplicates');
+        $byCommunity[$place][$state] = ($byCommunity[$place][$state] ?? 0) + 1;
+        $rows[] = ['external_key' => $key, 'community' => $place, 'result' => $state];
+    }
+    ksort($byCommunity);
+    return ['approval' => $approval, 'input' => count($approved), 'dry_run' => $dry, 'import' => $saved,
+        'published' => count($eligible), 'existing_directory_unchanged' => true, 'media_imported' => 0,
+        'business_media_available' => BusinessMedia::enabled(), 'by_community' => $byCommunity, 'rows' => $rows];
+});
+echo 'RECONCILIATION_JSON ', json_encode($receipt, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), PHP_EOL;
