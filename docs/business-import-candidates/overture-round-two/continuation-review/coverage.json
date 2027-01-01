@@ -1,40 +1,40 @@
 {
-  "reviewed": 450,
+  "reviewed": 600,
   "original_backlog": 3477,
-  "remaining": 3027,
-  "standard_rows": 105,
+  "remaining": 2877,
+  "standard_rows": 137,
   "separately_licensed_rows": 0,
   "outcome_counts": {
-    "owner_approval_required": 105,
-    "held_sources": 112,
-    "held_corroboration": 196,
+    "owner_approval_required": 137,
+    "held_sources": 146,
+    "held_corroboration": 266,
+    "held_premises": 47,
     "excluded_outside_scope": 3,
-    "held_premises": 33,
     "held_operations": 1
   },
   "reviewed_communities": {
-    "portage-la-prairie": 35,
-    "steinbach": 35,
-    "winkler": 35,
-    "winnipeg": 345
+    "portage-la-prairie": 49,
+    "steinbach": 49,
+    "winkler": 49,
+    "winnipeg": 453
   },
   "ready_communities": {
     "portage-la-prairie": 9,
-    "steinbach": 9,
-    "winkler": 6,
-    "winnipeg": 81
+    "steinbach": 11,
+    "winkler": 10,
+    "winnipeg": 107
   },
   "ready_win_array": {
     "winnipeg-academy": 2,
-    "winnipeg-corydon": 12,
-    "winnipeg-downtown": 11,
-    "winnipeg-exchange": 9,
-    "winnipeg-osborne": 7,
-    "winnipeg-saint-boniface": 8,
-    "winnipeg-selkirk-avenue": 8,
-    "winnipeg-st-james": 9,
+    "winnipeg-corydon": 15,
+    "winnipeg-downtown": 15,
+    "winnipeg-exchange": 12,
+    "winnipeg-osborne": 9,
+    "winnipeg-saint-boniface": 11,
+    "winnipeg-selkirk-avenue": 11,
+    "winnipeg-st-james": 13,
     "winnipeg-west-broadway": 1,
-    "winnipeg-west-end": 14
+    "winnipeg-west-end": 18
   },
-  "csv_sha256": "4766faf934429050d5ae4d09199e227108c50ed0b55f50e4e63fe5b1eb1735f4"
+  "csv_sha256": "788e733d1ae051e047f27cb7398bf4bee97106196cbfca8037ec16b64f9ace11"
 }
