@@ -1,0 +1,804 @@
+{
+  "release": "2026-12-16.0",
+  "bounds_lon_lat": {
+    "mitchell": [
+      -96.78051,
+      49.51348,
+      -96.7404,
+      49.5495
+    ],
+    "stony-mountain": [
+      -97.23488,
+      50.07454,
+      -97.20168,
+      50.10116
+    ],
+    "la-salle": [
+      -97.28136,
+      49.67855,
+      -97.23922,
+      49.71117
+    ],
+    "oakbank": [
+      -96.87032,
+      49.92605,
+      -96.81454,
+      49.9492
+    ],
+    "lorette": [
+      -96.88988,
+      49.728,
+      -96.8459,
+      49.7555
+    ],
+    "niverville": [
+      -97.06498,
+      49.58717,
+      -97.02079,
+      49.61339
+    ],
+    "steinbach": [
+      -96.745,
+      49.49,
+      -96.634,
+      49.56
+    ],
+    "winkler": [
+      -98,
+      49.155,
+      -97.887,
+      49.213
+    ],
+    "portage-la-prairie": [
+      -98.345,
+      49.945,
+      -98.234,
+      50.006
+    ],
+    "winnipeg-exchange": [
+      -97.145,
+      49.893,
+      -97.124,
+      49.905
+    ],
+    "winnipeg-downtown": [
+      -97.161,
+      49.881,
+      -97.128,
+      49.894
+    ],
+    "winnipeg-west-end": [
+      -97.19,
+      49.881,
+      -97.151,
+      49.902
+    ],
+    "winnipeg-west-broadway": [
+      -97.172,
+      49.876,
+      -97.145,
+      49.884
+    ],
+    "winnipeg-osborne": [
+      -97.15,
+      49.869,
+      -97.133,
+      49.881
+    ],
+    "winnipeg-corydon": [
+      -97.185,
+      49.866,
+      -97.138,
+      49.872
+    ],
+    "winnipeg-academy": [
+      -97.209,
+      49.87,
+      -97.171,
+      49.878
+    ],
+    "winnipeg-saint-boniface": [
+      -97.116,
+      49.881,
+      -97.1,
+      49.901
+    ],
+    "winnipeg-selkirk-avenue": [
+      -97.156,
+      49.907,
+      -97.116,
+      49.92
+    ],
+    "winnipeg-st-james": [
+      -97.251,
+      49.874,
+      -97.192,
+      49.9
+    ]
+  },
+  "source": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=places/type=place/*.parquet",
+  "official_client_version": "2.2.1",
+  "places_in_bounds": 15806,
+  "places_by_bounding_box": {
+    "mitchell": 39,
+    "stony-mountain": 40,
+    "la-salle": 46,
+    "oakbank": 154,
+    "lorette": 115,
+    "niverville": 193,
+    "steinbach": 1040,
+    "winkler": 806,
+    "portage-la-prairie": 820,
+    "winnipeg-exchange": 2298,
+    "winnipeg-downtown": 2845,
+    "winnipeg-west-end": 2054,
+    "winnipeg-west-broadway": 564,
+    "winnipeg-osborne": 808,
+    "winnipeg-corydon": 575,
+    "winnipeg-academy": 261,
+    "winnipeg-saint-boniface": 431,
+    "winnipeg-selkirk-avenue": 755,
+    "winnipeg-st-james": 1962
+  },
+  "ambiguous_or_missing_target_locality": 483,
+  "source_completeness": {
+    "mitchell": {
+      "matched_locality": 12,
+      "has_name": 12,
+      "has_taxonomy": 9,
+      "has_website": 7,
+      "has_phone": 12,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 8,
+      "has_manitoba_street_address": 12
+    },
+    "stony-mountain": {
+      "matched_locality": 9,
+      "has_name": 9,
+      "has_taxonomy": 8,
+      "has_website": 7,
+      "has_phone": 7,
+      "has_operating_status": 1,
+      "source_open": 1,
+      "source_closed": 0,
+      "confidence_085": 4,
+      "has_manitoba_street_address": 9
+    },
+    "la-salle": {
+      "matched_locality": 13,
+      "has_name": 13,
+      "has_taxonomy": 13,
+      "has_website": 10,
+      "has_phone": 11,
+      "has_operating_status": 1,
+      "source_open": 1,
+      "source_closed": 0,
+      "confidence_085": 9,
+      "has_manitoba_street_address": 13
+    },
+    "oakbank": {
+      "matched_locality": 44,
+      "has_name": 44,
+      "has_taxonomy": 40,
+      "has_website": 36,
+      "has_phone": 39,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 21,
+      "has_manitoba_street_address": 44
+    },
+    "lorette": {
+      "matched_locality": 47,
+      "has_name": 47,
+      "has_taxonomy": 43,
+      "has_website": 31,
+      "has_phone": 44,
+      "has_operating_status": 3,
+      "source_open": 3,
+      "source_closed": 0,
+      "confidence_085": 18,
+      "has_manitoba_street_address": 46
+    },
+    "niverville": {
+      "matched_locality": 184,
+      "has_name": 184,
+      "has_taxonomy": 178,
+      "has_website": 149,
+      "has_phone": 168,
+      "has_operating_status": 4,
+      "source_open": 3,
+      "source_closed": 1,
+      "confidence_085": 111,
+      "has_manitoba_street_address": 176
+    },
+    "steinbach": {
+      "matched_locality": 1013,
+      "has_name": 1013,
+      "has_taxonomy": 984,
+      "has_website": 761,
+      "has_phone": 947,
+      "has_operating_status": 28,
+      "source_open": 28,
+      "source_closed": 0,
+      "confidence_085": 545,
+      "has_manitoba_street_address": 989
+    },
+    "winkler": {
+      "matched_locality": 777,
+      "has_name": 777,
+      "has_taxonomy": 755,
+      "has_website": 587,
+      "has_phone": 723,
+      "has_operating_status": 25,
+      "source_open": 25,
+      "source_closed": 0,
+      "confidence_085": 438,
+      "has_manitoba_street_address": 757
+    },
+    "portage-la-prairie": {
+      "matched_locality": 769,
+      "has_name": 769,
+      "has_taxonomy": 750,
+      "has_website": 533,
+      "has_phone": 706,
+      "has_operating_status": 26,
+      "source_open": 26,
+      "source_closed": 0,
+      "confidence_085": 406,
+      "has_manitoba_street_address": 746
+    },
+    "winnipeg-exchange": {
+      "matched_locality": 2282,
+      "has_name": 2282,
+      "has_taxonomy": 2188,
+      "has_website": 1629,
+      "has_phone": 1992,
+      "has_operating_status": 28,
+      "source_open": 28,
+      "source_closed": 0,
+      "confidence_085": 899,
+      "has_manitoba_street_address": 2216
+    },
+    "winnipeg-downtown": {
+      "matched_locality": 2816,
+      "has_name": 2816,
+      "has_taxonomy": 2725,
+      "has_website": 1893,
+      "has_phone": 2489,
+      "has_operating_status": 48,
+      "source_open": 48,
+      "source_closed": 0,
+      "confidence_085": 1137,
+      "has_manitoba_street_address": 2716
+    },
+    "winnipeg-west-end": {
+      "matched_locality": 2036,
+      "has_name": 2036,
+      "has_taxonomy": 1991,
+      "has_website": 1286,
+      "has_phone": 1858,
+      "has_operating_status": 26,
+      "source_open": 26,
+      "source_closed": 0,
+      "confidence_085": 902,
+      "has_manitoba_street_address": 1996
+    },
+    "winnipeg-west-broadway": {
+      "matched_locality": 559,
+      "has_name": 559,
+      "has_taxonomy": 552,
+      "has_website": 364,
+      "has_phone": 511,
+      "has_operating_status": 4,
+      "source_open": 4,
+      "source_closed": 0,
+      "confidence_085": 241,
+      "has_manitoba_street_address": 550
+    },
+    "winnipeg-osborne": {
+      "matched_locality": 803,
+      "has_name": 803,
+      "has_taxonomy": 781,
+      "has_website": 553,
+      "has_phone": 747,
+      "has_operating_status": 13,
+      "source_open": 13,
+      "source_closed": 0,
+      "confidence_085": 315,
+      "has_manitoba_street_address": 791
+    },
+    "winnipeg-corydon": {
+      "matched_locality": 570,
+      "has_name": 570,
+      "has_taxonomy": 561,
+      "has_website": 402,
+      "has_phone": 541,
+      "has_operating_status": 17,
+      "source_open": 17,
+      "source_closed": 0,
+      "confidence_085": 254,
+      "has_manitoba_street_address": 567
+    },
+    "winnipeg-academy": {
+      "matched_locality": 260,
+      "has_name": 260,
+      "has_taxonomy": 255,
+      "has_website": 171,
+      "has_phone": 244,
+      "has_operating_status": 5,
+      "source_open": 5,
+      "source_closed": 0,
+      "confidence_085": 118,
+      "has_manitoba_street_address": 251
+    },
+    "winnipeg-saint-boniface": {
+      "matched_locality": 430,
+      "has_name": 430,
+      "has_taxonomy": 420,
+      "has_website": 298,
+      "has_phone": 396,
+      "has_operating_status": 5,
+      "source_open": 5,
+      "source_closed": 0,
+      "confidence_085": 193,
+      "has_manitoba_street_address": 421
+    },
+    "winnipeg-selkirk-avenue": {
+      "matched_locality": 752,
+      "has_name": 752,
+      "has_taxonomy": 737,
+      "has_website": 428,
+      "has_phone": 706,
+      "has_operating_status": 18,
+      "source_open": 18,
+      "source_closed": 0,
+      "confidence_085": 353,
+      "has_manitoba_street_address": 741
+    },
+    "winnipeg-st-james": {
+      "matched_locality": 1947,
+      "has_name": 1947,
+      "has_taxonomy": 1904,
+      "has_website": 1465,
+      "has_phone": 1785,
+      "has_operating_status": 55,
+      "source_open": 53,
+      "source_closed": 2,
+      "confidence_085": 1044,
+      "has_manitoba_street_address": 1910
+    }
+  },
+  "rejections_by_locality_before_cap": {
+    "mitchell": {
+      "low_or_invalid_confidence": 4,
+      "previously_reviewed_source_id": 5,
+      "outside_directory_scope": 3
+    },
+    "stony-mountain": {
+      "previously_reviewed_source_id": 3,
+      "low_or_invalid_confidence": 5,
+      "missing_invalid_or_conflicting_street_address": 1
+    },
+    "la-salle": {
+      "previously_reviewed_source_id": 7,
+      "low_or_invalid_confidence": 4,
+      "missing_business_contact": 1
+    },
+    "oakbank": {
+      "previously_reviewed_source_id": 14,
+      "low_or_invalid_confidence": 23,
+      "missing_invalid_or_conflicting_street_address": 3,
+      "outside_directory_scope": 4
+    },
+    "lorette": {
+      "previously_reviewed_source_id": 11,
+      "low_or_invalid_confidence": 29,
+      "missing_business_contact": 1,
+      "missing_invalid_or_conflicting_street_address": 2,
+      "outside_directory_scope": 3
+    },
+    "niverville": {
+      "low_or_invalid_confidence": 73,
+      "missing_invalid_or_conflicting_street_address": 12,
+      "previously_reviewed_source_id": 79,
+      "outside_directory_scope": 17,
+      "explicitly_closed": 1,
+      "duplicate": 1
+    },
+    "steinbach": {
+      "low_or_invalid_confidence": 468,
+      "outside_directory_scope": 89,
+      "missing_invalid_or_conflicting_street_address": 22,
+      "previously_reviewed_source_id": 60,
+      "known_or_explicit_residential": 3,
+      "missing_business_contact": 1,
+      "duplicate": 12
+    },
+    "winkler": {
+      "missing_invalid_or_conflicting_street_address": 16,
+      "low_or_invalid_confidence": 339,
+      "outside_directory_scope": 66,
+      "known_or_explicit_residential": 2,
+      "previously_reviewed_source_id": 60,
+      "missing_business_contact": 2,
+      "duplicate": 8
+    },
+    "portage-la-prairie": {
+      "low_or_invalid_confidence": 363,
+      "previously_reviewed_source_id": 60,
+      "outside_directory_scope": 76,
+      "missing_business_contact": 5,
+      "missing_invalid_or_conflicting_street_address": 16,
+      "known_or_explicit_residential": 5,
+      "duplicate": 13
+    },
+    "winnipeg-exchange": {
+      "low_or_invalid_confidence": 1383,
+      "previously_reviewed_source_id": 4,
+      "outside_directory_scope": 208,
+      "known_or_explicit_residential": 4,
+      "missing_invalid_or_conflicting_street_address": 26,
+      "missing_business_contact": 4,
+      "duplicate": 11
+    },
+    "winnipeg-downtown": {
+      "low_or_invalid_confidence": 1679,
+      "outside_directory_scope": 281,
+      "known_or_explicit_residential": 12,
+      "previously_reviewed_source_id": 16,
+      "missing_invalid_or_conflicting_street_address": 53,
+      "missing_business_contact": 10,
+      "duplicate": 75
+    },
+    "winnipeg-west-end": {
+      "outside_directory_scope": 201,
+      "low_or_invalid_confidence": 1134,
+      "missing_invalid_or_conflicting_street_address": 25,
+      "previously_reviewed_source_id": 13,
+      "missing_business_contact": 5,
+      "missing_source_identity_or_name": 1,
+      "known_or_explicit_residential": 7,
+      "duplicate": 198
+    },
+    "winnipeg-west-broadway": {
+      "low_or_invalid_confidence": 318,
+      "outside_directory_scope": 47,
+      "missing_business_contact": 1,
+      "missing_source_identity_or_name": 1,
+      "missing_invalid_or_conflicting_street_address": 9,
+      "known_or_explicit_residential": 2,
+      "previously_reviewed_source_id": 3,
+      "duplicate": 73
+    },
+    "winnipeg-osborne": {
+      "outside_directory_scope": 58,
+      "known_or_explicit_residential": 2,
+      "low_or_invalid_confidence": 488,
+      "missing_invalid_or_conflicting_street_address": 5,
+      "previously_reviewed_source_id": 4,
+      "duplicate": 81
+    },
+    "winnipeg-corydon": {
+      "low_or_invalid_confidence": 316,
+      "missing_invalid_or_conflicting_street_address": 3,
+      "outside_directory_scope": 22,
+      "known_or_explicit_residential": 2,
+      "previously_reviewed_source_id": 5,
+      "missing_business_contact": 3,
+      "duplicate": 31
+    },
+    "winnipeg-academy": {
+      "low_or_invalid_confidence": 142,
+      "outside_directory_scope": 16,
+      "duplicate": 6
+    },
+    "winnipeg-saint-boniface": {
+      "low_or_invalid_confidence": 237,
+      "missing_invalid_or_conflicting_street_address": 2,
+      "outside_directory_scope": 37,
+      "previously_reviewed_source_id": 1,
+      "known_or_explicit_residential": 2,
+      "missing_business_contact": 1,
+      "duplicate": 2
+    },
+    "winnipeg-selkirk-avenue": {
+      "low_or_invalid_confidence": 399,
+      "outside_directory_scope": 109,
+      "missing_invalid_or_conflicting_street_address": 5,
+      "previously_reviewed_source_id": 3,
+      "known_or_explicit_residential": 3,
+      "missing_business_contact": 2,
+      "duplicate": 9
+    },
+    "winnipeg-st-james": {
+      "low_or_invalid_confidence": 903,
+      "outside_directory_scope": 100,
+      "missing_invalid_or_conflicting_street_address": 39,
+      "missing_business_contact": 12,
+      "known_or_explicit_residential": 3,
+      "explicitly_closed": 2,
+      "duplicate": 83
+    }
+  },
+  "eligible_before_cap": 4389,
+  "eligible_by_locality_and_group_before_cap": {
+    "mitchell": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "stony-mountain": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "la-salle": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "oakbank": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "lorette": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "niverville": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "steinbach": {
+      "review_ready": 0,
+      "needs_verification": 358
+    },
+    "winkler": {
+      "review_ready": 0,
+      "needs_verification": 284
+    },
+    "portage-la-prairie": {
+      "review_ready": 0,
+      "needs_verification": 231
+    },
+    "winnipeg-exchange": {
+      "review_ready": 0,
+      "needs_verification": 642
+    },
+    "winnipeg-downtown": {
+      "review_ready": 0,
+      "needs_verification": 690
+    },
+    "winnipeg-west-end": {
+      "review_ready": 0,
+      "needs_verification": 452
+    },
+    "winnipeg-west-broadway": {
+      "review_ready": 0,
+      "needs_verification": 105
+    },
+    "winnipeg-osborne": {
+      "review_ready": 0,
+      "needs_verification": 165
+    },
+    "winnipeg-corydon": {
+      "review_ready": 0,
+      "needs_verification": 188
+    },
+    "winnipeg-academy": {
+      "review_ready": 0,
+      "needs_verification": 96
+    },
+    "winnipeg-saint-boniface": {
+      "review_ready": 0,
+      "needs_verification": 148
+    },
+    "winnipeg-selkirk-avenue": {
+      "review_ready": 0,
+      "needs_verification": 222
+    },
+    "winnipeg-st-james": {
+      "review_ready": 0,
+      "needs_verification": 805
+    }
+  },
+  "eligible_contact_completeness": {
+    "mitchell": {
+      "website": 0,
+      "phone": 0,
+      "both": 0
+    },
+    "stony-mountain": {
+      "website": 0,
+      "phone": 0,
+      "both": 0
+    },
+    "la-salle": {
+      "website": 1,
+      "phone": 1,
+      "both": 1
+    },
+    "oakbank": {
+      "website": 0,
+      "phone": 0,
+      "both": 0
+    },
+    "lorette": {
+      "website": 1,
+      "phone": 1,
+      "both": 1
+    },
+    "niverville": {
+      "website": 1,
+      "phone": 1,
+      "both": 1
+    },
+    "steinbach": {
+      "website": 302,
+      "phone": 350,
+      "both": 294
+    },
+    "winkler": {
+      "website": 235,
+      "phone": 279,
+      "both": 230
+    },
+    "portage-la-prairie": {
+      "website": 181,
+      "phone": 226,
+      "both": 176
+    },
+    "winnipeg-exchange": {
+      "website": 548,
+      "phone": 624,
+      "both": 530
+    },
+    "winnipeg-downtown": {
+      "website": 591,
+      "phone": 675,
+      "both": 576
+    },
+    "winnipeg-west-end": {
+      "website": 350,
+      "phone": 442,
+      "both": 340
+    },
+    "winnipeg-west-broadway": {
+      "website": 91,
+      "phone": 105,
+      "both": 91
+    },
+    "winnipeg-osborne": {
+      "website": 136,
+      "phone": 161,
+      "both": 132
+    },
+    "winnipeg-corydon": {
+      "website": 158,
+      "phone": 184,
+      "both": 154
+    },
+    "winnipeg-academy": {
+      "website": 80,
+      "phone": 95,
+      "both": 79
+    },
+    "winnipeg-saint-boniface": {
+      "website": 122,
+      "phone": 145,
+      "both": 119
+    },
+    "winnipeg-selkirk-avenue": {
+      "website": 157,
+      "phone": 220,
+      "both": 155
+    },
+    "winnipeg-st-james": {
+      "website": 726,
+      "phone": 791,
+      "both": 712
+    }
+  },
+  "candidate_cap": 5000,
+  "csv_rows": 4389,
+  "csv_rows_by_locality_and_group": {
+    "mitchell": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "stony-mountain": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "la-salle": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "oakbank": {
+      "review_ready": 0,
+      "needs_verification": 0
+    },
+    "lorette": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "niverville": {
+      "review_ready": 0,
+      "needs_verification": 1
+    },
+    "steinbach": {
+      "review_ready": 0,
+      "needs_verification": 358
+    },
+    "winkler": {
+      "review_ready": 0,
+      "needs_verification": 284
+    },
+    "portage-la-prairie": {
+      "review_ready": 0,
+      "needs_verification": 231
+    },
+    "winnipeg-exchange": {
+      "review_ready": 0,
+      "needs_verification": 642
+    },
+    "winnipeg-downtown": {
+      "review_ready": 0,
+      "needs_verification": 690
+    },
+    "winnipeg-west-end": {
+      "review_ready": 0,
+      "needs_verification": 452
+    },
+    "winnipeg-west-broadway": {
+      "review_ready": 0,
+      "needs_verification": 105
+    },
+    "winnipeg-osborne": {
+      "review_ready": 0,
+      "needs_verification": 165
+    },
+    "winnipeg-corydon": {
+      "review_ready": 0,
+      "needs_verification": 188
+    },
+    "winnipeg-academy": {
+      "review_ready": 0,
+      "needs_verification": 96
+    },
+    "winnipeg-saint-boniface": {
+      "review_ready": 0,
+      "needs_verification": 148
+    },
+    "winnipeg-selkirk-avenue": {
+      "review_ready": 0,
+      "needs_verification": 222
+    },
+    "winnipeg-st-james": {
+      "review_ready": 0,
+      "needs_verification": 805
+    }
+  },
+  "csv_rows_by_category": {
+    "arts": 291,
+    "health": 327,
+    "retail": 1062,
+    "services": 1819,
+    "food": 723,
+    "other": 63,
+    "trades": 69,
+    "agriculture": 35
+  },
+  "verification_needed_in_csv": {
+    "premises_verification": 4389,
+    "operations_verification": 4176
+  },
+  "licenses_in_csv": [
+    "CC0-1.0",
+    "CDLA-Permissive-2.0"
+  ],
+  "csv_sha256": {
+    "round-two-review-ready.csv": "33827e34d939f97280163be2fc165c2c7e5e870eb4c1ccd6d06c2444f000473a",
+    "round-two-needs-verification.csv": "90313159e8a42d6cce08b54408433c2d1d0e9f4e4c9e45e38bb9ac82e097e3d0"
+  }
+}

@@ -25,6 +25,8 @@ WINDOW_LOCALITIES = {window: SCOPE.get("window_localities", {}).get(window, wind
 EXCLUDED_ID_FILE = SCOPE.get("excluded_ids_file")
 EXCLUDED_IDS = set(Path(sys.argv[1]).with_name(EXCLUDED_ID_FILE).read_text().splitlines()) if EXCLUDED_ID_FILE else set()
 PRIORITISE_WEBSITES = SCOPE.get("prioritise_business_websites", False)
+MINIMUM_CONFIDENCE = SCOPE.get("minimum_confidence", .85)
+ALLOW_MISSING_CONTACT = SCOPE.get("allow_missing_contact", False)
 CANDIDATE_CAP = SCOPE.get("candidate_cap", 500)
 SCAN_CAP = SCOPE.get("scan_cap", 8000)
 FILE_PREFIX = SCOPE.get("file_prefix", "brandon-virden")
@@ -228,7 +230,7 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
         reason = "previously_reviewed_source_id"
     elif status in CLOSED_STATUSES:
         reason = "explicitly_closed"
-    elif confidence is None or confidence < .85 or confidence > 1:
+    elif confidence is None or confidence < MINIMUM_CONFIDENCE or confidence > 1:
         reason = "low_or_invalid_confidence"
     elif not oid or not name or not name.isprintable() or len(name) > 140 or not name[0].isalnum():
         reason = "missing_source_identity_or_name"
@@ -239,7 +241,7 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
         reason = "missing_invalid_or_conflicting_street_address"
     elif not cat:
         reason = "outside_directory_scope"
-    elif not (website or phone):
+    elif not ALLOW_MISSING_CONTACT and not (website or phone):
         reason = "missing_business_contact"
     elif not rights:
         reason = "unresolved_source_terms"
@@ -316,6 +318,8 @@ def group_counts(records):
 summary = {
     "release": RELEASE, "bounds_lon_lat": BOXES, "source": SOURCE,
     "official_client_version": package_version("overturemaps"),
+    "minimum_existence_confidence": MINIMUM_CONFIDENCE,
+    "allow_missing_contact_in_candidate_pool": ALLOW_MISSING_CONTACT,
     "places_in_bounds": len(rows), "places_by_bounding_box": downloaded_counts,
     "ambiguous_or_missing_target_locality": unmatched,
     "source_completeness": {city: {field: value for field, value in counts.items() if not field.startswith("rejected_")}
@@ -345,7 +349,7 @@ Provider attribution and terms: {ATTRIBUTION}.
 The review-ready CSV preserves the importer header. Each row has a corroborated commercial premise and is reported open in the Overture release. The separate verification CSV adds review fields and is unsuitable as direct importer input. Neither group has been approved for import.
 This packet is a filtered, recategorized and deduplicated transformation for review. No non-Places Overture data was used.
 The bounding boxes are search windows. A single Canadian address with a Manitoba region or Manitoba postal code and an exact matched locality is required.
-The extraction requires at least 0.85 existence confidence, a plausible commercial category and a business website or phone. It excludes explicitly closed and residential records, conflicting or incomplete records, unresolved licenses and duplicate IDs or likely duplicate locations.
+This extraction uses a {MINIMUM_CONFIDENCE} existence-confidence cutoff and a plausible commercial category. Missing source phone and website are {"allowed for candidate review" if ALLOW_MISSING_CONTACT else "excluded"}. It excludes explicitly closed and residential records, conflicting or incomplete records, unresolved licenses and duplicate IDs or likely duplicate locations.
 A missing operating status or missing commercial-premises corroboration sends a candidate to the verification CSV. These fields need independent review. The status from Overture does not establish operating hours or guarantee continued activity.
 The two CSVs share a {CANDIDATE_CAP}-row cap. Review-ready records come first and the remaining candidates are ranked by confidence and contact completeness with candidates interleaved across localities.
 Provenance is keyed by the exact Overture ID in external_key. Hours, descriptions, images, emails and branch grouping are intentionally blank.

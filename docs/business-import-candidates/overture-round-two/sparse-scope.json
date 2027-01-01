@@ -1,0 +1,55 @@
+{
+  "bounds_lon_lat": {
+    "mitchell": [
+      -96.805,
+      49.463,
+      -96.725,
+      49.566
+    ],
+    "stony-mountain": [
+      -97.269,
+      50.058,
+      -97.167,
+      50.12
+    ],
+    "la-salle": [
+      -97.31,
+      49.661,
+      -97.217,
+      49.735
+    ],
+    "oakbank": [
+      -96.914,
+      49.893,
+      -96.78,
+      49.985
+    ],
+    "lorette": [
+      -96.925,
+      49.714,
+      -96.827,
+      49.771
+    ],
+    "niverville": [
+      -97.092,
+      49.565,
+      -97.004,
+      49.645
+    ]
+  },
+  "candidate_cap": 1000,
+  "scan_cap": 5000,
+  "file_prefix": "round-two-sparse-followup",
+  "canonical_locations": {
+    "mitchell": "mitchell-garqy",
+    "stony-mountain": "stony-mountain-gbarx",
+    "la-salle": "la-salle-gaofz",
+    "oakbank": "oakbank-gatug",
+    "lorette": "lorette-gaple",
+    "niverville": "niverville-gatgy"
+  },
+  "excluded_ids_file": "excluded-reviewed-ids.txt",
+  "minimum_confidence": 0.7,
+  "allow_missing_contact": true,
+  "prioritise_business_websites": true
+}
