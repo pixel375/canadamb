@@ -21,10 +21,14 @@ NOTICE = "https://opensource.foursquare.com/places-notice-txt/"
 DEFAULT_BOXES = {"brandon": (-100.08, 49.78, -99.82, 49.93), "virden": (-100.98, 49.81, -100.88, 49.89)}
 SCOPE = json.loads(Path(sys.argv[1]).read_text()) if len(sys.argv) == 2 else {}
 BOXES = SCOPE.get("bounds_lon_lat", DEFAULT_BOXES)
+WINDOW_LOCALITIES = {window: SCOPE.get("window_localities", {}).get(window, window) for window in BOXES}
+EXCLUDED_ID_FILE = SCOPE.get("excluded_ids_file")
+EXCLUDED_IDS = set(Path(sys.argv[1]).with_name(EXCLUDED_ID_FILE).read_text().splitlines()) if EXCLUDED_ID_FILE else set()
+PRIORITISE_WEBSITES = SCOPE.get("prioritise_business_websites", False)
 CANDIDATE_CAP = SCOPE.get("candidate_cap", 500)
 SCAN_CAP = SCOPE.get("scan_cap", 8000)
 FILE_PREFIX = SCOPE.get("file_prefix", "brandon-virden")
-LOCALITY_SUFFIX = re.compile(r",\s*(?:" + "|".join(re.escape(city.replace("-", " ")) for city in BOXES) + r")\b", re.I)
+LOCALITY_SUFFIX = re.compile(r",\s*(?:" + "|".join(re.escape(city.replace("-", " ")) for city in sorted(set(WINDOW_LOCALITIES.values()))) + r")\b", re.I)
 GROUPS = ("review_ready", "needs_verification")
 CLOSED_STATUSES = {"permanently_closed", "temporarily_closed", "closed"}
 CATEGORIES = {
@@ -173,7 +177,7 @@ def read_places():
                         props.get("basic_category"), taxonomy.get("primary"), taxonomy.get("hierarchy"),
                         props.get("confidence"), props.get("operating_status"), props.get("addresses"),
                         props.get("websites"), props.get("phones"), json.dumps(props.get("sources") or []),
-                        lon, lat,
+                        lon, lat, city,
                     ))
             counts[city] = len(rows) - start
     return rows, counts
@@ -183,18 +187,18 @@ rows, downloaded_counts = read_places()
 stats = {city: Counter() for city in BOXES}
 unmatched = 0
 qualified = []
-for oid, version, name, basic, primary, hierarchy, confidence, status, addresses, websites, phones, raw_sources, lon, lat in rows:
+for oid, version, name, basic, primary, hierarchy, confidence, status, addresses, websites, phones, raw_sources, lon, lat, window in rows:
     addresses = addresses or []
-    localities = {key(clean(a.get("locality"))).replace(" ", "-") for a in addresses} & BOXES.keys()
-    if len(localities) != 1:
+    city = WINDOW_LOCALITIES[window]
+    localities = {key(clean(a.get("locality"))).replace(" ", "-") for a in addresses} & set(WINDOW_LOCALITIES.values())
+    if localities != {city}:
         unmatched += 1
         continue
-    city = next(iter(localities))
-    xmin, ymin, xmax, ymax = BOXES[city]
+    xmin, ymin, xmax, ymax = BOXES[window]
     if not (xmin <= lon <= xmax and ymin <= lat <= ymax):
         unmatched += 1
         continue
-    counts = stats[city]
+    counts = stats[window]
     counts["matched_locality"] += 1
     name = clean(name)
     website, phone = public_website(websites), public_phone(phones)
@@ -220,7 +224,9 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
     proof = evidence(city, address, name, cat)
     sources = json.loads(raw_sources or "[]")
     rights = known_license(sources)
-    if status in CLOSED_STATUSES:
+    if oid in EXCLUDED_IDS:
+        reason = "previously_reviewed_source_id"
+    elif status in CLOSED_STATUSES:
         reason = "explicitly_closed"
     elif confidence is None or confidence < .85 or confidence > 1:
         reason = "low_or_invalid_confidence"
@@ -241,7 +247,7 @@ for oid, version, name, basic, primary, hierarchy, confidence, status, addresses
         reported_open = status == "open"
         qualified.append({
             "external_key": oid, "name": name, "category": cat, "location": city, "address": address,
-            "website": website, "phone": phone, "operating_status": status or "", "confidence": confidence,
+            "review_area": window, "website": website, "phone": phone, "operating_status": status or "", "confidence": confidence,
             "source_release": RELEASE, "source_version": version, "primary_taxonomy": primary, "basic_category": basic,
             "licenses_by_dataset": json.dumps(rights, ensure_ascii=False), "sources": raw_sources,
             "commercial_evidence_url": proof, "source_reference": ATTRIBUTION,
@@ -256,22 +262,24 @@ pool = {city: [] for city in BOXES}
 seen_ids, seen_titles, seen_phones = set(), set(), set()
 for row in sorted(qualified, key=lambda r: (
     r["verification_status"] != "review_ready",
+    not bool(r["website"]) if PRIORITISE_WEBSITES else False,
     -r["confidence"],
     not bool(r["website"] and r["phone"]),
     r["operations_verification"] != "overture_reports_open",
     r["external_key"],
 )):
     city, address = row["location"], street(row["address"])
+    window = row["review_area"]
     title = (city, address, key(row["name"]))
     phone = (city, address, row["phone"])
     if row["external_key"] in seen_ids or title in seen_titles or (row["phone"] and phone in seen_phones):
-        stats[city]["rejected_duplicate"] += 1
+        stats[window]["rejected_duplicate"] += 1
         continue
     seen_ids.add(row["external_key"])
     seen_titles.add(title)
     if row["phone"]:
         seen_phones.add(phone)
-    pool[city].append(row)
+    pool[window].append(row)
 
 def interleave_localities(group):
     by_city = {city: [r for r in values if r["verification_status"] == group] for city, values in pool.items()}
@@ -291,7 +299,7 @@ assert len({r["external_key"] for r in selected}) == len(selected)
 
 out = Path("overture-review")
 out.mkdir()
-verification_fields = ["verification_status", "premises_verification", "operations_verification",
+verification_fields = ["review_area", "verification_status", "premises_verification", "operations_verification",
                        "operating_status", "confidence", "licenses_by_dataset", "commercial_evidence_url"]
 files = {
     "review_ready": f"{FILE_PREFIX}-review-ready.csv",
@@ -319,7 +327,7 @@ summary = {
         "phone": sum(bool(r["phone"]) for r in values), "both": sum(bool(r["website"] and r["phone"]) for r in values)}
         for city, values in pool.items()},
     "candidate_cap": CANDIDATE_CAP, "csv_rows": len(selected),
-    "csv_rows_by_locality_and_group": {city: group_counts([r for r in selected if r["location"] == city]) for city in BOXES},
+    "csv_rows_by_locality_and_group": {city: group_counts([r for r in selected if r["review_area"] == city]) for city in BOXES},
     "csv_rows_by_category": dict(Counter(r["category"] for r in selected)),
     "verification_needed_in_csv": {field: sum(r[field] == "needs_verification" for r in selected)
         for field in ("premises_verification", "operations_verification")},
@@ -371,3 +379,4 @@ for term in summary["licenses_in_csv"]:
     "attribution_url": ATTRIBUTION,
     "documents": documents,
 }, indent=2) + "\n", encoding="utf-8")
+

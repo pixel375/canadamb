@@ -1,6 +1,6 @@
 # Final Manitoba archive review
 
-All 1,500 archived expansion candidates have a recorded disposition. This last pass reviewed the remaining 483 leads and prepared [19 businesses in six communities](businesses.csv). The [review ledger](review-ledger.csv) records 456 holds and eight exclusions. The [final importer dry run](dry-run.txt) would create 19 branches, with zero duplicates or writes against a disposable snapshot of 795 approved records. Two likely collisions were held after screening. The batch awaits owner approval and production duplicate checks.
+All 1,500 archived expansion candidates have a recorded disposition. This last pass reviewed the remaining 483 leads and prepared [19 businesses in six communities](businesses.csv). The [review ledger](review-ledger.csv) records 456 holds and eight exclusions. The [final importer dry run](dry-run.txt) would create 19 branches, with zero duplicates or writes against a disposable snapshot of 795 approved records. Two likely collisions were held after screening. The owner approved the exact 19 records. All 19 were published as unclaimed after the [guarded production dry run](https://github.com/pixel375/canadamb/actions/runs/53204840101) found zero duplicate holds. Both portals retained the preview password gate.
 
 [Per-record provenance](provenance.csv) preserves the Overture source IDs, release 2026-12-16.0, and CDLA-Permissive-2.0 terms. The [original archive](../source-artifact.zip) contains the licence and attribution. Optional unverified fields are blank.
 

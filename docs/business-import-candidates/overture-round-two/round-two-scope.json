@@ -1,0 +1,147 @@
+{
+  "bounds_lon_lat": {
+    "mitchell": [
+      -96.78051,
+      49.51348,
+      -96.7404,
+      49.5495
+    ],
+    "stony-mountain": [
+      -97.23488,
+      50.07454,
+      -97.20168,
+      50.10116
+    ],
+    "la-salle": [
+      -97.28136,
+      49.67855,
+      -97.23922,
+      49.71117
+    ],
+    "oakbank": [
+      -96.87032,
+      49.92605,
+      -96.81454,
+      49.9492
+    ],
+    "lorette": [
+      -96.88988,
+      49.728,
+      -96.8459,
+      49.7555
+    ],
+    "niverville": [
+      -97.06498,
+      49.58717,
+      -97.02079,
+      49.61339
+    ],
+    "steinbach": [
+      -96.745,
+      49.49,
+      -96.634,
+      49.56
+    ],
+    "winkler": [
+      -98,
+      49.155,
+      -97.887,
+      49.213
+    ],
+    "portage-la-prairie": [
+      -98.345,
+      49.945,
+      -98.234,
+      50.006
+    ],
+    "winnipeg-exchange": [
+      -97.145,
+      49.893,
+      -97.124,
+      49.905
+    ],
+    "winnipeg-downtown": [
+      -97.161,
+      49.881,
+      -97.128,
+      49.894
+    ],
+    "winnipeg-west-end": [
+      -97.19,
+      49.881,
+      -97.151,
+      49.902
+    ],
+    "winnipeg-west-broadway": [
+      -97.172,
+      49.876,
+      -97.145,
+      49.884
+    ],
+    "winnipeg-osborne": [
+      -97.15,
+      49.869,
+      -97.133,
+      49.881
+    ],
+    "winnipeg-corydon": [
+      -97.185,
+      49.866,
+      -97.138,
+      49.872
+    ],
+    "winnipeg-academy": [
+      -97.209,
+      49.87,
+      -97.171,
+      49.878
+    ],
+    "winnipeg-saint-boniface": [
+      -97.116,
+      49.881,
+      -97.1,
+      49.901
+    ],
+    "winnipeg-selkirk-avenue": [
+      -97.156,
+      49.907,
+      -97.116,
+      49.92
+    ],
+    "winnipeg-st-james": [
+      -97.251,
+      49.874,
+      -97.192,
+      49.9
+    ]
+  },
+  "window_localities": {
+    "winnipeg-exchange": "winnipeg",
+    "winnipeg-downtown": "winnipeg",
+    "winnipeg-west-end": "winnipeg",
+    "winnipeg-west-broadway": "winnipeg",
+    "winnipeg-osborne": "winnipeg",
+    "winnipeg-corydon": "winnipeg",
+    "winnipeg-academy": "winnipeg",
+    "winnipeg-saint-boniface": "winnipeg",
+    "winnipeg-selkirk-avenue": "winnipeg",
+    "winnipeg-st-james": "winnipeg"
+  },
+  "scan_cap": 70000,
+  "candidate_cap": 5000,
+  "file_prefix": "round-two",
+  "canonical_locations": {
+    "mitchell": "mitchell-garqy",
+    "stony-mountain": "stony-mountain-gbarx",
+    "la-salle": "la-salle-gaofz",
+    "oakbank": "oakbank-gatug",
+    "lorette": "lorette-gaple",
+    "niverville": "niverville-gatgy",
+    "steinbach": "steinbach",
+    "winkler": "winkler",
+    "portage-la-prairie": "portage-la-prairie",
+    "winnipeg": "winnipeg"
+  },
+  "excluded_ids_file": "excluded-reviewed-ids.txt",
+  "prioritise_business_websites": true
+}

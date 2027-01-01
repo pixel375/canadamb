@@ -1,0 +1,149 @@
+{
+  "approval": "7d25ee26ea81816aacde5dbac626738101d2e42f",
+  "input": 19,
+  "dry_run": {
+    "would_create": 19,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 19 branches. Skipped 0 duplicates.",
+      "Dry run: no records retained."
+    ]
+  },
+  "import": {
+    "would_create": 19,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 19 branches. Skipped 0 duplicates."
+    ]
+  },
+  "published": 19,
+  "existing_directory_unchanged": true,
+  "media_imported": 0,
+  "business_media_available": true,
+  "by_community": {
+    "Dauphin": {
+      "published_unclaimed": 7
+    },
+    "Killarney": {
+      "published_unclaimed": 2
+    },
+    "Minnedosa": {
+      "published_unclaimed": 2
+    },
+    "Stonewall": {
+      "published_unclaimed": 3
+    },
+    "Swan River": {
+      "published_unclaimed": 3
+    },
+    "Thompson": {
+      "published_unclaimed": 2
+    }
+  },
+  "rows": [
+    {
+      "external_key": "4e326e8e-d4b0-4fed-9c4b-a30c575f6478",
+      "community": "Killarney",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d2b556e3-8bfa-4488-ae32-d2bd694011a1",
+      "community": "Killarney",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3b746e9b-3ae6-4261-bc61-f586ef340a00",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9286c73f-6e5a-4fae-b328-dff2b7eec0cf",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "38b4adeb-fb0f-4f98-9930-dffefe4aa033",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "de31cfa7-f746-4df5-b72f-a8bbac3df5ce",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8ae0e00c-a1cf-435a-bed3-38a8281d75cd",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "64fc5db8-5bc4-4b14-9e4d-ac68ec9a4aef",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dbb56e03-886c-480b-b6d6-b900e3864d5d",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dd1b007e-171d-4a3f-a90c-c850261ccf78",
+      "community": "Minnedosa",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b86530bb-3668-4349-9910-94e08be0a603",
+      "community": "Minnedosa",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "dc8016db-feb6-4872-b4be-bdf88475c2ab",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7a37787f-75b8-43d7-858e-1621a297be76",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "765305c7-8fd7-484c-bbac-1344bcf2c538",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "79f17fe3-0639-467e-a5d8-802cd4dec0e8",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9dcb315b-31fa-41da-b47a-d46afae3921c",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e1852a16-707d-4eb3-883e-f1e9784c0179",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "407126bd-74b7-45bf-b380-8a03cbf59138",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "795f50c6-8de5-4071-afc0-1e4a442f8cf6",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    }
+  ],
+  "production_run": "https://github.com/pixel375/canadamb/actions/runs/53204840101",
+  "release": "v0.9.383",
+  "release_commit": "883993d9e50b0f96071f32e2bd373bb26bf0b885",
+  "guest_http_status": {
+    "canadamb.ca": 403,
+    "brandonmb.ca": 403
+  }
+}
