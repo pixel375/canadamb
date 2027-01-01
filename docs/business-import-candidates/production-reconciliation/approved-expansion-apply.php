@@ -3,6 +3,7 @@
 use App\Models\Business;
 use App\Models\Location;
 use App\Support\Audit;
+use App\Support\BusinessMedia;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -43,10 +44,17 @@ function readBatch(string $directory, string $file, int $count, string $sha): ar
 
 function snapshot(string $table, bool $lock = false): array
 {
-    $query = DB::table($table)->orderBy('id')->limit(5001);
+    $query = DB::table($table)->limit(5001);
+    if ($table === 'business_memberships') {
+        $query->orderBy('business_id')->orderBy('user_id');
+    } else {
+        $query->orderBy('id');
+    }
     $rows = ($lock ? $query->lockForUpdate() : $query)->get();
     check($rows->count() <= 5000, 'Directory snapshot bound exceeded');
-    return $rows->keyBy('id')->all();
+    return $table === 'business_memberships'
+        ? $rows->keyBy(fn ($row) => $row->business_id.':'.$row->user_id)->all()
+        : $rows->keyBy('id')->all();
 }
 
 function importer(Kernel $kernel, array $meta, string $file, bool $dryRun): array
@@ -207,6 +215,6 @@ $receipt = DB::transaction(function () use ($approval, $approved, $follow, $kern
     ksort($byCommunity);
     return ['approval' => $approval, 'input' => count($approved), 'dry_run' => $dry, 'import' => $saved,
         'published' => count($eligible), 'existing_directory_unchanged' => true, 'media_imported' => 0,
-        'by_community' => $byCommunity, 'rows' => $rows];
+        'business_media_available' => BusinessMedia::enabled(), 'by_community' => $byCommunity, 'rows' => $rows];
 });
 echo 'RECONCILIATION_JSON ', json_encode($receipt, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), PHP_EOL;

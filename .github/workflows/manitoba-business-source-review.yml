@@ -28,7 +28,7 @@ jobs:
           set -Eeuo pipefail
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 11d057851af2fcf1891cfd861b9faddb62587af6 ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 4da5d672be4a243a3214f410a652f9f3b00dd68e ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == e62d59a2907740697612981fa97cb84792bc348d ]]
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
              -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
@@ -76,7 +76,8 @@ jobs:
           private_domains
           mkdir -p "$RUNNER_TEMP/directory-reconciliation"
           sed -n 's/^RECONCILIATION_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/receipt.json"
-          jq '{approval, input, dry_run, import, published, existing_directory_unchanged, media_imported, by_community}' "$RUNNER_TEMP/directory-reconciliation/receipt.json"
+          jq -e -s 'length == 1 and .[0].input == 79 and (.[0].rows | length) == 79' "$RUNNER_TEMP/directory-reconciliation/receipt.json" > /dev/null
+          jq '{approval, input, dry_run, import, published, existing_directory_unchanged, media_imported, business_media_available, by_community}'  "$RUNNER_TEMP/directory-reconciliation/receipt.json"
       - uses: actions/upload-artifact@v4
         with:
           name: approved-79-directory-import-receipt
