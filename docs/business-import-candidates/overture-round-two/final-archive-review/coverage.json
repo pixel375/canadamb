@@ -1,0 +1,29 @@
+{
+  "reviewed": 296,
+  "original_backlog": 1477,
+  "remaining": 1181,
+  "standard_rows": 49,
+  "separately_licensed_rows": 0,
+  "outcome_counts": {
+    "held_sources": 105,
+    "held_corroboration": 103,
+    "excluded_outside_scope": 18,
+    "owner_approval_required": 49,
+    "held_premises": 21
+  },
+  "reviewed_communities": {
+    "steinbach": 59,
+    "winnipeg": 237
+  },
+  "ready_communities": {
+    "steinbach": 1,
+    "winnipeg": 48
+  },
+  "ready_win_array": {
+    "winnipeg-downtown": 11,
+    "winnipeg-exchange": 13,
+    "winnipeg-st-james": 18,
+    "winnipeg-west-end": 6
+  },
+  "csv_sha256": "fdf559f785bafa37ac0824c1ab41d9c40cf305dab5386b2a15cf480aa41aa734"
+}
