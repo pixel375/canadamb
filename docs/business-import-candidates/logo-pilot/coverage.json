@@ -1,0 +1,10 @@
+{
+  "approved_source_rows": 534,
+  "rows_with_supported_domain": 383,
+  "distinct_domains": 312,
+  "pilot_domains": 100,
+  "pilot_communities": 22,
+  "shared_domains_in_pilot": 16,
+  "api_lookups_performed": 0,
+  "cleared_images": 0
+}
