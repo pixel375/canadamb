@@ -1,36 +1,36 @@
 {
-  "reviewed": 440,
+  "reviewed": 660,
   "original_backlog": 2577,
-  "remaining": 2137,
-  "standard_rows": 92,
+  "remaining": 1917,
+  "standard_rows": 135,
   "separately_licensed_rows": 2,
   "outcome_counts": {
-    "held_sources": 184,
-    "excluded_outside_scope": 9,
-    "held_corroboration": 119,
-    "owner_approval_required": 92,
-    "held_premises": 33,
+    "held_sources": 274,
+    "excluded_outside_scope": 11,
+    "held_corroboration": 193,
+    "owner_approval_required": 135,
+    "held_premises": 44,
     "verified_separate_attribution": 2,
     "held_operations": 1
   },
   "reviewed_communities": {
-    "portage-la-prairie": 47,
-    "steinbach": 47,
-    "winkler": 47,
-    "winnipeg": 299
+    "portage-la-prairie": 75,
+    "steinbach": 74,
+    "winkler": 74,
+    "winnipeg": 437
   },
   "ready_communities": {
     "portage-la-prairie": 7,
-    "steinbach": 13,
-    "winkler": 13,
-    "winnipeg": 59
+    "steinbach": 17,
+    "winkler": 18,
+    "winnipeg": 93
   },
   "ready_win_array": {
     "winnipeg-corydon": 3,
-    "winnipeg-downtown": 17,
-    "winnipeg-exchange": 14,
-    "winnipeg-st-james": 17,
-    "winnipeg-west-end": 8
+    "winnipeg-downtown": 24,
+    "winnipeg-exchange": 20,
+    "winnipeg-st-james": 31,
+    "winnipeg-west-end": 15
   },
-  "csv_sha256": "0e98ffdeb420e92cd174000d7b0ebea82b88931ad89c21e72431eb3dcba1947d"
+  "csv_sha256": "25ed430549ff37236a6a9777db04a5bdb044bd75c46cf1122bf5aeb1ee0402e0"
 }
