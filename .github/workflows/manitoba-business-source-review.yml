@@ -1,25 +1,85 @@
-name: Overture Places Brandon and Virden review
+name: Reconcile approved Overture batches and publish eligible unclaimed profiles
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  extract:
+  apply:
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
+    environment: hostinger-prelaunch
+    concurrency:
+      group: canadamb-production-prelaunch-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract and screen one bounded Places slice
+      - name: Run guarded directory reconciliation on the private v0.9.381 release
+        shell: bash
         env:
-          PIP_DISABLE_PIP_VERSION_CHECK: '1'
+          GH_TOKEN: ${{ github.token }}
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
-          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
+          set -Eeuo pipefail
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == e62d59a2907740697612981fa97cb84792bc348d ]]
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
+             -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          private_domains() {
+            for host in canadamb.ca brandonmb.ca; do
+              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host/")
+              [[ "$status" == 403 ]]
+              printf '%s guest HTTP %s\n' "$host" "$status"
+            done
+          }
+          private_domains
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          root=docs/business-import-candidates
+          {
+            printf 'brandon=%s\n' "$(base64 -w0 "$root/overture-brandon-virden/dry-run.csv")"
+            printf 'six=%s\n' "$(base64 -w0 "$root/overture-six-communities/review-candidates.csv")"
+            printf 'follow=%s\n' "$(base64 -w0 "$root/overture-six-communities/follow-up-candidates.csv")"
+            printf 'script=%s\n' "$(base64 -w0 "$root/production-reconciliation/reconcile.php")"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            cat <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          [[ -d "$app" && ! -L "$app/update.lock" && ! -L "$app/release.lock" ]]
+          exec 8>"$app/update.lock"
+          flock -w 60 8
+          exec 9>"$app/release.lock"
+          flock -w 60 9
+          active=$(readlink -e "$app/current")
+          [[ "$active" == "$app/releases/e62d59a2907740697612981fa97cb84792bc348d" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
+          cd "$active"
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s' "$brandon" | base64 --decode > "$dir/brandon-virden.csv"
+          printf '%s' "$six" | base64 --decode > "$dir/six-communities.csv"
+          printf '%s' "$follow" | base64 --decode > "$dir/follow-up.csv"
+          printf '%s' "$script" | base64 --decode > "$dir/reconcile.php"
+          CANADAMB_RECONCILIATION_DIR="$dir" CANADAMB_RUN_ID="$run_id" php "$dir/reconcile.php"
+          REMOTE
+          } | timeout 290 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" \
+            -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' | tee "$dir/receipt.log"
+          private_domains
+          mkdir -p "$RUNNER_TEMP/directory-reconciliation"
+          sed -n 's/^RECONCILIATION_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/receipt.json"
+          jq '{approved_rows, approved_before_production, unapproved_follow_up, new_pending_import, published, untargeted_existing_data_unchanged, by_community}' "$RUNNER_TEMP/directory-reconciliation/receipt.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: overture-brandon-virden-review-groups
-          path: overture-review/
+          name: private-directory-reconciliation
+          path: ${{ runner.temp }}/directory-reconciliation/receipt.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
