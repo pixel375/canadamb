@@ -33,3 +33,7 @@ The [complete source archive](source-artifact.zip) contains the review candidate
 ## First reviewed expansion batch
 
 See the [58-business owner review packet](first-reviewed-batch/README.md) for the importer CSV, verification ledger, dry run and logo reuse checks.
+
+## Second reviewed expansion batch
+
+The [next 56-business packet](second-reviewed-batch/README.md) is ready for owner review, with evidence in eight communities.

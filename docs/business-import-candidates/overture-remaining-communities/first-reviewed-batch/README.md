@@ -21,6 +21,6 @@ The [verification ledger](verification-ledger.csv) includes the 58 corroborated 
 
 All 58 use Overture Places release 2026-12-16.0 under CDLA-Permissive-2.0. Source name `Overture Maps Places`. The previously unavailable [CC0 legal code](CC0-1.0.txt) is now archived for later provider-specific review. This CSV contains no CC0 rows. [Overture attribution](https://docs.overturemaps.org/attribution/#places) · [Creative Commons legal code](https://creativecommons.org/publicdomain/zero/1.0/legalcode)
 
-The [v0.9.381 rehearsal](dry-run.txt) simulated all 58 rows against a disposable database seeded with the 399 earlier approved source records. It found zero duplicate skips or holds and retained zero rows. This batch is awaiting owner approval and a fresh production duplicate check.
+The [v0.9.381 rehearsal](dry-run.txt) simulated all 58 rows against a disposable database seeded with the 399 earlier approved source records. It found zero duplicate skips or holds and retained zero rows. The owner approved this exact batch at `11d057851af2fcf1891cfd861b9faddb62587af6`. All 58 rows passed the production duplicate check and were published as active and unclaimed. [Production receipt](../../production-reconciliation/import-79.md)
 
 The [logo ledger](logo-sources.csv) identifies official asset URLs where located and records the reuse status. The reviewed sources did not grant directory reuse rights. The CSV keeps the logo fields blank until reuse is confirmed and the existing independent media review is completed.
