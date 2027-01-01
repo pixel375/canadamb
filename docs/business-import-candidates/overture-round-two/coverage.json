@@ -1,0 +1,55 @@
+{
+  "original_capped_leads_recovered": 88,
+  "neighbourhood_and_regional_source_candidates": 4389,
+  "added_unique_sparse_candidates": 108,
+  "previously_reviewed_ids_excluded": 2360,
+  "candidate_ids_total": 4585,
+  "outcomes_recorded": 1108,
+  "unreviewed": 3477,
+  "outcomes": {
+    "excluded_outside_scope": 24,
+    "held_corroboration": 371,
+    "held_duplicate": 29,
+    "held_premises": 96,
+    "held_sources": 232,
+    "owner_approval_required": 345,
+    "verified_separate_attribution": 11
+  },
+  "ready_by_licence": {
+    "Apache-2.0": 8,
+    "CC0-1.0": 3,
+    "CDLA-Permissive-2.0": 345
+  },
+  "ready_by_community": {
+    "dauphin": 4,
+    "la-salle": 1,
+    "niverville": 6,
+    "portage-la-prairie": 21,
+    "steinbach": 23,
+    "thompson": 7,
+    "winkler": 23,
+    "winnipeg": 260
+  },
+  "ready_by_winnipeg_window": {
+    "winnipeg-academy": 27,
+    "winnipeg-corydon": 34,
+    "winnipeg-downtown": 44,
+    "winnipeg-exchange": 29,
+    "winnipeg-osborne": 26,
+    "winnipeg-saint-boniface": 18,
+    "winnipeg-selkirk-avenue": 27,
+    "winnipeg-st-james": 14,
+    "winnipeg-west-broadway": 13,
+    "winnipeg-west-end": 28
+  },
+  "separately_licensed_by_community": {
+    "la-salle": 1,
+    "lorette": 3,
+    "mitchell": 2,
+    "niverville": 2,
+    "oakbank": 2,
+    "stony-mountain": 1
+  },
+  "recovered_ready": 11,
+  "csv_sha256": "b32c32b1ef0f03a7430df53a287f2ba10a8aa53e598d389a7682ce6676ba099c"
+}

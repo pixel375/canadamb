@@ -1,36 +1,25 @@
-name: Overture directory round two
+name: Overture Places Brandon and Virden review
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   extract:
-    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        batch: [recovery, round-two]
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract bounded Overture Places slices
+      - name: Extract and screen one bounded Places slice
         env:
           PIP_DISABLE_PIP_VERSION_CHECK: '1'
-          BATCH: ${{ matrix.batch }}
         run: |
-          set -Eeuo pipefail
           python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps==2.2.1
-          scope="docs/business-import-candidates/overture-round-two/$BATCH-scope.json"
-          timeout 530 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py "$scope"
-          if [[ "$BATCH" == recovery ]]; then
-            python3 docs/business-import-candidates/overture-round-two/recover-archive-tail.py
-          fi
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
         with:
-          name: overture-directory-${{ matrix.batch }}
+          name: overture-brandon-virden-review-groups
           path: overture-review/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14

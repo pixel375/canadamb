@@ -1,0 +1,4 @@
+external_key,name,category,location,address,website,business_key,phone,public_email,description,hours,logo,cover,image
+14ccb472-d957-4e41-8286-d508c890aec9,McDonald's,food,oakbank-gatug,11 Co-op Dr.,,,,,,,,,
+d60df368-7ad3-4992-9c89-fd965e78299b,OAKBANK CONVENIENCE,retail,oakbank-gatug,530 MAIN STREET,https://www.esso.ca/en-ca/find-station/esso-oakbank-mb-esso-200303917,,,,,,,,
+81ac8cc2-5184-4755-8dcc-7217ccd9db58,Esso,retail,stony-mountain-gbarx,9158 QUARRY RD,https://www.esso.ca/en-ca/find-station/esso-stonymountain-mb-esso-200331492,,,,,,,,
