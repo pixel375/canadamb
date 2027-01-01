@@ -70,7 +70,7 @@ for (const unit of document.querySelectorAll('select[name="pay_unit"]')) {
 // Search and filter disclosures start closed on every viewport.
 // Progressive enhancement for management/search forms not already in details.
 for (const form of document.querySelectorAll('main form[method="get"], .admin-main form[method="get"]')) {
-    if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search, .browse-compact-selector')) continue;
+    if (form.closest('details') || form.matches('.market-quick-search, .header-search, .site-drawer-search, .browse-compact-selector, [data-keep-search-open]')) continue;
     if (!form.querySelector('input[type="search"], input[name="q"], select[name="sort"], select[name="status"], select[name="category"], input[name="reference"], select[name="location"], select[name="signup_location"]')) continue;
     const disclosure = document.createElement('details');
     disclosure.className = 'search-disclosure compact-search-disclosure';

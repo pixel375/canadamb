@@ -18,7 +18,7 @@
                 </form>
             </section>
         @else
-            <form class="panel form-stack" id="claim-location-search" method="get">
+            <form class="panel form-stack" id="claim-location-search" method="get" data-keep-search-open>
                 <label>Find another profile<input type="search" name="q" maxlength="100" value="{{ $search }}"></label>
                 <div><button class="button button-outline">Search</button></div>
                 <fieldset class="form-stack">
