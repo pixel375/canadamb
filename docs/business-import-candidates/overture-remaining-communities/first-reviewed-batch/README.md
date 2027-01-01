@@ -1,6 +1,6 @@
 # Manitoba business expansion for owner review
 
-The [importer CSV](independent-businesses.csv) contains 58 corroborated local business locations in 11 communities. Its SHA-256 is `f51784e5614c9952bb6c2ac86c1dfc651ad4c81c2fb2f484695826a81126d633`. The batch uses the canonical selectable community slugs in the earlier production catalogue check. It includes 53 verified public phone numbers and 32 websites or official location pages. Hours, emails and images are blank.
+The [importer CSV](independent-businesses.csv) contains 58 corroborated local business locations in 11 communities. Its SHA-256 is `313cc6a84f7723123ed7ab97fe3a2699d5929459c6b3360d184ae2247e37cb4e`. The batch uses the canonical selectable community slugs in the earlier production catalogue check. It includes 53 verified public phone numbers and 34 websites or official location pages. Hours, emails and images are blank.
 
 | Community | Rows |
 | --- | ---: |
