@@ -264,7 +264,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await request.locator('[name=authority_evidence]').fill('Private authority evidence for synthetic browser verification.');
         await request.locator('[name=authority_declaration]').check();
         await submit(member, request, 'Request verification', business);
-        await visible(member, 'Waiting for independent review.');
+        await visible(member, 'Waiting for review.');
         await visit(admin, main, '/admin/business-verifications');
         const businessReview = admin.locator('article').filter({ has: admin.getByRole('heading', { name: 'Professional Browser Business', exact: true }) });
         const businessForm = businessReview.locator('form');
