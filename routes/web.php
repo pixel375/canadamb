@@ -323,6 +323,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/account/business-disputes', [BusinessDisputeController::class, 'index']);
     Route::get('/businesses/{slug}/dispute', [BusinessDisputeController::class, 'create']);
     Route::post('/businesses/{slug}/dispute', [BusinessDisputeController::class, 'store'])->middleware('throttle:5,1,business-dispute');
+    Route::get('/businesses/{slug}/claim-locations', [BusinessController::class, 'claimLocations'])->middleware('throttle:30,1,business-claim-locations');
     Route::post('/businesses/{slug}/claim', [BusinessController::class, 'claim'])->middleware('throttle:8,1,business-claim')->middleware(VerifyTurnstile::class.':business-claim');
     Route::post('/account/business-claims/{claim}/withdraw', [BusinessController::class, 'withdrawClaim'])->whereNumber('claim')->middleware('throttle:8,1,business-claim-withdraw');
     Route::get('/account/businesses', [BusinessController::class, 'mine']);

@@ -112,6 +112,8 @@ The broader inventory remains a set of leads. Only the two Winnipeg candidates h
 Run `businesses:import` with `--dry-run --pending` on approved review input before any import. For this batch the source is `City of Winnipeg Business Licenses`, the URL is the municipal catalogue link above, and the attribution to supply as the licence text is `Contains information licensed under the Open Government Licence – Winnipeg`. Inspect branch creation and duplicates. A rejection identifies the failing row and rolls back the business changes. Any separately approved real import should use `--pending` so the existing independent review controls availability. A later file must not replace an owner-managed record.
 
 
+The importer holds potential matches for review using the same address, name, phone and website checks as business creation. Review lines include the CSV source identifier, matched profile and location IDs, and the matching fields. Source identifiers remain with their original branches. Held rows require review before they can be submitted as separate businesses. An exact repeat from the same source is skipped.
+
 ## Community coverage and review queue
 
 | Community | First source to evaluate | Coverage and reuse decision |

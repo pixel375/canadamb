@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Support\Audit;
 use App\Support\BusinessActors;
 use App\Support\BusinessDirectory;
+use App\Support\BusinessImportMatches;
 use App\Support\BusinessMedia;
 use App\Support\ListingPhotos;
 use Illuminate\Console\Command;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Throwable;
 
 class ImportBusinesses extends Command
@@ -91,9 +93,10 @@ class ImportBusinesses extends Command
                 || array_diff(array_slice($header, count($columns)), $optionalColumns)) {
                 throw new RuntimeException('CSV header does not match the import format.');
             }
-            [$created, $skipped] = DB::transaction(function () use ($stream, $source, $header, $photos, &$line, &$storedMedia, &$mediaApproval) {
+            [$created, $skipped, $held] = DB::transaction(function () use ($stream, $source, $header, $photos, &$line, &$storedMedia, &$mediaApproval) {
                 DB::table('business_sources')->where('id', $source->id)->lockForUpdate()->first();
-                $created = $skipped = 0;
+                $created = $skipped = $held = 0;
+                $matching = new BusinessImportMatches;
                 $groups = [];
                 $businessGroups = [];
                 while (($record = fgetcsv($stream, separator: ',', enclosure: '"', escape: '')) !== false) {
@@ -117,20 +120,18 @@ class ImportBusinesses extends Command
                     $distinct = BusinessDirectory::addressKey($row['name'], $row['address']);
                     $key = ($row['business_key'] ?? '') !== '' ? $row['business_key'] : null;
                     $existing = BusinessLocation::where(['source_id' => $source->id, 'external_key' => $row['external_key']])->first();
-                    $collision = BusinessDirectory::branchAtAddress($row['name'], $row['address'], $location->id);
-                    if ($existing && ((int) $existing->location_id !== (int) $location->id || $existing->address_key !== $distinct
+                    $collision = BusinessLocation::where(['location_id' => $location->id, 'address_key' => $distinct])->first();
+                    if ($existing && ((int) $existing->location_id !== (int) $location->id
+                        || ($existing->address_key !== $distinct && ! $matching->sameSourceBranch($existing, $row, $location))
                         || ($collision && ! $existing->is($collision)))) {
                         // A reused source key is not an ordinary duplicate. Reject the
                         // entire batch rather than silently hiding a changed branch.
                         throw new RuntimeException('Source branch identifier conflicts with a different location or address.');
                     }
-                    if ($existing || $collision) {
+                    if ($existing) {
                         if ($key !== null) {
                             // Explicit groups may only anchor to the same source's exact
                             // existing branch. Never merge claimed or unrelated profiles.
-                            if (! $existing || (int) $existing->location_id !== (int) $location->id || $existing->address_key !== $distinct) {
-                                throw new RuntimeException('Grouped branch conflicts with an existing record.');
-                            }
                             $business = Business::lockForUpdate()->findOrFail($existing->business_id);
                             $this->checkGroup($business, $row, (int) $source->id);
                             if (isset($groups[$key]) && $groups[$key] !== $business->id) {
@@ -143,6 +144,18 @@ class ImportBusinesses extends Command
                             $businessGroups[$business->id] = $key;
                         }
                         $skipped++;
+
+                        continue;
+                    }
+                    $matches = $matching->find($row, $location, $key, $businessGroups);
+                    if ($collision || $matches) {
+                        $references = array_map(fn ($match) => sprintf('business #%d, branch #%d (%s%s)', $match['business'], $match['branch'],
+                            implode(', ', $match['signals']), $match['closed'] ? ', closed' : ''), $matches);
+                        if ($collision && ! in_array($collision->id, array_column($matches, 'branch'), true)) {
+                            $references[] = sprintf('business #%d, branch #%d (existing address)', $collision->business_id, $collision->id);
+                        }
+                        $this->warn(sprintf('Review row %d [%s] — %s', $line, OutputFormatter::escape($row['external_key']), implode('; ', $references)));
+                        $held++;
 
                         continue;
                     }
@@ -170,19 +183,20 @@ class ImportBusinesses extends Command
                             $businessGroups[$business->id] = $key;
                         }
                     }
-                    $business->locations()->create([
+                    $branch = $business->locations()->create([
                         'location_id' => $location->id, 'address' => $row['address'], 'address_key' => $distinct,
                         'external_key' => $row['external_key'], 'source_id' => $source->id,
                         'location_status' => 'imported_address', 'imported_at' => now(),
                     ]);
+                    $matching->remember($business, $branch, $location);
                     $created++;
                 }
 
-                if ($created + $skipped === 0) {
+                if ($created + $skipped + $held === 0) {
                     throw new RuntimeException('No business records were supplied.');
                 }
 
-                return [$created, $skipped];
+                return [$created, $skipped, $held];
             });
             $committed = ! $this->option('dry-run');
         } catch (Throwable $exception) {
@@ -201,8 +215,11 @@ class ImportBusinesses extends Command
             }
         }
 
-        DB::table('business_import_runs')->where('id', $run)->update(compact('created', 'skipped') + ['status' => 'succeeded', 'updated_at' => now()]);
+        DB::table('business_import_runs')->where('id', $run)->update(['created' => $created, 'skipped' => $skipped + $held, 'status' => 'succeeded', 'updated_at' => now()]);
         $this->info("Created $created branches. Skipped $skipped duplicates.");
+        if ($held) {
+            $this->warn($held === 1 ? 'Held 1 row for duplicate review.' : "Held $held rows for duplicate review.");
+        }
 
         return self::SUCCESS;
     }

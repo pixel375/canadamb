@@ -83,12 +83,10 @@
                                 @else
                                     <input type="hidden" name="branch_ids[]" value="{{ $branches->first()->id }}">
                                 @endif
-                                @if(\App\Support\BusinessVerification::enabled())<x-business-verification-fields/>@endif
-                                <label>Business contact email<input type="email" name="contact_email" required maxlength="254" value="{{ old('contact_email') }}"></label>
-                                <label>Comment<textarea data-character-count name="evidence" required minlength="30" maxlength="2400" rows="4">{{ old('evidence') }}</textarea><small class="field-note" data-character-feedback></small></label>
-                                <x-turnstile action="business-claim" />
+                                @include('business.claim-fields')
                                 <button class="button button-primary">Claim business</button>
                             </form>
+                            <p class="mt-3"><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/businesses/'.$business->slug.'/claim-locations', $claimLocation ? ['branch_ids' => [$claimLocation]] : []) }}">Include locations on other profiles</a></p>
                         </details>
                     @elseif(auth()->check())
                         <a class="button button-primary" href="{{ request()->attributes->get('site')->isNetwork() ? '/email/verify' : '/account/verify-email' }}">Verify your email to claim this listing</a>

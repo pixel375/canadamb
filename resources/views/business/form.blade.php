@@ -60,9 +60,11 @@
                 <h2>Is this your business?</h2>
                 @foreach($matchCards as $match)
                     <article class="item-row">
-                        <div><h3>{{ $match['name'] }}</h3><p>{{ $match['address'] }} · {{ $match['community'] }}</p></div>
+                        <div><h3>{{ $match['name'] }}</h3><p>{{ $match['address'] }} · {{ $match['community'] }}@if($match['closed']) · Closed @endif</p></div>
                         <div class="inline-actions">
-                            @if($match['claim'])
+                            @if($match['closed'])
+                                <a class="button button-outline" href="{{ $match['url'] }}">Request reopening</a>
+                            @elseif($match['claim'])
                                 <a class="button button-outline" href="{{ $match['claim'] }}">Claim this business</a>
                             @else
                                 <a class="button button-outline" href="{{ $match['url'] }}">View business</a>

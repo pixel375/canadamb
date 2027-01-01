@@ -569,7 +569,7 @@ class BusinessDirectoryTest extends TestCase
         $file = tempnam(sys_get_temp_dir(), 'canadamb-group-');
         $options = ['file' => $file, '--source' => 'QA grouped source', '--license' => 'Test fixture', '--url' => 'https://example.test', '--pending' => true];
         try {
-            file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-2,Example Repair,services,elkhorn,456 Test Road,https://example.test,g-1\nb-3,Example Repair,services,brandon,999 Other Road,https://example.test,g-2\n");
+            file_put_contents($file, "external_key,name,category,location,address,website,business_key\nb-1,Example Repair,services,brandon,123 Test Street,https://example.test,g-1\nb-2,Example Repair,services,elkhorn,456 Test Road,https://example.test,g-1\nb-3,Example Repair,services,brandon,999 Other Road,https://independent.example.test,g-2\n");
             $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertSuccessful();
             $this->assertDatabaseCount('businesses', 0);
             $this->assertDatabaseCount('business_sources', 0);
@@ -606,6 +606,8 @@ class BusinessDirectoryTest extends TestCase
             file_put_contents($file, "\xEF\xBB\xBF".$header."key-1,Example Repair,services,brandon,123 Test Street,https://example.test\n");
             $this->artisan('businesses:import', $options)->assertSuccessful();
             $branch = Business::sole()->locations()->sole();
+            file_put_contents($file, $header."key-1,Example Repair,services,brandon,123 Test St.,https://example.test\n");
+            $this->artisan('businesses:import', $options)->expectsOutput('Created 0 branches. Skipped 1 duplicates.')->assertSuccessful();
             $runCount = DB::table('business_import_runs')->count();
             file_put_contents($file, $header."key-2,New Repair,services,elkhorn,456 Test Road,https://example.test\nkey-1,Example Repair,services,elkhorn,789 Different Road,https://example.test\n");
             $this->artisan('businesses:import', $options + ['--dry-run' => true])->assertFailed();
@@ -657,14 +659,15 @@ class BusinessDirectoryTest extends TestCase
             }
             file_put_contents($file, $csv);
             $this->artisan('businesses:import', $options + ['--dry-run' => true])
-                ->expectsOutput('Created 12 branches. Skipped 1 duplicates.')
+                ->expectsOutput('Created 12 branches. Skipped 0 duplicates.')
+                ->expectsOutput('Held 1 row for duplicate review.')
                 ->expectsOutput('Dry run: no records retained.')->assertSuccessful();
             $this->assertDatabaseCount('businesses', 1);
             $this->assertDatabaseCount('business_sources', 0);
             $this->assertDatabaseCount('business_import_runs', 0);
 
             $this->artisan('businesses:import', $options)->assertSuccessful();
-            $this->artisan('businesses:import', $options)->expectsOutput('Created 0 branches. Skipped 13 duplicates.')->assertSuccessful();
+            $this->artisan('businesses:import', $options)->expectsOutput('Created 0 branches. Skipped 12 duplicates.')->assertSuccessful();
             $this->assertSame(12, Business::where('status', 'pending')->whereDoesntHave('members')->count());
             $this->assertSame('https://owner.example.test', $claimed->fresh()->website);
             $this->assertNull($branch->fresh()->source_id);
@@ -681,7 +684,7 @@ class BusinessDirectoryTest extends TestCase
     {
         $file = tempnam(sys_get_temp_dir(), 'canadamb-business-');
         try {
-            file_put_contents($file, "external_key,name,category,location,address,website\nb-1,Brandon Bicycle Repair,services,brandon,123 Test Street,https://example.test\nr-1,Elkhorn Farm Repairs,services,elkhorn,456 Test Road,https://example.test\n");
+            file_put_contents($file, "external_key,name,category,location,address,website\nb-1,Brandon Bicycle Repair,services,brandon,123 Test Street,https://example.test\nr-1,Elkhorn Farm Repairs,services,elkhorn,456 Test Road,https://elkhorn.example.test\n");
             foreach ([1, 2] as $attempt) {
                 $this->artisan('businesses:import', ['file' => $file, '--source' => 'QA licensed input', '--license' => 'Test fixture', '--url' => 'https://example.test'])->assertSuccessful();
             }

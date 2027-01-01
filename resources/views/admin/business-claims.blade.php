@@ -35,7 +35,7 @@
                     @php($verification = \App\Support\BusinessVerification::application($claim->business_id, $claim->id))
                     <x-review-decision :simple="true" :show-note="false" reject-label="Decline"
                         :action="'/admin/business-claims/'.$claim->id" :return-filters="$returnFilters"
-                        :business-verification="$verification" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
+                        :business-verification="$verification" :confirm-common-ownership="count(\App\Support\BusinessOwnership::scopeProfileIds($claim)) > 1" :requires-verification="\App\Support\BusinessVerification::enabled() || $verification !== null"/>
                 @else
                     <p class="field-note">{{ $claim->status === 'rejected' ? 'Declined' : ucfirst($claim->status) }}</p>
                 @endif

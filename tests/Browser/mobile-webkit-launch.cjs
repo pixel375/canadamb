@@ -100,6 +100,17 @@ const replies = ['WebKit QA reply from CanadaMB.', 'WebKit QA reply from Brandon
                 assert(!(await second.isChecked()));
                 await second.check();
                 assert(await first.isChecked() && await second.isChecked());
+                await app.getByRole('link', { name: 'Include locations on other profiles', exact: true }).click();
+                await app.waitForURL(url => url.pathname === '/businesses/webkit-location-contacts/claim-locations');
+                const claimSearch = app.locator('#claim-location-search');
+                await claimSearch.locator('input[name=q]').fill('Separate Westman');
+                await claimSearch.getByRole('button', { name: 'Search', exact: true }).click();
+                await app.getByRole('checkbox', { name: /80 Fixture Lane/ }).check();
+                await app.getByRole('checkbox', { name: /20 Fixture Lane/ }).check();
+                await claimSearch.getByRole('button', { name: 'Continue', exact: true }).click();
+                await app.getByRole('button', { name: 'Submit claim', exact: true }).waitFor();
+                assert.equal(await app.locator('input[type=hidden][name="branch_ids[]"]').count(), 2);
+                console.log('PASS: WebKit combines locations on separate profiles into one claim: ' + host);
 
                 const businessCreate = '/account/businesses/new';
                 assert((await app.goto(host + businessCreate))?.ok());

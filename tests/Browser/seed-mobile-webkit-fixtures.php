@@ -11,6 +11,7 @@ use App\Models\Location;
 use App\Models\User;
 use App\Support\Marketplace;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 
@@ -58,3 +59,10 @@ $multi = Business::create([
 $multi->locations()->create(['location_id' => $listing->location_id, 'address' => '20 Fixture Lane']);
 $multi->locations()->create(['location_id' => $listing->location_id, 'address' => '30 Fixture Lane',
     'hours' => 'Monday closed', 'phone' => '204-555-0101']);
+
+$source = DB::table('business_sources')->insertGetId([
+    'name' => 'WebKit profile fixture source', 'license' => 'Disposable test fixture', 'url' => 'https://example.test/source',
+]);
+$additional = Business::create(['name' => 'Separate Westman workshop', 'slug' => 'webkit-separate-workshop', 'category' => 'services', 'status' => 'active']);
+$additional->locations()->create(['location_id' => $listing->location_id, 'address' => '80 Fixture Lane',
+    'source_id' => $source, 'external_key' => 'webkit-separate-location', 'location_status' => 'imported_address']);

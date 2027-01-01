@@ -193,12 +193,36 @@ class BusinessController extends Controller
         ]);
     }
 
+    public function claimLocations(Request $request, string $slug)
+    {
+        $site = $request->attributes->get('site');
+        abort_unless($this->directory->enabled($site), 404);
+        $business = $this->directory->visible($site)->where('slug', $slug)->whereDoesntHave('members')->firstOrFail();
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'branch_ids' => 'nullable|array|max:100',
+            'branch_ids.*' => 'integer|min:1|distinct', 'review' => 'nullable|boolean']);
+        $search = $filters['q'] ?? $business->name;
+        $selected = BusinessOwnership::eligibleBranches($business, $site)->whereKey($filters['branch_ids'] ?? [])
+            ->orderBy('id')->get();
+        $branches = BusinessOwnership::claimBranches($business, $site)->each(fn ($branch) => $branch->setRelation('business', $business))
+            ->concat($selected)->keyBy('id');
+        if (filled($search)) {
+            $matches = BusinessOwnership::eligibleBranches($business, $site)->where('business_id', '!=', $business->id)
+                ->whereHas('business', fn ($query) => KeywordSearch::apply($query, $search, ['name']))
+                ->orderBy('id')->limit(20)->get();
+            $branches = $branches->union($matches->keyBy('id'));
+        }
+        $review = (bool) ($filters['review'] ?? false) && $selected->contains('business_id', $business->id);
+
+        return response()->view('business.claim-locations', compact('business', 'branches', 'selected', 'search', 'review'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function claim(Request $request, string $slug)
     {
         $site = $request->attributes->get('site');
         abort_unless($this->directory->enabled($site), 404);
         DB::transaction(function () use ($site, $slug, $request) {
-            $business = $this->directory->visible($site)->where('slug', $slug)->lockForUpdate()->firstOrFail();
+            $business = $this->directory->visible($site)->where('slug', $slug)->firstOrFail();
             if ($business->members()->exists()) {
                 throw ValidationException::withMessages(['claim' => 'This profile already has an owner. Contact the network for a dispute.']);
             }
@@ -211,9 +235,19 @@ class BusinessController extends Controller
                 'branch_ids' => 'sometimes|required|array|min:1', 'branch_ids.*' => 'required|integer|min:1|distinct']);
             $available = BusinessOwnership::claimBranches($business, $site);
             $requested = $data['branch_ids'] ?? ($available->count() === 1 ? $available->modelKeys() : []);
-            $selected = $available->whereIn('id', $requested);
-            if ($selected->isEmpty() || $selected->count() !== count($requested)) {
-                throw ValidationException::withMessages(['branch_ids' => 'Select the locations you own.']);
+            $eligible = BusinessOwnership::eligibleBranches($business, $site)->whereKey($requested);
+            $profiles = (clone $eligible)->pluck('business_id')->unique()->all();
+            $locked = Business::whereKey($profiles)->orderBy('id')->lockForUpdate()->get();
+            $selected = $eligible->orderBy('id')->lockForUpdate()->get();
+            $taken = $locked->contains(fn (Business $profile) => $profile->status !== 'active' || $profile->members()->lockForUpdate()->exists());
+            if ($taken || $selected->count() !== count($requested) || ! $selected->contains('business_id', $business->id)
+                || $selected->pluck('business_id')->diff($profiles)->isNotEmpty()) {
+                throw ValidationException::withMessages(['branch_ids' => 'Select available locations, including one from this profile.']);
+            }
+            if (DB::table('business_claims')->where(['user_id' => $request->user()->id, 'status' => 'pending'])->get()
+                ->contains(fn ($claim) => (int) $claim->business_id === $business->id
+                    || array_intersect($selected->modelKeys(), array_column(BusinessOwnership::scope($claim), 'id')))) {
+                throw ValidationException::withMessages(['claim' => 'You already have a claim waiting for review for these locations.']);
             }
             unset($data['branch_ids']);
             $scope = BusinessOwnership::snapshot($selected);

@@ -94,6 +94,7 @@ final class VerifyTurnstile
             'property-submit' => $property !== '' && $path === $fallback.'/edit',
             'job-create' => preg_match('~\A'.$business.'/jobs/[0-9]+/duplicate\z~', $path ?: '') === 1,
             'business-update' => $path === $business,
+            'business-claim' => $path === $fallback.'/claim-locations',
             default => false,
         };
 

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Site;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,10 +20,20 @@ final class BusinessOwnership
             ->orderBy('id')->get();
     }
 
+    public static function eligibleBranches(Business $anchor, Site $site): Builder
+    {
+        return BusinessLocation::open()->with(['business', 'location'])
+            ->when($site->location_id, fn ($query, $location) => $query->where('location_id', $location))
+            ->whereHas('business', fn ($query) => $query->where('status', 'active')->whereDoesntHave('members'))
+            ->where(fn ($query) => $query->where('business_id', $anchor->id)
+                ->orWhere(fn ($imported) => $imported->whereNotNull('source_id')->whereNotNull('external_key')));
+    }
+
     public static function snapshot(Collection $branches): array
     {
         return $branches->sortBy('id')->values()->map(fn (BusinessLocation $branch) => [
             'id' => (int) $branch->id, 'location_id' => (int) $branch->location_id, 'address' => $branch->address,
+            'business_id' => (int) $branch->business_id,
         ])->all();
     }
 
@@ -31,46 +42,68 @@ final class BusinessOwnership
         return json_decode($claim->branch_scope ?? '[]', true, flags: JSON_THROW_ON_ERROR);
     }
 
-    // The caller holds the business and claim locks. Keep membership at business
-    // level by granting only a profile that contains exactly the approved branches.
-    public static function award(Business $business, object $claim, int $reviewer): Business
+    public static function scopeProfileIds(object $claim): array
     {
-        $scope = self::scope($claim);
+        return array_values(array_unique([(int) $claim->business_id, ...array_column(self::scope($claim), 'business_id')]));
+    }
+
+    // The caller holds all selected profile locks in ID order and the claim lock.
+    public static function award(Business $anchor, Collection $profiles, object $claim, int $reviewer): Business
+    {
+        $scope = array_map(fn ($branch) => $branch + ['business_id' => $anchor->id], self::scope($claim));
         $ids = array_column($scope, 'id');
-        $branches = $business->locations()->orderBy('id')->lockForUpdate()->get();
-        $selected = $branches->whereIn('id', $ids)->filter(fn (BusinessLocation $branch) => $branch->isOpen());
-        if ($scope === [] || self::snapshot($selected) !== $scope || $business->members()->exists()) {
+        $selected = BusinessLocation::open()->with('location')->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+        $changed = $profiles->count() !== count(self::scopeProfileIds($claim)) || $profiles->contains(
+            fn (Business $profile) => $profile->status !== 'active' || $profile->members()->lockForUpdate()->exists());
+        if ($scope === [] || self::snapshot($selected) !== $scope || $changed) {
             throw ValidationException::withMessages(['decision' => 'These locations have changed or already belong to an owner.']);
         }
 
-        $award = $business;
-        if ($selected->count() < $branches->count()) {
-            $award = Business::create($business->only(['name', 'category', 'description', ...BusinessLocation::DETAIL_FIELDS]) + [
-                'slug' => BusinessDirectory::slug($business->name), 'status' => 'active',
+        if ($profiles->count() > 1 && $selected->map(fn (BusinessLocation $location) => BusinessMatches::premisesKey($location))->duplicates()->isNotEmpty()) {
+            throw ValidationException::withMessages(['decision' => 'Resolve duplicate locations before approving this claim.']);
+        }
+
+        $award = $anchor;
+        if ($anchor->locations()->count() !== $selected->where('business_id', $anchor->id)->count()) {
+            $award = Business::create($anchor->only(['name', 'category', 'description', ...BusinessLocation::DETAIL_FIELDS]) + [
+                'slug' => BusinessDirectory::slug($anchor->name), 'status' => 'active',
             ]);
-            self::move($business, $award, $selected);
             BusinessVerification::moveClaim($award->id, (int) $claim->id);
         }
+
+        $selected->groupBy('business_id')->each(function ($locations, $id) use ($profiles, $award) {
+            $source = $profiles->get($id);
+            if ($source->is($award)) {
+                return;
+            }
+            self::move($source, $award, $locations);
+            if ($source->locations()->doesntExist()) {
+                self::retire($source, $award);
+            }
+        });
         BusinessVerification::invalidateOwnership($award->id, (int) $claim->id);
         $award->members()->attach($claim->user_id, ['role' => 'owner']);
         BusinessInquirySettings::reset($award->id);
         BusinessChanges::invalidateContact($award->id);
 
         $count = 0;
-        DB::table('business_claims')->where('business_id', $business->id)->where('id', '!=', $claim->id)->where('status', 'pending')
-            ->select('id', 'user_id', 'branch_scope')->chunkById(100, function ($claims) use ($ids, &$count) {
+        DB::table('business_claims')->where('id', '!=', $claim->id)->where('status', 'pending')
+            ->select('id', 'business_id', 'user_id', 'branch_scope')->chunkById(100, function ($claims) use ($ids, $profiles, &$count) {
                 foreach ($claims as $other) {
                     $requested = array_column(self::scope($other), 'id');
-                    if ($requested && ! array_intersect($requested, $ids)) {
+                    if (! array_intersect($requested, $ids) && ($requested || ! $profiles->has($other->business_id))) {
                         continue;
                     }
-                    DB::table('business_claims')->where('id', $other->id)->update(['status' => 'superseded', 'updated_at' => now()]);
-                    OwnerNotifications::record($other->user_id, 'business-claim', $other->id, 'superseded');
-                    $count++;
+                    $changed = DB::table('business_claims')->where('id', $other->id)->where('status', 'pending')
+                        ->update(['status' => 'superseded', 'updated_at' => now()]);
+                    if ($changed) {
+                        OwnerNotifications::record($other->user_id, 'business-claim', $other->id, 'superseded');
+                        $count++;
+                    }
                 }
             });
         if ($count) {
-            Audit::record('business.claims-superseded', $reviewer, context: ['business' => $business->id, 'count' => $count]);
+            Audit::record('business.claims-superseded', $reviewer, context: ['business' => $anchor->id, 'count' => $count]);
         }
 
         return $award;
@@ -115,12 +148,17 @@ final class BusinessOwnership
             }
 
             self::move($source, $target, $branches);
-            Business::where('consolidated_into_id', $sourceId)->update(['consolidated_into_id' => $targetId]);
-            $source->forceFill(['status' => 'merged', 'consolidated_into_id' => $targetId])->save();
+            self::retire($source, $target);
             Audit::record('business.profiles-consolidated', $reviewer, context: [
                 'source' => $sourceId, 'business' => $targetId, 'branch_ids' => $branches->modelKeys(), 'evidence' => $evidence,
             ]);
         }, attempts: 3);
+    }
+
+    private static function retire(Business $source, Business $target): void
+    {
+        Business::where('consolidated_into_id', $source->id)->update(['consolidated_into_id' => $target->id]);
+        $source->forceFill(['status' => 'merged', 'consolidated_into_id' => $target->id])->save();
     }
 
     private static function premisesKey(BusinessLocation $branch): string

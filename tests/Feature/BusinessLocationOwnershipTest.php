@@ -68,6 +68,39 @@ class BusinessLocationOwnershipTest extends TestCase
         $this->actingAs($second)->get(self::NETWORK.'/account/businesses/'.$separate->id)->assertNotFound();
     }
 
+    public function test_single_review_claims_selected_imported_locations_across_profiles(): void
+    {
+        $primary = $this->profile('imported-east');
+        $secondary = $this->profile('imported-west');
+        $brandon = $this->branch($primary, 'brandon', '23 Fixture Road');
+        $winnipeg = $this->branch($secondary, 'winnipeg', '55 Fixture Road');
+        $retained = $this->branch($secondary, 'virden', '76 Fixture Road');
+        $member = User::factory()->withLaunchTerms()->create();
+        $reviewer = User::factory()->create(['role' => 'network_admin']);
+        $claim = '/businesses/'.$primary->slug.'/claim';
+
+        $search = '/businesses/'.$primary->slug.'/claim-locations?q=Fixture';
+        $this->actingAs($member)->get(self::NETWORK.$search)->assertOk()->assertSee('23 Fixture Road')->assertSee('55 Fixture Road');
+        $this->get(self::LOCAL.$search)->assertOk()->assertDontSee('55 Fixture Road');
+        $this->get(self::NETWORK.$search.'&'.http_build_query(['branch_ids' => [$brandon->id, $winnipeg->id], 'review' => 1]))
+            ->assertOk()->assertSee('Submit claim')->assertSee('55 Fixture Road')->assertDontSee('76 Fixture Road');
+        $this->post(self::NETWORK.$claim, $this->claim([$winnipeg->id]))->assertSessionHasErrors('branch_ids');
+        $this->post(self::NETWORK.$claim, $this->claim([$brandon->id, $winnipeg->id]))->assertRedirect()->assertSessionHasNoErrors();
+        $request = DB::table('business_claims')->sole();
+        $this->actingAs($reviewer)->get(self::NETWORK.'/admin/business-claims?reference='.$request->id)
+            ->assertOk()->assertSee('23 Fixture Road')->assertSee('55 Fixture Road')->assertDontSee('76 Fixture Road');
+        $this->post(self::NETWORK.'/admin/business-claims/'.$request->id, ['decision' => 'approved', 'simple_review' => 1])
+            ->assertSessionHasErrors('common_ownership_confirmed');
+        $this->post(self::NETWORK.'/admin/business-claims/'.$request->id, [
+            'decision' => 'approved', 'simple_review' => 1, 'common_ownership_confirmed' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($primary->id, $winnipeg->fresh()->business_id);
+        $this->assertSame($secondary->id, $retained->fresh()->business_id);
+        $this->assertSame($winnipeg->external_key, $winnipeg->fresh()->external_key);
+        $this->actingAs($member)->get(self::NETWORK.'/account/businesses/'.$primary->id)->assertOk()->assertSee('55 Fixture Road');
+        $this->get(self::NETWORK.'/account/businesses/'.$secondary->id)->assertNotFound();
+    }
+
     public function test_import_consolidation_requires_review_and_preserves_source_and_canonical_paths(): void
     {
         $owner = User::factory()->withLaunchTerms()->create();

@@ -9,7 +9,7 @@
             </form>
         </section>
         <section class="panel form-stack"><h2 id="branch-existing" tabindex="-1" data-section-link-target>Manage existing branches</h2><p>Correct addresses within the same community. Owners may request closure, reopening or, from CanadaMB, relocation.</p>
-            @forelse($branches as $branch)<details @if($errors->any() && is_scalar(old('branch_id')) && (string) old('branch_id') === (string) $branch->id) open @endif><summary>{{ $branch->location->name }} · {{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</summary>
+            @forelse($branches as $branch)<details @if(($errors->any() && is_scalar(old('branch_id')) && (string) old('branch_id') === (string) $branch->id) || (!$branch->isOpen() && request()->integer('reopen') === $branch->id)) open @endif><summary>{{ $branch->location->name }} · {{ $branch->address }} @if(!$branch->isOpen()) · Closed @endif</summary>
                 @if($branch->isOpen())
                 <form class="form-stack mt-2" method="post" action="{{ \App\Support\LocationScope::detailUrl('/account/businesses/'.$item->id.'/changes') }}">@csrf<input type="hidden" name="kind" value="branch-address"><input type="hidden" name="branch_id" value="{{ $branch->id }}">
                     <label>Corrected public address<input name="address" maxlength="255" required value="{{ $branch->address }}"></label><button class="button button-outline">Request correction</button>

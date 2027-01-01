@@ -196,7 +196,7 @@ class BusinessImportIntegrationTest extends TestCase
             ['brandon-1', 'Fixture Workshop', 'services', 'brandon', '15 Fixture Lane', '', '2045550199', 'other.jpg'],
         ]);
         $this->artisan('businesses:import', ['file' => $reimport] + self::OPTIONS)
-            ->expectsOutput('Created 0 branches. Skipped 1 duplicates.')->assertSuccessful();
+            ->expectsOutput('Created 0 branches. Skipped 0 duplicates.')->expectsOutput('Held 1 row for duplicate review.')->assertSuccessful();
         $this->assertSame('+1 (204) 555-0100', $business->fresh()->phone);
         $this->assertDatabaseCount('business_profile_media', 2);
         $this->assertCount(4, Storage::disk('local')->allFiles('business-media'));

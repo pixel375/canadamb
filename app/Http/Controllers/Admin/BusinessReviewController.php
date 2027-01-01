@@ -181,7 +181,9 @@ class BusinessReviewController extends Controller
     {
         $filters = DB::transaction(function () use ($claim, $request) {
             $row = DB::table('business_claims')->where('id', $claim)->firstOrFail();
-            $business = Business::lockForUpdate()->findOrFail($row->business_id);
+            $profiles = Business::whereKey(BusinessOwnership::scopeProfileIds($row))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $business = $profiles->get($row->business_id);
+            abort_unless($business, 404);
             $row = DB::table('business_claims')->where('id', $claim)->lockForUpdate()->firstOrFail();
             BusinessActors::reviewer($request->user()->id);
             abort_unless($row->status === 'pending', 409);
@@ -190,13 +192,16 @@ class BusinessReviewController extends Controller
             $data = $this->decision($request);
             $filters = $this->returnFilters($request, 'claims_page');
             if ($data['decision'] === 'approved') {
+                if ($profiles->count() > 1) {
+                    $request->validate(['common_ownership_confirmed' => 'accepted']);
+                }
                 if ($business->status !== 'active' || $business->members()->wherePivot('role', 'owner')->exists()
                     || ! BusinessActors::eligible((int) $row->user_id)) {
                     throw ValidationException::withMessages(['decision' => 'Only eligible applicants can claim an active business without an owner.']);
                 }
 
                 BusinessVerification::confirm($request, $business, $claim);
-                $award = BusinessOwnership::award($business, $row, $request->user()->id);
+                $award = BusinessOwnership::award($business, $profiles, $row, $request->user()->id);
             }
             DB::table('business_claims')->where('id', $claim)->update([
                 'status' => $data['decision'], 'notes' => $data['notes'], 'reviewer_id' => $request->user()->id,
@@ -206,11 +211,11 @@ class BusinessReviewController extends Controller
             OwnerNotifications::record($row->user_id, 'business-claim', $claim, $data['decision']);
             Audit::record('business.claim-'.$data['decision'], $request->user()->id, context: [
                 'claim' => $claim, 'business' => $business->id, 'awarded_business' => $award->id ?? null,
-                'branch_ids' => array_column(BusinessOwnership::scope($row), 'id'),
+                'branch_ids' => array_column(BusinessOwnership::scope($row), 'id'), 'profiles' => $profiles->modelKeys(),
             ]);
 
             return $filters;
-        });
+        }, attempts: 3);
 
         return $request->boolean('return_to_inbox') ? redirect('/admin')->with('status', 'Review decision saved.') : $this->success($filters, 'claims');
     }

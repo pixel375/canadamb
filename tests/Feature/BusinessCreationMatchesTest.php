@@ -107,6 +107,17 @@ class BusinessCreationMatchesTest extends TestCase
         $this->assertDatabaseCount('businesses', 2);
     }
 
+    public function test_closed_location_offers_a_reopening_request_instead_of_a_second_profile(): void
+    {
+        $business = $this->profile('closed-workshop', 'Closed Workshop');
+        $this->branch($business, 'brandon', '44 Bridge St', ['location_status' => 'closed']);
+        $this->actingAs(User::factory()->withLaunchTerms()->create())->post(self::LOCAL.'/account/businesses',
+            $this->input('Closed Workshop', '44 Bridge Street'))->assertSessionHasErrors('address');
+        $this->get(self::LOCAL.self::NEW)->assertOk()->assertSee('Closed Workshop')->assertSee('Request reopening')
+            ->assertSee('href="/contact?topic=business"', false)->assertDontSee('Claim this business');
+        $this->assertDatabaseCount('businesses', 1);
+    }
+
     private function profile(string $slug, string $name, string $status = 'active'): Business
     {
         return Business::create(['slug' => $slug, 'name' => $name, 'category' => 'services', 'status' => $status]);
