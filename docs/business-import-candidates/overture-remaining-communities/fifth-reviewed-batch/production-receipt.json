@@ -1,0 +1,581 @@
+{
+  "approval": "1bb4438ebc71150025919a9fe6c7100b1bfcb78e",
+  "input": 100,
+  "dry_run": {
+    "would_create": 100,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 100 branches. Skipped 0 duplicates.",
+      "Dry run: no records retained."
+    ]
+  },
+  "import": {
+    "would_create": 100,
+    "existing_source_ids": 0,
+    "held": 0,
+    "output": [
+      "Created 100 branches. Skipped 0 duplicates."
+    ]
+  },
+  "published": 100,
+  "existing_directory_unchanged": true,
+  "media_imported": 0,
+  "business_media_available": true,
+  "by_community": {
+    "Altona": {
+      "published_unclaimed": 5
+    },
+    "Beausejour": {
+      "published_unclaimed": 1
+    },
+    "Carman": {
+      "published_unclaimed": 6
+    },
+    "Dauphin": {
+      "published_unclaimed": 14
+    },
+    "Flin Flon": {
+      "published_unclaimed": 6
+    },
+    "Gimli": {
+      "published_unclaimed": 3
+    },
+    "Killarney": {
+      "published_unclaimed": 1
+    },
+    "La Salle": {
+      "published_unclaimed": 1
+    },
+    "Lorette": {
+      "published_unclaimed": 3
+    },
+    "Neepawa": {
+      "published_unclaimed": 1
+    },
+    "Niverville": {
+      "published_unclaimed": 4
+    },
+    "Stonewall": {
+      "published_unclaimed": 21
+    },
+    "Swan River": {
+      "published_unclaimed": 8
+    },
+    "The Pas": {
+      "published_unclaimed": 2
+    },
+    "Thompson": {
+      "published_unclaimed": 24
+    }
+  },
+  "rows": [
+    {
+      "external_key": "da4c9bef-c260-450e-93db-e9224a9650b1",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b6155722-a536-4fbc-90df-f3d21d420743",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9c8f984a-68d5-4289-bb88-41ca0551200d",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b027ece4-8641-40f2-a92b-bfbb3f7043ed",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "147ff506-ff38-4a44-acfe-c6ccb75bba1b",
+      "community": "Altona",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0f3061f7-9483-458c-b703-9b175f43b00b",
+      "community": "Beausejour",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7c90f27e-4a99-4477-9694-ca5224d995a1",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a5015a0b-1027-4f76-9817-388c342dcf30",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d8498416-619a-49f2-b95c-11625f0de1de",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "afd5884f-c29d-43d3-a83f-2705816ab2ef",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d5b5de70-5615-4691-aed0-9e3c06b6cc07",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "90996600-2613-487c-bec9-75d25b6808e4",
+      "community": "Carman",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bb817521-5624-4616-80c0-c571c1332d4c",
+      "community": "Killarney",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a52d146f-3d41-4998-8cee-07085401303a",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c915b739-317c-47f1-9470-d56934ba20ef",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "456d4fe7-32bf-4c65-8032-075a1895b6d6",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c4536f04-d84a-4c14-b088-697b6c9b9a64",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7a0483ef-f3da-4a50-a717-2d8613eb2dff",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d4afd749-757a-473e-bbc8-610c7dbf218d",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f9b97075-3308-45ce-89cb-e7a11aca7f64",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a6172d8d-275c-4f84-91ae-ee6c9b6738be",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9eb30c6d-f922-4c89-ad05-44dae1f972c2",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "02c1d1e6-e3e6-4696-8e07-3fde49cceed8",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5e824935-c560-460c-b1ce-5f5b92a046ca",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d1d99ce2-88d8-4a2f-aad5-32f2f0e29421",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "73111fe9-d819-4291-bc78-84752791d700",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "975a1c48-c504-45ae-b87a-80ba3df9290d",
+      "community": "Dauphin",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4955b712-2a1a-4f6f-a062-8dcdf5253179",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b5c80756-f319-448c-ac7f-400978e4e9b2",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4219c9e7-c752-4b8c-b759-8be871e31726",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0ffb9e60-dfd9-4ca1-8be9-f2b318e693d5",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "06b7ccfb-cc31-464a-b788-326d719595bf",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7163af41-1021-4622-8b70-aa218aeaad0f",
+      "community": "Flin Flon",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4721c441-edf6-4d01-b080-2ddf2bff994b",
+      "community": "Gimli",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "42f7c1f9-e417-42e6-956f-edf6b27cb818",
+      "community": "Gimli",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "beccb4d0-92e2-48ae-8a7c-ba7ddacb82fa",
+      "community": "Gimli",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "45422fab-fff8-45da-b479-af2f8c6ff04d",
+      "community": "La Salle",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "932b6f64-2e77-4b68-94cc-35f180d50e34",
+      "community": "Lorette",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "341aa202-495b-47c7-bee1-4723ee883f5c",
+      "community": "Lorette",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5ee64503-0ace-4077-8cdd-778c3162de69",
+      "community": "Lorette",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ce299d44-3b9e-45d7-a2ab-a68565765344",
+      "community": "Neepawa",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "da72874a-cf58-45ec-8b4a-225d2efcffb6",
+      "community": "Niverville",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ad757dbe-9403-4e1a-94a0-9a3aa73d6dfd",
+      "community": "Niverville",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e65aac89-0c7f-4ab2-a0c2-5ba141f7062f",
+      "community": "Niverville",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "7936dffa-fec8-4267-883f-f6064b74e832",
+      "community": "Niverville",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e435994a-5ae1-4f95-ae4a-2e1e864cc888",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ee9fddeb-87b0-4fef-b918-16d478121e8f",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "12c637cb-fed8-4796-99f9-de7975ad0782",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "87b07337-127d-4c38-954e-625fbf678b32",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "75f6c204-b39a-46f7-9c7a-5b61abc6a39d",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d7a07e63-a180-4400-83f2-cf49dc1c569e",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b9c1762f-439e-48c5-8268-6336189078b6",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "77986985-efa2-4f3e-86c3-2d8217e510e3",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4edbc0cc-4aab-4af3-9eb2-61047ccdabfe",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a4d941cc-8ab2-41ad-a88a-35122fa84ba1",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f3ccbd04-30b0-441b-ad31-c8eddeab5af9",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3ff5ebae-28e0-45e5-b28b-14266acf5831",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "babb8b14-ddbe-414b-a47b-edd267fa34d5",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "87f668f9-e669-49d4-a95e-5eda0b75e4c4",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "45cc851a-7ab7-451a-805e-6da184d11995",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9a4423a9-530e-4d30-8f3f-befff9303791",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "f0f6433d-1f90-4cb9-a091-12e3392705bd",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "639d5bd5-bd48-4f63-9acc-e5cb7ac41e89",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "18d09fbf-0063-4ab4-bb92-031a71301c5d",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "eeac2cd6-f7de-4934-bddc-b5bc0c8c0d77",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0fffba62-b40e-4a38-8ae1-379f8f97ae3a",
+      "community": "Stonewall",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "4089a571-78bd-45fa-a4c7-85c252716315",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9852747d-b233-4db0-ae70-f6382a6acb5b",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "eb91a1d6-1b65-45f8-a26e-c90a74bc34db",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "df9e9e05-9e6e-4f12-bd17-6b26e4f7ea1c",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ce452b19-b61b-4d9b-976d-0031e3fdd727",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "376f52cc-112a-4fbd-ae08-44f03c7ec957",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "109094f7-60b9-49a6-b51f-7533ca597d0e",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bde6891b-6c42-4548-9280-b83c80d52f75",
+      "community": "Swan River",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "551a41f2-c706-441e-acb2-c62aa0078e0c",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b2613a7c-356a-4968-89ad-d8f01516f95c",
+      "community": "The Pas",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "67f73dfb-9b7a-4707-b13e-ccda2996878a",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d978f2b3-6dfe-468f-b552-39ce446d462d",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "e51d97b3-43c3-4434-9942-d95e3a40fe08",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "29d1b50e-782d-4c65-a058-4d6da9b77562",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "449e3489-4b09-47c5-ae56-59506260cf75",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3a530c48-30f5-479a-b4ee-8d020e961da3",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "59a4938d-3e53-4c14-b7c9-4a21650a9574",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "71e099d4-c452-4803-a5a0-9b0cbaf23dad",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "a6fc8f25-a336-4f0f-88fe-7f44d1d7740e",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d9b40eee-93b8-4263-8f29-f8b8df3fd58e",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "ff4316e2-de1c-4a1c-b9c3-0adbedf75269",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "0ba6cb33-2ff4-4d73-9bc1-759e0621ae9a",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c11ce928-f74a-4f10-bbca-2c57ff8ad011",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "9d25600b-d639-4e51-98ec-7ba244293b31",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "b4085f93-de90-4841-a9de-96ab71096c01",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "38e44c83-9514-41f4-ab01-2637a48c5b70",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "bd1227e0-d9cb-49e2-aecc-88fadf8f083f",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "c41646d3-9fcf-43af-8737-eb60409347f8",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "8937acd3-503b-4d78-88ee-fddfbbcbc2ca",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "5832c191-dd9b-4edb-b812-5a17ce58715e",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "cbb02a12-6d0d-4aa1-8291-6b87863cdf80",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "80f31c1a-1e0b-4a20-85c4-13f1363266ed",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "d0f897c8-4796-4cf1-ba97-0189063be59d",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    },
+    {
+      "external_key": "3abe707b-9fc8-4373-acfb-74d0064a006c",
+      "community": "Thompson",
+      "result": "published_unclaimed"
+    }
+  ],
+  "production_run": "https://github.com/pixel375/canadamb/actions/runs/53189884616",
+  "release": "v0.9.383",
+  "release_commit": "883993d9e50b0f96071f32e2bd373bb26bf0b885",
+  "guest_http_status": {
+    "canadamb.ca": 403,
+    "brandonmb.ca": 403
+  }
+}
