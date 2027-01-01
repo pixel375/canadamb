@@ -1,0 +1,72 @@
+{
+  "workflow_run": "https://github.com/pixel375/canadamb/actions/runs/53092042469",
+  "release": "v0.9.381",
+  "release_commit": "e62d59a2907740697612981fa97cb84792bc348d",
+  "approved_rows": 399,
+  "approved_production_dry_run": {
+    "would_create": 0,
+    "existing_source_ids": 399,
+    "held": 0
+  },
+  "follow_up_production_dry_run": {
+    "would_create": 21,
+    "existing_source_ids": 0,
+    "held": 8
+  },
+  "new_records_imported": 0,
+  "published_as_unclaimed": 398,
+  "existing_active_left_untouched": 1,
+  "branch_and_untargeted_profile_data_unchanged": true,
+  "by_community": {
+    "Brandon": {
+      "matched": 219,
+      "published": 219,
+      "left_untouched": 0
+    },
+    "Morden": {
+      "matched": 21,
+      "published": 21,
+      "left_untouched": 0
+    },
+    "Portage la Prairie": {
+      "matched": 21,
+      "published": 21,
+      "left_untouched": 0
+    },
+    "Selkirk": {
+      "matched": 25,
+      "published": 25,
+      "left_untouched": 0
+    },
+    "Steinbach": {
+      "matched": 12,
+      "published": 12,
+      "left_untouched": 0
+    },
+    "Virden": {
+      "matched": 69,
+      "published": 68,
+      "left_untouched": 1
+    },
+    "Winkler": {
+      "matched": 20,
+      "published": 20,
+      "left_untouched": 0
+    },
+    "Winnipeg": {
+      "matched": 12,
+      "published": 12,
+      "left_untouched": 0
+    }
+  },
+  "guest_http_before_and_after": {
+    "canadamb.ca": [
+      403,
+      403
+    ],
+    "brandonmb.ca": [
+      403,
+      403
+    ]
+  }
+}

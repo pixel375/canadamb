@@ -33,3 +33,7 @@ The existing importer first simulated 111 pending profiles in production with ze
 ## Follow-up verification
 
 The follow-up pass screened the 230 unresolved records using current business locators and local directories. It corroborated 29, held 3 for identity or branch reconciliation, and kept 198 in the queue for further evidence. The [follow-up CSV](follow-up-candidates.csv) contains the newly corroborated locations with canonical community slugs. It awaits separate approval and the normal importer checks. The updated [review ledger](review-ledger.csv) retains source IDs, evidence and outcomes for the entire sample.
+
+## Production publication
+
+See the [v0.9.381 production reconciliation](../production-reconciliation/README.md) for exact publication counts, the guarded dry run and the remaining follow-up review.

@@ -47,3 +47,7 @@ CSV SHA-256 `8aa2fb5aeb3ee28e65a4f936e09052cf390a6d63445a72e0b2e615c598d74d7f`. 
 ## Approved pending import
 
 The owner approved the exact `29d2ff53ec8554f9c89f299cd276606d64b886e4` batch. Production import run 1 saved 288 pending, unclaimed profiles and branches (219 Brandon and 69 Virden) under Overture Maps Places, CDLA-Permissive-2.0. The importer skipped zero duplicates. A separate read-only database transaction verified all source rows and confirmed the two existing profiles and two existing branches were unchanged. Both domains returned HTTP 403 to guests before and after the import. [Import and verification receipt](https://github.com/pixel375/canadamb/actions/runs/52899598130/job/163770885926)
+
+## Production publication
+
+See the [v0.9.381 production reconciliation](../production-reconciliation/README.md) for exact publication counts, the guarded dry run and the remaining follow-up review.
