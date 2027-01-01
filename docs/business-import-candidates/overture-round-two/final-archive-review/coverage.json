@@ -1,31 +1,31 @@
 {
-  "reviewed": 1184,
+  "reviewed": 1477,
   "original_backlog": 1477,
-  "remaining": 293,
-  "standard_rows": 165,
-  "separately_licensed_rows": 1,
+  "remaining": 0,
+  "standard_rows": 183,
+  "separately_licensed_rows": 3,
   "outcome_counts": {
-    "held_sources": 463,
-    "held_corroboration": 422,
-    "excluded_outside_scope": 38,
-    "owner_approval_required": 165,
-    "held_premises": 93,
-    "verified_separate_attribution": 1,
+    "held_sources": 675,
+    "held_corroboration": 469,
+    "excluded_outside_scope": 47,
+    "owner_approval_required": 183,
+    "held_premises": 98,
+    "verified_separate_attribution": 3,
     "held_operations": 2
   },
   "reviewed_communities": {
     "steinbach": 65,
-    "winnipeg": 1119
+    "winnipeg": 1412
   },
   "ready_communities": {
     "steinbach": 1,
-    "winnipeg": 164
+    "winnipeg": 182
   },
   "ready_win_array": {
     "winnipeg-downtown": 48,
     "winnipeg-exchange": 46,
-    "winnipeg-st-james": 64,
+    "winnipeg-st-james": 82,
     "winnipeg-west-end": 6
   },
-  "csv_sha256": "ab011661fac811d5f34fba227329ece2a5123585616cb4077345f05b6bffe496"
+  "csv_sha256": "e00ae6e7bfeee39d36c308fa8f74fb66be0b30b7a7627fa92ee6ac066cfcff0d"
 }
