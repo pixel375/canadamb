@@ -122,7 +122,7 @@
 
                     </a>
                 @endif
-                @if($propertiesEnabled)
+                @if(\App\Support\PublicProperties::moduleEnabled($site))
                     <a href="/real-estate{{ $scope }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="house" size="23"/></span>
                         <span><strong>Real Estate</strong><small>{{ \App\Support\PublicProperties::enabled($site) ? 'Homes, rentals and land' : 'Homes, rentals and land · Listings coming soon' }}</small></span>

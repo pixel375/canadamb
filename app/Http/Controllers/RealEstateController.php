@@ -7,7 +7,6 @@ use App\Models\PropertyListing;
 use App\Support\AgentPortfolios;
 use App\Support\BrowseReturn;
 use App\Support\ContentReports;
-use App\Support\HomepagePreferences;
 use App\Support\LocationScope;
 use App\Support\NetworkUrl;
 use App\Support\PropertyInquiry;
@@ -49,11 +48,9 @@ class RealEstateController extends Controller
         $canonical = NetworkUrl::to(PublicProperties::canonicalSite($item), '/real-estate/'.$item->id);
 
         $site = $request->attributes->get('site');
-        $related = HomepagePreferences::shows($request->user(), 'real-estate')
-            ? $this->visible($request)->whereKeyNot($item->id)->where('transaction', $item->transaction)
-                ->where('location_id', $item->location_id)->orderByRaw('CASE WHEN property_type = ? THEN 0 ELSE 1 END', [$item->property_type])
-                ->latest('approved_at')->orderByDesc('id')->limit(4)->get()
-            : collect();
+        $related = $this->visible($request)->whereKeyNot($item->id)->where('transaction', $item->transaction)
+            ->where('location_id', $item->location_id)->orderByRaw('CASE WHEN property_type = ? THEN 0 ELSE 1 END', [$item->property_type])
+            ->latest('approved_at')->orderByDesc('id')->limit(4)->get();
         // Only verified members see the save action; reuse its display
         // availability instead of checking the feature again in Blade.
         $canSave = $request->user()?->hasVerifiedEmail() && PropertySaves::enabled($site);
@@ -108,10 +105,7 @@ class RealEstateController extends Controller
         return PropertyDraftController::privatePhoto($item, $photo, $request->query('size') === 'full', approvedOnly: true);
     }
 
-    /**
-     * No live property can appear without an explicit separate rollout flag.
-     * The existing draft and review flows NEVER assign the published status.
-     */
+    /** Browse only current publications allowed by the site's rollout and module settings. */
     private function visible(Request $request): Builder
     {
         $site = $request->attributes->get('site');
