@@ -38,7 +38,7 @@
             <a href="{{ $browseLink(['transaction' => 'rent'] + $transactionParams) }}" aria-current="{{ ($filters['transaction'] ?? '') === 'rent' ? 'page' : 'false' }}">For rent</a>
         </nav>
 
-        <form action="/real-estate" method="get" class="property-quick-search" role="search" aria-label="Search properties">
+        <form action="/real-estate" method="get" class="property-quick-search" role="search" aria-label="Search properties" data-keep-search-open>
             @foreach(\App\Support\LocationScope::preserveAll(array_diff_key($activeFilters, ['q' => true, 'property_type' => true])) as $key => $value)
                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
             @endforeach

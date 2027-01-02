@@ -77,7 +77,10 @@ class AgentProfilesTest extends TestCase
         $this->actingAs($member)->get($url)->assertNotFound();
         config(['network.agent_profiles' => true, 'network.property_drafts' => true]);
         $this->get($url)->assertOk()->assertSee('Business email');
-        $this->get('https://canadamb.ca/account/properties/new?transaction=sale')->assertOk()->assertSee('data-sale-agent-profile', false);
+        foreach (['sale', 'rent'] as $transaction) {
+            $this->get('https://canadamb.ca/account/properties/new?transaction='.$transaction)
+                ->assertOk()->assertSee('data-property-advertiser', false);
+        }
         $this->post($url, $this->application())->assertRedirect('/account/agent-profile')->assertSessionHasNoErrors();
         $this->get($url)->assertOk()->assertSee('pending approval')->assertSee('support@canadamb.ca');
         $profile = AgentProfiles::record($member->id);
