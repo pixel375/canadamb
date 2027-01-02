@@ -370,8 +370,8 @@ class PropertyDraftTest extends TestCase
         $this->assertSame('submitted', $draft->fresh()->status);
         $base = 'https://canadamb.ca/admin/properties';
         $path = $base.'/'.$draft->id;
-        $this->actingAs($admin)->get($base.'?reference='.$draft->id)->assertOk()->assertSee('1 matching property drafts');
-        $this->get($base.'?reference='.($draft->id + 1))->assertOk()->assertSee('0 matching property drafts')->assertDontSee('Property 0');
+        $this->actingAs($admin)->get($base.'?reference='.$draft->id)->assertOk()->assertSee('1 matching property');
+        $this->get($base.'?reference='.($draft->id + 1))->assertOk()->assertSee('0 matching properties')->assertDontSee('Property 0');
         $filters = ['status' => 'submitted', 'q' => '0', 'location' => (string) $place->id, 'reference' => (string) $draft->id];
         $query = http_build_query(['return_filters' => $filters], '', '&', PHP_QUERY_RFC3986);
         $back = '/admin/properties?'.http_build_query($filters, '', '&', PHP_QUERY_RFC3986);

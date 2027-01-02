@@ -1,7 +1,7 @@
 <x-layouts.site :title="$item->exists ? 'Edit property' : 'Add property'">
-    @php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
-    @php($workspacePath = \App\Support\LocationScope::detailUrl('/account/properties', $returnFilters))
-    @php
+    <?php
+        $returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [];
+        $workspacePath = \App\Support\LocationScope::detailUrl('/account/properties', $returnFilters);
         $propertyFields = [];
         foreach (array_keys(\App\Models\PropertyListing::TYPES) as $type) {
             foreach (['sale', 'rent'] as $transaction) {
@@ -10,9 +10,11 @@
         }
         $currentType = old('property_type', $item->property_type ?? $suggestedType);
         $currentTransaction = old('transaction', $item->transaction ?? $suggestedTransaction);
-        $currentFields = $propertyFields[$currentType][$currentTransaction] ?? \App\Models\PropertyListing::DETAIL_FIELDS;
+        $currentFields = is_string($currentType) && is_string($currentTransaction)
+            ? ($propertyFields[$currentType][$currentTransaction] ?? \App\Models\PropertyListing::DETAIL_FIELDS)
+            : \App\Models\PropertyListing::DETAIL_FIELDS;
         $isProfessional = in_array(old('seller_type', $item->seller_type), ['agent', 'brokerage'], true);
-    @endphp
+    ?>
     <div class="container page-shell listing-editor">
         <div class="page-intro"><div><a class="text-link" href="{{ $workspacePath }}">My properties</a><h1>{{ $item->exists ? 'Edit property' : 'Add property' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">Copied property details only. Private address, legal land description, availability date, photos and review declarations are not copied. Review the information before saving a new private draft.</p>@endif

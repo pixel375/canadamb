@@ -306,8 +306,12 @@ const fs = require('node:fs');
                     'Dedicated Real Estate section is missing at ' + host + ' ' + width);
                 check(await page.getByText('Property listings are being prepared').isVisible(),
                     'Real Estate public-availability status missing');
-                check(await page.locator('form[action="/real-estate"] select[name="transaction"]').count() === 1,
-                    'Real Estate sale/rent filters missing');
+                const transactions = page.getByRole('navigation', { name: 'Real Estate transaction type' });
+                for (const label of ['For sale', 'For rent']) {
+                    check(await transactions.getByRole('link', { name: label, exact: true }).isVisible(),
+                        'Real Estate transaction navigation missing: ' + label);
+                }
+                check(await page.getByLabel('Browse by property type').isVisible(), 'Property type filter missing');
                 const estateOverflow = await page.evaluate(() => ({
                     width: innerWidth,
                     scrollWidth: document.documentElement.scrollWidth,
