@@ -1,25 +1,110 @@
-name: Overture Places Brandon and Virden review
+name: Manitoba final business publication and directory audit
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  extract:
+  apply:
+    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
+    environment: hostinger-prelaunch
+    concurrency:
+      group: canadamb-production-prelaunch-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Extract and screen one bounded Places slice
+      - name: Apply the approved CSV using the private v0.9.383 importer
+        shell: bash
         env:
-          PIP_DISABLE_PIP_VERSION_CHECK: '1'
+          GH_TOKEN: ${{ github.token }}
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/places-env"
-          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
-          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
+          set -Eeuo pipefail
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == d99bf37661ed8e8ba57498d743c737abfd71d9dd ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == 883993d9e50b0f96071f32e2bd373bb26bf0b885 ]]
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
+             -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
+          private_domains() {
+            for host in canadamb.ca brandonmb.ca; do
+              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host/")
+              [[ "$status" == 403 ]]
+              printf '%s guest HTTP %s\n' "$host" "$status"
+            done
+          }
+          private_domains
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          root=docs/business-import-candidates
+          approved="$root/overture-round-two/final-archive-review"
+          [[ $(git hash-object "$approved/businesses.csv") == c2b74c2af662e072e5724e66fba42d9b7fa0cd38 ]]
+          [[ $(git hash-object "$approved/separate-licences-review.csv") == c4c612d3d62b51cd0b2f65a89e956b867b2fb886 ]]
+          [[ $(sha256sum "$approved/businesses.csv" | cut -d ' ' -f 1) == e00ae6e7bfeee39d36c308fa8f74fb66be0b30b7a7627fa92ee6ac066cfcff0d ]]
+          remote_status=0
+          {
+            printf 'cdla=%s\n' "$(base64 -w0 "$approved/businesses.csv")"
+            printf 'cc0=%s\n' "$(base64 -w0 "$approved/separate-licences-review.csv")"
+            printf 'cdla_sha=%s\n' "$(sha256sum "$approved/businesses.csv" | cut -d ' ' -f 1)"
+            printf 'cc0_sha=%s\n' "$(sha256sum "$approved/separate-licences-review.csv" | cut -d ' ' -f 1)"
+            printf 'script=%s\n' "$(base64 -w0 "$root/production-reconciliation/approved-186-final-publication.php")"
+            printf 'audit=%s\n' "$(base64 -w0 "$root/production-reconciliation/final-directory-read-only.php")"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            cat <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          app="$HOME/domains/canadamb.ca/canadamb-app"
+          [[ -d "$app" && ! -L "$app/update.lock" && ! -L "$app/release.lock" ]]
+          exec 8>"$app/update.lock"
+          flock -w 60 8
+          exec 9>"$app/release.lock"
+          flock -w 60 9
+          active=$(readlink -e "$app/current")
+          [[ "$active" == "$app/releases/883993d9e50b0f96071f32e2bd373bb26bf0b885" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
+          cd "$active"
+          dir=$(mktemp -d)
+          trap 'rm -rf -- "$dir"' EXIT
+          printf '%s' "$cdla" | base64 --decode > "$dir/cdla.csv"
+          printf '%s' "$cc0" | base64 --decode > "$dir/cc0.csv"
+          printf '%s\n' "$cdla_sha" > "$dir/cdla.sha256"
+          printf '%s\n' "$cc0_sha" > "$dir/cc0.sha256"
+          printf '%s' "$script" | base64 --decode > "$dir/apply.php"
+          printf '%s' "$audit" | base64 --decode > "$dir/audit.php"
+          php -l "$dir/apply.php"
+          php -l "$dir/audit.php"
+          CANADAMB_RECONCILIATION_DIR="$dir" CANADAMB_RUN_ID="$run_id" php "$dir/apply.php"
+          php "$dir/audit.php"
+          REMOTE
+          } | timeout 290 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" \
+            -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' | tee "$dir/receipt.log" || remote_status=$?
+          private_domains
+          mkdir -p "$RUNNER_TEMP/directory-reconciliation"
+          sed -n 's/^RECONCILIATION_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/receipt.json"
+          sed -n 's/^DIRECTORY_AUDIT_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/audit.json"
+          jq -e -s 'length == 1 and .[0].input == 186 and ([.[0].packets[].rows[]] | length) == 186' "$RUNNER_TEMP/directory-reconciliation/receipt.json" > /dev/null
+          [[ "$remote_status" == 0 ]]
+          jq -e -s 'length == 1 and (.[0].community_coverage | length) == 28 and .[0].indexing_available == false' "$RUNNER_TEMP/directory-reconciliation/audit.json" > /dev/null
+          for host in canadamb.ca brandonmb.ca; do
+            for path in /businesses /sitemap.xml; do
+              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host$path")
+              [[ "$status" == 403 ]]
+              printf '%s%s guest HTTP %s\n' "$host" "$path" "$status"
+            done
+          done
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: overture-brandon-virden-review-groups
-          path: overture-review/
+          name: final-business-directory-production-evidence
+          path: ${{ runner.temp }}/directory-reconciliation/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
