@@ -13,12 +13,15 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\ViewErrorBag;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 config(['cache.default' => 'array', 'session.driver' => 'array']);
+app('session.store')->start();
+app('view')->share('errors', new ViewErrorBag);
 
 function auditCheck(bool $ok, string $message): void
 {
@@ -31,6 +34,7 @@ function auditRequest(Domain $domain, string $path, array $filters = [], ?User $
 {
     $request = Request::create('https://'.$domain->host.$path, 'GET', $filters);
     $request->attributes->set('site', $domain->site);
+    $request->setLaravelSession(app('session.store'));
     $request->setUserResolver(fn () => $member);
     app()->instance('request', $request);
     $route = app('router')->getRoutes()->match($request);
