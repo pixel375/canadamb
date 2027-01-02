@@ -1,91 +1,25 @@
-name: Manitoba final directory verification (read only)
+name: Overture Places Brandon and Virden review
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  audit:
-    if: github.repository == 'pixel375/canadamb' && github.ref == 'refs/heads/data/overture-places-brandon-virden' && github.run_attempt == 1
+  extract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    environment: hostinger-prelaunch
-    concurrency:
-      group: canadamb-production-prelaunch-deploy
-      cancel-in-progress: false
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Verify the private production directory in a read-only transaction
-        shell: bash
+      - name: Extract and screen one bounded Places slice
         env:
-          GH_TOKEN: ${{ github.token }}
-          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
-          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
-          SSH_USER: ${{ vars.HOSTINGER_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+          PIP_DISABLE_PIP_VERSION_CHECK: '1'
         run: |
-          set -Eeuo pipefail
-          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 24da98514c26e2637bc94a0f21cbb99111589e90 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == 883993d9e50b0f96071f32e2bd373bb26bf0b885 ]]
-          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
-             -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
-          private_domains() {
-            for host in canadamb.ca brandonmb.ca; do
-              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host/")
-              [[ "$status" == 403 ]]
-              printf '%s guest HTTP %s\n' "$host" "$status"
-            done
-          }
-          private_domains
-          umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
-          root=docs/business-import-candidates
-          remote_status=0
-          {
-            printf 'audit=%s\n' "$(base64 -w0 "$root/production-reconciliation/final-directory-read-only.php")"
-            cat <<'REMOTE'
-          set -Eeuo pipefail
-          umask 077
-          app="$HOME/domains/canadamb.ca/canadamb-app"
-          [[ -d "$app" && ! -L "$app/update.lock" && ! -L "$app/release.lock" ]]
-          exec 8>"$app/update.lock"
-          flock -w 60 8
-          exec 9>"$app/release.lock"
-          flock -w 60 9
-          active=$(readlink -e "$app/current")
-          [[ "$active" == "$app/releases/883993d9e50b0f96071f32e2bd373bb26bf0b885" && ! -e "$app/update.pause" && ! -e "$active/storage/framework/down" ]]
-          cd "$active"
-          dir=$(mktemp -d)
-          trap 'rm -rf -- "$dir"' EXIT
-          printf '%s' "$audit" | base64 --decode > "$dir/audit.php"
-          php -l "$dir/audit.php"
-          php "$dir/audit.php"
-          REMOTE
-          } | timeout 290 ssh -T -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o "UserKnownHostsFile=$dir/known_hosts" \
-            -o IdentitiesOnly=yes -i "$dir/key" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -se' | tee "$dir/receipt.log" || remote_status=$?
-          private_domains
-          mkdir -p "$RUNNER_TEMP/directory-reconciliation"
-          sed -n 's/^DIRECTORY_AUDIT_JSON //p' "$dir/receipt.log" > "$RUNNER_TEMP/directory-reconciliation/audit.json"
-          [[ "$remote_status" == 0 ]]
-          jq -e -s 'length == 1 and (.[0].community_coverage | length) == 28 and .[0].indexing_available == false' "$RUNNER_TEMP/directory-reconciliation/audit.json" > /dev/null
-          for host in canadamb.ca brandonmb.ca; do
-            for path in /businesses /sitemap.xml; do
-              status=$(curl --silent --show-error --max-time 25 --output /dev/null --write-out '%{http_code}' "https://$host$path")
-              [[ "$status" == 403 ]]
-              printf '%s%s guest HTTP %s\n' "$host" "$path" "$status"
-            done
-          done
+          python3 -m venv "$RUNNER_TEMP/places-env"
+          "$RUNNER_TEMP/places-env/bin/pip" --quiet --retries 0 install overturemaps
+          timeout 300 "$RUNNER_TEMP/places-env/bin/python" tools/review-overture-places.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: final-business-directory-read-only-evidence
-          path: ${{ runner.temp }}/directory-reconciliation/
+          name: overture-brandon-virden-review-groups
+          path: overture-review/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14

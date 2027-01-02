@@ -1,0 +1,321 @@
+{
+  "audit_run": "https://github.com/pixel375/canadamb/actions/runs/53237141788",
+  "production_commit": "883993d9e50b0f96071f32e2bd373bb26bf0b885",
+  "guest_http_status_after": {
+    "canadamb.ca/": 403,
+    "brandonmb.ca/": 403,
+    "canadamb.ca/businesses": 403,
+    "canadamb.ca/sitemap.xml": 403,
+    "brandonmb.ca/businesses": 403,
+    "brandonmb.ca/sitemap.xml": 403
+  },
+  "profile_counts": {
+    "all": {
+      "profiles": 1634,
+      "claimed": 2,
+      "unclaimed": 1632,
+      "members_without_owner": 0
+    },
+    "active": {
+      "profiles": 1634,
+      "claimed": 2,
+      "unclaimed": 1632,
+      "members_without_owner": 0
+    },
+    "pending": {
+      "profiles": 0,
+      "claimed": 0,
+      "unclaimed": 0,
+      "members_without_owner": 0
+    },
+    "other_statuses": []
+  },
+  "community_coverage": [
+    {
+      "community": "Altona",
+      "slug": "altona-gaapv",
+      "active_profiles": 22,
+      "open_branches": 22,
+      "population_2021": 4227,
+      "profiles_per_1000": 5.2,
+      "thin": false
+    },
+    {
+      "community": "Beausejour",
+      "slug": "beausejour-gabyk",
+      "active_profiles": 40,
+      "open_branches": 40,
+      "population_2021": 3123,
+      "profiles_per_1000": 12.81,
+      "thin": false
+    },
+    {
+      "community": "Brandon",
+      "slug": "brandon",
+      "active_profiles": 221,
+      "open_branches": 221,
+      "population_2021": 50532,
+      "profiles_per_1000": 4.37,
+      "thin": false
+    },
+    {
+      "community": "Carman",
+      "slug": "carman-gaekx",
+      "active_profiles": 19,
+      "open_branches": 19,
+      "population_2021": 2970,
+      "profiles_per_1000": 6.4,
+      "thin": false
+    },
+    {
+      "community": "Dauphin",
+      "slug": "dauphin",
+      "active_profiles": 43,
+      "open_branches": 43,
+      "population_2021": 8034,
+      "profiles_per_1000": 5.35,
+      "thin": false
+    },
+    {
+      "community": "Flin Flon",
+      "slug": "flin-flon",
+      "active_profiles": 23,
+      "open_branches": 23,
+      "population_2021": 4640,
+      "profiles_per_1000": 4.96,
+      "thin": false
+    },
+    {
+      "community": "Gimli",
+      "slug": "gimli-gajfm",
+      "active_profiles": 15,
+      "open_branches": 15,
+      "population_2021": 2345,
+      "profiles_per_1000": 6.4,
+      "thin": false
+    },
+    {
+      "community": "Killarney",
+      "slug": "custom-83fadbdb800673f558bd67cb9793e68564af8e8898af2189d083ac406de511a2",
+      "active_profiles": 8,
+      "open_branches": 8,
+      "population_2021": 2499,
+      "profiles_per_1000": 3.2,
+      "thin": false
+    },
+    {
+      "community": "La Salle",
+      "slug": "la-salle-gaofz",
+      "active_profiles": 5,
+      "open_branches": 5,
+      "population_2021": 2471,
+      "profiles_per_1000": 2.02,
+      "thin": false
+    },
+    {
+      "community": "Lorette",
+      "slug": "lorette-gaple",
+      "active_profiles": 7,
+      "open_branches": 7,
+      "population_2021": 3230,
+      "profiles_per_1000": 2.17,
+      "thin": false
+    },
+    {
+      "community": "Minnedosa",
+      "slug": "minnedosa-garku",
+      "active_profiles": 29,
+      "open_branches": 29,
+      "population_2021": 2407,
+      "profiles_per_1000": 12.05,
+      "thin": false
+    },
+    {
+      "community": "Mitchell",
+      "slug": "mitchell-garqy",
+      "active_profiles": 3,
+      "open_branches": 3,
+      "population_2021": 3136,
+      "profiles_per_1000": 0.96,
+      "thin": true
+    },
+    {
+      "community": "Morden",
+      "slug": "custom-b1fc11821dd1c47e36c95bf77678dd21180a5e002a663426575befd9cf768610",
+      "active_profiles": 27,
+      "open_branches": 27,
+      "population_2021": 9103,
+      "profiles_per_1000": 2.97,
+      "thin": false
+    },
+    {
+      "community": "Neepawa",
+      "slug": "neepawa-gasyi",
+      "active_profiles": 30,
+      "open_branches": 30,
+      "population_2021": 4938,
+      "profiles_per_1000": 6.08,
+      "thin": false
+    },
+    {
+      "community": "Niverville",
+      "slug": "niverville-gatgy",
+      "active_profiles": 19,
+      "open_branches": 19,
+      "population_2021": 5593,
+      "profiles_per_1000": 3.4,
+      "thin": false
+    },
+    {
+      "community": "Oakbank",
+      "slug": "oakbank-gatug",
+      "active_profiles": 5,
+      "open_branches": 5,
+      "population_2021": 5041,
+      "profiles_per_1000": 0.99,
+      "thin": true
+    },
+    {
+      "community": "Portage la Prairie",
+      "slug": "portage-la-prairie",
+      "active_profiles": 65,
+      "open_branches": 65,
+      "population_2021": 12944,
+      "profiles_per_1000": 5.02,
+      "thin": false
+    },
+    {
+      "community": "Selkirk",
+      "slug": "selkirk-gayry",
+      "active_profiles": 26,
+      "open_branches": 26,
+      "population_2021": 9761,
+      "profiles_per_1000": 2.66,
+      "thin": false
+    },
+    {
+      "community": "Ste. Anne",
+      "slug": "ste-anne-gaxxf",
+      "active_profiles": 15,
+      "open_branches": 15,
+      "population_2021": 2891,
+      "profiles_per_1000": 5.19,
+      "thin": false
+    },
+    {
+      "community": "Steinbach",
+      "slug": "steinbach",
+      "active_profiles": 77,
+      "open_branches": 77,
+      "population_2021": 17589,
+      "profiles_per_1000": 4.38,
+      "thin": false
+    },
+    {
+      "community": "Stonewall",
+      "slug": "stonewall-gbaqh",
+      "active_profiles": 32,
+      "open_branches": 32,
+      "population_2021": 5046,
+      "profiles_per_1000": 6.34,
+      "thin": false
+    },
+    {
+      "community": "Stony Mountain",
+      "slug": "stony-mountain-gbarx",
+      "active_profiles": 2,
+      "open_branches": 2,
+      "population_2021": 2160,
+      "profiles_per_1000": 0.93,
+      "thin": true
+    },
+    {
+      "community": "Swan River",
+      "slug": "swan-river-gbbdr",
+      "active_profiles": 22,
+      "open_branches": 22,
+      "population_2021": 3989,
+      "profiles_per_1000": 5.52,
+      "thin": false
+    },
+    {
+      "community": "The Pas",
+      "slug": "the-pas-gbboh",
+      "active_profiles": 34,
+      "open_branches": 34,
+      "population_2021": 7302,
+      "profiles_per_1000": 4.66,
+      "thin": false
+    },
+    {
+      "community": "Thompson",
+      "slug": "thompson",
+      "active_profiles": 49,
+      "open_branches": 49,
+      "population_2021": 12329,
+      "profiles_per_1000": 3.97,
+      "thin": false
+    },
+    {
+      "community": "Virden",
+      "slug": "virden",
+      "active_profiles": 69,
+      "open_branches": 69,
+      "population_2021": 2904,
+      "profiles_per_1000": 23.76,
+      "thin": false
+    },
+    {
+      "community": "Winkler",
+      "slug": "winkler",
+      "active_profiles": 80,
+      "open_branches": 80,
+      "population_2021": 15335,
+      "profiles_per_1000": 5.22,
+      "thin": false
+    },
+    {
+      "community": "Winnipeg",
+      "slug": "winnipeg",
+      "active_profiles": 647,
+      "open_branches": 647,
+      "population_2021": 758515,
+      "profiles_per_1000": 0.85,
+      "thin": true
+    }
+  ],
+  "distinct_active_profiles_in_28_communities": 1634,
+  "search_filter_and_scope_checks": {
+    "canadamb_search": true,
+    "brandonmb_search": true,
+    "category_with_location": true,
+    "winnipeg_filter_total": 647,
+    "brandon_filter_total": 221,
+    "brandon_nonlocal_profile_and_claim_404": true
+  },
+  "claims": {
+    "canadamb.ca": {
+      "unclaimed_available_to_verified_member": true,
+      "guest_and_unverified_cannot_claim": true,
+      "visible_claimable_profiles": 1632
+    },
+    "brandonmb.ca": {
+      "unclaimed_available_to_verified_member": true,
+      "guest_and_unverified_cannot_claim": true,
+      "visible_claimable_profiles": 219
+    }
+  },
+  "claimed_profile_reclaim_blocked": true,
+  "sitemap": {
+    "canadamb.ca": {
+      "eligible_business_profiles": 1413,
+      "published": false
+    },
+    "brandonmb.ca": {
+      "eligible_business_profiles": 221,
+      "published": false
+    }
+  },
+  "indexing_available": false,
+  "mode": "production read-only transaction and GET handlers"
+}
