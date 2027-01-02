@@ -45,7 +45,7 @@
             @if(request()->attributes->get('site')->isNetwork())
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else <p>Location · {{ request()->attributes->get('site')->location->name }}</p> @endif
-            <label><span data-property-price-label>{{ $currentTransaction === 'rent' ? 'Monthly rent' : 'Price' }}</span><input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
+            <label><span><span data-property-price-label>{{ $currentTransaction === 'rent' ? 'Monthly rent' : 'Price' }}</span></span><input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
             </section>
             <section class="panel form-stack listing-editor-section"><h2 id="property-features-heading" tabindex="-1" class="section-link-target">Property features</h2>
             <div class="form-grid">

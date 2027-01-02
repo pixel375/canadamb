@@ -721,7 +721,7 @@ const fs = require('node:fs');
             check(await page.locator('.owner-status-navigation').isVisible(), 'Private property status navigation hidden');
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Property dashboard overflow at ' + width);
             const draftCard = page.locator('.seller-listing-card').filter({ hasText: 'Browser QA private property gallery' });
-            await draftCard.getByRole('link', { name: 'Open draft', exact: true }).click();
+            await draftCard.getByRole('link', { name: 'Manage', exact: true }).click();
             const propertyId = new URL(page.url()).pathname.split('/').at(-1);
             const gallery = page.locator('[data-listing-gallery]');
             const firstPhoto = gallery.locator('[data-gallery-item]').first();
