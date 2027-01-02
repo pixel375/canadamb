@@ -2167,13 +2167,27 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
     update();
 }
 
-// Agent application is a separate tab so an unfinished property form stays intact.
-for (const section of document.querySelectorAll('[data-sale-agent-profile]')) {
-    const form = section.closest('form');
-    const transaction = form?.querySelector('select[name="transaction"]');
-    if (!transaction) continue;
-    const update = () => { section.hidden = transaction.value !== 'sale'; };
+for (const form of document.querySelectorAll('[data-property-editor]')) {
+    const transaction = form.elements.transaction;
+    const type = form.elements.property_type;
+    const seller = form.elements.seller_type;
+    const price = form.querySelector('[data-property-price-label]');
+    const advertiser = form.querySelector('[data-property-advertiser]');
+    const fields = JSON.parse(form.dataset.propertyFields);
+    const controls = form.querySelectorAll('[data-property-detail]');
+    const update = () => {
+        const applicable = fields[type.value]?.[transaction.value];
+        for (const label of controls) {
+            const hidden = Boolean(applicable && !applicable.includes(label.dataset.propertyDetail));
+            label.hidden = hidden;
+            label.querySelector('input, select').disabled = hidden;
+        }
+        price.textContent = transaction.value === 'rent' ? 'Monthly rent' : 'Price';
+        if (advertiser) advertiser.hidden = !['agent', 'brokerage'].includes(seller.value);
+    };
     transaction.addEventListener('change', update);
+    type.addEventListener('change', update);
+    seller.addEventListener('change', update);
     syncRestoredForm(form, update);
     update();
 }

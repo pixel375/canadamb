@@ -95,7 +95,7 @@ final class AgentPortfolios
             return null;
         }
 
-        return PublicProperties::visible($site)->where('agent_member_id', $member)->where('transaction', 'sale')
+        return PublicProperties::visible($site)->where('agent_member_id', $member)
             ->with(PublicProperties::relations($site))->latest('approved_at')->latest('id')
             ->paginate(12, pageName: 'active_property_page')->appends(LocationScope::detailParams());
     }

@@ -171,6 +171,26 @@ final class PropertyPublishing
         }, attempts: 3);
     }
 
+    public static function complete(Site $site, User $member, int $property, string $version): string
+    {
+        abort_unless(self::enabled($site), 404);
+
+        return DB::transaction(function () use ($site, $member, $property, $version) {
+            abort_unless(BusinessActors::eligible($member->id), 403);
+            $item = self::item($site, $property, $member->id);
+            abort_unless($item->status === 'published' && hash_equals($item->contentVersion(), $version), 409);
+            $snapshot = DB::table('property_publications')->where('property_listing_id', $property)->lockForUpdate()->firstOrFail();
+            abort_unless(PublicProperties::visible($site)->whereKey($property)->exists(), 404);
+            // Professional sales continue through the generation-bound sold portfolio action.
+            abort_if($snapshot->transaction === 'sale' && in_array($snapshot->seller_type, ['agent', 'brokerage'], true), 409);
+            $status = $snapshot->transaction === 'rent' ? 'rented' : 'sold';
+            $item->forceFill(['status' => $status])->save();
+            Audit::record('property-publication.completed', $member->id, context: ['property' => $property, 'status' => $status]);
+
+            return $status;
+        }, attempts: 3);
+    }
+
     public static function withdraw(Site $site, User $actor, int $property, string $version, bool $administrator): void
     {
         // Withdrawal is available even if new publication is switched off.
@@ -186,7 +206,7 @@ final class PropertyPublishing
             if ($administrator) {
                 ModerationAccess::authorizeSubmissionReview($actor->id, (int) $item->owner_id === $actor->id, 'property-withdrawal', $property);
             }
-            abort_unless(in_array($item->status, ['published', 'sold'], true) && hash_equals($item->contentVersion(), $version), 409);
+            abort_unless(in_array($item->status, ['published', 'sold', 'rented'], true) && hash_equals($item->contentVersion(), $version), 409);
             $snapshot = DB::table('property_publications')->where('property_listing_id', $item->id)->lockForUpdate()->firstOrFail();
             abort_unless($snapshot->revoked_at === null, 409);
             DB::table('property_publications')->where('property_listing_id', $item->id)->update(['revoked_at' => now()]);
@@ -226,9 +246,11 @@ final class PropertyPublishing
         $place = Location::selectable()->lockForUpdate()->findOrFail($item->location_id);
         $local = Site::where('location_id', $place->id)->lockForUpdate()->first();
         $settings = app(NetworkSettings::class)->revision($state->published_id);
-        abort_unless(($settings['modules']['marketplace'] ?? false) === true, 409);
-        abort_if($local && in_array('marketplace', $settings['permitted_module_overrides'] ?? [], true)
-            && ($local->overrides['modules']['marketplace'] ?? true) === false, 409);
+        foreach (['marketplace', 'real-estate'] as $module) {
+            abort_unless(($settings['modules'][$module] ?? false) === true, 409);
+            abort_if($local && in_array($module, $settings['permitted_module_overrides'], true)
+                && ($local->overrides['modules'][$module] ?? true) === false, 409);
+        }
 
         return ['revision' => $state->published_id, 'mode' => PublicationPolicy::mode($settings, 'properties', $action),
             'local_manual' => PublicationPolicy::localManual($local, 'properties', $action)];

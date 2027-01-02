@@ -1,10 +1,22 @@
-<x-layouts.site :title="$item->exists ? 'Edit private property draft' : 'New private property draft'">
+<x-layouts.site :title="$item->exists ? 'Edit property' : 'Add property'">
     @php($returnParams = $returnFilters ? ['return_filters' => $returnFilters] : [])
     @php($workspacePath = \App\Support\LocationScope::detailUrl('/account/properties', $returnFilters))
+    @php
+        $propertyFields = [];
+        foreach (array_keys(\App\Models\PropertyListing::TYPES) as $type) {
+            foreach (['sale', 'rent'] as $transaction) {
+                $propertyFields[$type][$transaction] = \App\Models\PropertyListing::detailFields($type, $transaction);
+            }
+        }
+        $currentType = old('property_type', $item->property_type ?? $suggestedType);
+        $currentTransaction = old('transaction', $item->transaction ?? $suggestedTransaction);
+        $currentFields = $propertyFields[$currentType][$currentTransaction] ?? \App\Models\PropertyListing::DETAIL_FIELDS;
+        $isProfessional = in_array(old('seller_type', $item->seller_type), ['agent', 'brokerage'], true);
+    @endphp
     <div class="container page-shell listing-editor">
-        <div class="page-intro"><div><a class="text-link" href="{{ $workspacePath }}">Private property drafts</a><h1>{{ $item->exists ? 'Edit private property draft' : 'New private property draft' }}</h1><p>Only you and authorized reviewers can access a submitted draft.</p></div></div>
+        <div class="page-intro"><div><a class="text-link" href="{{ $workspacePath }}">My properties</a><h1>{{ $item->exists ? 'Edit property' : 'Add property' }}</h1></div></div>
         @if($duplicating ?? false)<p class="notice">Copied property details only. Private address, legal land description, availability date, photos and review declarations are not copied. Review the information before saving a new private draft.</p>@endif
-                <form method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/properties'.($item->exists ? '/'.$item->id : '')) }}" class="form-stack">@csrf
+                <form method="post" enctype="multipart/form-data" action="{{ \App\Support\LocationScope::detailUrl('/account/properties'.($item->exists ? '/'.$item->id : '')) }}" class="form-stack" data-property-editor data-property-fields="{{ json_encode($propertyFields) }}">@csrf
             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
             @unless($item->exists)
                 <input type="hidden" name="submission" value="{{ $errors->has('submission') ? \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id) : old('submission', \App\Support\PropertySubmission::issue(auth()->id(), request()->attributes->get('site')->id)) }}">
@@ -23,31 +35,30 @@
             </div>
             @if(\App\Support\AgentProfiles::enabled())
                 @php($agentCard = \App\Support\AgentProfiles::approvedCard(auth()->id()))
-                <div data-sale-agent-profile @if(old('transaction', $item->transaction ?? $suggestedTransaction) !== 'sale') hidden @endif>
+                <div data-property-advertiser @unless($isProfessional) hidden @endunless>
                     @if($agentCard)<p>{{ $agentCard['name'] }} · {{ $agentCard['brokerage'] }}</p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}" target="_blank" rel="noopener">Manage agent profile</a>
-                    @else<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}" target="_blank" rel="noopener">I'm a real estate agent — apply or check status</a>@endif
+                    @else<a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/account/agent-profile') }}" target="_blank" rel="noopener">Set up or check your agent profile</a>@endif
                 </div>
             @endif
             @if(request()->attributes->get('site')->isNetwork())
                 <x-community-location :places="$places" :suggested-location="$suggestedLocation" :selected-id="$item->location_id" :allow-custom="!$item->exists"/>
             @else <p>Location · {{ request()->attributes->get('site')->location->name }}</p> @endif
-            <label>Price or monthly rent (CAD)<input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
+            <label><span data-property-price-label>{{ $currentTransaction === 'rent' ? 'Monthly rent' : 'Price' }}</span><input name="price" type="number" min="0.01" max="1000000000" step="0.01" required value="{{ old('price', $item->price_cents === null ? '' : $item->price_cents / 100) }}"></label>
             </section>
             <section class="panel form-stack listing-editor-section"><h2 id="property-features-heading" tabindex="-1" class="section-link-target">Property features</h2>
             <div class="form-grid">
-                <label>Bedrooms<input name="bedrooms" type="number" min="0" max="100" value="{{ old('bedrooms', $item->bedrooms) }}"></label>
-                <label>Bathrooms<input name="bathrooms" type="number" min="0" max="100" step="0.5" value="{{ old('bathrooms', $item->bathrooms) }}"></label>
-                <label>Floor area (sq ft)<input name="floor_area" type="number" min="0" max="10000000" value="{{ old('floor_area', $item->floor_area) }}"></label>
-                <label>Acreage<input name="acreage" type="number" min="0" max="10000000" step="0.0001" value="{{ old('acreage', $item->acreage) }}"></label>
-                <label>Year built<input name="year_built" type="number" min="1600" max="{{ now()->year + 5 }}" value="{{ old('year_built', $item->year_built) }}"></label>
+                <label data-property-detail="bedrooms" @if(! in_array('bedrooms', $currentFields, true)) hidden @endif>Bedrooms<input name="bedrooms" type="number" min="0" max="100" value="{{ old('bedrooms', $item->bedrooms) }}"></label>
+                <label data-property-detail="bathrooms" @if(! in_array('bathrooms', $currentFields, true)) hidden @endif>Bathrooms<input name="bathrooms" type="number" min="0" max="100" step="0.5" value="{{ old('bathrooms', $item->bathrooms) }}"></label>
+                <label data-property-detail="floor_area" @if(! in_array('floor_area', $currentFields, true)) hidden @endif>Floor area (sq ft)<input name="floor_area" type="number" min="0" max="10000000" value="{{ old('floor_area', $item->floor_area) }}"></label>
+                <label data-property-detail="acreage" @if(! in_array('acreage', $currentFields, true)) hidden @endif>Lot size (acres)<input name="acreage" type="number" min="0" max="10000000" step="0.0001" value="{{ old('acreage', $item->acreage) }}"></label>
+                <label data-property-detail="year_built" @if(! in_array('year_built', $currentFields, true)) hidden @endif>Year built<input name="year_built" type="number" min="1600" max="{{ now()->year + 5 }}" value="{{ old('year_built', $item->year_built) }}"></label>
             </div>
             <div class="form-grid">
-                <label>Availability date<input name="available_on" type="date" value="{{ old('available_on', $item->available_on?->toDateString()) }}"></label>
-                <label>Pets<select name="pets_allowed"><option value="">Unspecified</option><option value="1" @selected(in_array(old('pets_allowed', $item->pets_allowed), [true, '1'], true))>Pets allowed</option><option value="0" @selected(in_array(old('pets_allowed', $item->pets_allowed), [false, '0'], true))>Pets restricted</option></select></label>
+                <label data-property-detail="available_on" @if(! in_array('available_on', $currentFields, true)) hidden @endif>Availability date<input name="available_on" type="date" value="{{ old('available_on', $item->available_on?->toDateString()) }}"></label>
+                <label data-property-detail="pets_allowed" @if(! in_array('pets_allowed', $currentFields, true)) hidden @endif>Pets<select name="pets_allowed"><option value="">Unspecified</option><option value="1" @selected(in_array(old('pets_allowed', $item->pets_allowed), [true, '1'], true))>Pets allowed</option><option value="0" @selected(in_array(old('pets_allowed', $item->pets_allowed), [false, '0'], true))>Pets restricted</option></select></label>
             </div>
             </section>
             <section class="panel form-stack listing-editor-section"><h2 id="property-private-heading" tabindex="-1" class="section-link-target">Private information and description</h2>
-            <p class="property-private-notice">Submitting this property for private review requires an authority declaration. Agent and brokerage advertising details will need independent verification before a public property listing can be considered.</p>
             <label>Private street address<input name="private_address" maxlength="240" value="{{ old('private_address', $item->private_address) }}"></label>
             <label>Private legal land description<input name="legal_land_description" maxlength="240" value="{{ old('legal_land_description', $item->legal_land_description) }}"></label>
             <label>Description<textarea data-character-count name="description" required minlength="20" maxlength="6000" rows="6">{{ old('description', $item->description) }}</textarea><small class="field-note" data-character-feedback></small></label>
@@ -84,7 +95,7 @@
                 <div class="listing-photo-preview" data-photo-preview hidden></div>
             </section>
                     @unless($item->exists)<x-turnstile action="property-create" />@endunless
-            <div class="inline-actions" id="property-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save private draft</button><a class="text-link" href="{{ $workspacePath }}">Back to private drafts</a></div>
+            <div class="inline-actions" id="property-submit" tabindex="-1" data-section-link-target><button class="button button-primary">Save private draft</button><a class="text-link" href="{{ $workspacePath }}">My properties</a></div>
         </form>
     </div>
 </x-layouts.site>

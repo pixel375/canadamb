@@ -100,6 +100,8 @@ class PublicController extends Controller
         return [
             'location' => $location, 'latest' => $cards,
             'businessUpdates' => $updateCards,
+            'latestProperties' => $homeShows('real-estate') && PublicProperties::enabled($site)
+                ? PublicProperties::recent($site, $location?->id) : collect(),
             'newsEnabled' => $newsEnabled,
             'newsComingSoon' => $news->comingSoon(), 'homeShows' => $homeShows,
             'articles' => $newsEnabled && $homeShows('news') && ! $news->comingSoon() ? $news->homepageArticles($site, $location?->id) : collect(),
@@ -141,7 +143,11 @@ class PublicController extends Controller
                 '/jobs' => app(JobBoard::class)->enabled($site) ? 'Jobs' : null,
             ]);
 
-            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'selectedCommunity', 'otherRural', 'communityLinks'));
+            $propertyLocation = $site->location_id ?? $selectedCommunity?->id;
+            $properties = $propertyLocation !== null && PublicProperties::enabled($site)
+                ? PublicProperties::recent($site, $propertyLocation) : collect();
+
+            return view('communities', compact('site', 'portals', 'choices', 'preferredCommunity', 'selectedCommunity', 'otherRural', 'communityLinks', 'properties'));
         }
         abort_unless($site->isNetwork(), 404);
         BoundedPages::validate($request);

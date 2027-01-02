@@ -13,6 +13,7 @@ use App\Support\BoundedPages;
 use App\Support\KeywordSearch;
 use App\Support\OwnerNotifications;
 use App\Support\PropertyPublishing;
+use App\Support\PublicProperties;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,9 +36,10 @@ class PropertyReviewController extends Controller
 
         $places = Location::selectable()->orderBy('name')->get(['id', 'name']);
 
-        $statuses = PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed'];
+        $displayed = PublicProperties::visible($request->attributes->get('site'))->whereKey($items->getCollection()->modelKeys())->pluck('id')->flip();
+        $statuses = PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'changes_requested', 'published', 'sold', 'rented', 'withdrawn'] : ['submitted', 'reviewed'];
 
-        return response()->view('admin.properties', compact('items', 'filters', 'counts', 'places', 'statuses'))
+        return response()->view('admin.properties', compact('items', 'filters', 'counts', 'places', 'statuses', 'displayed'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -48,7 +50,9 @@ class PropertyReviewController extends Controller
         $authority = $item->status === 'submitted' ? $this->declaration($item) : null;
         $publicationRequest = PropertyPublishing::enabled($request->attributes->get('site')) ? PropertyPublishing::consent($item) : null;
 
-        return response()->view('properties.show', ['item' => $item, 'review' => true, 'authority' => $authority, 'publicationRequest' => $publicationRequest, 'reviewReturnFilters' => $this->returnFilters($request)])
+        $displayed = $item->status === 'published' && PublicProperties::visible($request->attributes->get('site'))->whereKey($item->id)->exists();
+
+        return response()->view('properties.show', ['item' => $item, 'review' => true, 'displayed' => $displayed, 'authority' => $authority, 'publicationRequest' => $publicationRequest, 'reviewReturnFilters' => $this->returnFilters($request)])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -116,7 +120,7 @@ class PropertyReviewController extends Controller
 
     private function filterRules(string $prefix = ''): array
     {
-        return [$prefix.'status' => PropertyPublishing::hasWorkspacePublications() ? 'nullable|in:submitted,reviewed,published,sold,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id', $prefix.'reference' => 'nullable|integer|min:1'];
+        return [$prefix.'status' => PropertyPublishing::hasWorkspacePublications() ? 'nullable|in:submitted,reviewed,changes_requested,published,sold,rented,withdrawn' : 'nullable|in:submitted,reviewed', $prefix.'q' => 'nullable|string|max:100', $prefix.'location' => 'nullable|integer|exists:locations,id', $prefix.'reference' => 'nullable|integer|min:1'];
     }
 
     private function returnFilters(Request $request): array
@@ -131,6 +135,6 @@ class PropertyReviewController extends Controller
     {
         abort_unless(config('network.property_drafts'), 404);
 
-        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'published', 'sold', 'withdrawn'] : ['submitted', 'reviewed']);
+        return PropertyListing::with('location')->whereIn('status', PropertyPublishing::hasWorkspacePublications() ? ['submitted', 'reviewed', 'changes_requested', 'published', 'sold', 'rented', 'withdrawn'] : ['submitted', 'reviewed']);
     }
 }

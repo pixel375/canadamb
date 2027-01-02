@@ -230,6 +230,19 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
             return;
         }
 
+        await visit(member, city, '/account/properties/new?transaction=rent&property_type=apartment');
+        const editor = member.locator('[data-property-editor]');
+        check(await editor.getByLabel('Monthly rent').isVisible(), 'Rental price label is unavailable');
+        check(await editor.locator('[data-property-detail="available_on"]').isVisible(), 'Rental availability is hidden');
+        check(!(await editor.locator('[data-property-detail="acreage"]').isVisible()), 'Apartment editor shows acreage');
+        await editor.locator('select[name="transaction"]').selectOption('sale');
+        await editor.locator('select[name="property_type"]').selectOption('vacant-land');
+        check(await editor.getByLabel('Price', { exact: true }).isVisible(), 'Sale price label is unavailable');
+        check(await editor.locator('[data-property-detail="acreage"]').isVisible(), 'Vacant land editor lacks acreage');
+        check(!(await editor.locator('[data-property-detail="bedrooms"]').isVisible()), 'Vacant land editor shows bedrooms');
+        check(!(await editor.locator('[data-property-detail="available_on"]').isVisible()), 'Sale editor shows rental availability');
+        await noOverflow(member);
+
         const admin = await newPage(1440);
         await login(admin, 'browser-admin@example.test', 'browser-qa-admin-password-only');
         await visit(member, city, '/account/agent-profile');
@@ -713,7 +726,7 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         await historical.getByRole('heading', { name: activeTitle, exact: true }).waitFor();
         check(!(await historical.innerText()).includes(revisedTitle), 'Historical report silently substituted new copy');
 
-        await visit(member, city, publicProperty(ids.sold));
+        await visit(member, city, property(ids.sold));
         const sold = member.locator('form[action="' + property(ids.sold) + '/sold"]');
         await sold.locator('[name=confirm_sold]').check();
         await sold.locator('[name=show_sold]').check();

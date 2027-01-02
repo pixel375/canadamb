@@ -83,11 +83,16 @@ class PropertyDraftController extends Controller
 
         $publication = PropertyPublishing::hasSnapshots() ? DB::table('property_publications')->where('property_listing_id', $item->id)->first() : null;
 
+        $site = $request->attributes->get('site');
+        $displayed = $item->status === 'published' && PublicProperties::visible($site)->whereKey($item->id)->exists();
+        $soldVersion = $displayed && $item->transaction === 'sale' && in_array($item->seller_type, ['agent', 'brokerage'], true)
+            ? AgentPortfolios::saleVersion($item->id)
+            : null;
         $soldPreference = AgentPortfolios::soldPreference($item);
         $canShowSold = $soldPreference && AgentPortfolios::canShowSold($request->attributes->get('site'), $request->user()->id, $item->id);
 
         return response()->view('properties.show', ['item' => $item, 'review' => false, 'publication' => $publication,
-            'soldPreference' => $soldPreference, 'canShowSold' => $canShowSold, 'returnFilters' => $this->ownerReturnFilters($request)])
+            'displayed' => $displayed, 'soldVersion' => $soldVersion, 'soldPreference' => $soldPreference, 'canShowSold' => $canShowSold, 'returnFilters' => $this->ownerReturnFilters($request)])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -329,7 +334,7 @@ class PropertyDraftController extends Controller
     {
         $statuses = ['draft', 'submitted', 'changes_requested', 'reviewed'];
 
-        return PropertyPublishing::hasWorkspacePublications() ? [...$statuses, 'published', 'withdrawn', 'sold'] : $statuses;
+        return PropertyPublishing::hasWorkspacePublications() ? [...$statuses, 'published', 'withdrawn', 'sold', 'rented'] : $statuses;
     }
 
     private function ownerFilterRules(Request $request, string $prefix = ''): array
@@ -418,6 +423,10 @@ class PropertyDraftController extends Controller
         ]);
         $data['location_id'] = LocationScope::forPublication($request->attributes->get('site'), PublicationCommunity::resolve($request, $data['location_id'] ?? null));
         $data['price_cents'] = (int) round($data['price'] * 100);
+        $applicable = PropertyListing::detailFields($data['property_type'], $data['transaction']);
+        foreach (array_diff(PropertyListing::DETAIL_FIELDS, $applicable) as $field) {
+            $data[$field] = null;
+        }
         unset($data['price'], $data['photos']);
 
         return $data;

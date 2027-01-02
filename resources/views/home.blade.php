@@ -122,7 +122,7 @@
 
                     </a>
                 @endif
-                @if($enabled || $propertiesEnabled)
+                @if($propertiesEnabled)
                     <a href="/real-estate{{ $scope }}" class="home-explore-link">
                         <span class="home-explore-icon"><x-icon name="house" size="23"/></span>
                         <span><strong>Real Estate</strong><small>{{ \App\Support\PublicProperties::enabled($site) ? 'Homes, rentals and land' : 'Homes, rentals and land · Listings coming soon' }}</small></span>
@@ -171,6 +171,18 @@
             </div>
         </aside>
         </div>
+
+        @if(($latestProperties ?? collect())->isNotEmpty())
+            <section class="homepage-section" aria-labelledby="home-property-title">
+                <div class="section-heading">
+                    <h2 id="home-property-title">Real Estate</h2>
+                    <a class="text-link" href="{{ $homeBrowseLink('/real-estate') }}">All properties</a>
+                </div>
+                <div class="property-result-grid property-discovery-grid">
+                    @foreach($latestProperties as $property)<x-property-card :item="$property"/>@endforeach
+                </div>
+            </section>
+        @endif
 
         @if($newsEnabled && $homeShows('news'))
             <section class="homepage-section" aria-labelledby="news-title">

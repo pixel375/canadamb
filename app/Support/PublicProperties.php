@@ -6,6 +6,7 @@ use App\Http\Middleware\RestrictPrelaunch;
 use App\Models\PropertyListing;
 use App\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,7 +14,9 @@ final class PublicProperties
 {
     public static function moduleEnabled(Site $site): bool
     {
-        return app(Marketplace::class)->enabled($site);
+        $modules = app(NetworkSettings::class)->forSite($site)['modules'];
+
+        return ($modules['marketplace'] ?? false) && ($modules['real-estate'] ?? true);
     }
 
     public static function privatePreviewEnabled(): bool
@@ -71,6 +74,13 @@ final class PublicProperties
 
         return PropertyListing::query()->fromSub($snapshot, 'property_listings')
             ->when($site->location_id !== null, fn (Builder $query) => $query->where('location_id', $site->location_id));
+    }
+
+    public static function recent(Site $site, ?int $location): Collection
+    {
+        return self::visible($site)->with(self::relations($site))
+            ->when($location !== null, fn (Builder $query) => $query->where('location_id', $location))
+            ->latest('approved_at')->latest('id')->limit(4)->get();
     }
 
     public static function relations(Site $site): array

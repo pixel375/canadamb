@@ -62,7 +62,7 @@ class PropertyPublicationProvenanceTest extends TestCase
             $this->withUnencryptedCookie('__Host-canadamb-preview', $cookie->getValue());
             $this->get("https://$host/")->assertOk()->assertDontSee('Listings coming soon');
             $this->get("https://$host/marketplace")->assertOk()->assertSee('Browse Real Estate listings')->assertDontSee('Browse Real Estate categories, listings coming later');
-            $this->get("https://$host/real-estate")->assertOk()->assertSee('Private preview — property browsing is available behind the site password.')
+            $this->get("https://$host/real-estate")->assertOk()->assertSee('Browse by property type')
                 ->assertSee('class="header-search" action="/real-estate"', false)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
     }
@@ -96,6 +96,31 @@ class PropertyPublicationProvenanceTest extends TestCase
         $this->assertSame(1, $review->total());
         $this->assertSame($item->title, $review->items()[0]['label']);
         $this->assertStringNotContainsString('Private fixture road', json_encode($review->items(), JSON_THROW_ON_ERROR));
+    }
+
+    public function test_owner_can_complete_sales_and_rentals_without_exposing_retained_snapshots(): void
+    {
+        config(['network.property_drafts' => true, 'network.real_estate_public_listings' => true, 'network.property_publication_lifecycle' => true]);
+        $owner = User::factory()->withLaunchTerms()->create();
+        $other = User::factory()->withLaunchTerms()->create();
+
+        foreach (['sale' => 'sold', 'rent' => 'rented'] as $transaction => $status) {
+            $item = $this->draft($owner);
+            $item->update(['transaction' => $transaction]);
+            $path = 'https://brandonmb.ca/account/properties/'.$item->id;
+            $this->actingAs($owner)->post($path.'/publish', $this->submission($item))->assertRedirect()->assertSessionHasNoErrors();
+            $version = $item->fresh()->contentVersion();
+            $this->actingAs($other)->postJson($path.'/complete', ['version' => $version])->assertNotFound();
+            $this->actingAs($owner)->postJson($path.'/complete', ['version' => str_repeat('0', 64)])->assertConflict();
+            $this->post($path.'/complete', ['version' => $version])->assertRedirect('/account/properties/'.$item->id);
+            $this->assertSame($status, $item->fresh()->status);
+            $this->assertDatabaseHas('property_publications', ['property_listing_id' => $item->id]);
+            $this->postJson($path.'/complete', ['version' => $version])->assertConflict();
+
+            foreach (['canadamb.ca', 'brandonmb.ca'] as $host) {
+                $this->get('https://'.$host.'/real-estate/'.$item->id)->assertNotFound();
+            }
+        }
     }
 
     public function test_visible_property_inquiry_uses_member_messages_and_respects_advertiser_preferences(): void

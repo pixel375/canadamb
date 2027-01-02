@@ -54,6 +54,14 @@ final class PropertyPublicationController extends Controller
         return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Advertisement deleted.');
     }
 
+    public function complete(Request $request, int $property)
+    {
+        $data = $request->validate(['version' => 'required|string|size:64']);
+        $status = PropertyPublishing::complete($request->attributes->get('site'), $request->user(), $property, $data['version']);
+
+        return redirect(LocationScope::detailUrl('/account/properties/'.$property))->with('status', 'Property marked '.$status.'.');
+    }
+
     public function soldVisibility(Request $request, int $property)
     {
         $data = $request->validate(['version' => 'required|string|size:64', 'show_sold' => 'required|boolean']);
@@ -70,6 +78,6 @@ final class PropertyPublicationController extends Controller
         $data = $request->validate(['version' => 'required|string|size:64', 'confirm_withdraw' => 'accepted']);
         PropertyPublishing::withdraw($request->attributes->get('site'), $request->user(), $property, $data['version'], true);
 
-        return redirect('/admin/properties')->with('status', 'Advertisement withdrawn by administrator.');
+        return redirect('/admin/properties')->with('status', 'Advertisement removed.');
     }
 }

@@ -10,7 +10,7 @@
         <article class="panel">
             <p class="section-label">Private draft · {{ $item->location->name }}</p>
             <h1>{{ $item->title }}</h1>
-            <p>{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · CAD {{ number_format($item->price_cents / 100, 2) }}</p>
+            <p>{{ $item->transaction === 'rent' ? 'For rent' : 'For sale' }} · {{ \App\Models\PropertyListing::TYPES[$item->property_type] }} · {{ $item->displayPrice() }}</p>
             <p><span class="member-listing-status" data-status="{{ $item->status }}">{{ $item->status === 'withdrawn' ? 'Deleted' : ucfirst(str_replace('_', ' ', $item->status)) }}</span></p>
             @if(!$review && $item->status === 'published' && ($publication ?? null))
                 <p class="field-note">{{ \Illuminate\Support\Carbon::parse($publication->expires_at)->isPast() ? 'Expired on' : 'Publication expires' }} {{ \Illuminate\Support\Carbon::parse($publication->expires_at)->format('M j, Y') }}</p>
@@ -19,6 +19,7 @@
                 <strong>Authority and review status — private</strong>
                 <p>Private address, legal description and authority records are not included in public listings. Published advertisements use a separate approved snapshot.</p>
             </div>
+            @if($displayed ?? false)<p><a class="text-link" href="{{ \App\Support\LocationScope::detailUrl('/real-estate/'.$item->id) }}">View listing</a></p>@endif
             @if($item->review_note)<p class="notice">{{ $item->review_note }}</p>@endif
             <p class="prose-text">{{ $item->description }}</p>
             <x-property-gallery :photos="$item->photos" :title="$item->title" :base="$path.'/media'"/>
@@ -31,12 +32,12 @@
                 @if($item->pets_allowed !== null)<div><dt>Pets</dt><dd>{{ $item->pets_allowed ? 'Allowed' : 'Restricted' }}</dd></div>@endif
             </dl>
         </article>
-        @if($review && in_array($item->status, ['published', 'sold'], true))
-            <form method="post" action="{{ $path }}/withdraw-publication" class="panel form-stack">@csrf
-                <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-                <label class="checkbox-line"><input type="checkbox" name="confirm_withdraw" value="1" required> Remove this advertisement and any public sold history</label>
-                <button class="button button-outline">Revoke publication</button>
-            </form>
+        @if($review && in_array($item->status, ['published', 'sold', 'rented'], true))
+            <div class="panel inline-actions">
+                <x-delete-confirmation :action="$path.'/withdraw-publication'" :id="'admin-remove-property-'.$item->id" item="advertisement" :version="$item->contentVersion()">
+                    <input type="hidden" name="confirm_withdraw" value="1">
+                </x-delete-confirmation>
+            </div>
         @endif
         @if($review && ($publicationRequest ?? null))
             <form method="post" action="{{ $path }}/publish" class="panel form-stack">@csrf
@@ -54,9 +55,8 @@
                 @csrf
                 @foreach($reviewReturnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                 <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-                <h2>{{ $item->status === 'submitted' ? 'Private review checklist' : 'Reopen a reviewed draft' }}</h2>
-                <p class="field-note">Review is internal only. No action on this page authorizes or publishes an advertisement.</p>
-                @if($item->status === 'submitted')
+                <h2>{{ ($publicationRequest ?? null) ? 'Request changes' : ($item->status === 'submitted' ? 'Private review checklist' : 'Reopen a reviewed draft') }}</h2>
+                @if($item->status === 'submitted' && ! ($publicationRequest ?? null))
                     @if($authority ?? null)
                         <p class="field-note">Current self-declaration: {{ $authority->capacity === 'owner' ? 'Owner' : 'Authorized representative' }} · {{ $authority->created_at }}. Written authority must be checked independently.</p>
                     @else
@@ -72,7 +72,7 @@
                 @endif
                 <label>Private review note<textarea name="note" minlength="10" maxlength="1200" required rows="4">{{ old('note') }}</textarea></label>
                 <div class="inline-actions">
-                    @if($item->status === 'submitted' && ($authority ?? null))
+                    @if($item->status === 'submitted' && ($authority ?? null) && ! ($publicationRequest ?? null))
                         <button class="button button-primary" name="action" value="review">Mark privately reviewed</button>
                     @endif
                     <button class="button button-outline" name="action" value="request-changes">Request changes</button>
@@ -131,7 +131,7 @@
                         <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/withdraw-review') }}" class="form-stack mt-2">@csrf
                             @foreach($returnFilters as $key => $value)<input type="hidden" name="return_filters[{{ $key }}]" value="{{ $value }}">@endforeach
                             <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
-                            <p class="field-note">Withdraw the current review and keep your photos. You must submit a new authority declaration before review resumes.</p>
+                            <p class="field-note">Your photos stay with the draft. Submit a new authority declaration when ready.</p>
                             <button class="button button-outline">Return to private draft</button>
                         </form>
                     </details>
@@ -157,6 +157,21 @@
                         </form>
                     </details>
                 @endif
+                @if($displayed ?? false)
+                    @if($soldVersion ?? null)
+                        <form class="form-stack" method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/sold') }}">@csrf
+                            <input type="hidden" name="version" value="{{ $soldVersion }}">
+                            <label class="checkbox-line"><input type="checkbox" name="confirm_sold" value="1" required> This property sold.</label>
+                            <label class="checkbox-line"><input type="checkbox" name="show_sold" value="1"> I have authority to show the property type, community and sold date on my profile.</label>
+                            <button class="button button-outline">Mark sold</button>
+                        </form>
+                    @elseif($item->transaction === 'rent' || ! in_array($item->seller_type, ['agent', 'brokerage'], true))
+                        <form method="post" action="{{ \App\Support\LocationScope::detailUrl($path.'/complete') }}">@csrf
+                            <input type="hidden" name="version" value="{{ $item->contentVersion() }}">
+                            <button class="button button-outline">{{ $item->transaction === 'rent' ? 'Mark rented' : 'Mark sold' }}</button>
+                        </form>
+                    @endif
+                @endif
                 @if($soldPreference ?? null)
                     <section class="panel form-stack">
                         <h2>Sold property visibility</h2>
@@ -173,7 +188,7 @@
                         @endif
                     </section>
                 @endif
-                @if(in_array($item->status, ['published', 'sold'], true))
+                @if(in_array($item->status, ['published', 'sold', 'rented'], true))
                     <x-delete-confirmation :action="\App\Support\LocationScope::detailUrl($path.'/withdraw-publication')"
                         :id="'delete-property-ad-'.$item->id" item="advertisement" :version="$item->contentVersion()">
                         <input type="hidden" name="confirm_withdraw" value="1">

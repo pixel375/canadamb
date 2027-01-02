@@ -13,6 +13,7 @@ use App\Support\NetworkUrl;
 use App\Support\PropertyInquiry;
 use App\Support\PropertySaves;
 use App\Support\PublicProperties;
+use App\Support\PublicSitemap;
 use App\Support\RealEstateSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -59,18 +60,34 @@ class RealEstateController extends Controller
         $saved = $canSave && PropertySaves::owned($request)->where('kind', 'property')->where('property_listing_id', $item->id)->exists();
 
         $agentCard = AgentPortfolios::card($item);
-        $soldVersion = $request->user()?->id === (int) $item->agent_member_id && $item->transaction === 'sale'
-            ? AgentPortfolios::saleVersion($item->id) : null;
-
-        $canReport = $request->user()?->hasVerifiedEmail() && ContentReports::propertyReportingEnabled()
-            && ! PropertyListing::whereKey($item->id)->where('owner_id', $request->user()->id)->exists();
+        $canManage = $request->user()?->hasVerifiedEmail()
+            && PropertyListing::whereKey($item->id)->where('owner_id', $request->user()->id)->exists();
+        $canReport = $request->user()?->hasVerifiedEmail() && ContentReports::propertyReportingEnabled() && ! $canManage;
+        $structuredData = PublicSitemap::available() ? [
+            '@context' => 'https://schema.org',
+            '@type' => 'RealEstateListing',
+            'name' => $item->title,
+            'description' => $item->description,
+            'url' => $canonical,
+            'contentLocation' => ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress',
+                'addressLocality' => $item->location->name, 'addressRegion' => 'MB', 'addressCountry' => 'CA']],
+            'offers' => ['@type' => 'Offer', 'price' => $item->price_cents / 100, 'priceCurrency' => 'CAD'],
+        ] : null;
+        if ($structuredData !== null && ($photo = $item->photos->first())) {
+            $structuredData['image'] = $canonical.'/photo/'.$photo->id.'?size=full';
+        }
+        if ($structuredData !== null && $item->transaction === 'rent') {
+            $structuredData['offers']['priceSpecification'] = [
+                '@type' => 'UnitPriceSpecification', 'price' => $item->price_cents / 100, 'priceCurrency' => 'CAD', 'unitCode' => 'MON',
+            ];
+        }
 
         $canInquire = $request->user() && PropertyInquiry::advertiser($item->id, $request->user()) !== null;
 
         $browseContext = BrowseReturn::read($request, 'from_properties');
         $browseReturn = BrowseReturn::url($browseContext);
 
-        return response()->view('real-estate.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'soldVersion', 'canReport', 'canInquire'))
+        return response()->view('real-estate.show', compact('browseContext', 'browseReturn', 'item', 'canonical', 'related', 'saved', 'canSave', 'agentCard', 'canManage', 'structuredData', 'canReport', 'canInquire'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 

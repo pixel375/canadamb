@@ -223,6 +223,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/account/properties/{property}/renew', [PropertyPublicationController::class, 'renew'])->whereNumber('property')->middleware(['throttle:6,1,property-renew', RequireLaunchTerms::class.':property-renewal']);
     Route::post('/account/properties/{property}/reopen', [PropertyPublicationController::class, 'reopen'])->whereNumber('property')->middleware('throttle:6,1,property-reopen');
     Route::post('/account/properties/{property}/withdraw-publication', [PropertyPublicationController::class, 'withdraw'])->whereNumber('property')->middleware('throttle:6,1,property-withdraw-publication');
+    Route::post('/account/properties/{property}/complete', [PropertyPublicationController::class, 'complete'])->whereNumber('property')->middleware('throttle:6,1,property-complete');
     Route::post('/account/properties/{property}/sold', [RealEstateController::class, 'markSold'])->whereNumber('property')->middleware('throttle:6,1,property-sold');
     Route::post('/account/properties/{property}/sold-visibility', [PropertyPublicationController::class, 'soldVisibility'])->whereNumber('property')->middleware('throttle:8,1,property-sold-visibility');
     Route::get('/account/properties/{property}/media/{photo}', [PropertyDraftController::class, 'media'])->whereNumber(['property', 'photo']);

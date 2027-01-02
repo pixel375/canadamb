@@ -77,8 +77,10 @@ class RealEstateBrowsingTest extends TestCase
         $this->get('https://canadamb.ca/real-estate?transaction=rent&property_type=apartment&location=brandon')
             ->assertOk()->assertSee('value="apartment" selected', false);
         $this->get('https://canadamb.ca/real-estate?location=brandon&transaction=rent&q=garage')->assertOk()
-            ->assertSee('Townhouses')->assertSee('Duplexes')->assertSee('Industrial')
-            ->assertSee('property_type=house&amp;q=garage&amp;transaction=rent&amp;location=brandon', false);
+            ->assertSee('Townhouse')->assertSee('Duplex')->assertSee('Industrial')
+            ->assertSee('name="transaction" value="rent"', false)
+            ->assertSee('name="location" value="brandon"', false)
+            ->assertSee('value="garage"', false);
         $this->get('https://brandonmb.ca/real-estate?location=elkhorn')->assertOk()
             ->assertDontSee('name="location"', false);
     }
@@ -463,6 +465,27 @@ class RealEstateBrowsingTest extends TestCase
         $this->get('https://canadamb.ca/real-estate?min_price=-1')->assertSessionHasErrors('min_price');
         $this->get('https://canadamb.ca/real-estate?sort=sql')->assertSessionHasErrors('sort');
         $this->get('https://canadamb.ca/real-estate?location=outside-province')->assertSessionHasErrors('location');
+    }
+
+    public function test_discovery_and_sitemap_follow_real_estate_module_availability(): void
+    {
+        config(['network.real_estate_public_listings' => true]);
+        $local = $this->property('brandon', 'Local property above the fold', 'published');
+        $remote = $this->property('elkhorn', 'Provincial property outside Brandon', 'published');
+        $this->approve($local);
+        $this->approve($remote);
+        $this->get('https://brandonmb.ca/')->assertOk()->assertSee($local->title)->assertDontSee($remote->title);
+        $this->get('https://brandonmb.ca/communities')->assertOk()->assertSee($local->title)->assertDontSee($remote->title);
+        $this->get('https://canadamb.ca/?location=brandon')->assertOk()->assertSee($local->title)->assertDontSee($remote->title);
+        $this->get('https://canadamb.ca/real-estate/'.$local->id)->assertOk()
+            ->assertSee('RealEstateListing')->assertSee('Details');
+
+        $brandon = Site::where('code', 'brandon')->sole();
+        $brandon->update(['overrides' => array_replace_recursive($brandon->overrides ?? [], ['modules' => ['real-estate' => false]])]);
+        $this->get('https://brandonmb.ca/real-estate')->assertNotFound();
+        $this->get('https://brandonmb.ca/marketplace')->assertOk();
+        $this->get('https://brandonmb.ca/sitemap.xml')->assertOk()->assertDontSee('/real-estate');
+        $this->get('https://canadamb.ca/sitemap.xml')->assertOk()->assertSee('<loc>https://canadamb.ca/real-estate/'.$local->id.'</loc>', false);
     }
 
     private function approve(PropertyListing $item): void

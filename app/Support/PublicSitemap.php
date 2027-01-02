@@ -94,14 +94,13 @@ final class PublicSitemap
 
     private function visible(Site $site, string $module): ?Builder
     {
-        $setting = $module === 'real-estate' ? 'marketplace' : $module;
-        if (! (app(NetworkSettings::class)->forSite($site)['modules'][$setting] ?? false)) {
+        if (! (app(NetworkSettings::class)->forSite($site)['modules'][$module] ?? false)) {
             return null;
         }
 
         return match ($module) {
             'marketplace' => app(Marketplace::class)->visible($site)->where('published_at', '<=', now()),
-            'real-estate' => config('network.real_estate_public_listings') ? PublicProperties::visible($site) : null,
+            'real-estate' => config('network.real_estate_public_listings') && PublicProperties::moduleEnabled($site) ? PublicProperties::visible($site) : null,
             'businesses' => app(BusinessDirectory::class)->visible($site),
             'news' => app(News::class)->visible($site->location_id)
                 ->when(! $site->isNetwork(), fn ($query) => $query->where('location_id', $site->location_id)),
@@ -117,7 +116,7 @@ final class PublicSitemap
         // Public scopes already restrict local results. Businesses with
         // open branches in multiple communities use the network canonical.
         $query->withoutEagerLoads()->reorder('id')->select($module === 'businesses' ? ['id', 'slug'] : ['id']);
-        $locations = $site->isNetwork() ? $this->localPlaces($module === 'real-estate' ? 'marketplace' : $module) : [$site->location_id];
+        $locations = $site->isNetwork() ? $this->localPlaces($module) : [$site->location_id];
         if ($locations === []) {
             return $query;
         }
@@ -147,7 +146,8 @@ final class PublicSitemap
         $this->localModules ??= Site::where('status', 'active')->whereNotNull('location_id')->whereHas('domain')->get()
             ->mapWithKeys(fn (Site $site) => [$site->location_id => app(NetworkSettings::class)->forSite($site)['modules']])->all();
 
-        return array_keys(array_filter($this->localModules, fn (array $modules) => $modules[$module] ?? false));
+        return array_keys(array_filter($this->localModules, fn (array $modules) => ($modules[$module] ?? false)
+            && ($module !== 'real-estate' || ($modules['marketplace'] ?? false))));
     }
 
     private function records(Builder $query, Site $site, string $module, int $page): array

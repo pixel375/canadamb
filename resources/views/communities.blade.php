@@ -44,4 +44,15 @@
             <p>For all other Manitoba communities, use <a class="text-link" href="{{ \App\Support\NetworkUrl::to(\App\Support\NetworkUrl::main(), '/communities') }}">CanadaMB.ca</a>. <a class="text-link" href="/faq">How the network works</a></p>
         </section>
     </div>
+    @if(($properties ?? collect())->isNotEmpty())
+        <section class="container page-shell property-community-results" aria-labelledby="community-property-title">
+            <div class="section-heading">
+                <h2 id="community-property-title">Real Estate in {{ ($site->location ?? $selectedCommunity)->name }}</h2>
+                <a class="text-link" href="{{ \App\Support\LocationScope::browseUrl($site, '/real-estate', $selectedCommunity) }}">All properties</a>
+            </div>
+            <div class="property-result-grid property-discovery-grid">
+                @foreach($properties as $property)<x-property-card :item="$property"/>@endforeach
+            </div>
+        </section>
+    @endif
 </x-layouts.site>

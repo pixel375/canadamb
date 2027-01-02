@@ -15,7 +15,7 @@ final class NetworkSettings
         'real-estate' => 'Real Estate', 'jobs' => 'Jobs', 'community' => 'Community', 'events' => 'Events'];
 
     public const OPERATIONAL_MODULES = ['news' => 'News', 'marketplace' => 'Marketplace', 'businesses' => 'Business directory',
-        'community' => 'Community forums', 'events' => 'Events', 'jobs' => 'Jobs'];
+        'community' => 'Community forums', 'events' => 'Events', 'jobs' => 'Jobs', 'real-estate' => 'Real Estate'];
 
     public static function defaults(): array
     {
@@ -102,11 +102,17 @@ final class NetworkSettings
 
     public function revision(int $id): array
     {
-        return Cache::remember("network-settings:v1:revision:$id", now()->addHour(), function () use ($id) {
+        $settings = Cache::remember("network-settings:v1:revision:$id", now()->addHour(), function () use ($id) {
             $revision = DB::table('configuration_revisions')->where('id', $id)->firstOrFail();
 
             return json_decode($revision->settings, true, flags: JSON_THROW_ON_ERROR);
         });
+        if (! array_key_exists('real-estate', $settings['modules'])) {
+            $settings['modules']['real-estate'] = true;
+            $settings['permitted_module_overrides'][] = 'real-estate';
+        }
+
+        return $settings;
     }
 
     public static function stateVersion(stdClass $state): string

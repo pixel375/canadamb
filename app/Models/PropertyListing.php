@@ -21,6 +21,31 @@ class PropertyListing extends Model
 
     public const SELLERS = ['owner' => 'Owner', 'landlord' => 'Landlord', 'agent' => 'Agent', 'brokerage' => 'Brokerage', 'builder' => 'Builder'];
 
+    public const DETAIL_FIELDS = ['bedrooms', 'bathrooms', 'floor_area', 'acreage', 'year_built', 'available_on', 'pets_allowed'];
+
+    public static function detailFields(string $type, string $transaction): array
+    {
+        $residential = ! in_array($type, ['commercial', 'industrial', 'vacant-land'], true);
+        $built = $type !== 'vacant-land';
+        $lot = ! in_array($type, ['apartment', 'condo', 'room'], true);
+
+        return array_keys(array_filter([
+            'bedrooms' => $residential,
+            'bathrooms' => $residential,
+            'floor_area' => $built,
+            'acreage' => $lot,
+            'year_built' => $built,
+            'available_on' => $transaction === 'rent',
+            'pets_allowed' => $residential && $transaction === 'rent',
+        ]));
+    }
+
+    public function displayPrice(): string
+    {
+        return '$'.number_format($this->price_cents / 100, $this->price_cents % 100 === 0 ? 0 : 2)
+            .($this->transaction === 'rent' ? ' / month' : '');
+    }
+
     protected function casts(): array
     {
         return ['price_cents' => 'integer', 'pets_allowed' => 'boolean', 'available_on' => 'date'];
@@ -46,7 +71,7 @@ class PropertyListing extends Model
         return DB::table('audit_logs')->whereIn('action', ['property-draft.created', 'property-draft.revised', 'property-draft.authority-declared',
             'property-draft.review', 'property-draft.request-changes', 'property-draft.review-withdrawn', 'property-draft.withdrawn',
             'property-publication.authority-confirmed', 'property-publication.published', 'property-publication.withdrawn',
-            'property-publication.retired-for-revision', 'property.agent-reported-sold', 'property.sold-visibility-updated'])
+            'property-publication.retired-for-revision', 'property-publication.completed', 'property.agent-reported-sold', 'property.sold-visibility-updated'])
             ->where('context->property', $this->id)->latest('id')->first(['id', 'action', 'actor_id', 'context', 'created_at']);
     }
 
