@@ -231,13 +231,14 @@ const privatePhoto = (id, photo) => property(id) + '/media/' + photo;
         }
 
         await visit(member, city, '/account/properties/new?transaction=rent&property_type=apartment');
-        const propertyEditor = member.locator('[data-property-editor]');
+        const propertyEditor = member.locator('[data-property-editor][data-property-editor-ready="true"]');
+        await propertyEditor.waitFor({ timeout: 8000 });
         check(await propertyEditor.getByLabel('Monthly rent').isVisible(), 'Rental price label is unavailable');
         check(await propertyEditor.locator('[data-property-detail="available_on"]').isVisible(), 'Rental availability is hidden');
         check(!(await propertyEditor.locator('[data-property-detail="acreage"]').isVisible()), 'Apartment editor shows acreage');
         await propertyEditor.locator('select[name="transaction"]').selectOption('sale');
         await propertyEditor.locator('select[name="property_type"]').selectOption('vacant-land');
-        check(await propertyEditor.getByLabel('Price', { exact: true }).isVisible(), 'Sale price label is unavailable');
+        await propertyEditor.locator('[data-property-price-label]').filter({ hasText: /^Price$/ }).waitFor({ timeout: 8000 });
         check(await propertyEditor.locator('[data-property-detail="acreage"]').isVisible(), 'Vacant land editor lacks acreage');
         check(!(await propertyEditor.locator('[data-property-detail="bedrooms"]').isVisible()), 'Vacant land editor shows bedrooms');
         check(!(await propertyEditor.locator('[data-property-detail="available_on"]').isVisible()), 'Sale editor shows rental availability');

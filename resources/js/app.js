@@ -2168,9 +2168,9 @@ for (const form of document.querySelectorAll('[data-other-rural-form]')) {
 }
 
 for (const form of document.querySelectorAll('[data-property-editor]')) {
-    const transaction = form.elements.transaction;
-    const type = form.elements.property_type;
-    const seller = form.elements.seller_type;
+    const transaction = form.querySelector('select[name="transaction"]');
+    const type = form.querySelector('select[name="property_type"]');
+    const seller = form.querySelector('select[name="seller_type"]');
     const price = form.querySelector('[data-property-price-label]');
     const advertiser = form.querySelector('[data-property-advertiser]');
     const fields = JSON.parse(form.dataset.propertyFields);
@@ -2190,6 +2190,7 @@ for (const form of document.querySelectorAll('[data-property-editor]')) {
     seller.addEventListener('change', update);
     syncRestoredForm(form, update);
     update();
+    form.dataset.propertyEditorReady = 'true';
 }
 
 // Share only the public record URL supplied by the server, never account or browsing parameters.
