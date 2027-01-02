@@ -35,8 +35,8 @@ function auditRequest(Domain $domain, string $path, array $filters = [], ?User $
     $request = Request::create('https://'.$domain->host.$path, 'GET', $filters);
     $request->attributes->set('site', $domain->site);
     $request->setLaravelSession(app('session.store'));
-    $request->setUserResolver(fn () => $member);
     app()->instance('request', $request);
+    $request->setUserResolver(fn () => $member);
     $route = app('router')->getRoutes()->match($request);
     $request->setRouteResolver(fn () => $route);
     return $request;
@@ -181,9 +181,10 @@ try {
         $claimRequest = auditRequest($domain, $path.'/claim-locations', member: $verified);
         $middleware = $claimRequest->route()->gatherMiddleware();
         $chooser = $controller->claimLocations($claimRequest, $business->slug);
-        auditCheck($loggedIn['claimable'] && $loggedIn['canClaim'] && $guest['claimable'] && !$guest['canClaim'] && !$unconfirmed['canClaim']
-            && $chooser->getStatusCode() === 200 && in_array('auth', $middleware, true) && in_array('verified', $middleware, true),
-            'An unclaimed profile does not enforce the expected claim eligibility');
+        auditCheck($loggedIn['claimable'] && $loggedIn['canClaim'], $domain->host.' verified member cannot claim an unclaimed profile');
+        auditCheck($guest['claimable'] && !$guest['canClaim'] && !$unconfirmed['canClaim'], $domain->host.' guest or unverified member claim eligibility mismatch');
+        auditCheck($chooser->getStatusCode() === 200 && in_array('auth', $middleware, true) && in_array('verified', $middleware, true),
+            $domain->host.' claim chooser access or route middleware mismatch');
         $claims[$domain->host] = ['unclaimed_available_to_verified_member' => true, 'guest_and_unverified_cannot_claim' => true,
             'visible_claimable_profiles' => $directory->visible($domain->site)->whereDoesntHave('members')->count()];
     }

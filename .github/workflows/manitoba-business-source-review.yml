@@ -28,7 +28,7 @@ jobs:
           set -Eeuo pipefail
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents | length') == 1 ]]
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 309a6dba931d1ee947135733a33be654d5a3bfd8 ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.parents[0].sha') == 24da98514c26e2637bc94a0f21cbb99111589e90 ]]
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') == 883993d9e50b0f96071f32e2bd373bb26bf0b885 ]]
           [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ && "$SSH_PORT" =~ ^[0-9]{1,5}$ &&
              -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]]
